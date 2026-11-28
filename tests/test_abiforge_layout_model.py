@@ -120,7 +120,9 @@ def test_gcc_pack_flag_and_pragma_differ_on_a_barrier(tmp_path: Path) -> None:
     assert int(out.stdout) == 32  # next unit
 
 
-def test_castxml_compares_gcc_packed_barriers_at_compiled_offsets(tmp_path: Path) -> None:
+def test_castxml_compares_gcc_packed_barriers_at_compiled_offsets(
+    tmp_path: Path,
+) -> None:
     from dataclasses import replace
 
     from abiforge.model.seeds import SEED_BY_NAME

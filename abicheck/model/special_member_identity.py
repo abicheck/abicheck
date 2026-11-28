@@ -337,3 +337,10 @@ def special_member_variant_aliases(
             if s in export_names
         )
     )
+
+
+def dynamic_exception_types(spec: str) -> set[str] | None:
+    """Parse the type list of a C++ dynamic exception specification."""
+    if spec.startswith("throw(") and spec.endswith(")"):
+        return {part.strip() for part in split_top_level(spec[6:-1])}
+    return None

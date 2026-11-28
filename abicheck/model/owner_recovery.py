@@ -397,6 +397,13 @@ def itanium_special_member_owner(mangled: str) -> SpecialMemberOwner | None:
 _LOCAL_ENTITY_PREFIXES = ("_ZZ", "_ZGVZ")
 
 
+def local_entity_prefix(symbol: str) -> str:
+    """Return the Itanium local entity introducer, or an empty string."""
+    return next(
+        (prefix for prefix in _LOCAL_ENTITY_PREFIXES if symbol.startswith(prefix)), ""
+    )
+
+
 def local_entity_owner(sym: str, known_symbols: frozenset[str] | set[str]) -> str:
     """The enclosing function of an Itanium function-local entity, else *sym*.
 
@@ -413,9 +420,7 @@ def local_entity_owner(sym: str, known_symbols: frozenset[str] | set[str]) -> st
     actually know, so a candidate can never be invented. No match returns
     *sym* unchanged.
     """
-    for prefix in _LOCAL_ENTITY_PREFIXES:
-        if not sym.startswith(prefix):
-            continue
+    if prefix := local_entity_prefix(sym):
         body = sym[len(prefix) :]
         for end in range(len(body) - 1, 0, -1):
             if body[end] == "E" and (owner := "_Z" + body[:end]) in known_symbols:

@@ -82,7 +82,9 @@ from __future__ import annotations
 #:
 #: v50: a native gcc dump records constraints as conjunctive atom sets.
 #: v51: C++ by-value parameter call traits.
-SNAPSHOT_CACHE_VERSION: str = "52"  # GCC exception specifications and va_list parameter facts
+SNAPSHOT_CACHE_VERSION: str = (
+    "52"  # GCC exception specifications and va_list parameter facts
+)
 # v35: header-derived snapshots now carry public_header_identifiers (schema
 # v55, extract/public_header_identifiers.py). The key also folds in the
 # snapshot schema version from this version on, so the next schema bump

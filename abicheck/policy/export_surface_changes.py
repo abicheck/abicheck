@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..model.change import Change
+from ..model.owner_recovery import local_entity_prefix
 from .public_surface_index import PublicSurface
 
 #: Kinds that an *undeclared export* seeding must never demote.
@@ -92,7 +93,7 @@ def headerless_local_binding(
     if (
         change.kind.value
         in {"symbol_binding_became_unique", "symbol_binding_lost_unique"}
-        and (change.symbol or "").startswith(("_ZZ", "_ZGVZ"))
+        and local_entity_prefix(change.symbol or "")
         and not (surf_old.has_provenance or surf_new.has_provenance)
     ):
         return True
