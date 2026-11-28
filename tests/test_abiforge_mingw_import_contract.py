@@ -64,7 +64,8 @@ def test_optimized_dll_satisfies_declared_imports_but_loses_old_export(tmp_path)
         ),
     ):
         (tmp_path / "main.cpp").write_text(body)
-        compile_with("-O2", "main.cpp", "-LO0", "-ledit", "-o", f"{name}.exe")
+        runtime = ["-lstdc++"] if name == "public" else []
+        compile_with("-O2", "main.cpp", *runtime, "-LO0", "-ledit", "-o", f"{name}.exe")
         with pefile.PE(str(tmp_path / f"{name}.exe")) as image:
             imported = {
                 entry.name

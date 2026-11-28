@@ -169,6 +169,9 @@ EXEMPTION_REASONS: dict[str, str] = {
 #: exemption category (maintained by hand -- the completeness test says what
 #: to add or drop).
 HEURISTICS: dict[str, str] = {
+    "abicheck.compare.function_signature::_check_exception_spec_change::affix.endswith:')'": "spelling",
+    "abicheck.compare.function_signature::_check_exception_spec_change::affix.startswith:'throw('": "spelling",
+    "abicheck.policy.export_surface_changes::headerless_local_binding::affix.startswith:('_ZZ', '_ZGVZ')": "grammar",
     # A member function's Itanium scope, naming the record whose members
     # still exist (compare/live_member_scopes): mangling grammar.
     "abicheck.compare.live_member_scopes::live_member_scopes::affix.startswith:'_Z'": "grammar",

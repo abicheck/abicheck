@@ -47,7 +47,7 @@
       "abicheck/extract/dwarf_abi_fact.py": "b169fadd8bb32ee4e67f9c70d46e5392215f648fac55d0c782aeabe51bc58495",
       "abicheck/extract/dwarf_decl_file.py": "a585b6e38dc879b04db4b3d70a8b7131774a8b735df1068e6baafcaac934af42",
       "abicheck/extract/dwarf_export_gaps.py": "ed04bbe774a14bc4b1c695f05ceb6a1da8e376cce001d780d63ccb9a9a52b412",
-      "abicheck/extract/dwarf_layout_backfill.py": "74766111c30a340c230f432e818790f4b7b3ee91db1ab8523844c73164298480",
+      "abicheck/extract/dwarf_layout_backfill.py": "db90cc9ad85c63b01d306fcb6d54f087864ca0754a35a8dd90ead25a05462c78",
       "abicheck/extract/dwarf_member_functions.py": "a7a0b00a5583fc35322efcbe18ef1ba95f11b970651006edb291b7efefff3213",
       "abicheck/extract/dwarf_producer.py": "4b85d88dd77f7dca39669cceb2f494e58c81063ebd35bf59674bbee8504cac5f",
       "abicheck/extract/dwarf_records.py": "60c9e9aacd78d4ec63a31062a502a7483e64cc106e678aac2bd62048f5e0be55",
@@ -250,9 +250,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "ed1a3ce75956d87711ca407a9847b7b6d2dffb888652c38c173c2e247d9c52d9",
+    "fingerprint": "e59b2dec6bf49a930981ff02748f78af2f99405c909efd13333297e8ba72a8ff",
     "generation": 101,
-    "reason": "GCC headers, GNU null contracts, DWARF char encoding and compiled packed C layouts"
+    "reason": "Read packed record base facts through their availability-aware model"
   },
   "resolver": {
     "files": {

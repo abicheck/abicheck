@@ -75,7 +75,7 @@ from .model.owner_recovery import (
 from .model.type_identifiers import type_identifiers as _type_identifiers
 from .policy.export_surface_changes import (
     _UNDECLARED_EXPORT_KEEP_KINDS as _UNDECLARED_EXPORT_KEEP_KINDS,
-    _is_undeclared_export_existence_change,
+    _is_undeclared_export_existence_change as _is_undeclared_export_existence_change,
     headerless_local_binding,
 )
 from .policy.public_surface_index import PublicSurface as PublicSurface

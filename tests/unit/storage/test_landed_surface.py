@@ -89,6 +89,7 @@ _INTERNAL_MODULES = (
     "abicheck.storage.evidence_digest",
     "abicheck.storage.zip_member",
     "abicheck.storage.snapshot_runtime_only",
+    "abicheck.storage.debug_extension_values",
     "abicheck.storage.dwarf_layout_facts",
     "abicheck.storage.generation_scope",
     "abicheck.storage.generation_migrations",

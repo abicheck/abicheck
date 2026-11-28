@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._abicheck_subprocess import abicheck_command
+
 pytestmark = pytest.mark.skipif(shutil.which("cc") is None, reason="requires cc")
 
 SOURCE = Path(__file__).resolve().parents[1] / "abiforge/fixtures/sized_record"
@@ -59,16 +61,13 @@ def test_sized_input_and_output(tmp_path):
         )
         report = directory / "comparison.json"
         check = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "abicheck",
+            abicheck_command(
                 "compare",
                 baseline,
                 library,
                 "-o",
                 f"json={report}",
-            ],
+            ),
             timeout=60,
         )
         data = json.loads(report.read_text())

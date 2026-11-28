@@ -2,6 +2,8 @@
 
 from typing import Any
 
+__all__ = ["char_encodings", "stack_protector_census"]
+
 _STACK_PROTECTOR_LEVELS = frozenset(
     {"none", "explicit", "basic", "strong", "all", "unrecorded"}
 )

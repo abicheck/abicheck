@@ -416,8 +416,8 @@ def compiled_packed_bitfields(
             or layout.is_union
             or not layout.byte_size
             or record.kind != "struct"
-            or record.bases
-            or record.virtual_bases
+            or legacy_view(record.bases_fact, [])
+            or legacy_view(record.virtual_bases_fact, [])
             or not any(field.is_bitfield for field in record.fields)
             or len(layout.fields) != len(record.fields)
         ):

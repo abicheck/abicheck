@@ -37,7 +37,7 @@ Phase 5 section for the design this page's data comes from.
 | `Function.declared_in_headers` | `bool` | castxml, clang | persisted | ✅ | — | ✅ | — | ✅ |
 | `Function.deprecated` | `str \| None` | castxml, clang | consumed | ✅ | — | ✅ | — | ✅ |
 | `Function.elf_binding` | `SymbolBinding \| None` | castxml, clang, elf | persisted | ✅ | — | ✅ | — | ✅ |
-| `Function.exception_spec` | `str \| None` | castxml, clang | persisted | ✅ | — | ✅ | — | ✅ |
+| `Function.exception_spec` | `str \| None` | castxml, clang, gcc-experimental | persisted | ✅ | — | ✅ | — | ✅ |
 | `Function.explicit_instantiation` | `ExplicitInstantiation` | clang | consumed | ✅ | — | ✅ | — | — |
 | `Function.hidden_friend_owner` | `str \| None` | castxml, clang | persisted | ✅ | — | ✅ | — | ✅ |
 | `Function.in_public_contract` | `bool` | castxml, clang | persisted | ✅ | — | ✅ | — | ✅ |
@@ -58,7 +58,7 @@ Phase 5 section for the design this page's data comes from.
 | `MachoMetadata.rpaths` | `list[str] \| None` | macho | persisted | ✅ | — | ✅ | — | ✅ |
 | `MachoMetadata.weak_dependent_libs` | `list[str] \| None` | macho | persisted | ✅ | — | ✅ | — | ✅ |
 | `Param.is_restrict` | `bool` | castxml, clang | consumed | ✅ | — | ✅ | — | ✅ |
-| `Param.is_va_list` | `bool` | clang | consumed | ✅ | — | ✅ | — | ✅ |
+| `Param.is_va_list` | `bool` | clang, gcc-experimental | consumed | ✅ | — | ✅ | — | ✅ |
 | `Param.kind` | `ParamKind` | castxml, clang, dwarf | consumed | ✅ | — | ✅ | — | ✅ |
 | `Param.trivial_for_calls` | `bool` | castxml, clang | consumed | ✅ | — | ✅ | — | ✅ |
 | `Param.type_abi` | `AbiFundamental` | castxml, clang, dwarf | consumed | ✅ | — | ✅ | — | ✅ |
