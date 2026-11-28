@@ -681,15 +681,34 @@ def test_a_char_signedness_rebuild_is_named(
 
 @pytest.mark.integration
 @_ELF_HOST
-@pytest.mark.known_gap_canary
-def test_clang_char_signedness_flip_is_still_unread(tmp_path: Path) -> None:
-    """Canary for known-gaps "A clang-built plain-char signedness flip reads
-    NO_CHANGE": clang records no switches, and the char base type's encoding is
-    not extracted yet. When this fails the gap moved: archive the entry."""
+@pytest.mark.parametrize(
+    "ctype, flips", [("char", True), ("signed char", False), ("unsigned char", False)]
+)
+def test_clang_char_signedness_encoding(
+    tmp_path: Path, ctype: str, flips: bool
+) -> None:
     if shutil.which("clang") is None:
         pytest.skip("clang is not installed")
-    src = "int cf(char c) { return c; }\n"
-    old = _build(tmp_path, "old", src, "clang")
+    src = f"int cf({ctype} c) {{ return c; }}\n"
+    old = _build(tmp_path, "old", src, "clang", "-fsigned-char")
     new = _build(tmp_path, "new", src, "clang", "-funsigned-char")
-    kinds = {c.kind for c in _compare(old, new).changes}
-    assert ChangeKind.CHAR_SIGNEDNESS_CHANGED not in kinds
+    from json import loads
+
+    from abicheck.dumper import dump
+    from abicheck.serialization import snapshot_from_dict, snapshot_to_json
+
+    def stored(path: Path):
+        return snapshot_from_dict(loads(snapshot_to_json(dump(path, [], version="1"))))
+
+    kinds = {c.kind for c in compare(stored(old), stored(new)).changes}
+    assert (ChangeKind.CHAR_SIGNEDNESS_CHANGED in kinds) == flips
+
+
+@pytest.mark.parametrize("encodings", [{6, 8}, {0}, {6}])
+def test_conflicting_or_unknown_char_encoding_has_no_verdict(
+    encodings: set[int],
+) -> None:
+    old = _meta({"-funsigned-char"}, "x64", True)
+    old.plain_char_encodings = encodings
+    new = _meta({"-fsigned-char"}, "x64", True)
+    assert _diff_char_signedness(old, new) == []

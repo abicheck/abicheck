@@ -57,3 +57,23 @@ def test_added_enums_are_exactly_the_new_identities(
     }
     removed = {c.symbol for c in changes if c.kind is ChangeKind.TYPE_REMOVED}
     assert len(removed) == len({_ident(e) for e in old} - {_ident(e) for e in new})
+
+
+@pytest.mark.parametrize(
+    ("removed", "added"),
+    [(["A"], ["X", "Y"]), (["A", "B"], ["X"]), (["A", "B"], ["X", "Y"])],
+)
+def test_ambiguous_enum_aliases_keep_every_name(removed, added):
+    def snapshot(names):
+        members = [EnumMember(n, 7) for n in ["UNCHANGED", *names]]
+        return _snap([EnumType(name="Mode", members=members)])
+
+    changes = compare(snapshot(removed), snapshot(added)).changes
+    assert not any(c.kind is ChangeKind.ENUM_MEMBER_RENAMED for c in changes)
+    for kind, names in (
+        (ChangeKind.ENUM_MEMBER_REMOVED, removed),
+        (ChangeKind.ENUM_MEMBER_ADDED, added),
+    ):
+        assert sorted(c.symbol for c in changes if c.kind is kind) == [
+            f"Mode::{n}" for n in names
+        ]

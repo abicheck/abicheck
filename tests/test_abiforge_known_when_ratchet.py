@@ -164,9 +164,12 @@ def test_widening_a_real_gcc_only_entry_is_caught(gate):
 
     from abiforge.known import KNOWN
 
-    entry = next(e for e in KNOWN if e.op == "gnu_unique_static_added")
+    entry = next(
+        e for e in KNOWN if e.op == "rebuild_optimized" and "cxx_stdlib" in e.seeds
+    )
     widened = dataclasses.replace(
-        entry, when=lambda c: c.flags.opt == "O2" and c.evidence == "dwarf"
+        entry,
+        when=lambda c: c.objfmt == "pe",
     )
     current = known_record(
         [widened if e is entry else e for e in KNOWN], gate.known_entry_key
@@ -174,7 +177,7 @@ def test_widening_a_real_gcc_only_entry_is_caught(gate):
     problems = gate.known_when_widening(current, load_baseline(BASELINE_PATH))
     assert len(problems) == 1
     assert problems[0].startswith("widening, needs review")
-    assert "gnu_unique_static_added" in problems[0]
+    assert "rebuild_optimized" in problems[0]
     assert "clang" in problems[0]
 
 

@@ -96,7 +96,6 @@ from fact_registry_completeness import (  # noqa: E402
     check_fact_registry_completeness,
 )
 from findings_report import Findings as _SharedFindings  # noqa: E402
-from schema_bump_gate import check_schema_bump_reasons  # noqa: E402
 
 # The generated-skill publication trees' own generator (ADR-058 / G36 P0.3).
 # Imported for `discover_skills` alone, so the ownership check below asks the
@@ -3597,15 +3596,6 @@ if TYPE_CHECKING:
 #: divergence and leaves this baseline in the same change that removes it, and a
 #: new entry fails the gate. Never raise this tuple.
 ABIFORGE_KNOWN_BASELINE: tuple[str, ...] = (
-    "char_made_unsigned|c_elf|wrong-verdict||missing:CHAR_SIGNEDNESS_CHANGED;weaker-than:COMPATIBLE_WITH_RISK|NO_CHANGE|A clang-built plain-`char` signedness flip reads `NO_CHANGE` at DWARF depth",
-    "func_contract_attribute_added|c_elf|wrong-verdict||missing:FUNC_CONTRACT_ATTRIBUTE_ADDED;weaker-than:COMPATIBLE_WITH_RISK|NO_CHANGE|castxml records no GNU contract attribute on a function",
-    "func_contract_attribute_removed|c_elf|wrong-verdict||missing:FUNC_CONTRACT_ATTRIBUTE_REMOVED;weaker-than:COMPATIBLE_WITH_RISK|NO_CHANGE|castxml records no GNU contract attribute on a function",
-    "func_exception_spec_widened|cxx_more|wrong-verdict||missing:FUNC_EXCEPTION_SPEC_CHANGED;weaker-than:COMPATIBLE_WITH_RISK|COMPATIBLE|The native gcc header backend records no dynamic exception specification",
-    "gnu_unique_disabled|cxx_alt|wrong-verdict||missing:SYMBOL_BINDING_LOST_UNIQUE;weaker-than:COMPATIBLE_WITH_RISK|NO_CHANGE|A GNU-unique static whose inline owner was inlined away is not compared at DWARF depth",
-    "gnu_unique_static_added|cxx_more|wrong-kind||missing:SYMBOL_BINDING_BECAME_UNIQUE|COMPATIBLE|A GNU-unique static whose inline owner was inlined away is not compared at DWARF depth",
-    "param_became_va_list|c_elf|wrong-kind||missing:PARAM_BECAME_VA_LIST|BREAKING|Only the clang header backend marks a `va_list` parameter",
-    "param_lost_va_list|c_elf|wrong-kind||missing:PARAM_LOST_VA_LIST|BREAKING|Only the clang header backend marks a `va_list` parameter",
-    "rebuild_optimized|c_core|false-positive||stronger-than:COMPATIBLE|COMPATIBLE_WITH_RISK|An `-O2` rebuild of a C++ library that uses `std::string` reads as a risk on gcc, or a break on MinGW",
     "rebuild_optimized|cxx_stdlib|false-positive||stronger-than:COMPATIBLE|BREAKING,COMPATIBLE_WITH_RISK|An `-O2` rebuild of a C++ library that uses `std::string` reads as a risk on gcc, or a break on MinGW",
     # One-time maintainer-approved exception (PR #2132): the stripped {B,H}
     # primary cell records six pre-existing header-cell mismatches.
@@ -3613,21 +3603,6 @@ ABIFORGE_KNOWN_BASELINE: tuple[str, ...] = (
     "array_grown_into_padding|cxx_more|wrong-kind||none-of:TYPE_FIELD_OFFSET_CHANGED;none-of:TYPE_SIZE_CHANGED|BREAKING|A config-level layout flag a public header cannot carry: stripped {B,H} reads the layout without it (reduced-assurance signal pending the WS-2 ADR, plan §11.2)",
     "enum_underlying_narrow|cxx_classes|false-positive||stronger-than:COMPATIBLE_WITH_RISK|BREAKING|A config-level layout flag a public header cannot carry: stripped {B,H} reads the layout without it (reduced-assurance signal pending the WS-2 ADR, plan §11.2)",
     "field_removed_without_shrink|cxx_more|wrong-kind||none-of:TYPE_FIELD_OFFSET_CHANGED;none-of:TYPE_SIZE_CHANGED|BREAKING|A config-level layout flag a public header cannot carry: stripped {B,H} reads the layout without it (reduced-assurance signal pending the WS-2 ADR, plan §11.2)",
-    # PENDING MAINTAINER APPROVAL (union/bit-field fragments PR): the
-    # c_layout exact assertions expose a pre-existing castxml-vs-gcc layout
-    # disagreement (gcc -fpack-struct=1 with a zero-width bit-field, DWARF +
-    # castxml headers); six entries, one per barrier operator. Not to be
-    # merged without the sign-off this ratchet requires.
-    "bitfield_width_16_to_17_behind_barrier|c_layout|wrong-kind||exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_bw16_before::b 16bit->24bit;exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_bw16_before::c 32bit->40bit;exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_bw16_before::tail 40bit->48bit;exact-missing:TYPE_SIZE_CHANGED Bits_bw16_before 48bit->56bit;missing:TYPE_FIELD_OFFSET_CHANGED;missing:TYPE_SIZE_CHANGED|BREAKING|castxml lays out a gcc `-fpack-struct=1` record with a zero-width bit-field by clang's rule",
-    "bitfield_barrier_inserted_before_7|c_layout|wrong-detail||exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_bins7_before::b 7bit->8bit;exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_bins7_before::c 23bit->24bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_bins7_before::b 7bit->32bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_bins7_before::c 23bit->48bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_bins7_before::tail 32bit->56bit;exact-unexpected:TYPE_SIZE_CHANGED Bits_bins7_before 40bit->64bit|BREAKING|castxml lays out a gcc `-fpack-struct=1` record with a zero-width bit-field by clang's rule",
-    "bitfield_barrier_inserted_before_17|c_layout|wrong-detail||exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_bins17_before::b 17bit->24bit;exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_bins17_before::c 33bit->40bit;exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_bins17_before::tail 40bit->48bit;exact-missing:TYPE_SIZE_CHANGED Bits_bins17_before 48bit->56bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_bins17_before::b 17bit->32bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_bins17_before::c 33bit->48bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_bins17_before::tail 40bit->56bit;exact-unexpected:TYPE_SIZE_CHANGED Bits_bins17_before 48bit->64bit|BREAKING|castxml lays out a gcc `-fpack-struct=1` record with a zero-width bit-field by clang's rule",
-    "bitfield_barrier_inserted_after_17|c_layout|wrong-detail||exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_bins17_after::c 33bit->40bit;exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_bins17_after::tail 40bit->48bit;exact-missing:TYPE_SIZE_CHANGED Bits_bins17_after 48bit->56bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_bins17_after::c 33bit->64bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_bins17_after::tail 40bit->72bit;exact-unexpected:TYPE_SIZE_CHANGED Bits_bins17_after 48bit->80bit|BREAKING|castxml lays out a gcc `-fpack-struct=1` record with a zero-width bit-field by clang's rule",
-    "bitfield_barrier_removed_after_17|c_layout|wrong-detail||exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_brem17_after::c 40bit->33bit;exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_brem17_after::tail 48bit->40bit;exact-missing:TYPE_SIZE_CHANGED Bits_brem17_after 56bit->48bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_brem17_after::c 64bit->33bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_brem17_after::tail 72bit->40bit;exact-unexpected:TYPE_SIZE_CHANGED Bits_brem17_after 80bit->48bit|BREAKING|castxml lays out a gcc `-fpack-struct=1` record with a zero-width bit-field by clang's rule",
-    "bitfield_barrier_removed_before_7|c_layout|wrong-detail||exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_brem7_before::b 8bit->7bit;exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_brem7_before::c 24bit->23bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_brem7_before::b 32bit->7bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_brem7_before::c 48bit->23bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_brem7_before::tail 56bit->32bit;exact-unexpected:TYPE_SIZE_CHANGED Bits_brem7_before 64bit->40bit|BREAKING|castxml lays out a gcc `-fpack-struct=1` record with a zero-width bit-field by clang's rule",
-    # The same castxml gap on two barrier removals the reduction certificate
-    # added (model/reduction.py); same pending sign-off as the six above.
-    "bitfield_barrier_removed_after_6|c_layout|wrong-detail||exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_brem6_after::c 24bit->22bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_brem6_after::c 32bit->22bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_brem6_after::tail 40bit->32bit;exact-unexpected:TYPE_SIZE_CHANGED Bits_brem6_after 48bit->40bit|BREAKING|castxml lays out a gcc `-fpack-struct=1` record with a zero-width bit-field by clang's rule",
-    "bitfield_barrier_removed_before_1|c_layout|wrong-detail||exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_brem1_before::b 8bit->1bit;exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_brem1_before::c 24bit->17bit;exact-missing:TYPE_FIELD_OFFSET_CHANGED Bits_brem1_before::tail 32bit->24bit;exact-missing:TYPE_SIZE_CHANGED Bits_brem1_before 40bit->32bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_brem1_before::b 32bit->1bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_brem1_before::c 48bit->17bit;exact-unexpected:TYPE_FIELD_OFFSET_CHANGED Bits_brem1_before::tail 56bit->24bit;exact-unexpected:TYPE_SIZE_CHANGED Bits_brem1_before 64bit->32bit|BREAKING|castxml lays out a gcc `-fpack-struct=1` record with a zero-width bit-field by clang's rule",
 )
 
 

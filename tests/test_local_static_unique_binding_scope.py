@@ -114,3 +114,29 @@ def test_private_local_static_stays_out_of_contract(libs, stored):
     )
     assert "symbol_binding_lost_unique" not in kinds
     assert verdict == "NO_CHANGE"
+
+
+@pytest.mark.parametrize(
+    ("seed_name", "operator", "binding"),
+    [
+        ("cxx_more", "gnu_unique_static_added", "SYMBOL_BINDING_BECAME_UNIQUE"),
+        ("cxx_alt", "gnu_unique_disabled", "SYMBOL_BINDING_LOST_UNIQUE"),
+    ],
+)
+def test_optimized_dwarf_local_binding(tmp_path, seed_name, operator, binding):
+    from dataclasses import replace
+
+    from abiforge.model.seeds import SEED_BY_NAME
+    from abiforge.operators import OP_BY_NAME
+    from abiforge.run.harness import BaselineCache, _as_config, run_operator
+
+    if not shutil.which("g++"):
+        pytest.skip("requires GNU C++")
+    seed = SEED_BY_NAME[seed_name]
+    config = _as_config(seed, "gcc")
+    config = config.with_(flags=replace(config.flags, opt="O2"), evidence="dwarf")
+    outcome = run_operator(
+        OP_BY_NAME[operator], seed, config, BaselineCache(tmp_path / "old"), tmp_path
+    )
+    assert not outcome.failures
+    assert binding in outcome.kinds

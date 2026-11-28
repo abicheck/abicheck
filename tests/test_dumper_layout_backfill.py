@@ -1042,3 +1042,29 @@ class TestBackfilledRecordFactSync:
         assert merged_t.vptr_offset_bits == 0
         assert merged_t.vptr_offset_bits_fact.status is FactStatus.PRESENT
         assert merged_t.vptr_offset_bits_fact.value == 0
+
+
+@pytest.mark.parametrize(
+    "case", ["same-name", "conflict", "type", "width", "unknown-offset"]
+)
+def test_packed_field_layout_requires_one_complete_matching_definition(case):
+    from abicheck.extract.dwarf_layout_backfill import compiled_packed_bitfields
+    from abicheck.model.dwarf_facts import DwarfMetadata, FieldInfo, StructLayout
+
+    field = TypeField(
+        "a", "unsigned int", offset_bits=0, is_bitfield=True, bitfield_bits=3
+    )
+    rec = RecordType("Bits", "struct", size_bits=32, fields=[field])
+    member = FieldInfo(
+        "a",
+        "signed int" if case == "type" else "unsigned int",
+        None if case == "unknown-offset" else 0,
+        4,
+        bit_size=2 if case == "width" else 3,
+    )
+    layout = StructLayout("Bits", byte_size=1, fields=[member])
+    meta = DwarfMetadata(structs={"Bits": layout})
+    if case == "conflict":
+        meta.struct_odr_conflicts["Bits"] = [layout]
+    records = [rec, rec] if case == "same-name" else [rec]
+    assert all(item is rec for item in compiled_packed_bitfields(records, meta))

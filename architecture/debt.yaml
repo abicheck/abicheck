@@ -498,7 +498,7 @@
     },
     {
       "path": "abicheck/diff_symbols.py",
-      "baseline_lines": 1414,
+      "baseline_lines": 1413,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -520,7 +520,7 @@
     },
     {
       "path": "abicheck/diff_types.py",
-      "baseline_lines": 1437,
+      "baseline_lines": 1414,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -531,7 +531,7 @@
     },
     {
       "path": "abicheck/dumper.py",
-      "baseline_lines": 995,
+      "baseline_lines": 993,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -762,7 +762,7 @@
     },
     {
       "path": "abicheck/surface.py",
-      "baseline_lines": 1127,
+      "baseline_lines": 1057,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

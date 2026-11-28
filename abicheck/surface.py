@@ -73,6 +73,11 @@ from .model.owner_recovery import (
     local_entity_owner,
 )
 from .model.type_identifiers import type_identifiers as _type_identifiers
+from .policy.export_surface_changes import (
+    _UNDECLARED_EXPORT_KEEP_KINDS as _UNDECLARED_EXPORT_KEEP_KINDS,
+    _is_undeclared_export_existence_change,
+    headerless_local_binding,
+)
 from .policy.public_surface_index import PublicSurface as PublicSurface
 from .policy.public_surface_query import PublicSurfaceQuery
 from .policy.type_named_finding import names_a_known_type
@@ -498,83 +503,6 @@ def surface_unions(surf_old: PublicSurface, surf_new: PublicSurface) -> SurfaceU
     )
 
 
-#: Kinds that an *undeclared export* seeding must never demote.
-#:
-#: `policy.public_surface_closure._seed_undeclared_exports` places an
-#: export-table-only symbol in `all_symbols` so binary-level *property*
-#: churn on it (alignment, size, binding) is recognised as provably outside
-#: the declared contract. The symbol's **disappearance** is a different
-#: fact: the catalog's own ground truth
-#: (`catalog/cases/case182_accidental_export_removed_still_breaking`) states
-#: it exactly -- "the absence of a header declaration proves it wasn't part
-#: of the documented contract; it does not prove nobody depends on it. A
-#: consumer that obtained the symbol via dlsym(), a leaked internal header,
-#: or a hand-written prototype fails at lookup time once v2 removes it."
-#:
-#: Without this, seeding turned that case from BREAKING (exit 4) into a
-#: clean exit 0 -- a real break hidden by a noise filter, which is the one
-#: failure "suppressing the noise and hiding a real break look the same
-#: from the noisy side" names. Scoped to the seeded set, so a *declared*
-#: private symbol's removal keeps its long-standing demotion.
-_UNDECLARED_EXPORT_KEEP_KINDS: frozenset[str] = frozenset(
-    {
-        "func_removed",
-        "func_removed_elf_only",
-        "var_removed",
-        "var_removed_elf_only",
-    }
-)
-
-#: The addition counterpart of :data:`_UNDECLARED_EXPORT_KEEP_KINDS`, and the
-#: reason this rule is side-aware rather than a single union test.
-#:
-#: Seeding placed an export-table-only symbol in ``all_symbols`` so *property*
-#: churn on it could be demoted. A symbol's **appearance** is not churn. The
-#: demotion policy's whole argument is that an undocumented export's ongoing
-#: existence is not a promise the library made -- which says nothing about a
-#: symbol the new artifact newly exports and the old one did not. Treating
-#: that as "not-exported" was doubly wrong: the export table is the very
-#: evidence that placed the symbol in the surface, so the reason code
-#: contradicted its own premise, and the run then reported ``Additions: 0``
-#: and recommended ``PATCH`` for a release that had genuinely grown its
-#: exported surface -- a SemVer misclassification, not a noise filter.
-#:
-#: Symmetric with the removal set above: persistence or removal of an
-#: undocumented export may follow the intended demotion policy; introduction
-#: of a new externally exported symbol stays visible as an addition.
-_UNDECLARED_EXPORT_ADDITION_KINDS: frozenset[str] = frozenset(
-    {
-        "func_added",
-        "func_added_elf_only",
-        "var_added",
-        "var_added_elf_only",
-    }
-)
-
-
-def _is_undeclared_export_existence_change(
-    change: Change, surf_old: PublicSurface, surf_new: PublicSurface
-) -> bool:
-    """Whether *change* is an appearance or disappearance of a symbol only
-    the export table knew.
-
-    Side-aware, because the two directions rest on different evidence. A
-    removal is answered against the side that still *had* the symbol (OLD);
-    an addition against the side that newly has it (NEW). A union test over
-    both sides answers neither question -- it merely asks whether the name
-    was undeclared *somewhere*, which for an addition is the same as asking
-    nothing at all.
-    """
-    sym = change.symbol or ""
-    if not sym:
-        return False
-    if change.kind.value in _UNDECLARED_EXPORT_KEEP_KINDS:
-        return sym in surf_old.undeclared_export_symbols
-    if change.kind.value in _UNDECLARED_EXPORT_ADDITION_KINDS:
-        return sym in surf_new.undeclared_export_symbols
-    return False
-
-
 def demangle_batch_on_first_need(changes: Iterable[Change]) -> Callable[[], None]:
     """A callback that, the first time it runs, demangles in one batch every
     mangled symbol among *changes*; later calls do nothing.
@@ -646,6 +574,8 @@ def classify_change_surface(
         # ELF-only baseline) offers nothing to cross-check against —
         # exactly the mixed-evidence case this guard exists to protect
         # every other kind of finding from.
+        return True, None
+    if headerless_local_binding(change, surf_old, surf_new):
         return True, None
     if _is_undeclared_export_existence_change(change, surf_old, surf_new):
         return True, None

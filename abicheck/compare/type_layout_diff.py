@@ -29,6 +29,7 @@ from ..diff_types_surface import RESERVED_FIELD
 from ..model import cv_qualifiers_only_differ
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from .enum_members import enum_renames
 from .enum_sentinel import is_confirmed_enum_sentinel
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -374,29 +375,10 @@ def diff_enum_layouts(o: DwarfMetadata, n: DwarfMetadata) -> list[Change]:
                 )
             )
 
-        # 2. Removed members — skip rename-only removals here.
-        # A dedicated rename detector emits ENUM_MEMBER_RENAMED. Here we only
-        # report truly removed values. Use one-to-one proof: a removal is a
-        # rename candidate only when its value appears in exactly one new-only
-        # member (CodeRabbit P1: avoid false suppression with alias-heavy enums).
-        _removed_names = {m for m in old_e.members if m not in new_e.members}
-        _added_names = {m for m in new_e.members if m not in old_e.members}
-        # Build set of removed old-member names whose value uniquely maps to one new name
-        _renamed_old: set[str] = set()
-        _claimed_new: set[str] = set()
-        for _rname in sorted(_removed_names):
-            _rval = old_e.members[_rname]
-            _candidates = [
-                _n
-                for _n in _added_names
-                if new_e.members[_n] == _rval and _n not in _claimed_new
-            ]
-            if len(_candidates) == 1:
-                _renamed_old.add(_rname)
-                _claimed_new.add(_candidates[0])
-        for mname in sorted(_removed_names):
-            if mname in _renamed_old:
-                continue
+        # A separate detector reports unambiguous renames.
+        removed_names = old_e.members.keys() - new_e.members.keys()
+        renames = enum_renames(old_e.members, new_e.members)
+        for mname in sorted(removed_names - renames.keys()):
             old_val = old_e.members[mname]
             changes.append(
                 make_change(

@@ -749,6 +749,27 @@ _SHAPES = (
         expected=frozenset({"TYPE_FIELD_ADDED_COMPATIBLE"}),
         rules=(
             Rule(
+                lambda c: (
+                    c.evidence == "headers"
+                    and c.stripped
+                    and not c.build_data
+                    and not c.sources
+                    and c.flags.pack is None
+                    and not c.flags.short_enums
+                ),
+                {
+                    "expected": frozenset(
+                        {
+                            "TYPE_FIELD_ADDED_COMPATIBLE",
+                            "LAYOUT_BUILD_CONFIG_UNVERIFIED",
+                        }
+                    ),
+                    "verdict_min": "COMPATIBLE_WITH_RISK",
+                    "verdict_max": "COMPATIBLE_WITH_RISK",
+                },
+                "a stripped binary cannot confirm that FC used the padding seen in the header",
+            ),
+            Rule(
                 lambda c: c.flags.pack is not None,
                 {
                     "expected": frozenset(),

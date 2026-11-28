@@ -103,7 +103,7 @@ ENUM_PROBE_EDITS: dict[str, tuple[str, ...]] = {
         "removed",
         "opaque",
     ),
-    "ec": ("insert", "swap", "rename", "alias", "added", "removed", "opaque"),
+    "ec": ("merge", "insert", "swap", "rename", "alias", "added", "removed", "opaque"),
 }
 
 
@@ -131,7 +131,10 @@ def enum_baseline(prefix: str, edit: str) -> RoleText:
     name, p, _ = enum_names(prefix, edit)
     if edit == "added":
         return ("", "")
-    header = enum_probe_text(prefix, edit, f"{p}A, {p}B, {p}C")
+    members = f"{p}A, {p}B, {p}C"
+    if edit == "merge":
+        members += f" = {p}B"
+    header = enum_probe_text(prefix, edit, members)
     if edit == "removed":
         return (header, "")
     return (header, f"int {name.lower()}_use({name} e) {{ return (int)e; }}")

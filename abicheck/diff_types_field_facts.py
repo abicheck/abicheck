@@ -32,6 +32,7 @@ them to their own leaf module, ``diff_types_surface.py``, that both
 
 from __future__ import annotations
 
+from .compare.enum_members import enum_renames
 from .compare.fact_comparison import compare_facts
 from .compare.fact_gate import both_facts_present
 from .compare.type_map_pair import type_map_key
@@ -82,34 +83,18 @@ def _diff_enum_renames(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             continue
         old_by_name = {m.name: m.value for m in e_old.members}
         new_by_name = {m.name: m.value for m in e_new.members}
-        # One-to-one guard: only treat as rename when the value maps to
-        # exactly one new name (aliases must not collapse into renames).
-        _new_val_groups: dict[int, list[str]] = {}
-        for m in e_new.members:
-            if m.name not in old_by_name:
-                _new_val_groups.setdefault(m.value, []).append(m.name)
-        new_by_val: dict[int, str] = {
-            v: names[0] for v, names in _new_val_groups.items() if len(names) == 1
-        }
-
-        for old_mname, old_mval in old_by_name.items():
-            if old_mname in new_by_name:
-                continue  # still present by name
-            # Name gone — check if the value still exists under exactly one new name
-            if old_mval in new_by_val:
-                new_mname = new_by_val[old_mval]
-                if new_mname not in old_by_name:
-                    changes.append(
-                        make_change(
-                            ChangeKind.ENUM_MEMBER_RENAMED,
-                            symbol=name,
-                            name=name,
-                            detail=str(old_mval),
-                            old=old_mname,
-                            new=new_mname,
-                            entity_id=e_old.entity_id or e_new.entity_id,
-                        )
-                    )
+        for old_mname, new_mname in enum_renames(old_by_name, new_by_name).items():
+            changes.append(
+                make_change(
+                    ChangeKind.ENUM_MEMBER_RENAMED,
+                    symbol=name,
+                    name=name,
+                    detail=str(old_by_name[old_mname]),
+                    old=old_mname,
+                    new=new_mname,
+                    entity_id=e_old.entity_id or e_new.entity_id,
+                )
+            )
 
     return changes
 

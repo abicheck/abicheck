@@ -56,12 +56,17 @@ from enum import StrEnum
 from typing import Any, Generic, TypeVar
 
 from ..model.vocabulary import ScopeOrigin
+from .debug_extension_values import (
+    char_encodings as _char_encodings,
+    stack_protector_census as _stack_protector_census,
+)
 from .dto import SECTION_SCHEMA_VERSIONS
 
 __all__ = [
     "BINARY_PURITY",
     "BINARY_SHA256",
     "CU_STACK_PROTECTOR",
+    "PLAIN_CHAR_ENCODINGS",
     "CXX_CONCEPT_CONSTRAINTS",
     "CXX_TEMPLATE_DEFAULTS",
     "CXX_CONCEPT_HEADER_SCAN",
@@ -607,22 +612,6 @@ CXX_TEMPLATE_DEFAULTS: ExtensionFact[dict[str, list[str | None] | None]] = (
     )
 )
 
-_STACK_PROTECTOR_LEVELS = frozenset(
-    {"none", "explicit", "basic", "strong", "all", "unrecorded"}
-)
-
-
-def _stack_protector_census(value: Any) -> dict[str, int]:
-    if not isinstance(value, dict) or not value:
-        raise TypeError("expected a non-empty {level: units} map")
-    for level, units in value.items():
-        if level not in _STACK_PROTECTOR_LEVELS:
-            raise ValueError(f"unknown stack-protector level {level!r}")
-        if isinstance(units, bool) or not isinstance(units, int) or units < 1:
-            raise ValueError(f"stack-protector level {level!r}: bad count {units!r}")
-    return dict(sorted(value.items()))
-
-
 #: Every compiled unit's stack-protector setting from its ``DW_AT_producer``
 #: (``AbiSnapshot.cu_stack_protector``, ``model/stack_protector.py``,
 #: extractor generation 49). Written on the ``debug`` section whenever DWARF
@@ -638,6 +627,17 @@ CU_STACK_PROTECTOR: ExtensionFact[dict[str, int]] = ExtensionFact(
     owner="ADR-062",
     encode=_stack_protector_census,
     decode=_stack_protector_census,
+)
+
+
+PLAIN_CHAR_ENCODINGS: ExtensionFact[list[int]] = ExtensionFact(
+    name="abicheck.plain_char_encodings",
+    section="debug",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="plain char encoding unknown; use recorded compiler flags",
+    owner="ADR-062",
+    encode=_char_encodings,
+    decode=_char_encodings,
 )
 
 _SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
@@ -780,6 +780,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         BINARY_PURITY,
         BINARY_SHA256,
         CU_STACK_PROTECTOR,
+        PLAIN_CHAR_ENCODINGS,
         CXX_CONCEPT_HEADER_SCAN,
         CXX_CONCEPT_CONSTRAINTS,
         CXX_TEMPLATE_DEFAULTS,

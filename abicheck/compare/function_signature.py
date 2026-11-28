@@ -67,6 +67,7 @@ from ..model.semantic_ir_legacy_adapter import (
     legacy_function_signature_entity,
     semantic_ir_covers_kind,
 )
+from ..model.special_member_identity import split_top_level
 from ..model.type_indirection import unresolved_pair_verdict
 from ..name_classification import (
     canonicalize_type_name,
@@ -637,6 +638,13 @@ def _check_exception_spec_change(
         return []
     if old.exception_spec == new.exception_spec:
         return []
+    specs = (old.exception_spec, new.exception_spec)
+    if all(spec.startswith("throw(") and spec.endswith(")") for spec in specs):
+        old_types, new_types = (
+            {part.strip() for part in split_top_level(spec[6:-1])} for spec in specs
+        )
+        if old_types == new_types:
+            return []
     return [
         make_change(
             ChangeKind.FUNC_EXCEPTION_SPEC_CHANGED,

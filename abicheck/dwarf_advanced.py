@@ -219,13 +219,13 @@ def _walk_cu(root: Any, meta: AdvancedDwarfMetadata, CU: Any) -> None:
         die = stack.pop()
         tag = die.tag
 
+        if tag == "DW_TAG_base_type" and _attr_str(die, "DW_AT_name") == "char":
+            meta.plain_char_encodings.add(_attr_int(die, "DW_AT_encoding"))
         if tag in _PRUNE_TAGS:
             continue
 
         if tag in ("DW_TAG_subprogram", "DW_TAG_subroutine_type"):
             _extract_calling_convention(die, meta, CU, cache=cache)
-            # Don't descend into subprogram children — not needed for CC extraction
-            # and avoids traversing all local variables, params, inlined calls
             continue
 
         if tag in ("DW_TAG_structure_type", "DW_TAG_class_type"):

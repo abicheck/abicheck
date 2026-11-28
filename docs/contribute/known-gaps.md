@@ -128,19 +128,7 @@ dependency walk and debug roots to every member. No open gap remains.
 
 <!-- no-canary: pinned by the stripped nightly's strict-xfail entries in abiforge/known.py, which fail once the answer changes -->
 
-#### castxml lays out a gcc `-fpack-struct=1` record with a zero-width bit-field by clang's rule (2026-11-21)
-
-**Status (2026-11-21): OPEN.** Under `-fpack-struct=1`, gcc rounds an unnamed `unsigned : 0` barrier to the next *byte* (its alignment is capped at the pack value) while clang, and therefore castxml, round it to the next 32-bit unit; under `#pragma pack(1)` both round to the unit. For a gcc-built library audited with headers *and* DWARF, the header backend's record (castxml computes its own layout, given the build's `-fpack-struct=1`) replaces the binary's DWARF layout in the snapshot without a coherence check, so the report's offsets and sizes are clang's: `struct { unsigned a:7; unsigned :0; unsigned b:16; unsigned c:3; unsigned char tail; }` reads `b` at bit 32 and size 64 bits, where the binary's own DWARF says bit 8 and 40 bits. The verdict stays `BREAKING`, so only an exact assertion sees it. The clang header backend does not have this problem for layout it backfills from DWARF (`extract/dwarf_layout_backfill.py`, `dwarf_layout_coherence`); closing it needs the same DWARF-vs-header corroboration on the castxml path, with DWARF authoritative for a layout it establishes. `wrong-detail` (and `wrong-kind` where the castxml layout shows no movement) on gcc + pack 1 + DWARF + castxml headers. Found by the `c_layout` fragment campaign (`abiforge/operators/fragments.py`). The barrier removals the reduction certificate added (`abiforge/model/reduction.py`) at widths 1 and 6 hit it too, for eight recorded cells per lane; the removals at widths 14, 16 and 30 and the width changes beside a barrier do not, because castxml's unit-rounded and gcc's byte-rounded layouts give the same rows there. Owner: `extract/headers/castxml/` / `dumper.py` (layout merge).
-
-<!-- no-canary: pinned by strict-xfail entries in abiforge/known.py (`_castxml_gcc_barrier`), which fail once the answer changes; minimal fixture in tests/test_abiforge_layout_model.py::test_gcc_pack_flag_and_pragma_differ_on_a_barrier -->
-
 ### Report and detector coverage
-
-#### A GNU-unique static whose inline owner was inlined away is not compared at DWARF depth (2026-11-12)
-
-**Status (2026-11-12): OPEN.** At `-O2` gcc inlines a header inline function into its only caller, and the function's static local stays exported as `STB_GNU_UNIQUE`. The binary-only and header-depth compares report the binding change (`symbol_binding_became_unique` when it first appears, `symbol_binding_lost_unique` under `-fno-gnu-unique`); the DWARF-depth compare of the same pair reports `func_added` or nothing. At `-O0`, where the owner is emitted, DWARF depth reports it too. Found by the edit corpus (`gnu_unique_static_added` on `cxx_more`, `gnu_unique_disabled` on `cxx_alt`, gcc `-O2`). Owner: `diff_platform_elf_symbols.py` / the DWARF-depth symbol view.
-`false-clean` — a GNU-unique binding change is missed when the static's owner left the binary.
-<!-- no-canary: pinned by the edit corpus's strict-xfail `gnu_unique_disabled` entry in abiforge/known.py, which fails once the answer changes -->
 
 #### castxml records no `volatile` qualifier on a member function (2026-11-08)
 
@@ -288,24 +276,6 @@ current emitter, which is unchanged.
 `false-clean` — a layout break on a type the old binary only declares reads COMPATIBLE at DWARF depth.
 <!-- canary: tests/test_dwarf_declaration_only_record_integration.py::test_declaration_only_old_record_reads_as_added -->
 
-#### castxml records no GNU contract attribute on a function (2026-11-12)
-
-**Status (2026-11-12): OPEN.** castxml 0.7 writes no `nonnull`, `returns_nonnull`, `malloc`, `format`, `warn_unused_result` (or any other GNU function attribute but a few x86-32 conventions) into a `<Function>`'s `attributes`, so `extract/headers/castxml/location.py`'s contract-token reader never sees one and `Function.contract_attributes` stays empty on both sides. Adding or dropping such an attribute reads `NO_CHANGE` at castxml headers depth, where the clang and native gcc backends report `func_contract_attribute_added`/`_removed` (COMPATIBLE_WITH_RISK). Found by the edit corpus (`func_contract_attribute_added`/`_removed` on `c_elf`, strict xfails in `abiforge/known.py`). Closing it: recover the tokens from the declaration's own (preprocessed) text, the way `extract/headers/castxml/calling_convention.py` already recovers `ms_abi`/`sysv_abi`. Owner: `extract/headers/castxml/`.
-`false-clean` — a castxml dump misses a function's added or withdrawn contract attribute.
-<!-- canary: tests/test_header_backend_fact_gaps_integration.py::test_castxml_records_no_gnu_contract_attribute -->
-
-#### Only the clang header backend marks a `va_list` parameter (2026-11-12)
-
-**Status (2026-11-21): OPEN, narrowed.** `Param.is_va_list` is read by the clang backend (`extract/headers/clang/qualifiers.py`, the x86-64 `__va_list_tag *` spelling) and, since extractor generation 91, by castxml (`extract/headers/castxml/type_resolution.param_is_va_list`, which follows the `Argument`'s `original_type` typedef chain to `__builtin_va_list`; the earlier gap was abicheck's reader dropping `original_type`, not castxml). The native gcc plugin still never establishes it and DWARF marks it unsupported, so a parameter that becomes or stops being a `va_list` reads only `func_params_changed` at gcc headers depth, without `param_became_va_list`/`param_lost_va_list`. The verdict is unaffected. Found by the edit corpus (`param_became_va_list`/`param_lost_va_list` on `c_elf`). Owner: `extract/headers/gcc/`.
-`false-clean` — the va_list-specific finding is missing on the gcc header backend.
-<!-- canary: tests/test_header_backend_fact_gaps_integration.py::test_only_the_clang_backend_marks_a_va_list_parameter -->
-
-#### The native gcc header backend records no dynamic exception specification (2026-11-12)
-
-**Status (2026-11-12): OPEN.** `Function.exception_spec` comes from castxml's `throw` attribute and clang's `throw(...)` spelling; the gcc plugin (`extract/headers/gcc/gcc_facts.cc`, `projection.py`) emits no `TYPE_RAISES_EXCEPTIONS` list, so a C++14 `throw(int)` -> `throw(int, long)` reads `NO_CHANGE` at gcc headers depth where castxml and clang report `func_exception_spec_changed` (COMPATIBLE_WITH_RISK). Found by the edit corpus (`func_exception_spec_widened` on `cxx_more`, before C++17). Owner: `extract/headers/gcc/`.
-`false-clean` — a gcc-backend dump misses a changed dynamic exception specification.
-<!-- canary: tests/test_header_backend_fact_gaps_integration.py::test_the_gcc_backend_records_no_dynamic_exception_spec -->
-
 #### The native gcc header backend keeps an unexported declaration PUBLIC (2026-11-12)
 
 **Status (2026-11-14): NARROWED.** The consequences below are fixed: `surface_facts.public_header_contract_fact` now writes the scope-aware contract fact even when the record's visibility already bridges to public, so export narrowing keeps the declaration and the old and new sides pair (`declared_exports_defined` and `inline_function_outlined` now agree under `headers.gcc`). What remains is the record itself: the gcc backend still writes `Visibility.PUBLIC` where castxml and clang write `HIDDEN`; every surface fact is right. Original report: a function a public header declares but the library does not export is recorded `Visibility.HIDDEN` (with `binary_exported` false) by castxml and clang, but `Visibility.PUBLIC` (with `binary_exported` false) by the gcc plugin backend (`extract/headers/gcc/backend.py` sets only the surface facts). The old and new sides of a declaration that gains an export, or of an inline function moved out of line, then fail to pair, and the change reads `func_added` instead of `func_export_added`/`func_lost_inline` (both COMPATIBLE, so the verdict holds). Found by the edit corpus (`declared_exports_defined` on `c_elf`, `inline_function_outlined` on `cxx_more`). Owner: `extract/headers/gcc/`.
@@ -329,12 +299,6 @@ and exception-handler behavior with identical export names.
 `false-positive` — a compatible library change, or a debug build versus its stripped copy, reports C++ variant or RTTI/vtable exports as added or removed.
 <!-- canary: tests/test_dwarf_lane_extractor_parity.py::test_a_ctor_variant_folded_into_its_described_family_gets_no_record -->
 <!-- canary: tests/test_dwarf_lane_extractor_parity.py::test_a_stripped_copy_compared_with_its_debug_build_reads_metadata_removed -->
-
-#### A clang-built plain-`char` signedness flip reads `NO_CHANGE` at DWARF depth (2026-11-09)
-
-**Status (2026-11-10): OPEN.** The DWARF lane reads `-funsigned-char`/`-fsigned-char` from `DW_AT_producer` (`compare/toolchain_flags._diff_char_signedness`, extractor generation 50), which gcc records and clang does not unless built with `-grecord-command-line`; gcc built with `-gno-record-gcc-switches` records nothing either. A side whose producer records no switches has an unknown setting (never the target default), so a clang rebuild with `-funsigned-char` reports nothing. Closing it means reading the plain `char` base type's `DW_AT_encoding` (`DW_ATE_signed_char`/`DW_ATE_unsigned_char`), a new persisted advanced-DWARF fact read by `extract/` and diffed in `compare/toolchain_flags.py`.
-`false-clean` — a clang-built (or switch-less gcc) library's char-signedness flip is invisible without build data.
-<!-- canary: tests/test_dwarf_lane_extractor_parity.py::test_clang_char_signedness_flip_is_still_unread -->
 
 #### A castxml base whose bare leaf two records share is not resolved by the leak walk (2026-11-05)
 
@@ -644,7 +608,9 @@ per-item status in the
 #### An `-O2` rebuild of a C++ library that uses `std::string` reads as a risk on gcc, or a break on MinGW (2026-11-08)
 
 **Status (2026-11-09): OPEN, narrowed.** Rebuilding the same `std::string`-using library at `-O2` instead of `-O0` inlines the weak (vague-linkage) `std::` template instantiations the `-O0` build exported. On ELF that noise is fixed (ADR-089 A7: weak `std::`/`__gnu_cxx::` copies and version-covered imports are demoted with a recorded rule, and clang's declaration-only `std::string` DIE no longer fakes `struct_return_convention_changed`). gcc also drops `__stack_chk_fail`, because `-O2` leaves no frame `-fstack-protector-strong` must guard. Since extractor generation 49 the snapshot records every compilation unit's protector setting from its `DW_AT_producer` (`abicheck.cu_stack_protector`), and `policy/stack_canary_provenance.py` demotes a lost canary when every unit on both sides records the protector still on and no weaker; the `c_core` `-m32` placement drop (`g_counter` `0x4010` -> `0x4008`, `exported_object_alignment_reduced` 16 -> 8) is demoted at every evidence level by `policy/address_alignment_bound.py`, since no declared requirement supports it. Two residues remain. (1) **Binary only** (no DWARF, or clang without `-grecord-command-line`), no unit records the flag, so the lost canary keeps its RISK (exit 0) with `confidence: medium` and `review_evidence.note` saying the evidence is weaker (gcc `cxx_stdlib`, and `c_core` at `-m32`). This is the intended answer for that evidence, not a fault in the code. The demotion also requires every exported function to lie in a unit that records its setting, so an object linked without `-g` keeps the RISK; a *non-exported* function from such an object is not checked, and a canary lost only there would still be demoted. (2) MinGW g++ on Windows (libstdc++, PE) still reads BREAKING (`func_removed`, `func_visibility_changed`; v1 corpus, integration windows-latest leg): a PE export directory records no binding, so the coalesced-copy rule has no signal there (ADR-089's PE limit). On macOS (libc++, Mach-O) the rebuild reads `NO_CHANGE`. Under `-D_GLIBCXX_USE_CXX11_ABI=0` from C++20 on, the `-O0` build also exported a weak `std::less<const char*>::operator()`, which kept a RISK on gcc and clang at every evidence level because the customization-point owner (`extract/stdlib_local_origin.py`) took any argument but a bare builtin for a program-defined type. Fixed (2026-11-10): the owner now asks the shared std-scope scanner (`extract/mangled_foreign_template_args.py`) for a proof that only builtins, their pointers/references/cv-qualifications and standard types appear. An unread name stays the library's. Still open: the origin a snapshot records at dump time (`elf_metadata`) attributes a function-local static of such a specialization to the library, and fixing that needs an extractor generation. Found by the config-matrix corpus (`rebuild_optimized`, `cxx_stdlib`). `false-positive`. Owner: `extract/` (PE coalescing evidence).
-<!-- no-canary: the corpus strict xfails (abiforge/known.py, narrowed to gcc binary-only and PE) and tests/test_rebuild_toolchain_drift_integration.py::test_optimization_rebuild_reads_compatible fail once the residue moves -->
+A GCC 14 MinGW cross-build confirmed that a client linked to the old DLL's exported `std::char_traits<char>::length` carries an import that the new DLL cannot satisfy. The breaking verdict is justified for that client. The open discrepancy concerns the declared-interface client. The i386 ELF binary-only case is covered by the corpus's independent canary-import rule.
+
+<!-- no-canary: the PE corpus strict xfail (abiforge/known.py) and tests/test_rebuild_toolchain_drift_integration.py::test_optimization_rebuild_reads_compatible fail once the residue moves -->
 
 #### A typedef retargeted inside a template argument still reads as a removal plus an addition under headers (2026-10-25)
 

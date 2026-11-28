@@ -26,8 +26,10 @@ import re
 from pathlib import Path
 from xml.etree.ElementTree import Element
 
-from ....model.cc_attributes import CC_ATTRIBUTE_BASES
+from ....model.cc_attributes import CC_ATTRIBUTE_BASES, is_cc_attribute
+from ....model.special_member_identity import split_top_level
 from .context import CastxmlParserContext
+from .location import contract_attributes
 from .preprocessed_text import (
     LOOKAHEAD_LINES as _LOOKAHEAD_LINES,
     LOOKBACK_LINES as _LOOKBACK_LINES,
@@ -267,3 +269,83 @@ def source_calling_conventions(
         # Spelling the target's default convention changes nothing.
         found.discard(table.default_cc)
     return found
+
+
+_NULL_CONTRACT = re.compile(
+    r"(?:__)?(returns_nonnull|nonnull)(?:__)?(?:\s*\(\s*([0-9]+(?:\s*,\s*[0-9]+)*)\s*\))?"
+)
+
+
+def source_null_contracts(
+    ctx: CastxmlParserContext, el: Element, name: str
+) -> set[str]:
+    """Read direct GNU nullability attributes from an unambiguous preprocessed declaration."""
+    if not name or ctx.preprocessed is None:
+        return set()
+    located = _declaration_lines(ctx, el)
+    if located is None:
+        return set()
+    lines, line_no = located
+    if not any(
+        "nonnull" in line
+        for line in lines[
+            max(0, line_no - 1 - _LOOKBACK_LINES) : line_no - 1 + _LOOKAHEAD_LINES
+        ]
+    ):
+        return set()
+    window, start, end = _code_window(lines, line_no)
+    matches = list(
+        re.compile(rf"(?<![\w:]){re.escape(name)}\s*\(").finditer(window, start, end)
+    )
+    if len(matches) != 1:
+        return set()
+    pos = matches[0].start()
+    if _pointer_return_declarator_start(window[:pos]) is not None:
+        return set()
+    outer = _declaration_outside_params(window, name, pos)
+    # A shared declaration can give its individual declarators different attributes.
+    if len(split_top_level(outer)) != 1:
+        return set()
+    found = set()
+    for group in _GNU_ATTRIBUTE_RE.finditer(outer):
+        before = outer[: group.start()]
+        if before.count("(") != before.count(")"):
+            continue
+        end = _matching_paren(outer, group.end() - 1)
+        if end < 0:
+            continue
+        body = outer[group.end() : end].strip()
+        if not (body.startswith("(") and body.endswith(")")):
+            continue
+        for attr in split_top_level(body[1:-1]):
+            m = _NULL_CONTRACT.fullmatch(attr.strip())
+            if m:
+                indices = ",".join(i.strip() for i in m[2].split(",")) if m[2] else ""
+                found.add(f"{m[1]}({indices})" if indices else m[1])
+    return found
+
+
+def contract_attributes_with_source(
+    ctx: CastxmlParserContext, el: Element, name: str
+) -> list[str]:
+    """CastXML's contract attributes, plus a calling convention it dropped.
+
+    CastXML omits GNU x86-64 conventions (``ms_abi``/``sysv_abi``) from its
+    ``attributes`` string; when it records no convention at all, the one the
+    declaration spells in its own text is added (see
+    :mod:`.calling_convention`). A convention CastXML did report is never
+    second-guessed.
+    """
+    attrs = contract_attributes(el.get("attributes", ""))
+    recorded = {a.partition("(")[0] for a in attrs}
+    additional = {
+        token
+        for token in source_null_contracts(ctx, el, name)
+        if token.partition("(")[0] not in recorded
+    }
+    if additional:
+        attrs = sorted(set(attrs) | additional)
+    if any(is_cc_attribute(a) for a in attrs):
+        return attrs
+    extra = source_calling_conventions(ctx, el, name)
+    return sorted(set(attrs) | extra) if extra else attrs

@@ -31,6 +31,26 @@ static std::string spelled(tree t) {
   char *buf=nullptr; size_t n=0; FILE *f=open_memstream(&buf,&n);
   print_generic_expr(f,t,TDF_NONE); fclose(f); std::string s(buf,n);free(buf);return s;
 }
+#ifdef GCC_CPP
+// TREE_PURPOSE belongs to noexcept expressions. A dynamic throw list
+// carries its exception types in TREE_VALUE (null for throw()).
+static void exception_spec(tree function_type) {
+  tree spec = TYPE_RAISES_EXCEPTIONS(function_type);
+  if (!spec || TREE_PURPOSE(spec)) {
+    fprintf(out, ",\"exception_spec\":\"\"");
+    return;
+  }
+  std::string types;
+  for (tree entry = spec; entry; entry = TREE_CHAIN(entry)) {
+    tree type = TREE_VALUE(entry);
+    if (!type) break;
+    if (!TYPE_P(type)) return;
+    if (!types.empty()) types += ", ";
+    types += spelled(type);
+  }
+  fprintf(out, ",\"exception_spec\":%s", q(("throw(" + types + ")").c_str()).c_str());
+}
+#endif
 static std::string unalias(tree t) {
   std::string text=spelled(TYPE_MAIN_VARIANT(t));
   const char *cv=TYPE_READONLY(t)?(TYPE_VOLATILE(t)?"const volatile":"const"):(TYPE_VOLATILE(t)?"volatile":"");
@@ -55,6 +75,24 @@ static std::string identity(tree t) {
   while(t && (POINTER_TYPE_P(t)||TREE_CODE(t)==REFERENCE_TYPE||TREE_CODE(t)==ARRAY_TYPE))t=TREE_TYPE(t);
   if(!t || !(RECORD_OR_UNION_TYPE_P(t)||TREE_CODE(t)==ENUMERAL_TYPE))return "null";
   return q(spelled(TYPE_MAIN_VARIANT(t)).c_str());
+}
+// A parameter declared as an array is adjusted to a pointer by both
+// frontends. Match the builtin array element by type identity. On targets
+// with a pointer typedef, only its typedef chain distinguishes it from an
+// ordinary pointer with the same representation.
+static bool va_list_parameter(tree type) {
+  if (!va_list_type_node) return false;
+  if (TREE_CODE(va_list_type_node) == ARRAY_TYPE && TREE_CODE(type) == POINTER_TYPE)
+    return TYPE_MAIN_VARIANT(TREE_TYPE(type)) == TYPE_MAIN_VARIANT(TREE_TYPE(va_list_type_node));
+  for (tree current = type; current;) {
+    tree decl = TYPE_NAME(current);
+    if (!decl || TREE_CODE(decl) != TYPE_DECL) break;
+    if (DECL_NAME(decl) && !strcmp(name(decl), "__builtin_va_list")) return true;
+    tree original = DECL_ORIGINAL_TYPE(decl);
+    if (original == current) break;
+    current = original;
+  }
+  return false;
 }
 static unsigned pointer_depth(tree t) {unsigned n=0;while(t&&(POINTER_TYPE_P(t)||TREE_CODE(t)==REFERENCE_TYPE)){n++;t=TREE_TYPE(t);}return n;}
 static const char *param_kind(tree t) {return TREE_CODE(t)==REFERENCE_TYPE?(TYPE_REF_IS_RVALUE(t)?"rvalue_ref":"reference"):POINTER_TYPE_P(t)?"pointer":"value";}
@@ -162,12 +200,15 @@ static void decl(void *data,void *) {
   }
   if(code==FUNCTION_DECL) {
     tree ft=TREE_TYPE(d); abi("return_abi",TREE_TYPE(ft));fprintf(out,",\"return_pointer_depth\":%u",pointer_depth(TREE_TYPE(ft)));
+#ifdef GCC_CPP
+    exception_spec(ft);
+#endif
     fprintf(out,",\"variadic\":%s",TYPE_ARG_TYPES(ft)?(stdarg_p(ft)?"true":"false"):"null");
     fprintf(out,",\"return_type\":%s,\"return_identity\":%s,\"parameters\":[",q(spelled(TREE_TYPE(ft)).c_str()).c_str(),identity(TREE_TYPE(ft)).c_str());
     bool comma=false;unsigned ai=0;tree argument=DECL_ARGUMENTS(d);
     for(tree a=TYPE_ARG_TYPES(ft);a;a=TREE_CHAIN(a)) {
       tree t=TREE_VALUE(a);if(t==void_type_node)break;
-      fprintf(out,"%s{\"type\":%s,\"identity\":%s,\"default\":%s",comma?",":"",q(spelled(t).c_str()).c_str(),identity(t).c_str(),TREE_PURPOSE(a)?q(spelled(TREE_PURPOSE(a)).c_str()).c_str():"null");abi("abi",t);fprintf(out,",\"param_kind\":%s,\"pointer_depth\":%u,\"restrict\":%s",q(param_kind(t)).c_str(),pointer_depth(t),TYPE_RESTRICT(argument?TREE_TYPE(argument):t)?"true":"false");fprintf(out,",\"implicit_this\":%s,\"artificial\":%s,\"name\":%s}",TREE_CODE(ft)==METHOD_TYPE && ai==0?"true":"false",argument && DECL_ARTIFICIAL(argument)?"true":"false",argument?q(name(argument)).c_str():"null");if(argument)argument=DECL_CHAIN(argument);ai++;comma=true;
+      fprintf(out,"%s{\"va_list\":%s,\"type\":%s,\"identity\":%s,\"default\":%s",comma?",":"",va_list_parameter(argument ? TREE_TYPE(argument) : t)?"true":"false",q(spelled(t).c_str()).c_str(),identity(t).c_str(),TREE_PURPOSE(a)?q(spelled(TREE_PURPOSE(a)).c_str()).c_str():"null");abi("abi",t);fprintf(out,",\"param_kind\":%s,\"pointer_depth\":%u,\"restrict\":%s",q(param_kind(t)).c_str(),pointer_depth(t),TYPE_RESTRICT(argument?TREE_TYPE(argument):t)?"true":"false");fprintf(out,",\"implicit_this\":%s,\"artificial\":%s,\"name\":%s}",TREE_CODE(ft)==METHOD_TYPE && ai==0?"true":"false",argument && DECL_ARTIFICIAL(argument)?"true":"false",argument?q(name(argument)).c_str():"null");if(argument)argument=DECL_CHAIN(argument);ai++;comma=true;
     }
     fprintf(out,"]");
   }

@@ -56,7 +56,7 @@ SYMBOL_FACTS: list[FactDefinition] = [
         owner="Param",
         field="is_va_list",
         value_type="bool",
-        producing_backends=("clang",),
+        producing_backends=("clang", "gcc-experimental"),
         persisted=True,
         identity_relevant=False,
         comparable=True,
@@ -67,12 +67,8 @@ SYMBOL_FACTS: list[FactDefinition] = [
             "abicheck.model.semantic_ir_function_signature:_signature_inputs",
         ),
         notes=(
-            "CastXML never populates this fact at all — its blanket "
-            "False is unconditionally correct-as-not-collected, on "
-            "any schema version. Guarded by "
-            "the stale 'clang_va_list' fact family (model.snapshot_reliability) for the clang "
-            "producer only (deliberately excludes hybrid — see the "
-            "field's own docstring)."
+            "CastXML writes the Fact sibling directly. Header producers recognize the builtin through "
+            "type identity or typedef evidence. Older dumps can lack this fact."
         ),
     ),
     # ── Phase 5's fourth batch: Variable's own case-(b) fields ─────────
@@ -399,7 +395,7 @@ SYMBOL_FACTS: list[FactDefinition] = [
         owner="Function",
         field="exception_spec",
         value_type="str | None",
-        producing_backends=("castxml", "clang"),
+        producing_backends=("castxml", "clang", "gcc-experimental"),
         persisted=True,
         identity_relevant=False,
         comparable=True,

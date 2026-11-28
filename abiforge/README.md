@@ -119,6 +119,20 @@ evidence over this fragment, not a statement about all of C or C++.
 python -m abiforge.run.fragment_campaign OUT   # receipt.json + cells.csv
 ```
 
+### Frozen source clients on Linux
+
+The 28 cases in `model/client_contracts.py` cover 14 C17 and 14 C++17
+public-header edits. Each pairs two declarations with a small client and
+the expected abicheck finding kinds. The integration test builds a stripped
+ELF provider for each header, compiles the same client against both with
+warnings treated as errors, and compares the providers with CastXML header
+evidence. For example, one C client checks the offset of a nested payload’s
+trailing field, and one C++ client relies on an implicit constructor.
+
+```bash
+python -m pytest -o addopts='' tests/test_abiforge_client_contracts.py
+```
+
 ## Boundaries
 
 `tests/test_abiforge_boundaries.py` (in the abicheck repository) checks that
@@ -139,6 +153,15 @@ against oneDAL, withdraws the queue overloads from a generated bridge, runs
 already-linked consumers, recompiles their source, and checks the exact grouped
 removals through the abicheck CLI. It also compares the unchanged bridge. These
 cells are independent of the plain C/C++ operator ledger.
+
+The ledger declares 300 change kinds through operator expectations. Seven
+additional kinds have tests at the layer that exposes them. Five
+`STRUCT_*` findings are checked against compiled DWARF before report
+deduplication. Source replay checks `PUBLIC_TYPEDEF_TARGET_CHANGED`.
+A stored baseline marked as having unreliable virtual slot order exercises
+the `VIRTUAL_METHOD_ADDED` fallback. The same test checks the slot-level
+finding produced by a freshly extracted baseline.
+
 
 ```bash
 micromamba create -y -p "$PWD/sdk" -c https://software.repos.intel.com/python/conda \
@@ -224,3 +247,25 @@ python -m abiforge.run.duplicate_provider "$DPC_DSO" "$CPU_DSO" "$DPC_CLIENT" "$
 ```
 
 [Linux oneDAL 2025.9 CPU/DPC binding and release verdict](../research/onedal-coverage/product/duplicate-provider.json)
+
+### Cross-checks on released libraries and compiled clients
+
+On Debian amd64, comparing packaged zlib 1.2.13 and 1.3.1 with each release's
+own headers reports `NO_CHANGE` in both directions. Comparing the stripped
+libraries alone reports `UNCONFIRMED`. A client built against each release
+compressed and decompressed a buffer with both libraries. This checks the
+runtime paths of `compress` and `uncompress`.
+
+For the GCC 14 i386 `c_core` optimization rebuild, the default Debian build
+reports `COMPATIBLE`. With `-fstack-protector-strong`, the old library imports
+`__stack_chk_fail` and the optimized library drops it. The independent import
+check licenses `COMPATIBLE_WITH_RISK`. A client linked once against the old
+library called `fill_rec` and `add_ints` successfully with both under QEMU.
+
+For the MinGW GCC 14 `cxx_stdlib` rebuild, the scope of the client matters.
+The DLL built at `-O0` exports `_ZNSt11char_traitsIcE6lengthEPKc`.
+An executable linked through its import library has an actual import for
+that name from the DLL. The `-O2` export directory lacks it. This validates
+the reported removal for an export-table client. Under Wine 10 the same executable succeeds with the old DLL and fails on
+the missing import with the optimized DLL. A separately linked client calls
+all three functions from the public header successfully with both DLLs.

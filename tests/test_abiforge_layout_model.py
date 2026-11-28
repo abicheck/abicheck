@@ -118,3 +118,22 @@ def test_gcc_pack_flag_and_pragma_differ_on_a_barrier(tmp_path: Path) -> None:
         [str(tmp_path / "pragma")], capture_output=True, text=True, check=True
     )
     assert int(out.stdout) == 32  # next unit
+
+
+def test_castxml_compares_gcc_packed_barriers_at_compiled_offsets(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from abiforge.model.seeds import SEED_BY_NAME
+    from abiforge.operators import OP_BY_NAME
+    from abiforge.run.harness import BaselineCache, _as_config, run_operator
+
+    if _family("gcc") != "gcc" or not shutil.which("castxml"):
+        pytest.skip("requires GCC and CastXML")
+    seed = SEED_BY_NAME["c_layout"]
+    cfg = _as_config(seed, "gcc")
+    cfg = cfg.with_(flags=replace(cfg.flags, pack=1), header_backend="castxml")
+    cache = BaselineCache(tmp_path / "baseline")
+    for name, op in OP_BY_NAME.items():
+        if name.startswith("bitfield_") and "barrier" in name:
+            result = run_operator(op, seed, cfg, cache, tmp_path)
+            assert not result.failures, (name, result.failures)

@@ -70,6 +70,31 @@ _HEADERS: dict[str, object] = {}
 
 KIND_OPERATORS: tuple[EditOp, ...] = (
     _op(
+        "polymorphic_record_gained_storage",
+        "k.svg",
+        _replace(
+            "k.svg", ("virtual int f();", "virtual int f(); long long generation;")
+        ),
+        "a public polymorphic base grows, shifting the secondary base and "
+        "invalidating the size reserved by consumers for derived objects",
+        constructs=("struct",),
+        expected=frozenset({"TYPE_FIELD_ADDED"}),
+    ),
+    _op(
+        "diamond_construction_tables_reordered",
+        "k.vtt",
+        _replace(
+            "k.vtt", ("KVDiamond : KVLeft, KVRight", "KVDiamond : KVRight, KVLeft")
+        ),
+        "swapping two direct bases of a diamond swaps their construction "
+        "vtable references while preserving the number of VTT entries",
+        expected=frozenset({"VTT_ENTRY_TARGET_CHANGED"}),
+        precondition=lambda c: (
+            _elf(c) or ("requires ELF64" if c.flags.bits == 32 else None)
+        ),
+        host_arch=frozenset({"x86_64", "amd64"}),
+    ),
+    _op(
         "virtual_bases_reordered",
         "k.vbo",
         _replace("k.vbo", ("virtual KVA, virtual KVB", "virtual KVB, virtual KVA")),

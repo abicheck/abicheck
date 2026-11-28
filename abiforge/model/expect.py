@@ -233,7 +233,7 @@ class BinaryLicence:
         return replace(
             exp,
             verdict_max=self.verdict_max,
-            note=f"{exp.note} [licensed: {self.fact} confirmed by nm]".strip(),
+            note=f"{exp.note} [licensed: {self.fact} confirmed by binutils]".strip(),
         )
 
 

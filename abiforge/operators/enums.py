@@ -44,6 +44,12 @@ _VALUE = frozenset({"ENUM_MEMBER_VALUE_CHANGED", "ENUM_LAST_MEMBER_VALUE_CHANGED
 
 # edit -> (operator suffix, enumerators or None for opaque, why, truth)
 _EDITS: dict[str, tuple[str, str | None, str, dict[str, Any]]] = {
+    "merge": (
+        "enumerator_aliases_replaced",
+        "{p}A, {p}D",
+        "{p}B and {p}C disappear and {p}D takes their value",
+        {"expected": frozenset({"ENUM_MEMBER_ADDED", "ENUM_MEMBER_REMOVED"})},
+    ),
     "append": (
         "enumerator_appended",
         "{p}A, {p}B, {p}C, {p}D",

@@ -56,18 +56,11 @@ from .extract.debug_dump import (
 from .extract.dwarf_layout_backfill import (
     backfill_dwarf_layout,
     dwarf_layout_types_or_empty,
+    reconcile_packed_c_layout,
     resolve_snapshot_layout_coherence,
 )
 from .extract.elf_symbol_classify import (
-    # ELF visibility/symbol-classification helpers live in the sibling module
-    # (dumper.py is at the file-size cap); re-exported here so
-    # ``dumper._elf_classify_symbols``/``dumper._populate_elf_visibility``/
-    # ``dumper._pyelftools_exported_symbols`` remain valid bare-name calls in
-    # ``_dump_elf``/``_try_dwarf_snapshot``/``_build_symbol_only_snapshot``
-    # (and in the Mach-O/PE paths) and existing test patch targets. Because
-    # every caller still lives in ``dumper``, a bare-name call resolves through
-    # this module's namespace at call time, so ``monkeypatch.setattr(dumper,
-    # "_pyelftools_exported_symbols", ...)`` keeps taking effect.
+    # Re-exported for callers that patch the dump module during extraction.
     _ELF_VIS_MAP as _ELF_VIS_MAP,
     _HIDDEN_VIS as _HIDDEN_VIS,
     _elf_classify_symbols as _elf_classify_symbols,
@@ -580,10 +573,7 @@ def _dump_elf(
             extra_hash_dirs=extra_hash_dirs,
             frontend_context=frontend_context,
         )
-        # Host DWARF describes the host-compiled binary's own layout --
-        # meaningless for a SYCL/DPC++ device-target AST pass (a different
-        # architecture/ABI can have different sizes/offsets); backfilling
-        # by name would attach unrelated host data (Codex review).
+        # Host DWARF cannot corroborate a device architecture.
         _is_device_context = ast_result.frontend_context_kind == "device"
         dwarf_layout_types = (
             []
@@ -605,6 +595,14 @@ def _dump_elf(
 
     _backfilled_types, _layout_coherence = backfill_dwarf_layout(
         list(ast_result.types), dwarf_layout_types, dwarf_meta.struct_odr_conflicts
+    )
+    _backfilled_types, header_ir = reconcile_packed_c_layout(
+        ast_result,
+        _backfilled_types,
+        dwarf_meta,
+        dwarf_adv,
+        lang,
+        resolved_debug_format,
     )
     _dwarf_layout_coherence, _dwarf_layout_coherence_mismatches = (
         resolve_snapshot_layout_coherence(
@@ -628,7 +626,7 @@ def _dump_elf(
         **ast_result.typedef_snapshot_fields(),
         constants=ast_result.constants,
         constant_entity_ids=ast_result.constant_entity_ids,
-        semantic_ir=ast_result.semantic_ir,
+        semantic_ir=header_ir,
         elf=elf_meta,
         dwarf=dwarf_meta,
         dwarf_advanced=dwarf_adv,

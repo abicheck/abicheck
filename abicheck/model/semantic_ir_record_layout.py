@@ -118,6 +118,27 @@ def with_record_layout(ir: SemanticIR, records: Iterable[RecordType]) -> Semanti
     return dataclasses.replace(ir, occurrences={**ir.occurrences, **changed})
 
 
+def with_compiled_record_sizes(
+    ir: SemanticIR | None, headers: Iterable[RecordType], compiled: Iterable[RecordType]
+) -> SemanticIR | None:
+    """Replace a corroborated header occurrence's size with its compiled size."""
+    if ir is None:
+        return None
+    sizes = {
+        new.entity_id: (layout_fact(old.size_bits), layout_fact(new.size_bits))
+        for old, new in zip(headers, compiled, strict=True)
+        if new.entity_id is not None and old.size_bits != new.size_bits
+    }
+    if not sizes:
+        return ir
+    occurrences = dict(ir.occurrences)
+    for key, entity in ir.occurrences.items():
+        pair = sizes.get(key.entity_id)
+        if pair and entity.size_bits == pair[0]:
+            occurrences[key] = dataclasses.replace(entity, size_bits=pair[1])
+    return dataclasses.replace(ir, occurrences=occurrences)
+
+
 def entity_layout(entity: CanonicalEntity | None) -> tuple[Fact[int], Fact[int]]:
     """``(size_bits, alignment_bits)`` of *entity*, ``NOT_COLLECTED`` for none."""
     if entity is None:

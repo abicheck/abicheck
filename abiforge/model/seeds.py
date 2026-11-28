@@ -971,6 +971,18 @@ _LAYOUT_SLOTS: tuple[str, ...] = tuple(f"@@{r}@@" for r in _LAYOUT_ROLES)
 # reaches (``abiforge.operators.kinds``): one self-contained declaration group
 # per role, named ``K*``/``k*`` so they collide with nothing else here.
 _KIND_ROLES: dict[str, RoleText] = {
+    "k.vtt": (
+        "struct KVRoot { virtual int phase(); int value; };\n"
+        "struct KVLeft : virtual KVRoot { int phase(); };\n"
+        "struct KVRight : virtual KVRoot { int phase(); };\n"
+        "struct KVDiamond : KVLeft, KVRight { int phase(); };\n"
+        "KVDiamond* kv_make();",
+        "int KVRoot::phase() { return 1; }\n"
+        "int KVLeft::phase() { return 2; }\n"
+        "int KVRight::phase() { return 3; }\n"
+        "int KVDiamond::phase() { return 4; }\n"
+        "KVDiamond* kv_make() { return new KVDiamond(); }",
+    ),
     "k.vbo": (
         "struct KVA { int a; };\nstruct KVB { int b; };\n"
         "struct KVD : virtual KVA, virtual KVB { int d; };\nint kvd_use(KVD* p);\n"

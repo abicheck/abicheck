@@ -42,7 +42,9 @@ if TYPE_CHECKING:
     from ..dwarf_metadata import DwarfMetadata
     from ..dwarf_unified import DwarfSession
     from ..elf_metadata import ElfMetadata
-    from ..model.dwarf_facts import StructLayout
+    from ..model.dwarf_facts import AdvancedDwarfMetadata, StructLayout
+    from ..model.semantic_ir import SemanticIR
+    from .headers.manifest import ElfHeaderAstResult
 
 
 def _record_from_layout(layout: StructLayout) -> RecordType:
@@ -389,3 +391,87 @@ def resolve_snapshot_layout_coherence(
     if coherence is None:
         return "unavailable", ()
     return coherence.status, coherence.mismatched
+
+
+def compiled_packed_bitfields(
+    records: list[RecordType], metadata: DwarfMetadata
+) -> list[RecordType]:
+    """Use a compiled layout for a corroborated GCC packed bit-field struct.
+
+    CastXML uses Clang's allocation unit at an unnamed zero-width barrier.
+    GCC can round to a byte instead. Compare the entire named member sequence
+    including widths and type spellings before using any physical offset.
+    """
+    from collections import Counter
+
+    counts = Counter(record.qualified_name or record.name for record in records)
+    result = list(records)
+    for i, record in enumerate(records):
+        key = record.qualified_name or record.name
+        if counts[key] != 1 or key in metadata.struct_odr_conflicts:
+            continue
+        layout = metadata.structs.get(key)
+        if (
+            layout is None
+            or layout.is_union
+            or not layout.byte_size
+            or record.kind != "struct"
+            or record.bases
+            or record.virtual_bases
+            or not any(field.is_bitfield for field in record.fields)
+            or len(layout.fields) != len(record.fields)
+        ):
+            continue
+        pairs = list(zip(record.fields, layout.fields, strict=True))
+        if not all(
+            h.name
+            and h.name == d.name
+            and h.type == d.type_name
+            and (h.bitfield_bits or 0) == d.bit_size
+            and d.byte_offset is not None
+            for h, d in pairs
+        ):
+            continue
+        compiled = _record_from_layout(layout)
+        if compiled.size_bits == record.size_bits and all(
+            h.offset_bits == d.offset_bits
+            for h, d in zip(record.fields, compiled.fields, strict=True)
+        ):
+            continue
+        result[i] = replace_with_fact_sync(
+            record,
+            size_bits=compiled.size_bits,
+            # These plain C records have no base-subobject tail padding reuse.
+            data_size_bits=compiled.size_bits,
+            fields=[
+                replace(h, offset_bits=d.offset_bits)
+                for h, d in zip(record.fields, compiled.fields, strict=True)
+            ],
+        )
+    return result
+
+
+def reconcile_packed_c_layout(
+    ast_result: ElfHeaderAstResult,
+    records: list[RecordType],
+    dwarf_meta: DwarfMetadata,
+    dwarf_adv: AdvancedDwarfMetadata | None,
+    lang: str | None,
+    debug_format: str | None,
+) -> tuple[list[RecordType], SemanticIR | None]:
+    """Reconcile header and IR sizes only for a host GCC packed C build."""
+    header_ir = ast_result.semantic_ir
+    if (
+        lang == "c"
+        and ast_result.ast_producer == "castxml"
+        and ast_result.frontend_context_kind != "device"
+        and debug_format not in ("btf", "ctf")
+        and dwarf_adv is not None
+        and dwarf_adv.toolchain.compiler == "GCC"
+        and "-fpack-struct=1" in dwarf_adv.toolchain.abi_flags
+    ):
+        records = compiled_packed_bitfields(records, dwarf_meta)
+        from ..model.semantic_ir_record_layout import with_compiled_record_sizes
+
+        header_ir = with_compiled_record_sizes(header_ir, ast_result.types, records)
+    return records, header_ir
