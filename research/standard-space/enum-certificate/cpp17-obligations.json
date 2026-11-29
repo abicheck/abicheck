@@ -1,0 +1,97 @@
+{
+  "edition": "C++17 working draft N4659",
+  "scope": "enum pilot, LP64 Linux x86-64 GCC 14.2 and Clang 19.1.7",
+  "obligations": [
+    {
+      "id": "E01",
+      "clause": "dcl.enum",
+      "obligation": "Unfixed underlying type and signed width thresholds",
+      "status": "measured",
+      "evidence": "signed_promotions.py"
+    },
+    {
+      "id": "E02",
+      "clause": "dcl.enum",
+      "obligation": "Fixed underlying type and scoped default int",
+      "status": "measured",
+      "evidence": "signed_promotions.py"
+    },
+    {
+      "id": "E03",
+      "clause": "dcl.enum",
+      "obligation": "Fixed underlying out-of-range declarations",
+      "status": "measured",
+      "evidence": "source_controls.py"
+    },
+    {
+      "id": "E04",
+      "clause": "dcl.enum",
+      "obligation": "Opaque enum declarations",
+      "status": "measured",
+      "evidence": "source_controls.py"
+    },
+    {
+      "id": "E05",
+      "clause": "conv.prom",
+      "obligation": "First fitting promotion for an already determined unfixed value range on LP64",
+      "status": "proved-model",
+      "evidence": "PromotionRanges.lean"
+    },
+    {
+      "id": "E06",
+      "clause": "conv.prom",
+      "obligation": "Fixed underlying type integer promotion and scoped enum controls",
+      "status": "measured",
+      "evidence": "signed_promotions.py"
+    },
+    {
+      "id": "E07",
+      "clause": "expr.call",
+      "obligation": "Ellipsis, promotion and trailing argument across provider substitution",
+      "status": "measured",
+      "evidence": "signed_promotions.py"
+    },
+    {
+      "id": "E08",
+      "clause": "dcl.enum",
+      "obligation": "Derive value range from arbitrary initializer sequences including implicit successors",
+      "status": "open",
+      "evidence": null
+    },
+    {
+      "id": "E09",
+      "clause": "dcl.enum",
+      "obligation": "Model all legal underlying-type choices and implementation-defined extensions",
+      "status": "open",
+      "evidence": null
+    },
+    {
+      "id": "E10",
+      "clause": "over.ics.rank",
+      "obligation": "Overload selection among fixed underlying type and its promoted alternatives",
+      "status": "open",
+      "evidence": null
+    },
+    {
+      "id": "E11",
+      "clause": "expr.static.cast",
+      "obligation": "Classify explicit out-of-range conversions and undefined inputs before generating tests",
+      "status": "open",
+      "evidence": null
+    },
+    {
+      "id": "E12",
+      "clause": "expr.call",
+      "obligation": "Compose signed or wide enum aggregates with return lowering and register exhaustion",
+      "status": "open",
+      "evidence": null
+    },
+    {
+      "id": "E13",
+      "clause": "dcl.enum",
+      "obligation": "Review complete clause crosswalk including redeclarations, aliases, empty enums and non-ABI dispositions",
+      "status": "open",
+      "evidence": null
+    }
+  ]
+}
