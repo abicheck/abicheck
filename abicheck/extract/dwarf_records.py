@@ -41,6 +41,7 @@ from ..model.fact import Fact
 __all__ = [
     "access_from_dwarf",
     "backfill_variable_alignment",
+    "bitfield_offset_bits",
     "default_member_access_for_tag",
     "format_qualified_type_name",
     "local_vptr_member_offset_bits",
@@ -260,3 +261,21 @@ def backfill_variable_alignment(variables: list[Any], mangled: str, die: Any) ->
                 var.alignment_bits = align * 8
                 var.alignment_bits_fact = Fact.present(align * 8)
             return
+
+
+def bitfield_offset_bits(
+    die: Any, cu: Any, byte_offset: int | None, type_bytes: int | None, width: int
+) -> int | None:
+    """Bit position from the enclosing record's start, in target address order."""
+    if "DW_AT_data_bit_offset" in die.attributes:
+        return _attr_int(die, "DW_AT_data_bit_offset")
+    if byte_offset is None or "DW_AT_bit_offset" not in die.attributes:
+        return None
+    # DWARF v2-4 bit_offset counts from the high end of the storage unit.
+    high_offset = _attr_int(die, "DW_AT_bit_offset")
+    if cu.structs.little_endian:
+        unit_bytes = _attr_int(die, "DW_AT_byte_size") or type_bytes
+        if not unit_bytes:
+            return None
+        high_offset = unit_bytes * 8 - high_offset - width
+    return byte_offset * 8 + high_offset

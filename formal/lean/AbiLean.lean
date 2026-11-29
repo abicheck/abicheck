@@ -8,3 +8,5 @@ import AbiLean.RetFragment
 import AbiLean.MemberFragment
 import AbiLean.StructRetFragment
 import AbiLean.RecordEditFragment
+import AbiLean.PointerCall
+import AbiLean.LanguageScenarios

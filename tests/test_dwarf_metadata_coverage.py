@@ -8,6 +8,7 @@ branches, _attr_str/_attr_int edge cases, and _compute_fallback_type_info.
 
 from __future__ import annotations
 
+import types
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -403,18 +404,20 @@ class TestProcessMember:
             "DW_TAG_member",
             {
                 "DW_AT_name": "bf",
-                "DW_AT_data_member_location": 0,
+                "DW_AT_data_member_location": 4,
                 "DW_AT_bit_size": 3,
-                "DW_AT_data_bit_offset": 5,
+                "DW_AT_data_bit_offset": 37,
                 "DW_AT_bit_offset": 99,
             },
         )
         fi = _process_member(die, _CU(), {})
         assert fi is not None
         assert fi.bit_size == 3
+        assert fi.byte_offset == 4
         assert fi.bit_offset == 5
 
-    def test_bitfield_legacy_bit_offset(self):
+    @pytest.mark.parametrize(("little", "expected"), [(True, 16), (False, 12)])
+    def test_bitfield_legacy_bit_offset(self, little, expected):
         """When DW_AT_data_bit_offset absent, DW_AT_bit_offset is used."""
         die = _Die(
             "DW_TAG_member",
@@ -422,12 +425,15 @@ class TestProcessMember:
                 "DW_AT_name": "bf",
                 "DW_AT_data_member_location": 0,
                 "DW_AT_bit_size": 4,
+                "DW_AT_byte_size": 4,
                 "DW_AT_bit_offset": 12,
             },
         )
-        fi = _process_member(die, _CU(), {})
+        cu = _CU()
+        cu.structs = types.SimpleNamespace(little_endian=little)
+        fi = _process_member(die, cu, {})
         assert fi is not None
-        assert fi.bit_offset == 12
+        assert fi.bit_offset == expected
 
 
 # ── _process_enum ─────────────────────────────────────────────────────
