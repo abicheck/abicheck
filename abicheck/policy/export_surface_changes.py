@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Scope decisions for findings backed by dynamic export evidence."""
 
 from __future__ import annotations

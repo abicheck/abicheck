@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Match removed and added enumerators by value when both names are unique."""
 
 from __future__ import annotations

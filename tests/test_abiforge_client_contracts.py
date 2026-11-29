@@ -8,11 +8,14 @@ import pytest
 
 from abiforge.checkers.abicheck import answer, snapshot
 from abiforge.model.client_contracts import CASES
+from abiforge.model.compatible_client_contracts import CASES as COMPATIBLE_CASES
 
 
 @pytest.mark.integration
 @pytest.mark.skipif(sys.platform != "linux", reason="ELF provider pairs")
-@pytest.mark.parametrize("case", CASES, ids=lambda case: case.name)
+@pytest.mark.parametrize(
+    "case", (*CASES, *COMPATIBLE_CASES), ids=lambda case: case.name
+)
 def test_frozen_client_contract(tmp_path, case):
     cxx = case.language == "c++"
     compiler = "g++" if cxx else "gcc"
@@ -42,7 +45,7 @@ def test_frozen_client_contract(tmp_path, case):
             text=True,
             capture_output=True,
         )
-        if version == "old":
+        if version == "old" or case in COMPATIBLE_CASES:
             assert client.returncode == 0, client.stderr
         else:
             assert client.returncode != 0, case.client
@@ -57,4 +60,7 @@ def test_frozen_client_contract(tmp_path, case):
             )
         )
     verdict, kinds = answer(*snapshots)
-    assert kinds.intersection(case.kinds), (verdict, kinds)
+    if case in COMPATIBLE_CASES:
+        assert verdict in {"NO_CHANGE", "COMPATIBLE"}, (verdict, kinds)
+    else:
+        assert kinds.intersection(case.kinds), (verdict, kinds)

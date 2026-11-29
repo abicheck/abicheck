@@ -792,9 +792,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "ordinals cannot be reconstructed from old snapshots; re-dump the DLL."
     ),
     99: GenerationSpellingChange("PE data exports become variables; re-dump for kind."),
-    100: GenerationSpellingChange(
-        "ELF VMI base access is optional. No spelling rewrite."
-    ),
+    100: GenerationSpellingChange("Optional ELF VMI base access; no rewrite."),
     101: GenerationSpellingChange(
         "Re-dump for GCC va_list/throws, GNU null contracts, DWARF char encoding and packed C layout."
     ),

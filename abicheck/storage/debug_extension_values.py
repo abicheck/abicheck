@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Wire value validation for debug section extension facts."""
 
 from typing import Any
