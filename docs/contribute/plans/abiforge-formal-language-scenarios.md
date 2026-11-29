@@ -13,7 +13,7 @@ two dependent libraries are upgraded? Each question has its own observation.
 | C11 layout on x86-64 Linux SysV | A union of unsigned long long and char[7,8,9,15,16,17], pack 1/2/4/8, inside a char/union/char record. Also unsigned bit-fields of width 1/16/31 followed by an optional zero-width barrier and a one-bit field. | Lean proves complete, duplicate-free enumeration of the 24 union and 6 bit-field configurations. Executables measure size, alignment, offsets and the byte/bit actually written. The checker compares all single-axis edits and unchanged controls. |
 | C++17 overloads on the Itanium ABI | One or two same-name members accepting int, with four const/ref combinations. Four receivers. Identity, insertion, removal or replacement of one candidate. | Lean checks the set of overload masks. 280 old/new/receiver rows predict rejection or selected member identity. Executed methods return distinct values. Two additional compiler probes observe ambiguity when a second, equally ranked integral conversion becomes available. |
 | ELF upgrade | Two versions each of a provider and a shim with stable SONAMEs. A shim calls its matching provider symbol. The new public header maps the same client call to a new shim entry point. | Both installation orders, an old executable and a client rebuilt from the same source. The harness stages the DSOs and distinguishes an undefined reference at link, an unresolved symbol at eager load, and successful execution returning the expected value. Ten native checkpoint observations include both baseline runs. |
-| Evidence and CI | Stripped ELF, ELF with DWARF, stripped ELF with public headers. GCC and Clang run separately. | Exact finding rows for the declared projection, explicit inconclusive results, checked-in Lean export, TLC-to-native correspondence, two seeded rule mutations, standard corpus receipts and a verified coverage floor. |
+| Evidence and CI | Stripped ELF, ELF with DWARF, stripped ELF with public headers. GCC and Clang run separately. | Exact finding rows for the declared projection, explicit inconclusive results, checked-in Lean export, TLC-to-native correspondence, three seeded rule mutations, standard corpus receipts and a verified coverage floor. |
 
 The C11 qualifier rule follows 6.5.2.2 and 6.5.16.1. Return scenarios initialize
 a client pointer from the call expression. Top-level parameter qualifiers have
@@ -29,14 +29,23 @@ stay equal. For example, widening a parameter from int* to const int* keeps
 direct calls valid but breaks a client storing the address as void (*)(int*).
 These clients reuse the same library pairs in the evidence lanes.
 
+### Two levels of indirection
+
+The nested fragment independently varies const on the intermediate pointer and
+on the int. For C11 parameter passing and return-value initialization, the
+intermediate pointer can acquire const, while the int must have identical
+qualification on both sides. For example, int** converts to int *const *.
+Converting int** to const int** requires a diagnostic. Of the 128 upgrades,
+80 fail the baseline, 28 regress, and 20 keep compiling. These counts measure
+source compatibility and add no binary checker comparisons.
+
 ## Local results
 
-Lean 4.15.0 exported 566 rows. TLC 2.19 explored 22 states of the const-only
-pilot, 616 states of the full qualifier model and 24 of the mixed upgrade
-model. The full qualifier terminal relation matches all 256 direct-call and callback case IDs.
+Lean 4.15.0 exported 694 rows. TLC 2.19 explored 22 states of the const-only
+pilot, 920 states of the full qualifier model and 24 of the mixed upgrade
+model. The full qualifier terminal relation matches all 384 direct-call, callback and nested-pointer case IDs.
 Every modeled mixed-installation terminal tuple occurs in the native replay.
-Reversing qualifier inclusion or skipping baseline applicability produces a
-TLC counterexample.
+TLC rejects three mutations: reversing qualifier inclusion, ignoring leaf qualification, and skipping baseline applicability.
 
 Each of GCC 14.2 and Clang 15.0.1 compared 342 library pairs in three lanes.
 

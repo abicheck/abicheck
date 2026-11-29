@@ -89,6 +89,9 @@ def inputs(reduced):
     pairs = set()
     layouts = {"bits": {}, "union": {}}
     for family, *fields in csv.reader(TABLE.read_text().splitlines()):
+        if family == "nested":
+            # This fragment scores source conversions only.
+            continue
         if family in ("qual", "callback"):
             ret, old, new = map(int, fields[:3])
             pairs.add(("return" if ret else "param", old, new))

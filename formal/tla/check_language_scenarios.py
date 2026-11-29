@@ -55,11 +55,13 @@ def check(jar, work):
     states = graph(jar, work, "QualifierUpgrade")
 
     def mask(q):
-        return int("const" in q) + 2 * int("volatile" in q)
+        return int(bool(q & {"const", "inner"})) + 2 * int(
+            bool(q & {"volatile", "leaf"})
+        )
 
     actual = {
         (
-            "callback" if s["callback"] else "qual",
+            s["family"],
             int(s["returns"]),
             mask(s["old"]),
             mask(s["new"]),
@@ -72,7 +74,7 @@ def check(jar, work):
     expected = {
         (row[0], *map(int, row[1:5]), row[5])
         for row in csv.reader(TABLE.read_text().splitlines())
-        if row[0] in {"qual", "callback"}
+        if row[0] in {"qual", "callback", "nested"}
     }
     if actual != expected:
         raise ValueError(actual ^ expected)
@@ -90,10 +92,11 @@ def check(jar, work):
             r"IF returns THEN api \subseteq client ELSE client \subseteq api",
             r"IF returns THEN client \subseteq api ELSE api \subseteq client",
         ),
+        (r'(family # "nested" \/ LeafMatches(api))', "TRUE"),
         ('IF Fits(old) THEN "upgrade" ELSE "inapplicable"', '"upgrade"'),
     ]:
         graph(jar, work, "QualifierUpgrade", mutant)
-    print("Both mutants violated Correct")
+    print("All three mutants violated Correct")
 
 
 if __name__ == "__main__":

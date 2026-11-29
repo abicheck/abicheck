@@ -59,6 +59,9 @@ def replay(cc, cxx, work, reduced):
     def call(family, ret, api, arg, top):
         pointer = QUAL[api] + "int *"
         client = QUAL[arg] + "int *"
+        if family == "nested":
+            spellings = ("int **", "int *const *", "const int **", "const int *const *")
+            pointer, client = spellings[api], spellings[arg]
         if family == "callback":
             if ret:
                 source = f"{pointer}api(void); {client}(*slot)(void) = api;"
@@ -75,7 +78,13 @@ def replay(cc, cxx, work, reduced):
         else:
             source = f"void api({pointer}{top} p); void use({client}p) {{ api(p); }}"
         return (
-            check_source(cc, "c", source, work, diagnostic=("discards", "qualifiers"))
+            check_source(
+                cc,
+                "c",
+                source,
+                work,
+                diagnostic=("discards", "qualifiers", "incompatible pointer"),
+            )
             is True
         )
 
@@ -111,10 +120,12 @@ def replay(cc, cxx, work, reduced):
         return int(out or 0)
 
     for family, *fields in csv.reader(TABLE.read_text().splitlines()):
-        if family in ("qual", "callback"):
+        if family in ("qual", "callback", "nested"):
             ret, old, new, arg = map(int, fields[:4])
             expected = fields[4]
             key = (family, ret, expected, old == new)
+            if family == "nested":
+                key += (old // 2 != new // 2, old % 2 != new % 2)
             if reduced and key in seen:
                 continue
             for top in ("",) if ret else ("", "const", "volatile", "const volatile"):

@@ -90,5 +90,19 @@ def qualifierRows (callback : Bool) : List String :=
       let family := if callback then "callback" else "qual"
       s!"{family},{ret.toNat},{o.val},{n.val},{a.val},{outcome (accepts o) (accepts n)}"
 
-def rows := qualifierRows false ++ qualifierRows true ++ unions.map unionRow ++ bits.map bitRow ++ overloadRows
+/-- Bit 0 qualifies the intermediate pointer; bit 1 qualifies the int. -/
+def nestedFits (dest src : Fin 4) : Bool :=
+  dest.val / 2 == src.val / 2 && src.val % 2 ≤ dest.val % 2
+
+theorem nested_preserves_clients : ∀ (o n : Fin 4),
+    (∀ a : Fin 4, nestedFits o a = true → nestedFits n a = true) ↔
+      nestedFits n o = true := by decide
+
+def nestedRows : List String :=
+  [false,true].flatMap fun ret => (List.finRange 4).flatMap fun o =>
+    (List.finRange 4).flatMap fun n => (List.finRange 4).map fun a =>
+      let accepts := fun p => if ret then nestedFits a p else nestedFits p a
+      s!"nested,{ret.toNat},{o.val},{n.val},{a.val},{outcome (accepts o) (accepts n)}"
+
+def rows := nestedRows ++ qualifierRows false ++ qualifierRows true ++ unions.map unionRow ++ bits.map bitRow ++ overloadRows
 end AbiLean.LanguageScenarios
