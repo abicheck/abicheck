@@ -796,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     101: GenerationSpellingChange(
         "Re-dump for GCC va_list/throws, GNU null contracts, DWARF char encoding and packed C layout."
     ),
+    102: GenerationSpellingChange("Re-dump for legacy DWARF bit offsets."),
 }

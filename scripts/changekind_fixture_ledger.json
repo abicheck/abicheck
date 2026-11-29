@@ -496,6 +496,7 @@
     ],
     "func_return_pointee_qualifier_added": [
       "catalog:case211_return_pointee_gained_const",
+      "edit_corpus:language-scenarios",
       "edit_corpus:nightly",
       "edit_corpus:pr"
     ],
@@ -505,6 +506,7 @@
       "edit_corpus:pr"
     ],
     "func_return_pointee_qualifier_removed": [
+      "edit_corpus:language-scenarios",
       "edit_corpus:nightly",
       "edit_corpus:pr"
     ],
@@ -730,10 +732,12 @@
     ],
     "param_pointee_qualifier_added": [
       "catalog:case186_c_api_pointee_const_abi_neutral",
+      "edit_corpus:language-scenarios",
       "edit_corpus:nightly",
       "edit_corpus:pr"
     ],
     "param_pointee_qualifier_changed": [
+      "edit_corpus:language-scenarios",
       "edit_corpus:nightly",
       "edit_corpus:pr"
     ],

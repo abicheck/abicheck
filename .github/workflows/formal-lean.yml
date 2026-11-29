@@ -418,9 +418,9 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" != schedule && "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
             selection+=(--reduced)
           fi
-          python -m formal.experiments.language_scenarios --cc "$CC" --cxx "$CXX" "${selection[@]}" | tee "$RUNNER_TEMP/language/witnesses.json"
+          python -m formal.experiments.language_scenarios --cc "$CC" --cxx "$CXX" ${selection[@]+"${selection[@]}"} | tee "$RUNNER_TEMP/language/witnesses.json"
           python -m formal.experiments.mixed_upgrade --cc "$CC" > "$RUNNER_TEMP/language/upgrades.json"
-          python -m formal.experiments.language_evidence "$RUNNER_TEMP/language/evidence.json" --cc "$CC" --cxx "$CXX" --family "$CC" --operator-records "$RUNNER_TEMP/language/records" "${selection[@]}"
+          python -m formal.experiments.language_evidence "$RUNNER_TEMP/language/evidence.json" --cc "$CC" --cxx "$CXX" --family "$CC" --operator-records "$RUNNER_TEMP/language/records" ${selection[@]+"${selection[@]}"}
           python -m abiforge.coverage report "$RUNNER_TEMP/language/records" --check-floor language-scenarios
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
