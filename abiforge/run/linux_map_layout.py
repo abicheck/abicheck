@@ -28,12 +28,12 @@ def generate(root, compiler, state, backend):
         fields.append(f"unsigned char tail[{stride - 2}];")
     header = directory / "api.h"
     header.write_text(
-        "struct Row { " + " ".join(fields) + " };\nextern struct Row rows[4];\n"
+        "struct Row { " + " ".join(fields) + " };\nextern struct Row rows[7];\n"
     )
-    # Each byte has a known value, including the tail. A frozen index of one
-    # stays inside the allocation for either stride in either direction.
+    # Each byte has a known value, including the tail. Even the largest frozen
+    # offset (3 * 4 + 1) fits the smallest provider (7 * 2 bytes).
     data = []
-    for i in range(4):
+    for i in range(7):
         values = ", ".join(str(base + i) for base in (210, 220)[: stride - 2])
         tail = f", .tail={{{values}}}" if values else ""
         tag = i - 16 if signed else 240 + i
@@ -42,7 +42,7 @@ def generate(root, compiler, state, backend):
     subprocess.run(
         [compiler, "-std=c17", "-shared", "-fPIC", "-s", "-x", "c", "-", "-o", library],
         cwd=directory,
-        input='#include "api.h"\nstruct Row rows[4] = {' + ",".join(data) + "};",
+        input='#include "api.h"\nstruct Row rows[7] = {' + ",".join(data) + "};",
         text=True,
         check=True,
     )
@@ -55,7 +55,7 @@ def generate(root, compiler, state, backend):
         text=True,
         check=True,
         input='#include "api.h"\n#include <stdio.h>\nint main(void) {'
-        'printf("%d %d", rows[0].tag, rows[1].tag); }',
+        'for (int i = 0; i < 4; ++i) printf("%d ", rows[i].tag); }',
     )
     relocs = subprocess.check_output(["readelf", "-Wr", client], text=True)
     if not re.search(r"R_X86_64_GLOB_DAT\s+\S+\s+rows\b", relocs):
@@ -75,7 +75,7 @@ def expected(old, new):
         value = (slots + [210, 220])[field] + index
         return value - 256 if signed and value >= 128 else value
 
-    return [read(int(moved)), read(stride + int(moved))]
+    return [read(i * stride + int(moved)) for i in range(4)]
 
 
 def campaign(root, compiler, backend):
