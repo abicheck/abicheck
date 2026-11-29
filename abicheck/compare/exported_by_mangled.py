@@ -30,6 +30,9 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from ..model.comparison_memo import comparison_memoized
+from ..model.elf_facts import SymbolType
+from ..model.export_read import ExportReadState
+from ..model.mangling_scheme import itanium_encoding
 from ..model.surface_facts import is_binary_exported
 
 if TYPE_CHECKING:
@@ -64,3 +67,21 @@ def exported_variables_by_mangled(snap: AbiSnapshot) -> Mapping[str, Variable]:
         )
 
     return comparison_memoized("exported_variables_by_mangled", snap, build)
+
+
+def dual_abi_function_names(snap: AbiSnapshot) -> Mapping[str, str]:
+    """Include native ELF spellings missing from a default-ABI header parse."""
+
+    def build() -> Mapping[str, str]:
+        names = {m: f.name for m, f in exported_functions_by_mangled(snap).items() if m}
+        if snap.elf and snap.elf.export_read == ExportReadState.COMPLETE:
+            for symbol in snap.elf.symbols:
+                if (
+                    symbol.sym_type in (SymbolType.FUNC, SymbolType.IFUNC)
+                    and not symbol.origin_lib
+                    and itanium_encoding(symbol.name) == symbol.name
+                ):
+                    names.setdefault(symbol.name, symbol.name)
+        return MappingProxyType(names)
+
+    return comparison_memoized("dual_abi_function_names", snap, build)

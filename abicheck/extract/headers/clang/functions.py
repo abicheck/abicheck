@@ -14,45 +14,8 @@
 
 """Function-entity parsing for the clang backend (ADR-061 D9).
 
-Second entity module split out of ``_ClangAstParser`` proper, after
-``enums.py``. Reads the ``_Decl`` list ``dumper_clang._ClangAstParser._walk``
-already categorized (no traversal of its own) and produces ``Function``
-model objects, using ``context.py`` for everything below the function-entity
-level — including ``RecordVtableIndex.virtual_mangled_names()``, needed here
-to recover a signature-matched virtual override that carries neither a
-``virtual`` nor an ``override`` keyword (clang's JSON gives no other signal
-for it; see that method's own docstring).
-
-``access_level``/``visibility``/``source_location``/``clang_deprecated_message``
-are NOT *implemented* here even though ``parse_functions`` needs all four:
-each is also read by variable/constant/typedef/record-field parsing (still
-in ``dumper_clang.py``), so per this package's own "shared across entity
-kinds" rule (see ``context.py``'s docstring) they live there instead — the
-role castxml's separate ``location.py`` plays, folded into ``context.py``
-here since clang's cross-entity node-inspection surface is small enough not
-to need its own module yet.
-
-``parse_functions`` takes its own default-value evaluator as an explicit
-parameter rather than importing one: the real evaluator
-(``dumper_clang._initializer_value``, itself built on ``dumper_clang._id_index``)
-depends on ``dumper_clang_expr.py``, which imports ``diff_cxx_rules``
-(classified ``compare``) for ``itanium_scope_components`` — importing either
-from here would give this ``extract``-classified package a real
-``extract -> compare`` edge, the identical reasoning ``enums.py`` already
-documents for its own ``evaluate_int`` parameter.
-
-Contract-attribute filtering, override/restrict/va-list parameter
-classification, and the eligible-override-kind set are read from
-``dumper_clang_attributes.py``/``dumper_clang_qualifiers.py`` by their
-PUBLIC names (``clang_contract_attributes``, ``clang_method_is_override``,
-``clang_param_is_restrict``, ``clang_param_is_va_list``,
-``OVERRIDE_ELIGIBLE_KINDS``, imported here under their old private aliases
-for a minimal diff against every existing call site in this module) rather
-than a still-flat sibling's private surface — those modules made the names
-public specifically for this cross-boundary read, each keeping its old
-private spelling as a back-compat alias (Codex review, PR #940), the same
-treatment ``location.py``'s ``deprecation_marker``/``contract_attributes``
-and ``context.py``'s ``is_record_definition`` already received.
+Consumes function declarations from the AST walk and uses the injected default-value
+evaluator to avoid coupling header extraction to comparison logic.
 """
 
 from __future__ import annotations
@@ -88,6 +51,7 @@ from .context import (
     source_location as _source_location,
     visibility_and_surface_facts as _visibility_and_surface_facts,
 )
+from .explicit_instantiation import spelled_function_specialization
 from .explicit_specifier import explicit_specifier_fact
 from .function_template_defaults import function_template_defaults_fact
 from .inline_semantics import fold_inline_across_redeclarations, is_effectively_inline
@@ -109,6 +73,7 @@ from .qualifiers import (
 from .redeclarations import RedeclarationIdentity
 from .restrict_spelling import without_top_level_restrict
 from .return_type import return_type as _return_type, return_type_facts
+from .template_param_indexes import _source_span_reader
 from .type_identity import TypeIdentityIndex
 
 #: Evaluates a param's default-argument initializer to its snapshot value
@@ -405,9 +370,14 @@ def parse_functions(
 ) -> list[Function]:
     funcs: list[Function] = []
     source_cache: dict[str, bytes | None] = {}
+    span = _source_span_reader()
     redeclared = RedeclarationIdentity()  # out-of-line def -> in-class identity
     for entry in functions:
         node = entry.node
+        # FunctionTemplateDecl can contain a location-free reference to the
+        # explicit specialization emitted separately at namespace scope.
+        if entry.template_param_kinds and node.keys() == {"id", "kind", "name", "type"}:
+            continue
         if is_builtin_file(entry.file):
             continue
         name = str(node.get("name", ""))
@@ -733,7 +703,12 @@ def parse_functions(
                 template_param_defaults_fact=function_template_defaults_fact(
                     entry.node, function_template_defaults
                 ),
-                explicit_instantiation_fact=(explicit_facts or {}).get(id(entry.node)),
+                explicit_instantiation_fact=(
+                    Fact.present(ExplicitInstantiation.SPECIALIZATION, producer="clang")
+                    if not entry.in_template
+                    and spelled_function_specialization(node, entry.file, span)
+                    else (explicit_facts or {}).get(id(node))
+                ),
                 member_kind_fact=clang_member_kind(node),
                 # ADR-063 Phase 2. `mangled_name` is offered here only when
                 # `raw_mangled` is genuinely present -- NOT when `mangled`

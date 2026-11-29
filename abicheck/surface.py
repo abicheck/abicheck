@@ -77,6 +77,7 @@ from .policy.export_surface_changes import (
     _UNDECLARED_EXPORT_KEEP_KINDS as _UNDECLARED_EXPORT_KEEP_KINDS,
     _is_undeclared_export_existence_change as _is_undeclared_export_existence_change,
     headerless_local_binding,
+    public_rtti_access_loss,
 )
 from .policy.public_surface_index import PublicSurface as PublicSurface
 from .policy.public_surface_query import PublicSurfaceQuery
@@ -139,8 +140,6 @@ NEVER_FILTER_KIND_NAMES: frozenset[str] = frozenset(
         # whose RTTI leaked), which demotes it as "private-header" --
         # defeating the one thing this check exists to report (its whole
         # purpose is that a private type's RTTI is on the export surface).
-        # Same leak-carve-out shape as the three kinds at the top of this
-        # set.
         "rtti_for_internal_type",
     }
 )
@@ -571,11 +570,11 @@ def classify_change_surface(
         # review): dispatching to _classify_hidden_friend_surface before
         # this check let it demote from whichever side happens to have
         # resolvable origin data, even when the other side (e.g. an
-        # ELF-only baseline) offers nothing to cross-check against —
-        # exactly the mixed-evidence case this guard exists to protect
-        # every other kind of finding from.
+        # ELF-only baseline) lacks corroborating evidence.
         return True, None
-    if headerless_local_binding(change, surf_old, surf_new):
+    if public_rtti_access_loss(change, surf_old) or headerless_local_binding(
+        change, surf_old, surf_new
+    ):
         return True, None
     if _is_undeclared_export_existence_change(change, surf_old, surf_new):
         return True, None
