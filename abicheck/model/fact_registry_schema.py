@@ -135,7 +135,18 @@ LIFECYCLE_ORDER: tuple[FactLifecycle, ...] = (
 #: already covers a hybrid snapshot's own castxml-sourced or
 #: clang-backfilled value for that fact.
 KNOWN_PRODUCING_BACKENDS: frozenset[str] = frozenset(
-    {"castxml", "clang", "dwarf", "pdb", "btf", "ctf", "elf", "pe", "macho"}
+    {
+        "castxml",
+        "clang",
+        "gcc-experimental",
+        "dwarf",
+        "pdb",
+        "btf",
+        "ctf",
+        "elf",
+        "pe",
+        "macho",
+    }
 )
 
 

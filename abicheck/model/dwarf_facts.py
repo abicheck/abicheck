@@ -171,6 +171,7 @@ class AdvancedExtractionStatus(StrEnum):
 class AdvancedDwarfMetadata:
     """Sprint 4 metadata extracted from a single .so."""
 
+    plain_char_encodings: set[int] = field(default_factory=set, kw_only=True)
     has_dwarf: bool = False
     # Normalized target architecture (_normalize_arch): "x86_64", "aarch64",
     # "i386", … Empty string when unknown (e.g. arch-less mock snapshots).
@@ -306,6 +307,7 @@ def advanced_facts_collected(meta: AdvancedDwarfMetadata | None) -> bool:
     return bool(
         meta.calling_conventions
         or meta.value_abi_traits
+        or meta.plain_char_encodings
         or meta.return_value_sizes
         or meta.return_memory_classified
         or meta.packed_structs

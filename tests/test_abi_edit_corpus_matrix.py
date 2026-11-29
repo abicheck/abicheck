@@ -416,6 +416,7 @@ def test_every_rule_fires_for_some_config() -> None:
     # The L3 build-data axis (Config.build_data, headers only).
     headers = [c for c in probes if c.evidence == "headers"]
     probes += [c.with_(build_data=True) for c in headers]
+    probes += [c.with_(stripped=True) for c in headers]
     # The header-backend axis (Config.header_backend).
     probes += [c.with_(header_backend=b) for c in headers for b in ("clang", "gcc")]
     for op in OPERATORS:

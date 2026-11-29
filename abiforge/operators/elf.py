@@ -310,9 +310,6 @@ _DYNAMIC = (
         "a caller built signed changes meaning (x86-64 and i386 default to signed)",
         carrier=BUILD_RECORD,
         expected=frozenset({"CHAR_SIGNEDNESS_CHANGED"}),
-        # clang records no -f switches in DW_AT_producer, so the clang cell is
-        # a recorded strict xfail (abiforge.known), not an unobservable
-        # edit: it fails loudly once abicheck reads the flip.
         **_RISK,
     ),
     _op(
@@ -345,25 +342,15 @@ _DYNAMIC = (
     ),
     _op(
         "cet_enabled",
-        ("build.cflags",),
-        _cflags("-fstack-protector-strong -fcf-protection=full"),
-        "the IBT/SHSTK GNU properties appear: a hardening gain, nothing a "
-        "consumer can observe",
-        expected=frozenset({"CET_PROTECTION_IMPROVED"}),
-        rules=(
-            Rule(
-                lambda c: c.flags.bits == 32,
-                {
-                    "expected": frozenset(),
-                    "verdict_min": "NO_CHANGE",
-                    "observable": False,
-                },
-                "the i386 start files carry no IBT/SHSTK property, so the link "
-                "ANDs it away: the -m32 library gains nothing (readelf -n)",
-            ),
+        ("build.cflags", "build.ldflags"),
+        lambda r: _merge(
+            _cflags("-fstack-protector-strong -fcf-protection=full")(r),
+            _ld("-Wl,-z,ibt,-z,shstk")(r),
         ),
-        # Only a toolchain whose default build has no CET can gain it.
-        probe_flags=("-fcf-protection=full",),
+        "compile with IBT and shadow-stack protection and advertise both "
+        "in the linked library, including when the start files lack CET notes",
+        expected=frozenset({"CET_PROTECTION_IMPROVED"}),
+        probe_flags=("-fcf-protection=full", "-Wl,-z,ibt,-z,shstk"),
         default_macro=("__CET__", False),
         **_COMPAT_ONLY,
         **_BINARY,
@@ -550,6 +537,20 @@ _SYMBOLS = (
             ),
         ),
         **_BINARY,
+    ),
+    _op(
+        "tls_export_became_protected",
+        ("elf.tls",),
+        _decl(
+            "elf.tls",
+            'extern __thread int t_slot __attribute__((visibility("protected")));\n'
+            "int tls_get(void);",
+        ),
+        "a protected TLS definition still exports its name, but references "
+        "inside the provider bind to its own thread-local storage",
+        expected=frozenset({"SYMBOL_ELF_VISIBILITY_CHANGED"}),
+        precondition=lambda c: None if c.objfmt == "elf" else "requires ELF visibility",
+        **_AT_MOST_RISK,
     ),
     _op(
         "tls_object_grew",

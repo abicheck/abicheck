@@ -16,15 +16,15 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 ## Headline
 
 - Total kinds: **436**
-- Kinds with at least one real source: **220**
+- Kinds with at least one real source: **221**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **313**
-- Kinds per source: catalog 159, field_shapes 9, integration 116
+- Kinds per source: catalog 159, field_shapes 9, integration 117
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 130 | 64 |
 | L1 | 67 | 7 |
-| L2 | 79 | 38 |
+| L2 | 79 | 37 |
 | L3 | 15 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
@@ -92,8 +92,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_added_elf_only` | COMPATIBLE | 0 | 0 | 0 |
 | `func_export_added` | COMPATIBLE | 2 | 0 | 0 |
 | `func_language_linkage_changed` | BREAKING | 1 | 0 | 0 |
-| `func_removed` | BREAKING | 15 | 1 | 24 |
-| `func_removed_elf_only` | BREAKING | 5 | 0 | 8 |
+| `func_removed` | BREAKING | 15 | 1 | 25 |
+| `func_removed_elf_only` | BREAKING | 5 | 0 | 9 |
 | `func_visibility_changed` | BREAKING | 2 | 0 | 3 |
 | `func_visibility_protected_changed` | RISK | 1 | 0 | 0 |
 | `glibcxx_dual_abi_changed` | BREAKING | 0 | 0 | 3 |
@@ -244,7 +244,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_became_opaque` | BREAKING | 1 | 0 | 0 |
 | `type_field_added` | BREAKING | 2 | 0 | 0 |
 | `type_field_added_compatible` | COMPATIBLE | 1 | 0 | 1 |
-| `type_field_offset_changed` | BREAKING | 6 | 0 | 3 |
+| `type_field_offset_changed` | BREAKING | 6 | 0 | 4 |
 | `type_field_type_changed` | BREAKING | 3 | 0 | 5 |
 | `type_kind_changed` | BREAKING | 1 | 0 | 0 |
 | `type_removed` | API_BREAK | 5 | 1 | 3 |
@@ -287,7 +287,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_contract_attribute_removed` | RISK | 0 | 0 | 0 |
 | `func_deprecated_added` | COMPATIBLE | 1 | 0 | 0 |
 | `func_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
-| `func_exception_spec_changed` | RISK | 0 | 0 | 0 |
+| `func_exception_spec_changed` | RISK | 0 | 0 | 1 |
 | `func_lost_final` | RISK | 0 | 0 | 1 |
 | `func_noexcept_removed` | RISK | 1 | 0 | 0 |
 | `func_override_specifier_added` | COMPATIBLE | 0 | 0 | 0 |
@@ -351,7 +351,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | Kind | Verdict | Catalog | Field shapes | Integration |
 |---|---|---:|---:|---:|
 | `abi_relevant_build_flag_changed` | RISK | 1 | 0 | 0 |
-| `char_signedness_changed` | RISK | 1 | 0 | 1 |
+| `char_signedness_changed` | RISK | 1 | 0 | 2 |
 | `compile_context_conflict` | RISK | 0 | 0 | 0 |
 | `enum_size_flag_changed` | RISK | 1 | 0 | 0 |
 | `exceptions_mode_changed` | RISK | 1 | 0 | 0 |

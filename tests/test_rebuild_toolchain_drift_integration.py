@@ -314,7 +314,10 @@ def test_i386_c_rebuild_reads_compatible_once_debug_info_is_read(tmp_path, evide
     known = known_mismatch("rebuild_optimized", "c_core", config)
     if evidence == "binary":
         assert cell.verdict == "COMPATIBLE_WITH_RISK", cell.describe()
-        assert known is not None and cell.verdict in known.verdicts
+        assert known is None
+        assert cell.reconciled is not None and not cell.reconciled.problems, (
+            cell.describe()
+        )
     else:
         assert cell.verdict in ("NO_CHANGE", "COMPATIBLE"), cell.describe()
         assert known is None

@@ -124,6 +124,8 @@ def public_functions(snap: AbiSnapshot) -> dict[str, Function]:
     theory hide a genuine removal — but DWARF-primary snapshots carry the full
     ``.dynsym``, so in practice the export set is authoritative here.
     """
+    # A DLL can export an importable name with a C++ runtime spelling (ADR-089).
+    pe_exports = snap.pe.export_map if snap.pe is not None else {}
     filter_transitive_runtime_symbols = should_filter_transitive_runtime_symbols(snap)
     funcs = {
         k: v
@@ -132,6 +134,7 @@ def public_functions(snap: AbiSnapshot) -> dict[str, Function]:
             is_abi_visible(v)
             and (
                 not is_export_table_only_record(v)
+                or k in pe_exports
                 or is_abi_relevant_elf_symbol(
                     k,
                     filter_transitive_runtime_symbols=filter_transitive_runtime_symbols,
@@ -253,6 +256,8 @@ def public_variables(snap: AbiSnapshot) -> dict[str, Variable]:
     other in-function types): they are not nameable public ABI and only churn
     across builds (RD2-4).
     """
+    # A DLL can export an importable name with a C++ runtime spelling (ADR-089).
+    pe_exports = snap.pe.export_map if snap.pe is not None else {}
     filter_transitive_runtime_symbols = should_filter_transitive_runtime_symbols(snap)
     return {
         k: v
@@ -261,6 +266,7 @@ def public_variables(snap: AbiSnapshot) -> dict[str, Variable]:
             is_abi_visible(v)
             and (
                 not is_export_table_only_record(v)
+                or k in pe_exports
                 or is_abi_relevant_elf_symbol(
                     k,
                     filter_transitive_runtime_symbols=filter_transitive_runtime_symbols,

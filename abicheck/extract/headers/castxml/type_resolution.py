@@ -29,6 +29,7 @@ on.
 from __future__ import annotations
 
 from typing import Any
+from xml.etree.ElementTree import Element
 
 from ....model import ParamKind
 from ....name_classification import (
@@ -76,56 +77,7 @@ def type_name_uncached(ctx: CastxmlParserContext, id_: str, depth: int = 0) -> s
     if tag == "RValueReferenceType":
         return type_name(ctx, el.get("type", ""), depth + 1) + "&&"
     if tag == "CvQualifiedType":
-        inner_id = el.get("type", "")
-        base = type_name(ctx, inner_id, depth + 1)
-        # castxml's CvQualifiedType also carries `volatile`; only `const`
-        # was read here previously, so a volatile-qualified type's name
-        # silently dropped it instead of just missing a dedicated
-        # attribute (unlike the genuinely-unmodelable Atomic case below).
-        # Order matches the "const volatile" spelling convention already
-        # used by the DWARF backend's own qualifier stripping
-        # (dwarf_snapshot._strip_type_decorators).
-        #
-        # Deliberately NOT `restrict` here (Codex review, PR #582):
-        # unlike const/volatile — which are real signature-level
-        # qualifiers on a pointee position and participate in mangling —
-        # `restrict` has zero ABI/mangling effect and is already tracked
-        # as its own compatible-classified fact (Param.is_restrict /
-        # PARAM_RESTRICT_CHANGED, populated in parse_function_params
-        # via resolve_cv_restrict below). Folding it into the generic
-        # type-name spelling would make a restrict-only parameter change
-        # look like an ordinary type mismatch and misfire the BREAKING
-        # ``FUNC_PARAMS_CHANGED`` generic-type-diff path instead of the
-        # dedicated compatible one.
-        quals = [
-            q
-            for q, attr in (("const", "const"), ("volatile", "volatile"))
-            if el.get(attr) == "1"
-        ]
-        if not quals:
-            return base
-        qual_str = " ".join(quals)
-        # A CvQualifiedType directly wrapping a Pointer/Reference type
-        # qualifies the pointer/reference VALUE itself (`int *
-        # volatile`), not what it points to (`volatile int *`) — two
-        # genuinely different declarations that a plain prefix always
-        # collapsed to the identical spelling (G28 "known, deferred
-        # limitation": confirmed via CodeRabbit review, PR #582). Render
-        # the value-qualifier as a suffix instead, matching the "T *
-        # const" convention cv_qualifiers_only_differ/
-        # canonicalize_type_name already treat as canonical for this
-        # case. A pointee-position qualifier (`const int *` —
-        # PointerType wrapping CvQualifiedType) is unaffected: this
-        # branch never sees it, since it fires from the CvQualifiedType
-        # side, not the PointerType side. Deliberately NOT extended
-        # through Typedef/ElaboratedType aliasing — see
-        # cv_qualifies_pointer_value's docstring (Codex review): the
-        # clang backend takes clang's own `qualType` spelling verbatim,
-        # which does not relocate a qualifier through an alias either,
-        # so doing so here would newly diverge from clang on that case.
-        if cv_qualifies_pointer_value(ctx, inner_id):
-            return f"{base} {qual_str}"
-        return f"{qual_str} {base}"
+        return _cv_type_spelling(ctx, el, depth)
     if tag == "ElaboratedType":
         # castxml wraps an elaborated-type-specifier (`struct Foo`, `union
         # Foo`, `enum Foo` used directly rather than via a typedef) in an
@@ -637,6 +589,59 @@ def top_level_param_kind(
     return ParamKind.VALUE
 
 
+def _cv_type_spelling(ctx: CastxmlParserContext, el: Any, depth: int) -> str:
+    inner_id = el.get("type", "")
+    base = type_name(ctx, inner_id, depth + 1)
+    # castxml's CvQualifiedType also carries `volatile`; only `const`
+    # was read here previously, so a volatile-qualified type's name
+    # silently dropped it instead of just missing a dedicated
+    # attribute (unlike the genuinely-unmodelable Atomic case below).
+    # Order matches the "const volatile" spelling convention already
+    # used by the DWARF backend's own qualifier stripping
+    # (dwarf_snapshot._strip_type_decorators).
+    #
+    # Deliberately NOT `restrict` here (Codex review, PR #582):
+    # unlike const/volatile — which are real signature-level
+    # qualifiers on a pointee position and participate in mangling —
+    # `restrict` has zero ABI/mangling effect and is already tracked
+    # as its own compatible-classified fact (Param.is_restrict /
+    # PARAM_RESTRICT_CHANGED, populated in parse_function_params
+    # via resolve_cv_restrict below). Folding it into the generic
+    # type-name spelling would make a restrict-only parameter change
+    # look like an ordinary type mismatch and misfire the BREAKING
+    # ``FUNC_PARAMS_CHANGED`` generic-type-diff path instead of the
+    # dedicated compatible one.
+    quals = [
+        q
+        for q, attr in (("const", "const"), ("volatile", "volatile"))
+        if el.get(attr) == "1"
+    ]
+    if not quals:
+        return base
+    qual_str = " ".join(quals)
+    # A CvQualifiedType directly wrapping a Pointer/Reference type
+    # qualifies the pointer/reference VALUE itself (`int *
+    # volatile`), not what it points to (`volatile int *`) — two
+    # genuinely different declarations that a plain prefix always
+    # collapsed to the identical spelling (G28 "known, deferred
+    # limitation": confirmed via CodeRabbit review, PR #582). Render
+    # the value-qualifier as a suffix instead, matching the "T *
+    # const" convention cv_qualifiers_only_differ/
+    # canonicalize_type_name already treat as canonical for this
+    # case. A pointee-position qualifier (`const int *` —
+    # PointerType wrapping CvQualifiedType) is unaffected: this
+    # branch never sees it, since it fires from the CvQualifiedType
+    # side, not the PointerType side. Deliberately NOT extended
+    # through Typedef/ElaboratedType aliasing — see
+    # cv_qualifies_pointer_value's docstring (Codex review): the
+    # clang backend takes clang's own `qualType` spelling verbatim,
+    # which does not relocate a qualifier through an alias either,
+    # so doing so here would newly diverge from clang on that case.
+    if cv_qualifies_pointer_value(ctx, inner_id):
+        return f"{base} {qual_str}"
+    return f"{qual_str} {base}"
+
+
 def underlying_type_name(ctx: CastxmlParserContext, id_: str, depth: int = 0) -> str:
     """Follow typedef chains to the concrete base type name.
 
@@ -652,4 +657,26 @@ def underlying_type_name(ctx: CastxmlParserContext, id_: str, depth: int = 0) ->
         return "?"
     if el.tag == "Typedef":
         return underlying_type_name(ctx, el.get("type", ""), depth + 1)
+    if el.tag == "CvQualifiedType":
+        # Canonical typedef targets expand aliases even underneath a qualifier.
+        # Keep ordinary declarations spelled as written in type_name().
+        inner_id = el.get("type", "")
+        inner = ctx.resolve(inner_id)
+        if inner is not None and inner.tag == "Typedef":
+            qualified = Element(el.tag, el.attrib)
+            for _ in range(20 - depth):
+                if inner is None or inner.tag not in {"Typedef", "CvQualifiedType"}:
+                    break
+                if inner.tag == "CvQualifiedType":
+                    for qualifier in ("const", "volatile", "restrict"):
+                        if inner.get(qualifier) == "1":
+                            qualified.set(qualifier, "1")
+                inner_id = inner.get("type", "")
+                inner = ctx.resolve(inner_id)
+            else:
+                return "?"
+            qualified.set("type", inner_id)
+            return _function_declarator_spelling(
+                ctx, qualified, depth
+            ) or _cv_type_spelling(ctx, qualified, depth)
     return type_name(ctx, id_)

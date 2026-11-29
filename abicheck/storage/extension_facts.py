@@ -54,6 +54,7 @@ from .extension_fact_catalog import (
     FINAL_MEMBER_FUNCTIONS,
     MACHO_OBJECT_SIZES,
     NOEXCEPT_UNOBSERVED,
+    PLAIN_CHAR_ENCODINGS,
     RECORD_CALL_TRAITS,
     STD_REEXPORTS,
     TYPEDEF_ORIGINS,
@@ -374,6 +375,14 @@ def sync_model_extension_facts(snap: Any) -> None:
         write_extension_fact(snap, CXX_TEMPLATE_DEFAULTS, defaults)
     elif defaults is None:
         _drop_extension_fact(snap, CXX_TEMPLATE_DEFAULTS)
+    advanced = snap.declarations.debug_advanced
+    if _blocked_reason(snap, PLAIN_CHAR_ENCODINGS.section) is None:
+        if advanced is not None and advanced.plain_char_encodings:
+            write_extension_fact(
+                snap, PLAIN_CHAR_ENCODINGS, sorted(advanced.plain_char_encodings)
+            )
+        else:
+            _drop_extension_fact(snap, PLAIN_CHAR_ENCODINGS)
     census = getattr(snap, "cu_stack_protector", None)
     if isinstance(census, dict) and census:
         write_extension_fact(snap, CU_STACK_PROTECTOR, census)
@@ -653,6 +662,19 @@ def apply_model_extension_facts(snap: Any) -> None:
     apply_vtt_entries_fact(snap)
     _apply_binary_sha256(snap)
     _apply_concept_constraints(snap)
+    if _blocked_reason(snap, PLAIN_CHAR_ENCODINGS.section) is None:
+        encodings = read_extension_fact(snap, PLAIN_CHAR_ENCODINGS)
+        if encodings.is_present and encodings.value is not None:
+            advanced = snap.declarations.debug_advanced
+            if advanced is None:
+                raise SnapshotError(
+                    "plain_char_encodings requires advanced DWARF metadata"
+                )
+            advanced.plain_char_encodings = set(encodings.value)
+        elif encodings.status is not FactStatus.NOT_COLLECTED:
+            raise SnapshotError(
+                "snapshot's plain_char_encodings extension fact is unreadable"
+            )
     _apply_stack_protector_census(snap)
     _apply_template_defaults(snap)
     decode_noexcept_unobserved(snap)

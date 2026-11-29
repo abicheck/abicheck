@@ -479,6 +479,16 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         touches=("enum.color",),
     ),
     EditOp(
+        "enum_replace_member_with_aliases",
+        ("enum.color",),
+        lambda r: _set(
+            r, "enum.color", "enum color { RED, GREEN, CYAN, AQUA = CYAN };"
+        ),
+        "BLUE disappears and two new names share its old value",
+        expected=frozenset({"ENUM_MEMBER_ADDED", "ENUM_MEMBER_REMOVED"}),
+        touches=("enum.color",),
+    ),
+    EditOp(
         "enum_remove_member",
         ("enum.color",),
         _enum_remove_member,
@@ -1075,7 +1085,10 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         rebuild=_with(opt="O2"),
         # An -O2 rebuild may lose the canary check only where no frame needs
         # one; a RISK is honest exactly when nm shows the import dropped.
-        licences=(BinaryLicence("stack_chk_fail_dropped", "COMPATIBLE_WITH_RISK"),),
+        licences=(
+            BinaryLicence("stack_chk_fail_dropped", "COMPATIBLE_WITH_RISK"),
+            BinaryLicence("runtime_floor_raised", "COMPATIBLE_WITH_RISK"),
+        ),
     ),
 )
 

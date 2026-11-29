@@ -16,6 +16,8 @@ abicheck here: the checker under test cannot influence the oracle.
 
 from __future__ import annotations
 
+import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -85,6 +87,34 @@ def undefined_symbols(lib: Path) -> frozenset[str] | None:
     return frozenset(names)
 
 
+def _runtime_floors(lib: Path) -> dict[tuple[str, str], tuple[int, ...]]:
+    """Strong numeric runtime requirements in the ELF version-needs section."""
+    try:
+        out = subprocess.run(
+            ["readelf", "--version-info", "--wide", str(lib)],
+            check=True,
+            capture_output=True,
+            text=True,
+            env={**os.environ, "LC_ALL": "C"},
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return {}
+    floors: dict[tuple[str, str], tuple[int, ...]] = {}
+    provider = ""
+    for line in out.partition("Version needs section")[2].splitlines():
+        if match := re.search(r"\bFile: (\S+)", line):
+            provider = match[1]
+        elif provider and (
+            match := re.search(
+                r"\bName: (GLIBC|GLIBCXX|CXXABI)_([0-9]+(?:\.[0-9]+)*)\s+Flags: none\b",
+                line,
+            )
+        ):
+            key = (provider, match[1])
+            floors[key] = max(floors.get(key, ()), tuple(map(int, match[2].split("."))))
+    return floors
+
+
 def binary_facts(old: Path, new: Path) -> dict[str, bool]:
     """The named facts one rebuild pair shows; ``{}`` when they cannot be read.
 
@@ -95,11 +125,16 @@ def binary_facts(old: Path, new: Path) -> dict[str, bool]:
     new_undef = undefined_symbols(new)
     if old_undef is None or new_undef is None:
         return {}
-    return {
+    facts = {
         # The old build calls the canary check and the new one no longer does.
         "stack_chk_fail_dropped": STACK_CHK_FAIL in old_undef
         and STACK_CHK_FAIL not in new_undef,
     }
+    if library_format(old) == library_format(new) == "elf":
+        before, after = _runtime_floors(old), _runtime_floors(new)
+        if any(after[key] > before[key] for key in before.keys() & after.keys()):
+            facts["runtime_floor_raised"] = True
+    return facts
 
 
 def exported_functions(lib: Path) -> dict[str, str] | None:

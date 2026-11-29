@@ -198,8 +198,13 @@ def declaration_windows(
         for key, by_line in files.items()
         if has_cc("\n".join(t for t in by_line.values() if _is_code(t)))
     }
-    if not cc_files:
-        return {}
+    # A file can spell a GNU nullability contract without any calling
+    # convention. Retain just the declaration windows near those lines.
+    contract_lines = {
+        key: {i for i, line in by_line.items() if "nonnull" in line and _is_code(line)}
+        for key, by_line in files.items()
+        if key not in cc_files
+    }
     names = {
         el.get("id", ""): file_key(el.get("name", ""))
         for el in root.iter("File")
@@ -209,10 +214,14 @@ def declaration_windows(
     for el in root:
         key = names.get(el.get("file", ""))
         line_raw = el.get("line", "")
-        if key not in cc_files or not line_raw.isdigit():
+        if key is None or not line_raw.isdigit():
             continue
-        assert key is not None
         line = int(line_raw)
+        if key not in cc_files and not any(
+            i in contract_lines.get(key, ())
+            for i in range(line - LOOKBACK_LINES, line + LOOKAHEAD_LINES)
+        ):
+            continue
         src, dst = files[key], out.setdefault(key, {})
         for i in range(line - LOOKBACK_LINES, line + LOOKAHEAD_LINES):
             if i in src:

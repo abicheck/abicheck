@@ -104,6 +104,7 @@ def _encode_advanced_extraction_status(d: dict[str, Any]) -> None:
     dwarf_advanced = d.get("dwarf_advanced")
     if not isinstance(dwarf_advanced, dict):
         return
+    dwarf_advanced.pop("plain_char_encodings", None)  # debug section extension fact
     if dwarf_advanced.get("extraction") in (None, AdvancedExtractionStatus.UNRECORDED):
         dwarf_advanced.pop("extraction", None)
 

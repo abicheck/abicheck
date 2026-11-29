@@ -67,6 +67,7 @@ from ..model.semantic_ir_legacy_adapter import (
     legacy_function_signature_entity,
     semantic_ir_covers_kind,
 )
+from ..model.special_member_identity import dynamic_exception_types
 from ..model.type_indirection import unresolved_pair_verdict
 from ..name_classification import (
     canonicalize_type_name,
@@ -636,6 +637,11 @@ def _check_exception_spec_change(
     if old.exception_spec is None or new.exception_spec is None:
         return []
     if old.exception_spec == new.exception_spec:
+        return []
+    old_types = dynamic_exception_types(old.exception_spec)
+    if old_types is not None and old_types == dynamic_exception_types(
+        new.exception_spec
+    ):
         return []
     return [
         make_change(

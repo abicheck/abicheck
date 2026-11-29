@@ -38,13 +38,14 @@ import re
 from xml.etree.ElementTree import Element
 
 from ....model import AccessLevel, Fact, Function, Param, Visibility
-from ....model.cc_attributes import is_cc_attribute
 from ....model.export_index import ExportMatch
 from ....model.identity import entity_id_for_function
 from ...surface_fact_producers import header_ast_surface_facts
 from ..member_kind import castxml_member_kind
 from .abi_fundamental import castxml_type_abi_fact
-from .calling_convention import source_calling_conventions
+from .calling_convention import (
+    contract_attributes_with_source as _contract_attributes_with_source_cc,
+)
 from .clang_semantics_join import function_decl_key, special_member_key
 from .context import CastxmlParserContext
 from .cxx_header_evidence import cxx_only_files
@@ -52,7 +53,6 @@ from .duplicate_declarations import collapse_benign_duplicates
 from .explicit_instantiation import castxml_explicit_instantiation_fact
 from .location import (
     access_level,
-    contract_attributes as _extract_contract_attributes,
     decl_is_public,
     decl_is_system_dependency,
     deprecation_marker as _deprecation_marker,
@@ -779,21 +779,3 @@ def parse_functions(ctx: CastxmlParserContext) -> list[Function]:
     return collapse_benign_duplicates(
         parsed, lambda el: decl_is_system_dependency(ctx, el)
     )
-
-
-def _contract_attributes_with_source_cc(
-    ctx: CastxmlParserContext, el: Element, name: str
-) -> list[str]:
-    """CastXML's contract attributes, plus a calling convention it dropped.
-
-    CastXML omits GNU x86-64 conventions (``ms_abi``/``sysv_abi``) from its
-    ``attributes`` string; when it records no convention at all, the one the
-    declaration spells in its own text is added (see
-    :mod:`.calling_convention`). A convention CastXML did report is never
-    second-guessed.
-    """
-    attrs = _extract_contract_attributes(el.get("attributes", ""))
-    if any(is_cc_attribute(a) for a in attrs):
-        return attrs
-    extra = source_calling_conventions(ctx, el, name)
-    return sorted(set(attrs) | extra) if extra else attrs

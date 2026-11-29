@@ -328,6 +328,9 @@ def project(
                         default=p.get("default"),
                         pointer_depth=p["pointer_depth"],
                         is_restrict=p["restrict"],
+                        is_va_list_fact=Fact.partial(p["va_list"])
+                        if "va_list" in p
+                        else Fact.not_collected(),
                         type_identities_fact=resolved_identity(p["identity"]),
                         type_abi_fact=abi(p.get("abi")),
                     )
@@ -345,6 +348,7 @@ def project(
                 mangled=mangled,
                 return_type=clean(r["return_type"]),
                 params=params,
+                exception_spec=r.get("exception_spec"),
                 return_type_identities_fact=resolved_identity(r["return_identity"]),
                 return_type_abi_fact=abi(r.get("return_abi")),
                 is_inline=protocol_flag(r, "inline", language),

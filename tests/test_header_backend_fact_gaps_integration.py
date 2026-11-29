@@ -95,16 +95,25 @@ def _function(snap: AbiSnapshot, name: str):  # type: ignore[no-untyped-def]
     return found[0]
 
 
-@pytest.mark.known_gap_canary
-def test_castxml_records_no_gnu_contract_attribute(tmp_path: Path) -> None:
-    """castxml 0.7 writes no ``nonnull``/``returns_nonnull`` on a <Function>,
-    so the castxml snapshot has no contract tokens where clang has both."""
-    header = "int put(char *p) __attribute__((nonnull(1)));"
-    source = "int put(char *p) { return *p; }"
-    castxml = _function(_dump(tmp_path / "x", header, source, "c", "castxml"), "put")
-    clang = _function(_dump(tmp_path / "c", header, source, "c", "clang"), "put")
-    assert not (castxml.contract_attributes or [])
-    assert any("nonnull" in t for t in clang.contract_attributes or [])
+def test_castxml_preserves_expanded_null_contract_indices(tmp_path: Path) -> None:
+    header = """
+#define NN(...) __attribute__((__nonnull__(__VA_ARGS__)))
+int put(char *a, int n, char *b) NN(3, 1);
+int both(char *a, char *b) NN();
+int plain(void (*callback)(char *) NN(1));
+char *get(void) __attribute__((returns_nonnull));
+"""
+    source = """
+int put(char *a, int n, char *b) { return *a + n + *b; }
+int both(char *a, char *b) { return *a + *b; }
+int plain(void (*callback)(char *)) { return 1; }
+char *get(void) { static char result; return &result; }
+"""
+    snap = _dump(tmp_path, header, source, "c", "castxml")
+    assert _function(snap, "put").contract_attributes == ["nonnull(1,3)"]
+    assert _function(snap, "both").contract_attributes == ["nonnull"]
+    assert not _function(snap, "plain").contract_attributes
+    assert _function(snap, "get").contract_attributes == ["returns_nonnull"]
 
 
 def _va_list_fact(backend: str, tmp: Path) -> object:
@@ -116,29 +125,58 @@ def _va_list_fact(backend: str, tmp: Path) -> object:
     return f.params[1].is_va_list_fact
 
 
-@pytest.mark.known_gap_canary
-def test_only_the_clang_backend_marks_a_va_list_parameter(tmp_path: Path) -> None:
-    """The native gcc plugin never establishes ``Param.is_va_list``; clang
-    reads the x86-64 ``__va_list_tag *`` spelling. (castxml reads it since
-    generation 91: tests/test_castxml_written_type_integration.py.)"""
-    if sys.maxsize <= 2**32:
-        pytest.skip("the clang reading is x86-64 SysV only")
-    gapped = _va_list_fact("gcc", tmp_path / "gcc")
-    clang = _va_list_fact("clang", tmp_path / "clang")
-    assert getattr(gapped, "value", None) is not True
-    assert getattr(clang, "value", None) is True
+@pytest.mark.parametrize("backend", ["gcc", "clang", "castxml"])
+def test_backend_marks_a_va_list_parameter(tmp_path: Path, backend: str) -> None:
+    assert getattr(_va_list_fact(backend, tmp_path / backend), "value", None) is True
 
 
-@pytest.mark.known_gap_canary
-def test_the_gcc_backend_records_no_dynamic_exception_spec(tmp_path: Path) -> None:
+def test_gcc_records_dynamic_exception_spec(tmp_path: Path) -> None:
     header = "int thrower(int a) throw(int);"
     source = "int thrower(int a) throw(int) { if (a < 0) throw 1; return a; }"
     gcc = _function(_dump(tmp_path / "g", header, source, "c++", "gcc"), "thrower")
     castxml = _function(
         _dump(tmp_path / "x", header, source, "c++", "castxml"), "thrower"
     )
-    assert gcc.exception_spec is None
-    assert castxml.exception_spec
+    assert gcc.exception_spec == castxml.exception_spec == "throw(int)"
+
+
+@pytest.mark.parametrize("backend", ["gcc", "clang", "castxml"])
+def test_reordering_exception_types_preserves_contract(tmp_path, backend):
+    from abicheck.checker import compare
+    from abicheck.model.change_catalog.kinds import ChangeKind
+
+    snapshots = []
+    for version, types in (
+        ("old", "Pair<int, long>, char"),
+        ("new", "char, Pair<int, long>"),
+    ):
+        declaration = f"int read_value() throw({types})"
+        header = "template<class A, class B> struct Pair {};\n" + declaration + ";"
+        snap = _dump(
+            tmp_path / version, header, declaration + " { return 1; }", "c++", backend
+        )
+        assert _function(snap, "read_value").exception_spec
+        snapshots.append(snap)
+    assert ChangeKind.FUNC_EXCEPTION_SPEC_CHANGED not in {
+        c.kind for c in compare(*snapshots).changes
+    }
+
+
+@pytest.mark.parametrize("lang", ["c", "c++"])
+def test_gcc_va_list_distinguishes_pointer_to_list_and_ordinary_pointer(tmp_path, lang):
+    snap = _dump(
+        tmp_path,
+        "#include <stdarg.h>\ntypedef va_list Args;\n"
+        "void take(Args list, va_list *address, void *other);",
+        "void take(Args list, va_list *address, void *other) {}",
+        lang,
+        "gcc",
+    )
+    assert [p.is_va_list_fact.value for p in _function(snap, "take").params] == [
+        True,
+        False,
+        False,
+    ]
 
 
 @pytest.mark.known_gap_canary

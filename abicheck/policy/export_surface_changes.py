@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Scope decisions for findings backed by dynamic export evidence."""
+
+from __future__ import annotations
+
+from ..model.change import Change
+from ..model.owner_recovery import local_entity_prefix
+from .public_surface_index import PublicSurface
+
+#: Kinds that an *undeclared export* seeding must never demote.
+#:
+#: `policy.public_surface_closure._seed_undeclared_exports` places an
+#: export-table-only symbol in `all_symbols` so binary-level *property*
+#: churn on it (alignment, size, binding) is recognised as provably outside
+#: the declared contract. The symbol's **disappearance** is a different
+#: fact: the catalog's own ground truth
+#: (`catalog/cases/case182_accidental_export_removed_still_breaking`) states
+#: it exactly -- "the absence of a header declaration proves it wasn't part
+#: of the documented contract; it does not prove nobody depends on it. A
+#: consumer that obtained the symbol via dlsym(), a leaked internal header,
+#: or a hand-written prototype fails at lookup time once v2 removes it."
+#:
+#: Without this, seeding turned that case from BREAKING (exit 4) into a
+#: clean exit 0 -- a real break hidden by a noise filter, which is the one
+#: failure "suppressing the noise and hiding a real break look the same
+#: from the noisy side" names. Scoped to the seeded set, so a *declared*
+#: private symbol's removal keeps its long-standing demotion.
+_UNDECLARED_EXPORT_KEEP_KINDS: frozenset[str] = frozenset(
+    {
+        "func_removed",
+        "func_removed_elf_only",
+        "var_removed",
+        "var_removed_elf_only",
+    }
+)
+
+#: The addition counterpart of :data:`_UNDECLARED_EXPORT_KEEP_KINDS`, and the
+#: reason this rule is side-aware rather than a single union test.
+#:
+#: Seeding placed an export-table-only symbol in ``all_symbols`` so *property*
+#: churn on it could be demoted. A symbol's **appearance** is not churn. The
+#: demotion policy's whole argument is that an undocumented export's ongoing
+#: existence is not a promise the library made -- which says nothing about a
+#: symbol the new artifact newly exports and the old one did not. Treating
+#: that as "not-exported" was doubly wrong: the export table is the very
+#: evidence that placed the symbol in the surface, so the reason code
+#: contradicted its own premise, and the run then reported ``Additions: 0``
+#: and recommended ``PATCH`` for a release that had genuinely grown its
+#: exported surface -- a SemVer misclassification, not a noise filter.
+#:
+#: Symmetric with the removal set above: persistence or removal of an
+#: undocumented export may follow the intended demotion policy; introduction
+#: of a new externally exported symbol stays visible as an addition.
+_UNDECLARED_EXPORT_ADDITION_KINDS: frozenset[str] = frozenset(
+    {
+        "func_added",
+        "func_added_elf_only",
+        "var_added",
+        "var_added_elf_only",
+    }
+)
+
+
+def _is_undeclared_export_existence_change(
+    change: Change, surf_old: PublicSurface, surf_new: PublicSurface
+) -> bool:
+    """Whether *change* is an appearance or disappearance of a symbol only
+    the export table knew.
+
+    Side-aware, because the two directions rest on different evidence. A
+    removal is answered against the side that still *had* the symbol (OLD);
+    an addition against the side that newly has it (NEW). A union test over
+    both sides answers neither question -- it merely asks whether the name
+    was undeclared *somewhere*, which for an addition is the same as asking
+    nothing at all.
+    """
+    sym = change.symbol or ""
+    if not sym:
+        return False
+    if change.kind.value in _UNDECLARED_EXPORT_KEEP_KINDS:
+        return sym in surf_old.undeclared_export_symbols
+    if change.kind.value in _UNDECLARED_EXPORT_ADDITION_KINDS:
+        return sym in surf_new.undeclared_export_symbols
+    return False
+
+
+def headerless_local_binding(
+    change: Change, surf_old: PublicSurface, surf_new: PublicSurface
+) -> bool:
+    # A GNU-unique local static is itself a dynamic export. Optimized DWARF
+    # can describe its enclosing function even when no copy of that function
+    # was exported. Without header provenance the owner's linkage cannot
+    # establish that the static's process-wide binding is private.
+    if (
+        change.kind.value
+        in {"symbol_binding_became_unique", "symbol_binding_lost_unique"}
+        and local_entity_prefix(change.symbol or "")
+        and not (surf_old.has_provenance or surf_new.has_provenance)
+    ):
+        return True
+    return False

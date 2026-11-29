@@ -178,3 +178,31 @@ def test_unavailable_facts_keep_the_strict_ceiling_on_the_operator(
     _patch(monkeypatch, FakeNm(exit_status=1))
     facts = binfacts.binary_facts(old, new)
     assert op.expect(config, facts).verdict_max == "COMPATIBLE"
+
+
+def test_version_floor_requires_same_provider_and_namespace(tmp_path, monkeypatch):
+    old = _lib(tmp_path, "old.so", ELF)
+    new = _lib(tmp_path, "new.so", ELF)
+    common = """Version needs section '.gnu.version_r' contains 1 entry:
+    0000: Version: 1 File: libc.so.6 Cnt: 1
+    0010: Name: GLIBC_2.9 Flags: none Version: 2
+    """
+    reports = {old: common, new: common}
+
+    def run(argv, **kwargs):
+        out = reports[Path(argv[-1])] if argv[0] == "readelf" else "puts@GLIBC_2.9 U"
+        return subprocess.CompletedProcess(argv, 0, stdout=out, stderr="")
+
+    monkeypatch.setattr(binfacts.subprocess, "run", run)
+    for replacement, raised in (
+        ("GLIBC_2.10 Flags: none", True),
+        ("GLIBC_2.8 Flags: none", False),
+        ("GLIBC_2.10 Flags: WEAK", False),
+        ("GLIBCXX_3.4 Flags: none", False),
+    ):
+        reports[new] = common.replace("GLIBC_2.9 Flags: none", replacement)
+        assert (
+            bool(binfacts.binary_facts(old, new).get("runtime_floor_raised")) == raised
+        )
+    reports[new] = common.replace("libc.so.6", "other.so").replace("2.9", "9.0")
+    assert not binfacts.binary_facts(old, new).get("runtime_floor_raised")

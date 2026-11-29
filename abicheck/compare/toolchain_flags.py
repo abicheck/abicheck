@@ -136,16 +136,25 @@ _DEFAULT_CHAR_SIGNED: dict[str, bool] = {
 def _char_signedness(meta: AdvancedDwarfMetadata) -> tuple[bool, str] | None:
     """(plain char is signed, label) for one side, or None when unknown.
 
-    An explicit flag decides; otherwise the target's psABI default, but only
-    when the producer records its switches at all (gcc's default
-    ``-grecord-gcc-switches``). Clang, or gcc with
-    ``-gno-record-gcc-switches``, records none, so an absent flag there says
-    nothing. Both spellings present (CUs built differently), an unknown
-    target, or a producer that records no switches: None.
+    Prefer the observed plain-char base type. Mixed encodings or a conflicting
+    explicit switch leave the setting unknown. Without type evidence, use an
+    explicit switch, or the target default when the compiler records switches.
     """
     flags = meta.toolchain.abi_flags
     unsigned = bool(flags & _UNSIGNED_CHAR_FLAGS)
     signed = bool(flags & _SIGNED_CHAR_FLAGS)
+    encodings = meta.plain_char_encodings
+    if encodings:
+        # Multiple compilation units can disagree. An explicit flag from a
+        # different unit must also agree with the type evidence.
+        if encodings not in ({6}, {8}):
+            return None
+        observed_signed = encodings == {6}
+        if (unsigned and observed_signed) or (signed and not observed_signed):
+            return None
+        if not (unsigned or signed):
+            label = "signed" if observed_signed else "unsigned"
+            return observed_signed, f"{label} (DWARF char encoding)"
     if unsigned and signed:
         return None
     if unsigned or signed:

@@ -29,6 +29,7 @@ LINUX_ELF = ("linux", "elf")
 X86_ONLY = {
     # The union/bit-field fragments: their exact rows come from a SysV
     # x86-64 layout model (abiforge/model/layout_model.py).
+    "diamond_construction_tables_reordered",
     "union_member_retyped_same_size",
     "union_member_retyped_same_size_back",
     "union_member_added_same_layout",
@@ -151,4 +152,8 @@ def test_an_x86_host_has_no_cpu_gap(
         "CpuOnly", (), {"host_arch": op.host_arch}
     )()  # no probe_flags, features, rebuild
     for _, _, cfg in _cells(op_name):
-        assert capability_gap(bare, cfg) is None
+        gap = capability_gap(bare, cfg)
+        if machine.lower() not in op.host_arch:
+            assert gap and machine in gap
+        else:
+            assert gap is None

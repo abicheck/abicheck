@@ -1301,15 +1301,14 @@ def _diff_var_deprecated(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     return changes
 
 
-_VA_LIST_AST = ("clang", "castxml")
+_VA_LIST_AST = ("clang", "castxml", "gcc-experimental")
 
 
 @registry.detector("param_va_list")
 def _diff_param_va_list(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """Detect va_list parameter changes (ABICC: Parameter_Became_VaList/Non_VaList).
 
-    Header-tier, one producer on both sides, "clang" or "castxml" (not "hybrid",
-    nor a mix: clang answers False off x86-64 System V); see parameter_facts."""
+    Require matching header producers and a recorded fact on both parameters."""
     if not both_header_aware(old, new):
         return []
     if old.ast_producer != new.ast_producer or new.ast_producer not in _VA_LIST_AST:

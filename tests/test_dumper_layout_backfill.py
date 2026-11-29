@@ -1042,3 +1042,81 @@ class TestBackfilledRecordFactSync:
         assert merged_t.vptr_offset_bits == 0
         assert merged_t.vptr_offset_bits_fact.status is FactStatus.PRESENT
         assert merged_t.vptr_offset_bits_fact.value == 0
+
+
+@pytest.mark.parametrize(
+    "case", ["same-name", "conflict", "type", "width", "unknown-offset"]
+)
+def test_packed_field_layout_requires_one_complete_matching_definition(case):
+    from abicheck.extract.dwarf_layout_backfill import compiled_packed_bitfields
+    from abicheck.model.dwarf_facts import DwarfMetadata, FieldInfo, StructLayout
+
+    field = TypeField(
+        "a", "unsigned int", offset_bits=0, is_bitfield=True, bitfield_bits=3
+    )
+    rec = RecordType("Bits", "struct", size_bits=32, fields=[field])
+    member = FieldInfo(
+        "a",
+        "signed int" if case == "type" else "unsigned int",
+        None if case == "unknown-offset" else 0,
+        4,
+        bit_size=2 if case == "width" else 3,
+    )
+    layout = StructLayout("Bits", byte_size=1, fields=[member])
+    meta = DwarfMetadata(structs={"Bits": layout})
+    if case == "conflict":
+        meta.struct_odr_conflicts["Bits"] = [layout]
+    records = [rec, rec] if case == "same-name" else [rec]
+    assert all(item is rec for item in compiled_packed_bitfields(records, meta))
+
+
+def test_corrected_bitfield_layout_reaches_enclosing_record_only_by_value():
+    from abicheck.extract.dwarf_layout_backfill import compiled_packed_bitfields
+    from abicheck.model.dwarf_facts import DwarfMetadata, FieldInfo, StructLayout
+
+    inner = RecordType(
+        "Inner",
+        "struct",
+        size_bits=32,
+        fields=[
+            TypeField(
+                "a", "unsigned int", offset_bits=0, is_bitfield=True, bitfield_bits=3
+            )
+        ],
+    )
+
+    def container(name, target):
+        return RecordType(
+            name,
+            "struct",
+            size_bits=40,
+            fields=[
+                TypeField("value", target, offset_bits=0),
+                TypeField("tail", "char", offset_bits=32),
+            ],
+        )
+
+    outer = container("Outer", "Inner")
+    pointer = container("Pointer", "Inner*")
+    layouts = {
+        "Inner": StructLayout(
+            "Inner",
+            byte_size=1,
+            fields=[FieldInfo("a", "unsigned int", 0, 1, bit_size=3)],
+        )
+    }
+    for record in (outer, pointer):
+        layouts[record.name] = StructLayout(
+            record.name,
+            byte_size=2,
+            fields=[
+                FieldInfo("value", record.fields[0].type, 0, 1),
+                FieldInfo("tail", "char", 1, 1),
+            ],
+        )
+    result = compiled_packed_bitfields(
+        [pointer, outer, inner], DwarfMetadata(structs=layouts)
+    )
+    assert result[0] is pointer
+    assert result[1].size_bits == 16 and result[1].fields[1].offset_bits == 8
+    assert result[2].size_bits == 8

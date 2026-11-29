@@ -22,6 +22,7 @@ from collections.abc import Collection, Mapping
 from .compare.base_class_diff import diff_bases as _diff_bases
 from .compare.embedded_growth_shift import stamp_embedded_growth_shifts
 from .compare.enum_additions import added_enum_changes
+from .compare.enum_members import enum_renames
 from .compare.enum_underlying import enum_underlying_size_detector
 from .compare.fact_gate import both_facts_present
 from .compare.field_addition import new_field_change_kind
@@ -1095,23 +1096,12 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         changes.extend(underlying_size_changes(e_old, e_new))
         old_members = {m.name: m.value for m in e_old.members}
         new_members = {m.name: m.value for m in e_new.members}
-        # Build inverse map: new_value → new_name for values that are "new" (not in old names).
-        # Only keep entries where the value maps to exactly one new name —
-        # aliases (multiple names with same value) must not suppress true removals.
-        _new_val_candidates: dict[int, list[str]] = {}
-        for nname, nval in new_members.items():
-            if nname not in old_members:
-                _new_val_candidates.setdefault(nval, []).append(nname)
-        new_val_to_newname = {
-            nval: nnames[0]
-            for nval, nnames in _new_val_candidates.items()
-            if len(nnames) == 1
-        }
+        renames = enum_renames(old_members, new_members)
 
         for mname, mval in old_members.items():
             if mname not in new_members:
                 # rename-only -> skip removed emission
-                if mval in new_val_to_newname:
+                if mname in renames:
                     continue
                 # Value truly removed
                 changes.append(
@@ -1133,23 +1123,10 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                     )
                 )
 
-        # (Such additions are ENUM_MEMBER_RENAMED, from _diff_enum_renames.)
-        # Skip additions whose value matches a removed old member (likely a rename).
-        # Use only *removed* old member values — if the old member still exists under
-        # the same name, the new member is a genuine addition (alias/duplicate), not
-        # a rename, and must be reported. (CodeRabbit P1: one-to-one guard)
-        # One-to-one guard: only suppress additions when the removed old value
-        # maps to exactly one removed member (aliases must not suppress).
-        _removed_val_candidates: dict[int, list[str]] = {}
-        for mname_r, v in old_members.items():
-            if mname_r not in new_members:
-                _removed_val_candidates.setdefault(v, []).append(mname_r)
-        removed_old_values = {
-            str(v) for v, names in _removed_val_candidates.items() if len(names) == 1
-        }
+        renamed_names = set(renames.values())
         for mname, mval in new_members.items():
             if mname not in old_members:
-                if str(mval) in removed_old_values:
+                if mname in renamed_names:
                     continue  # same value as a removed old member — rename candidate
                 changes.append(
                     make_change(

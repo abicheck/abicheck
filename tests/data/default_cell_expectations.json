@@ -4269,5 +4269,67 @@
   "verdict_min": "BREAKING",
   "verdict_max": null,
   "observable": true
+ },
+ "enum_class_enumerator_aliases_replaced|cxx_more": {
+  "any_of": [],
+  "expected": [
+   "ENUM_MEMBER_ADDED",
+   "ENUM_MEMBER_REMOVED",
+   "SONAME_BUMP_RECOMMENDED"
+  ],
+  "observable": true,
+  "verdict_max": null,
+  "verdict_min": "BREAKING"
+ },
+ "enum_replace_member_with_aliases|c_core": {
+  "any_of": [],
+  "expected": [
+   "ENUM_MEMBER_ADDED",
+   "ENUM_MEMBER_REMOVED",
+   "SONAME_BUMP_RECOMMENDED"
+  ],
+  "observable": true,
+  "verdict_max": null,
+  "verdict_min": "BREAKING"
+ },
+ "enum_replace_member_with_aliases|cxx_classes": {
+  "any_of": [],
+  "expected": [
+   "ENUM_MEMBER_ADDED",
+   "ENUM_MEMBER_REMOVED",
+   "SONAME_BUMP_RECOMMENDED"
+  ],
+  "observable": true,
+  "verdict_max": null,
+  "verdict_min": "BREAKING"
+ },
+ "polymorphic_record_gained_storage|cxx_more": {
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "TYPE_FIELD_ADDED"
+  ],
+  "any_of": [],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
+ },
+ "tls_export_became_protected|c_elf": {
+  "expected": [
+   "SYMBOL_ELF_VISIBILITY_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE",
+  "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
+ },
+ "diamond_construction_tables_reordered|cxx_more": {
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "VTT_ENTRY_TARGET_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
  }
 }
