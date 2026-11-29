@@ -134,3 +134,26 @@ expected finding is a miss. A refused comparison is unknown. All three fail
 the CI step after it writes the report. Counts cover the listed transitions
 on x86-64 SysV LP64. They do not estimate coverage of other calling
 conventions or the entire C and C++ languages.
+
+### Secondary-base dispatch and remaining obligations
+
+The independent obligations below distinguish three effects of a C++ ABI edit.
+A passing result for one row contributes no coverage to another.
+
+| Itanium C++ ABI obligation on Linux x86-64 | Witness | Current gate |
+| --- | --- | --- |
+| The secondary base's virtual slot continues to select the declared override | The library returns a Right pointer into a Both object. An independently linked client calls both slots and reads a member of Both through each override. | Two declaration orders, both upgrade directions and both identity controls. The checker must name Right and the old and new positions of each moved method. |
+| A changed base-subobject offset still adjusts the receiver correctly when the slot order is fixed | Retain both methods, vary the primary base size, test the old client's conversion from Both to Right. | Open in this campaign. |
+| A covariant override adjusts the returned pointer to the caller's expected subobject | Call through the secondary base and compare the returned pointer with an independently obtained base address. | Open in this campaign. |
+
+Run `python -m formal.experiments.secondary_dispatch result.json --cxx g++`
+or select clang++. The CI artifact is `secondary-dispatch.json`. Matched
+clients print 41 and 42. Crossed clients print 42 and 41. During a second
+comparison the campaign disables the checker's per-method moved-entry detector.
+The ordinary class-level break can still appear. The two changed comparisons
+must reject the mutant on each frontend, and both identity controls must pass.
+
+The artifact also groups the historical fragment receipt's L2 unknown cells by
+their recorded reason. All 106 of 288 point to an unrecorded build-time
+`-fpack-struct` flag. This classifies the stored evidence. It does not establish
+that every undecided row is inherently undecidable from the distributed ELF.
