@@ -77,12 +77,18 @@ def run(job):
     path.mkdir()
     flags = [driver,"-std=c++17","-O2","-fshort-enums" if short else "-fno-short-enums"]
     header = f"{intro} Code {base} {{ low = {lo}LL, high = {hi}ULL }};"
-    src = "#include <initializer_list>\n" + SOURCE.replace("INTRO Code BASE { low = LOW, high = HIGH };",header)
+    declarations = ('extern "C" unsigned long long direct(Code);\n'
+                    'extern "C" unsigned long long variable(int,...);\n'
+                    'extern "C" int profile_id();\n')
+    (path / "api.hpp").write_text(header + "\n" + declarations)
+    src = "#include <initializer_list>\n" + SOURCE.replace(
+        "INTRO Code BASE { low = LOW, high = HIGH };", '#include "api.hpp"'
+    )
     split = src.index('extern "C" unsigned long long direct')
-    client = src[:split] + 'extern "C" unsigned long long direct(Code);\nextern "C" unsigned long long variable(int,...);\nextern "C" int profile_id();\n' + src[src.index("#ifdef CLIENT"):]
+    client = src[:split] + src[src.index("#ifdef CLIENT"):]
     (path/"lib.cc").write_text(src[:src.index("#ifdef CLIENT")])
     (path/"client.cc").write_text(client)
-    subprocess.run([*flags,f"-DPROFILE_ID={index}","-shared","-fPIC","lib.cc","-o","libprobe.so"],cwd=path,check=True)
+    subprocess.run([*flags,f"-DPROFILE_ID={index}","-shared","-fPIC","-s","lib.cc","-o","libprobe.so"],cwd=path,check=True)
     subprocess.run([*flags,"-DCLIENT","client.cc","-L.","-lprobe","-Wl,-rpath,$ORIGIN","-o","client"],cwd=path,check=True)
     facts=list(map(int,subprocess.check_output([path/"client"],text=True).split()))
     lo %= 2**64

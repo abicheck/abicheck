@@ -111,7 +111,7 @@ For unrestricted C/C++, field counts and nesting depths have no common finite bo
 
 | Ledger ID | Frozen-client failure | Control or partial evidence | Checker explanation |
 |---|---|---|---|
-| L1 | open | open | open |
+| L1 | open | [signed and unsigned enum endpoints preserved across flag changes](enum-certificate/signed_promotions.py) | [Code size change compared with measured underlying width](enum-certificate/checker.py) |
 | L2 | [frozen pair](followup/matrix/results.json) | paired preserving edit in same matrix | per-mode verdict and member attribution in matrix |
 | L3 | [frozen tag read](packed_pressure.py) | matching layout reads 0xad | field offset change on Item |
 | L4 | open | open | open |
@@ -305,3 +305,6 @@ The covariant probe preserves the null and adjusted virtual return while a direc
 Run `packed_pressure.py out.json --bitfields` to exercise all eight bit-field transport corners. The assembly entry captures the leading field, the straddling tag, the trailing field, the numeric payload and the following argument. Each frozen reader then reads the replacement provider’s tag. One direction masks four padding bits whose values the ABI leaves unspecified.
 
 Run `shared-runtime/checker.py out.json` to pair the two-DSO observations with stripped ELF and public-header comparisons. In the hidden provider the guard, static storage and TLS variable disappear from dynamic exports. The scanner attributes variable removal to the static storage and TLS symbol. The optimized control preserves runtime sharing even when inlining removes the exported helper function.
+
+
+The signed promotion pilot also runs the L2 scanner on each stripped provider with the public header and enum flags used for that build. Run `PYTHONPATH=. python research/standard-space/enum-certificate/checker.py enums.json --driver g++ --driver clang++ --backend castxml` from the repository root. For 22 declarations and four build profiles the receipt records 352 directed comparisons. Each frozen client checks the replacement ID, both enum endpoints on direct and variadic calls, and the variadic trailing argument. A changed underlying width requires a breaking size finding on Code even when all four endpoint calls preserve their values. Equal-width pairs in this workload require a NO_CHANGE verdict.

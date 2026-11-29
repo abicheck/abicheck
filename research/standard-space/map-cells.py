@@ -60,6 +60,10 @@ RELATED = {
 # samples of a requirement, never a certificate for the entire family.
 PROBES = {
     "layout": ("-m abiforge.run.linux_map_layout", "L1 L2 A2 A3 D1 A2×D1"),
+    "enum_endpoints": (
+        "enum-certificate/checker.py --driver g++ --driver clang++",
+        "L1 C1 C4 L1×C4",
+    ),
     "bitfields": ("packed_pressure.py --bitfields", "L3 L3×C1 L3×C1×C3"),
     "shared_runtime": ("shared-runtime/checker.py", "R4×S4 D2×S4"),
     "placement": ("packed_pressure.py", "C1 C3 C1×C3"),
