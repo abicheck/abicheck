@@ -70,3 +70,28 @@ Build a separate clause crosswalk per C/C++ revision and compatibility direction
 Parameterize the binary map per target (SysV AMD64, AArch64 PCS, Windows MS ABI and others) and object format/loader. Treat standard-library ABI, producer/consumer compiler and language-mode transitions as explicit profiles. Add dependency graphs, dual providers, plugins and platform/API extensions where in scope. Generate new interactions from shared ABI facts or decisions: when one rule can change another rule's outcome, record the dependency and design a distinguishing composed test. Pairwise sampling alone cannot certify higher-order interactions.
 
 Publish a denominator only for a bounded grammar or a justified equivalence partition with stated exclusions. Require a breaking or preserving expectation as applicable, an identity control and a boundary control; run the frozen client and checker separately. Prove any reduction preserves the claimed observation before extending beyond the finite tested domain. The number of remaining language-wide scenarios is open.
+
+## Bounds on the interaction inventory
+
+Unit: a set of distinct P0 family IDs, for one target ABI and one replacement direction. The 40 families supply exactly 780 unordered pairs and 9,880 unordered triples before feasibility filtering. Repeated occurrences of one family, participant roles, client operations, rules within a family and configuration differences are outside this counting model. With at most two families there are 820 singleton-or-pair entries. At order three the corresponding ceiling is 10,700. With arbitrary order it is 2^40 − 1 nonempty subsets. None of these counts bounds concrete programs or witnessed ABI failures.
+
+### Additional candidates for screening
+
+The original 12 edges remain the baseline. These six previously unlisted pairs have concrete admission tests. A pair is nominated here until its joint effect is demonstrated.
+
+| Candidate | Composition to try | What would justify a distinct interaction |
+|---|---|---|
+| L1×C4 | Change enum representation across a variadic call | Show promotion or transport changes the frozen reader's value; retain a promoted-int control and only use matching va_arg types within each version. |
+| A2×D1 | Export an array whose element stride changes | Distinguish a wrong read at index one from a change in total exported object size; check index zero separately. |
+| H4×M4 | Convert a secondary-base member-function pointer, then invoke it across the DSO | Show wrong receiver with stable method identity; compare a direct call and an unconverted member pointer. |
+| H3×V2 | Move a virtual base used by an adjusting thunk | Check selected override and receiver address independently; compare complete object and secondary-base calls. |
+| V2×R1 | Delete through a secondary base | Check complete-object address sent to deallocation and destructor count; compare ordinary virtual dispatch and primary-base deletion. |
+| M2×S2 | Change a template export name and its ELF symbol version | Freeze imports of the old name/version. Exercise all four combinations and record whether the second factor adds a distinct failure or merely duplicates failed lookup. |
+
+The expanded shortlist contains 18/780 pair labels; 762 pairs remain outside it. That is a screening backlog. Many pairs may be independent or inapplicable. As a three-way challenge, try L3×C1×C3: packing changes the aggregate classification, register pressure forces fallback, and the classification change may disappear under exhaustion. Run the full eight combinations and observe payload placement and subsequent arguments. Mark this as a hypothesis until measured.
+
+### Turning the ceiling into an execution budget
+
+For a bounded fragment with N admissible interface states and one fixed consumer context, at most N(N−1) ordered nonidentity replacements exist; include N more for identity controls. For a family subset S with finite local state counts n_i and frozen outside context, N is at most the product of the n_i. Sum per-fragment bounds for a conservative budget and deduplicate shared builds. Example: three independent binary predicates yield eight states, 56 directed nonidentity transitions and eight identity controls, before feasibility pruning. A three-factor eight-corner experiment and an exhaustive 64-transition sweep answer different questions.
+
+For unrestricted C/C++, field counts and nesting depths have no common finite bound in the source model. For example an array of k records can first expose a stride error at different offsets as k and the accessed index vary. Whether these observations collapse to one scenario depends on the equivalence criterion. To certify a bounded denominator publish the grammar/depth bounds, ABI and dialect, consumer operations, observables and equivalence relation; enumerate admissible transitions and justify any reduction. No measured global numerical ceiling follows from this inventory.
