@@ -214,3 +214,20 @@ Edition traceability starts with working-draft anchors [N3337](https://timsong-c
 **Measured realization.** GCC 14.2.0 and Clang 19.1.7 each compiled 16 variants in C++98, 03, 11, 14, 17, 20 and 23 modes. The resulting 224 compiled consumers each loaded all 224 DSOs. All 50,176 provider fact tuples and decoded values matched the arithmetic oracle. The value histogram was 17: 23,520; 0: 21,168; 4,352: 2,352; 285,212,672: 3,136. Every same-profile baseline read 17. This checks one-sided and mixed compiler, dialect and flag transitions. Each consumer's same-profile DSO is its baseline; a third independently varied original provider was not needed for this baseline convention.
 
 **What can be reused.** For representation-only requirements there are five representatives per side. For change-mask requirements four transitions suffice in the abstract model. For other marker values, signed values, actual enum argument transport, fixed or scoped enums, other pack caps, architecture profiles, diagnostics or abicheck findings, rederive the partition. The Lean proof is about the explicit model. The replay checks these particular compiler realizations separately. Neither promotes this fragment to language-wide completeness.
+
+## Enum calls: one layout partition, three consumer operations
+
+[L1, C1 and C4 replay](enum-certificate/calls.py) and [finite route theorem](enum-certificate/CallRoutes.lean). Same 224 profiles as the wire experiment, GCC 14.2 and Clang 19.1.7, Linux x86-64 SysV. Run `python calls.py g++ clang++` in the certificate directory. Run `lean -o EnumProfiles.olean EnumProfiles.lean` then `LEAN_PATH=. lean CallRoutes.lean` with Lean 4.15.0. These observations refine existing rows; they add no new family IDs.
+
+| Consumer operation | Executed | Observed | Scope |
+|---|---:|---|---|
+| Direct enum argument plus trailing int | 50,176 mixed consumer/provider calls | marker 17 and trailing 91 preserved throughout | Only this nonnegative marker and these enum ranges. |
+| Unscoped enum passed through ellipsis plus trailing int | 50,176 calls | Provider consumed both promoted ints correctly throughout | No scoped enum, wider promotion or register exhaustion. |
+| Record by value plus trailing int | 10,976 equal-layout pairs | tag 65, enum 17 and trailing 91 preserved throughout | Unequal-layout aggregate calls were skipped. Output zero in those cells marks a skipped aggregate. |
+| Assembly observer receiving that same record | 224 independently compiled callers | Took the integer register on 140 builds and the incoming stack slot on 84. Verified marker, tag and trailing argument location. | Single aggregate with no preceding arguments, little-endian, up to eight bytes. |
+
+The arithmetic classification puts the record in memory exactly when its enum field is misaligned. Lean proves the decision is constant within each of the five layout classes and identifies exactly the two memory classes. It also exhibits different layouts with equal transport. Across ordered build pairs there were 10,976 equal layouts, 15,680 different layouts using the same route, and 23,520 different routes. These last two counts derive from the independently verified caller classifications; they are not observed cross-version aggregate failures.
+
+**Generator handoff:** retain direct and promoted calls as controls even when enum width changes. For aggregates distinguish wrong lane from wrong bytes within a lane. To exercise incompatible routes deterministically, supply tagged values in controlled register and stack locations and check the replacement receiver. Vary markers separately before claiming payload-domain completeness.
+
+**Checker handoff:** track enum representation, member offset and aggregate call classification as distinct facts; a layout difference alone cannot establish failure of the direct or variadic marker transfer. The Lean theorem concerns the finite classification model. Checker verdicts, arbitrary payloads and language-wide completeness remain open.
