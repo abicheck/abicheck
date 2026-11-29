@@ -83,6 +83,7 @@ from .surface_changes import (
 )
 from .use_case_impact_render import use_cases_by_finding_for
 from .view import display_changes, resolve_scoped_gate_findings
+from .weak_removals import removal_summary
 
 
 def _opt_asdict(value: Any) -> dict[str, Any] | None:
@@ -158,6 +159,9 @@ def _change_row(
         "kind": kind.value if kind else "",
         "symbol": getattr(c, "symbol", None),
         "description": getattr(c, "description", "") or "",
+        "symbol_binding": getattr(c, "symbol_binding", None),
+        "demangled_symbol": getattr(c, "demangled_symbol", None),
+        "surface_facts": getattr(c, "surface_facts", None),
         "old_value": getattr(c, "old_value", None),
         "new_value": getattr(c, "new_value", None),
         "l2_observations": evidence_lines(
@@ -310,6 +314,7 @@ def build_markdown_document(
         headline_table = replace(
             headline_table,
             breaking=len(hb_),
+            removal_summary=removal_summary(hb_),
             source_breaks=len(hsb_),
             risk=len(unstamped(hr_)),
             hygiene_total=hygiene["hygiene_total"],

@@ -701,6 +701,7 @@ class HeadlineTable:
     # byte-identical self-compare never reads "43490 deployment risk changes".
     hygiene_total: int = 0
     hygiene_introduced: int = 0
+    removal_summary: str = ""
 
 
 def render_headline_table(table: HeadlineTable) -> list[str]:
@@ -712,7 +713,7 @@ def render_headline_table(table: HeadlineTable) -> list[str]:
         f"| **Old version** | {md_text(table.old_version, code=True, table=True)} |",
         f"| **New version** | {md_text(table.new_version, code=True, table=True)} |",
         f"| **Verdict** | {table.verdict_emoji} `{table.verdict_label}` |",
-        f"| Breaking changes | {table.breaking} |",
+        f"| Breaking changes | {table.removal_summary or table.breaking} |",
         f"| Source-level breaks | {table.source_breaks} |",
         f"| Deployment risk changes | {table.risk} |",
         f"| Compatible changes | {table.compatible} |",

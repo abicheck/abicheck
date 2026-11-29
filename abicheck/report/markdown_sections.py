@@ -376,6 +376,7 @@ def compute_headline_table(
         verdict_emoji=emoji,
         verdict_label=label,
         breaking=len(classified.breaking),
+        removal_summary=_weak.removal_summary(classified.breaking),
         source_breaks=len(classified.source_breaks),
         risk=len(_inventory.unstamped(classified.risk)),
         compatible=len(classified.compatible),

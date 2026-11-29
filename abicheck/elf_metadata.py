@@ -69,6 +69,7 @@ from .extract.parse_failures import (
     note_export_read_failure,
     recording_export_read_failures,
 )
+from .extract.sycl_images import read_sycl_images
 from .model.elf_facts import (
     ElfImport as ElfImport,
     ElfMetadata as ElfMetadata,
@@ -166,9 +167,7 @@ def _parse_and_pickle(f: IO[bytes], so_path: Path) -> bytes:
 
 
 def _parse(f: IO[bytes], so_path: Path) -> ElfMetadata:
-    """Read the export table before interpreting relocations that reference it.
-
-    Hardening facts depend on both the segments and the decoded symbols."""
+    """Read exports before interpreting relocations and finalizing hardening facts."""
     meta = ElfMetadata()
     elf = ELFFile(f)
 
@@ -191,6 +190,7 @@ def _parse(f: IO[bytes], so_path: Path) -> ElfMetadata:
     # DF_STATIC_TLS: AArch64 ld omits it; the relocation is the requirement.
     meta.has_static_tls = meta.has_static_tls or has_static_tls_relocation(elf)
     meta.rtti_access = read_rtti_access(elf)
+    meta.sycl_images = read_sycl_images(elf)
     meta.vtt_entries = read_vtt_entries(elf, meta)
 
     # Finalize hardening now that segments, dynamic flags and symbols are read.

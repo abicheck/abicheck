@@ -579,6 +579,16 @@
           "type": "integer",
           "minimum": 0
         },
+        "removed_exports": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Distinct symbols among breaking export removal findings."
+        },
+        "removal_detector_findings": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Breaking detector findings explaining those removed exports."
+        },
         "source_breaks": {
           "type": "integer",
           "minimum": 0
