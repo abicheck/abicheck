@@ -445,6 +445,9 @@ def _build_case(
     if value is _NO_AVOID:
         value = _nondefault_value(cls, fname)
     leaf = _construct(cls, {fname: value})
+    if cls.__name__ == "FieldInfo" and fname == "legacy_unit_bytes":
+        # DWARF records a legacy storage unit only on a bit-field.
+        leaf.bit_size = 1
     result: Any = leaf
     snap: AbiSnapshot | None = None
     for parent, fld, chain, _child in reversed(path):

@@ -11,6 +11,8 @@ from typing import Any, Generic, TypeVar
 
 from .dto import SECTION_SCHEMA_VERSIONS
 
+__all__ = ["ExtensionFact", "ExtensionFactRegistry", "ReaderSemantics"]
+
 T = TypeVar("T")
 
 #: ``<namespace>.<name>``: lowercase dotted, at least one dot. A section kind
