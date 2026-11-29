@@ -60,14 +60,14 @@ RELATED = {
 # samples of a requirement, never a certificate for the entire family.
 PROBES = {
     "layout": ("-m abiforge.run.linux_map_layout", "L1 L2 A2 A3 D1 A2×D1"),
-    "placement": ("packed_pressure.py", "L3 C1 C3 L3×C1 C1×C3 L3×C1×C3"),
+    "placement": ("packed_pressure.py", "C1 C3 C1×C3"),
     "members": ("member-pointers/checker.py", "L2 V1 M3 M4 H4 H4×M4"),
     "construction": ("followup/cpp/map_checker.py", "H3 V4 E1 E2 E3 E4 H3×V4 H3×E2"),
     "destruction": ("array-delete/checker.py", "R1 R3 A2 R3×A2"),
     "binding": ("versioned-template/checker.py", "M1 M2 S1 S2 M1×S1 M2×S2"),
     "guard": ("shared-guard/checker.py", "R4 S4"),
     "tls": ("tls/checker.py", "D2"),
-    "covariant": ("covariant/checker.py", "H1 H4 V3 V3×C2"),
+    "covariant": ("covariant/checker.py", "H1 V3 V3×C2"),
     "nested": ("nested/checker.py", "L4 A1 A4"),
     "runtime": ("runtime-floor/checker.py", "S3 D3"),
     "subobjects": ("subobjects/checker.py", "H1 H2 V2 H1×V2 H3×V2 V2×R1"),
@@ -94,6 +94,17 @@ def main():
         for key, (operation, control) in obligations().items()
     }
     assigned = {label for _, labels in PROBES.values() for label in labels.split()}
+    # Keep obligations visible when this runner lacks a matching measurement.
+    gaps = {
+        "L3": "Placement probe uses ordinary fields. Measure bit-field reads.",
+        "L3×C1": "Measure transport with a bit-field crossing an allocation unit.",
+        "L3×C1×C3": "Repeat the bit-field transport measurement under register pressure.",
+        "R4×S4": "Separate frozen-client replay in shared-runtime/replay.sh.",
+        "D2×S4": "Separate frozen-client replay in shared-runtime/replay.sh.",
+    }
+    for label, reason in gaps.items():
+        rows[label]["probe_gap"] = reason
+    assigned.update(gaps)
     if assigned != rows.keys():
         raise ValueError(f"map/probe mismatch: {assigned ^ rows.keys()}")
     registry = list(matrix())

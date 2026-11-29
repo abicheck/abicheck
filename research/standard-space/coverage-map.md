@@ -59,7 +59,7 @@ The map enumerates all 40 local obligations and 12 nominated interactions in the
 
 ## Evidence from this audit
 
-Run `bash research/standard-space/covariant/replay.sh` on Linux x86-64. GCC 14.2, C++17: baseline and optimization control produced 1/1/1; swapping result-class bases produced 1/1/0. Both the nonnull covariant call through Source and its null control survived. The old client's direct conversion of Item* to Right* disagreed with the provider's address. This supplies a positive H1/H4 witness and a compatible V3×C2 control. A mutation that independently breaks covariant result adjustment is still open. The [member-pointer probe](member-pointers/README.md) supplies scoped M3/M4 evidence. Neither replay measures checker verdicts.
+Run `bash research/standard-space/covariant/replay.sh` on Linux x86-64. GCC 14.2, C++17: baseline and optimization control produced 1/1/1; swapping result-class bases produced 1/1/0. Both the nonnull covariant call through Source and its null control survived. The old client's direct conversion of Item* to Right* disagreed with the provider's address. This supplies a positive H1 witness (the client compares the converted address without calling through it) and a compatible V3×C2 control. The synthetic thunk bypass below separately exercises result adjustment. The [member-pointer probe](member-pointers/README.md) supplies scoped M3/M4 evidence. Neither replay measures checker verdicts.
 
 Other evidence entry points: [argument placement and returns](README.md), [construction dispatch, casts and exceptions](followup/cpp/README.md), [loader and ownership experiments](../onedal-coverage/scenario-basis.md). For each cell track independent expectation, exact fixture, compiler, control, observed client result, checker verdict, evidence mode and attribution. Missing receipts remain unverified.
 
@@ -88,17 +88,189 @@ The original 12 edges remain the baseline. These six previously unlisted pairs h
 | V2×R1 | Delete through a secondary base | Check complete-object address sent to deallocation and destructor count; compare ordinary virtual dispatch and primary-base deletion. |
 | M2×S2 | Change a template export name and its ELF symbol version | Freeze imports of the old name/version. Exercise all four combinations and record whether the second factor adds a distinct failure or merely duplicates failed lookup. |
 
-The expanded shortlist contains 18/780 pair labels; 762 pairs remain outside it. That is a screening backlog. Many pairs may be independent or inapplicable. As a three-way challenge, try L3×C1×C3: packing changes the aggregate classification, register pressure forces fallback, and the classification change may disappear under exhaustion. Run the full eight combinations and observe payload placement and subsequent arguments. Mark this as a hypothesis until measured.
+The expanded shortlist, including the two runtime observations below, contains 20/780 pair labels; 760 pairs remain outside it. That is a screening backlog. Many pairs may be independent or inapplicable. As a three-way challenge, try L3×C1×C3 with a bit-field crossing an allocation-unit boundary: packing changes the aggregate classification, register pressure forces fallback, and the classification change may disappear under exhaustion. Run the full eight combinations and observe payload placement and subsequent arguments. Mark this as a hypothesis until measured.
 
 | Candidate | Composition to try | Required observation |
 |---|---|---|
-| L3×C1×C3 | Vary packing, aggregate field class and argument register pressure. | Measure the aggregate payload and following argument at an assembly entry point in all eight combinations. |
+| L3×C1×C3 | Cross bit-field allocation-unit boundaries and vary aggregate field class and argument register pressure. | Measure the aggregate payload and following argument at an assembly entry point in all eight combinations. |
+
+| Candidate | Composition to try | Required observation |
+|---|---|---|
+| R4×S4 | Split local-static storage across DSOs during initialization retry. | Count attempts and compare object identity across both libraries. |
+| D2×S4 | Split TLS binding across DSOs. | Observe same-thread writes across libraries and independent values across threads. |
 
 ### Turning the ceiling into an execution budget
 
 For a bounded fragment with N admissible interface states and one fixed consumer context, at most N(N−1) ordered nonidentity replacements exist; include N more for identity controls. For a family subset S with finite local state counts n_i and frozen outside context, N is at most the product of the n_i. Sum per-fragment bounds for a conservative budget and deduplicate shared builds. Example: three independent binary predicates yield eight states, 56 directed nonidentity transitions and eight identity controls, before feasibility pruning. A three-factor eight-corner experiment and an exhaustive 64-transition sweep answer different questions.
 
 For unrestricted C/C++, field counts and nesting depths have no common finite bound in the source model. For example an array of k records can first expose a stride error at different offsets as k and the accessed index vary. Whether these observations collapse to one scenario depends on the equivalence criterion. To certify a bounded denominator publish the grammar/depth bounds, ABI and dialect, consumer operations, observables and equivalence relation; enumerate admissible transitions and justify any reduction. No measured global numerical ceiling follows from this inventory.
+
+## Evidence ledger and implementation handoff
+
+61 scoped requirements (40 local, 20 pairs, one triple). An open cell means no result indexed in this review. A linked receipt applies only to its fixture and profile. Several rows may share an experiment. Archived checker outcomes describe their recorded revisions.
+
+| Ledger ID | Frozen-client failure | Control or partial evidence | Checker explanation |
+|---|---|---|---|
+| L1 | open | open | open |
+| L2 | [frozen pair](followup/matrix/results.json) | paired preserving edit in same matrix | per-mode verdict and member attribution in matrix |
+| L3 | open | open | open |
+| L4 | open | open | open |
+| A1 | open | open | open |
+| A2 | open | open | open |
+| A3 | open | open | open |
+| A4 | open | open | open |
+| C1 | open | open | open |
+| C2 | open | open | open |
+| C3 | open | open | open |
+| C4 | open | open | open |
+| H1 | [old direct cast](covariant/replay.sh) | optimized provider | open |
+| H2 | open | open | open |
+| H3 | open | open | open |
+| H4 | open | [address comparison only](covariant/replay.sh); call through the converted base pointer and inspect the receiver to close this row | open |
+| V1 | [frozen pair](followup/matrix/results.json) | paired preserving edit in same matrix | per-mode verdict and member attribution in matrix |
+| V2 | open | open | open |
+| V3 | [synthetic thunk bypass](covariant/replay.sh) | null return and swapped-provider virtual call | open |
+| V4 | [VTT entry](followup/cpp/checker.json) | identity | archived DWARF NO_CHANGE despite client difference |
+| M1 | open | open | open |
+| M2 | open | open | open |
+| M3 | [member access](member-pointers/probe.py) | optimized provider | open |
+| M4 | [member access](member-pointers/probe.py) | optimized provider | open |
+| R1 | open | open | open |
+| R2 | open | open | open |
+| R3 | open | open | open |
+| R4 | open | open | open |
+| E1 | open | open | open |
+| E2 | open | open | open |
+| E3 | open | open | open |
+| E4 | open | open | open |
+| S1 | open | open | open |
+| S2 | open | open | open |
+| S3 | open | open | open |
+| S4 | open | open | open |
+| D1 | open | open | open |
+| D2 | open | open | open |
+| D3 | open | open | open |
+| D4 | open | open | open |
+| L2×C1 | open | open | open |
+| L3×C1 | open | open | open |
+| C1×C3 | open | open | open |
+| R2×C1 | open | open | open |
+| H1×V2 | [frozen pair](followup/matrix/results.json) | paired preserving edit in same matrix | per-mode verdict and member attribution in matrix |
+| H3×V4 | [VTT entry](followup/cpp/checker.json) | identity | archived DWARF NO_CHANGE despite client difference |
+| H3×E2 | open | open | open |
+| V3×C2 | [synthetic thunk bypass](covariant/replay.sh) | null return and swapped-provider virtual call | open |
+| M1×S1 | open | open | open |
+| E1×S4 | open | open | open |
+| R3×A2 | open | open | open |
+| D4×M1 | open | open | open |
+| L1×C4 | open | open | open |
+| A2×D1 | [stride at index one](audit_interactions.py) | longer array and index zero | open |
+| H4×M4 | [converted nonvirtual pointer](audit_interactions.py) | optimized provider and direct call | open |
+| H3×V2 | open | open | open |
+| V2×R1 | open | [base moves; one destructor, correct release address](audit_interactions.py) | open |
+| M2×S2 | [four name/version combinations](versioned-template/replay.sh) | stable BASE-version sibling in all four | open |
+| R4×S4 | [split local-static identity and retry count](shared-runtime/replay.sh) | default and optimized provider | open |
+| D2×S4 | [split TLS writes across DSOs in each thread](shared-runtime/replay.sh) | optimized provider and isolation across threads | open |
+| L3×C1×C3 | open | [ordinary-field placement proxy](audit_interactions.py); bit-field interaction remains open | open |
+
+### Measurements and acceptance criteria
+
+Replay `python research/standard-space/audit_interactions.py` and `bash research/standard-space/covariant/replay.sh`. Linux x86-64, GCC/G++ 14.2. Experimental scripts live under research. These rows do not modify generator policy or checker verdicts.
+
+| Obligation | Measurement | Requirement for generator and checker sessions |
+|---|---|---|
+| H4×M4 | Swapping nonvirtual bases preserved the direct method result 23; the same nonvirtual method reached through the old converted pointer returned 11. | Generate old-side conversion and DSO-side invocation separately. Attribute risk to changed B offset on D and its use in the converted member pointer. |
+| V3×C2 | Bypassing only the adjusting thunk in the generated vtable changed the nonnull result comparison from true to false. The null comparison and direct conversion still passed. | Preserve the synthetic-fault provenance. Distinguish result adjustment from the base-reorder fixture, where only the direct cast failed. Check both targets and adjustments where evidence supports them. |
+| Ordinary-field placement proxy for L3×C1×C3 | Full factorial of payload type (char/double), packing and zero/eight leading doubles. The tag came from %dil in all four char cases and the natural double case with free SSE registers. Other three double cases read 8(%rsp). | This GCC assembly observation shows register exhaustion masks the packing effect on tag location. Repeat with packed and straddling bit-fields, a frozen client, and independent observations of the payload and following scalar. |
+| V2×R1 | Deleting via a provider-returned base pointer after moving that base from secondary to primary still destroyed once and released the complete-object address. | Keep a preserving control even when layout changes. Still need an isolated deleting-thunk fault with wrong release address independently observed. |
+| A2×D1 | Frozen reads at indices zero/one gave 11/23. Length-only growth preserved both; widening the element changed the second to 37. | Track storage extent and element stride independently. Attribute the wrong index-one read to element growth. The control applies to these reads only. |
+
+To extend the denominator add a new row when a clause or public client path yields a distinguishable outcome under its stated profile. For a new architecture or language revision create a separate clause crosswalk. These counts cover the named P0 inventory; language-wide completeness and a minimal set of consumers remain open.
+
+## Loader and C++ runtime crosswalk
+
+GCC 14.2, Linux x86-64. Replay both scripts with bash. These are contracts for the two-DSO client that requires shared state. A library exposing only private state can intentionally choose different visibility.
+
+* **R4×S4 (initialization guard and binding).** The client forces the first initialization through A to throw, retries through B, then returns through A. With default visibility in both libraries there are two total attempts, one successful initialization and one address. Hiding implementation symbols only in B leaves both public accessors and the value 17 intact but produces three attempts and two addresses. Generator: capture attempt count and address identity separately. Checker: identify the participating coalesced storage and guard where evidence permits. This fixture changes both together.
+* **D2×S4 (TLS and binding).** A writes 11 in the main thread and 23 in a second thread. With shared TLS, B observes each thread's value. With hidden provider storage, B observes zero in both threads. The worker initially sees zero and the main thread retains 11 in every build. Generator: test both same-thread identity across DSOs and cross-thread isolation. Checker: distinguish per-DSO duplication from an accidental process-wide singleton.
+* **M2×S2 (template export and version).** Independently change the exported instantiation from int to long and the version definition from V1 to V2. Changing the name alone fails lookup of the original mangled symbol. With V1 absent, glibc reports missing V1 for either spelling, masking the symbol change. A separate frozen client importing the BASE sibling passes all four libraries. Generator: retain the two loader failure stages. Checker: record both changed facts in the combined cell.
+
+## Proving overlap, uniqueness and coverage
+
+The [closed layout fragment](../../formal/FRAGMENT.md) is the existing Lean precedent. Its abstract bijection and class-key equivalence coexist with exhaustive empirical checks of particular compilers and checker versions. Apply this pattern per fragment.
+
+**Scenario semantics.** Fix an admissible domain U of directed old/new builds, a consumer operation, and an observation function O. A family label denotes a predicate on U. For labels A and B test satisfiability of A∧B, A∧¬B and B∧¬A under the same domain constraints. The first supplies an overlap witness; the latter two separate predicates. Both differences empty proves extensional equivalence in U. Disjoint nonempty labels can still be redundant for an observation objective. To reduce executions instead partition by O(u)=O(v); publish a representative per nonempty class. To claim a class key K is exact prove K(u)=K(v) iff O(u)=O(v), and that every admissible input maps to an executed representative. A passing finite sample cannot discharge a universal obligation over unbounded inputs. Use Lean for inductive proofs or finite decision procedures; bounded SAT/SMT counterexamples are concrete tests and unsatisfiability is relative to the encoding.
+
+**Measured option-aware example.** Replay [profile_partition.py](profile_partition.py). For a char followed by an unscoped enum, cross maximum enumerator 255/256, explicit short-enum on/off, natural layout/pack=1, and O0/O2 in C++17. GCC 14.2 x86-64 matched the independent arithmetic model in all 16 compiled states. Their 256 ordered transitions including identities partition into 25 exact old/new representation classes, or four change masks for (enum width, member offset, record alignment, extent). Offset-change and alignment-change denote identical sets (136 transitions). Width-change and offset-change overlap on 96 transitions; 64 have only width change of these two and 40 only offset change. Masks 0000/0111/1001/1111 have multiplicities 56/40/64/96. Source enumerator values, client behavior and diagnostics are outside this projection. No 256 client binaries were executed. Optimization can be quotiented only within this observation/domain. For width one packing is invisible; at width two packing changes the offset. Preserve such conditional effects.
+
+**Build profiles.** Record independently for old producer, replacement producer and frozen consumer: target triple, data model, compiler/version, dialect/extensions, ordered flags and per-TU overrides, ABI version, standard library and runtime/loader/linker identity. Keep preprocessing macros, packing/enum flags, exceptions/RTTI, visibility, optimization/LTO and relevant environment in the replay recipe. Separate the options supplied from effective ABI facts. Treat a missing flag as unknown when defaults cannot be recovered. Classify a profile axis as equivalent only under a stated projection and evidence; sample same-compiler controls, mixed toolchains and one-sided flag transitions. Validate feasibility and keep compilation rejection separate from a binary mismatch.
+
+**Standards roadmap.** For each published edition maintain stable clause/subrule IDs, normative requirement, preconditions, implementation-defined and unspecified branches, source versus ABI observable, and predecessor/successor links across editions. Record undefined inputs and explicit exclusions. Separate language conformance from the platform ABI and toolchain realization. Close a fragment by reviewing the clause-to-model translation, proving generator soundness/coverage and the observational partition, and validating model predictions against independent compilers, clients and checker evidence lanes. Compose fragments only after mapping shared assumptions and interaction obligations. A claim for an edition requires a reviewed complete crosswalk and justified composition; no such edition-wide certificate is available here.
+
+## First option-aware certificate across edition modes
+
+[Lean 4.15.0 certificate](enum-certificate/EnumProfiles.lean) and [compiler/client replay](enum-certificate/replay.py). Run `lean EnumProfiles.lean` and `python replay.py g++ clang++` from the certificate directory on little-endian x86-64 Linux. The finite model has four binary axes: maximum enumerator 255/256, short enums off/on, natural layout/pack=1, O0/O2. The source is an unscoped unfixed enum with marker 17 following one char in a two-field record. The observation consists of enum width, member offset, record alignment and size. Lean checks both directions of key equivalence, witnesses all five classes, lifts equivalence to ordered transitions (25 exact classes), and checks exhaustiveness and realizability of the four change masks. Its read theorem covers every consumer/provider flag pair: a decoder reads 17 iff the offsets agree. Encoding uses one nonzero byte at the producer offset in an eight-byte zeroed buffer. Distinct offsets can give zero or a shifted nonzero value; width differences alone can be invisible for this marker.
+
+| Clause family | Source obligation | Implementation/profile obligation | Boundary |
+|---|---|---|---|
+| dcl.enum | Unscoped enum without a fixed underlying type must represent the declared enumerators. | Validate the actual width selected at the 255/256 boundary. | Language rules alone do not select the exact GCC/Clang widths. |
+| class.mem / class.mem.general | Two declared nonstatic members with common access, char before Code. | Measure offset, alignment and extent under both packing modes. | Padding size and ABI layout require separate evidence. |
+| expr.sizeof and offsetof | Query complete object sizes and the member offset on the eligible record. | Use the producer's measured facts and independently compiled consumer offsets. | Alignment uses compiler __alignof__ across legacy modes. |
+| basic.types / byte copying | Copy a valid marker representation to bounded storage and decode bytes into an unsigned integer. | Check little-endian integer interpretation and all observed values. | This wire probe avoids dereferencing incompatible cross-version C++ object types. |
+
+Edition traceability starts with working-draft anchors [N3337](https://timsong-cpp.github.io/cppwp/n3337/dcl.enum), [N4659](https://timsong-cpp.github.io/cppwp/n4659/dcl.enum), [N4861](https://timsong-cpp.github.io/cppwp/n4861/dcl.enum) and [N4950](https://timsong-cpp.github.io/cppwp/n4950/dcl.enum). These are reference points, not an audited equivalence of published editions. Revision-specific paragraph comparison and changes outside this shared source subset remain open.
+
+**Measured realization.** GCC 14.2.0 and Clang 19.1.7 each compiled 16 variants in C++98, 03, 11, 14, 17, 20 and 23 modes. The resulting 224 compiled consumers each loaded all 224 DSOs. All 50,176 provider fact tuples and decoded values matched the arithmetic oracle. The value histogram was 17: 23,520; 0: 21,168; 4,352: 2,352; 285,212,672: 3,136. Every same-profile baseline read 17. This checks one-sided and mixed compiler, dialect and flag transitions. Each consumer's same-profile DSO is its baseline; a third independently varied original provider was not needed for this baseline convention.
+
+**What can be reused.** For representation-only requirements there are five representatives per side. For change-mask requirements four transitions suffice in the abstract model. For other marker values, signed values, actual enum argument transport, fixed or scoped enums, other pack caps, architecture profiles, diagnostics or abicheck findings, rederive the partition. The Lean proof is about the explicit model. The replay checks these particular compiler realizations separately. Neither promotes this fragment to language-wide completeness.
+
+## Enum calls: one layout partition, three consumer operations
+
+[L1, C1 and C4 replay](enum-certificate/calls.py) and [finite route theorem](enum-certificate/CallRoutes.lean). Same 224 profiles as the wire experiment, GCC 14.2 and Clang 19.1.7, Linux x86-64 SysV. Run `python calls.py g++ clang++` in the certificate directory. Run `lean -o EnumProfiles.olean EnumProfiles.lean` then `LEAN_PATH=. lean CallRoutes.lean` with Lean 4.15.0. These observations refine existing rows; they add no new family IDs.
+
+| Consumer operation | Executed | Observed | Scope |
+|---|---:|---|---|
+| Direct enum argument plus trailing int | 50,176 mixed consumer/provider calls | marker 17 and trailing 91 preserved throughout | Only this nonnegative marker and these enum ranges. |
+| Unscoped enum passed through ellipsis plus trailing int | 50,176 calls | Provider consumed both promoted ints correctly throughout | No scoped enum, wider promotion or register exhaustion. |
+| Record by value plus trailing int | 10,976 equal-layout pairs | tag 65, enum 17 and trailing 91 preserved throughout | Unequal-layout aggregate calls were skipped. Output zero in those cells marks a skipped aggregate. |
+| Assembly observer receiving that same record | 224 independently compiled callers | Took the integer register on 140 builds and the incoming stack slot on 84. Verified marker, tag and trailing argument location. | Single aggregate with no preceding arguments, little-endian, up to eight bytes. |
+
+The arithmetic classification puts the record in memory exactly when its enum field is misaligned. Lean proves the decision is constant within each of the five layout classes and identifies exactly the two memory classes. It also exhibits different layouts with equal transport. Across ordered build pairs there were 10,976 equal layouts, 15,680 different layouts using the same route, and 23,520 different routes. These last two counts derive from the independently verified caller classifications; they are not observed cross-version aggregate failures.
+
+**Generator handoff:** retain direct and promoted calls as controls even when enum width changes. For aggregates distinguish wrong lane from wrong bytes within a lane. To exercise incompatible routes deterministically, supply tagged values in controlled register and stack locations and check the replacement receiver. Vary markers separately before claiming payload-domain completeness.
+
+**Checker handoff:** track enum representation, member offset and aggregate call classification as distinct facts; a layout difference alone cannot establish failure of the direct or variadic marker transfer. The Lean theorem concerns the finite classification model. Checker verdicts, arbitrary payloads and language-wide completeness remain open.
+
+## Payload witnesses for crossed aggregate call classes
+
+[Controlled calls](enum-certificate/payloads.py) and [finite proof](enum-certificate/PayloadClasses.lean) refine L1/C1 without adding another family label. For all 25 ordered pairs of the five layout representatives, the assembly bridge realizes the source route and zero-padded record bytes, sets the unused lane to a distinct tag, and supplies a trailing sentinel. The real C++17 provider reports tag, enum representation and whether the sentinel survived. This isolates callee behavior with deterministic machine inputs; naturally generated callers may leave unused lanes or padding unspecified. The previous caller-side assembly probe independently verified the live caller locations. This run uses one optimization setting (O2) and the common input domain 0 through 255.
+
+GCC 14.2 and Clang 19.1.7 each matched the oracle on 6,400 calls. Seven ordered pairs preserve every input, including two cross-layout directions. Six preserve zero alone. Twelve disagree on route and fail every payload under the bridge sentinels. Lean 4.15.0 checked outcomePartition by native_decide over the bounded model. Reproduce with `python payloads.py g++ clang++`, then compile EnumProfiles.olean and CallRoutes.olean with Lean and run `LEAN_PATH=. lean PayloadClasses.lean`.
+
+For binary pass/fail, one nonzero marker witnesses every failing class pair in this domain. To distinguish all three preservation predicates, zero plus any nonzero marker suffice and are minimal: a single Boolean observation has only two possible results. Exact diagnostic or numerical-value equivalence is a stronger target. The result depends on zero padding, fixed tag and sentinels, common payload range and SysV AMD64. Separately audit negative inputs, widening past 255, unspecified padding and argument register pressure before reusing this reduction there. Product checker judgments are unmeasured.
+
+## Robustness to spare bytes and next certification gates
+
+[SpareBytes.lean](enum-certificate/SpareBytes.lean) quantifies over every payload 0..255 and every assignment of bytes outside the source fields. For the same five layout representatives, fixed tag and unused-lane sentinels, universal preservation is equivalent to matching transport, equal enum offset, and destination enum width at most source width. Necessity uses a separating witness (17 with spare bytes 165); sufficiency follows for arbitrary byte assignments. The result covers the initialized assembly bridge and byte model, without making a claim about C++ evaluation of indeterminate values. After compiling CallRoutes.olean, check with LEAN_PATH=. lean SpareBytes.lean.
+
+Run payloads.py with --fill 0 and --fill 165. GCC 14.2 and Clang 19.1.7 each matched all 6,400 outcomes per fill. Seven ordered pairs pass every payload at zero fill; six do at fill 165. The lost direction is packed 2-byte enum to packed 4-byte enum with unchanged offset and memory transport. The reverse preserves every common payload. For marker 17 the nonzero fill exposes all 19 non-universal pairs; this single test does not distinguish their causes.
+
+Priorities for certifying a larger denominator:
+
+1. For one published edition, pin the edition and draft correspondence and classify each relevant paragraph: modeled, out of scope with rationale, implementation-defined with a target parameter, or open. Require a second review of omissions and cross-references.
+2. Split numeric representation into signed values, fixed underlying types and thresholds (255/256, 65535/65536), then cross with direct/aggregate/variadic operations. Retain rules about admissible payloads and promotion on each side. Require a counterexample or a proof before merging partitions.
+3. Compose fragments only on explicit interfaces: layout feeds argument and return classification; register pressure and hidden return storage affect placement. Vary caller, old producer and replacement profiles independently. Test controls with common symbols and changed transport.
+4. Track coverage per obligation and per profile in a machine-readable ledger: specification source, admissible domain, generator image, independent oracle, proof, compiler receipts and checker modes. Fail validation on missing IDs or invalid receipts; treat open cells as open. An edition-wide claim requires coverage of all in-scope clauses, justified exclusions and interaction composition.
+
+## C++17 enum clause pilot and signed promotion boundaries
+
+[Machine-readable obligations](enum-certificate/cpp17-obligations.json) distinguish experiment, model theorem and open work. Run [check_obligations.py](enum-certificate/check_obligations.py) to check evidence paths and list open IDs. The initial 13 entries are a reviewed-by-author pilot inventory; no claim of full clause or edition coverage follows from counting them.
+
+[Runtime replay](enum-certificate/signed_promotions.py): C++17 x86-64 LP64, GCC 14.2 and Clang 19.1.7, -O2 and both short-enum settings. Twenty-two declarations include signed thresholds (-128/-129, -32768/-32769 and -2147483648/-2147483649), positive thresholds through UINT64_MAX, fixed bases, and scoped declarations. For each declaration cross all four client and provider profiles. Each executable verifies the replacement library ID. All 352 ordered substitutions preserve both endpoints on direct and ellipsis calls and the trailing ellipsis argument (1,408 endpoint calls). Unsigned return encoding permits comparison of negative and high unsigned values in the same harness. Endpoints and profiles are exhaustive for this workload; other input values, changes of declaration between sides and other target ABIs are separate obligations.
+
+For instance, under short enums a minimum of -128 fits signed char, while -129 needs two bytes; both promote to int on these builds. At the positive 32-bit boundary, unfixed enumeration promotion changes from int to unsigned int despite the same four-byte storage. A fixed unsigned-int base with a maximum enumerator of 17 still promotes to unsigned int. Scoped cases use the enum itself at the ellipsis boundary and explicitly retrieve it as that type. [48 compile acceptance/rejection checks](enum-certificate/source_controls.py) exercise fixed-base overflow, implicit conversions and opaque declarations independently of runtime results.
+
+[PromotionRanges.lean](enum-certificate/PromotionRanges.lean) proves for arbitrary interval bounds fitting signed or unsigned long on LP64 that the modeled C++17 unfixed promotion selects a containing type and every preceding candidate fails. The theorem starts with the enum value interval. Deriving that interval from all possible declarations, checking compiler-specific underlying types and independent review of the clause translation are distinct obligations. Reference draft: [dcl.enum](https://timsong-cpp.github.io/cppwp/n4659/dcl.enum), [conv.prom](https://timsong-cpp.github.io/cppwp/n4659/conv.prom), [expr.call](https://timsong-cpp.github.io/cppwp/n4659/expr.call). No checker verdicts were measured.
 
 ## Replaying the map against L2
 
@@ -116,7 +288,7 @@ Each command accepts `--backend clang` or `--backend castxml`. The registry repo
 
 The array generator enumerates all 64 directed transitions among eight C17 declarations varying signedness, member offset and element stride. A frozen executable reads elements zero and one through an ELF GOT import. The report checks each result against independently computed byte positions and checks each changed ABI property against a finding on the record or exported array. The member-pointer and C++ reports pair frozen client outputs with scanner findings for field and slot reordering, construction-table selection, cross-casts and exception handlers.
 
-The L3×C1×C3 probe captures the two payloads and the following argument at an assembly entry point for all eight packing, field-type and integer-register-pressure combinations. With six prior integer arguments, both naturally aligned and packed aggregates go on the stack. With an empty register bank, packing moves the aggregate from registers to memory. The scanner compares 32 directed pairs holding the caller pressure context fixed. Runtime location measurements use matched declarations at each corner.
+The ordinary-field proxy in packed_pressure.py captures the two payloads and the following argument at an assembly entry point for all eight packing, field-type and integer-register-pressure combinations. With six prior integer arguments, both naturally aligned and packed aggregates go on the stack. With all argument registers available, packing moves the aggregate from registers to memory. The scanner compares 32 directed pairs holding the caller pressure context fixed. Runtime location measurements use matched declarations at each corner.
 
 Run `PYTHONPATH=. python research/standard-space/array-delete/checker.py deletion.json` for R3×A2. The frozen client deletes three provider-allocated elements. After growth the destructor sees byte offsets 16, 8, 0 while a matched client sees 32, 16, 0. Both release the original allocation and call the destructor three times. The member-pointer probe now exercises H4×M4 with a converted nonvirtual member. Swapping bases changes its receiver address while a direct call still agrees with the provider. The exception probe separately records the order of two provider cleanups, one client cleanup and the selected handler.
 
@@ -125,6 +297,6 @@ For M2×S2, run `PYTHONPATH=. python research/standard-space/versioned-template/
 The shared-guard probe makes a function-local static throw on its first initialization. Provider and plugin then share one successful initialization and teardown. With hidden inline linkage they acquire distinct objects, verified by address, constructor attempts and teardown count. The TLS probe creates two threads before loading the provider, verifies global-dynamic and initial-exec relocations with readelf, and exchanges independent thread values. Replacing TLS with one shared object changes both identity and the final observed values. Run the `checker.py` entry points in `shared-guard` and `tls` with a JSON output path.
 
 
-The map reader requires a unique ID, operation and control for every row. The runner compares these IDs to its probe assignments and fails on an unmapped new row or a stale assignment. CI publishes the full JSON as `linux-x86-64-map-castxml` and `linux-x86-64-map-clang`. Use `--silent-inventory` to replay the historical silent-client list alongside the map. Each registry cell records its classification, including cases where the registered clients did not distinguish the change.
+The map reader requires a unique ID, operation and control for every row. The runner compares these IDs to its probe assignments and explicit gaps and fails on an unmapped new row or a stale assignment. CI publishes the full JSON as `linux-x86-64-map-castxml` and `linux-x86-64-map-clang`. Use `--silent-inventory` to replay the historical silent-client list alongside the map. Each registry cell records its classification, including cases where the registered clients did not distinguish the change.
 
 The covariant probe preserves the null and adjusted virtual return while a direct cast fails. The variadic probe uses a producer-supplied type discriminator so that every va_arg is valid. The runtime-floor probe uses a private versioned runtime and an unchanged two-library dependency chain. The results apply to the specified libstdc++, loader, compilers and language modes.

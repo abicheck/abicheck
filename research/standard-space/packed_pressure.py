@@ -1,4 +1,4 @@
-"""Measure all eight corners of the map's L3 × C1 × C3 challenge."""
+"""Measure all eight corners of ordinary-field placement under packing and register pressure."""
 
 import argparse
 import itertools
