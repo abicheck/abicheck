@@ -65,6 +65,18 @@ def test_map_probes(backend, probe, tmp_path):
         env={**os.environ, "PYTHONPATH": str(MAP_FILE.parents[2])},
         check=True,
     )
+    receipt = json.loads((tmp_path / "results.json").read_text())
+    if isinstance(receipt, list):
+        rows = receipt
+    elif "comparisons" in receipt:
+        rows = receipt["comparisons"]
+    else:
+        rows = receipt["rows"]
+    verdicts = {row["verdict"] for row in rows}
+    assert "NO_CHANGE" in verdicts
+    assert (
+        "COMPATIBLE_WITH_RISK" if probe.startswith("runtime-floor/") else "BREAKING"
+    ) in verdicts
 
 
 def test_map_reader_accepts_new_ids_and_rejects_duplicates(tmp_path):

@@ -803,3 +803,20 @@ class TestStdSubstitutionOwnerDemotesLikeItsFullySpelledEquivalent:
         expected = (False, REASON_NON_PUBLIC_TYPE)
         assert classify_change_surface(substituted, s, s) == expected
         assert classify_change_surface(spelled_out, s, s) == expected
+
+
+def test_tagged_public_exception_access_survives_signature_scoping():
+    exception = _rec("Specific")
+    exception.origin = ScopeOrigin.PUBLIC_HEADER
+    snap = AbiSnapshot(
+        library="l", version="1", functions=[_fn("raise_error")], types=[exception]
+    )
+    surface = resolve_public_surface(snap)
+    change = Change(
+        kind=ChangeKind.RTTI_INHERITANCE_CHANGED,
+        symbol="_ZTI8SpecificB2v1",
+        description="",
+        old_value="public",
+        new_value="nonpublic",
+    )
+    assert classify_change_surface(change, surface, surface) == (True, None)

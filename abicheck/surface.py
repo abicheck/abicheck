@@ -68,6 +68,7 @@ from typing import TYPE_CHECKING
 from .demangle import demangle, demangle_batch
 from .model import ScopeOrigin
 from .model.owner_recovery import (
+    itanium_class_metadata_owner,
     itanium_special_name_owner_identifiers,
     itanium_special_name_owner_scope_components,
     local_entity_owner,
@@ -583,13 +584,12 @@ def classify_change_surface(
         and change.old_value == "public"
         and change.new_value == "nonpublic"
     ):
-        owner = itanium_special_name_owner_scope_components(change.symbol or "")
-        if owner and not owner[1]:
-            name = "::".join(owner[0])
+        name = itanium_class_metadata_owner(change.symbol or "")
+        if name:
             origin = surf_old.origin_by_qualified_key.get(name)
             if (
                 origin is None
-                and len(owner[0]) == 1
+                and "::" not in name
                 and name not in surf_old.ambiguous_type_names
             ):
                 origin = surf_old.origin_by_key.get(name)
