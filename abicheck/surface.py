@@ -575,6 +575,26 @@ def classify_change_surface(
         # exactly the mixed-evidence case this guard exists to protect
         # every other kind of finding from.
         return True, None
+    # Exception types can cross an exported function boundary without
+    # appearing in its signature. A public header and a measured RTTI
+    # access transition identify a contract a frozen catch clause can use.
+    if (
+        change.kind.value == "rtti_inheritance_changed"
+        and change.old_value == "public"
+        and change.new_value == "nonpublic"
+    ):
+        owner = itanium_special_name_owner_scope_components(change.symbol or "")
+        if owner and not owner[1]:
+            name = "::".join(owner[0])
+            origin = surf_old.origin_by_qualified_key.get(name)
+            if (
+                origin is None
+                and len(owner[0]) == 1
+                and name not in surf_old.ambiguous_type_names
+            ):
+                origin = surf_old.origin_by_key.get(name)
+            if origin == ScopeOrigin.PUBLIC_HEADER:
+                return True, None
     if headerless_local_binding(change, surf_old, surf_new):
         return True, None
     if _is_undeclared_export_existence_change(change, surf_old, surf_new):

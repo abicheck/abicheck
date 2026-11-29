@@ -95,3 +95,18 @@ The expanded shortlist contains 18/780 pair labels; 762 pairs remain outside it.
 For a bounded fragment with N admissible interface states and one fixed consumer context, at most N(N−1) ordered nonidentity replacements exist; include N more for identity controls. For a family subset S with finite local state counts n_i and frozen outside context, N is at most the product of the n_i. Sum per-fragment bounds for a conservative budget and deduplicate shared builds. Example: three independent binary predicates yield eight states, 56 directed nonidentity transitions and eight identity controls, before feasibility pruning. A three-factor eight-corner experiment and an exhaustive 64-transition sweep answer different questions.
 
 For unrestricted C/C++, field counts and nesting depths have no common finite bound in the source model. For example an array of k records can first expose a stride error at different offsets as k and the accessed index vary. Whether these observations collapse to one scenario depends on the equivalence criterion. To certify a bounded denominator publish the grammar/depth bounds, ABI and dialect, consumer operations, observables and equivalence relation; enumerate admissible transitions and justify any reduction. No measured global numerical ceiling follows from this inventory.
+
+## Replaying the map against L2
+
+From the repository root with the development dependencies installed, run:
+
+```sh
+PYTHONPATH=. python research/standard-space/map-cells.py registry.json
+python -m abiforge.run.linux_map_layout layout.json
+PYTHONPATH=. python research/standard-space/member-pointers/checker.py members.json
+PYTHONPATH=. python research/standard-space/followup/cpp/map_checker.py cpp.json
+```
+
+Each command accepts `--backend clang` or `--backend castxml`. The registry report includes every map label and lists related observed cells by seed, with the client signals, verdict, classification and attributed findings. An empty cell list represents an unmapped registry edit. A related edit alone leaves the required client operation and control open.
+
+The array generator enumerates all 64 directed transitions among eight C17 declarations varying signedness, member offset and element stride. A frozen executable reads elements zero and one through an ELF GOT import. The report checks each result against independently computed byte positions and checks each changed ABI property against a finding on the record or exported array. The member-pointer and C++ reports pair frozen client outputs with scanner findings for field and slot reordering, construction-table selection, cross-casts and exception handlers.

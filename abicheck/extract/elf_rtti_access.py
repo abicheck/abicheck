@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Public direct-base paths in exported x86-64 Itanium VMI type descriptors."""
+"""Public direct-base paths in exported x86-64 Itanium SI and VMI type descriptors."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from typing import Any
 from .parse_failures import export_read_failed
 
 log = logging.getLogger(__name__)
+_SI = "_ZTVN10__cxxabiv120__si_class_type_infoE"
 _VMI = "_ZTVN10__cxxabiv121__vmi_class_type_infoE"
 
 
@@ -37,8 +38,8 @@ def _edges(elf: Any) -> dict[str, dict[str, bool]] | None:
         or elf.get_section(rels["sh_link"]).name != ".dynsym"
     ):
         return None
-    # Restrict the initial table scan to files that actually reference VMI RTTI.
-    if not syms.get_symbol_by_name(_VMI):
+    # Restrict the initial table scan to files that actually reference base-bearing RTTI.
+    if not (syms.get_symbol_by_name(_VMI) or syms.get_symbol_by_name(_SI)):
         return {}
     # A locally bound R_X86_64_RELATIVE addend is the link-time address.
     # Require an exact, unambiguous dynamic RTTI symbol at that address.
@@ -89,29 +90,41 @@ def _edges(elf: Any) -> dict[str, dict[str, bool]] | None:
         seen.add(name)
         start, size = sym["st_value"], sym["st_size"]
         head = refs.get(start)
-        if not head or head[1] != 16 or syms.get_symbol(head[0]).name != _VMI:
+        if not head or head[1] != 16:
+            continue
+        kind = syms.get_symbol(head[0]).name
+        if kind not in (_SI, _VMI):
             continue
         section = elf.get_section(idx)
         offset = start - section["sh_addr"]
         if (
             section["sh_type"] != "SHT_PROGBITS"
             or offset < 0
-            or size < 40
+            or size < (24 if kind == _SI else 40)
             or offset + size > section["sh_size"]
         ):
             continue
-        if any(
+        if kind == _VMI and any(
             addr in refs or addr in packed_slots for addr in (start + 16, start + 20)
         ):
             continue
         elf.stream.seek(section["sh_offset"] + offset)
         raw = elf.stream.read(size)
-        count = struct.unpack_from("<I", raw, 20)[0]
-        if len(raw) != size or size != 24 + count * 16:
+        if len(raw) != size:
             continue
+        if kind == _SI:
+            # The Itanium SI descriptor encodes one public, nonvirtual base
+            # at offset zero. Its third word is the base typeinfo pointer.
+            if size != 24:
+                continue
+            slots = range(16, 24, 8)
+        else:
+            count = struct.unpack_from("<I", raw, 20)[0]
+            if size != 24 + count * 16:
+                continue
+            slots = range(24, size, 16)
         edges = {}
-        for i in range(count):
-            slot = 24 + 16 * i
+        for slot in slots:
             target = refs.get(start + slot)
             if start + slot in packed_slots:
                 index = by_address.get(struct.unpack_from("<Q", raw, slot)[0])
@@ -120,14 +133,16 @@ def _edges(elf: Any) -> dict[str, dict[str, bool]] | None:
             if (
                 not target
                 or target[1]
-                or flag_address in refs
-                or flag_address in packed_slots
+                or (
+                    kind == _VMI
+                    and (flag_address in refs or flag_address in packed_slots)
+                )
             ):
                 break
             base = syms.get_symbol(target[0]).name
             if not base.startswith("_ZTI") or base in edges:
                 break
-            edges[base] = bool(raw[slot + 8] & 2)
+            edges[base] = kind == _SI or bool(raw[slot + 8] & 2)
         else:
             result[name] = edges
     return result
