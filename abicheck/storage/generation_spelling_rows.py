@@ -54,7 +54,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         (("AutoType", "auto"),),
     ),
     7: GenerationSpellingChange("#1712 positional defaults folded into generation 9."),
-    8: GenerationSpellingChange("#1712 dependent-member defaults folded into generation 9."),
+    8: GenerationSpellingChange("#1712 dependent-member defaults moved to gen 9."),
     9: GenerationSpellingChange(
         "c23a9ad57 (#1712): class-template parameter defaults recorded as a "
         "new template_param_defaults fact (clang records, castxml header "
