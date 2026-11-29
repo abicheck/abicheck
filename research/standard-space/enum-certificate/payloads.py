@@ -36,7 +36,9 @@ invoke:
 """
 
 
-def main(drivers):
+def main(drivers, fill=0):
+    if not 0 <= fill <= 255:
+        raise ValueError("fill must be a byte")
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         (root/"bridge.S").write_text(BRIDGE)
@@ -64,10 +66,12 @@ def main(drivers):
                 for src in REPS:
                     sw, so, _, _ = layout(src)
                     sm = bool(so % sw)
+                    used = 255 | (((1 << (8 * sw)) - 1) << (8 * so))
+                    spare = int.from_bytes(bytes([fill]) * 8, "little") & ~used
                     passed = []
                     # Common legal input domain for all five representatives.
                     for v in range(256):
-                        raw = 65 | (v << (8*so))
+                        raw = spare | 65 | (v << (8*so))
                         reg, stack, second = (91,raw,77) if sm else (raw,99,91)
                         seen = invoke(receiver,reg,stack,second)
                         slot = stack if memory else reg
@@ -90,4 +94,6 @@ def main(drivers):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("drivers",nargs="+")
-    main(parser.parse_args().drivers)
+    parser.add_argument("--fill", type=int, default=0)
+    args = parser.parse_args()
+    main(args.drivers, args.fill)
