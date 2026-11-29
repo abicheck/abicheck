@@ -88,7 +88,7 @@ The original 12 edges remain the baseline. These six previously unlisted pairs h
 | V2×R1 | Delete through a secondary base | Check complete-object address sent to deallocation and destructor count; compare ordinary virtual dispatch and primary-base deletion. |
 | M2×S2 | Change a template export name and its ELF symbol version | Freeze imports of the old name/version. Exercise all four combinations and record whether the second factor adds a distinct failure or merely duplicates failed lookup. |
 
-The expanded shortlist contains 18/780 pair labels; 762 pairs remain outside it. That is a screening backlog. Many pairs may be independent or inapplicable. As a three-way challenge, try L3×C1×C3: packing changes the aggregate classification, register pressure forces fallback, and the classification change may disappear under exhaustion. Run the full eight combinations and observe payload placement and subsequent arguments. Mark this as a hypothesis until measured.
+The expanded shortlist, including the two runtime observations below, contains 20/780 pair labels; 760 pairs remain outside it. That is a screening backlog. Many pairs may be independent or inapplicable. As a three-way challenge, try L3×C1×C3: packing changes the aggregate classification, register pressure forces fallback, and the classification change may disappear under exhaustion. Run the full eight combinations and observe payload placement and subsequent arguments. Mark this as a hypothesis until measured.
 
 ### Turning the ceiling into an execution budget
 
@@ -98,7 +98,7 @@ For unrestricted C/C++, field counts and nesting depths have no common finite bo
 
 ## Evidence ledger and implementation handoff
 
-59 scoped requirements (40 local, 18 pairs, one triple). An open cell means no result indexed in this review. A linked receipt applies only to its fixture and profile. Several rows may share an experiment. Archived checker outcomes describe their recorded revisions.
+61 scoped requirements (40 local, 20 pairs, one triple). An open cell means no result indexed in this review. A linked receipt applies only to its fixture and profile. Several rows may share an experiment. Archived checker outcomes describe their recorded revisions.
 
 | ID | Frozen-client failure | Control or partial evidence | Checker explanation |
 |---|---|---|---|
@@ -159,7 +159,9 @@ For unrestricted C/C++, field counts and nesting depths have no common finite bo
 | H4×M4 | [converted nonvirtual pointer](audit_interactions.py) | optimized provider and direct call | open |
 | H3×V2 | open | open | open |
 | V2×R1 | open | [base moves; one destructor, correct release address](audit_interactions.py) | open |
-| M2×S2 | open | open | open |
+| M2×S2 | [four name/version combinations](versioned-template/replay.sh) | stable BASE-version sibling in all four | open |
+| R4×S4 | [split local-static identity and retry count](shared-runtime/replay.sh) | default and optimized provider | open |
+| D2×S4 | [split TLS writes across DSOs in each thread](shared-runtime/replay.sh) | optimized provider and isolation across threads | open |
 | L3×C1×C3 | open | [eight compiler placements](audit_interactions.py), matched builds only | open |
 
 ### Measurements and acceptance criteria
@@ -175,3 +177,11 @@ Replay `python research/standard-space/audit_interactions.py` and `bash research
 | A2×D1 | Frozen reads at indices zero/one gave 11/23. Length-only growth preserved both; widening the element changed the second to 37. | Track storage extent and element stride independently. Attribute the wrong index-one read to element growth. The control applies to these reads only. |
 
 To extend the denominator add a new row when a clause or public client path yields a distinguishable outcome under its stated profile. For a new architecture or language revision create a separate clause crosswalk. These counts cover the named P0 inventory; language-wide completeness and a minimal set of consumers remain open.
+
+## Loader and C++ runtime crosswalk
+
+GCC 14.2, Linux x86-64. Replay both scripts with bash. These are contracts for the two-DSO client that requires shared state. A library exposing only private state can intentionally choose different visibility.
+
+* **R4×S4 (initialization guard and binding).** The client forces the first initialization through A to throw, retries through B, then returns through A. With default visibility in both libraries there are two total attempts, one successful initialization and one address. Hiding implementation symbols only in B leaves both public accessors and the value 17 intact but produces three attempts and two addresses. Generator: capture attempt count and address identity separately. Checker: identify the participating coalesced storage and guard where evidence permits. This fixture changes both together.
+* **D2×S4 (TLS and binding).** A writes 11 in the main thread and 23 in a second thread. With shared TLS, B observes each thread's value. With hidden provider storage, B observes zero in both threads. The worker initially sees zero and the main thread retains 11 in every build. Generator: test both same-thread identity across DSOs and cross-thread isolation. Checker: distinguish per-DSO duplication from an accidental process-wide singleton.
+* **M2×S2 (template export and version).** Independently change the exported instantiation from int to long and the version definition from V1 to V2. Changing the name alone fails lookup of the original mangled symbol. With V1 absent, glibc reports missing V1 for either spelling, masking the symbol change. A separate frozen client importing the BASE sibling passes all four libraries. Generator: retain the two loader failure stages. Checker: record both changed facts in the combined cell.
