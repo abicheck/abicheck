@@ -95,3 +95,83 @@ The expanded shortlist contains 18/780 pair labels; 762 pairs remain outside it.
 For a bounded fragment with N admissible interface states and one fixed consumer context, at most N(N−1) ordered nonidentity replacements exist; include N more for identity controls. For a family subset S with finite local state counts n_i and frozen outside context, N is at most the product of the n_i. Sum per-fragment bounds for a conservative budget and deduplicate shared builds. Example: three independent binary predicates yield eight states, 56 directed nonidentity transitions and eight identity controls, before feasibility pruning. A three-factor eight-corner experiment and an exhaustive 64-transition sweep answer different questions.
 
 For unrestricted C/C++, field counts and nesting depths have no common finite bound in the source model. For example an array of k records can first expose a stride error at different offsets as k and the accessed index vary. Whether these observations collapse to one scenario depends on the equivalence criterion. To certify a bounded denominator publish the grammar/depth bounds, ABI and dialect, consumer operations, observables and equivalence relation; enumerate admissible transitions and justify any reduction. No measured global numerical ceiling follows from this inventory.
+
+## Evidence ledger and implementation handoff
+
+59 scoped requirements (40 local, 18 pairs, one triple). An open cell means no result indexed in this review. A linked receipt applies only to its fixture and profile. Several rows may share an experiment. Archived checker outcomes describe their recorded revisions.
+
+| ID | Frozen-client failure | Control or partial evidence | Checker explanation |
+|---|---|---|---|
+| L1 | open | open | open |
+| L2 | [frozen pair](followup/matrix/results.json) | paired preserving edit in same matrix | per-mode verdict and member attribution in matrix |
+| L3 | open | open | open |
+| L4 | open | open | open |
+| A1 | open | open | open |
+| A2 | open | open | open |
+| A3 | open | open | open |
+| A4 | open | open | open |
+| C1 | open | open | open |
+| C2 | open | open | open |
+| C3 | open | open | open |
+| C4 | open | open | open |
+| H1 | [old direct cast](covariant/replay.sh) | optimized provider | open |
+| H2 | open | open | open |
+| H3 | open | open | open |
+| H4 | [old direct cast](covariant/replay.sh) | optimized provider | open |
+| V1 | [frozen pair](followup/matrix/results.json) | paired preserving edit in same matrix | per-mode verdict and member attribution in matrix |
+| V2 | open | open | open |
+| V3 | [synthetic thunk bypass](covariant/replay.sh) | null return and swapped-provider virtual call | open |
+| V4 | [VTT entry](followup/cpp/checker.json) | identity | archived DWARF NO_CHANGE despite client difference |
+| M1 | open | open | open |
+| M2 | open | open | open |
+| M3 | [member access](member-pointers/probe.py) | optimized provider | open |
+| M4 | [member access](member-pointers/probe.py) | optimized provider | open |
+| R1 | open | open | open |
+| R2 | open | open | open |
+| R3 | open | open | open |
+| R4 | open | open | open |
+| E1 | open | open | open |
+| E2 | open | open | open |
+| E3 | open | open | open |
+| E4 | open | open | open |
+| S1 | open | open | open |
+| S2 | open | open | open |
+| S3 | open | open | open |
+| S4 | open | open | open |
+| D1 | open | open | open |
+| D2 | open | open | open |
+| D3 | open | open | open |
+| D4 | open | open | open |
+| L2×C1 | open | open | open |
+| L3×C1 | open | open | open |
+| C1×C3 | open | open | open |
+| R2×C1 | open | open | open |
+| H1×V2 | [frozen pair](followup/matrix/results.json) | paired preserving edit in same matrix | per-mode verdict and member attribution in matrix |
+| H3×V4 | [VTT entry](followup/cpp/checker.json) | identity | archived DWARF NO_CHANGE despite client difference |
+| H3×E2 | open | open | open |
+| V3×C2 | [synthetic thunk bypass](covariant/replay.sh) | null return and swapped-provider virtual call | open |
+| M1×S1 | open | open | open |
+| E1×S4 | open | open | open |
+| R3×A2 | open | open | open |
+| D4×M1 | open | open | open |
+| L1×C4 | open | open | open |
+| A2×D1 | [stride at index one](audit_interactions.py) | longer array and index zero | open |
+| H4×M4 | [converted nonvirtual pointer](audit_interactions.py) | optimized provider and direct call | open |
+| H3×V2 | open | open | open |
+| V2×R1 | open | [base moves; one destructor, correct release address](audit_interactions.py) | open |
+| M2×S2 | open | open | open |
+| L3×C1×C3 | open | [eight compiler placements](audit_interactions.py), matched builds only | open |
+
+### Measurements and acceptance criteria
+
+Replay `python research/standard-space/audit_interactions.py` and `bash research/standard-space/covariant/replay.sh`. Linux x86-64, GCC/G++ 14.2. Experimental scripts live under research. These rows do not modify generator policy or checker verdicts.
+
+| Obligation | Measurement | Requirement for generator and checker sessions |
+|---|---|---|
+| H4×M4 | Swapping nonvirtual bases preserved the direct method result 23; the same nonvirtual method reached through the old converted pointer returned 11. | Generate old-side conversion and DSO-side invocation separately. Attribute risk to changed B offset on D and its use in the converted member pointer. |
+| V3×C2 | Bypassing only the adjusting thunk in the generated vtable changed the nonnull result comparison from true to false. The null comparison and direct conversion still passed. | Preserve the synthetic-fault provenance. Distinguish result adjustment from the base-reorder fixture, where only the direct cast failed. Check both targets and adjustments where evidence supports them. |
+| L3×C1×C3 | Full factorial of payload type (char/double), packing and zero/eight leading doubles. The tag came from %dil in all four char cases and the natural double case with free SSE registers. Other three double cases read 8(%rsp). | This GCC assembly observation shows register exhaustion masks the packing effect on tag location. Add a frozen cross-version client, following scalar and payload oracle before claiming a witnessed break. |
+| V2×R1 | Deleting via a provider-returned base pointer after moving that base from secondary to primary still destroyed once and released the complete-object address. | Keep a preserving control even when layout changes. Still need an isolated deleting-thunk fault with wrong release address independently observed. |
+| A2×D1 | Frozen reads at indices zero/one gave 11/23. Length-only growth preserved both; widening the element changed the second to 37. | Track storage extent and element stride independently. Attribute the wrong index-one read to element growth. The control applies to these reads only. |
+
+To extend the denominator add a new row when a clause or public client path yields a distinguishable outcome under its stated profile. For a new architecture or language revision create a separate clause crosswalk. These counts cover the named P0 inventory; language-wide completeness and a minimal set of consumers remain open.
