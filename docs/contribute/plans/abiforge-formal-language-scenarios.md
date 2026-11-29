@@ -1,0 +1,159 @@
+---
+doc_type: contributor
+level: expert
+lifecycle: active
+generated: false
+---
+
+# Formal coverage of language edits and consumer upgrades
+
+The campaign exercises three distinct questions. Does a client still compile or
+select the same overload? Do the bytes and symbols of the library match the
+target-specific model? Can an already-built or rebuilt executable run while
+two dependent libraries are upgraded? Each question has its own observation.
+
+## Delivered scope
+
+| Fragment | Bounded domain | Checked result |
+| --- | --- | --- |
+| C11 pointer calls | One pointer to int. Parameter or return. Old API, new API and client each choose none, const, volatile or both. | 128 source scenarios. Lean proves when all previously legal clients remain legal and predicts each individual call outcome. GCC and Clang compile independent translation units. TLC checks that the baseline is visited before classifying a regression and that classification terminates under weak fairness. |
+| C11 layout on x86-64 Linux SysV | A union of unsigned long long and char[7,8,9,15,16,17], pack 1/2/4/8, inside a char/union/char record. Also unsigned bit-fields of width 1/16/31 followed by an optional zero-width barrier and a one-bit field. | Lean proves complete, duplicate-free enumeration of the 24 union and 6 bit-field configurations. Executables measure size, alignment, offsets and the byte/bit actually written. The checker compares all single-axis edits and unchanged controls. |
+| C++17 overloads on the Itanium ABI | One or two same-name members accepting int, with four const/ref combinations. Four receivers. Identity, insertion, removal or replacement of one candidate. | Lean checks the set of overload masks. 280 old/new/receiver rows predict rejection or selected member identity. Executed methods return distinct values. Two additional compiler probes observe ambiguity when a second, equally ranked integral conversion becomes available. |
+| ELF upgrade | Two versions each of a provider and a shim with stable SONAMEs. A shim calls its matching provider symbol. The new public header maps the same client call to a new shim entry point. | Both installation orders, an old executable and a client rebuilt from the same source. The harness stages the DSOs and distinguishes an undefined reference at link, an unresolved symbol at eager load, and successful execution returning the expected value. Ten native checkpoint observations include both baseline runs. |
+| Evidence and CI | Stripped ELF, ELF with DWARF, stripped ELF with public headers. GCC and Clang run separately. | Exact finding rows for the declared projection, explicit inconclusive results, checked-in Lean export, TLC-to-native correspondence, three seeded rule mutations, standard corpus receipts and a verified coverage floor. |
+
+The C11 qualifier rule follows 6.5.2.2 and 6.5.16.1. Return scenarios initialize
+a client pointer from the call expression. Top-level parameter qualifiers have
+16 additional redeclaration controls. The C++17 fragment models implicit
+object binding for these member signatures; its ambiguity controls use
+int-to-long and int-to-unsigned-long conversions. The aggregate and upgrade
+probes assume the named target, the compiler packing extension and ELF dynamic
+linking. The source probes report acceptance of a specific client expression.
+The callback fragment separately assigns the function address to a typed slot
+(C11 6.7.6.3 and 6.5.16.1). Across 128 parameter and return scenarios, all
+previously valid callback types survive exactly when the pointee qualifiers
+stay equal. For example, widening a parameter from `int *` to `const int *` keeps
+direct calls valid but breaks a client storing the address as `void (*)(int *)`.
+These clients reuse the same library pairs in the evidence lanes.
+
+### Two levels of indirection
+
+The nested fragment independently varies const on the intermediate pointer and
+on the int. For C11 parameter passing and return-value initialization, the
+intermediate pointer can acquire const, while the int must have identical
+qualification on both sides. For example, `int **` converts to `int *const *`.
+Converting `int **` to `const int **` requires a diagnostic. Of the 128 upgrades,
+80 fail the baseline, 28 regress, and 20 keep compiling. These counts measure
+source compatibility and add no binary checker comparisons.
+
+## Local results
+
+Lean 4.15.0 exported 694 rows. TLC 2.19 explored 22 states of the const-only
+pilot, 920 states of the full qualifier model and 24 of the mixed upgrade
+model. The full qualifier terminal relation matches all 384 direct-call, callback and nested-pointer case IDs.
+Every modeled mixed-installation terminal tuple occurs in the native replay.
+TLC rejects three mutations: reversing qualifier inclusion, ignoring leaf qualification, and skipping baseline applicability.
+
+Each of GCC 14.2 and Clang 15.0.1 compared 342 library pairs in three lanes.
+
+| Evidence lane | Compared per compiler | Cells matching scoped rows | Inconclusive cells |
+| --- | ---: | ---: | ---: |
+| Stripped ELF | 342 | 70 | 272 |
+| ELF with DWARF | 342 | 238 | 104 |
+| Stripped ELF with headers | 342 | 342 | 0 |
+
+Counts in the last two columns are **cells**. For overloads the assertion
+projects added/removed exported identities and their multiplicity. For layout
+it scores sizes, field offsets and union/envelope alignment where observable.
+DWARF-only comparisons leave a changed alignment unknown. The source qualifier
+projection needs headers. A cell may contain additional out-of-scope findings.
+
+The first Clang sweep found 18 wrong-detail DWARF bit-field comparisons. The
+legacy DW_AT_bit_offset counts from the high end of a storage unit. Both DWARF
+readers now translate this to the target's address order. The repeat sweep
+matched every decidable cell on both compilers. The standard c_elf seed also
+ran four pointee qualifier operators per compiler through run_cell. Only those
+ordinary reconciled cells feed the language-scenarios floor in the coverage
+ledger.
+
+## Reproduce
+
+From the repository root, with the project installed and its normal C/C++
+toolchain dependencies available:
+
+```bash
+(cd formal/lean && lake build)
+(cd formal/lean && lake env lean --run LanguageScenarioExport.lean) | diff - formal/fixtures/language_scenarios.csv
+python -m formal.tla.check_language_scenarios --jar /path/to/tla2tools.jar
+python -m formal.experiments.language_scenarios --cc gcc --cxx g++
+python -m formal.experiments.mixed_upgrade --cc gcc
+python -m formal.experiments.language_evidence gcc-evidence.json --cc gcc --cxx g++ --family gcc --operator-records gcc-records
+python -m abiforge.coverage report gcc-records --check-floor language-scenarios
+```
+
+Repeat the three native commands with clang and clang++. The evidence receipt
+contains one record per pair and lane, including the checker verdict, kinds and
+assertion problems. The formal workflow runs representatives on PRs and pushes,
+the full native matrix nightly and on dispatch, and uploads the receipts.
+Toolchain setup failures fail the requested CI leg. Versions for Lean and TLC
+are pinned in the existing formal workflow.
+
+See also the [earlier fragment measurements](abiforge-language-fragments-campaign.md)
+and [abiforge completeness plan](abicheck-abiforge-completeness.md).
+
+## Linux L2 client contracts
+
+Run the bounded campaign on Linux x86-64 with GCC or Clang, both header
+frontends and binutils available. The formal workflow uploads the JSON for
+each producer as `linux-l2.json`.
+
+```bash
+python -m formal.experiments.linux_l2_contracts gcc-l2.json --cc gcc --cxx g++
+python -m formal.experiments.linux_l2_contracts clang-l2.json --cc clang --cxx clang++
+```
+
+| Family | Library comparisons per producer | Independent client evidence |
+| --- | ---: | --- |
+| Nested C11 pointer parameters and returns | 32 | Four client types per declaration pair, each with a direct call and assignment to a typed callback. Lean supplies the 128 direct-call expectations. C function type compatibility supplies the 128 callback expectations. |
+| SysV arguments | 15 | Five shape transitions at each of 0, 5 and 6 leading integer arguments. A two-word aggregate can use integer registers, SSE registers, the stack or an invisible reference. |
+| SysV returns | 5 | The same five transitions across integer registers, SSE registers and a hidden result pointer. |
+
+The three aggregate shapes have identical size and alignment. Each executable
+checks the loaded library's identity before checking the two payload values.
+The old/old and new/new runs are controls. The old/new run records whether
+the values survived or the process received a signal. A changed calling
+protocol may preserve these particular values. Exact checker expectations
+therefore come from the declared shape and the SysV convention.
+
+The checker receives a stripped DSO and its public header. Each JSON summary
+records the target, generated comparisons, client-oracle checks and checker
+results separately for each family. Each comparison includes the client
+observations, verdict and findings for CastXML and the direct Clang frontend.
+An identity control with a finding is a false positive. A missing or incorrect
+expected finding is a miss. A refused comparison is unknown. All three fail
+the CI step after it writes the report. Counts cover the listed transitions
+on x86-64 SysV LP64. They do not estimate coverage of other calling
+conventions or the entire C and C++ languages.
+
+### Secondary-base dispatch and remaining obligations
+
+The independent obligations below distinguish three effects of a C++ ABI edit.
+A passing result for one row contributes no coverage to another.
+
+| Itanium C++ ABI obligation on Linux x86-64 | Witness | Current gate |
+| --- | --- | --- |
+| The secondary base's virtual slot continues to select the declared override | The library returns a Right pointer into a Both object. An independently linked client calls both slots and reads a member of Both through each override. | Two declaration orders, both upgrade directions and both identity controls. The checker must name Right and the old and new positions of each moved method. |
+| A changed base-subobject offset still adjusts the receiver correctly when the slot order is fixed | Retain both methods, vary the primary base size, test the old client's conversion from Both to Right. | Open in this campaign. |
+| A covariant override adjusts the returned pointer to the caller's expected subobject | Call through the secondary base and compare the returned pointer with an independently obtained base address. | Open in this campaign. |
+
+Run `python -m formal.experiments.secondary_dispatch result.json --cxx g++`
+or select clang++. The CI artifact is `secondary-dispatch.json`. Matched
+clients print 41 and 42. Crossed clients print 42 and 41. During a second
+comparison the campaign disables the checker's per-method moved-entry detector.
+The ordinary class-level break can still appear. The two changed comparisons
+must reject the mutant on each frontend, and both identity controls must pass.
+
+The artifact also groups the historical fragment receipt's L2 unknown cells by
+their recorded reason. All 106 of 288 point to an unrecorded build-time
+`-fpack-struct` flag. This classifies the stored evidence. It does not establish
+that every undecided row is inherently undecidable from the distributed ELF.

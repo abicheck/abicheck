@@ -40,6 +40,7 @@ from ..model.export_read import ExportReadState
 from ..model.fact import Fact
 from ..model.vocabulary import ScopeOrigin
 from .canonical import canonical_form
+from .dwarf_layout_facts import collect_bitfield_units, restore_bitfield_units
 from .extension_fact_catalog import (
     BINARY_PURITY,
     BINARY_SHA256,
@@ -52,6 +53,7 @@ from .extension_fact_catalog import (
     EXPORT_READ,
     EXTENSION_FACTS,
     FINAL_MEMBER_FUNCTIONS,
+    LEGACY_BITFIELD_UNITS,
     MACHO_OBJECT_SIZES,
     NOEXCEPT_UNOBSERVED,
     PLAIN_CHAR_ENCODINGS,
@@ -339,6 +341,27 @@ def apply_export_read_fact(snap: Any) -> None:
         meta.export_read = ExportReadState(fact.value.get(platform, "complete"))
 
 
+def _sync_bitfield_units(snap: Any) -> None:
+    if _blocked_reason(snap, LEGACY_BITFIELD_UNITS.section) is not None:
+        return
+    units = collect_bitfield_units(snap)
+    if units:
+        write_extension_fact(snap, LEGACY_BITFIELD_UNITS, units)
+    else:
+        _drop_extension_fact(snap, LEGACY_BITFIELD_UNITS)
+
+
+def _apply_bitfield_units(snap: Any) -> None:
+    if _blocked_reason(snap, LEGACY_BITFIELD_UNITS.section) is not None:
+        return
+    fact = read_extension_fact(snap, LEGACY_BITFIELD_UNITS)
+    if fact.status is FactStatus.NOT_COLLECTED:
+        return
+    if not fact.is_present or fact.value is None:
+        raise SnapshotError("unreadable DWARF bit-field units")
+    restore_bitfield_units(snap, fact.value)
+
+
 def sync_model_extension_facts(snap: Any) -> None:
     """Record every model field this build persists as an extension fact:
     ADR-079's ``export_read`` and ``cxx_concept_header_scan``. Each write
@@ -389,6 +412,7 @@ def sync_model_extension_facts(snap: Any) -> None:
     elif not census:
         # None or {}: no unit is claimed, so a stale stored census must go.
         _drop_extension_fact(snap, CU_STACK_PROTECTOR)
+    _sync_bitfield_units(snap)
     encode_noexcept_unobserved(snap)
     _sync_final_member_functions(snap)
     if _blocked_reason(snap, RECORD_CALL_TRAITS.section) is None:
@@ -648,6 +672,7 @@ def apply_model_extension_facts(snap: Any) -> None:
     or blocked concept scan leaves the field ``None`` (no scan), which names
     no gap -- what every older snapshot reads as. A stored value that does
     not decode is refused rather than read as that no-gap answer."""
+    _apply_bitfield_units(snap)
     apply_export_read_fact(snap)
     apply_macho_sizes_fact(snap)
     elf = _platform_blocks(snap).get("elf")

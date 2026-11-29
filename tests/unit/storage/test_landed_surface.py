@@ -106,6 +106,7 @@ _INTERNAL_MODULES = (
     "abicheck.storage.wire_extensions",
     "abicheck.storage.section_states",
     "abicheck.storage.extension_fact_catalog",
+    "abicheck.storage.extension_fact_types",
     "abicheck.storage.extension_facts",
     "abicheck.storage.section_states",
     "abicheck.storage.closure_graph_renumber",

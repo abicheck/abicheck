@@ -18,6 +18,12 @@
       "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
       "snapshot": "gen100/corpus.json.gz"
     },
+    "101": {
+      "castxml": "castxml version 0.7.0",
+      "commit": "d2049e2dde72",
+      "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "snapshot": "gen101/corpus.json.gz"
+    },
     "11": {
       "castxml": "castxml version 0.7.0",
       "commit": "821a3d845aa2",

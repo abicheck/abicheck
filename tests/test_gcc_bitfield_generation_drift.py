@@ -12,14 +12,17 @@ Every other combination must keep its verdict.
 from __future__ import annotations
 
 import itertools
+import json
 
 import pytest
 
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.change_catalog.registry import Verdict
+from abicheck.model.dwarf_facts import DwarfMetadata, FieldInfo, StructLayout
 from abicheck.model.snapshot import AbiSnapshot
 from abicheck.policy.bitfield_generation_drift import demote_gcc_byte_bitfield_drift
+from abicheck.serialization import snapshot_from_dict, snapshot_to_json
 from abicheck.workflows import generation_drift
 
 _PRODUCERS = ("gcc-experimental", "castxml", "clang", None)
@@ -147,3 +150,80 @@ def test_a_stored_gen60_gcc_baseline_against_a_live_dump_is_annotated() -> None:
     )
     generation_drift.demote_cross_generation_drift([same], live, live)
     assert same.effective_verdict is None
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize(
+    ("fresh_gen", "same_binary", "offset", "width", "demoted"),
+    [
+        (102, True, 16, 4, True),
+        (101, True, 16, 4, False),
+        (102, False, 16, 4, False),
+        (102, True, 15, 4, False),
+        (102, True, 16, 3, False),
+        (102, True, 16, 0, False),
+    ],
+)
+def test_dwarf_bitfield_offset_generation_boundary(
+    reverse, fresh_gen, same_binary, offset, width, demoted
+):
+    def snapshot(generation, relative, bits, digest):
+        field = FieldInfo("b", "unsigned int", 4, 4, relative, bits)
+        record = StructLayout("S", 8, fields=[field])
+        return AbiSnapshot(
+            library="libx.so",
+            version="1",
+            binary_sha256=digest,
+            fact_generations=(generation, 0, 0),
+            dwarf=DwarfMetadata(has_dwarf=True, structs={"S": record}),
+        )
+
+    old = snapshot(101, 12, 4, "a" * 64)
+    new = snapshot(fresh_gen, offset, width, ("a" if same_binary else "b") * 64)
+    before, after = "44", str(32 + offset)
+    if reverse:
+        old, new = new, old
+        before, after = after, before
+    change = Change(
+        ChangeKind.TYPE_FIELD_OFFSET_CHANGED,
+        "S",
+        "field moved",
+        field_name="b",
+        old_value=before,
+        new_value=after,
+    )
+    result = generation_drift.demote_cross_generation_drift([change], old, new)
+    assert result == [change]
+    assert (change.effective_verdict is Verdict.COMPATIBLE_WITH_RISK) == demoted
+    assert (change.modulation_rule == "extractor_generation_drift") == demoted
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_explicit_legacy_storage_unit_roundtrip(reverse):
+    def snapshot(generation, offset, unit):
+        field = FieldInfo("b", "unsigned int", 4, 4, offset, 4, legacy_unit_bytes=unit)
+        snap = AbiSnapshot(
+            library="libx.so",
+            version="1",
+            binary_sha256="f" * 64,
+            fact_generations=(generation, 0, 0),
+            dwarf=DwarfMetadata(
+                has_dwarf=True, structs={"S": StructLayout("S", 8, fields=[field])}
+            ),
+        )
+        return snapshot_from_dict(json.loads(snapshot_to_json(snap)))
+
+    old, new = snapshot(101, 0, None), snapshot(102, 4, 1)
+    before, after = "32", "36"
+    if reverse:
+        old, new, before, after = new, old, after, before
+    change = Change(
+        ChangeKind.TYPE_FIELD_OFFSET_CHANGED,
+        "S",
+        "field moved",
+        field_name="b",
+        old_value=before,
+        new_value=after,
+    )
+    generation_drift.demote_cross_generation_drift([change], old, new)
+    assert change.effective_verdict is Verdict.COMPATIBLE_WITH_RISK

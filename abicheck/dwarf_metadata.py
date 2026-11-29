@@ -41,10 +41,10 @@ _die_to_type_info results are memoized per parse call using a dict keyed by
 (cu_offset, die_offset). This avoids the O(n×m) re-resolution overhead when
 the same base type DIE (e.g. `int`) appears in hundreds of struct members.
 
-### Bitfield offset handling (DWARF 4 vs DWARF 5)
-- DWARF 2/3: DW_AT_bit_offset = bit offset from MSB of the storage unit
-- DWARF 4+: DW_AT_data_bit_offset = bit offset from LSB of the container
-  Both attributes are read; DW_AT_data_bit_offset takes priority when present.
+### Bit-field positions
+DW_AT_data_bit_offset gives a position from the enclosing record's start.
+For legacy DW_AT_bit_offset the producer counts from the high end of the
+storage unit. Convert using the target byte order and the field width.
 """
 
 # pylint: disable=invalid-name  # CU is the standard DWARF term (Compilation Unit)
@@ -81,6 +81,7 @@ from .extract import debug_section_presence as _sections
 # parses into them and re-exports them so the historical
 # ``from abicheck.dwarf_metadata import DwarfMetadata`` spelling keeps resolving.
 from .extract.dwarf_abi_fact import dwarf_type_abi_fact
+from .extract.dwarf_records import bitfield_offset_bits, legacy_bitfield_unit_override
 from .extract.dwarf_subtree_index import open_indexed_dwarf_info
 from .extract.parse_failures import note_debug_info_read_failure
 from .model.abi_fundamental import AbiFundamental
@@ -430,6 +431,7 @@ def _expand_anonymous_member(
                 bit_offset=fi.bit_offset,
                 bit_size=fi.bit_size,
                 type_abi_fact=fi.type_abi_fact,
+                legacy_unit_bytes=fi.legacy_unit_bytes,
             )
         )
     return Fact.present(fields)
@@ -464,27 +466,21 @@ def _process_member(
             raise _UnevaluableMemberLocation(name)
         byte_offset = decoded
 
-    # Bitfield offsets:
-    # DWARF 4+: DW_AT_data_bit_offset = offset from LSB of the container (preferred)
-    # DWARF 2/3: DW_AT_bit_offset = offset from MSB of the storage unit
-    # DW_AT_data_bit_offset takes priority when present.
-    bit_size = _attr_int(die, "DW_AT_bit_size")
-    if bit_size:
-        if "DW_AT_data_bit_offset" in die.attributes:
-            bit_offset = _attr_int(die, "DW_AT_data_bit_offset")  # DWARF 4+
-        else:
-            bit_offset = _attr_int(die, "DW_AT_bit_offset")  # DWARF 2/3
-    else:
-        bit_offset = 0
-
-    # Resolve field type
     type_name, field_byte_size = _resolve_type(die, CU, type_cache)
+    bit_size = _attr_int(die, "DW_AT_bit_size")
+    bit_offset = 0
+    if bit_size:
+        position = bitfield_offset_bits(die, CU, byte_offset, field_byte_size, bit_size)
+        if position is None:
+            raise _UnevaluableMemberLocation(name)
+        bit_offset = position - byte_offset * 8
 
     return FieldInfo(
         name=name,
         type_name=type_name,
         byte_offset=byte_offset,
         byte_size=field_byte_size,
+        legacy_unit_bytes=legacy_bitfield_unit_override(die, bit_size, field_byte_size),
         bit_offset=bit_offset,
         bit_size=bit_size,
         # Schema v69: the same member-DIE fact the binary-only dump's TypeField

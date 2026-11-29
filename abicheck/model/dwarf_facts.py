@@ -51,6 +51,10 @@ class FieldInfo:
     # fundamental for the type (a pointer, a struct), and on a pre-v69 load.
     type_abi_fact: AbiFundamental | None = None
 
+    # Explicit DW_AT_byte_size of a legacy bit-field storage unit when it
+    # differs from the referenced type. Persisted via the ADR-062 extension.
+    legacy_unit_bytes: int | None = None
+
     @property
     def is_vptr_member(self) -> bool:
         """Whether this is the compiler's artificial vptr member, not a data

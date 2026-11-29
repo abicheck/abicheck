@@ -8,6 +8,7 @@ branches, _attr_str/_attr_int edge cases, and _compute_fallback_type_info.
 
 from __future__ import annotations
 
+import types
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -29,9 +30,11 @@ from abicheck.dwarf_metadata import (
     _process_typedef,
     _resolve_inner_type_info,
     _resolve_type,
+    _UnevaluableMemberLocation,
     _walk_die_iter,
     parse_dwarf_metadata,
 )
+from abicheck.extract.dwarf_records import bitfield_offset_bits
 from abicheck.model import FactStatus
 
 # ── Mock helpers ───────────────────────────────────────────────────────
@@ -403,18 +406,73 @@ class TestProcessMember:
             "DW_TAG_member",
             {
                 "DW_AT_name": "bf",
-                "DW_AT_data_member_location": 0,
+                "DW_AT_data_member_location": 4,
                 "DW_AT_bit_size": 3,
-                "DW_AT_data_bit_offset": 5,
+                "DW_AT_data_bit_offset": 37,
                 "DW_AT_bit_offset": 99,
             },
         )
         fi = _process_member(die, _CU(), {})
         assert fi is not None
         assert fi.bit_size == 3
+        assert fi.byte_offset == 4
         assert fi.bit_offset == 5
 
-    def test_bitfield_legacy_bit_offset(self):
+    @pytest.mark.parametrize("offset", [0, 3])
+    def test_bitfield_without_offset_attributes(self, offset):
+        die = _Die(
+            "DW_TAG_member",
+            {
+                "DW_AT_name": "bf",
+                "DW_AT_bit_size": 4,
+                "DW_AT_data_member_location": offset,
+            },
+        )
+        field = _process_member(die, _CU(), {})
+        assert field is not None
+        assert (field.byte_offset, field.bit_offset, field.bit_size) == (offset, 0, 4)
+
+    def test_unknown_legacy_bitfield_position(self):
+        cu = _CU()
+        cu.structs = types.SimpleNamespace(little_endian=True)
+        die = _Die(
+            "DW_TAG_member",
+            {"DW_AT_name": "b", "DW_AT_bit_offset": 12, "DW_AT_bit_size": 4},
+        )
+        with pytest.raises(_UnevaluableMemberLocation, match="b"):
+            _process_member(die, cu, {})
+        assert bitfield_offset_bits(die, cu, None, 4, 4) is None
+        assert bitfield_offset_bits(die, cu, 0, 4, 4) == 16
+
+    def test_explicit_legacy_unit_differs_from_referenced_type(self, monkeypatch):
+        from abicheck import dwarf_metadata
+
+        monkeypatch.setattr(
+            dwarf_metadata, "_resolve_type", lambda *args: ("unsigned int", 4)
+        )
+        member = _Die(
+            "DW_TAG_member",
+            {
+                "DW_AT_name": "b",
+                "DW_AT_data_member_location": 4,
+                "DW_AT_bit_offset": 0,
+                "DW_AT_byte_size": 1,
+                "DW_AT_bit_size": 4,
+            },
+        )
+        cu = _CU()
+        cu.structs = types.SimpleNamespace(little_endian=True)
+        field = _process_member(member, cu, {})
+        assert field is not None
+        assert (
+            field.byte_offset,
+            field.bit_offset,
+            field.byte_size,
+            field.legacy_unit_bytes,
+        ) == (4, 4, 4, 1)
+
+    @pytest.mark.parametrize(("little", "expected"), [(True, 16), (False, 12)])
+    def test_bitfield_legacy_bit_offset(self, little, expected):
         """When DW_AT_data_bit_offset absent, DW_AT_bit_offset is used."""
         die = _Die(
             "DW_TAG_member",
@@ -422,12 +480,15 @@ class TestProcessMember:
                 "DW_AT_name": "bf",
                 "DW_AT_data_member_location": 0,
                 "DW_AT_bit_size": 4,
+                "DW_AT_byte_size": 4,
                 "DW_AT_bit_offset": 12,
             },
         )
-        fi = _process_member(die, _CU(), {})
+        cu = _CU()
+        cu.structs = types.SimpleNamespace(little_endian=little)
+        fi = _process_member(die, cu, {})
         assert fi is not None
-        assert fi.bit_offset == 12
+        assert fi.bit_offset == expected
 
 
 # ── _process_enum ─────────────────────────────────────────────────────

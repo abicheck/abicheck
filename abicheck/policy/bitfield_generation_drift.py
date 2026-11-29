@@ -40,10 +40,15 @@ from __future__ import annotations
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
+from ..model.dwarf_facts import FieldInfo
 from ..model.snapshot import AbiSnapshot
 from .generation_drift_demotion import GENERATION_DRIFT_REASON, GENERATION_DRIFT_RULE
 
-__all__ = ["GCC_BITFIELD_FIX_GENERATION", "demote_gcc_byte_bitfield_drift"]
+__all__ = [
+    "GCC_BITFIELD_FIX_GENERATION",
+    "demote_gcc_byte_bitfield_drift",
+    "demote_legacy_bit_offset_drift",
+]
 
 #: The first extractor generation whose gcc plugin keeps a byte-aligned
 #: bit-field marked as a bit-field.
@@ -97,3 +102,69 @@ def demote_gcc_byte_bitfield_drift(
             f"stored a byte-aligned bit-field ({fresh_value}) as a plain member)"
         )
     return changes
+
+
+def _dwarf_bitfield(snapshot: AbiSnapshot, change: Change) -> FieldInfo | None:
+    layout = snapshot.declarations.debug_layout
+    record = layout.structs.get(change.symbol) if layout and layout.has_dwarf else None
+    if record is None:
+        return None
+    return next(
+        (f for f in record.fields if f.name == change.field_name and f.bit_size > 0),
+        None,
+    )
+
+
+def demote_legacy_bit_offset_drift(
+    changes: list[Change],
+    old: AbiSnapshot,
+    new: AbiSnapshot,
+    old_generation: int,
+    new_generation: int,
+) -> None:
+    """Recognize the pre-102 high-end offset on two reads of the same binary."""
+    if (
+        not min(old_generation, new_generation)
+        < 102
+        <= max(old_generation, new_generation)
+    ):
+        return
+    if not old.binary_sha256 or old.binary_sha256 != new.binary_sha256:
+        return
+    for change in changes:
+        if (
+            change.kind is not ChangeKind.TYPE_FIELD_OFFSET_CHANGED
+            or change.effective_verdict is not None
+        ):
+            continue
+        a, b = _dwarf_bitfield(old, change), _dwarf_bitfield(new, change)
+        if a is None or b is None or a.byte_offset is None:
+            continue
+        if (a.byte_offset, a.byte_size, a.bit_size, a.type_name) != (
+            b.byte_offset,
+            b.byte_size,
+            b.bit_size,
+            b.type_name,
+        ):
+            continue
+        fresh = b if old_generation < new_generation else a
+        unit = fresh.legacy_unit_bytes or fresh.byte_size
+        if (
+            not unit
+            or a.bit_offset == b.bit_offset
+            or a.bit_offset + b.bit_offset + a.bit_size != 8 * unit
+        ):
+            continue
+        base = 8 * a.byte_offset
+        if (change.old_value, change.new_value) != (
+            str(base + a.bit_offset),
+            str(base + b.bit_offset),
+        ):
+            continue
+        change.effective_verdict = Verdict.COMPATIBLE_WITH_RISK
+        change.modulation_rule = GENERATION_DRIFT_RULE
+        change.modulation_reason = (
+            f"{GENERATION_DRIFT_REASON}: identical binary digest and matching DWARF "
+            f"bit-field width and storage location; generations {old_generation} and "
+            f"{new_generation} straddle the generation 102 bit-offset correction"
+        )

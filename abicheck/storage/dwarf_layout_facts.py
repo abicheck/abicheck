@@ -31,6 +31,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any
 
+from ..errors import SnapshotError
 from ..model.abi_fundamental import AbiFundamental
 from .fact_decode import abi_fundamental_from_json
 
@@ -74,5 +75,40 @@ def drop_uncaptured_dwarf_layout_facts(d: dict[str, Any]) -> None:
         return
     for layout in dwarf_layout_dicts(dwarf):
         for member in layout.get("fields", ()):
+            # Persisted in the optional legacy_bitfield_units extension.
+            member.pop("legacy_unit_bytes", None)
             if member.get(_TYPE_ABI_KEY) is None:
                 member.pop(_TYPE_ABI_KEY, None)
+
+
+def _dwarf_layout_variants(snap: Any) -> dict[tuple[str, int], Any]:
+    layout = snap.declarations.debug_layout
+    if layout is None:
+        return {}
+    variants = {(name, 0): record for name, record in layout.structs.items()}
+    for name, records in layout.struct_odr_conflicts.items():
+        for index, record in enumerate(records, start=1):
+            variants[name, index] = record
+    return variants
+
+
+def collect_bitfield_units(snap: Any) -> list[list[Any]]:
+    return [
+        [name, variant, index, field.legacy_unit_bytes]
+        for (name, variant), record in sorted(_dwarf_layout_variants(snap).items())
+        for index, field in enumerate(record.fields)
+        if field.legacy_unit_bytes is not None
+    ]
+
+
+def restore_bitfield_units(snap: Any, units: list[list[Any]]) -> None:
+    variants = _dwarf_layout_variants(snap)
+    for name, variant, index, unit in units:
+        record = variants.get((name, variant))
+        if (
+            record is None
+            or index >= len(record.fields)
+            or not record.fields[index].bit_size
+        ):
+            raise SnapshotError("DWARF bit-field unit refers to a missing member")
+        record.fields[index].legacy_unit_bytes = unit

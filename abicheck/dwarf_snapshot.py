@@ -66,6 +66,7 @@ from .extract.dwarf_records import (
     access_from_dwarf as _access_from_dwarf,
     admit_subprogram as _admit_subprogram,
     backfill_variable_alignment as _backfill_variable_alignment,
+    bitfield_offset_bits,
     default_member_access_for_tag as _default_member_access_for_tag,
     format_qualified_type_name as _format_qualified_type_name,
     local_vptr_member_offset_bits as _local_vptr_member_offset_bits,
@@ -1129,9 +1130,9 @@ class _DwarfSnapshotBuilder:
             # review).
             return []
 
-        type_name = "?"
+        type_name, type_bytes = "?", 0
         if "DW_AT_type" in die.attributes:
-            type_name, _ = self._resolve_type(die, CU)
+            type_name, type_bytes = self._resolve_type(die, CU)
 
         # Byte offset
         byte_offset: int | None = 0
@@ -1148,10 +1149,9 @@ class _DwarfSnapshotBuilder:
         bitfield_bits = bit_size if is_bitfield else None
 
         if is_bitfield:
-            if "DW_AT_data_bit_offset" in die.attributes:
-                offset_bits = _attr_int(die, "DW_AT_data_bit_offset")
-            elif "DW_AT_bit_offset" in die.attributes and byte_offset is not None:
-                offset_bits = byte_offset * 8 + _attr_int(die, "DW_AT_bit_offset")
+            offset_bits = bitfield_offset_bits(
+                die, CU, byte_offset, type_bytes, bit_size
+            )
 
         # Access level
         access_val = _attr_int(die, "DW_AT_accessibility")

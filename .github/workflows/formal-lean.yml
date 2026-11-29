@@ -29,6 +29,9 @@ on:
   pull_request:
     paths:
       - 'abicheck/policy/finding_disposition/**'
+      - 'abicheck/dwarf_metadata.py'
+      - 'abicheck/dwarf_snapshot.py'
+      - 'abicheck/extract/dwarf_records.py'
       - 'abiforge/**'
       - '.github/actions/install-system-deps/action.yml'
       - '.github/actions/setup-castxml/action.yml'
@@ -49,6 +52,9 @@ on:
     branches: [main]
     paths:
       - 'abicheck/policy/finding_disposition/**'
+      - 'abicheck/dwarf_metadata.py'
+      - 'abicheck/dwarf_snapshot.py'
+      - 'abicheck/extract/dwarf_records.py'
       - 'abiforge/**'
       - '.github/actions/install-system-deps/action.yml'
       - '.github/actions/setup-castxml/action.yml'
@@ -67,8 +73,7 @@ on:
       - '.github/workflows/formal-lean.yml'
   schedule:
     # 02:41 UTC daily: off the hour, outside the 06:00-09:00 PT busy window.
-    # Only `e16-full` runs on the schedule; the other jobs keep their
-    # PR/push triggers.
+    # Run both full bounded matrices on the schedule.
     - cron: "41 2 * * *"
   workflow_dispatch:
 
@@ -128,6 +133,12 @@ jobs:
         run: |
           set -euo pipefail
           lake build
+
+      - name: Regenerate language scenario observations
+        working-directory: formal/lean
+        run: |
+          lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
+          diff -u ../fixtures/language_scenarios.csv "$RUNNER_TEMP/language.csv"
 
       - name: No sorry, admit or axiom in the Lean sources
         run: |
@@ -286,6 +297,9 @@ jobs:
           echo "${TLA_SHA256}  $dir/tla2tools.jar" | sha256sum -c -
           echo "TLA2TOOLS_JAR=$dir/tla2tools.jar" >> "$GITHUB_ENV"
 
+      - name: Compare TLC outcomes with Lean cases and native upgrade traces
+        run: python3 -m formal.tla.check_language_scenarios --jar "$TLA2TOOLS_JAR"
+
       - name: TLC on every spec, compared with the Python BFS
         # Verdict run on each checked-in MC_*.cfg (MC_noadds and MC_scope must
         # hold, MC_adds must violate NothingVanishes), then a full -dump dot run
@@ -372,6 +386,49 @@ jobs:
 
       - name: Seeded-wrong traces are rejected by both checkers
         run: python formal/tla/check_trace.py "${RUNNER_TEMP}/traces.json" --mutants --tlc "$TLA2TOOLS_JAR"
+
+  language-scenarios:
+    name: Language and upgrade witnesses (${{ matrix.cc }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - {cc: gcc, cxx: g++}
+          - {cc: clang, cxx: clang++}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-system-deps
+        with:
+          packages: gcc g++ clang binutils
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - name: Compare compiler and checker observations
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/language"
+          selection=()
+          if [[ "$GITHUB_EVENT_NAME" != schedule && "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
+            selection+=(--reduced)
+          fi
+          python -m formal.experiments.language_scenarios --cc "$CC" --cxx "$CXX" ${selection[@]+"${selection[@]}"} | tee "$RUNNER_TEMP/language/witnesses.json"
+          python -m formal.experiments.secondary_dispatch "$RUNNER_TEMP/language/secondary-dispatch.json" --cxx "$CXX"
+          python -m formal.experiments.linux_l2_contracts "$RUNNER_TEMP/language/linux-l2.json" --cc "$CC" --cxx "$CXX"
+          python -m formal.experiments.mixed_upgrade --cc "$CC" > "$RUNNER_TEMP/language/upgrades.json"
+          python -m formal.experiments.language_evidence "$RUNNER_TEMP/language/evidence.json" --cc "$CC" --cxx "$CXX" --family "$CC" --operator-records "$RUNNER_TEMP/language/records" ${selection[@]+"${selection[@]}"}
+          python -m abiforge.coverage report "$RUNNER_TEMP/language/records" --check-floor language-scenarios
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: always()
+        with:
+          name: language-scenarios-${{ matrix.cc }}
+          path: ${{ runner.temp }}/language/
 
   e16-full:
     # The whole E16 record-edit space through the public CLI: layout,

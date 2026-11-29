@@ -1,0 +1,172 @@
+"""Linux Itanium ABI virtual dispatch through a secondary base."""
+
+import os
+import subprocess
+
+from formal.experiments.linux_l2_contracts import compile_artifact
+
+
+def secondary_dispatch(cxx, work):
+    artifacts = {}
+    for order in ("ab", "ba"):
+        directory = work / order
+        members = " ".join(f"virtual int {name}();" for name in order)
+        header = (
+            "struct Left { virtual int left(); };\n"
+            f"struct Right {{ {members} }};\n"
+            "struct Both : Left, Right { int marker; Both(); int a() override; int b() override; };\n"
+            'extern "C" Right* get();'
+        )
+        body = """
+int Left::left() { return 1; }
+int Right::a() { return 2; }
+int Right::b() { return 3; }
+Both::Both() : marker(40) {}
+int Both::a() { return marker + 1; }
+int Both::b() { return marker + 2; }
+extern "C" Right* get() { static Both obj; return &obj; }
+"""
+        artifact = compile_artifact(directory, cxx, True, header, body)
+        client = directory / "client"
+        subprocess.run(
+            [cxx, "-O2", "-x", "c++", "-", "-L.", "-lcase", "-o", client],
+            cwd=directory,
+            check=True,
+            text=True,
+            input='#include "api.hpp"\nextern "C" int printf(const char*, ...);\n'
+            'int main(){Right* p=get(); int a=p->a(); int b=p->b(); printf("%d %d", a, b);}',
+        )
+        artifacts[order] = artifact, client
+    for old in artifacts:
+        for new in artifacts:
+            library = artifacts[new][0][1]
+            env = dict(os.environ)
+            env["LD_LIBRARY_PATH"] = os.pathsep.join(
+                filter(None, (str(library.parent), env.get("LD_LIBRARY_PATH")))
+            )
+            observed = subprocess.check_output(
+                [artifacts[old][1]], env=env, text=True, timeout=10
+            )
+            expected = "41 42" if old == new else "42 41"
+            yield (
+                dict(
+                    family="secondary-base",
+                    old=old,
+                    new=new,
+                    clients=[dict(actual=observed, expected=expected)],
+                ),
+                artifacts[old][0],
+                artifacts[new][0],
+            )
+
+
+def expected_slots(order):
+    return [f"_ZN5Right1{name}Ev" for name in order]
+
+
+def matches(old, new, verdict, findings):
+    if old == new:
+        return verdict == "NO_CHANGE" and not findings
+    before, after = expected_slots(old), expected_slots(new)
+    expected = [("Right", ", ".join(before), ", ".join(after))]
+    expected.extend(
+        (symbol, f"position {i}", f"position {after.index(symbol)}")
+        for i, symbol in enumerate(before)
+    )
+    rows = [
+        (f.symbol, f.old_value, f.new_value)
+        for f in findings
+        if f.kind == "TYPE_VTABLE_CHANGED"
+    ]
+    return verdict == "BREAKING" and sorted(rows) == sorted(expected)
+
+
+def main():
+    import argparse
+    import csv
+    import json
+    import shutil
+    import tempfile
+    from collections import Counter
+    from functools import cache
+    from pathlib import Path
+    from unittest.mock import patch
+
+    from abiforge.checkers.abicheck import judged, snapshot
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--cxx", default="g++")
+    args = parser.parse_args()
+    driver = shutil.which(args.cxx)
+    if not driver:
+        parser.error(f"missing compiler {args.cxx}")
+    root = Path(__file__).resolve().parents[2]
+    with (root / "abiforge/receipts/fragments/cells.csv").open() as stream:
+        cells = [
+            r for r in csv.DictReader(stream) if r["evidence"] == "headers.stripped"
+        ]
+    reasons = Counter(r["undecided"] for r in cells if r["unknown"] == "True")
+    report = {
+        "historical_fragment_cells": len(cells),
+        "unknown_by_reason": dict(reasons),
+        "dispatch": [],
+    }
+    failures = []
+    with tempfile.TemporaryDirectory() as temp:
+
+        @cache
+        def extract(header, library, backend):
+            return snapshot(
+                library,
+                [header],
+                version="1",
+                is_cxx=True,
+                backend=backend,
+                gcc_options=None,
+            )
+
+        for case, before, after in secondary_dispatch(
+            str(Path(driver).absolute()), Path(temp)
+        ):
+            old, new = case["old"], case["new"]
+            for backend in ("castxml", "clang"):
+                a, b = extract(*before, backend), extract(*after, backend)
+                verdict, _, _, findings = judged(a, b)
+                correct = matches(old, new, verdict, findings)
+                with patch(
+                    "abicheck.diff_types_vtable._moved_entries", return_value=[]
+                ):
+                    mutated, _, _, mutant_findings = judged(a, b)
+                killed = not matches(old, new, mutated, mutant_findings)
+                witness = case["clients"][0]
+                row = dict(
+                    old=old,
+                    new=new,
+                    backend=backend,
+                    witness=witness,
+                    verdict=verdict,
+                    exact_match=correct,
+                    mutant_killed=killed,
+                )
+                report["dispatch"].append(row)
+                if (
+                    not correct
+                    or killed != (old != new)
+                    or witness["actual"] != witness["expected"]
+                ):
+                    failures.append(row)
+    if {(r["old"], r["new"], r["backend"]) for r in report["dispatch"]} != {
+        (a, b, f)
+        for a in ("ab", "ba")
+        for b in ("ab", "ba")
+        for f in ("castxml", "clang")
+    }:
+        failures.append("incomplete secondary-base matrix")
+    args.output.write_text(json.dumps(report, indent=2) + "\n")
+    if failures:
+        raise SystemExit(str(failures))
+
+
+if __name__ == "__main__":
+    main()

@@ -22,6 +22,8 @@ part of the language is inside that space and which is not.
 
 The [oneDAL scenario crosswalk](../research/onedal-coverage/scenario-basis.md) traces package observations to reusable edits and identifies obligations that still lack a witness.
 
+The [formal language and consumer scenario plan](../docs/contribute/plans/abiforge-formal-language-scenarios.md) covers C qualifiers, union and bit-field layout, C++ overload resolution, and mixed-version ELF upgrades. It includes reproduction commands and the measured checker coverage.
+
 ## What it is made of
 
 ```text

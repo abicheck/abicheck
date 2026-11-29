@@ -69,7 +69,7 @@ from abiforge.model.space import (
 
 LEDGER_PATH = Path(__file__).with_name("coverage_ledger.json")
 COVERAGE_DIR_ENV = "ABICHECK_EDIT_CORPUS_COVERAGE_DIR"
-TIERS: tuple[str, ...] = ("pr", "nightly", "weekly")
+TIERS: tuple[str, ...] = ("pr", "nightly", "weekly", "language-scenarios")
 # The ledger keys ``ledger`` recomputes and checks (``verified_floor`` is
 # raised from runs instead).
 LEDGER_DECLARED_KEYS: tuple[str, ...] = (
