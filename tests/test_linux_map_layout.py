@@ -1,5 +1,6 @@
 """Exercise every directed transition through the real L2 scanner."""
 
+import itertools
 import json
 import os
 import platform
@@ -28,7 +29,10 @@ def test_frozen_array_layout_map(backend, tmp_path, monkeypatch):
     linux_map_layout.main()
 
     results = json.loads(output.read_text())["results"]
-    assert len({(tuple(row["old"]), tuple(row["new"])) for row in results}) == 64
+    states = itertools.product((False, True), (False, True), (2, 3, 4))
+    expected = set(itertools.product(states, repeat=2))
+    assert len(results) == len(expected)
+    assert {(tuple(row["old"]), tuple(row["new"])) for row in results} == expected
 
 
 @pytest.mark.integration
