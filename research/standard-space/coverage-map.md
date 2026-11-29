@@ -113,7 +113,7 @@ For unrestricted C/C++, field counts and nesting depths have no common finite bo
 |---|---|---|---|
 | L1 | open | open | open |
 | L2 | [frozen pair](followup/matrix/results.json) | paired preserving edit in same matrix | per-mode verdict and member attribution in matrix |
-| L3 | open | open | open |
+| L3 | [frozen tag read](packed_pressure.py) | matching layout reads 0xad | field offset change on Item |
 | L4 | open | open | open |
 | A1 | open | open | open |
 | A2 | open | open | open |
@@ -152,7 +152,7 @@ For unrestricted C/C++, field counts and nesting depths have no common finite bo
 | D3 | open | open | open |
 | D4 | open | open | open |
 | L2×C1 | open | open | open |
-| L3×C1 | open | open | open |
+| L3×C1 | [frozen bit-field read](packed_pressure.py) | natural and packed providers | directed L2 comparisons |
 | C1×C3 | open | open | open |
 | R2×C1 | open | open | open |
 | H1×V2 | [frozen pair](followup/matrix/results.json) | paired preserving edit in same matrix | per-mode verdict and member attribution in matrix |
@@ -169,9 +169,9 @@ For unrestricted C/C++, field counts and nesting depths have no common finite bo
 | H3×V2 | open | open | open |
 | V2×R1 | open | [base moves; one destructor, correct release address](audit_interactions.py) | open |
 | M2×S2 | [four name/version combinations](versioned-template/replay.sh) | stable BASE-version sibling in all four | open |
-| R4×S4 | [split local-static identity and retry count](shared-runtime/replay.sh) | default and optimized provider | open |
-| D2×S4 | [split TLS writes across DSOs in each thread](shared-runtime/replay.sh) | optimized provider and isolation across threads | open |
-| L3×C1×C3 | open | [ordinary-field placement proxy](audit_interactions.py); bit-field interaction remains open | open |
+| R4×S4 | [split local-static identity and retry count](shared-runtime/replay.sh) | default and optimized provider | [static storage export removal](shared-runtime/checker.py) |
+| D2×S4 | [split TLS writes across DSOs in each thread](shared-runtime/replay.sh) | optimized provider and isolation across threads | [TLS export removal](shared-runtime/checker.py) |
+| L3×C1×C3 | [frozen bit-field read and assembly capture](packed_pressure.py) | natural/packed, integer/floating, free/exhausted GP bank | 32 directed L2 comparisons |
 
 ### Measurements and acceptance criteria
 
@@ -297,6 +297,11 @@ For M2×S2, run `PYTHONPATH=. python research/standard-space/versioned-template/
 The shared-guard probe makes a function-local static throw on its first initialization. Provider and plugin then share one successful initialization and teardown. With hidden inline linkage they acquire distinct objects, verified by address, constructor attempts and teardown count. The TLS probe creates two threads before loading the provider, verifies global-dynamic and initial-exec relocations with readelf, and exchanges independent thread values. Replacing TLS with one shared object changes both identity and the final observed values. Run the `checker.py` entry points in `shared-guard` and `tls` with a JSON output path.
 
 
-The map reader requires a unique ID, operation and control for every row. The runner compares these IDs to its probe assignments and explicit gaps and fails on an unmapped new row or a stale assignment. CI publishes the full JSON as `linux-x86-64-map-castxml` and `linux-x86-64-map-clang`. Use `--silent-inventory` to replay the historical silent-client list alongside the map. Each registry cell records its classification, including cases where the registered clients did not distinguish the change.
+The map reader requires a unique ID, operation and control for every row. The runner compares these IDs to its probe assignments and fails on an unmapped new row or a stale assignment. CI publishes the full JSON as `linux-x86-64-map-castxml` and `linux-x86-64-map-clang`. Use `--silent-inventory` to replay the historical silent-client list alongside the map. Each registry cell records its classification, including cases where the registered clients did not distinguish the change.
 
 The covariant probe preserves the null and adjusted virtual return while a direct cast fails. The variadic probe uses a producer-supplied type discriminator so that every va_arg is valid. The runtime-floor probe uses a private versioned runtime and an unchanged two-library dependency chain. The results apply to the specified libstdc++, loader, compilers and language modes.
+
+
+Run `packed_pressure.py out.json --bitfields` to exercise all eight bit-field transport corners. The assembly entry captures the leading field, the straddling tag, the trailing field, the numeric payload and the following argument. Each frozen reader then reads the replacement provider’s tag. One direction masks four padding bits whose values the ABI leaves unspecified.
+
+Run `shared-runtime/checker.py out.json` to pair the two-DSO observations with stripped ELF and public-header comparisons. In the hidden provider the guard, static storage and TLS variable disappear from dynamic exports. The scanner attributes variable removal to the static storage and TLS symbol. The optimized control preserves runtime sharing even when inlining removes the exported helper function.

@@ -60,6 +60,8 @@ RELATED = {
 # samples of a requirement, never a certificate for the entire family.
 PROBES = {
     "layout": ("-m abiforge.run.linux_map_layout", "L1 L2 A2 A3 D1 A2×D1"),
+    "bitfields": ("packed_pressure.py --bitfields", "L3 L3×C1 L3×C1×C3"),
+    "shared_runtime": ("shared-runtime/checker.py", "R4×S4 D2×S4"),
     "placement": ("packed_pressure.py", "C1 C3 C1×C3"),
     "members": ("member-pointers/checker.py", "L2 V1 M3 M4 H4 H4×M4"),
     "construction": ("followup/cpp/map_checker.py", "H3 V4 E1 E2 E3 E4 H3×V4 H3×E2"),
@@ -94,17 +96,6 @@ def main():
         for key, (operation, control) in obligations().items()
     }
     assigned = {label for _, labels in PROBES.values() for label in labels.split()}
-    # Keep obligations visible when this runner lacks a matching measurement.
-    gaps = {
-        "L3": "Placement probe uses ordinary fields. Measure bit-field reads.",
-        "L3×C1": "Measure transport with a bit-field crossing an allocation unit.",
-        "L3×C1×C3": "Repeat the bit-field transport measurement under register pressure.",
-        "R4×S4": "Separate frozen-client replay in shared-runtime/replay.sh.",
-        "D2×S4": "Separate frozen-client replay in shared-runtime/replay.sh.",
-    }
-    for label, reason in gaps.items():
-        rows[label]["probe_gap"] = reason
-    assigned.update(gaps)
     if assigned != rows.keys():
         raise ValueError(f"map/probe mismatch: {assigned ^ rows.keys()}")
     registry = list(matrix())
@@ -127,7 +118,9 @@ def main():
         here = Path(__file__).resolve().parent
         for name, (entry, labels) in PROBES.items():
             receipt = Path(temp) / f"{name}.json"
-            command = entry.split() if entry.startswith("-m ") else [str(here / entry)]
+            command = entry.split()
+            if command[0] != "-m":
+                command[0] = str(here / command[0])
             subprocess.run(
                 [sys.executable, *command, str(receipt), "--backend", args.backend],
                 cwd=here.parents[1],
