@@ -21,7 +21,10 @@ from typing import TYPE_CHECKING, Any, TypeVar
 from .compare.debug_type_scope import debug_layout_scope
 from .compare.edge_query import export_table_covered
 from .compare.elf_alias_pairs import pair_elf_aliases
-from .compare.exported_by_mangled import exported_functions_by_mangled
+from .compare.exported_by_mangled import (
+    dual_abi_function_names,
+    exported_functions_by_mangled,
+)
 from .compare.naming_conventions import INLINE_NAMESPACE_MOVE, _strip_inline_ns
 from .compare.platform_export_delta import (
     both_export_tables_read as _both_export_tables_read,
@@ -1092,19 +1095,15 @@ def _diff_symbol_version_aliases(old: AbiSnapshot, new: AbiSnapshot) -> list[Cha
 
 @registry.detector("glibcxx_dual_abi")
 def _diff_glibcxx_dual_abi(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
-    """Detect a libstdc++ dual-ABI flip (``_GLIBCXX_USE_CXX11_ABI`` 0 <-> 1).
-
-    The pairing itself lives in ``compare/glibcxx_dual_abi_pairs``; this
-    detector only reads the churned exports and emits the change.
-    """
+    """Report a libstdc++ dual-ABI flip among churned exports."""
     from .compare.glibcxx_dual_abi_pairs import pair_dual_abi_flips
     from .demangle import demangle_batch
     from .model.execution_cache import reference_mode
 
-    old_map = exported_functions_by_mangled(old)
-    new_map = exported_functions_by_mangled(new)
-    removed = sorted(set(old_map.keys()) - set(new_map.keys()))
-    added = sorted(set(new_map.keys()) - set(old_map.keys()))
+    old_names = dual_abi_function_names(old)
+    new_names = dual_abi_function_names(new)
+    removed = sorted(old_names.keys() - new_names.keys())
+    added = sorted(new_names.keys() - old_names.keys())
     if not removed or not added:
         return []
     # A flip's demangled spellings (std::__cxx11::, [abi:cxx11]) come from a mangled

@@ -42,7 +42,7 @@ cold dump of the same headers read the same facts.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -240,3 +240,22 @@ def _unsupported(reason: str) -> Fact[ExplicitInstantiation]:
     return Fact.unsupported(
         f"explicit-instantiation kind could not be joined: {reason}", producer="clang"
     )
+
+
+def spelled_function_specialization(
+    node: dict[str, Any], path: str, span: Callable[[str, int, int], str | None]
+) -> bool:
+    """Positive evidence for Clang versions whose text AST omits the marker."""
+    begin = (node.get("range") or {}).get("begin") or {}
+    if begin.get("tokLen") != len("template") or not node.get("mangledName"):
+        return False
+    if not any(child.get("kind") == "TemplateArgument" for child in ast_inner(node)):
+        return False
+    loc = node.get("loc") or {}
+    start, stop = begin.get("offset"), loc.get("offset")
+    if not isinstance(start, int) or not isinstance(stop, int):
+        return False
+    if begin.get("file", path) != loc.get("file", path):
+        return False
+    text = span(begin.get("file", path), start, stop)
+    return bool(text and re.match(r"template\s*<\s*>", text))

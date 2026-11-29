@@ -93,3 +93,27 @@ def test_castxml_and_clang_agree_on_specialization_and_implicit_instance(
     impl_k = _spelled(by_instance(clang, "Id").explicit_instantiation_fact)
     assert impl_c != ExplicitInstantiation.SPECIALIZATION, impl_c
     assert impl_k in (None, ExplicitInstantiation.ABSENT), impl_k
+
+
+def test_spelled_specialization_without_a_text_ast_marker(tmp_path: Path) -> None:
+    from abicheck.extract.headers.clang.explicit_instantiation import (
+        spelled_function_specialization,
+    )
+
+    header = tmp_path / "api.hpp"
+    text = "template<> int pick<int>(int);"
+    header.write_text(text)
+    node = {
+        "kind": "FunctionDecl",
+        "mangledName": "_Z4pickIiEiT_",
+        "range": {"begin": {"offset": 0, "tokLen": 8}},
+        "loc": {"offset": text.index("pick")},
+        "inner": [{"kind": "TemplateArgument"}],
+    }
+
+    def read(path, start, stop):
+        return Path(path).read_text()[start:stop]
+
+    assert spelled_function_specialization(node, str(header), read)
+    header.write_text("template<class T> int pick(T);")
+    assert not spelled_function_specialization(node, str(header), read)

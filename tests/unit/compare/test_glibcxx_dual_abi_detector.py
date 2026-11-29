@@ -926,3 +926,24 @@ def test_macro_ops_detail_names_what_differs(old_ops, new_ops, contains, absent)
         assert contains in detail
     if absent is not None:
         assert absent not in detail
+
+
+def test_complete_elf_exports_recover_dual_abi_twin_missing_from_headers():
+    from abicheck.model.elf_facts import ElfMetadata, ElfSymbol
+    from abicheck.model.export_read import ExportReadState
+
+    _, tagged, legacy, _, _ = _REAL[1]
+    old = _snap(functions=[_fn("take", tagged)])
+    new = _snap()
+    old.elf = ElfMetadata(
+        symbols=[ElfSymbol(tagged)], export_read=ExportReadState.COMPLETE
+    )
+    new.elf = ElfMetadata(
+        symbols=[ElfSymbol(legacy)], export_read=ExportReadState.COMPLETE
+    )
+    result = compare(old, new)
+    kinds = {c.kind for c in result.changes}
+    assert {
+        ChangeKind.GLIBCXX_DUAL_ABI_CHANGED,
+        ChangeKind.GLIBCXX_DUAL_ABI_FLIP_DETECTED,
+    } <= kinds

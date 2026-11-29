@@ -362,6 +362,7 @@ def main():
     parser.add_argument("--cxx", default="g++")
     parser.add_argument(
         "--backends",
+        "--backend",
         nargs="+",
         choices=("castxml", "clang"),
         default=["castxml", "clang"],

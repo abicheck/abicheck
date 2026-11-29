@@ -1,4 +1,4 @@
-"""Bounded Linux x86-64 GCC probes. Run with python audit.py."""
+"""Bounded Linux x86-64 GCC probes. Run with python research/standard-space/audit_interactions.py."""
 import itertools
 import os
 import re

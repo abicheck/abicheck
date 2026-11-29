@@ -53,12 +53,8 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "same-line specialization and clang instantiated_from edits add facts",
         (("AutoType", "auto"),),
     ),
-    7: GenerationSpellingChange(
-        "Unshipped #1712 clang positional defaults; c23a9ad57 folded them into generation 9."
-    ),
-    8: GenerationSpellingChange(
-        "Unshipped #1712 clang dependent-member defaults; c23a9ad57 folded them into generation 9."
-    ),
+    7: GenerationSpellingChange("#1712 positional defaults folded into generation 9."),
+    8: GenerationSpellingChange("#1712 dependent-member defaults moved to gen 9."),
     9: GenerationSpellingChange(
         "c23a9ad57 (#1712): class-template parameter defaults recorded as a "
         "new template_param_defaults fact (clang records, castxml header "
@@ -797,4 +793,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "Re-dump for GCC va_list/throws, GNU null contracts, DWARF char encoding and packed C layout."
     ),
     102: GenerationSpellingChange("Re-dump for legacy DWARF bit offsets."),
+    103: GenerationSpellingChange(
+        "Re-dump for ELF single-base RTTI and spelled Clang function specializations."
+    ),
 }

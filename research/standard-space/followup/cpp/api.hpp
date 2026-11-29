@@ -16,3 +16,4 @@ typedef void (*Probe)(L*, V*);
 extern "C" L* create(Probe);
 extern "C" V* as_v(L*);
 extern "C" void raise_error();
+extern "C" void raise_traced(void (*record)(int));

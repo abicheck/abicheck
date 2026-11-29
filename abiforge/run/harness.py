@@ -130,6 +130,8 @@ def dump_std_spelling(config: Config) -> str:
     from abiforge.run.toolchains import std_flag_for_driver
 
     driver = "c++" if config.lang == "c++" else "cc"
+    if config.header_backend == "clang":
+        driver = "clang++" if config.lang == "c++" else "clang"
     return (
         std_flag_for_driver(driver, config.std)
         or std_flag(config.producer, config.std)

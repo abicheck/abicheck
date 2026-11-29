@@ -127,7 +127,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
             "types",
         ]
     ),
-    "glibcxx_dual_abi": frozenset(["declarations"]),
+    "glibcxx_dual_abi": frozenset(["binary", "declarations"]),
     "glibcxx_dual_abi_selection": frozenset(
         ["binary", "declarations", "layout", "types"]
     ),
