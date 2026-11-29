@@ -100,3 +100,37 @@ are pinned in the existing formal workflow.
 
 See also the [earlier fragment measurements](abiforge-language-fragments-campaign.md)
 and [abiforge completeness plan](abicheck-abiforge-completeness.md).
+
+## Linux L2 client contracts
+
+Run the bounded campaign on Linux x86-64 with GCC or Clang, both header
+frontends and binutils available. The formal workflow uploads the JSON for
+each producer as `linux-l2.json`.
+
+```bash
+python -m formal.experiments.linux_l2_contracts gcc-l2.json --cc gcc --cxx g++
+python -m formal.experiments.linux_l2_contracts clang-l2.json --cc clang --cxx clang++
+```
+
+| Family | Library comparisons per producer | Independent client evidence |
+| --- | ---: | --- |
+| Nested C11 pointer parameters and returns | 32 | Four client types per declaration pair, each with a direct call and assignment to a typed callback. Lean supplies the 128 direct-call expectations. C function type compatibility supplies the 128 callback expectations. |
+| SysV arguments | 15 | Five shape transitions at each of 0, 5 and 6 leading integer arguments. A two-word aggregate can use integer registers, SSE registers, the stack or an invisible reference. |
+| SysV returns | 5 | The same five transitions across integer registers, SSE registers and a hidden result pointer. |
+
+The three aggregate shapes have identical size and alignment. Each executable
+checks the loaded library's identity before checking the two payload values.
+The old/old and new/new runs are controls. The old/new run records whether
+the values survived or the process received a signal. A changed calling
+protocol may preserve these particular values. Exact checker expectations
+therefore come from the declared shape and the SysV convention.
+
+The checker receives a stripped DSO and its public header. Each JSON summary
+records the target, generated comparisons, client-oracle checks and checker
+results separately for each family. Each comparison includes the client
+observations, verdict and findings for CastXML and the direct Clang frontend.
+An identity control with a finding is a false positive. A missing or incorrect
+expected finding is a miss. A refused comparison is unknown. All three fail
+the CI step after it writes the report. Counts cover the listed transitions
+on x86-64 SysV LP64. They do not estimate coverage of other calling
+conventions or the entire C and C++ languages.
