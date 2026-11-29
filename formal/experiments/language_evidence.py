@@ -315,7 +315,8 @@ if __name__ == "__main__":
         help="toolchain family for standard operator records",
     )
     args = parser.parse_args()
-    missing = [tool for tool in (args.cc, args.cxx, "strip") if not shutil.which(tool)]
+    paths = {tool: shutil.which(tool) for tool in (args.cc, args.cxx, "strip")}
+    missing = [tool for tool, path in paths.items() if path is None]
     unsupported = [f"missing executable: {tool}" for tool in missing]
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         unsupported.append("layout and symbol projections require x86-64 Linux SysV")
@@ -325,14 +326,16 @@ if __name__ == "__main__":
         )
         raise SystemExit(", ".join(unsupported))
 
+    # Preserve driver symlinks such as clang++ while qualifying relative paths.
+    cc, cxx = (str(Path(paths[name]).absolute()) for name in (args.cc, args.cxx))
     with tempfile.TemporaryDirectory() as directory:
-        cells = list(run(args.cc, args.cxx, Path(directory), args.reduced))
+        cells = list(run(cc, cxx, Path(directory), args.reduced))
     counts = Counter(cell["status"] for cell in cells)
     args.output.write_text(
         json.dumps(
             dict(
                 compiler=subprocess.check_output(
-                    [args.cc, "--version"], text=True
+                    [cc, "--version"], text=True
                 ).splitlines()[0],
                 compared=len(cells),
                 unsupported=unsupported,

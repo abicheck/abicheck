@@ -1,3 +1,10 @@
+---
+doc_type: contributor
+level: expert
+lifecycle: active
+generated: false
+---
+
 # Formal coverage of language edits and consumer upgrades
 
 The campaign exercises three distinct questions. Does a client still compile or
@@ -25,8 +32,8 @@ linking. The source probes report acceptance of a specific client expression.
 The callback fragment separately assigns the function address to a typed slot
 (C11 6.7.6.3 and 6.5.16.1). Across 128 parameter and return scenarios, all
 previously valid callback types survive exactly when the pointee qualifiers
-stay equal. For example, widening a parameter from int* to const int* keeps
-direct calls valid but breaks a client storing the address as void (*)(int*).
+stay equal. For example, widening a parameter from `int *` to `const int *` keeps
+direct calls valid but breaks a client storing the address as `void (*)(int *)`.
 These clients reuse the same library pairs in the evidence lanes.
 
 ### Two levels of indirection
@@ -34,8 +41,8 @@ These clients reuse the same library pairs in the evidence lanes.
 The nested fragment independently varies const on the intermediate pointer and
 on the int. For C11 parameter passing and return-value initialization, the
 intermediate pointer can acquire const, while the int must have identical
-qualification on both sides. For example, int** converts to int *const *.
-Converting int** to const int** requires a diagnostic. Of the 128 upgrades,
+qualification on both sides. For example, `int **` converts to `int *const *`.
+Converting `int **` to `const int **` requires a diagnostic. Of the 128 upgrades,
 80 fail the baseline, 28 regress, and 20 keep compiling. These counts measure
 source compatibility and add no binary checker comparisons.
 

@@ -30,9 +30,11 @@ from abicheck.dwarf_metadata import (
     _process_typedef,
     _resolve_inner_type_info,
     _resolve_type,
+    _UnevaluableMemberLocation,
     _walk_die_iter,
     parse_dwarf_metadata,
 )
+from abicheck.extract.dwarf_records import bitfield_offset_bits
 from abicheck.model import FactStatus
 
 # ── Mock helpers ───────────────────────────────────────────────────────
@@ -415,6 +417,32 @@ class TestProcessMember:
         assert fi.bit_size == 3
         assert fi.byte_offset == 4
         assert fi.bit_offset == 5
+
+    @pytest.mark.parametrize("offset", [0, 3])
+    def test_bitfield_without_offset_attributes(self, offset):
+        die = _Die(
+            "DW_TAG_member",
+            {
+                "DW_AT_name": "bf",
+                "DW_AT_bit_size": 4,
+                "DW_AT_data_member_location": offset,
+            },
+        )
+        field = _process_member(die, _CU(), {})
+        assert field is not None
+        assert (field.byte_offset, field.bit_offset, field.bit_size) == (offset, 0, 4)
+
+    def test_unknown_legacy_bitfield_position(self):
+        cu = _CU()
+        cu.structs = types.SimpleNamespace(little_endian=True)
+        die = _Die(
+            "DW_TAG_member",
+            {"DW_AT_name": "b", "DW_AT_bit_offset": 12, "DW_AT_bit_size": 4},
+        )
+        with pytest.raises(_UnevaluableMemberLocation, match="b"):
+            _process_member(die, cu, {})
+        assert bitfield_offset_bits(die, cu, None, 4, 4) is None
+        assert bitfield_offset_bits(die, cu, 0, 4, 4) == 16
 
     @pytest.mark.parametrize(("little", "expected"), [(True, 16), (False, 12)])
     def test_bitfield_legacy_bit_offset(self, little, expected):

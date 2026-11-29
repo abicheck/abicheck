@@ -269,8 +269,10 @@ def bitfield_offset_bits(
     """Bit position from the enclosing record's start, in target address order."""
     if "DW_AT_data_bit_offset" in die.attributes:
         return _attr_int(die, "DW_AT_data_bit_offset")
-    if byte_offset is None or "DW_AT_bit_offset" not in die.attributes:
+    if byte_offset is None:
         return None
+    if "DW_AT_bit_offset" not in die.attributes:
+        return byte_offset * 8
     # DWARF v2-4 bit_offset counts from the high end of the storage unit.
     high_offset = _attr_int(die, "DW_AT_bit_offset")
     if cu.structs.little_endian:
