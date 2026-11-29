@@ -203,6 +203,13 @@ CXX_L2_PR = tuple(
         ("method_became_nonvirtual", "gcc"),
         ("override_added", "clang"),
     )
+) + (
+    (
+        "member_virtual_slots_reordered",
+        "cxx_linux_map",
+        "gcc",
+        {"evidence": STRIPPED_HEADERS},
+    ),
 )
 
 

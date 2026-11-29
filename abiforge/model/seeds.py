@@ -1639,7 +1639,14 @@ _MAP_SLOTS = tuple(f"@@{role}@@" for role in MAP_ROLES)
 MAP_SEED = Seed(
     name="cxx_linux_map",
     lang="c++",
-    header_template=("#pragma once", _VIS_OPEN, *_MAP_SLOTS, _VIS_CLOSE),
+    header_template=(
+        "#ifndef EDIT_SEED_LINUX_MAP_H",
+        "#define EDIT_SEED_LINUX_MAP_H",
+        _VIS_OPEN,
+        *_MAP_SLOTS,
+        _VIS_CLOSE,
+        "#endif",
+    ),
     source_template=(
         '#include "edit_seed.h"',
         "#include <cstdio>",
