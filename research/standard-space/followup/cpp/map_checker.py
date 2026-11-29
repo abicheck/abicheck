@@ -49,6 +49,27 @@ def compare(root, backend):
                 ],
                 check=True,
             )
+            subprocess.run(
+                [
+                    compiler,
+                    "-std=c++11",
+                    HERE / "cleanup.cc",
+                    "-L",
+                    directory,
+                    "-lp",
+                    "-o",
+                    root / "cleanup",
+                ],
+                check=True,
+            )
+        cleanup = subprocess.check_output(
+            [root / "cleanup"],
+            text=True,
+            timeout=10,
+            env={**os.environ, "LD_LIBRARY_PATH": str(directory)},
+        )
+        if cleanup != ("3215" if variant == "private-error" else "3214"):
+            raise ValueError((variant, cleanup))
         actual = tuple(
             map(
                 int,
@@ -66,6 +87,7 @@ def compare(root, backend):
         rows.append(
             dict(
                 variant=variant,
+                cleanup=cleanup,
                 actual=actual,
                 expected=expected,
                 verdict=verdict,

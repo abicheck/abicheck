@@ -16,7 +16,7 @@ The payloads establish separate client observations for existing layout/dispatch
 
 | Inventory obligation | Existing evidence or limitation | Next discriminating experiment |
 | --- | --- | --- |
-| M3, M4 | This same-class probe also covers cross-DSO transfer, null and nonvirtual members. | Exercise secondary-base conversions. Check the adjusted address as well as the value. |
+| M3, M4 | This same-class probe also covers cross-DSO transfer, null and nonvirtual members. | The secondary-base case checks a converted member-function pointer against the provider receiver address while a direct call stays correct. Data-member base conversions remain open. |
 | V3 × C2 | The catalogue models a covariant return in abiforge/operators/vtable.py. A declaration finding alone leaves result adjustment untested. | Return an object through the frozen base interface with a nonzero secondary-base offset. Compare the returned subobject address against a provider accessor. Include a null result control. |
 | E4 | The recorded C++ experiment in ../followup/cpp verifies one cleanup on both sides of a handler change. | Use an exception crossing the provider and client frames. Count and order individual cleanups, with both matching and catch-all handlers. Separate handler selection from lost cleanup. |
 | R3 × A2 | The inventory lists array cookies and stride as a combined obligation. | Exercise array allocation and destruction across a DSO boundary with numbered elements. Observe destructor order, count and deallocation pointer. Keep the allocation family matched. |

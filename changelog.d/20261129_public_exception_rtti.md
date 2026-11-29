@@ -1,3 +1,4 @@
 ### Fixed
 
 - On Linux x86-64, detect when a shared library makes the sole public base of an exported exception type private. A frozen client can then select a different exception handler even though the throwing function keeps its signature.
+- Keep the class owning a public pointer-to-member parameter reachable during ABI comparison. This preserves base-layout diagnostics when a frozen converted member pointer refers to the wrong receiver.

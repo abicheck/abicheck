@@ -33,6 +33,8 @@ def measure(root, backend):
             required.add(("TYPE_FIELD_OFFSET_CHANGED", "Record"))
         if label in ("slots", "both"):
             required.add(("TYPE_VTABLE_CHANGED", "Record"))
+        if label == "receiver":
+            required.add(("BASE_CLASS_POSITION_CHANGED", "Both"))
         observed = {(f.kind, f.symbol) for f in findings}
         valid = (
             verdict == "BREAKING" and required <= observed

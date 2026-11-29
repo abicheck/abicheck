@@ -34,7 +34,13 @@ def test_frozen_array_layout_map(backend, tmp_path, monkeypatch):
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
 @pytest.mark.parametrize(
     "probe",
-    ["member-pointers/checker.py", "followup/cpp/map_checker.py", "packed_pressure.py"],
+    [
+        "member-pointers/checker.py",
+        "followup/cpp/map_checker.py",
+        "packed_pressure.py",
+        "array-delete/checker.py",
+        "versioned-template/checker.py",
+    ],
 )
 def test_map_probes(backend, probe, tmp_path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):

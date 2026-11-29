@@ -15,3 +15,14 @@ extern "C" L* create(Probe callback) {
 extern "C" V* as_v(L* p) {return static_cast<V*>(p);}
 Error::~Error() {}
 extern "C" void raise_error() {throw Specific();}
+
+extern "C" void raise_traced(void (*record)(int)) {
+    struct Trace {
+        void (*record)(int);
+        int id;
+        ~Trace() { record(id); }
+    };
+    Trace outer{record, 2};
+    Trace inner{record, 3};
+    throw Specific();
+}
