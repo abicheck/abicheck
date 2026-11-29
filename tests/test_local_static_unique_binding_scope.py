@@ -130,8 +130,7 @@ def test_optimized_dwarf_local_binding(tmp_path, seed_name, operator, binding):
     from abiforge.operators import OP_BY_NAME
     from abiforge.run.harness import BaselineCache, _as_config, run_operator
 
-    if not shutil.which("g++"):
-        pytest.skip("requires GNU C++")
+    _gxx_with_gnu_unique()
     seed = SEED_BY_NAME[seed_name]
     config = _as_config(seed, "gcc")
     config = config.with_(flags=replace(config.flags, opt="O2"), evidence="dwarf")

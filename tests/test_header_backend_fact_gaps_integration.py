@@ -98,17 +98,20 @@ def _function(snap: AbiSnapshot, name: str):  # type: ignore[no-untyped-def]
 def test_castxml_preserves_expanded_null_contract_indices(tmp_path: Path) -> None:
     header = """
 #define NN(...) __attribute__((__nonnull__(__VA_ARGS__)))
-int put(char *a, int n, char *b) NN(1, 3);
+int put(char *a, int n, char *b) NN(3, 1);
+int both(char *a, char *b) NN();
 int plain(void (*callback)(char *) NN(1));
 char *get(void) __attribute__((returns_nonnull));
 """
     source = """
 int put(char *a, int n, char *b) { return *a + n + *b; }
+int both(char *a, char *b) { return *a + *b; }
 int plain(void (*callback)(char *)) { return 1; }
 char *get(void) { static char result; return &result; }
 """
     snap = _dump(tmp_path, header, source, "c", "castxml")
     assert _function(snap, "put").contract_attributes == ["nonnull(1,3)"]
+    assert _function(snap, "both").contract_attributes == ["nonnull"]
     assert not _function(snap, "plain").contract_attributes
     assert _function(snap, "get").contract_attributes == ["returns_nonnull"]
 

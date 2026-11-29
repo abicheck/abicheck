@@ -406,7 +406,22 @@ def compiled_packed_bitfields(
 
     counts = Counter(record.qualified_name or record.name for record in records)
     result = list(records)
+    parents: dict[str, set[int]] = {}
+    pending = []
     for i, record in enumerate(records):
+        if any(field.is_bitfield for field in record.fields):
+            pending.append(i)
+        for member_field in record.fields:
+            # CastXML prints named records directly; DWARF may retain the C tag.
+            member = member_field.type.removeprefix("struct ").partition("[")[0].strip()
+            parents.setdefault(member, set()).add(i)
+    visited = set()
+    while pending:
+        i = pending.pop()
+        if i in visited:
+            continue
+        visited.add(i)
+        record = records[i]
         key = record.qualified_name or record.name
         if counts[key] != 1 or key in metadata.struct_odr_conflicts:
             continue
@@ -418,7 +433,6 @@ def compiled_packed_bitfields(
             or record.kind != "struct"
             or legacy_view(record.bases_fact, [])
             or legacy_view(record.virtual_bases_fact, [])
-            or not any(field.is_bitfield for field in record.fields)
             or len(layout.fields) != len(record.fields)
         ):
             continue
@@ -448,6 +462,7 @@ def compiled_packed_bitfields(
                 for h, d in zip(record.fields, compiled.fields, strict=True)
             ],
         )
+        pending.extend(parents.get(key, ()))
     return result
 
 

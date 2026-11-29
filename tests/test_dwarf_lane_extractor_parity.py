@@ -712,3 +712,20 @@ def test_conflicting_or_unknown_char_encoding_has_no_verdict(
     old.plain_char_encodings = encodings
     new = _meta({"-fsigned-char"}, "x64", True)
     assert _diff_char_signedness(old, new) == []
+
+
+def test_clearing_advanced_debug_drops_stored_char_encodings():
+    import json
+
+    from abicheck.model import AbiSnapshot
+    from abicheck.serialization import snapshot_from_dict, snapshot_to_json
+
+    snap = AbiSnapshot(library="libtest", version="1")
+    advanced = _meta(set(), "x64", True)
+    advanced.plain_char_encodings = {6}
+    snap.declarations.debug_advanced = advanced
+    loaded = snapshot_from_dict(json.loads(snapshot_to_json(snap)))
+    assert loaded.declarations.debug_advanced.plain_char_encodings == {6}
+    loaded.declarations.debug_advanced = None
+    cleared = snapshot_from_dict(json.loads(snapshot_to_json(loaded)))
+    assert cleared.declarations.debug_advanced is None

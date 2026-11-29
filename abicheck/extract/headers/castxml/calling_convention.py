@@ -272,7 +272,7 @@ def source_calling_conventions(
 
 
 _NULL_CONTRACT = re.compile(
-    r"(?:__)?(returns_nonnull|nonnull)(?:__)?(?:\s*\(\s*([0-9]+(?:\s*,\s*[0-9]+)*)\s*\))?"
+    r"(?:__)?(returns_nonnull|nonnull)(?:__)?(?:\s*\(\s*([0-9]+(?:\s*,\s*[0-9]+)*)?\s*\))?"
 )
 
 
@@ -320,7 +320,11 @@ def source_null_contracts(
         for attr in split_top_level(body[1:-1]):
             m = _NULL_CONTRACT.fullmatch(attr.strip())
             if m:
-                indices = ",".join(i.strip() for i in m[2].split(",")) if m[2] else ""
+                indices = (
+                    ",".join(str(i) for i in sorted({int(n) for n in m[2].split(",")}))
+                    if m[2]
+                    else ""
+                )
                 found.add(f"{m[1]}({indices})" if indices else m[1])
     return found
 

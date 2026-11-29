@@ -29,6 +29,7 @@ on.
 from __future__ import annotations
 
 from typing import Any
+from xml.etree.ElementTree import Element
 
 from ....model import ParamKind
 from ....name_classification import (
@@ -662,7 +663,7 @@ def underlying_type_name(ctx: CastxmlParserContext, id_: str, depth: int = 0) ->
         inner_id = el.get("type", "")
         inner = ctx.resolve(inner_id)
         if inner is not None and inner.tag == "Typedef":
-            qualified = el.makeelement(el.tag, dict(el.attrib))
+            qualified = Element(el.tag, el.attrib)
             for _ in range(20 - depth):
                 if inner is None or inner.tag not in {"Typedef", "CvQualifiedType"}:
                     break

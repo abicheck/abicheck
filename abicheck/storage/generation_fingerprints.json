@@ -47,7 +47,7 @@
       "abicheck/extract/dwarf_abi_fact.py": "b169fadd8bb32ee4e67f9c70d46e5392215f648fac55d0c782aeabe51bc58495",
       "abicheck/extract/dwarf_decl_file.py": "a585b6e38dc879b04db4b3d70a8b7131774a8b735df1068e6baafcaac934af42",
       "abicheck/extract/dwarf_export_gaps.py": "ed04bbe774a14bc4b1c695f05ceb6a1da8e376cce001d780d63ccb9a9a52b412",
-      "abicheck/extract/dwarf_layout_backfill.py": "db90cc9ad85c63b01d306fcb6d54f087864ca0754a35a8dd90ead25a05462c78",
+      "abicheck/extract/dwarf_layout_backfill.py": "b8b51921415365a6f3695aa7183c45e27ae83fde35b3c915999e302157624f6f",
       "abicheck/extract/dwarf_member_functions.py": "a7a0b00a5583fc35322efcbe18ef1ba95f11b970651006edb291b7efefff3213",
       "abicheck/extract/dwarf_producer.py": "4b85d88dd77f7dca39669cceb2f494e58c81063ebd35bf59674bbee8504cac5f",
       "abicheck/extract/dwarf_records.py": "60c9e9aacd78d4ec63a31062a502a7483e64cc106e678aac2bd62048f5e0be55",
@@ -100,7 +100,7 @@
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
       "abicheck/extract/headers/castxml/abi_fundamental.py": "1317349eb6f7c59851d049270b8065a22c3d2465fa44b714ade2c9c45bda8d50",
       "abicheck/extract/headers/castxml/backend.py": "d2fc15d69d1774d91d7c54584025c568af44c3d563cfa03645e66172a1b3ae5a",
-      "abicheck/extract/headers/castxml/calling_convention.py": "c764dcb52e1a15659122ed582923c48c36ecb05f0bef7fdb514cc49a47fe6093",
+      "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
       "abicheck/extract/headers/castxml/clang_semantics.py": "fd89604776ce6c48a39e3fd66763e5a73115ca4d23c616e47b6eea9359e768ed",
       "abicheck/extract/headers/castxml/clang_semantics_join.py": "e689ffc5ea55390a7c314e59135138780f280615b09e0a69a31f7cefc123b46b",
       "abicheck/extract/headers/castxml/context.py": "9825e80628d568a0ed79a67046aba2b4ecc1ec79c27f32d63ba724c57249e9f2",
@@ -126,7 +126,7 @@
       "abicheck/extract/headers/castxml/scope.py": "41cecc8dd996c10a58c022e5dca4003cce9d7775adf674b339cc199fb59297c7",
       "abicheck/extract/headers/castxml/specialization.py": "3f9f021672df1b84de42bc8de5f3c915508b3f3850e0a8acbaa80a3dee04c6f3",
       "abicheck/extract/headers/castxml/tail_padding_rule.py": "b9760f2e2502a4acf649f18d32b07fc9a8bf3baecb91fb1cf79e9756cb034e6d",
-      "abicheck/extract/headers/castxml/type_resolution.py": "9f1b9e3112df8b9a093ed2eb08940795774a6be2a8f998d6963e0a9f3380631e",
+      "abicheck/extract/headers/castxml/type_resolution.py": "453fdc0b17df0c09b61a834c21d33b6758db9c490801362f95229c32feb687cf",
       "abicheck/extract/headers/castxml/typedef_parsing.py": "332587638d5d4b7caebbc20fa44b69c314771fffa5839a15dec59eaba3caaf93",
       "abicheck/extract/headers/castxml/variable_alignment.py": "f6ac94a93f1c9c1fac888e69753a7e40a9a9848c66e2d38cb5a894b1baeca1f5",
       "abicheck/extract/headers/castxml/variable_template_join.py": "120d86ede886ecf370fc31763332f2889f557764ef3c54c23f72c5985e4289fb",
@@ -250,9 +250,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "d6d87c5df5b7fc6edc2fb4a4d6dad9bdf016149f4826d4d869faad42ecfcb9f2",
+    "fingerprint": "0add3850cdb1ceb537a02cb5e9162b2c3da7313e55ce6ef15c8f258c89f860ab",
     "generation": 101,
-    "reason": "Canonicalize qualified typedef targets through the CastXML type graph"
+    "reason": "Reconcile embedded packed C layouts and normalize GNU null contracts and qualified aliases"
   },
   "resolver": {
     "files": {

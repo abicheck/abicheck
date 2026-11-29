@@ -376,11 +376,8 @@ def sync_model_extension_facts(snap: Any) -> None:
     elif defaults is None:
         _drop_extension_fact(snap, CXX_TEMPLATE_DEFAULTS)
     advanced = snap.declarations.debug_advanced
-    if (
-        advanced is not None
-        and _blocked_reason(snap, PLAIN_CHAR_ENCODINGS.section) is None
-    ):
-        if advanced.plain_char_encodings:
+    if _blocked_reason(snap, PLAIN_CHAR_ENCODINGS.section) is None:
+        if advanced is not None and advanced.plain_char_encodings:
             write_extension_fact(
                 snap, PLAIN_CHAR_ENCODINGS, sorted(advanced.plain_char_encodings)
             )
