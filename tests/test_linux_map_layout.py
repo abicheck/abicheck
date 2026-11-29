@@ -31,6 +31,7 @@ def test_frozen_array_layout_map(backend, tmp_path, monkeypatch):
     results = json.loads(output.read_text())["results"]
     states = itertools.product((False, True), (False, True), (2, 3, 4))
     expected = set(itertools.product(states, repeat=2))
+    assert all(len(row["actual"]) == 4 for row in results)
     assert len(results) == len(expected)
     assert {(tuple(row["old"]), tuple(row["new"])) for row in results} == expected
 
