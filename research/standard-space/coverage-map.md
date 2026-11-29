@@ -1,0 +1,72 @@
+# Coverage map for replacement of a Linux x86-64 shared library
+
+The map enumerates all 40 local obligations and 12 nominated interactions in the [P0 specification inventory](../../docs/contribute/plans/abiforge-abi-inventory.md). Each row describes the consumer operation and the distinction an experiment must preserve. Rows are test requirements. Their presence does not certify a pass. The inventory fixes the reference ABI and lists the normative sources and draft profile.
+
+| ID | Frozen-client observation | Required distinction or control |
+|---|---|---|
+| L1 | Exchange signed, unsigned and enum boundary values in both directions. | Pin size, encoding and sign extension. |
+| L2 | Read adjacent tagged fields before and after insert/remove/reorder. | Hold total size fixed in a swap control. |
+| L3 | Read packed and straddling bit-fields from each side. | Cross and stay within allocation-unit boundaries. |
+| L4 | Read active union members and aligned or overlapping subobjects. | Keep one unaffected member and measure offsets. |
+| A1 | Read an inner and an outer sentinel after nested growth. | Vary nesting depth or bound it explicitly. |
+| A2 | Read array elements zero and one after element growth. | Separate element offset from stride. |
+| A3 | Read the same member in different array elements. | Hold stride fixed while moving the member and vice versa. |
+| A4 | Embed a changed tail-padded record before a sentinel. | Test changes absorbed by padding and rounding thresholds. |
+| C1 | Receive distinct integer and FP payloads by value. | Vary aggregate register classes at the same size. |
+| C2 | Read returned payload and inspect hidden result storage. | Exercise direct, mixed-register and indirect returns. |
+| C3 | Observe aggregate and following scalar after register exhaustion. | Cross each register-bank boundary and check stack alignment. |
+| C4 | Consume promoted arguments and following sentinels via va_arg. | Vary overflow-area and register-save paths. |
+| H1 | Compare old-client base conversion to provider subobject address. | Change primary and secondary positions independently. |
+| H2 | Read derived payload around reused base tail padding. | Include empty and nonempty bases and equal-size controls. |
+| H3 | Locate a shared virtual base via both sides of a diamond. | Check addresses during and after construction. |
+| H4 | Call with a converted base pointer and inspect receiver identity. | Exercise upcast and reverse adjustment on valid objects. |
+| V1 | Call named virtuals from frozen base and derived clients. | Vary insertion, swap and append, including direction. |
+| V2 | Call secondary-base overrides that read derived state. | Check both selected slot and adjusted receiver. |
+| V3 | Compare nonnull and null covariant returns to provider truth. | Separate provider thunk from client-side cast. |
+| V4 | Observe dispatch during construction and after completion. | Isolate a construction-table change with steady-state control. |
+| M1 | Load a frozen consumer importing the old mangled name. | Check actual imported spelling and binding failure. |
+| M2 | Invoke template or inline namespace exports. | Contrast client-local and provider-owned instantiation. |
+| M3 | Apply a data-member pointer to provider-owned storage. | Exercise null, cross-DSO transfer and base conversion. |
+| M4 | Invoke a member-function pointer on a tagged receiver. | Cross virtual/nonvirtual, null inspection and secondary-base adjustment. |
+| R1 | Invoke construction and destruction through each exposed variant. | Distinguish complete/base and deleting destructor entries. |
+| R2 | Exchange values across a triviality transition. | Check invisible references and copy/destruction counts. |
+| R3 | Allocate and delete numbered elements across the boundary. | Observe count, reverse destruction order and deallocation address. |
+| R4 | Initialize shared local statics from multiple DSOs. | Count construction and teardown including retry after exception. |
+| E1 | Observe type identity across DSOs under different bindings. | Check identity, cast and handler outcomes separately. |
+| E2 | Cross-cast via public and inaccessible paths. | Include null, valid and ambiguous cases. |
+| E3 | Throw in provider and match handlers in frozen client. | Track exact/base/catch-all selection. |
+| E4 | Unwind across both modules and count cleanup sequence. | Distinguish handler change from skipped/duplicate cleanup. |
+| S1 | Import old function and data symbols with frozen relocations. | Cover visibility, binding and kind changes. |
+| S2 | Load a client requesting a concrete symbol version. | Check retained, replaced and absent version definitions. |
+| S3 | Resolve a direct and transitive needed library. | Record selected provider and failure stage. |
+| S4 | Call through interposed, weak and coalesced definitions. | Check identity and selected implementation under load orders. |
+| D1 | Read/write exported objects at old size and alignment. | Use valid bounded observations and direction-specific controls. |
+| D2 | Observe per-thread identity and values through imported TLS. | Exercise applicable TLS relocations and late loading. |
+| D3 | Run against a runtime below and above the required floor. | Verify exact version lookup failure and success. |
+| D4 | Transfer a standard-library value across the interface. | Compare representation and mangled-name effects independently. |
+| L2×C1 | Move fields while keeping aggregate size fixed. | Observe actual register classes and payload. |
+| L3×C1 | Pack an otherwise register-passed aggregate. | Verify transition to memory and following argument. |
+| C1×C3 | Pass a mixed aggregate at register exhaustion. | One-factor controls show when rollback occurs. |
+| R2×C1 | Change call triviality for a fixed-layout argument. | Observe payload and independent following argument. |
+| H1×V2 | Move secondary base and invoke override. | Distinguish wrong receiver from wrong target. |
+| H3×V4 | Dispatch during construction through virtual base. | Verify complete-object call remains stable. |
+| H3×E2 | Change one path of a diamond and cross-cast. | Verify target identity/null and unaffected path. |
+| V3×C2 | Swap result bases and call through frozen virtual interface. | Compare null and nonnull adjusted pointer with provider address. |
+| M1×S1 | Change mangled identity while retaining unrelated exports. | Record unresolved import and unchanged sibling. |
+| E1×S4 | Vary typeinfo binding across providers. | Record loader identity and resulting cast/handler separately. |
+| R3×A2 | Change element stride at cross-DSO array destruction. | Observe count, element addresses and release pointer. |
+| D4×M1 | Change library representation with and without an ABI tag. | Separate load failure from a bound call with wrong payload. |
+
+## Evidence from this audit
+
+Run `bash research/standard-space/covariant/replay.sh` on Linux x86-64. GCC 14.2, C++17: baseline and optimization control produced 1/1/1; swapping result-class bases produced 1/1/0. Both the nonnull covariant call through Source and its null control survived. The old client's direct conversion of Item* to Right* disagreed with the provider's address. This supplies a positive H1/H4 witness and a compatible V3×C2 control. A mutation that independently breaks covariant result adjustment is still open. The [member-pointer probe](member-pointers/README.md) supplies scoped M3/M4 evidence. Neither replay measures checker verdicts.
+
+Other evidence entry points: [argument placement and returns](README.md), [construction dispatch, casts and exceptions](followup/cpp/README.md), [loader and ownership experiments](../onedal-coverage/scenario-basis.md). For each cell track independent expectation, exact fixture, compiler, control, observed client result, checker verdict, evidence mode and attribution. Missing receipts remain unverified.
+
+## From P0 to language coverage
+
+Build a separate clause crosswalk per C/C++ revision and compatibility direction. For source clients include preprocessing and conditional declarations, parsing, lookup and ADL, overload selection and conversions, templates/deduction/constraints, initialization and aggregates, constant evaluation, exceptions and special members, ODR/linkage and modules. For each classify old/new compile, selected entity, resulting constant/type and link/runtime outcome as applicable. A compiling source client can silently bind to a different overload.
+
+Parameterize the binary map per target (SysV AMD64, AArch64 PCS, Windows MS ABI and others) and object format/loader. Treat standard-library ABI, producer/consumer compiler and language-mode transitions as explicit profiles. Add dependency graphs, dual providers, plugins and platform/API extensions where in scope. Generate new interactions from shared ABI facts or decisions: when one rule can change another rule's outcome, record the dependency and design a distinguishing composed test. Pairwise sampling alone cannot certify higher-order interactions.
+
+Publish a denominator only for a bounded grammar or a justified equivalence partition with stated exclusions. Require a breaking or preserving expectation as applicable, an identity control and a boundary control; run the frozen client and checker separately. Prove any reduction preserves the claimed observation before extending beyond the finite tested domain. The number of remaining language-wide scenarios is open.
