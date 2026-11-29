@@ -121,4 +121,5 @@ def test_linux_map_registry_clients(backend, tmp_path):
         cell = run_cell(op, MAP_SEED, config, ctx)
         assert cell.cls == "agree", cell
         assert op.expected <= cell.kinds, cell
+        assert all(group & cell.kinds for group in op.any_of), cell
         assert cell.pairs and all(pair.binary_break for pair in cell.pairs), cell

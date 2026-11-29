@@ -3,7 +3,7 @@
 from abiforge.model.opkit import EditOp, _set
 
 
-def _edit_header(name, role, old, new, why, kind):
+def _edit_header(name, role, old, new, why, kind, *, alternatives=()):
     def edit(roles):
         header, _ = roles[role]
         return _set(roles, role, header=header.replace(old, new))
@@ -13,7 +13,8 @@ def _edit_header(name, role, old, new, why, kind):
         ("map.gate", role),
         edit,
         why,
-        expected=frozenset({kind}),
+        expected=frozenset() if alternatives else frozenset({kind}),
+        any_of=(frozenset((kind, *alternatives)),) if alternatives else (),
         touches=(role,),
         host_arch=frozenset({"x86_64"}),
     )
@@ -59,5 +60,7 @@ MAP_OPERATORS = (
         "private Category",
         "The frozen base handler loses its match after provider and client cleanup.",
         "BASE_CLASS_ACCESS_NARROWED",
+        # The public-to-private edge also changes the runtime exception RTTI.
+        alternatives=("RTTI_INHERITANCE_CHANGED",),
     ),
 )

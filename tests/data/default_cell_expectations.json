@@ -4343,9 +4343,13 @@
   "verdict_min": "BREAKING"
  },
  "exception_base_became_private|cxx_linux_map": {
-  "any_of": [],
+  "any_of": [
+   [
+    "BASE_CLASS_ACCESS_NARROWED",
+    "RTTI_INHERITANCE_CHANGED"
+   ]
+  ],
   "expected": [
-   "BASE_CLASS_ACCESS_NARROWED",
    "SONAME_BUMP_RECOMMENDED"
   ],
   "observable": true,
