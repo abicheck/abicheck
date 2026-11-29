@@ -11,8 +11,8 @@ import tempfile
 from pathlib import Path
 
 from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.model.linux_coverage_map import obligations
 
-MAP = Path(__file__).resolve().parents[2] / "research/standard-space/coverage-map.md"
 ROWS = ("L1", "L2", "A2", "A3", "D1", "A2×D1")
 
 
@@ -108,10 +108,9 @@ def main():
     args = parser.parse_args()
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         parser.error("requires Linux x86-64")
-    labels = re.findall(r"^\| ([A-Z][1-4](?:×[A-Z][1-4])*) \|", MAP.read_text(), re.M)
-    if len(labels) != len(set(labels)) or not set(ROWS) <= set(labels):
+    labels = obligations()
+    if not set(ROWS) <= labels.keys():
         raise ValueError("coverage-map IDs changed")
-    labels.append("L3×C1×C3")
     with tempfile.TemporaryDirectory() as directory:
         results = list(campaign(Path(directory), args.cc, args.backend))
     report = dict(

@@ -9,6 +9,7 @@ import sys
 
 import pytest
 
+from abiforge.model.linux_coverage_map import MAP_FILE, obligations
 from abiforge.run import linux_map_layout
 
 
@@ -58,9 +59,19 @@ def test_map_probes(backend, probe, tmp_path):
     for program in ("g++", backend):
         if not shutil.which(program):
             pytest.skip(f"missing {program}")
-    script = linux_map_layout.MAP.parent / probe
+    script = MAP_FILE.parent / probe
     subprocess.run(
         [sys.executable, script, tmp_path / "results.json", "--backend", backend],
-        env={**os.environ, "PYTHONPATH": str(linux_map_layout.MAP.parents[2])},
+        env={**os.environ, "PYTHONPATH": str(MAP_FILE.parents[2])},
         check=True,
     )
+
+
+def test_map_reader_accepts_new_ids_and_rejects_duplicates(tmp_path):
+    path = tmp_path / "map.md"
+    row = "| L5×C10 | Compare a new operation | Keep one input fixed |"
+    path.write_text("| Candidate | Operation | Control |\n|---|---|---|\n" + row + "\n")
+    assert list(obligations(path)) == ["L5×C10"]
+    path.write_text(path.read_text() + row + "\n")
+    with pytest.raises(ValueError, match="Duplicate"):
+        obligations(path)

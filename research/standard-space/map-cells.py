@@ -11,6 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from abiforge.model.config import STANDARD_BY_NAME, default_config
+from abiforge.model.linux_coverage_map import obligations
 from abiforge.operators import matrix
 from abiforge.run.cells import CellContext, run_cell
 from abiforge.run.harness import label_toolchain
@@ -88,14 +89,10 @@ def main():
         help="also replay operator/seed pairs in the 80-candidate frozen-client inventory",
     )
     args = parser.parse_args()
-    source = Path(__file__).with_name("coverage-map.md").read_text()
     rows = {
         key: {"operation": operation, "control": control, "cells": []}
-        for key, operation, control in re.findall(
-            r"^\| ([A-Z][1-4](?:×[A-Z][1-4])*) \| (.*?) \| (.*?) \|$", source, re.M
-        )
+        for key, (operation, control) in obligations().items()
     }
-    rows["L3×C1×C3"] = {"operation": "three-factor challenge", "cells": []}
     assigned = {label for _, labels in PROBES.values() for label in labels.split()}
     if assigned != rows.keys():
         raise ValueError(f"map/probe mismatch: {assigned ^ rows.keys()}")

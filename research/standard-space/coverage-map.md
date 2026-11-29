@@ -90,6 +90,10 @@ The original 12 edges remain the baseline. These six previously unlisted pairs h
 
 The expanded shortlist contains 18/780 pair labels; 762 pairs remain outside it. That is a screening backlog. Many pairs may be independent or inapplicable. As a three-way challenge, try L3×C1×C3: packing changes the aggregate classification, register pressure forces fallback, and the classification change may disappear under exhaustion. Run the full eight combinations and observe payload placement and subsequent arguments. Mark this as a hypothesis until measured.
 
+| Candidate | Composition to try | Required observation |
+|---|---|---|
+| L3×C1×C3 | Vary packing, aggregate field class and argument register pressure. | Measure the aggregate payload and following argument at an assembly entry point in all eight combinations. |
+
 ### Turning the ceiling into an execution budget
 
 For a bounded fragment with N admissible interface states and one fixed consumer context, at most N(N−1) ordered nonidentity replacements exist; include N more for identity controls. For a family subset S with finite local state counts n_i and frozen outside context, N is at most the product of the n_i. Sum per-fragment bounds for a conservative budget and deduplicate shared builds. Example: three independent binary predicates yield eight states, 56 directed nonidentity transitions and eight identity controls, before feasibility pruning. A three-factor eight-corner experiment and an exhaustive 64-transition sweep answer different questions.
@@ -119,3 +123,8 @@ Run `PYTHONPATH=. python research/standard-space/array-delete/checker.py deletio
 For M2×S2, run `PYTHONPATH=. python research/standard-space/versioned-template/checker.py versions.json`. The old executable imports the concrete template specialization at VER_1. Renaming it preserves the version node but fails symbol binding. Removing VER_1 fails version lookup, including when the template was also renamed. A separately frozen sibling importing from BASE remains callable in all four cases.
 
 The shared-guard probe makes a function-local static throw on its first initialization. Provider and plugin then share one successful initialization and teardown. With hidden inline linkage they acquire distinct objects, verified by address, constructor attempts and teardown count. The TLS probe creates two threads before loading the provider, verifies global-dynamic and initial-exec relocations with readelf, and exchanges independent thread values. Replacing TLS with one shared object changes both identity and the final observed values. Run the `checker.py` entry points in `shared-guard` and `tls` with a JSON output path.
+
+
+The map reader requires a unique ID, operation and control for every row. The runner compares these IDs to its probe assignments and fails on an unmapped new row or a stale assignment. CI publishes the full JSON as `linux-x86-64-map-castxml` and `linux-x86-64-map-clang`. Use `--silent-inventory` to replay the historical silent-client list alongside the map. Each registry cell records its classification, including cases where the registered clients did not distinguish the change.
+
+The covariant probe preserves the null and adjusted virtual return while a direct cast fails. The variadic probe uses a producer-supplied type discriminator so that every va_arg is valid. The runtime-floor probe uses a private versioned runtime and an unchanged two-library dependency chain. The results apply to the specified libstdc++, loader, compilers and language modes.
