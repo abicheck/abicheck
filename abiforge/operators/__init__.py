@@ -54,6 +54,7 @@ from abiforge.operators.enums import ENUM_OPERATORS
 from abiforge.operators.fragments import FRAGMENT_OPERATORS
 from abiforge.operators.kinds import KIND_OPERATORS
 from abiforge.operators.layout import LAYOUT_OPERATORS
+from abiforge.operators.linux_map import MAP_OPERATORS
 from abiforge.operators.platform import PLATFORM_OPERATORS
 from abiforge.operators.runtime_floor import RUNTIME_FLOOR_OPERATORS
 from abiforge.operators.source_evidence import SOURCE_EVIDENCE_OPERATORS
@@ -1094,8 +1095,10 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
 
 
 # Operators for the c_elf and cxx_more seeds live in their own modules.
+
 OPERATORS: tuple[EditOp, ...] = (
     *CORE_OPERATORS,
+    *MAP_OPERATORS,
     *ELF_OPERATORS,
     *PLATFORM_OPERATORS,
     *CXX_OPERATORS,

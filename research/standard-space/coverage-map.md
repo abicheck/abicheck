@@ -112,7 +112,7 @@ PYTHONPATH=. python research/standard-space/member-pointers/checker.py members.j
 PYTHONPATH=. python research/standard-space/followup/cpp/map_checker.py cpp.json
 ```
 
-Each command accepts `--backend clang` or `--backend castxml`. The registry report includes every map label and lists related observed cells by seed, with the client signals, verdict, classification and attributed findings. An empty cell list represents an unmapped registry edit. A related edit alone leaves the required client operation and control open.
+Each command accepts `--backend clang` or `--backend castxml`. The registry report includes every map label and lists related observed cells by seed, with the client signals, verdict, classification and attributed findings. Each of the 40 individual obligations has a related registry edit. The cxx_linux_map seed exercises both register banks around exhaustion, data and virtual member pointers, array destruction, and exception matching with cleanup on both sides. The 19 joint obligations have dedicated probe assignments. A related edit alone leaves the required client operation and control open.
 
 The array generator enumerates all 144 directed transitions among twelve C17 declarations varying signedness, member offset and element stride (2, 3 or 4 bytes). A frozen executable reads elements zero through three through an ELF GOT import. The report checks each result against independently computed byte positions and checks each changed ABI property against a finding on the record or exported array. The member-pointer and C++ reports pair frozen client outputs with scanner findings for field and slot reordering, construction-table selection, cross-casts and exception handlers.
 
