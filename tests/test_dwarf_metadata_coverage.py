@@ -444,6 +444,33 @@ class TestProcessMember:
         assert bitfield_offset_bits(die, cu, None, 4, 4) is None
         assert bitfield_offset_bits(die, cu, 0, 4, 4) == 16
 
+    def test_explicit_legacy_unit_differs_from_referenced_type(self, monkeypatch):
+        from abicheck import dwarf_metadata
+
+        monkeypatch.setattr(
+            dwarf_metadata, "_resolve_type", lambda *args: ("unsigned int", 4)
+        )
+        member = _Die(
+            "DW_TAG_member",
+            {
+                "DW_AT_name": "b",
+                "DW_AT_data_member_location": 4,
+                "DW_AT_bit_offset": 0,
+                "DW_AT_byte_size": 1,
+                "DW_AT_bit_size": 4,
+            },
+        )
+        cu = _CU()
+        cu.structs = types.SimpleNamespace(little_endian=True)
+        field = _process_member(member, cu, {})
+        assert field is not None
+        assert (
+            field.byte_offset,
+            field.bit_offset,
+            field.byte_size,
+            field.legacy_unit_bytes,
+        ) == (4, 4, 4, 1)
+
     @pytest.mark.parametrize(("little", "expected"), [(True, 16), (False, 12)])
     def test_bitfield_legacy_bit_offset(self, little, expected):
         """When DW_AT_data_bit_offset absent, DW_AT_bit_offset is used."""

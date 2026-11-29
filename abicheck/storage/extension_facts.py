@@ -52,6 +52,7 @@ from .extension_fact_catalog import (
     EXPORT_READ,
     EXTENSION_FACTS,
     FINAL_MEMBER_FUNCTIONS,
+    LEGACY_BITFIELD_UNITS,
     MACHO_OBJECT_SIZES,
     NOEXCEPT_UNOBSERVED,
     PLAIN_CHAR_ENCODINGS,
@@ -339,6 +340,52 @@ def apply_export_read_fact(snap: Any) -> None:
         meta.export_read = ExportReadState(fact.value.get(platform, "complete"))
 
 
+def _dwarf_layout_variants(snap: Any) -> dict[tuple[str, int], Any]:
+    layout = snap.declarations.debug_layout
+    if layout is None:
+        return {}
+    variants = {(name, 0): record for name, record in layout.structs.items()}
+    for name, records in layout.struct_odr_conflicts.items():
+        for index, record in enumerate(records, start=1):
+            variants[name, index] = record
+    return variants
+
+
+def _sync_bitfield_units(snap: Any) -> None:
+    if _blocked_reason(snap, LEGACY_BITFIELD_UNITS.section) is not None:
+        return
+    units = [
+        [name, variant, index, field.legacy_unit_bytes]
+        for (name, variant), record in sorted(_dwarf_layout_variants(snap).items())
+        for index, field in enumerate(record.fields)
+        if field.legacy_unit_bytes is not None
+    ]
+    if units:
+        write_extension_fact(snap, LEGACY_BITFIELD_UNITS, units)
+    else:
+        _drop_extension_fact(snap, LEGACY_BITFIELD_UNITS)
+
+
+def _apply_bitfield_units(snap: Any) -> None:
+    if _blocked_reason(snap, LEGACY_BITFIELD_UNITS.section) is not None:
+        return
+    fact = read_extension_fact(snap, LEGACY_BITFIELD_UNITS)
+    if fact.status is FactStatus.NOT_COLLECTED:
+        return
+    if not fact.is_present or fact.value is None:
+        raise SnapshotError("unreadable DWARF bit-field units")
+    variants = _dwarf_layout_variants(snap)
+    for name, variant, index, unit in fact.value:
+        record = variants.get((name, variant))
+        if (
+            record is None
+            or index >= len(record.fields)
+            or not record.fields[index].bit_size
+        ):
+            raise SnapshotError("DWARF bit-field unit refers to a missing member")
+        record.fields[index].legacy_unit_bytes = unit
+
+
 def sync_model_extension_facts(snap: Any) -> None:
     """Record every model field this build persists as an extension fact:
     ADR-079's ``export_read`` and ``cxx_concept_header_scan``. Each write
@@ -389,6 +436,7 @@ def sync_model_extension_facts(snap: Any) -> None:
     elif not census:
         # None or {}: no unit is claimed, so a stale stored census must go.
         _drop_extension_fact(snap, CU_STACK_PROTECTOR)
+    _sync_bitfield_units(snap)
     encode_noexcept_unobserved(snap)
     _sync_final_member_functions(snap)
     if _blocked_reason(snap, RECORD_CALL_TRAITS.section) is None:
@@ -648,6 +696,7 @@ def apply_model_extension_facts(snap: Any) -> None:
     or blocked concept scan leaves the field ``None`` (no scan), which names
     no gap -- what every older snapshot reads as. A stored value that does
     not decode is refused rather than read as that no-gap answer."""
+    _apply_bitfield_units(snap)
     apply_export_read_fact(snap)
     apply_macho_sizes_fact(snap)
     elf = _platform_blocks(snap).get("elf")

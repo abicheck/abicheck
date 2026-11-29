@@ -138,7 +138,7 @@ def demote_legacy_bit_offset_drift(
         ):
             continue
         a, b = _dwarf_bitfield(old, change), _dwarf_bitfield(new, change)
-        if a is None or b is None or a.byte_offset is None or not a.byte_size:
+        if a is None or b is None or a.byte_offset is None:
             continue
         if (a.byte_offset, a.byte_size, a.bit_size, a.type_name) != (
             b.byte_offset,
@@ -147,9 +147,12 @@ def demote_legacy_bit_offset_drift(
             b.type_name,
         ):
             continue
+        fresh = b if old_generation < new_generation else a
+        unit = fresh.legacy_unit_bytes or fresh.byte_size
         if (
-            a.bit_offset == b.bit_offset
-            or a.bit_offset + b.bit_offset + a.bit_size != 8 * a.byte_size
+            not unit
+            or a.bit_offset == b.bit_offset
+            or a.bit_offset + b.bit_offset + a.bit_size != 8 * unit
         ):
             continue
         base = 8 * a.byte_offset

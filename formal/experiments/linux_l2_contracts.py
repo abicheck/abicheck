@@ -7,6 +7,7 @@ import csv
 import json
 import os
 import platform
+import shutil
 import subprocess
 import tempfile
 from collections import Counter
@@ -368,8 +369,15 @@ def main():
     args = parser.parse_args()
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         parser.error("requires Linux x86-64 SysV LP64")
+    drivers = []
+    for name in (args.cc, args.cxx):
+        path = shutil.which(name)
+        if path is None:
+            parser.error(f"missing executable: {name}")
+        drivers.append(str(Path(path).absolute()))
+    cc, cxx = drivers
     with tempfile.TemporaryDirectory() as directory:
-        rows = run(args.cc, args.cxx, args.backends, Path(directory))
+        rows = run(cc, cxx, args.backends, Path(directory))
     summary = {}
     for family, target in (
         ("nested-param", 16),
@@ -393,7 +401,7 @@ def main():
     report = dict(
         compilers=[
             subprocess.check_output([d, "--version"], text=True).splitlines()[0]
-            for d in (args.cc, args.cxx)
+            for d in drivers
         ],
         evidence="headers.stripped",
         summary=summary,

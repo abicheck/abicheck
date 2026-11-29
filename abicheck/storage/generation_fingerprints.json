@@ -6,7 +6,7 @@
       "abicheck/dumper.py": "6ba471234af35fd3f3c76902d8899d3ed3228b5db2718e7f1f4d52823773e584",
       "abicheck/dumper_clang.py": "433b6d8fa9a5b2654bbffb7a9087838b6c04f9534d923332dcb799ba16f57939",
       "abicheck/dwarf_advanced.py": "ec368b180c2e1920e068323563eb8c52b5316b6ff8cfa7f82af28136ec55e621",
-      "abicheck/dwarf_metadata.py": "c23aa4b74705b9586168f29942def4531f55d106dcd18cd455902d6164bb0b34",
+      "abicheck/dwarf_metadata.py": "2bf53c08d73b104558b0992557ffe2f09423b534ef94b353e5114c1779b6c997",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
       "abicheck/dwarf_snapshot.py": "52b7b2e961cc5a5f6f9f2c623804965517f321cfdc7d9d4110d07827a87697af",
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
@@ -250,9 +250,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "9711163cf4ce948ced794f381c5c12170a23f116f656c90685b508b486806b3b",
+    "fingerprint": "2e301f1e3b83a182cf654dc10893409fcab7c0360bee721c3123881638f1d148",
     "generation": 102,
-    "reason": "Normalize legacy DWARF high-end bit offsets and keep the known member location when neither offset attribute is present."
+    "reason": "Retain explicit legacy DWARF storage-unit evidence for generation-102 offset comparisons."
   },
   "resolver": {
     "files": {

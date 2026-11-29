@@ -74,5 +74,7 @@ def drop_uncaptured_dwarf_layout_facts(d: dict[str, Any]) -> None:
         return
     for layout in dwarf_layout_dicts(dwarf):
         for member in layout.get("fields", ()):
+            # Persisted in the optional legacy_bitfield_units extension.
+            member.pop("legacy_unit_bytes", None)
             if member.get(_TYPE_ABI_KEY) is None:
                 member.pop(_TYPE_ABI_KEY, None)

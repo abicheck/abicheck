@@ -76,6 +76,7 @@ __all__ = [
     "ELF_VTT_ENTRIES",
     "FINAL_MEMBER_FUNCTIONS",
     "RECORD_CALL_TRAITS",
+    "LEGACY_BITFIELD_UNITS",
     "EXTENSION_FACTS",
     "NOEXCEPT_UNOBSERVED",
     "STD_REEXPORTS",
@@ -505,6 +506,34 @@ FINAL_MEMBER_FUNCTIONS: ExtensionFact[dict[str, list[str]]] = ExtensionFact(
 )
 
 
+def _bitfield_units(value: Any) -> list[list[Any]]:
+    if not isinstance(value, list):
+        raise TypeError("expected DWARF bit-field unit rows")
+    for row in value:
+        if not (
+            isinstance(row, list)
+            and len(row) == 4
+            and isinstance(row[0], str)
+            and all(type(n) is int and n >= 0 for n in row[1:])
+            and row[3] > 0
+        ):
+            raise ValueError(
+                "expected [record, variant index, member index, unit bytes]"
+            )
+    return value
+
+
+LEGACY_BITFIELD_UNITS: ExtensionFact[list[list[Any]]] = ExtensionFact(
+    name="abicheck.legacy_bitfield_units",
+    section="declarations",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="no explicit legacy DWARF storage-unit override recorded",
+    owner="ADR-062",
+    encode=_bitfield_units,
+    decode=_bitfield_units,
+)
+
+
 def _record_call_traits(value: Any) -> dict[str, bool]:
     if not isinstance(value, dict) or not all(
         isinstance(k, str) and type(v) is bool for k, v in value.items()
@@ -789,6 +818,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         EXPORT_READ,
         FINAL_MEMBER_FUNCTIONS,
         RECORD_CALL_TRAITS,
+        LEGACY_BITFIELD_UNITS,
         MACHO_OBJECT_SIZES,
         NOEXCEPT_UNOBSERVED,
         STD_REEXPORTS,

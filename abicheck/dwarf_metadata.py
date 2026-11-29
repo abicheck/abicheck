@@ -431,6 +431,7 @@ def _expand_anonymous_member(
                 bit_offset=fi.bit_offset,
                 bit_size=fi.bit_size,
                 type_abi_fact=fi.type_abi_fact,
+                legacy_unit_bytes=fi.legacy_unit_bytes,
             )
         )
     return Fact.present(fields)
@@ -474,11 +475,22 @@ def _process_member(
             raise _UnevaluableMemberLocation(name)
         bit_offset = position - byte_offset * 8
 
+    unit = None
+    if (
+        bit_size
+        and "DW_AT_bit_offset" in die.attributes
+        and "DW_AT_data_bit_offset" not in die.attributes
+    ):
+        explicit = _attr_int(die, "DW_AT_byte_size")
+        if explicit > 0 and explicit != field_byte_size:
+            unit = explicit
+
     return FieldInfo(
         name=name,
         type_name=type_name,
         byte_offset=byte_offset,
         byte_size=field_byte_size,
+        legacy_unit_bytes=unit,
         bit_offset=bit_offset,
         bit_size=bit_size,
         # Schema v69: the same member-DIE fact the binary-only dump's TypeField
