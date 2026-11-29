@@ -2,37 +2,9 @@
 set -eu
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
+here=$(cd "$(dirname "$0")" && pwd)
+cp "$here"/{api.hpp,provider.cc,client.cc} "$dir"
 cd "$dir"
-cat > api.hpp <<'CPP'
-struct Left { virtual ~Left() = default; long pad; };
-struct Right { virtual ~Right() = default; long tag; };
-#ifdef SWAP
-struct Item : Right, Left {};
-#else
-struct Item : Left, Right {};
-#endif
-struct Source { virtual Right* get(bool empty) = 0; };
-extern "C" Source* source();
-extern "C" Item* item();
-extern "C" Right* expected();
-CPP
-cat > provider.cc <<'CPP'
-#include "api.hpp"
-static Item obj;
-struct Impl : Source { Item* get(bool empty) override { return empty ? nullptr : &obj; } };
-extern "C" Source* source() { static Impl impl; return &impl; }
-extern "C" Item* item() { return &obj; }
-extern "C" Right* expected() { return &obj; }
-CPP
-cat > client.cc <<'CPP'
-#include "api.hpp"
-#include <cstdio>
-int main() {
-    auto* s = source();
-    std::printf("%d %d %d\n", s->get(false) == expected(),
-                s->get(true) == nullptr, static_cast<Right*>(item()) == expected());
-}
-CPP
 cxx=${CXX:-g++}
 for variant in baseline optimized swapped; do
     mkdir "$variant"

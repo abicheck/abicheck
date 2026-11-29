@@ -1,7 +1,7 @@
 #include "api.hpp"
 #include <cstdlib>
 #include <cstdint>
-#include <cstdio>
+extern "C" void record(unsigned, unsigned long, unsigned long, unsigned long, int);
 
 static void* allocation;
 static std::uintptr_t first;
@@ -15,7 +15,7 @@ Item::~Item() {
     ++destroyed;
 }
 void Item::operator delete[](void* p) noexcept {
-    std::printf("%u %lu %lu %lu %d", destroyed,
+    record(destroyed,
                 offsets[0], offsets[1], offsets[2], p == allocation);
     ::operator delete[](p);
 }

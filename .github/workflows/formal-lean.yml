@@ -33,6 +33,8 @@ on:
       - 'abicheck/dwarf_snapshot.py'
       - 'abicheck/extract/dwarf_records.py'
       - 'abiforge/**'
+      - 'research/standard-space/**'
+      - 'tests/test_linux_map_layout.py'
       - '.github/actions/install-system-deps/action.yml'
       - '.github/actions/setup-castxml/action.yml'
       - 'action/install-castxml.sh'
@@ -56,6 +58,8 @@ on:
       - 'abicheck/dwarf_snapshot.py'
       - 'abicheck/extract/dwarf_records.py'
       - 'abiforge/**'
+      - 'research/standard-space/**'
+      - 'tests/test_linux_map_layout.py'
       - '.github/actions/install-system-deps/action.yml'
       - '.github/actions/setup-castxml/action.yml'
       - 'action/install-castxml.sh'
@@ -429,6 +433,40 @@ jobs:
         with:
           name: language-scenarios-${{ matrix.cc }}
           path: ${{ runner.temp }}/language/
+
+  linux-coverage-map:
+    name: Linux x86-64 ABI map (${{ matrix.backend }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [castxml, clang]
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-system-deps
+        with:
+          packages: gcc g++ clang binutils
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - name: Replay the bounded map and record registry gaps
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: |
+          opts=()
+          if [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            opts+=(--silent-inventory)
+          fi
+          python research/standard-space/map-cells.py "$RUNNER_TEMP/map.json" --backend "$BACKEND" "${opts[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: linux-x86-64-map-${{ matrix.backend }}
+          path: ${{ runner.temp }}/map.json
+          if-no-files-found: error
 
   e16-full:
     # The whole E16 record-edit space through the public CLI: layout,

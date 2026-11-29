@@ -68,7 +68,7 @@ from ..model.glibcxx_dual_abi import (
 )
 from ..model.vocabulary import NON_PUBLIC_ORIGINS
 from .exported_by_mangled import (
-    exported_functions_by_mangled,
+    dual_abi_function_names,
     exported_variables_by_mangled,
 )
 from .type_map_pair import Side, TypeMap, TypeMapPair, type_map_key
@@ -139,9 +139,7 @@ def export_names(snapshot: AbiSnapshot) -> ExportNames:
     """The side's exports and their demangled spellings (one pass)."""
     from ..demangle import demangle_batch
 
-    exports = {
-        m: f.name for m, f in exported_functions_by_mangled(snapshot).items() if m
-    }
+    exports = dict(dual_abi_function_names(snapshot))
     exports.update(
         (m, v.name) for m, v in exported_variables_by_mangled(snapshot).items()
     )

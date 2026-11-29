@@ -40,6 +40,16 @@ def test_frozen_array_layout_map(backend, tmp_path, monkeypatch):
         "packed_pressure.py",
         "array-delete/checker.py",
         "versioned-template/checker.py",
+        "shared-guard/checker.py",
+        "tls/checker.py",
+        "covariant/checker.py",
+        "nested/checker.py",
+        "runtime-floor/checker.py",
+        "subobjects/checker.py",
+        "dual-string/checker.py",
+        "rtti-binding/checker.py",
+        "varargs/checker.py",
+        "field-transport/checker.py",
     ],
 )
 def test_map_probes(backend, probe, tmp_path):

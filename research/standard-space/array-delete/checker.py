@@ -1,18 +1,17 @@
 """Cross-DSO array deletion, observed cookie count, stride and release address."""
 
-import argparse
-import json
 import os
 import subprocess
-import tempfile
 from pathlib import Path
 
 from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.run.map_probe import run_probe
 
 HERE = Path(__file__).resolve().parent
 
 
-def measure(root, backend, cxx):
+def measure(root, backend):
+    cxx = os.environ.get("CXX", "g++")
     rows = []
     for stage, words, opt in (
         ("baseline", 1, "-O0"),
@@ -52,9 +51,25 @@ def measure(root, backend, cxx):
         # oracle. Old -> larger keeps every observed address inside storage.
         client = path / "client"
         subprocess.run(
-            [cxx, "-std=c++17", "-x", "c++", "-", "-L.", "-litem", "-o", client],
+            [
+                cxx,
+                "-std=c++17",
+                "-x",
+                "c++",
+                "-",
+                "-rdynamic",
+                "-L.",
+                "-litem",
+                "-o",
+                client,
+            ],
             cwd=path,
-            input='#include "api.hpp"\nint main(){ delete[] make(); }',
+            input=(
+                '#include "api.hpp"\n#include <cstdio>\n'
+                'extern "C" void record(unsigned count, unsigned long a, unsigned long b,'
+                'unsigned long c, int released){std::printf("%u %lu %lu %lu %d",count,a,b,c,released);}'
+                "int main(){ delete[] make(); }"
+            ),
             text=True,
             check=True,
         )
@@ -85,10 +100,4 @@ def measure(root, backend, cxx):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--backend", choices=("castxml", "clang"), default="castxml")
-    args = parser.parse_args()
-    with tempfile.TemporaryDirectory() as tmp:
-        rows = measure(Path(tmp), args.backend, os.environ.get("CXX", "g++"))
-    args.output.write_text(json.dumps(rows, indent=2) + "\n")
+    run_probe(__doc__, measure, os.environ.get("CXX", "g++"))

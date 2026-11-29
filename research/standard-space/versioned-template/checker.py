@@ -1,17 +1,15 @@
 """Freeze an ELF template import and independently replace its name and version."""
 
-import argparse
 import itertools
-import json
 import os
 import subprocess
-import tempfile
-from pathlib import Path
 
 from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.run.map_probe import run_probe
 
 
-def compare(root, backend, compiler):
+def measure(root, backend):
+    compiler = os.environ.get("CXX", "g++")
     rows = []
     client = root / "client"
     for rename, reversion in itertools.product((False, True), repeat=2):
@@ -121,10 +119,4 @@ def compare(root, backend, compiler):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--backend", choices=("castxml", "clang"), default="castxml")
-    args = parser.parse_args()
-    with tempfile.TemporaryDirectory() as tmp:
-        rows = compare(Path(tmp), args.backend, os.environ.get("CXX", "g++"))
-    args.output.write_text(json.dumps(rows, indent=2) + "\n")
+    run_probe(__doc__, measure, os.environ.get("CXX", "g++"))

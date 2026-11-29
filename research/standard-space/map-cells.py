@@ -2,12 +2,15 @@
 
 import argparse
 import json
+import os
 import re
+import subprocess
+import sys
 import tempfile
 from dataclasses import replace
 from pathlib import Path
 
-from abiforge.model.config import default_config
+from abiforge.model.config import STANDARD_BY_NAME, default_config
 from abiforge.operators import matrix
 from abiforge.run.cells import CellContext, run_cell
 from abiforge.run.harness import label_toolchain
@@ -52,10 +55,38 @@ RELATED = {
 }
 
 
+# Each entry names observations in a real campaign; these are bounded
+# samples of a requirement, never a certificate for the entire family.
+PROBES = {
+    "layout": ("-m abiforge.run.linux_map_layout", "L1 L2 A2 A3 D1 A2×D1"),
+    "placement": ("packed_pressure.py", "L3 C1 C3 L3×C1 C1×C3 L3×C1×C3"),
+    "members": ("member-pointers/checker.py", "L2 V1 M3 M4 H4 H4×M4"),
+    "construction": ("followup/cpp/map_checker.py", "H3 V4 E1 E2 E3 E4 H3×V4 H3×E2"),
+    "destruction": ("array-delete/checker.py", "R1 R3 A2 R3×A2"),
+    "binding": ("versioned-template/checker.py", "M1 M2 S1 S2 M1×S1 M2×S2"),
+    "guard": ("shared-guard/checker.py", "R4 S4"),
+    "tls": ("tls/checker.py", "D2"),
+    "covariant": ("covariant/checker.py", "H1 H4 V3 V3×C2"),
+    "nested": ("nested/checker.py", "L4 A1 A4"),
+    "runtime": ("runtime-floor/checker.py", "S3 D3"),
+    "subobjects": ("subobjects/checker.py", "H1 H2 V2 H1×V2 H3×V2 V2×R1"),
+    "dual_string": ("dual-string/checker.py", "D4 D4×M1"),
+    "binding_rtti": ("rtti-binding/checker.py", "E1×S4"),
+    "variadic": ("varargs/checker.py", "C4 L1×C4"),
+    "field_transport": ("field-transport/checker.py", "L2×C1"),
+    "transport": ("-m formal.experiments.linux_l2_contracts", "C1 C2 R2 R2×C1"),
+}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--backend", choices=("castxml", "clang"), default="castxml")
+    parser.add_argument(
+        "--silent-inventory",
+        action="store_true",
+        help="also replay operator/seed pairs in the 80-candidate frozen-client inventory",
+    )
     args = parser.parse_args()
     source = Path(__file__).with_name("coverage-map.md").read_text()
     rows = {
@@ -65,27 +96,56 @@ def main():
         )
     }
     rows["L3×C1×C3"] = {"operation": "three-factor challenge", "cells": []}
+    assigned = {label for _, labels in PROBES.values() for label in labels.split()}
+    if assigned != rows.keys():
+        raise ValueError(f"map/probe mismatch: {assigned ^ rows.keys()}")
     registry = list(matrix())
-    missing = set(RELATED.values()) - {op.name for op, _ in registry}
+    selected = set(RELATED.values())
+    if args.silent_inventory:
+        inventory = (
+            Path(__file__).resolve().parents[1]
+            / "onedal-coverage/frozen-client-witness-inventory.md"
+        )
+        selected.update(re.findall(r"^- `([a-z0-9_]+)`$", inventory.read_text(), re.M))
+    missing = selected - {op.name for op, _ in registry}
     if missing or RELATED.keys() - rows.keys():
         raise ValueError(
             f"map/registry drift: {missing}, {RELATED.keys() - rows.keys()}"
         )
     toolchain = label_toolchain("gcc")
     results = {}
+    probes = {}
     with tempfile.TemporaryDirectory() as temp:
+        here = Path(__file__).resolve().parent
+        for name, (entry, labels) in PROBES.items():
+            receipt = Path(temp) / f"{name}.json"
+            command = entry.split() if entry.startswith("-m ") else [str(here / entry)]
+            subprocess.run(
+                [sys.executable, *command, str(receipt), "--backend", args.backend],
+                cwd=here.parents[1],
+                env={**os.environ, "PYTHONPATH": str(here.parents[1])},
+                check=True,
+            )
+            probes[name] = json.loads(receipt.read_text())
+            for label in labels.split():
+                rows[label].setdefault("probes", []).append(name)
         ctx = CellContext.at(Path(temp))
         for op, seed in registry:
-            if op.name not in RELATED.values():
+            if op.name not in selected:
                 continue
             config = replace(
                 default_config(seed.lang, toolchain),
                 stripped=True,
                 header_backend=args.backend,
             )
+            if seed.lang == "c" and op.requires(config):
+                newer = replace(config, std=STANDARD_BY_NAME["c23"])
+                if not op.requires(newer):
+                    config = newer
             cell = run_cell(op, seed, config, ctx)
             key = f"{op.name}/{seed.name}"
             results[key] = dict(
+                config=config.build_id,
                 status=cell.status,
                 reason=cell.reason,
                 verdict=cell.verdict,
@@ -98,7 +158,13 @@ def main():
                     rows[row]["cells"].append(key)
     args.output.write_text(
         json.dumps(
-            dict(map=rows, cells=results, backend=args.backend, producer=toolchain.id),
+            dict(
+                map=rows,
+                probes=probes,
+                cells=results,
+                backend=args.backend,
+                producer=toolchain.id,
+            ),
             indent=2,
         )
         + "\n"
