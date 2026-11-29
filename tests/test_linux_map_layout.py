@@ -92,3 +92,33 @@ def test_map_reader_accepts_new_ids_and_rejects_duplicates(tmp_path):
     path.write_text(path.read_text() + row + "\n")
     with pytest.raises(ValueError, match="Duplicate"):
         obligations(path)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+def test_linux_map_registry_clients(backend, tmp_path):
+    from dataclasses import replace
+
+    from abiforge.model.config import default_config
+    from abiforge.model.seeds import MAP_SEED
+    from abiforge.operators import applicable
+    from abiforge.run.cells import CellContext, run_cell
+    from abiforge.run.harness import label_toolchain
+
+    if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
+        pytest.skip("requires the Linux x86-64 ABI")
+    if not all(shutil.which(program) for program in ("g++", backend)):
+        pytest.skip(f"requires g++ and {backend}")
+    ctx = CellContext.at(tmp_path)
+    config = replace(
+        default_config("c++", label_toolchain("gcc")),
+        stripped=True,
+        header_backend=backend,
+    )
+    operators = applicable(MAP_SEED)
+    assert len(operators) == 5
+    for op in operators:
+        cell = run_cell(op, MAP_SEED, config, ctx)
+        assert cell.cls == "agree", cell
+        assert op.expected <= cell.kinds, cell
+        assert cell.pairs and all(pair.binary_break for pair in cell.pairs), cell
