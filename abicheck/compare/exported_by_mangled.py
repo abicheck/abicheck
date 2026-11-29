@@ -74,7 +74,10 @@ def dual_abi_function_names(snap: AbiSnapshot) -> Mapping[str, str]:
 
     def build() -> Mapping[str, str]:
         names = {m: f.name for m, f in exported_functions_by_mangled(snap).items() if m}
-        if snap.elf and snap.elf.export_read == ExportReadState.COMPLETE:
+        if snap.elf and snap.elf.export_read in (
+            ExportReadState.COMPLETE,
+            ExportReadState.PARTIAL,
+        ):
             for symbol in snap.elf.symbols:
                 if (
                     symbol.sym_type in (SymbolType.FUNC, SymbolType.IFUNC)

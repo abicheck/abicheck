@@ -48,7 +48,7 @@ def measure(root, backend):
             version="1",
             is_cxx=True,
             backend=backend,
-            gcc_options=None,
+            gcc_options=flag,
         )
         if mode == 0:
             baseline = current

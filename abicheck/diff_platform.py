@@ -1099,7 +1099,14 @@ def _diff_glibcxx_dual_abi(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     from .compare.glibcxx_dual_abi_pairs import pair_dual_abi_flips
     from .demangle import demangle_batch
     from .model.execution_cache import reference_mode
+    from .model.export_read import ExportReadState
 
+    # Pairing requires proof that each spelling disappeared on the other side.
+    if any(
+        s.elf and s.elf.export_read in (ExportReadState.PARTIAL, ExportReadState.FAILED)
+        for s in (old, new)
+    ):
+        return []
     old_names = dual_abi_function_names(old)
     new_names = dual_abi_function_names(new)
     removed = sorted(old_names.keys() - new_names.keys())

@@ -365,7 +365,13 @@ def _diff_glibcxx_dual_abi_selection(
     macro_flip = (
         _ran_header_parse(old) and _ran_header_parse(new) and old_ops != new_ops
     )
-    pairs = pair_remangled_exports(old_names, new_names)
+    from ..model.export_read import ExportReadState
+
+    incomplete = any(
+        s.elf and s.elf.export_read in (ExportReadState.PARTIAL, ExportReadState.FAILED)
+        for s in (old, new)
+    )
+    pairs = [] if incomplete else pair_remangled_exports(old_names, new_names)
     records = (
         _affected_records(old, new, layout_must_differ=not named_flip)
         if flipped or macro_flip

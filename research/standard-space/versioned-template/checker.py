@@ -8,6 +8,109 @@ from abiforge.checkers.abicheck import judged, snapshot
 from abiforge.run.map_probe import run_probe
 
 
+def import_controls(root, compiler, backend):
+    """Freeze address imports so a kind swap never calls or reads the wrong type."""
+    rows = []
+    for variant in ("baseline", "hidden", "weak", "swap_kind"):
+        path = root / variant
+        path.mkdir()
+        header = path / "imports.hpp"
+        function, data = (
+            ("data", "func") if variant == "swap_kind" else ("func", "data")
+        )
+        header.write_text(f'extern "C" int {function}();\nextern "C" int {data};\n')
+        attr = {
+            "hidden": '__attribute__((visibility("hidden")))',
+            "weak": "__attribute__((weak))",
+        }.get(variant, "")
+        source = path / "imports.cc"
+        source.write_text(
+            f'extern "C" {{ {attr} int {function}() {{ return 5; }} {attr} int {data}=7; }}'
+        )
+        so = path / "libimports.so"
+        subprocess.run(
+            [compiler, "-shared", "-fPIC", "-s", source, "-o", so], check=True
+        )
+        snap = snapshot(
+            so, [header], version="1", is_cxx=True, backend=backend, gcc_options=None
+        )
+        if variant == "baseline":
+            baseline = snap
+            for symbol in ("func", "data"):
+                subprocess.run(
+                    [
+                        compiler,
+                        "-fPIC",
+                        "-x",
+                        "c++",
+                        "-",
+                        "-L.",
+                        "-limports",
+                        "-o",
+                        root / symbol,
+                    ],
+                    input=f'#include "imports.hpp"\nauto volatile addr = &{symbol}; int main() {{ return addr == nullptr; }}',
+                    cwd=path,
+                    text=True,
+                    check=True,
+                )
+                imports = subprocess.check_output(
+                    ["readelf", "--wide", "--dyn-syms", root / symbol], text=True
+                )
+                if not any(
+                    line.split()[-2:] == ["UND", symbol]
+                    for line in imports.splitlines()
+                ):
+                    raise ValueError(imports)
+        exports = subprocess.check_output(
+            ["readelf", "--wide", "--dyn-syms", so], text=True
+        )
+        for symbol in ("func", "data"):
+            entries = [
+                line.split()
+                for line in exports.splitlines()
+                if line.split()[-1:] == [symbol]
+            ]
+            expected = (
+                []
+                if variant == "hidden"
+                else [
+                    (
+                        "FUNC" if symbol == function else "OBJECT",
+                        "WEAK" if variant == "weak" else "GLOBAL",
+                    )
+                ]
+            )
+            if [(entry[3], entry[4]) for entry in entries] != expected:
+                raise ValueError(exports)
+            result = subprocess.run(
+                [root / symbol],
+                env={**os.environ, "LD_LIBRARY_PATH": str(path), "LC_ALL": "C"},
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            if variant == "hidden":
+                if (
+                    result.returncode == 0
+                    or f"undefined symbol: {symbol}" not in result.stderr
+                ):
+                    raise ValueError(result)
+            elif result.returncode:
+                raise ValueError(result)
+        verdict, _, _, findings = judged(baseline, snap)
+        if (variant == "baseline") != (verdict == "NO_CHANGE"):
+            raise ValueError((variant, verdict, findings))
+        rows.append(
+            dict(
+                variant=variant,
+                verdict=verdict,
+                findings=sorted({(f.kind, f.symbol) for f in findings}),
+            )
+        )
+    return rows
+
+
 def measure(root, backend):
     compiler = os.environ.get("CXX", "g++")
     rows = []
@@ -21,6 +124,7 @@ def measure(root, backend):
         header.write_text(
             f"template<class T> int {name}(T);\n"
             f"extern template int {name}(int);\n"
+            "template<class T> static int local(T x) { return x + 3; }\n"
             'extern "C" int sibling();\n'
         )
         (path / "api.cc").write_text(
@@ -81,7 +185,7 @@ def measure(root, backend):
                 cwd=path,
                 text=True,
                 check=True,
-                input='extern "C" int sibling(); int main(){return sibling()!=5;}',
+                input='#include "api.hpp"\nint main(){return local(7)!=10 || sibling()!=5;}',
             )
         env = {**os.environ, "LD_LIBRARY_PATH": str(path), "LC_ALL": "C"}
         subprocess.run([root / "sibling"], env=env, check=True, timeout=10)
@@ -115,7 +219,7 @@ def measure(root, backend):
         rows.append(row)
         if not valid or verdict != ("NO_CHANGE" if failure == "none" else "BREAKING"):
             raise ValueError(row)
-    return rows
+    return rows + import_controls(root, compiler, backend)
 
 
 if __name__ == "__main__":
