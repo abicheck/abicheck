@@ -157,7 +157,7 @@ CASES = (
         "noexcept_true_expression",
         "void f() noexcept;",
         "void f() noexcept(true);",
-        "static_assert(noexcept(((Api*)nullptr)->f()));",
+        "extern Api &api; static_assert(noexcept(api.f()));",
     ),
     cpp_members(
         "nonvirtual_method_added", "int a;", "int a; void reset() { a=0; }", "Api v{1};"
