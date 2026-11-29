@@ -33,7 +33,6 @@ X86_ONLY = {
     "member_data_reordered",
     "member_virtual_slots_reordered",
     "pressure_payload_reordered",
-
     # The union/bit-field fragments: their exact rows come from a SysV
     # x86-64 layout model (abiforge/model/layout_model.py).
     "diamond_construction_tables_reordered",

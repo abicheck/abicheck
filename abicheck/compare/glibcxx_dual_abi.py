@@ -68,7 +68,7 @@ from ..model.glibcxx_dual_abi import (
 )
 from ..model.vocabulary import NON_PUBLIC_ORIGINS
 from .exported_by_mangled import (
-    dual_abi_exports_incomplete,
+    INCOMPLETE_EXPORT_READS,
     dual_abi_function_names,
     exported_variables_by_mangled,
 )
@@ -134,6 +134,7 @@ class ExportNames:
 
     exports: Mapping[str, str]
     demangled: Mapping[str, str]
+    incomplete: bool = False
 
 
 def export_names(snapshot: AbiSnapshot) -> ExportNames:
@@ -145,7 +146,11 @@ def export_names(snapshot: AbiSnapshot) -> ExportNames:
         (m, v.name) for m, v in exported_variables_by_mangled(snapshot).items()
     )
     # demangle_batch leaves non-C++ names out of its result.
-    return ExportNames(exports, demangle_batch(sorted(exports)))
+    return ExportNames(
+        exports,
+        demangle_batch(sorted(exports)),
+        bool(snapshot.elf and snapshot.elf.export_read in INCOMPLETE_EXPORT_READS),
+    )
 
 
 def runtime_abi_ops_of(snapshot: AbiSnapshot) -> list[tuple[str, str]]:
@@ -368,7 +373,7 @@ def _diff_glibcxx_dual_abi_selection(
     )
     pairs = (
         []
-        if dual_abi_exports_incomplete(old, new)
+        if old_names.incomplete or new_names.incomplete
         else pair_remangled_exports(old_names, new_names)
     )
     records = (
