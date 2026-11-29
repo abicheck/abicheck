@@ -88,6 +88,7 @@ from .context import (
     source_location as _source_location,
     visibility_and_surface_facts as _visibility_and_surface_facts,
 )
+from .explicit_instantiation import spelled_function_specialization
 from .explicit_specifier import explicit_specifier_fact
 from .function_template_defaults import function_template_defaults_fact
 from .inline_semantics import fold_inline_across_redeclarations, is_effectively_inline
@@ -109,6 +110,7 @@ from .qualifiers import (
 from .redeclarations import RedeclarationIdentity
 from .restrict_spelling import without_top_level_restrict
 from .return_type import return_type as _return_type, return_type_facts
+from .template_param_indexes import _source_span_reader
 from .type_identity import TypeIdentityIndex
 
 #: Evaluates a param's default-argument initializer to its snapshot value
@@ -405,9 +407,14 @@ def parse_functions(
 ) -> list[Function]:
     funcs: list[Function] = []
     source_cache: dict[str, bytes | None] = {}
+    span = _source_span_reader()
     redeclared = RedeclarationIdentity()  # out-of-line def -> in-class identity
     for entry in functions:
         node = entry.node
+        # FunctionTemplateDecl can contain a location-free reference to the
+        # explicit specialization emitted separately at namespace scope.
+        if entry.template_param_kinds and node.keys() == {"id", "kind", "name", "type"}:
+            continue
         if is_builtin_file(entry.file):
             continue
         name = str(node.get("name", ""))
@@ -733,7 +740,12 @@ def parse_functions(
                 template_param_defaults_fact=function_template_defaults_fact(
                     entry.node, function_template_defaults
                 ),
-                explicit_instantiation_fact=(explicit_facts or {}).get(id(entry.node)),
+                explicit_instantiation_fact=(
+                    Fact.present(ExplicitInstantiation.SPECIALIZATION, producer="clang")
+                    if not entry.in_template
+                    and spelled_function_specialization(node, entry.file, span)
+                    else (explicit_facts or {}).get(id(node))
+                ),
                 member_kind_fact=clang_member_kind(node),
                 # ADR-063 Phase 2. `mangled_name` is offered here only when
                 # `raw_mangled` is genuinely present -- NOT when `mangled`

@@ -798,6 +798,6 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     ),
     102: GenerationSpellingChange("Re-dump for legacy DWARF bit offsets."),
     103: GenerationSpellingChange(
-        "ELF single-public-base RTTI edges; re-dump for access evidence."
+        "Re-dump for ELF single-base RTTI and spelled Clang function specializations."
     ),
 }
