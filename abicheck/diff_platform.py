@@ -22,7 +22,7 @@ from .compare.debug_type_scope import debug_layout_scope
 from .compare.edge_query import export_table_covered
 from .compare.elf_alias_pairs import pair_elf_aliases
 from .compare.exported_by_mangled import (
-    dual_abi_function_names,
+    dual_abi_function_churn,
     exported_functions_by_mangled,
 )
 from .compare.naming_conventions import INLINE_NAMESPACE_MOVE, _strip_inline_ns
@@ -1099,18 +1099,8 @@ def _diff_glibcxx_dual_abi(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     from .compare.glibcxx_dual_abi_pairs import pair_dual_abi_flips
     from .demangle import demangle_batch
     from .model.execution_cache import reference_mode
-    from .model.export_read import ExportReadState
 
-    # Pairing requires proof that each spelling disappeared on the other side.
-    if any(
-        s.elf and s.elf.export_read in (ExportReadState.PARTIAL, ExportReadState.FAILED)
-        for s in (old, new)
-    ):
-        return []
-    old_names = dual_abi_function_names(old)
-    new_names = dual_abi_function_names(new)
-    removed = sorted(old_names.keys() - new_names.keys())
-    added = sorted(new_names.keys() - old_names.keys())
+    removed, added = dual_abi_function_churn(old, new)
     if not removed or not added:
         return []
     # A flip's demangled spellings (std::__cxx11::, [abi:cxx11]) come from a mangled

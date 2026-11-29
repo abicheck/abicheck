@@ -68,6 +68,7 @@ from ..model.glibcxx_dual_abi import (
 )
 from ..model.vocabulary import NON_PUBLIC_ORIGINS
 from .exported_by_mangled import (
+    dual_abi_exports_incomplete,
     dual_abi_function_names,
     exported_variables_by_mangled,
 )
@@ -365,13 +366,11 @@ def _diff_glibcxx_dual_abi_selection(
     macro_flip = (
         _ran_header_parse(old) and _ran_header_parse(new) and old_ops != new_ops
     )
-    from ..model.export_read import ExportReadState
-
-    incomplete = any(
-        s.elf and s.elf.export_read in (ExportReadState.PARTIAL, ExportReadState.FAILED)
-        for s in (old, new)
+    pairs = (
+        []
+        if dual_abi_exports_incomplete(old, new)
+        else pair_remangled_exports(old_names, new_names)
     )
-    pairs = [] if incomplete else pair_remangled_exports(old_names, new_names)
     records = (
         _affected_records(old, new, layout_must_differ=not named_flip)
         if flipped or macro_flip
