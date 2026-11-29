@@ -102,6 +102,7 @@ From the repository root with the development dependencies installed, run:
 
 ```sh
 PYTHONPATH=. python research/standard-space/map-cells.py registry.json
+PYTHONPATH=. python research/standard-space/packed_pressure.py pressure.json
 python -m abiforge.run.linux_map_layout layout.json
 PYTHONPATH=. python research/standard-space/member-pointers/checker.py members.json
 PYTHONPATH=. python research/standard-space/followup/cpp/map_checker.py cpp.json
@@ -110,3 +111,5 @@ PYTHONPATH=. python research/standard-space/followup/cpp/map_checker.py cpp.json
 Each command accepts `--backend clang` or `--backend castxml`. The registry report includes every map label and lists related observed cells by seed, with the client signals, verdict, classification and attributed findings. An empty cell list represents an unmapped registry edit. A related edit alone leaves the required client operation and control open.
 
 The array generator enumerates all 64 directed transitions among eight C17 declarations varying signedness, member offset and element stride. A frozen executable reads elements zero and one through an ELF GOT import. The report checks each result against independently computed byte positions and checks each changed ABI property against a finding on the record or exported array. The member-pointer and C++ reports pair frozen client outputs with scanner findings for field and slot reordering, construction-table selection, cross-casts and exception handlers.
+
+The L3×C1×C3 probe captures the two payloads and the following argument at an assembly entry point for all eight packing, field-type and integer-register-pressure combinations. With six prior integer arguments, both naturally aligned and packed aggregates go on the stack. With an empty register bank, packing moves the aggregate from registers to memory. The scanner compares 32 directed pairs holding the caller pressure context fixed. Runtime location measurements use matched declarations at each corner.

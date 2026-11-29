@@ -33,9 +33,10 @@ def test_frozen_array_layout_map(backend, tmp_path, monkeypatch):
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
 @pytest.mark.parametrize(
-    "probe", ["member-pointers/checker.py", "followup/cpp/map_checker.py"]
+    "probe",
+    ["member-pointers/checker.py", "followup/cpp/map_checker.py", "packed_pressure.py"],
 )
-def test_frozen_cpp_contracts(backend, probe, tmp_path):
+def test_map_probes(backend, probe, tmp_path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         pytest.skip("requires the Linux x86-64 ABI")
     for program in ("g++", backend):
@@ -43,7 +44,7 @@ def test_frozen_cpp_contracts(backend, probe, tmp_path):
             pytest.skip(f"missing {program}")
     script = linux_map_layout.MAP.parent / probe
     subprocess.run(
-        [sys.executable, script, tmp_path / "members.json", "--backend", backend],
+        [sys.executable, script, tmp_path / "results.json", "--backend", backend],
         env={**os.environ, "PYTHONPATH": str(linux_map_layout.MAP.parents[2])},
         check=True,
     )
