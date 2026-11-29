@@ -40,6 +40,7 @@ from ..model.export_read import ExportReadState
 from ..model.fact import Fact
 from ..model.vocabulary import ScopeOrigin
 from .canonical import canonical_form
+from .dwarf_layout_facts import collect_bitfield_units, restore_bitfield_units
 from .extension_fact_catalog import (
     BINARY_PURITY,
     BINARY_SHA256,
@@ -340,26 +341,10 @@ def apply_export_read_fact(snap: Any) -> None:
         meta.export_read = ExportReadState(fact.value.get(platform, "complete"))
 
 
-def _dwarf_layout_variants(snap: Any) -> dict[tuple[str, int], Any]:
-    layout = snap.declarations.debug_layout
-    if layout is None:
-        return {}
-    variants = {(name, 0): record for name, record in layout.structs.items()}
-    for name, records in layout.struct_odr_conflicts.items():
-        for index, record in enumerate(records, start=1):
-            variants[name, index] = record
-    return variants
-
-
 def _sync_bitfield_units(snap: Any) -> None:
     if _blocked_reason(snap, LEGACY_BITFIELD_UNITS.section) is not None:
         return
-    units = [
-        [name, variant, index, field.legacy_unit_bytes]
-        for (name, variant), record in sorted(_dwarf_layout_variants(snap).items())
-        for index, field in enumerate(record.fields)
-        if field.legacy_unit_bytes is not None
-    ]
+    units = collect_bitfield_units(snap)
     if units:
         write_extension_fact(snap, LEGACY_BITFIELD_UNITS, units)
     else:
@@ -374,16 +359,7 @@ def _apply_bitfield_units(snap: Any) -> None:
         return
     if not fact.is_present or fact.value is None:
         raise SnapshotError("unreadable DWARF bit-field units")
-    variants = _dwarf_layout_variants(snap)
-    for name, variant, index, unit in fact.value:
-        record = variants.get((name, variant))
-        if (
-            record is None
-            or index >= len(record.fields)
-            or not record.fields[index].bit_size
-        ):
-            raise SnapshotError("DWARF bit-field unit refers to a missing member")
-        record.fields[index].legacy_unit_bytes = unit
+    restore_bitfield_units(snap, fact.value)
 
 
 def sync_model_extension_facts(snap: Any) -> None:

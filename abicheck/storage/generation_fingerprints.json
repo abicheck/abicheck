@@ -6,7 +6,7 @@
       "abicheck/dumper.py": "6ba471234af35fd3f3c76902d8899d3ed3228b5db2718e7f1f4d52823773e584",
       "abicheck/dumper_clang.py": "433b6d8fa9a5b2654bbffb7a9087838b6c04f9534d923332dcb799ba16f57939",
       "abicheck/dwarf_advanced.py": "ec368b180c2e1920e068323563eb8c52b5316b6ff8cfa7f82af28136ec55e621",
-      "abicheck/dwarf_metadata.py": "2bf53c08d73b104558b0992557ffe2f09423b534ef94b353e5114c1779b6c997",
+      "abicheck/dwarf_metadata.py": "0a2b2e0b1922eea0f9da1584c748402c89708be64c5c87bd375f0cbad9e3932b",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
       "abicheck/dwarf_snapshot.py": "52b7b2e961cc5a5f6f9f2c623804965517f321cfdc7d9d4110d07827a87697af",
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
@@ -50,7 +50,7 @@
       "abicheck/extract/dwarf_layout_backfill.py": "b8b51921415365a6f3695aa7183c45e27ae83fde35b3c915999e302157624f6f",
       "abicheck/extract/dwarf_member_functions.py": "a7a0b00a5583fc35322efcbe18ef1ba95f11b970651006edb291b7efefff3213",
       "abicheck/extract/dwarf_producer.py": "4b85d88dd77f7dca39669cceb2f494e58c81063ebd35bf59674bbee8504cac5f",
-      "abicheck/extract/dwarf_records.py": "5ef01cb647a778963ac72389c64fdc0a23b8e85c5825465faf73578d82c51e08",
+      "abicheck/extract/dwarf_records.py": "4ade65a1320527f00f7e9d27689d8f385cdfc6bc860a791cc527d83d1346ae14",
       "abicheck/extract/dwarf_scope.py": "1800757661a850338d8cb96d715995ffa8f79354047f68b1ce5e248a72819b20",
       "abicheck/extract/dwarf_signature_limits.py": "429fde3a9c478b63fcec161e48bd168d4a86e61316792101f56e93e4ada15600",
       "abicheck/extract/dwarf_standard_layout.py": "233bf5002e0ec8b8155d1b5822371fbcb04e0d1bc8b4032147c11cc5c0443283",
@@ -250,9 +250,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "2e301f1e3b83a182cf654dc10893409fcab7c0360bee721c3123881638f1d148",
+    "fingerprint": "af8e80306303ca54af39433b6ed652ba97351697ad7045c6c4ad4a4ca13c36a9",
     "generation": 102,
-    "reason": "Retain explicit legacy DWARF storage-unit evidence for generation-102 offset comparisons."
+    "reason": "Keep the generation-102 legacy storage-unit override in the shared DWARF record reader."
   },
   "resolver": {
     "files": {

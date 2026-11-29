@@ -81,7 +81,7 @@ from .extract import debug_section_presence as _sections
 # parses into them and re-exports them so the historical
 # ``from abicheck.dwarf_metadata import DwarfMetadata`` spelling keeps resolving.
 from .extract.dwarf_abi_fact import dwarf_type_abi_fact
-from .extract.dwarf_records import bitfield_offset_bits
+from .extract.dwarf_records import bitfield_offset_bits, legacy_bitfield_unit_override
 from .extract.dwarf_subtree_index import open_indexed_dwarf_info
 from .extract.parse_failures import note_debug_info_read_failure
 from .model.abi_fundamental import AbiFundamental
@@ -475,22 +475,12 @@ def _process_member(
             raise _UnevaluableMemberLocation(name)
         bit_offset = position - byte_offset * 8
 
-    unit = None
-    if (
-        bit_size
-        and "DW_AT_bit_offset" in die.attributes
-        and "DW_AT_data_bit_offset" not in die.attributes
-    ):
-        explicit = _attr_int(die, "DW_AT_byte_size")
-        if explicit > 0 and explicit != field_byte_size:
-            unit = explicit
-
     return FieldInfo(
         name=name,
         type_name=type_name,
         byte_offset=byte_offset,
         byte_size=field_byte_size,
-        legacy_unit_bytes=unit,
+        legacy_unit_bytes=legacy_bitfield_unit_override(die, bit_size, field_byte_size),
         bit_offset=bit_offset,
         bit_size=bit_size,
         # Schema v69: the same member-DIE fact the binary-only dump's TypeField

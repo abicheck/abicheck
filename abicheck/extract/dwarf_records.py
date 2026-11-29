@@ -263,6 +263,21 @@ def backfill_variable_alignment(variables: list[Any], mangled: str, die: Any) ->
             return
 
 
+def legacy_bitfield_unit_override(
+    die: Any, bit_size: int, field_byte_size: int | None
+) -> int | None:
+    """Storage size when a legacy bit-field overrides its referenced type."""
+    if (
+        bit_size
+        and "DW_AT_bit_offset" in die.attributes
+        and "DW_AT_data_bit_offset" not in die.attributes
+    ):
+        explicit = _attr_int(die, "DW_AT_byte_size")
+        if explicit > 0 and explicit != field_byte_size:
+            return explicit
+    return None
+
+
 def bitfield_offset_bits(
     die: Any, cu: Any, byte_offset: int | None, type_bytes: int | None, width: int
 ) -> int | None:
