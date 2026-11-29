@@ -3,8 +3,9 @@
 
 from __future__ import annotations
 
+from ..model import ScopeOrigin
 from ..model.change import Change
-from ..model.owner_recovery import local_entity_prefix
+from ..model.owner_recovery import itanium_class_metadata_owner, local_entity_prefix
 from .public_surface_index import PublicSurface
 
 #: Kinds that an *undeclared export* seeding must never demote.
@@ -99,3 +100,20 @@ def headerless_local_binding(
     ):
         return True
     return False
+
+
+def public_rtti_access_loss(change: Change, surface: PublicSurface) -> bool:
+    """A header-declared exception can cross a boundary absent from its signature."""
+    if (change.kind.value, change.old_value, change.new_value) != (
+        "rtti_inheritance_changed",
+        "public",
+        "nonpublic",
+    ):
+        return False
+    name = itanium_class_metadata_owner(change.symbol or "")
+    if not name:
+        return False
+    origin = surface.origin_by_qualified_key.get(name)
+    if origin is None and "::" not in name and name not in surface.ambiguous_type_names:
+        origin = surface.origin_by_key.get(name)
+    return origin == ScopeOrigin.PUBLIC_HEADER

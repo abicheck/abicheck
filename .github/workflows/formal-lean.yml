@@ -457,11 +457,11 @@ jobs:
         env:
           BACKEND: ${{ matrix.backend }}
         run: |
-          opts=()
+          opts=(--backend "$BACKEND")
           if [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             opts+=(--silent-inventory)
           fi
-          PYTHONPATH=. python research/standard-space/map-cells.py "$RUNNER_TEMP/map.json" --backend "$BACKEND" "${opts[@]}"
+          PYTHONPATH=. python research/standard-space/map-cells.py "$RUNNER_TEMP/map.json" "${opts[@]}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: linux-x86-64-map-${{ matrix.backend }}

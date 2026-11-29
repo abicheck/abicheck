@@ -14,45 +14,8 @@
 
 """Function-entity parsing for the clang backend (ADR-061 D9).
 
-Second entity module split out of ``_ClangAstParser`` proper, after
-``enums.py``. Reads the ``_Decl`` list ``dumper_clang._ClangAstParser._walk``
-already categorized (no traversal of its own) and produces ``Function``
-model objects, using ``context.py`` for everything below the function-entity
-level — including ``RecordVtableIndex.virtual_mangled_names()``, needed here
-to recover a signature-matched virtual override that carries neither a
-``virtual`` nor an ``override`` keyword (clang's JSON gives no other signal
-for it; see that method's own docstring).
-
-``access_level``/``visibility``/``source_location``/``clang_deprecated_message``
-are NOT *implemented* here even though ``parse_functions`` needs all four:
-each is also read by variable/constant/typedef/record-field parsing (still
-in ``dumper_clang.py``), so per this package's own "shared across entity
-kinds" rule (see ``context.py``'s docstring) they live there instead — the
-role castxml's separate ``location.py`` plays, folded into ``context.py``
-here since clang's cross-entity node-inspection surface is small enough not
-to need its own module yet.
-
-``parse_functions`` takes its own default-value evaluator as an explicit
-parameter rather than importing one: the real evaluator
-(``dumper_clang._initializer_value``, itself built on ``dumper_clang._id_index``)
-depends on ``dumper_clang_expr.py``, which imports ``diff_cxx_rules``
-(classified ``compare``) for ``itanium_scope_components`` — importing either
-from here would give this ``extract``-classified package a real
-``extract -> compare`` edge, the identical reasoning ``enums.py`` already
-documents for its own ``evaluate_int`` parameter.
-
-Contract-attribute filtering, override/restrict/va-list parameter
-classification, and the eligible-override-kind set are read from
-``dumper_clang_attributes.py``/``dumper_clang_qualifiers.py`` by their
-PUBLIC names (``clang_contract_attributes``, ``clang_method_is_override``,
-``clang_param_is_restrict``, ``clang_param_is_va_list``,
-``OVERRIDE_ELIGIBLE_KINDS``, imported here under their old private aliases
-for a minimal diff against every existing call site in this module) rather
-than a still-flat sibling's private surface — those modules made the names
-public specifically for this cross-boundary read, each keeping its old
-private spelling as a back-compat alias (Codex review, PR #940), the same
-treatment ``location.py``'s ``deprecation_marker``/``contract_attributes``
-and ``context.py``'s ``is_record_definition`` already received.
+Consumes function declarations from the AST walk and uses the injected default-value
+evaluator to avoid coupling header extraction to comparison logic.
 """
 
 from __future__ import annotations

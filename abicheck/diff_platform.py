@@ -1095,11 +1095,7 @@ def _diff_symbol_version_aliases(old: AbiSnapshot, new: AbiSnapshot) -> list[Cha
 
 @registry.detector("glibcxx_dual_abi")
 def _diff_glibcxx_dual_abi(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
-    """Detect a libstdc++ dual-ABI flip (``_GLIBCXX_USE_CXX11_ABI`` 0 <-> 1).
-
-    The pairing itself lives in ``compare/glibcxx_dual_abi_pairs``; this
-    detector only reads the churned exports and emits the change.
-    """
+    """Report a libstdc++ dual-ABI flip among churned exports."""
     from .compare.glibcxx_dual_abi_pairs import pair_dual_abi_flips
     from .demangle import demangle_batch
     from .model.execution_cache import reference_mode
