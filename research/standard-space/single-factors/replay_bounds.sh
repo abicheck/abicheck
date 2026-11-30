@@ -5,9 +5,10 @@ out=${1:?provide an output directory}
 mkdir -p "$out"
 d=research/standard-space/single-factors
 python "$d/literal_reduction.py" g++ --out "$out/literal-gcc.csv"
-for family in scalar array function matrix exception indirect; do
+for family in scalar array function matrix exception indirect reference member method; do
     python "$d/parameter_spelling_grid.py" "$out/params-$family-full.csv" --family "$family"
     python "$d/parameter_spelling_grid.py" "$out/params-$family-compact.csv" --family "$family" --compact
+    python "$d/parameter_spelling_grid.py" "$out/params-$family-outcomes.csv" --family "$family" --outcomes
 done
 python "$d/check_parameter_receipts.py" "$out"
 bash "$d/binary-input-reduction.sh" > "$out/work-m1-full"

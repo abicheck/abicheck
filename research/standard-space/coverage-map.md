@@ -503,9 +503,10 @@ toolchain on PATH. From the single-factors directory run:
 
 ```bash
 results=$(mktemp -d)
-for family in scalar array function matrix exception indirect; do
+for family in scalar array function matrix exception indirect reference member method; do
   python parameter_spelling_grid.py "$results/params-$family-full.csv" --family "$family"
   python parameter_spelling_grid.py "$results/params-$family-compact.csv" --family "$family" --compact
+  python parameter_spelling_grid.py "$results/params-$family-outcomes.csv" --family "$family" --outcomes
 done
 python check_parameter_receipts.py "$results"
 ```
@@ -542,3 +543,31 @@ The importers and the measurements are trusted inputs. In particular, the
 option-client certificate reads the committed per-option reference observations.
 The array importer separately checks all full and compact checker results.
 These bounds count different operations and cannot be added.
+
+### References and pointers to members under C++23
+
+| New parameter family | Factors covered in the finite fixture | Full cells | Type representatives |
+|---|---|---:|---:|
+| Reference | Four cv combinations of int × lvalue/rvalue reference | 96 | 8 |
+| Data member pointer | Two declaring classes × mutable/const member | 48 | 4 |
+| Member function pointer | Two declaring classes × four method cv combinations × unqualified/lvalue/rvalue method × potentially throwing/nonthrowing | 576 | 48 |
+
+Each canonical type has two declaration spellings and six diagnostic-option
+configurations. For every build GCC checks the header declaration's exact
+function type against its representative before seeing the provider definition.
+The exported linkage name must also be unique among the family's representatives.
+A typed source client and a frozen importing executable supply independent
+observations. References bind a real int in the baseline. The member-pointer
+clients pass null to a provider that accepts the parameter and returns 7.
+This covers parameter type and import binding. Calling through a nonnull member
+pointer, object adjustment and representation need the M3/M4 experiments.
+
+For all nine families there are two compact schedules. Use `--compact` for
+canonical-type coverage (1,068 → 74). Use `--outcomes` for fixed-client
+source and loader exit codes within each family (1,068 → 18). Every family
+has a compatible and a broken import, so two cases per family are necessary
+for the latter observation. Run the full reference when changing the profile,
+and use the type schedule for type-specific regressions. The Lean receipt
+checks full-to-type and type-to-outcome coverage plus representative membership
+using independently executed rows from each schedule. The overall reproduction
+entry point is `replay_bounds.sh` above.

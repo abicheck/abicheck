@@ -734,3 +734,14 @@ The indirect-pointer extension brings the parameter grid to 348 → 14. The
 links the common reproduction procedure for every upper-bound row above.
 The checker input audit retains 253 comparisons. Future reductions of that
 count require an independently validated projection of detector inputs.
+
+### Separate budgets for type and fixed-client outcome coverage
+
+The reference, data-member pointer and method-pointer extension exercises
+720 additional parameter/flag cells on GCC 14.2 C++23. Across nine families,
+schedule 74 canonical declarations for type coverage or 18 cells for the
+two observable outcomes per frozen client. The complete reference contains
+1,068 cells. Preserve the type budget for changes to type parsing or mangling.
+Keep nonnull member-pointer transport and invocation in the existing M3/M4
+campaigns. The [coverage map](../../../research/standard-space/coverage-map.md#references-and-pointers-to-members-under-c23)
+records the exact factors and replay modes.
