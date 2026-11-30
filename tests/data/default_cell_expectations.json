@@ -4331,5 +4331,59 @@
   "verdict_min": "BREAKING",
   "verdict_max": null,
   "observable": true
+ },
+ "array_element_stride_grew|cxx_linux_map": {
+  "any_of": [],
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "TYPE_SIZE_CHANGED"
+  ],
+  "observable": true,
+  "verdict_max": null,
+  "verdict_min": "BREAKING"
+ },
+ "exception_base_became_private|cxx_linux_map": {
+  "any_of": [
+   [
+    "BASE_CLASS_ACCESS_NARROWED",
+    "RTTI_INHERITANCE_CHANGED"
+   ]
+  ],
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED"
+  ],
+  "observable": true,
+  "verdict_max": null,
+  "verdict_min": "BREAKING"
+ },
+ "member_data_reordered|cxx_linux_map": {
+  "any_of": [],
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "TYPE_FIELD_OFFSET_CHANGED"
+  ],
+  "observable": true,
+  "verdict_max": null,
+  "verdict_min": "BREAKING"
+ },
+ "member_virtual_slots_reordered|cxx_linux_map": {
+  "any_of": [],
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "TYPE_VTABLE_CHANGED"
+  ],
+  "observable": true,
+  "verdict_max": null,
+  "verdict_min": "BREAKING"
+ },
+ "pressure_payload_reordered|cxx_linux_map": {
+  "any_of": [],
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "TYPE_FIELD_OFFSET_CHANGED"
+  ],
+  "observable": true,
+  "verdict_max": null,
+  "verdict_min": "BREAKING"
  }
 }

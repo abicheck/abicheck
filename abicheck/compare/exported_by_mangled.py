@@ -74,7 +74,10 @@ def dual_abi_function_names(snap: AbiSnapshot) -> Mapping[str, str]:
 
     def build() -> Mapping[str, str]:
         names = {m: f.name for m, f in exported_functions_by_mangled(snap).items() if m}
-        if snap.elf and snap.elf.export_read == ExportReadState.COMPLETE:
+        if snap.elf and snap.elf.export_read in (
+            ExportReadState.COMPLETE,
+            ExportReadState.PARTIAL,
+        ):
             for symbol in snap.elf.symbols:
                 if (
                     symbol.sym_type in (SymbolType.FUNC, SymbolType.IFUNC)
@@ -85,3 +88,16 @@ def dual_abi_function_names(snap: AbiSnapshot) -> Mapping[str, str]:
         return MappingProxyType(names)
 
     return comparison_memoized("dual_abi_function_names", snap, build)
+
+
+INCOMPLETE_EXPORT_READS = frozenset({ExportReadState.PARTIAL, ExportReadState.FAILED})
+
+
+def dual_abi_function_churn(
+    old: AbiSnapshot, new: AbiSnapshot
+) -> tuple[list[str], list[str]]:
+    """Pairing requires proof that each spelling disappeared on the other side."""
+    if any(s.elf and s.elf.export_read in INCOMPLETE_EXPORT_READS for s in (old, new)):
+        return [], []
+    before, after = dual_abi_function_names(old), dual_abi_function_names(new)
+    return sorted(before.keys() - after.keys()), sorted(after.keys() - before.keys())

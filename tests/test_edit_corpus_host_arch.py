@@ -27,6 +27,12 @@ LINUX_ELF = ("linux", "elf")
 # Written out from what each edit emits (x86 asm, ``-m``/``-z x86-64-v3``
 # switches, the SysV x86-64 calling convention), not read from the operators.
 X86_ONLY = {
+    # Frozen-client obligations registered for the Linux x86-64 map.
+    "array_element_stride_grew",
+    "exception_base_became_private",
+    "member_data_reordered",
+    "member_virtual_slots_reordered",
+    "pressure_payload_reordered",
     # The union/bit-field fragments: their exact rows come from a SysV
     # x86-64 layout model (abiforge/model/layout_model.py).
     "diamond_construction_tables_reordered",

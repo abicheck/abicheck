@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from abiforge.model.linux_map_seed import ROLES as MAP_ROLES
 from abiforge.model.probes import PROBE_ROLES
 
 # (header_text, source_text). "" means "no such line in this file".
@@ -1634,6 +1635,28 @@ DIALECT_SEED = Seed(
     gate_role="dl.gate",
 )
 
+_MAP_SLOTS = tuple(f"@@{role}@@" for role in MAP_ROLES)
+MAP_SEED = Seed(
+    name="cxx_linux_map",
+    lang="c++",
+    header_template=(
+        "#ifndef EDIT_SEED_LINUX_MAP_H",
+        "#define EDIT_SEED_LINUX_MAP_H",
+        _VIS_OPEN,
+        *_MAP_SLOTS,
+        _VIS_CLOSE,
+        "#endif",
+    ),
+    source_template=(
+        '#include "edit_seed.h"',
+        "#include <cstdio>",
+        "#include <stddef.h>",
+        *_MAP_SLOTS,
+    ),
+    roles=MAP_ROLES,
+    gate_role="map.gate",
+)
+
 SEEDS: tuple[Seed, ...] = (
     C_SEED,
     CXX_SEED,
@@ -1648,5 +1671,6 @@ SEEDS: tuple[Seed, ...] = (
     BYVAL_SEED,
     LAYOUT_SEED,
     DIALECT_SEED,
+    MAP_SEED,
 )
 SEED_BY_NAME: dict[str, Seed] = {s.name: s for s in SEEDS}

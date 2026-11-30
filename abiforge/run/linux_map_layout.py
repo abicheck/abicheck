@@ -17,31 +17,32 @@ ROWS = ("L1", "L2", "A2", "A3", "D1", "A2×D1")
 
 
 def generate(root, compiler, state, backend):
-    signed, moved, wide = state
+    signed, moved, stride = state
     directory = root / "".join(str(int(bit)) for bit in state)
     directory.mkdir()
     scalar = "signed char" if signed else "unsigned char"
     fields = [f"{scalar} tag;", "unsigned char sibling;"]
     if moved:
         fields.reverse()
-    if wide:
-        fields.append("unsigned char tail[2];")
+    if stride > 2:
+        fields.append(f"unsigned char tail[{stride - 2}];")
     header = directory / "api.h"
     header.write_text(
-        "struct Row { " + " ".join(fields) + " };\nextern struct Row rows[4];\n"
+        "struct Row { " + " ".join(fields) + " };\nextern struct Row rows[7];\n"
     )
-    # Each byte has a known value, including the tail. A frozen index of one
-    # stays inside the allocation for either stride in either direction.
+    # Each byte has a known value, including the tail. Even the largest frozen
+    # offset (3 * 4 + 1) fits the smallest provider (7 * 2 bytes).
     data = []
-    for i in range(4):
-        tail = f", .tail={{{210 + i},{220 + i}}}" if wide else ""
+    for i in range(7):
+        values = ", ".join(str(base + i) for base in (210, 220)[: stride - 2])
+        tail = f", .tail={{{values}}}" if values else ""
         tag = i - 16 if signed else 240 + i
         data.append(f"{{.tag={tag}, .sibling={180 + i}{tail}}}")
     library = directory / "librows.so"
     subprocess.run(
         [compiler, "-std=c17", "-shared", "-fPIC", "-s", "-x", "c", "-", "-o", library],
         cwd=directory,
-        input='#include "api.h"\nstruct Row rows[4] = {' + ",".join(data) + "};",
+        input='#include "api.h"\nstruct Row rows[7] = {' + ",".join(data) + "};",
         text=True,
         check=True,
     )
@@ -54,7 +55,7 @@ def generate(root, compiler, state, backend):
         text=True,
         check=True,
         input='#include "api.h"\n#include <stdio.h>\nint main(void) {'
-        'printf("%d %d", rows[0].tag, rows[1].tag); }',
+        'for (int i = 0; i < 4; ++i) printf("%d ", rows[i].tag); }',
     )
     relocs = subprocess.check_output(["readelf", "-Wr", client], text=True)
     if not re.search(r"R_X86_64_GLOB_DAT\s+\S+\s+rows\b", relocs):
@@ -65,20 +66,20 @@ def generate(root, compiler, state, backend):
 
 
 def expected(old, new):
-    signed, moved, wide = old
-    _, new_moved, new_wide = new
+    signed, moved, stride = old
+    _, new_moved, new_stride = new
 
     def read(offset):
-        index, field = divmod(offset, 4 if new_wide else 2)
+        index, field = divmod(offset, new_stride)
         slots = [180, 240] if new_moved else [240, 180]
         value = (slots + [210, 220])[field] + index
         return value - 256 if signed and value >= 128 else value
 
-    return [read(int(moved)), read((4 if wide else 2) + int(moved))]
+    return [read(i * stride + int(moved)) for i in range(4)]
 
 
 def campaign(root, compiler, backend):
-    states = list(itertools.product((False, True), repeat=3))
+    states = list(itertools.product((False, True), (False, True), (2, 3, 4)))
     artifacts = {s: generate(root, compiler, s, backend) for s in states}
     for old, new in itertools.product(states, repeat=2):
         client, before = artifacts[old]
@@ -122,7 +123,7 @@ def main():
         map={
             key: "sampled" if key in ROWS else "outside this campaign" for key in labels
         },
-        states=["signed_tag", "tag_at_offset_one", "four_byte_stride"],
+        states=["signed_tag", "tag_at_offset_one", "stride_bytes"],
         results=results,
     )
     args.output.write_text(json.dumps(report, indent=2) + "\n")
