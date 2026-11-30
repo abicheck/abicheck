@@ -10,7 +10,12 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from abiforge.checkers.abicheck import judged, snapshot, try_profile_snapshot
+from abiforge.checkers.abicheck import (
+    judged,
+    snapshot,
+    snapshot_input_digest,
+    try_profile_snapshot,
+)
 from abiforge.model.compiler_inventory import optimizer_toggles, option_inventory
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.single_factor_reduction import (
@@ -230,6 +235,7 @@ def option_campaign(
     candidates=(),
     excluded=(),
     reference=False,
+    audit_snapshot_inputs=False,
 ):
     rows = []
     replay_cache = {}
@@ -329,6 +335,9 @@ def option_campaign(
                     backend=backend,
                     gcc_options=None,
                 )
+        inputs = {}
+        if audit_snapshot_inputs and current is not None:
+            inputs["header_snapshot_sha256"] = snapshot_input_digest(current)
         dwarf = None
         if error and extra:
             debug_after, debug_error = try_profile_snapshot(
@@ -339,6 +348,8 @@ def option_campaign(
                 backend=backend,
                 gcc_options=None,
             )
+            if audit_snapshot_inputs and debug_after is not None:
+                inputs["dwarf_snapshot_sha256"] = snapshot_input_digest(debug_after)
             dwarf = (
                 {"verdict": "UNAVAILABLE", "error": debug_error}
                 if debug_error
@@ -358,6 +369,7 @@ def option_campaign(
             dict(
                 flag=flag,
                 observed=values,
+                **inputs,
                 provider_sha256=raw_digest,
                 replay_sha256=digest,
                 client_executed=replayed,
@@ -389,6 +401,11 @@ def main():
         action="store_true",
         help="execute the reviewed equivalent and irrelevant variants too",
     )
+    parser.add_argument(
+        "--audit-snapshot-inputs",
+        action="store_true",
+        help="record complete public snapshot digests for option comparisons",
+    )
     args = parser.parse_args()
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         parser.error("the option witness requires Linux x86-64 LP64")
@@ -418,6 +435,7 @@ def main():
             extra=extra,
             candidates=candidates,
             reference=args.reference,
+            audit_snapshot_inputs=args.audit_snapshot_inputs,
             excluded=() if args.reference else tuple(rule.factor for rule in decisions),
         )
     with MAP.open() as file:
