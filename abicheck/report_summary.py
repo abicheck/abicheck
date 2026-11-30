@@ -132,6 +132,8 @@ class ReportSummary:
     #: the three sum to every ``COMPATIBLE`` finding. Defaulted so a caller
     #: building the pre-6.0 shape keeps working.
     informational: int = 0
+    removed_exports: int = 0
+    removal_detector_findings: int = 0
 
 
 @dataclass(frozen=True)
@@ -338,7 +340,12 @@ def build_summary(
             [verdict_of(c) for c in evaluated] if findings is not None else None
         ),
     )
+    from .report.weak_removals import removal_counts
+
+    removed, findings_count = removal_counts(breaking)
     return ReportSummary(
+        removed_exports=removed,
+        removal_detector_findings=findings_count,
         breaking=len(breaking),
         source_breaks=len(source_breaks),
         risk_count=len(risk),

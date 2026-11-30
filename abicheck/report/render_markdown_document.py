@@ -595,8 +595,37 @@ def render_markdown_document(doc: ReportDocument) -> str:
             lines += list(group["note_lines"])
             lines.append("")
         fmt = _render_change_row_oneline if group["oneline"] else _render_change_row
+        from .weak_removals import EXPORT_REMOVAL_KINDS
+
+        removals: dict[str, list[Any]] = {}
         for row in group["rows"]:
-            lines.append(fmt(row))
+            if row["kind"] in EXPORT_REMOVAL_KINDS:
+                removals.setdefault(row["symbol"], []).append(row)
+        rendered = set()
+        for row in group["rows"]:
+            symbol = row["symbol"]
+            related = removals.get(symbol, [])
+            if row["kind"] not in EXPORT_REMOVAL_KINDS or len(related) < 2:
+                lines.append(fmt(row))
+                continue
+            if symbol in rendered:
+                continue
+            rendered.add(symbol)
+            lines.append(f"### {md_text(symbol, code=True)}")
+            names = dict.fromkeys(
+                r["demangled_symbol"] for r in related if r.get("demangled_symbol")
+            )
+            lines.extend(md_text(name, code=True) for name in names)
+            if any(r.get("symbol_binding") == "weak" for r in related):
+                lines.append("Weak export binding.")
+            if any(r["kind"] == "func_removed_elf_only" for r in related) and not any(
+                (r.get("surface_facts") or {}).get("declared_in_headers") == "true"
+                for r in related
+            ):
+                lines.append(
+                    "Public declaration unverified by the ELF-only removal detector."
+                )
+            lines.extend(fmt(r) for r in related)
         lines += render_kind_rollups(_kind_rollups_from_mapping(group.get("rollups")))
         lines.append("")
     lines += _render_not_evaluated_lines(d["not_evaluated"])

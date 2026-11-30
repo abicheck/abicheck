@@ -108,6 +108,8 @@ def to_stat(result: DiffResult, *, envelope: ReportEnvelope) -> str:
         "verdict_label": outcome.verdict_label,
         "summary": {
             "breaking": summary.breaking,
+            "removed_exports": summary.removed_exports,
+            "removal_detector_findings": summary.removal_detector_findings,
             "source_breaks": summary.source_breaks,
             "risk_changes": summary.risk_count,
             "compatible_additions": summary.compatible_additions,
@@ -173,6 +175,8 @@ def to_stat_json(
         "policy": effective_policy,
         "summary": {
             "breaking": summary.breaking,
+            "removed_exports": summary.removed_exports,
+            "removal_detector_findings": summary.removal_detector_findings,
             "source_breaks": summary.source_breaks,
             "risk_changes": summary.risk_count,
             "compatible_additions": summary.compatible_additions,

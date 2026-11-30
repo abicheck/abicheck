@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Compare embedded image inventories at the coverage the reader established."""
+
+from ..diff_helpers import make_change
+from ..model.change import Change
+from ..model.change_catalog.kinds import ChangeKind
+from ..model.elf_facts import ElfMetadata
+
+
+def compare_sycl_images(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
+    before, after = old.sycl_images, new.sycl_images
+    if not before and not after:
+        return []
+
+    def complete(rows: list[dict[str, str]] | None) -> bool:
+        return rows is not None and all(
+            row["target"] and row["format"] != "unknown" for row in rows
+        )
+
+    if not complete(before) or not complete(after):
+        return [
+            make_change(ChangeKind.SYCL_IMAGE_COVERAGE_UNKNOWN, symbol="sycl::images")
+        ]
+
+    def layout(rows: list[dict[str, str]]) -> str:
+        return ", ".join(
+            sorted(f"{r['target']} ({r['format']}, {r['section']})" for r in rows)
+        )
+
+    assert before is not None and after is not None
+    removed = {r["target"] for r in before} - {r["target"] for r in after}
+    if removed and not after:
+        # A new container with an unfamiliar name could hold the old targets.
+        return [
+            make_change(ChangeKind.SYCL_IMAGE_COVERAGE_UNKNOWN, symbol="sycl::images")
+        ]
+    if removed:
+        return [
+            make_change(ChangeKind.SYCL_IMAGE_TARGET_REMOVED, symbol=t)
+            for t in sorted(removed)
+        ]
+    if layout(before) != layout(after):
+        return [
+            make_change(
+                ChangeKind.SYCL_IMAGE_PACKAGING_CHANGED,
+                symbol="sycl::images",
+                old=layout(before),
+                new=layout(after),
+            )
+        ]
+    return []

@@ -71,6 +71,7 @@ __all__ = [
     "EXPORT_READ",
     "MACHO_OBJECT_SIZES",
     "ELF_RTTI_ACCESS",
+    "ELF_SYCL_IMAGES",
     "ELF_VTT_ENTRIES",
     "FINAL_MEMBER_FUNCTIONS",
     "RECORD_CALL_TRAITS",
@@ -186,6 +187,29 @@ MACHO_OBJECT_SIZES: ExtensionFact[dict[str, Any]] = ExtensionFact(
     owner="ADR-062",
     encode=_macho_sizes_codec,
     decode=_macho_sizes_codec,
+)
+
+
+def _sycl_images_codec(value: Any) -> list[dict[str, str]]:
+    if not isinstance(value, list) or not all(
+        isinstance(row, dict)
+        and all(
+            isinstance(row.get(key), str) for key in ("section", "target", "format")
+        )
+        for row in value
+    ):
+        raise ValueError("invalid SYCL image inventory")
+    return value
+
+
+ELF_SYCL_IMAGES = ExtensionFact(
+    name="abicheck.elf_sycl_images",
+    section="binary",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="embedded image coverage unknown",
+    owner="ADR-062",
+    encode=_sycl_images_codec,
+    decode=_sycl_images_codec,
 )
 
 
@@ -674,6 +698,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         CXX_CONCEPT_CONSTRAINTS,
         CXX_TEMPLATE_DEFAULTS,
         ELF_RTTI_ACCESS,
+        ELF_SYCL_IMAGES,
         ELF_VTT_ENTRIES,
         EXPORT_READ,
         FINAL_MEMBER_FUNCTIONS,
