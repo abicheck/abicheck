@@ -8,6 +8,7 @@ import os
 import platform
 import subprocess
 import tempfile
+from contextlib import nullcontext
 from pathlib import Path
 
 from abiforge.checkers.abicheck import judged, snapshot, try_profile_snapshot
@@ -192,12 +193,23 @@ def header_campaign(root, cc, std, backend, *, reference=False, edits=HEADERS):
             )
             if (client.returncode == 0) != (side == "old" or edit.compatible):
                 raise ValueError((edit.name, side, client.stderr))
+            if edit.name in PROJECT_CONTROLS:
+                run(
+                    [cc, *flags, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
+                    path,
+                    '#include "api.hpp"\n' + PROJECT_CONTROLS[edit.name],
+                )
             snapshots.append(inspect(lib, header, backend, flags))
         rows.append(
             dict(
                 name=edit.name,
                 grammar=edit.grammar,
                 old_client_compiles=edit.compatible,
+                **(
+                    {"preserving_client_compiles": True}
+                    if edit.name in PROJECT_CONTROLS
+                    else {}
+                ),
                 checker=answer(*snapshots),
             )
         )
@@ -399,6 +411,11 @@ def option_campaign(
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument(
+        "--work-dir",
+        type=Path,
+        help="create a directory to retain generated releases and runnable consumer manifests",
+    )
     parser.add_argument("--cc", default="g++")
     parser.add_argument("--std", choices=DRAFT, default="c++20")
     parser.add_argument("--backend", choices=("castxml", "clang"), default="castxml")
@@ -427,7 +444,13 @@ def main():
     )
     decisions = option_decisions(gcc_version)
     candidates = () if clang else (*COLOR_ALIASES, *FORMATTING)
-    with tempfile.TemporaryDirectory() as tmp:
+    if args.work_dir is not None:
+        args.work_dir.mkdir(parents=True, exist_ok=False)
+    with (
+        nullcontext(args.work_dir)
+        if args.work_dir is not None
+        else tempfile.TemporaryDirectory()
+    ) as tmp:
         params = parameter_campaign(Path(tmp), args.cc, args.std, args.backend)
         headers = header_campaign(
             Path(tmp), args.cc, args.std, args.backend, reference=args.reference
