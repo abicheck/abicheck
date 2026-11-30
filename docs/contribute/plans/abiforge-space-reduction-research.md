@@ -687,7 +687,7 @@ from checker ChangeKinds and from already-proved local representative counts.
 ## Lowering the language and compiler-option upper bounds
 
 Track the observation and unit of work for each bound in the
-[coverage map](../../../research/standard-space/coverage-map.md). A draft
+[coverage map](https://github.com/abicheck/abicheck/blob/main/research/standard-space/coverage-map.md). A draft
 grammar head and an advertised driver spelling are inventory units. Neither
 alone defines a replacement scenario. Within GCC 14.2 / C++23 the inventories
 contain 351 grammar heads and 1,889 advertised option spellings.
@@ -722,7 +722,7 @@ reductions in this order:
 
 The multidimensional and callback-exception items now have a full GCC replay
 and a finite Lean certificate together with the three earlier parameter grids
-(306 → 11). The [map gives the reproduction commands and theorem scope](../../../research/standard-space/coverage-map.md#lean-checked-finite-coverage-of-the-five-c-parameter-grids).
+(306 → 11). The [map gives the reproduction commands and theorem scope](https://github.com/abicheck/abicheck/blob/main/research/standard-space/coverage-map.md#lean-checked-finite-coverage-of-the-five-c-parameter-grids).
 The campaign certificate ledger below records the subsequent kernel checks for
 M1, single-option trials, configuration projections and frozen array clients. A checker projection still needs a
 detector-specific evidence and attribution argument.
@@ -730,7 +730,7 @@ detector-specific evidence and attribution argument.
 ### Campaign certificate ledger
 
 The indirect-pointer extension brings the parameter grid to 348 → 14. The
-[coverage map](../../../research/standard-space/coverage-map.md#certificates-for-the-upper-bound-ledger)
+[coverage map](https://github.com/abicheck/abicheck/blob/main/research/standard-space/coverage-map.md#certificates-for-the-upper-bound-ledger)
 links the common reproduction procedure for every upper-bound row above.
 The checker input audit retains 253 comparisons. Future reductions of that
 count require an independently validated projection of detector inputs.
@@ -743,7 +743,7 @@ schedule 74 canonical declarations for type coverage or 18 cells for the
 two observable outcomes per frozen client. The complete reference contains
 1,068 cells. Preserve the type budget for changes to type parsing or mangling.
 Keep nonnull member-pointer transport and invocation in the existing M3/M4
-campaigns. The [coverage map](../../../research/standard-space/coverage-map.md#references-and-pointers-to-members-under-c23)
+campaigns. The [coverage map](https://github.com/abicheck/abicheck/blob/main/research/standard-space/coverage-map.md#references-and-pointers-to-members-under-c23)
 records the exact factors and replay modes.
 
 The variadic callback extension adds 24 full cells and two canonical types.
