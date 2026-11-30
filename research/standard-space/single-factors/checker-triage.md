@@ -155,3 +155,15 @@ python research/standard-space/single-factors/replay_disputed_projects.py --fron
 python research/standard-space/single-factors/replay_disputed_projects.py --frontend clang --expose-record
 python research/standard-space/single-factors/replay_disputed_projects.py --frontend castxml --expose-record
 ```
+
+### Comparing the same consumer across releases
+
+Run `replay_disputed_projects.py --with-probes --frontend clang` (or
+`--frontend castxml`) to supply both measured consumer matrices through
+the normal comparison CLI. The [36 paired results](matched-consumer-results.csv)
+include the compiler errors and per-frontend verdicts for all 18 edits.
+The two compilers reject the affected client only on replacement; the
+preserving client compiles on both releases. For each frontend 17 cases
+return API_BREAK (exit 2), and the designated initializer also produces a
+layout finding and returns BREAKING (exit 4). Without matrices, the
+Clang global-record closure fix alone now retains both field offset changes.

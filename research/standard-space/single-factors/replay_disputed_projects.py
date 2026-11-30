@@ -9,20 +9,12 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from audit_registered_clients import SIBLINGS
-
 from abicheck.probe_harness import parse_probe_spec, run_probe_matrix
 from abicheck.storage.snapshot_codec import write_snapshot
+from abicheck.workflows.findings import write_matrix_snapshot
 from abiforge.checkers.abicheck import snapshot
+from abiforge.model.consumer_witnesses import PROJECT_CONTROLS, probe_manifest
 from abiforge.model.single_factors import HEADERS
-
-PROJECT_CONTROLS = {
-    **SIBLINGS,
-    "deduction-guide": "S<long> use(){return S<long>(1);}",
-    "constraint": "void use(){f(1);}",
-    "concept": "static_assert(C<int>);",
-    "designated-init": "S s{.x=1};",
-}
 
 
 def release(path, declarations, edit, expect_rejection, frontend, expose_record):
@@ -53,31 +45,12 @@ def release(path, declarations, edit, expect_rejection, frontend, expose_record)
     subprocess.run(
         ["g++", "-shared", "-s", "provider.o", "-o", library], cwd=path, check=True
     )
-    spec = parse_probe_spec(
-        {
-            "name": edit.name,
-            "configurations": [
-                {
-                    "id": ident,
-                    "compiler": compiler,
-                    "flags": [dialect_flag, "-pedantic-errors"],
-                    "include_dirs": [str(include)],
-                }
-                for ident, compiler in (("gcc", "g++"), ("clang", "clang++"))
-            ],
-            "probes": [
-                {"name": label, "headers": ["api.hpp"], "body": body}
-                for label, body in (
-                    ("client", edit.client),
-                    ("sibling", PROJECT_CONTROLS[edit.name]),
-                )
-            ],
-        }
-    )
+    spec = parse_probe_spec(probe_manifest(edit, include))
     work = path / "probes"
     matrix = run_probe_matrix(
         spec, library_name="probe", version=path.name, work_dir=work, snapshot=False
     )
+    write_matrix_snapshot(matrix, path / "probes.json")
     diagnostics = {}
     for result in matrix.results:
         if expect_rejection and result.probe_id == "client":
@@ -131,6 +104,11 @@ def main():
         action="store_true",
         help="run designated-init with S also used by an exported function",
     )
+    parser.add_argument(
+        "--with-probes",
+        action="store_true",
+        help="compare with matched consumer compiler evidence",
+    )
     args = parser.parse_args()
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(
@@ -169,8 +147,24 @@ def main():
             )
             if old_producer != producer:
                 raise ValueError((edit.name, old_producer, producer))
+            evidence = []
+            if args.with_probes:
+                for side in ("old", "new"):
+                    evidence.extend(
+                        ["--build-info", f"{side}={root / side / 'probes.json'}"]
+                    )
             result = subprocess.run(
-                ["abicheck", "compare", old, new, "--depth", "source", "-o", "json=-"],
+                [
+                    "abicheck",
+                    "compare",
+                    old,
+                    new,
+                    "--depth",
+                    "source",
+                    "-o",
+                    "json=-",
+                    *evidence,
+                ],
                 text=True,
                 capture_output=True,
                 timeout=120,
@@ -181,6 +175,10 @@ def main():
                 )
             report = json.loads(result.stdout)
             findings = sorted({c["kind"] for c in report["changes"]})
+            if args.with_probes and (
+                "consumer_probe_rejected" not in findings or result.returncode == 0
+            ):
+                raise ValueError((edit.name, report["verdict"], findings))
             writer.writerow(
                 (
                     edit.name,

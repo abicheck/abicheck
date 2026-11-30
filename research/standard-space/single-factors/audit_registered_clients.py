@@ -15,27 +15,12 @@ from replay_header_sources import (
 )
 
 from abiforge.model.config import STANDARD_BY_NAME
-from abiforge.model.single_factors import HEADERS, applies_in
-from abiforge.run.single_factors import DRAFT, header_campaign, parameter_campaign
 
 # A second use of the *same* changed header that remains valid on both sides.
 # These isolate the dependency that makes each of the 14 disputed clients fail.
-SIBLINGS = {
-    "using-overload": "void use(D d){d.f(1); d.B::f();}",
-    "retarget-namespace-alias": "A::X item;",
-    "remove-using-directive": "api::X item;",
-    "dynamic-throw-contract": "void use(){f();}",
-    "override-exception-list": "struct D:B{void f() throw(int) override;};",
-    "conditional-noexcept": "void use(){f();}",
-    "lookup-original-namespace": "A::X item;",
-    "instantiate-in-header": "S<int> item;",
-    "rename-namespace-alias": "namespace client=impl;",
-    "change-namespace-import": "A::X item;",
-    "change-qualified-namespace": "A::N::X item;",
-    "public-header-name": '#include <climits>\nstatic_assert(CHAR_BIT>=8,"bits");',
-    "preprocessor-control-line": '#ifdef API\nstatic_assert(API==1,"value");\n#endif',
-    "remove-header-guard": "S item;",
-}
+from abiforge.model.consumer_witnesses import PROJECT_CONTROLS
+from abiforge.model.single_factors import HEADERS, applies_in
+from abiforge.run.single_factors import DRAFT, header_campaign, parameter_campaign
 
 
 def audit(root, standard, cc, clang, writer):
@@ -77,10 +62,10 @@ def audit(root, standard, cc, clang, writer):
                     (standard, edit.name, side, "GCC/Clang disagreement", diagnostic)
                 )
             surfaces.append(surface)
-            if edit.name in SIBLINGS:
+            if edit.name in PROJECT_CONTROLS:
                 sibling_error = compile_client(
                     path,
-                    SIBLINGS[edit.name],
+                    PROJECT_CONTROLS[edit.name],
                     clang,
                     [f"-std={standard}", "-I", str(path)],
                 )

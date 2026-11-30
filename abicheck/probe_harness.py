@@ -54,6 +54,7 @@ schema it fills is ``model``-owned so the compare-layer detectors in
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -242,6 +243,10 @@ def parse_probe_spec(data: dict[str, Any]) -> ProbeSpec:
         if required not in data:
             raise ValueError(f"probe spec missing required key {required!r}")
 
+    release_root = data.get("release_root")
+    if release_root is not None and not isinstance(release_root, str):
+        raise ValueError("probe release_root must be a path string")
+
     configs: list[ProbeConfiguration] = []
     for c in data["configurations"]:
         raw_flags = _validate_string_sequence("flags", c.get("flags", []))
@@ -270,6 +275,7 @@ def parse_probe_spec(data: dict[str, Any]) -> ProbeSpec:
         )
 
     return ProbeSpec(
+        release_root=release_root,
         name=data["name"],
         configurations=tuple(configs),
         probes=tuple(probes),
@@ -342,6 +348,29 @@ def _snapshot_object_file(obj_path: Path) -> AbiSnapshot:
 # ---------------------------------------------------------------------------
 
 
+def _configuration_identity(
+    cfg: ProbeConfiguration, release_root: str | None
+) -> str | None:
+    """Relocate only explicitly identified release headers between checkouts."""
+    from .extract.headers.toolchain import _resolved_tool
+
+    try:
+        _, _, _, digest = _resolved_tool(cfg.compiler)
+    except OSError:
+        return None
+    root = Path(release_root).resolve() if release_root else None
+    includes = []
+    for directory in cfg.include_dirs:
+        path = Path(directory).resolve()
+        if root is not None and path.is_relative_to(root):
+            includes.append(("release", str(path.relative_to(root))))
+        else:
+            includes.append(("external", str(path)))
+    return json.dumps(
+        [cfg.compiler, digest, cfg.flags, sorted(cfg.defines.items()), includes]
+    )
+
+
 def run_probe_matrix(
     spec: ProbeSpec,
     *,
@@ -371,6 +400,7 @@ def run_probe_matrix(
     cxx_stds: dict[str, int | None] = {}
     try:
         for cfg in spec.configurations:
+            identity = _configuration_identity(cfg, spec.release_root)
             cxx_stds[cfg.id] = cfg.cxx_std
             for probe in spec.probes:
                 obj_path, err = _compile_probe(probe, cfg, work_dir_path)
@@ -388,6 +418,11 @@ def run_probe_matrix(
                         probe_id=probe.name,
                         object_path=str(obj_path) if obj_path else None,
                         snapshot=snap,
+                        witness_digest=hashlib.sha256(
+                            json.dumps([probe.render(), identity]).encode()
+                        ).hexdigest()
+                        if identity
+                        else None,
                         error=err,
                     )
                 )

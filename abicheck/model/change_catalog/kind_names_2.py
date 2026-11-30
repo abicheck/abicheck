@@ -315,6 +315,7 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
         "api_depends_on_consumer_env",
         "── Build-configuration / probe-harness patterns (PR-C) ────────────── -- See examples/case97_api_depends_on_consumer_env/README.md",
     ),
+    ("CONSUMER_PROBE_REJECTED", "consumer_probe_rejected", None),
     ("CONCEPT_TIGHTENED", "concept_tightened", None),
     (
         "CONCEPT_CONSTRAINT_CHANGED",

@@ -111,6 +111,7 @@ from ..compare.surface_graph import (
     referenced_identifiers_by_node,
 )
 from ..diff_cxx_rules import owner_class_of
+from ..model.availability import FactStatus
 from ..model.cxx_artifact_symbols import is_cxx_class_artifact_symbol
 from ..model.edge_coverage import EdgeAnswer
 from ..model.graph_join import EDGE_KIND_EXPORTS
@@ -634,6 +635,14 @@ def _record_is_confirmed_public_seed(
     ``surface.py``'s original -- see its own docstring for the full
     five-condition rationale, preserved in this migration's git history)."""
     qname = rec.qualified_name
+    # Clang explicitly records PRESENT(None) for a global declaration.
+    # Older snapshots may instead lack scope information altogether.
+    if (
+        not qname
+        and rec.qualified_name_fact is not None
+        and rec.qualified_name_fact.status is FactStatus.PRESENT
+    ):
+        qname = rec.name
     if not qname:
         return False
     return bool(
