@@ -110,6 +110,11 @@ inventory keeps unreviewed spellings. No empirical equality authorizes pruning.
 The [reference run and scope](single-factors/README.md#reduction-audit) specify
 how to replay the planned variants.
 
+The [six-axis configuration experiment](single-factors/README.md#factorial-configuration-experiment)
+exercises all 64 combinations before selecting eight representative builds.
+It keeps optimization and RTTI together for a macro-dependent exported
+function and records which axes changed each observation.
+
 ## From P0 to language coverage
 
 Build a separate clause crosswalk per C/C++ revision and compatibility direction. For source clients include preprocessing and conditional declarations, parsing, lookup and ADL, overload selection and conversions, templates/deduction/constraints, initialization and aggregates, constant evaluation, exceptions and special members, ODR/linkage and modules. For each classify old/new compile, selected entity, resulting constant/type and link/runtime outcome as applicable. A compiling source client can silently bind to a different overload.

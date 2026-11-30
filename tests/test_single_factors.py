@@ -46,6 +46,16 @@ def test_single_factor_cpp20_receipt(tmp_path, monkeypatch):
         if not r["frozen_object_links"]
     )
     assert receipt["option_trials"][0]["checker"]["verdict"] == "NO_CHANGE"
+    representatives = {}
+    for row in receipt["option_trials"]:
+        if "unavailable" in row:
+            continue
+        digest = row["replay_sha256"]
+        assert row["client_executed"] == (digest not in representatives)
+        representative = representatives.setdefault(digest, row)
+        assert row["representative_flag"] == representative["flag"]
+        assert row["observed"] == representative["observed"]
+        assert "checker" in row
 
 
 def test_scoped_reduction_reference_and_fail_closed():
@@ -104,3 +114,38 @@ def test_optimization_is_observable_through_a_public_header(tmp_path):
         assert name in subprocess.check_output(
             ["nm", "-C", "--defined-only", obj], text=True
         )
+
+
+@pytest.mark.integration
+def test_replay_key_ignores_only_build_id_bytes(tmp_path):
+    import subprocess
+
+    if platform.system() != "Linux" or not shutil.which("g++"):
+        pytest.skip("requires GNU C++ and ELF linker")
+    library = tmp_path / "libprobe.so"
+
+    def key(build_id, value):
+        subprocess.run(
+            [
+                "g++",
+                "-x",
+                "c++",
+                "-shared",
+                "-fPIC",
+                "-s",
+                f"-Wl,--build-id=0x{build_id}",
+                "-o",
+                library,
+                "-",
+            ],
+            text=True,
+            check=True,
+            input=f'extern "C" int observed() {{return {value};}}',
+        )
+        return single_factors.replay_key(library)
+
+    original = key("12345678", 1)
+    other_id = key("23456789", 1)
+    assert original[0] != other_id[0]
+    assert original[1] == other_id[1]
+    assert original[1] != key("12345678", 2)[1]

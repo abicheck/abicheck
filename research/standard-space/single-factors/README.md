@@ -111,3 +111,51 @@ and actual CastXML verdict for each reviewed variant. GCC accepted
 checker frontend could not acquire that header snapshot. Its status remains
 UNAVAILABLE for this input. Other GCC versions schedule the presentation
 candidates until their rules are reviewed.
+
+## Factorial configuration experiment
+
+GCC 14.2.0 on x86_64-linux-gnu compiled all 64 cells of a six-factor grid.
+Each axis has two explicit levels in `configuration_grid.py`: C++11/C++23,
+O0/O2, enum width, packing, RTTI and char signedness. The
+[reference CSV](configuration-grid.csv) records five scalar/layout measurements
+and two demangled symbol names. For each observation the experiment compares
+all 32 edges of every axis, including contexts in which other switches differ.
+
+| Observation | Axes with a distinguishing edge | Required projected cells |
+|---|---|---:|
+| Row layout, enum width and char signedness | enum, pack, character | 8 |
+| Function selected by optimization and RTTI macros | opt, rtti | 4 |
+| Function selected by the language mode | dialect | 2 |
+
+Eight actual configurations cover all three sets of projected cells at once.
+Eight is minimal for that criterion because the layout observation alone has
+eight distinct outcomes. The two switches for the joint function each preserve
+the baseline when changed alone. Together they change the exported spelling.
+The compact replay checks the three observations in every selected cell against
+the full reference. Run the full grid to detect new dependencies in omitted
+cells after changing the fixture, toolchain or contract.
+
+```sh
+python research/standard-space/single-factors/configuration_grid.py /tmp/grid.csv
+python research/standard-space/single-factors/configuration_grid.py /tmp/grid-compact.csv --compact
+```
+
+The existing single-factor option campaign also records a SHA-256 digest for
+each stripped provider. For the replay key it masks only the GNU build-ID
+descriptor, which the fixture never reads, and compares all remaining bytes.
+The actual provider and its metadata remain intact for both execution and
+checking. Its client, dependencies and contract stay fixed
+within the run. Each option still gets its own header comparison and original
+evidence disposition. Reference mode reruns each client and checks agreement
+even for matching replay keys. GCC sweep builds remap the temporary directory in
+debug info so build IDs do not depend on per-cell directory names.
+
+GCC 14.2.0 / C++23 / CastXML measured 253 scheduled option cells including
+the baseline. With stable debug paths but raw stripped bytes there were 252
+distinct providers. Masking the build-ID descriptor yielded 20 replay keys.
+All 253 common cells matched individual reference executions on the nine
+client values, header findings or acquisition failure, and DWARF fallback.
+Reference mode executed all 261 trials including eight diagnostic candidates.
+The [per-option receipt](provider-replay.csv) records the original and replay
+hashes, representative, values and verdicts. These counts measure client
+executions saved, not total build time or checker comparisons removed.

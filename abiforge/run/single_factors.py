@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import hashlib
 import json
 import os
 import platform
@@ -179,10 +180,41 @@ static long facts(int i) {
 """
 
 
+def replay_key(library):
+    """Compare every provider byte except this fixture's unobserved GNU build ID."""
+    from io import BytesIO
+
+    from elftools.elf.elffile import ELFFile
+
+    data = bytearray(library.read_bytes())
+    raw = hashlib.sha256(data).hexdigest()
+    section = ELFFile(BytesIO(data)).get_section_by_name(".note.gnu.build-id")
+    if section is not None:
+        for note in section.iter_notes():
+            if note["n_name"] == "GNU" and note["n_type"] == "NT_GNU_BUILD_ID":
+                # The descriptor follows the 12-byte note header and padded name.
+                start = note["n_offset"] + 12 + ((note["n_namesz"] + 3) // 4) * 4
+                end = start + note["n_descsz"]
+                if end > section["sh_offset"] + section["sh_size"]:
+                    raise ValueError("build ID extends beyond its section")
+                data[start:end] = bytes(note["n_descsz"])
+    return raw, hashlib.sha256(data).hexdigest()
+
+
 def option_campaign(
-    root, cc, std, backend, *, clang=False, extra=None, candidates=(), excluded=()
+    root,
+    cc,
+    std,
+    backend,
+    *,
+    clang=False,
+    extra=None,
+    candidates=(),
+    excluded=(),
+    reference=False,
 ):
     rows = []
+    replay_cache = {}
     for n, flag in enumerate(
         f
         for f in dict.fromkeys([None, *OPTIONS, *(extra or {}), *candidates])
@@ -212,6 +244,7 @@ def option_campaign(
                 "-shared",
                 "-fPIC",
                 "-g" if extra else "-s",
+                *([f"-fdebug-prefix-map={path}=."] if extra else []),
                 "-x",
                 "c++",
                 "-",
@@ -237,12 +270,26 @@ def option_campaign(
                 '#include "api.hpp"\nextern "C" int printf(const char*, ...);\n'
                 'int main(){for(int i=0;i<9;++i)printf("%ld ",observed(i));}',
             )
-        values = list(
-            map(
-                int,
-                run(["env", f"LD_LIBRARY_PATH={path}", client], path).stdout.split(),
+        # This client and its loader environment are fixed within the campaign.
+        # The provider reads only its own scalar/layout facts. Other campaign
+        # inputs (header flags, DWARF) are still checked independently below.
+        raw_digest, digest = replay_key(lib)
+        cached = replay_cache.get(digest)
+        replayed = reference or cached is None
+        if replayed:
+            values = list(
+                map(
+                    int,
+                    run(
+                        ["env", f"LD_LIBRARY_PATH={path}", client], path
+                    ).stdout.split(),
+                )
             )
-        )
+            if cached is not None and cached[1] != values:
+                raise ValueError(f"equivalent provider replays disagree for {flag}")
+            replay_cache.setdefault(digest, (flag, values))
+        else:
+            values = cached[1]
         current, error = try_profile_snapshot(
             lib,
             [header],
@@ -293,6 +340,10 @@ def option_campaign(
             dict(
                 flag=flag,
                 observed=values,
+                provider_sha256=raw_digest,
+                replay_sha256=digest,
+                client_executed=replayed,
+                representative_flag=replay_cache[digest][0],
                 compiler_diagnostics=built.stderr.replace(str(path), "<build>").strip(),
                 changed_indices=changes,
                 dwarf_fallback=dwarf,
@@ -348,6 +399,7 @@ def main():
             clang=clang,
             extra=extra,
             candidates=candidates,
+            reference=args.reference,
             excluded=() if args.reference else tuple(rule.factor for rule in decisions),
         )
     with MAP.open() as file:
