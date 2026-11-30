@@ -182,6 +182,7 @@ UNVERIFIED = frozenset(
         "consumer_required_symbol_removed",
         "cpo_kind_changed",
         "cpu_dispatch_isa_dropped",
+        "func_constexpr_removed",
         "ctor_explicit_added",
         "ctor_explicit_removed",
         "ctor_overload_ambiguity_risk",

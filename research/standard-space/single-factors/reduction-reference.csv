@@ -1,0 +1,11 @@
+factor,kind,api,abi,representative,reference_observation,header_checker_verdict
+-fdiagnostics-color,option,equivalent,equivalent,(baseline),nine provider observations unchanged,NO_CHANGE
+-fno-diagnostics-color,option,equivalent,equivalent,(baseline),nine provider observations unchanged,NO_CHANGE
+-fdiagnostics-color=always,option,irrelevant_for_contract,irrelevant_for_contract,(baseline),nine provider observations unchanged,NO_CHANGE
+-fdiagnostics-color=never,option,irrelevant_for_contract,irrelevant_for_contract,(baseline),nine provider observations unchanged,NO_CHANGE
+-fdiagnostics-color=auto,option,irrelevant_for_contract,irrelevant_for_contract,(baseline),nine provider observations unchanged,NO_CHANGE
+-fmessage-length=72,option,irrelevant_for_contract,irrelevant_for_contract,(baseline),nine provider observations unchanged,NO_CHANGE
+-fno-diagnostics-show-caret,option,irrelevant_for_contract,irrelevant_for_contract,(baseline),nine provider observations unchanged,UNAVAILABLE
+-fno-diagnostics-show-option,option,irrelevant_for_contract,irrelevant_for_contract,(baseline),nine provider observations unchanged,NO_CHANGE
+rename-parameter-control-first_argument,header,equivalent,equivalent,rename-parameter-control,old source accepted,COMPATIBLE_WITH_RISK
+rename-parameter-control-unused_name,header,equivalent,equivalent,rename-parameter-control,old source accepted,COMPATIBLE_WITH_RISK

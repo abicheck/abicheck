@@ -66,6 +66,10 @@ RELATED = {
 # samples of a requirement, never a certificate for the entire family.
 PROBES = {
     "layout": ("-m abiforge.run.linux_map_layout", "L1 L2 A2 A3 D1 A2×D1"),
+    "layout_cpp17": (
+        "-m abiforge.run.linux_map_layout --cc g++ --std c++17",
+        "L1 L2 A2 A3 D1 A2×D1",
+    ),
     "enum_endpoints": (
         "enum-certificate/checker.py --driver g++ --driver clang++",
         "L1 C1 C4 L1×C4",
@@ -140,6 +144,11 @@ def main():
             probes[name] = json.loads(receipt.read_text())
             for label in labels.split():
                 rows[label].setdefault("probes", []).append(name)
+            if isinstance(probes[name], dict) and "coverage" in probes[name]:
+                for label in probes[name]["coverage"]["map_obligations"]:
+                    if label not in labels.split():
+                        raise ValueError(f"{name} claims unassigned obligation {label}")
+                    rows[label].setdefault("exhaustive_projections", []).append(name)
         ctx = CellContext.at(Path(temp))
         for op, seed in registry:
             if op.name not in selected:

@@ -1,0 +1,240 @@
+# Single-factor coverage on Linux x86-64
+
+This campaign compares separately compiled releases and records two independent
+outcomes for each edit. One is measured with a compiler, linker or frozen client.
+The other is abicheck's verdict with the findings that contributed to it.
+
+| Inventory | Denominator | Meaning of a populated row |
+|---|---|---|
+| [Grammar](grammar.csv) | Unique production heads extracted from each draft's informative Annex A | A 1 means the draft lists the production. [Observations](observations.csv) link an executed edit to its primary production. |
+| [Options](options.csv) | Spellings listed by the installed driver's help for this target | An observed variant was passed to a real build. Other values of an option can have different effects. Driver aliases can describe the same behavior. |
+| [Profiles](profiles.csv) | One producer, dialect, target and checker frontend | Counts distinguish measured changes, completed header comparisons and comparisons recovered with DWARF. |
+
+The existing Forge edit-space model has 170 named edit classes with at least
+one mapped operator each on the baseline of this campaign. Its operator/seed
+matrix contains 421 distinct operators. That measures generator registration.
+The grammar index provides a separate external denominator. Mapping one example
+to a production gives a lower bound on direct representation in this campaign.
+The same production can have many alternatives, semantic constraints and
+relevant contexts. The index covers five draft snapshots. C++26, library clauses,
+implementation extensions, other targets and other toolchain versions remain open.
+
+## Two coverage metrics
+
+| Question | Unit and denominator | C++23 result on each measured x86-64 profile |
+|---|---|---|
+| How much of the grammar has a recorded disposition in this campaign? | Distinct heads with a direct witness or a reviewed scoped reduction, divided by all heads in the edition. A head in both sets counts once. | **39 / 351 (11.1%)**. There are 35 heads with witnesses, four with the literal rule, zero in both sets, and 312 awaiting either. See [profiles.csv](profiles.csv). |
+| How many scenario cells must the generator retain for a particular observation? | Distinct representative cells divided by all reference cells in the named rule, for one compiler and target. | **256 / 1,024 (25% retained)** for the fixed-int template argument; 768 redundant cells in this grid. See [scenario-reduction.csv](scenario-reduction.csv). |
+
+The first metric credits a head only for the documented scope. Every head stays
+in the edition inventory. A witness can expose a missed checker finding and
+still count toward this metric. A single new rule can raise grammar coverage,
+reduce the required cell count, or do both. The second metric has no global
+denominator yet. Combining rules requires identifying overlapping cells and
+showing that each representative preserves the same client observations when
+the rules are composed.
+
+For a new reduction, record the edition, affected heads, declaration context,
+compiler assumptions, old-client observations, representative mapping and
+argument for equivalence. Replay the reference cells and include a control
+that distinguishes a pair when a precondition is removed. Keep API and ABI
+observations explicit; the literal rule measures both.
+
+## What runs
+
+* **Parameter edits.** Both sides build a shared library. A typed client takes
+  the address of the old function. Compile it against both headers and link its
+  old object against both libraries. C++20/23 has 39 edits, including the
+  standard scalar spellings listed in the model, pointers, references, arrays,
+  function and member pointers, enums, records, templates and four preserving
+  controls. Here the compatibility observation is the typed function pointer
+  and its import. Other uses of a changed public type alias can differ.
+* **Header edits.** Change one declaration and compile the old source client
+  against both headers. Examples include overload visibility via a using
+  declaration, access, inheritance, constant evaluation, deduction and
+  constraints. Build both provider artifacts and compare them with their headers.
+  A stable exported anchor allows the source tests to run independently of a
+  change to an exported function. An unreferenced declaration can fall outside
+  the checker's default public surface. A compiler/checker disagreement therefore
+  needs scope and attribution review before it is classified as a checker bug.
+* **Options.** Freeze the client and change a single producer argument. Record
+  nine scalar/layout observations from the loaded provider, the compiler
+  diagnostics and the checker findings. Controls establish equivalence only for
+  those observations. The optional GCC sweep attempts a toggle for every
+  boolean optimizer spelling with a reported enabled/disabled state at the
+  baseline. An accepted flag can be ineffective at the current optimization
+  level. Unsupported trials and frontend failures stay visible. In the sweep,
+  stripped artifacts with matching headers and binaries with matching DWARF
+  come from the same producer builds. A DWARF result retains the original
+  header-extraction failure in the receipt.
+
+On C++23 both profiles reported BREAKING for all 35 parameter link failures.
+Each report named the exact symbol imported by the frozen client with a
+signature-change or removal finding. All four preserving controls returned
+NO_CHANGE. Earlier fixtures introduced a public type alias purely to spell the
+parameter; those comparisons included a second API edit. The current fixtures
+declare the parameter directly. The observations table includes the import and
+attribution for each parameter comparison.
+
+On the same profiles, 21 of 27 header clients stopped compiling. The verdicts
+on those 21 clients were:
+
+| Producer / frontend | API_BREAK or BREAKING | Risk | COMPATIBLE | NO_CHANGE |
+|---|---:|---:|---:|---:|
+| GCC 14.2 / CastXML | 16 | 0 | 1 | 4 |
+| Clang 19.1.7 / Clang | 12 | 2 | 0 | 7 |
+
+Removing function `constexpr` breaks old clients using static assertion, an
+enumerator initializer, a non-type template argument or a case label. Both
+profiles report FUNC_CONSTEXPR_REMOVED on the old function in all four contexts
+and all five dialects. An ordinary runtime call still compiles for the same
+library edit. Its API_BREAK verdict concerns the broader public declaration.
+Equivalent body rewrites and adding constexpr produce no removal. CastXML
+uses its optional Clang semantic join; absence of compiler evidence leaves the
+specifier unknown. Historical pre-fix results had four additional NO_CHANGE
+verdicts on rejected clients in each profile.
+
+The seven new client scenarios add five distinct primary grammar heads. The
+C++23 campaign now directly exercises 35 of 351 heads (previously 30).
+These counts include client-side syntax. They measure neither alternatives
+within a production nor completeness of the compatibility rules.
+
+## Reproduce
+
+Run from the repository root, using an installed GCC or Clang, binutils and
+the selected header frontend.
+
+```sh
+python -m abiforge.run.single_factors gcc23.json --std c++23 --cc g++ --backend castxml --sweep-optimizers
+python -m abiforge.run.single_factors clang23.json --std c++23 --cc clang++ --backend clang
+```
+
+Repeat for c++11, c++14, c++17 and c++20 without the optimizer sweep.
+Use a separate receipt filename for each profile. To regenerate the three
+summary tables, pass all ten files to
+`python research/standard-space/single-factors/summarize.py`.
+Each full JSON receipt also retains exact compiler observations, switch
+diagnostics, header failures and finding subjects.
+
+The five grammar inputs are the Annex A renderings for
+[N3337](https://timsong-cpp.github.io/cppwp/n3337/gram),
+[N4140](https://timsong-cpp.github.io/cppwp/n4140/gram),
+[N4659](https://timsong-cpp.github.io/cppwp/n4659/gram),
+[N4861](https://timsong-cpp.github.io/cppwp/n4861/gram) and
+[N4950](https://timsong-cpp.github.io/cppwp/n4950/gram).
+Save them as `<draft>.html` and pass their directory to `import_grammar.py`.
+
+## Reduction audit
+
+For the same producer, dialect and backend run the command once normally and
+once with `--reference`. Both JSON receipts contain a `reduction` ledger with
+every reviewed factor, its contract, evidence source, immediate and final
+representative, execution status and counts. Reference mode executes the
+additional variants and rejects a disagreement in the measured projection.
+Checker verdicts remain attached to executed inputs only. Untested spellings
+in the driver inventory remain unclassified.
+
+On GCC 14.2.0 / Linux x86-64 / C++23 the reviewed set adds eight concrete
+diagnostic arguments and two additional rename controls. Default mode covers
+them via existing representatives. Reference mode executes the ten additional
+comparisons. This saving is relative to the expanded reference plan. The
+previously measured layout and header cases stay in the default campaign.
+
+Documented GCC 14.2 diagnostic presentation rules ground the option decisions.
+The generator supplies one changed driver argument, fixes the public fixture
+and does not read stderr into its build. Source diagnostic contents, debug
+metadata and checker-finding equality have separate observables. The reference
+run compares the fixture's observed values and source acceptance; it supports
+the implementation check for the scoped rule. A layout trial with unchanged
+values only earns `no_effect_observed` and remains scheduled. A frontend
+failure retains its separate evidence status. The `__OPTIMIZE__` integration
+test exercises a header that changes the imported name under optimization.
+
+The [reference results](reduction-reference.csv) record the observed agreement
+and actual CastXML verdict for each reviewed variant. GCC accepted
+`-fno-diagnostics-show-caret` and the nine values matched the baseline. The
+checker frontend could not acquire that header snapshot. Its status remains
+UNAVAILABLE for this input. Other GCC versions schedule the presentation
+candidates until their rules are reviewed.
+
+## Factorial configuration experiment
+
+GCC 14.2.0 on x86_64-linux-gnu compiled all 64 cells of a six-factor grid.
+Each axis has two explicit levels in `configuration_grid.py`: C++11/C++23,
+O0/O2, enum width, packing, RTTI and char signedness. The
+[reference CSV](configuration-grid.csv) records five scalar/layout measurements
+and two demangled symbol names. For each observation the experiment compares
+all 32 edges of every axis, including contexts in which other switches differ.
+
+| Observation | Axes with a distinguishing edge | Required projected cells |
+|---|---|---:|
+| Row layout, enum width and char signedness | enum, pack, character | 8 |
+| Function selected by optimization and RTTI macros | opt, rtti | 4 |
+| Function selected by the language mode | dialect | 2 |
+
+Eight actual configurations cover all three sets of projected cells at once.
+Eight is minimal for that criterion because the layout observation alone has
+eight distinct outcomes. The two switches for the joint function each preserve
+the baseline when changed alone. Together they change the exported spelling.
+The compact replay checks the three observations in every selected cell against
+the full reference. Run the full grid to detect new dependencies in omitted
+cells after changing the fixture, toolchain or contract.
+
+```sh
+python research/standard-space/single-factors/configuration_grid.py /tmp/grid.csv
+python research/standard-space/single-factors/configuration_grid.py /tmp/grid-compact.csv --compact
+```
+
+The existing single-factor option campaign also records a SHA-256 digest for
+each stripped provider. For the replay key it masks only the GNU build-ID
+descriptor, which the fixture never reads, and compares all remaining bytes.
+The actual provider and its metadata remain intact for both execution and
+checking. Its client, dependencies and contract stay fixed
+within the run. Each option still gets its own header comparison and original
+evidence disposition. Reference mode reruns each client and checks agreement
+even for matching replay keys. GCC sweep builds remap the temporary directory in
+debug info so build IDs do not depend on per-cell directory names.
+
+GCC 14.2.0 / C++23 / CastXML measured 253 scheduled option cells including
+the baseline. With stable debug paths but raw stripped bytes there were 252
+distinct providers. Masking the build-ID descriptor yielded 20 replay keys.
+All 253 common cells matched individual reference executions on the nine
+client values, header findings or acquisition failure, and DWARF fallback.
+Reference mode executed all 261 trials including eight diagnostic candidates.
+The [per-option receipt](provider-replay.csv) records the original and replay
+hashes, representative, values and verdicts. These counts measure client
+executions saved, not total build time or checker comparisons removed.
+
+## Scoped reduction of literal spellings (N4950)
+
+For a public declaration of exactly the form `void f(Tag<L>)`, with
+`template<int N> struct Tag {};`, let L be an unsuffixed built-in integer
+literal of value 0 through 255 directly in the preprocessed declaration.
+Every value in this domain fits in int. Under [lex.icon], each of decimal,
+octal, hexadecimal and binary notation therefore produces the same int for
+a fixed value. Under [temp.arg.nontype] and [temp.type], the converted argument
+then denotes the same specialization. The function type is identical and the
+same Itanium target encodes the same parameter type in its linkage name.
+This reasoning covers arbitrary valid digit spellings in this domain,
+including allowed separators. One representative per **value** suffices for
+this source declaration and frozen import. Different values remain distinct.
+
+The four production heads decimal-literal, octal-literal, hexadecimal-literal
+and binary-literal share this conditional rule only at this use site. They
+remain in the inventory. Preprocessor stringization can expose spelling;
+deduced template parameters can expose a literal's type. The argument also
+requires fixed flags, target, toolchain, template, and surrounding interface.
+It says nothing about debug information, diagnostics or a checker that parses
+raw source text incorrectly.
+
+Replay with `python research/standard-space/single-factors/literal_reduction.py g++`
+and repeat with `clang++`. To regenerate the scenario table, pass both drivers
+and `--out research/standard-space/single-factors/scenario-reduction.csv`. On Linux x86-64 GCC 14.2 and Clang 19.1.7 each
+linked and ran the old decimal client against all four providers, across all
+256 parameter types. This tests 1,024 spelling/value cells per compiler.
+The script also compiles the two counterexamples. The argument above licenses
+a 1,024 to 256 reduction in this grid; the replay tests its implementation.
+
+[N4950 integer literals](https://timsong-cpp.github.io/cppwp/n4950/lex.icon) ·
+[Non-type arguments](https://timsong-cpp.github.io/cppwp/n4950/temp.arg.nontype) ·
+[Template type equivalence](https://timsong-cpp.github.io/cppwp/n4950/temp.type)

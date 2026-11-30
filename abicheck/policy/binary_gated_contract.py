@@ -139,6 +139,7 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED: (
         "a header-AST declaration with a confirmed-absent export, or L4 replay"
     ),
+    ChangeKind.FUNC_CONSTEXPR_REMOVED: "header function constexpr facts (compare/function_constexpr)",
     ChangeKind.CONSTEXPR_VALUE_CHANGED: "L4 source replay (buildsource/source_diff)",
     ChangeKind.DEFAULT_ARGUMENT_CHANGED: "L4 source replay (buildsource/source_diff)",
     ChangeKind.PUBLIC_MACRO_REMOVED: "preprocessor macros: L4 source replay",

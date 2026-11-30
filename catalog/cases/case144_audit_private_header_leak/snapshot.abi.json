@@ -102,7 +102,7 @@
   "excluded_header_matching": "glob",
   "excluded_header_patterns": [],
   "fact_generations": {
-    "extractor": 105,
+    "extractor": 106,
     "resolver": 4,
     "source": 0
   },
@@ -225,7 +225,7 @@
   "platform": null,
   "python_api": null,
   "python_ext": null,
-  "schema_version": 71,
+  "schema_version": 72,
   "scope_fallback": null,
   "source_mtime": null,
   "source_mtime_epoch": false,

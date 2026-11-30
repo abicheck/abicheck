@@ -385,6 +385,7 @@ class Function:
         default=None, kw_only=True
     )
     # Fact[bool] sibling of is_inline -- case (a), see the field's comment.
+    constexpr_function_fact: Fact[bool] | None = field(default=None, kw_only=True)
     is_inline_fact: Fact[bool] | None = field(default=None, kw_only=True)
     # Fact[bool] sibling of is_noexcept (schema v70): NOT_COLLECTED when the
     # exception specification was not observed; the detector declines then.

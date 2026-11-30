@@ -221,6 +221,11 @@ def decode_function_facts(f: dict[str, Any], schema_version: int) -> dict[str, A
                     _MIN_SCHEMA_VERSION_FOR_FUNCTION_TEMPLATE_PARAM_DEFAULTS,
                 )
             ),
+            "constexpr_function_fact": decode_fact(
+                f.get("constexpr_function_fact"), schema_version, min_schema_version=72
+            )
+            if f.get("constexpr_function_fact") is not None
+            else None,
             "return_by_value_fact": decode_fact(
                 f.get("return_by_value_fact"),
                 schema_version,

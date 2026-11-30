@@ -63,6 +63,71 @@ Run `bash research/standard-space/covariant/replay.sh` on Linux x86-64. GCC 14.2
 
 Other evidence entry points: [argument placement and returns](README.md), [construction dispatch, casts and exceptions](followup/cpp/README.md), [loader and ownership experiments](../onedal-coverage/scenario-basis.md). For each cell track independent expectation, exact fixture, compiler, control, observed client result, checker verdict, evidence mode and attribution. Missing receipts remain unverified.
 
+### Exhaustive directed transitions for the A2/A3 address projection
+
+Run `python -m abiforge.run.linux_map_layout receipt.json --std c++17 --cc g++`
+on Linux x86-64, or select the default C17/GCC profile. In each run both
+sides use the same compiler and dialect. The exported array contains seven
+records. A tag can be signed or unsigned, its byte offset is 0 or 1, and
+the record stride is 2, 3 or 4 bytes. For these 12 states the receipt
+requires all 144 ordered replacements exactly once, including 12 identities.
+The campaign checks compiled sizes and offsets, the executable's GOT import,
+four frozen-client values per transition, and the checker result.
+
+For a fixed array base, index `i` selects the tag byte at `i * stride + offset`.
+Equal offsets and strides preserve this address for every valid index.
+Conversely, equality at index zero forces equal offsets and equality at
+one then forces equal strides. These two factors exhaust this address
+observation. The four partitions are 24 preserved, 24 offset-only, 48
+stride-only and 48 joint changes. A sign change can preserve every address
+while breaking the field type contract. The receipt therefore reports the
+address projection separately from the full checker verdict. Other record
+grammars, bit-fields, loader mechanisms and mixed toolchains are outside
+this enumeration. Map family labels retain their sampled status.
+
+## Measured single-factor coverage
+
+The [single-factor inventory and results](single-factors/README.md) index five C++
+grammar snapshots and the option spellings advertised by two x86-64 drivers.
+The campaign measures typed imports, separately compiled clients and individual
+compiler switches. Its denominators and checker disagreements are recorded per
+profile, independently of the P0 family ledger. For C++23, 35 of 351 grammar
+heads have a direct witness, including client contexts. All 35 observed broken
+parameter imports have a checker finding on the imported symbol in both profiles.
+Four constant-evaluation clients verify one declaration change on both profiles.
+Four integer-literal productions share one representative per value under the
+[fixed-int template argument rule](single-factors/README.md#scoped-reduction-of-literal-spellings-n4950).
+All four remain independent obligations outside that rule's domain.
+
+The [two coverage metrics](single-factors/README.md#two-coverage-metrics)
+therefore use different denominators. For N4950 the grammar inventory has a
+witness or scoped rule for 39 of 351 heads (312 open in this campaign).
+Within the literal rule, each of the two measured compiler profiles requires
+256 representatives for 1,024 reference cells. The global number of required
+generator scenarios remains open.
+
+### Scoped reductions in the single-factor generator
+
+| Change | Source acceptance and typed calls | Binary linkage and layout | Generator action |
+|---|---|---|---|
+| GCC 14.2 diagnostic-color aliases | Equivalent to canonical argument | Equivalent | Follow alias to representative |
+| GCC 14.2 color, line wrapping, caret and option-name formatting | Irrelevant in the direct-driver fixture | Irrelevant | Use unchanged producer |
+| Additional fresh names in the generated declaration `void f(int name);` | Same callable function type | Same linked name and calling convention | Keep the existing rename control |
+| Optimization levels, warning policy, macros and unreviewed arguments | Open unless independently established | Retain measured effect, observed equality or unknown | Keep scheduled trials |
+
+These reductions apply to the named fixtures. Diagnostic text and debug names
+are outside their contract. Revisit the option rules on compiler changes or if
+build tooling consumes diagnostics. Revisit the rename rule for macros, default
+arguments, dependent expressions or arbitrary user headers. The compiler
+inventory keeps unreviewed spellings. No empirical equality authorizes pruning.
+The [reference run and scope](single-factors/README.md#reduction-audit) specify
+how to replay the planned variants.
+
+The [six-axis configuration experiment](single-factors/README.md#factorial-configuration-experiment)
+exercises all 64 combinations before selecting eight representative builds.
+It keeps optimization and RTTI together for a macro-dependent exported
+function and records which axes changed each observation.
+
 ## From P0 to language coverage
 
 Build a separate clause crosswalk per C/C++ revision and compatibility direction. For source clients include preprocessing and conditional declarations, parsing, lookup and ADL, overload selection and conversions, templates/deduction/constraints, initialization and aggregates, constant evaluation, exceptions and special members, ODR/linkage and modules. For each classify old/new compile, selected entity, resulting constant/type and link/runtime outcome as applicable. A compiling source client can silently bind to a different overload.

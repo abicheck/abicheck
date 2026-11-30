@@ -1,0 +1,52 @@
+{
+  "artifact_id": "linux-x86_64-gcc.libextra.so",
+  "carriers": {
+    "digest": "sha256:4e70495fb549ac6a26c6af5b2a1713adb3791515c60163e31398665ed3c6191b",
+    "kind": "wire_carriers"
+  },
+  "evidence_digest": "sha256:d819f335a3d2e38533aa720fff72648d9de46f32c677129bf4b7e75e4ea80c16",
+  "kind": "elf",
+  "native_identity": {
+    "library_name": "libextra.so"
+  },
+  "ref_schema_version": 2,
+  "sections": {
+    "binary": {
+      "digest": "sha256:b74e425bc1171dfce03dcbf3b4e5883a2079d8ec0c672620c9fd6871e1b34a77",
+      "kind": "binary"
+    },
+    "build": {
+      "digest": "sha256:861f5620854befc305c13efa0d5c58a099b7ac1abd2e1ee0832816a21a8b8f16",
+      "kind": "build"
+    },
+    "debug": {
+      "digest": "sha256:4391fbfc042273c5b335edca5a7f37db70e59c29e3ba65062eff5d8b87220804",
+      "kind": "debug"
+    },
+    "declarations": {
+      "digest": "sha256:7b49a7d523b38326923149dc432b3d8716dcee3b2cc33fd05740209b759f44c0",
+      "kind": "declarations"
+    },
+    "graph": {
+      "digest": "sha256:5034aff510504315824e0e60ee9b5ba3815c18d48a1082a38d08fbc183a1ab54",
+      "kind": "graph"
+    },
+    "layout": {
+      "digest": "sha256:1448ceea76da3905d2317fd54aa7a1d13449c1583f5385d83f8643ac632b0546",
+      "kind": "layout"
+    },
+    "provenance": {
+      "digest": "sha256:06fd207b929cf3919166d0bd6a318396c3b6e45e3a1496ca0916d8b2e29879b1",
+      "kind": "provenance"
+    },
+    "semantic_ir": {
+      "digest": "sha256:630089067f65e7a4f01a93716323daa881f240dacd76435516f95af89b823f43",
+      "kind": "semantic_ir"
+    },
+    "types": {
+      "digest": "sha256:f059bf0c9d2e191dc7613963f4169489e84b4f5141127765bc8a72d3f868b1a4",
+      "kind": "types"
+    }
+  },
+  "variant_id": "linux-x86_64-gcc"
+}

@@ -191,6 +191,7 @@ _FUNCTION_FACT_KEYS = (
     "binary_exported_fact",
     "return_type_identities_fact",
     "is_inline_fact",
+    "constexpr_function_fact",
     "return_type_abi_fact",
     "return_by_value_fact",
 )

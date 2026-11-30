@@ -118,6 +118,7 @@ L2_ONLY_KINDS: frozenset[str] = frozenset(
         "FLEXIBLE_ARRAY_MEMBER_CHANGED",
         "FUNC_ADDED",
         "FUNC_BECAME_INLINE",
+        "FUNC_CONSTEXPR_REMOVED",
         "FUNC_CONTRACT_ATTRIBUTE_ADDED",
         "FUNC_CONTRACT_ATTRIBUTE_REMOVED",
         "FUNC_CV_CHANGED",
@@ -282,7 +283,9 @@ _JUDGED: dict[str, Row] = {
     "STRUCT_PACKING_CHANGED": Row(
         L2_ONLY, note="header-visible packing; the source tier keeps no packing fact"
     ),
-    "VALUE_ABI_TRAIT_CHANGED": Row(L2_ONLY, note="header-derived C++ record parameter passing"),
+    "VALUE_ABI_TRAIT_CHANGED": Row(
+        L2_ONLY, note="header-derived C++ record parameter passing"
+    ),
     "STRUCT_RETURN_CONVENTION_CHANGED": Row(
         L2_ONLY,
         note="header-visible SysV return class; the source tier keeps no return convention",

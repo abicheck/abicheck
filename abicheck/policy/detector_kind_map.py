@@ -69,9 +69,6 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "dwarf_layout_coherence": frozenset({"header_binary_context_mismatch"}),
         "elf": frozenset(
             {
-                "sycl_image_coverage_unknown",
-                "sycl_image_target_removed",
-                "sycl_image_packaging_changed",
                 "allocator_replacement_added",
                 "allocator_replacement_removed",
                 "bind_now_disabled",
@@ -115,6 +112,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "stack_canary_removed",
                 "static_tls_introduced",
                 "static_tls_removed",
+                "sycl_image_coverage_unknown",
+                "sycl_image_packaging_changed",
+                "sycl_image_target_removed",
                 "symbol_binding_became_unique",
                 "symbol_binding_changed",
                 "symbol_binding_lost_unique",
@@ -217,6 +217,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "ctor_explicit_removed",
                 "func_added",
                 "func_became_inline",
+                "func_constexpr_removed",
                 "func_contract_attribute_added",
                 "func_contract_attribute_removed",
                 "func_deleted",

@@ -101,8 +101,20 @@ TRIGGERS: dict[str, Callable[[AbiSnapshot], AbiSnapshot]] = {
     "_export_read": lambda s: dataclasses.replace(
         s, elf=ElfMetadata(export_read=ExportReadState.PARTIAL)
     ),
+    "_constexpr": lambda s: dataclasses.replace(
+        s,
+        from_headers=True,
+        functions=[
+            *s.declarations.functions,
+            Function("api", "_Z3apiv", "void", source_header="api.hpp"),
+        ],
+    ),
     "_noexcept": lambda s: dataclasses.replace(
-        s, functions=[Function("f", "_Z1fv", "void", is_noexcept=None)]
+        s,
+        functions=[
+            *s.declarations.functions,
+            Function("f", "_Z1fv", "void", is_noexcept=None),
+        ],
     ),
 }
 
