@@ -373,7 +373,7 @@ source_paths = ["abicheck"]
 # exist is harmless (mutmut skips it), so this is deliberately generous rather
 # than minimal — the failure mode of a missing entry is a dead lane.
 also_copy = [
-    "research/standard-space/single-factors/grammar.csv",
+    "research/standard-space/single-factors",
     ".github",
     ".pre-commit-config.yaml",
     # ruff's own config, and the reason the lane aborted at *stats collection*
