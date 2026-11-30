@@ -296,3 +296,7 @@ traced to the same primary rule without counting the head twice.
   the attribute. Other controls exercise parsing of ignored attributes and
   empty assembler directives. These observations are scoped to the recorded
   producer and target.
+
+The [checker investigation](checker-triage.md) replays the header clients
+with Clang source evidence, measures which gaps it explains, and identifies
+the remaining detector and consumer-probe work.

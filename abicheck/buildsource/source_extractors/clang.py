@@ -102,7 +102,7 @@ from .clang_nodes import (
     _entity_names,
     _entity_ownership,
     _expr_value,
-    _has_body,
+    _function_body,
     _hash,
     _init_expr,
     _mangled,
@@ -179,7 +179,7 @@ from .launcher_env import effective_directory
 #: abicheck upgrade would otherwise silently keep serving the old label
 #: forever, since ``compute_tu_cache_key`` doesn't fold ``compiler_family``
 #: in on its own -- only the extractor version invalidates it).
-CLANG_EXTRACTOR_VERSION = "0.15"
+CLANG_EXTRACTOR_VERSION = "0.16"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -524,12 +524,8 @@ def _emit_function(
     # a header out-of-line definition. Fingerprint the body whenever one is
     # present, so an implicitly-inline method body change fires inline_body_changed
     # (Codex review #339, P2).
-    if emit_inline_body and _has_body(node):
-        body = next(
-            c
-            for c in node["inner"]
-            if isinstance(c, dict) and c.get("kind") == "CompoundStmt"
-        )
+    body = _function_body(node) if emit_inline_body else None
+    if body is not None:
         tu.inline_bodies.append(
             SourceEntity(
                 id=_hash("inline", mangled or name, sig),

@@ -81,8 +81,8 @@ _LINE_MARKER_RE = re.compile(r'^#\s+\d+\s+"([^"]*)"')
 _MACRO_NAME_RE = re.compile(r"[A-Za-z_]\w*")
 
 
-def _parse_define(rest: str) -> tuple[str, str] | None:
-    """Parse the text after ``#define `` into ``(name, normalized-value)``.
+def _parse_define(rest: str) -> tuple[str, str, str] | None:
+    """Parse the text after ``#define `` into ``(name, normalized-value, form)``.
 
     Keeps the function-like parameter list as part of the value (``(a,b) body``),
     so a change to either the parameters or the body reads as a value change.
@@ -108,7 +108,7 @@ def _parse_define(rest: str) -> tuple[str, str] | None:
         i = j
     body = rest[i:].strip()
     value = re.sub(r"\s+", " ", f"{params} {body}".strip())
-    return name, value
+    return name, value, "function-like" if params else "object-like"
 
 
 def _is_include_guard(name: str, value: str, file: str) -> bool:
@@ -193,7 +193,7 @@ def macros_from_preprocessor(
     """
     ctx = _ClassifyContext(public_header_roots)
     current = ""
-    defs: dict[str, tuple[str, str]] = {}  # name -> (value, file)
+    defs: dict[str, tuple[str, str, str]] = {}  # name -> (value, form, file)
     # Every real file named by a `#` line marker — the complete set the
     # preprocessor read. `<built-in>`/`<command line>`/`<scratch space>`
     # pseudo-files are not real dependencies and are skipped.
@@ -208,12 +208,13 @@ def macros_from_preprocessor(
         if line.startswith("#define "):
             parsed = _parse_define(line[len("#define ") :])
             if parsed:
-                defs[parsed[0]] = (parsed[1], current)
+                name, value, form = parsed
+                defs[name] = (value, form, current)
         elif line.startswith("#undef "):
             defs.pop(line[len("#undef ") :].strip(), None)
 
     entities: list[SourceEntity] = []
-    for name, (value, file) in sorted(defs.items()):
+    for name, (value, form, file) in sorted(defs.items()):
         visibility, origin, public = ctx.classify(file)
         if not public:
             continue
@@ -221,10 +222,11 @@ def macros_from_preprocessor(
             continue
         entities.append(
             SourceEntity(
-                id=_hash("macro", name, value),
+                id=_hash("macro", name, form, value),
                 kind="macro",
                 qualified_name=name,
                 value=value,
+                relations={"macro_form": form},
                 names=_entity_names(name),
                 ownership=_entity_ownership(visibility, origin),
                 source_location=_location(file, 0, origin),
