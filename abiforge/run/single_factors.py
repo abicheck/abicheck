@@ -13,6 +13,7 @@ from pathlib import Path
 from abiforge.checkers.abicheck import judged, snapshot, try_profile_snapshot
 from abiforge.model.compiler_inventory import optimizer_toggles, option_inventory
 from abiforge.model.config import STANDARD_BY_NAME
+from abiforge.model.consumer_witnesses import PROJECT_CONTROLS, probe_manifest
 from abiforge.model.single_factor_reduction import (
     COLOR_ALIASES,
     FORMATTING,
@@ -166,6 +167,16 @@ def header_campaign(root, cc, std, backend, *, reference=False, edits=HEADERS):
             path = root / f"{edit.name}-{side}"
             path.mkdir()
             header = path / "api.hpp"
+            if edit.name in PROJECT_CONTROLS:
+                manifest = probe_manifest(
+                    edit,
+                    path.resolve(),
+                    standard=std,
+                    extra_includes=(includes.resolve(),) if edit.include_files else (),
+                )
+                (path / "consumer-probes.json").write_text(
+                    json.dumps(manifest, indent=2) + "\n"
+                )
             header.write_text(declarations + '\nextern "C" int anchor();\n')
             lib = path / "libprobe.so"
             run(

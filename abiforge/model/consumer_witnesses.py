@@ -22,8 +22,8 @@ PROJECT_CONTROLS = {
 }
 
 
-def probe_manifest(edit, include):
-    dialect = f"-std=c++{edit.since % 100}"
+def probe_manifest(edit, include, *, standard=None, extra_includes=()):
+    dialect = "-std=" + (standard or f"c++{edit.since % 100}")
     return {
         "name": edit.name,
         "configurations": [
@@ -31,7 +31,7 @@ def probe_manifest(edit, include):
                 "id": ident,
                 "compiler": cc,
                 "flags": [dialect, "-pedantic-errors"],
-                "include_dirs": [str(include)],
+                "include_dirs": [str(path) for path in (include, *extra_includes)],
             }
             for ident, cc in (("gcc", "g++"), ("clang", "clang++"))
         ],
