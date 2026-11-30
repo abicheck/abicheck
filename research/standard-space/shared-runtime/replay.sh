@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # GCC/glibc Linux ELF. Freeze DSO A and the executable; replace only DSO B.
 set -eu
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+if [[ $# == 0 ]]; then
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+else
+    work=$(realpath "$1")
+    mkdir "$work"
+fi
 cd "$work"
 cat > shared.hpp <<'CPP'
 extern "C" int initialize();
@@ -53,7 +58,7 @@ for lane in baseline optimized private; do
     mkdir "$lane"
     flags=(-O0)
     case "$lane" in optimized) flags=(-O2);; private) flags+=(-fvisibility=hidden);; esac
-    "$cxx" -std=c++17 -fPIC -shared "${flags[@]}" library.cc -o "$lane/libb.so"
+    "$cxx" -std=c++17 -fPIC -shared -s "${flags[@]}" library.cc -o "$lane/libb.so"
     if [[ "$lane" == baseline ]]; then
         "$cxx" -std=c++17 -pthread -rdynamic client.cc -L. -Lbaseline -la -lb -o client
     fi
