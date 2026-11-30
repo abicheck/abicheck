@@ -26,6 +26,7 @@ def probe_manifest(edit, include, *, standard=None, extra_includes=()):
     dialect = "-std=" + (standard or f"c++{edit.since % 100}")
     return {
         "name": edit.name,
+        "release_root": str(include),
         "configurations": [
             {
                 "id": ident,
