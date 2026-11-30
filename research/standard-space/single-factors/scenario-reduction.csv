@@ -1,0 +1,3 @@
+draft,rule,compiler,target,observation,reference_cells_verified,representative_cells_required,cells_saved
+n4950,fixed-int-template-argument,g++ (Debian 14.2.0-19) 14.2.0,x86_64-linux-gnu,source call and frozen import,1024,256,768
+n4950,fixed-int-template-argument,Debian clang version 19.1.7 (3+b1),x86_64-pc-linux-gnu,source call and frozen import,1024,256,768

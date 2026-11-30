@@ -6,6 +6,23 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
+from literal_reduction import DRAFT as LITERAL_DRAFT, SPELLINGS
+
+
+def grammar_counts(draft, grammar):
+    witnessed = {head for head, examples in grammar.items() if examples}
+    scoped = set(SPELLINGS) if draft == LITERAL_DRAFT else set()
+    if missing := scoped.difference(grammar):
+        raise ValueError(f"{draft}: rule cites absent productions {sorted(missing)}")
+    classified = witnessed | scoped
+    return (
+        len(grammar),
+        len(witnessed),
+        len(scoped),
+        len(classified),
+        len(grammar) - len(classified),
+    )
+
 
 def write_csv(path, header, rows):
     with path.open("w", newline="") as f:
@@ -55,8 +72,7 @@ def summarize(receipts, out):
                 r["backend"],
                 r["target"],
                 r["draft"],
-                len(r["grammar"]),
-                sum(bool(v) for v in r["grammar"].values()),
+                *grammar_counts(r["draft"], r["grammar"]),
                 len(r["parameters"]),
                 len(r["header_edits"]),
                 len(r["options"]),
@@ -117,6 +133,9 @@ def summarize(receipts, out):
             "draft",
             "production_heads",
             "heads_with_direct_witness",
+            "heads_with_scoped_reduction",
+            "heads_with_witness_or_scoped_reduction",
+            "heads_without_either",
             "parameter_edits",
             "header_edits",
             "advertised_spellings",

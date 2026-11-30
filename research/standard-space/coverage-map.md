@@ -99,6 +99,13 @@ Four integer-literal productions share one representative per value under the
 [fixed-int template argument rule](single-factors/README.md#scoped-reduction-of-literal-spellings-n4950).
 All four remain independent obligations outside that rule's domain.
 
+The [two coverage metrics](single-factors/README.md#two-coverage-metrics)
+therefore use different denominators. For N4950 the grammar inventory has a
+witness or scoped rule for 39 of 351 heads (312 open in this campaign).
+Within the literal rule, each of the two measured compiler profiles requires
+256 representatives for 1,024 reference cells. The global number of required
+generator scenarios remains open.
+
 ### Scoped reductions in the single-factor generator
 
 | Change | Source acceptance and typed calls | Binary linkage and layout | Generator action |

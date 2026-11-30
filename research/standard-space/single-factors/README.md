@@ -19,6 +19,27 @@ The same production can have many alternatives, semantic constraints and
 relevant contexts. The index covers five draft snapshots. C++26, library clauses,
 implementation extensions, other targets and other toolchain versions remain open.
 
+## Two coverage metrics
+
+| Question | Unit and denominator | C++23 result on each measured x86-64 profile |
+|---|---|---|
+| How much of the grammar has a recorded disposition in this campaign? | Distinct heads with a direct witness or a reviewed scoped reduction, divided by all heads in the edition. A head in both sets counts once. | **39 / 351 (11.1%)**. There are 35 heads with witnesses, four with the literal rule, zero in both sets, and 312 awaiting either. See [profiles.csv](profiles.csv). |
+| How many scenario cells must the generator retain for a particular observation? | Distinct representative cells divided by all reference cells in the named rule, for one compiler and target. | **256 / 1,024 (25% retained)** for the fixed-int template argument; 768 redundant cells in this grid. See [scenario-reduction.csv](scenario-reduction.csv). |
+
+The first metric credits a head only for the documented scope. Every head stays
+in the edition inventory. A witness can expose a missed checker finding and
+still count toward this metric. A single new rule can raise grammar coverage,
+reduce the required cell count, or do both. The second metric has no global
+denominator yet. Combining rules requires identifying overlapping cells and
+showing that each representative preserves the same client observations when
+the rules are composed.
+
+For a new reduction, record the edition, affected heads, declaration context,
+compiler assumptions, old-client observations, representative mapping and
+argument for equivalence. Replay the reference cells and include a control
+that distinguishes a pair when a precondition is removed. Keep API and ABI
+observations explicit; the literal rule measures both.
+
 ## What runs
 
 * **Parameter edits.** Both sides build a shared library. A typed client takes
@@ -207,7 +228,8 @@ It says nothing about debug information, diagnostics or a checker that parses
 raw source text incorrectly.
 
 Replay with `python research/standard-space/single-factors/literal_reduction.py g++`
-and repeat with `clang++`. On Linux x86-64 GCC 14.2 and Clang 19.1.7 each
+and repeat with `clang++`. To regenerate the scenario table, pass both drivers
+and `--out research/standard-space/single-factors/scenario-reduction.csv`. On Linux x86-64 GCC 14.2 and Clang 19.1.7 each
 linked and ran the old decimal client against all four providers, across all
 256 parameter types. This tests 1,024 spelling/value cells per compiler.
 The script also compiles the two counterexamples. The argument above licenses
