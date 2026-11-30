@@ -103,6 +103,7 @@ TRIGGERS: dict[str, Callable[[AbiSnapshot], AbiSnapshot]] = {
     ),
     "_constexpr": lambda s: dataclasses.replace(
         s,
+        from_headers=True,
         functions=[
             *s.declarations.functions,
             Function("api", "_Z3apiv", "void", source_header="api.hpp"),

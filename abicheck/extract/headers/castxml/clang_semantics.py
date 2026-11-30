@@ -68,7 +68,11 @@ class CastxmlClangSemantics:
         self.variable_alignment = variable_alignment
 
     def function_constexpr(
-        self, el: Element, target: str | None, table: PreprocessedText | None
+        self,
+        el: Element,
+        target: str | None,
+        table: PreprocessedText | None,
+        typed: str = "",
     ) -> Fact[bool] | None:
         name = el.get("mangled")
         if not name:
@@ -76,13 +80,19 @@ class CastxmlClangSemantics:
         value = self.constexpr.get(name)
         if value is None and is_darwin_target(target):
             value = self.constexpr.get("darwin:" + name)
+        if value is None and typed:
+            value = self.constexpr.get(typed)
         if value is not None:
             return Fact.present(value, producer="clang")
         # A free constexpr function must be inline. A successful preprocessor
         # pass without either specifier also rules it out for inline functions.
-        if el.tag == "Function" and (
-            el.get("inline") != "1"
-            or (table is not None and table.has_constexpr is False)
+        if (
+            el.tag in ("Function", "Method", "OperatorMethod", "Converter")
+            and el.get("artificial") != "1"
+            and (
+                el.get("inline") != "1"
+                or (table is not None and table.has_constexpr is False)
+            )
         ):
             return Fact.present(False, producer="castxml")
         return None

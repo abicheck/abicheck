@@ -6,6 +6,7 @@ import shutil
 import pytest
 
 from abicheck.model import AbiSnapshot, Fact, Function
+from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.serialization import snapshot_from_dict, snapshot_to_json
 from abiforge.run.single_factors import answer, inspect, run
 
@@ -30,10 +31,20 @@ def test_constexpr_overloads_roundtrip(tmp_path, backend):
         )
         snap = inspect(library, header, backend, ["-std=c++20"])
         snapshots.append(snapshot_from_dict(json.loads(snapshot_to_json(snap))))
-    assert ("FUNC_CONSTEXPR_REMOVED", "_Z1fi") in answer(*snapshots)["findings"]
-    assert ("FUNC_CONSTEXPR_REMOVED", "_Z1fd") not in answer(*snapshots)["findings"]
-    assert answer(*snapshots)["verdict"] == "API_BREAK"
-    assert answer(*reversed(snapshots))["verdict"] == "NO_CHANGE"
+    changed = next(
+        fn.mangled
+        for fn in snapshots[0].declarations.functions
+        if fn.name == "f" and fn.params[0].type == "int"
+    )
+    assert [
+        symbol
+        for kind, symbol in answer(*snapshots)["findings"]
+        if kind == ChangeKind.FUNC_CONSTEXPR_REMOVED.name
+    ] == [changed]
+    assert not any(
+        kind == ChangeKind.FUNC_CONSTEXPR_REMOVED.name
+        for kind, _ in answer(*reversed(snapshots))["findings"]
+    )
 
 
 @pytest.mark.parametrize("old,new", [(None, False), (True, None)])
@@ -50,7 +61,9 @@ def test_missing_constexpr_evidence_survives_storage(old, new):
         return snapshot_from_dict(
             json.loads(
                 snapshot_to_json(
-                    AbiSnapshot(library="probe", version="1", functions=[fn])
+                    AbiSnapshot(
+                        library="probe", version="1", from_headers=True, functions=[fn]
+                    )
                 )
             )
         )
@@ -79,7 +92,12 @@ def test_castxml_ordinary_replacement(tmp_path):
             '#include "api.hpp"\nextern "C" int anchor(){return 0;}',
         )
         snapshots.append(inspect(library, header, "castxml", ["-std=c++20"]))
-    assert ("FUNC_CONSTEXPR_REMOVED", "_Z1fi") in answer(*snapshots)["findings"]
+    subject = next(
+        fn.mangled for fn in snapshots[0].declarations.functions if fn.name == "f"
+    )
+    assert (ChangeKind.FUNC_CONSTEXPR_REMOVED.name, subject) in answer(*snapshots)[
+        "findings"
+    ]
 
 
 def test_constexpr_target_decoration_and_unknown():

@@ -15,16 +15,16 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **439**
-- Kinds with at least one real source: **224**
+- Total kinds: **440**
+- Kinds with at least one real source: **225**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **313**
-- Kinds per source: catalog 159, field_shapes 9, integration 120
+- Kinds per source: catalog 159, field_shapes 9, integration 121
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 133 | 64 |
 | L1 | 67 | 7 |
-| L2 | 79 | 37 |
+| L2 | 80 | 37 |
 | L3 | 15 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
@@ -286,6 +286,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
 | `field_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `func_became_final` | API_BREAK | 0 | 0 | 1 |
+| `func_constexpr_removed` | API_BREAK | 0 | 0 | 2 |
 | `func_contract_attribute_added` | RISK | 0 | 0 | 0 |
 | `func_contract_attribute_removed` | RISK | 0 | 0 | 0 |
 | `func_deprecated_added` | COMPATIBLE | 1 | 0 | 0 |

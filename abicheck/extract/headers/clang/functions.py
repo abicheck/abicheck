@@ -630,7 +630,8 @@ def parse_functions(
                 # NOT `bool(node.get("inline"))`: clang emits that key only for
                 # the explicit keyword. See `inline_semantics`.
                 constexpr_function_fact=Fact.present(
-                    bool(node.get("constexpr")), producer="clang"
+                    ("constexpr" in node and node["constexpr"] is True),
+                    producer="clang",
                 )
                 if not node.get("immediate")
                 and not node.get("isImplicit")

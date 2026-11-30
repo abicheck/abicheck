@@ -576,14 +576,15 @@ def parse_function_element(
     )
 
     source_loc, loc_el = function_source_location(ctx, el)
+    decl_key = function_decl_key(
+        _decl_scope(ctx, el), name, len(params), el.get("const") == "1"
+    )
     noexcept = ctx.clang_semantics.function_noexcept(
         (
             raw_mangled,
             mangled,
             special_member_key(el.tag, qualified_scope, params),
-            function_decl_key(
-                _decl_scope(ctx, el), name, len(params), el.get("const") == "1"
-            ),
+            decl_key,
         ),
         (source_loc or "").rsplit(":", 1)[0],
         bool(noexcept_re),
@@ -678,7 +679,10 @@ def parse_function_element(
         # so; a later out-of-line `inline` definition is recovered from the
         # header text (see `out_of_line_inline`).
         constexpr_function_fact=ctx.clang_semantics.function_constexpr(
-            el, ctx.target_triple, ctx.preprocessed
+            el,
+            ctx.target_triple,
+            ctx.preprocessed,
+            repr((decl_key, tuple(p.type for p in params))),
         ),
         is_inline=el.get("inline") == "1" or declared_inline_out_of_line(ctx, el),
         access=access,

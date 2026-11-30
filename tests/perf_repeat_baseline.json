@@ -248,7 +248,7 @@
     "abicheck/model/signature_normalization.py(_strip_cv_tokens_outside_nesting)": 35,
     "abicheck/model/signature_normalization.py(canonicalize_function_signature_param_type)": 563,
     "abicheck/model/snapshot.py(AbiSnapshot.canonical_ir)": 488,
-    "abicheck/model/snapshot.py(AbiSnapshot.declarations)": 4753,
+    "abicheck/model/snapshot.py(AbiSnapshot.declarations)": 4779,
     "abicheck/model/snapshot.py(AbiSnapshot.function_map)": 566,
     "abicheck/model/snapshot.py(AbiSnapshot.index)": 196,
     "abicheck/model/snapshot.py(AbiSnapshot.type_by_name)": 312,
@@ -323,5 +323,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 234752
+  "total": 234778
 }

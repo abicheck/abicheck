@@ -235,6 +235,7 @@ def clang_noexcept_map(
     constructor or destructor) or :func:`function_decl_key` (any other). A key two declarations read differently (two
     same-arity constructor overloads, say) is left out: unknown."""
     out: dict[str, bool] = {}
+    ambiguous_constexpr: set[str] = set()
     conflicting: set[str] = set()
 
     def record(key: str, value: bool) -> None:
@@ -259,7 +260,9 @@ def clang_noexcept_map(
             if isinstance(mangled, str) and mangled:
                 record(mangled, value)
                 if constexpr is not None and not node.get("immediate"):
-                    constexpr[mangled] = bool(node.get("constexpr"))
+                    constexpr[mangled] = (
+                        "constexpr" in node and node["constexpr"] is True
+                    )
                     if mangled.startswith("__Z") and not has_explicit_asm_label(node):
                         constexpr["darwin:" + mangled[1:]] = constexpr[mangled]
             special = _clang_special_key(node, scope)
@@ -279,6 +282,20 @@ def clang_noexcept_map(
                 )
                 if key:
                     record(key, value)
+                    if constexpr is not None and not has_explicit_asm_label(node):
+                        params = tuple(
+                            c["type"]["qualType"]
+                            for c in ast_inner(node)
+                            if c.get("kind") == "ParmVarDecl"
+                            and c.get("type", {}).get("qualType")
+                        )
+                        typed = repr((key, params))
+                        state = "constexpr" in node and node["constexpr"] is True
+                        if node.get("immediate") or (
+                            typed in constexpr and constexpr[typed] != state
+                        ):
+                            ambiguous_constexpr.add(typed)
+                        constexpr[typed] = state
             return
         child_scope = scope
         name = str(node.get("name") or "")
@@ -291,6 +308,9 @@ def clang_noexcept_map(
     walk(ast_inner(clang_root), ())
     for name in conflicting:
         out.pop(name, None)
+    if constexpr is not None:
+        for typed in ambiguous_constexpr:
+            constexpr.pop(typed, None)
     return out
 
 
