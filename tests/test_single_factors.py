@@ -41,9 +41,26 @@ def test_single_factor_cpp20_receipt(tmp_path, monkeypatch):
     assert receipt["reduction"]["mode"] == "reduced"
     assert receipt["reduction"]["skipped"] >= 2
     assert all(
-        r["checker"]["verdict"] == "BREAKING"
+        r["checker"]["verdict"] == "BREAKING" and r["attributed_break"]
         for r in receipt["parameters"]
         if not r["frozen_object_links"]
+    )
+    controls = [r for r in receipt["parameters"] if r["frozen_object_links"]]
+    assert len(controls) == 4
+    assert all(
+        r["checker"]["verdict"] == "NO_CHANGE" and not r["attributed_break"]
+        for r in controls
+    )
+    contexts = {r["name"]: r["old_client_compiles"] for r in receipt["header_edits"]}
+    assert contexts["constexpr-runtime-client"]
+    assert not any(
+        contexts[name]
+        for name in (
+            "constexpr-function",
+            "constexpr-template-argument",
+            "constexpr-case-label",
+            "constexpr-enum-initializer",
+        )
     )
     assert receipt["option_trials"][0]["checker"]["verdict"] == "NO_CHANGE"
     representatives = {}

@@ -1,395 +1,409 @@
-compiler,campaign,case,production,client_observation,checker_verdict,dwarf_fallback_verdict,finding_kinds,standards
-Debian clang version 19.1.7 (3+b1),header_edits,access,access-specifier,rejected,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,alignment,alignment-specifier,rejected,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,concept,concept-definition,rejected,COMPATIBLE_WITH_RISK,,CONCEPT_CONSTRAINT_CHANGED,c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,constexpr-function,decl-specifier,rejected,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,constraint,requires-clause,rejected,COMPATIBLE_WITH_RISK,,CONCEPT_CONSTRAINT_CHANGED,c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,deduction-guide,deduction-guide,rejected,NO_CHANGE,,,c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,default-argument,parameter-declaration,rejected,API_BREAK,,PARAM_DEFAULT_VALUE_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,deleted-function,function-definition,rejected,BREAKING,,FUNC_DELETED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,designated-init,designated-initializer-clause,rejected,NO_CHANGE,,,c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,enum-constant,enumerator-definition,rejected,BREAKING,,ENUM_MEMBER_VALUE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,explicit-conversion,function-specifier,rejected,API_BREAK,,CTOR_EXPLICIT_ADDED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,final-class,class-virt-specifier,rejected,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,final-method,virt-specifier,rejected,API_BREAK,,FUNC_BECAME_FINAL|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,inline-body-control,compound-statement,accepted,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,lvalue-receiver,ref-qualifier,rejected,BREAKING,,FUNC_ADDED|FUNC_REF_QUAL_CHANGED|INLINE_FUNCTION_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,namespace,namespace-definition,rejected,API_BREAK,,FUNC_ADDED|INLINE_FUNCTION_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,public-base,base-specifier,rejected,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,rename-parameter-control,parameter-declaration,accepted,COMPATIBLE_WITH_RISK,,PARAM_RENAMED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,template-default,template-parameter,rejected,API_BREAK,,MANDATORY_TEMPLATE_PARAM_ADDED|TEMPLATE_PARAM_DEFAULT_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),header_edits,using-overload,using-declaration,rejected,NO_CHANGE,,PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,(baseline),,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-O0,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-O1,,unchanged,COMPATIBLE,,IMPORTED_SYMBOL_REMOVED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-O2,,unchanged,COMPATIBLE,,IMPORTED_SYMBOL_REMOVED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-O3,,unchanged,COMPATIBLE,,IMPORTED_SYMBOL_REMOVED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-Os,,unchanged,COMPATIBLE,,IMPORTED_SYMBOL_REMOVED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-fPIC,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-fno-exceptions,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-fno-inline,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-fno-rtti,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-fno-strict-aliasing,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-fpack-struct,,"sizeof(Row),alignof(Row),offsetof(number),offsetof(e)",BREAKING,,EXPORTED_OBJECT_ALIGNMENT_REDUCED|SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-fpack-struct=2,,"sizeof(Row),alignof(Row),offsetof(number),offsetof(e)",BREAKING,,EXPORTED_OBJECT_ALIGNMENT_REDUCED|SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-fpack-struct=4,,"sizeof(Row),alignof(Row),offsetof(number),offsetof(e)",BREAKING,,EXPORTED_OBJECT_ALIGNMENT_REDUCED|SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-fshort-enums,,sizeof(E),BREAKING,,ENUM_UNDERLYING_SIZE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-fshort-wchar,,sizeof(wchar_t),BREAKING,,TYPE_FIELD_OFFSET_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-fsigned-bitfields,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-fsigned-char,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-fstrict-aliasing,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-funsigned-bitfields,,unsupported,,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-funsigned-char,,char signed,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-malign-double,,"sizeof(Row),alignof(Row)",BREAKING,,EXPORTED_OBJECT_ALIGNMENT_REDUCED|SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),option_trials,-mlong-double-64,,"sizeof(Row),alignof(Row),sizeof(long double)",BREAKING,,EXPORTED_OBJECT_ALIGNMENT_REDUCED|SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,alias,alias-declaration,accepted,COMPATIBLE_WITH_RISK,,ABI_EQUIVALENT_TYPE_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,array-adjustment,noptr-declarator,accepted,BREAKING,,PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,array-reference,noptr-declarator,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,bool,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,callback,parameters-and-qualifiers,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,char,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,char16_t,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,char32_t,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,char8_t,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,data-member-pointer,ptr-operator,rejected,BREAKING,,FUNC_PARAMS_CHANGED|HANDLE_TYPE_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,decltype(nullptr),decltype-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,double,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,enum,enum-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,float,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,function-adjustment,parameters-and-qualifiers,accepted,BREAKING,,PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,int,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,long,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,long double,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,long long,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,method-pointer,parameters-and-qualifiers,rejected,BREAKING,,FUNC_PARAMS_CHANGED|HANDLE_TYPE_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,noexcept-callback,noexcept-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,pointer,ptr-operator,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,pointer-cv,cv-qualifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,record,class-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,reference,ptr-operator,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,rvalue-reference,ptr-operator,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,scoped-enum,enum-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,short,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,signed char,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,template-argument,simple-template-id,rejected,BREAKING,,DECLARATION_RENAMED|FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,top-level-cv,cv-qualifier,accepted,BREAKING,,PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,union,class-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|PUBLIC_SURFACE_SHRANK|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,unsigned char,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,unsigned int,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,unsigned long,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,unsigned long long,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,unsigned short,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,void,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-Debian clang version 19.1.7 (3+b1),parameters,wchar_t,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,access,access-specifier,rejected,API_BREAK,,FIELD_ACCESS_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,alignment,alignment-specifier,rejected,BREAKING,,TYPE_ALIGNMENT_CHANGED|TYPE_SIZE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,concept,concept-definition,rejected,NO_CHANGE,,,c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,constexpr-function,decl-specifier,rejected,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,constraint,requires-clause,rejected,NO_CHANGE,,,c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,deduction-guide,deduction-guide,rejected,COMPATIBLE,,TYPE_ADDED,c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,default-argument,parameter-declaration,rejected,API_BREAK,,PARAM_DEFAULT_VALUE_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,deleted-function,function-definition,rejected,API_BREAK,,INLINE_FUNCTION_REMOVED|PUBLIC_NOT_EXPORTED|PUBLIC_SURFACE_SHRANK,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,designated-init,designated-initializer-clause,rejected,BREAKING,,TYPE_FIELD_OFFSET_CHANGED,c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,enum-constant,enumerator-definition,rejected,BREAKING,,ENUM_MEMBER_VALUE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,explicit-conversion,function-specifier,rejected,API_BREAK,,CTOR_EXPLICIT_ADDED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,final-class,class-virt-specifier,rejected,API_BREAK,,TYPE_BECAME_FINAL,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,final-method,virt-specifier,rejected,API_BREAK,,FUNC_BECAME_FINAL|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,inline-body-control,compound-statement,accepted,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,lvalue-receiver,ref-qualifier,rejected,BREAKING,,FUNC_ADDED|FUNC_REF_QUAL_CHANGED|INLINE_FUNCTION_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,namespace,namespace-definition,rejected,API_BREAK,,FUNC_ADDED|INLINE_FUNCTION_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,public-base,base-specifier,rejected,API_BREAK,,BASE_CLASS_ACCESS_NARROWED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,rename-parameter-control,parameter-declaration,accepted,COMPATIBLE_WITH_RISK,,PARAM_RENAMED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,template-default,template-parameter,rejected,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,header_edits,using-overload,using-declaration,rejected,NO_CHANGE,,PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,(baseline),,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-O0,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-O1,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-O2,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-O3,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-Os,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fPIC,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-falign-functions,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-falign-jumps,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-falign-labels,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-falign-loops,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fallow-store-data-races,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fassociative-math,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fbranch-count-reg,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fbranch-probabilities,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcaller-saves,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcode-hoisting,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcombine-stack-adjustments,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcompare-elim,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fconserve-stack,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcprop-registers,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcrossjumping,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcse-follow-jumps,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcx-fortran-rules,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcx-limited-range,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fdefer-pop,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fdelayed-branch,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fdelete-dead-exceptions,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fdevirtualize,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fdevirtualize-speculatively,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fdse,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fexpensive-optimizations,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ffinite-loops,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ffinite-math-only,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ffloat-store,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ffold-simple-inlines,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fforward-propagate,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fgcse,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fgcse-after-reload,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fgcse-las,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fgcse-sm,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fgraphite,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fgraphite-identity,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fguess-branch-probability,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fhardcfr-skip-leaf,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fharden-compares,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fharden-conditional-branches,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fharden-control-flow-redundancy,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fhoist-adjacent-loads,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fif-conversion,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fif-conversion2,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-findirect-inlining,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-finline,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-finline-functions,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-finline-functions-called-once,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-finline-small-functions,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-finline-stringops,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-bit-cp,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-cp,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-cp-clone,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-icf,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-icf-functions,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-icf-variables,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-modref,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-profile,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-pta,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-pure-const,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-ra,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-reference,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-reference-addressable,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-sra,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-vrp,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fira-loop-pressure,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fisolate-erroneous-paths-attribute,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fisolate-erroneous-paths-dereference,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fkeep-gc-roots-live,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-flimit-function-alignment,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-flive-range-shrinkage,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-floop-interchange,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-floop-nest-optimize,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-floop-parallelize-all,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-floop-unroll-and-jam,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-flra-remat,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fmodulo-sched,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fmodulo-sched-allow-regmoves,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fmove-loop-invariants,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fmove-loop-stores,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-aggressive-loop-optimizations,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-allocation-dce,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-asynchronous-unwind-tables,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-auto-inc-dec,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-bit-tests,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-dce,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-early-inlining,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-exceptions,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-fold-mem-offsets,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-fp-int-builtin-inexact,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-function-cse,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-gcse-lm,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-inline,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-inline-atomics,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-ipa-stack-alignment,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-ipa-strict-aliasing,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-ira-hoist-pressure,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-ira-share-save-slots,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-ira-share-spill-slots,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-ivopts,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-jump-tables,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-lifetime-dse,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-math-errno,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-peephole,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-plt,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-printf-return-value,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-reg-struct-return,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-rtti,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-critical-path-heuristic,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-dep-count-heuristic,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-group-heuristic,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-interblock,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-last-insn-heuristic,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-rank-heuristic,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-spec,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-spec-insn-heuristic,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-stalled-insns-dep,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-schedule-fusion,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-semantic-interposition,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-short-enums,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-shrink-wrap-separate,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-signed-zeros,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-split-ivs-in-unroller,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-ssa-backprop,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-stdarg-opt,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-strict-aliasing,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-trapping-math,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-tree-forwprop,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-tree-loop-im,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-tree-loop-ivcanon,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-tree-loop-optimize,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-tree-phiprop,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-tree-reassoc,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-tree-scev-cprop,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-unreachable-traps,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fnon-call-exceptions,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fnothrow-opt,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fomit-frame-pointer,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fopt-info,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-foptimize-sibling-calls,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-foptimize-strlen,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fpack-struct,,"sizeof(Row),alignof(Row),offsetof(number),offsetof(e)",BREAKING,,SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED|VAR_ALIGNMENT_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fpack-struct=2,,"sizeof(Row),alignof(Row),offsetof(number),offsetof(e)",BREAKING,,SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED|VAR_ALIGNMENT_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fpack-struct=4,,"sizeof(Row),alignof(Row),offsetof(number),offsetof(e)",BREAKING,,SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED|VAR_ALIGNMENT_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fpartial-inlining,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fpeel-loops,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fpeephole2,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fpredictive-commoning,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fprofile-partial-training,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fprofile-reorder-functions,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-freciprocal-math,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-free,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-frename-registers,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-freorder-blocks,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-freorder-blocks-and-partition,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-freorder-functions,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-frerun-cse-after-loop,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-freschedule-modulo-scheduled-loops,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-frounding-math,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsave-optimization-record,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsched-pressure,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsched-spec-load,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsched-spec-load-dangerous,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsched-stalled-insns,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsched2-use-superblocks,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fschedule-insns,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fschedule-insns2,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsection-anchors,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsel-sched-pipelining,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsel-sched-pipelining-outer-loops,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsel-sched-reschedule-pipelined,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fselective-scheduling,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fselective-scheduling2,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fshort-enums,,sizeof(E),BREAKING,,ENUM_UNDERLYING_SIZE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fshort-wchar,,sizeof(wchar_t),BREAKING,,TYPE_FIELD_OFFSET_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fshrink-wrap,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsignaling-nans,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsigned-bitfields,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsigned-char,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsingle-precision-constant,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsplit-loops,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsplit-paths,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsplit-wide-types,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsplit-wide-types-early,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fssa-phiopt,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fstack-clash-protection,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fstack-protector,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fstack-protector-all,,unchanged,COMPATIBLE_WITH_RISK,,IMPORTED_SYMBOL_ADDED|NEEDED_ADDED|RUNTIME_FLOOR_RAISED|SYMBOL_VERSION_REQUIRED_ADDED|SYMBOL_VERSION_REQUIRED_ADDED_COMPAT,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fstack-protector-explicit,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fstack-protector-strong,,unchanged,COMPATIBLE_WITH_RISK,,IMPORTED_SYMBOL_ADDED|NEEDED_ADDED|RUNTIME_FLOOR_RAISED|SYMBOL_VERSION_REQUIRED_ADDED|SYMBOL_VERSION_REQUIRED_ADDED_COMPAT,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fstore-merging,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fstrict-aliasing,,unchanged,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fstrict-enums,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fthread-jumps,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fthreadsafe-statics,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftoplevel-reorder,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftracer,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftrapv,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-bit-ccp,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-builtin-call-dce,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-ccp,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-ch,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-coalesce-vars,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-copy-prop,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-cselim,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-dce,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-dominator-opts,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-dse,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-fre,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-loop-distribute-patterns,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-loop-distribution,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-loop-vectorize,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-lrs,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-partial-pre,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-pre,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-pta,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-sink,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-slp-vectorize,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-slsr,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-sra,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-switch-conversion,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-tail-merge,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-ter,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-vectorize,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-vrp,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funconstrained-commons,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funroll-all-loops,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funroll-completely-grow-size,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funroll-loops,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funsafe-math-optimizations,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funsigned-bitfields,,bit value,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funsigned-char,,char signed,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funswitch-loops,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funwind-tables,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fvar-tracking,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fvar-tracking-assignments,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fvar-tracking-assignments-toggle,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fvar-tracking-uninit,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fvariable-expansion-in-unroller,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fversion-loops-for-strides,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fvpt,,unchanged,UNAVAILABLE,NO_CHANGE,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fweb,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fwrapv,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fwrapv-pointer,,unchanged,NO_CHANGE,,,c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-malign-double,,unchanged,BREAKING,,TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED|VAR_ALIGNMENT_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,option_trials,-mlong-double-64,,"sizeof(Row),alignof(Row),sizeof(long double)",BREAKING,,SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED|VAR_ALIGNMENT_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,alias,alias-declaration,accepted,NO_CHANGE,,PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,array-adjustment,noptr-declarator,accepted,BREAKING,,PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,array-reference,noptr-declarator,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,bool,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,callback,parameters-and-qualifiers,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,char,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,char16_t,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,char32_t,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,char8_t,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,data-member-pointer,ptr-operator,rejected,BREAKING,,FUNC_ADDED|FUNC_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,decltype(nullptr),decltype-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,double,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,enum,enum-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,float,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,function-adjustment,parameters-and-qualifiers,accepted,BREAKING,,PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,int,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,long,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,long double,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,long long,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,method-pointer,parameters-and-qualifiers,rejected,BREAKING,,FUNC_ADDED|FUNC_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,noexcept-callback,noexcept-specifier,rejected,BREAKING,,FUNC_ADDED|FUNC_REMOVED|PUBLIC_NOT_EXPORTED,c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,pointer,ptr-operator,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,pointer-cv,cv-qualifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,record,class-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,reference,ptr-operator,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,rvalue-reference,ptr-operator,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,scoped-enum,enum-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,short,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,signed char,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,template-argument,simple-template-id,rejected,BREAKING,,DECLARATION_RENAMED|FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED|TYPE_ADDED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,top-level-cv,cv-qualifier,accepted,COMPATIBLE_WITH_RISK,,ABI_EQUIVALENT_TYPE_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,union,class-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,unsigned char,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,unsigned int,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,unsigned long,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,unsigned long long,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,unsigned short,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,void,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
-g++ (Debian 14.2.0-19) 14.2.0,parameters,wchar_t,simple-type-specifier,rejected,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|TYPEDEF_BASE_CHANGED,c++11|c++14|c++17|c++20|c++23
+compiler,campaign,case,production,client_observation,imported_symbol,attributed_break,checker_verdict,dwarf_fallback_verdict,finding_kinds,standards
+Debian clang version 19.1.7 (3+b1),header_edits,access,access-specifier,rejected,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,alignment,alignment-specifier,rejected,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,concept,concept-definition,rejected,,,COMPATIBLE_WITH_RISK,,CONCEPT_CONSTRAINT_CHANGED,c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,constexpr-bound-control,constant-expression,accepted,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,constexpr-case-label,labeled-statement,rejected,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,constexpr-enum-initializer,constant-expression,rejected,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,constexpr-function,decl-specifier,rejected,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,constexpr-gained,constant-expression,accepted,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,constexpr-runtime-client,postfix-expression,accepted,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,constexpr-static-assert-control,static_assert-declaration,accepted,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,constexpr-template-argument,template-argument,rejected,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,constraint,requires-clause,rejected,,,COMPATIBLE_WITH_RISK,,CONCEPT_CONSTRAINT_CHANGED,c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,deduction-guide,deduction-guide,rejected,,,NO_CHANGE,,,c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,default-argument,parameter-declaration,rejected,,,API_BREAK,,PARAM_DEFAULT_VALUE_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,deleted-function,function-definition,rejected,,,BREAKING,,FUNC_DELETED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,designated-init,designated-initializer-clause,rejected,,,NO_CHANGE,,,c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,enum-constant,enumerator-definition,rejected,,,BREAKING,,ENUM_MEMBER_VALUE_CHANGED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,explicit-conversion,function-specifier,rejected,,,API_BREAK,,CTOR_EXPLICIT_ADDED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,final-class,class-virt-specifier,rejected,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,final-method,virt-specifier,rejected,,,API_BREAK,,FUNC_BECAME_FINAL|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,inline-body-control,compound-statement,accepted,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,lvalue-receiver,ref-qualifier,rejected,,,BREAKING,,FUNC_ADDED|FUNC_REF_QUAL_CHANGED|INLINE_FUNCTION_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,namespace,namespace-definition,rejected,,,API_BREAK,,FUNC_ADDED|INLINE_FUNCTION_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,public-base,base-specifier,rejected,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,rename-parameter-control,parameter-declaration,accepted,,,COMPATIBLE_WITH_RISK,,PARAM_RENAMED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,template-default,template-parameter,rejected,,,API_BREAK,,MANDATORY_TEMPLATE_PARAM_ADDED|TEMPLATE_PARAM_DEFAULT_CHANGED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),header_edits,using-overload,using-declaration,rejected,,,NO_CHANGE,,PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,(baseline),,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-O0,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-O1,,unchanged,,,COMPATIBLE,,IMPORTED_SYMBOL_REMOVED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-O2,,unchanged,,,COMPATIBLE,,IMPORTED_SYMBOL_REMOVED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-O3,,unchanged,,,COMPATIBLE,,IMPORTED_SYMBOL_REMOVED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-Os,,unchanged,,,COMPATIBLE,,IMPORTED_SYMBOL_REMOVED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-fPIC,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-fno-exceptions,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-fno-inline,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-fno-rtti,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-fno-strict-aliasing,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-fpack-struct,,"sizeof(Row),alignof(Row),offsetof(number),offsetof(e)",,,BREAKING,,EXPORTED_OBJECT_ALIGNMENT_REDUCED|SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-fpack-struct=2,,"sizeof(Row),alignof(Row),offsetof(number),offsetof(e)",,,BREAKING,,EXPORTED_OBJECT_ALIGNMENT_REDUCED|SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-fpack-struct=4,,"sizeof(Row),alignof(Row),offsetof(number),offsetof(e)",,,BREAKING,,EXPORTED_OBJECT_ALIGNMENT_REDUCED|SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-fshort-enums,,sizeof(E),,,BREAKING,,ENUM_UNDERLYING_SIZE_CHANGED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-fshort-wchar,,sizeof(wchar_t),,,BREAKING,,TYPE_FIELD_OFFSET_CHANGED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-fsigned-bitfields,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-fsigned-char,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-fstrict-aliasing,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-funsigned-bitfields,,unsupported,,,,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-funsigned-char,,char signed,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-malign-double,,"sizeof(Row),alignof(Row)",,,BREAKING,,EXPORTED_OBJECT_ALIGNMENT_REDUCED|SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),option_trials,-mlong-double-64,,"sizeof(Row),alignof(Row),sizeof(long double)",,,BREAKING,,EXPORTED_OBJECT_ALIGNMENT_REDUCED|SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,alias,alias-declaration,accepted,_Z5probei,False,NO_CHANGE,,PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,array-adjustment,noptr-declarator,accepted,_Z5probePi,False,NO_CHANGE,,PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,array-reference,noptr-declarator,rejected,_Z5probeRA2_i,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,bool,simple-type-specifier,rejected,_Z5probeb,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,callback,parameters-and-qualifiers,rejected,_Z5probePFiiE,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,char,simple-type-specifier,rejected,_Z5probec,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,char16_t,simple-type-specifier,rejected,_Z5probeDs,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,char32_t,simple-type-specifier,rejected,_Z5probeDi,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,char8_t,simple-type-specifier,rejected,_Z5probeDu,True,BREAKING,,CHAR8T_MIGRATION|FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,data-member-pointer,ptr-operator,rejected,_Z5probeM6Recordi,True,BREAKING,,FUNC_ADDED|FUNC_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,decltype(nullptr),decltype-specifier,rejected,_Z5probeDn,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,double,simple-type-specifier,rejected,_Z5probed,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,enum,enum-specifier,rejected,_Z5probe5Plain,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,float,simple-type-specifier,rejected,_Z5probef,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,function-adjustment,parameters-and-qualifiers,accepted,_Z5probePFiiE,False,NO_CHANGE,,PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,int,simple-type-specifier,rejected,_Z5probei,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,long,simple-type-specifier,rejected,_Z5probel,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,long double,simple-type-specifier,rejected,_Z5probee,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,long long,simple-type-specifier,rejected,_Z5probex,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,method-pointer,parameters-and-qualifiers,rejected,_Z5probeM6RecordFivE,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,noexcept-callback,noexcept-specifier,rejected,_Z5probePDoFivE,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,pointer,ptr-operator,rejected,_Z5probePi,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,pointer-cv,cv-qualifier,rejected,_Z5probePKi,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,record,class-specifier,rejected,_Z5probe6Record,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,reference,ptr-operator,rejected,_Z5probeRi,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,rvalue-reference,ptr-operator,rejected,_Z5probeOi,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,scoped-enum,enum-specifier,rejected,_Z5probe6Scoped,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,short,simple-type-specifier,rejected,_Z5probes,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,signed char,simple-type-specifier,rejected,_Z5probea,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,template-argument,simple-template-id,rejected,_Z5probe3BoxIiE,True,BREAKING,,DECLARATION_RENAMED|FUNC_ADDED|FUNC_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,top-level-cv,cv-qualifier,accepted,_Z5probei,False,NO_CHANGE,,PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,union,class-specifier,rejected,_Z5probe6Choice,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED|PUBLIC_SURFACE_SHRANK,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,unsigned char,simple-type-specifier,rejected,_Z5probeh,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,unsigned int,simple-type-specifier,rejected,_Z5probej,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,unsigned long,simple-type-specifier,rejected,_Z5probem,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,unsigned long long,simple-type-specifier,rejected,_Z5probey,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,unsigned short,simple-type-specifier,rejected,_Z5probet,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,void,simple-type-specifier,rejected,_Z5probev,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+Debian clang version 19.1.7 (3+b1),parameters,wchar_t,simple-type-specifier,rejected,_Z5probew,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,access,access-specifier,rejected,,,API_BREAK,,FIELD_ACCESS_CHANGED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,alignment,alignment-specifier,rejected,,,BREAKING,,TYPE_ALIGNMENT_CHANGED|TYPE_SIZE_CHANGED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,concept,concept-definition,rejected,,,NO_CHANGE,,,c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,constexpr-bound-control,constant-expression,accepted,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,constexpr-case-label,labeled-statement,rejected,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,constexpr-enum-initializer,constant-expression,rejected,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,constexpr-function,decl-specifier,rejected,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,constexpr-gained,constant-expression,accepted,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,constexpr-runtime-client,postfix-expression,accepted,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,constexpr-static-assert-control,static_assert-declaration,accepted,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,constexpr-template-argument,template-argument,rejected,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,constraint,requires-clause,rejected,,,NO_CHANGE,,,c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,deduction-guide,deduction-guide,rejected,,,COMPATIBLE,,TYPE_ADDED,c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,default-argument,parameter-declaration,rejected,,,API_BREAK,,PARAM_DEFAULT_VALUE_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,deleted-function,function-definition,rejected,,,API_BREAK,,INLINE_FUNCTION_REMOVED|PUBLIC_NOT_EXPORTED|PUBLIC_SURFACE_SHRANK,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,designated-init,designated-initializer-clause,rejected,,,BREAKING,,TYPE_FIELD_OFFSET_CHANGED,c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,enum-constant,enumerator-definition,rejected,,,BREAKING,,ENUM_MEMBER_VALUE_CHANGED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,explicit-conversion,function-specifier,rejected,,,API_BREAK,,CTOR_EXPLICIT_ADDED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,final-class,class-virt-specifier,rejected,,,API_BREAK,,TYPE_BECAME_FINAL,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,final-method,virt-specifier,rejected,,,API_BREAK,,FUNC_BECAME_FINAL|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,inline-body-control,compound-statement,accepted,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,lvalue-receiver,ref-qualifier,rejected,,,BREAKING,,FUNC_ADDED|FUNC_REF_QUAL_CHANGED|INLINE_FUNCTION_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,namespace,namespace-definition,rejected,,,API_BREAK,,FUNC_ADDED|INLINE_FUNCTION_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,public-base,base-specifier,rejected,,,API_BREAK,,BASE_CLASS_ACCESS_NARROWED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,rename-parameter-control,parameter-declaration,accepted,,,COMPATIBLE_WITH_RISK,,PARAM_RENAMED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,template-default,template-parameter,rejected,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,header_edits,using-overload,using-declaration,rejected,,,NO_CHANGE,,PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,(baseline),,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-O0,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-O1,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-O2,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-O3,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-Os,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fPIC,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-falign-functions,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-falign-jumps,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-falign-labels,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-falign-loops,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fallow-store-data-races,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fassociative-math,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fbranch-count-reg,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fbranch-probabilities,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcaller-saves,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcode-hoisting,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcombine-stack-adjustments,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcompare-elim,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fconserve-stack,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcprop-registers,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcrossjumping,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcse-follow-jumps,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcx-fortran-rules,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fcx-limited-range,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fdefer-pop,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fdelayed-branch,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fdelete-dead-exceptions,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fdevirtualize,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fdevirtualize-speculatively,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fdse,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fexpensive-optimizations,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ffinite-loops,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ffinite-math-only,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ffloat-store,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ffold-simple-inlines,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fforward-propagate,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fgcse,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fgcse-after-reload,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fgcse-las,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fgcse-sm,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fgraphite,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fgraphite-identity,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fguess-branch-probability,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fhardcfr-skip-leaf,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fharden-compares,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fharden-conditional-branches,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fharden-control-flow-redundancy,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fhoist-adjacent-loads,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fif-conversion,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fif-conversion2,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-findirect-inlining,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-finline,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-finline-functions,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-finline-functions-called-once,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-finline-small-functions,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-finline-stringops,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-bit-cp,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-cp,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-cp-clone,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-icf,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-icf-functions,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-icf-variables,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-modref,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-profile,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-pta,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-pure-const,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-ra,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-reference,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-reference-addressable,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-sra,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fipa-vrp,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fira-loop-pressure,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fisolate-erroneous-paths-attribute,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fisolate-erroneous-paths-dereference,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fkeep-gc-roots-live,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-flimit-function-alignment,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-flive-range-shrinkage,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-floop-interchange,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-floop-nest-optimize,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-floop-parallelize-all,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-floop-unroll-and-jam,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-flra-remat,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fmodulo-sched,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fmodulo-sched-allow-regmoves,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fmove-loop-invariants,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fmove-loop-stores,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-aggressive-loop-optimizations,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-allocation-dce,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-asynchronous-unwind-tables,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-auto-inc-dec,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-bit-tests,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-dce,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-early-inlining,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-exceptions,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-fold-mem-offsets,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-fp-int-builtin-inexact,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-function-cse,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-gcse-lm,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-inline,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-inline-atomics,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-ipa-stack-alignment,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-ipa-strict-aliasing,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-ira-hoist-pressure,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-ira-share-save-slots,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-ira-share-spill-slots,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-ivopts,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-jump-tables,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-lifetime-dse,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-math-errno,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-peephole,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-plt,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-printf-return-value,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-reg-struct-return,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-rtti,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-critical-path-heuristic,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-dep-count-heuristic,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-group-heuristic,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-interblock,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-last-insn-heuristic,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-rank-heuristic,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-spec,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-spec-insn-heuristic,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-sched-stalled-insns-dep,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-schedule-fusion,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-semantic-interposition,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-short-enums,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-shrink-wrap-separate,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-signed-zeros,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-split-ivs-in-unroller,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-ssa-backprop,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-stdarg-opt,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-strict-aliasing,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-trapping-math,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-tree-forwprop,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-tree-loop-im,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-tree-loop-ivcanon,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-tree-loop-optimize,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-tree-phiprop,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-tree-reassoc,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-tree-scev-cprop,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fno-unreachable-traps,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fnon-call-exceptions,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fnothrow-opt,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fomit-frame-pointer,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fopt-info,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-foptimize-sibling-calls,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-foptimize-strlen,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fpack-struct,,"sizeof(Row),alignof(Row),offsetof(number),offsetof(e)",,,BREAKING,,SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED|VAR_ALIGNMENT_CHANGED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fpack-struct=2,,"sizeof(Row),alignof(Row),offsetof(number),offsetof(e)",,,BREAKING,,SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED|VAR_ALIGNMENT_CHANGED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fpack-struct=4,,"sizeof(Row),alignof(Row),offsetof(number),offsetof(e)",,,BREAKING,,SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED|VAR_ALIGNMENT_CHANGED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fpartial-inlining,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fpeel-loops,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fpeephole2,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fpredictive-commoning,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fprofile-partial-training,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fprofile-reorder-functions,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-freciprocal-math,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-free,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-frename-registers,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-freorder-blocks,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-freorder-blocks-and-partition,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-freorder-functions,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-frerun-cse-after-loop,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-freschedule-modulo-scheduled-loops,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-frounding-math,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsave-optimization-record,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsched-pressure,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsched-spec-load,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsched-spec-load-dangerous,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsched-stalled-insns,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsched2-use-superblocks,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fschedule-insns,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fschedule-insns2,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsection-anchors,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsel-sched-pipelining,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsel-sched-pipelining-outer-loops,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsel-sched-reschedule-pipelined,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fselective-scheduling,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fselective-scheduling2,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fshort-enums,,sizeof(E),,,BREAKING,,ENUM_UNDERLYING_SIZE_CHANGED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fshort-wchar,,sizeof(wchar_t),,,BREAKING,,TYPE_FIELD_OFFSET_CHANGED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fshrink-wrap,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsignaling-nans,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsigned-bitfields,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsigned-char,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsingle-precision-constant,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsplit-loops,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsplit-paths,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsplit-wide-types,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fsplit-wide-types-early,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fssa-phiopt,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fstack-clash-protection,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fstack-protector,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fstack-protector-all,,unchanged,,,COMPATIBLE_WITH_RISK,,IMPORTED_SYMBOL_ADDED|NEEDED_ADDED|RUNTIME_FLOOR_RAISED|SYMBOL_VERSION_REQUIRED_ADDED|SYMBOL_VERSION_REQUIRED_ADDED_COMPAT,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fstack-protector-explicit,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fstack-protector-strong,,unchanged,,,COMPATIBLE_WITH_RISK,,IMPORTED_SYMBOL_ADDED|NEEDED_ADDED|RUNTIME_FLOOR_RAISED|SYMBOL_VERSION_REQUIRED_ADDED|SYMBOL_VERSION_REQUIRED_ADDED_COMPAT,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fstore-merging,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fstrict-aliasing,,unchanged,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fstrict-enums,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fthread-jumps,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fthreadsafe-statics,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftoplevel-reorder,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftracer,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftrapv,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-bit-ccp,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-builtin-call-dce,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-ccp,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-ch,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-coalesce-vars,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-copy-prop,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-cselim,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-dce,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-dominator-opts,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-dse,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-fre,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-loop-distribute-patterns,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-loop-distribution,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-loop-vectorize,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-lrs,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-partial-pre,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-pre,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-pta,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-sink,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-slp-vectorize,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-slsr,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-sra,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-switch-conversion,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-tail-merge,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-ter,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-vectorize,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-ftree-vrp,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funconstrained-commons,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funroll-all-loops,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funroll-completely-grow-size,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funroll-loops,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funsafe-math-optimizations,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funsigned-bitfields,,bit value,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funsigned-char,,char signed,,,NO_CHANGE,,,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funswitch-loops,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-funwind-tables,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fvar-tracking,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fvar-tracking-assignments,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fvar-tracking-assignments-toggle,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fvar-tracking-uninit,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fvariable-expansion-in-unroller,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fversion-loops-for-strides,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fvpt,,unchanged,,,UNAVAILABLE,NO_CHANGE,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fweb,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fwrapv,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-fwrapv-pointer,,unchanged,,,NO_CHANGE,,,c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-malign-double,,unchanged,,,BREAKING,,TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED|VAR_ALIGNMENT_CHANGED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,option_trials,-mlong-double-64,,"sizeof(Row),alignof(Row),sizeof(long double)",,,BREAKING,,SYMBOL_SIZE_CHANGED|TYPE_ALIGNMENT_CHANGED|TYPE_FIELD_OFFSET_CHANGED|TYPE_SIZE_CHANGED|VAR_ALIGNMENT_CHANGED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,alias,alias-declaration,accepted,_Z5probei,False,NO_CHANGE,,PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,array-adjustment,noptr-declarator,accepted,_Z5probePi,False,NO_CHANGE,,PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,array-reference,noptr-declarator,rejected,_Z5probeRA2_i,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,bool,simple-type-specifier,rejected,_Z5probeb,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,callback,parameters-and-qualifiers,rejected,_Z5probePFiiE,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,char,simple-type-specifier,rejected,_Z5probec,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,char16_t,simple-type-specifier,rejected,_Z5probeDs,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,char32_t,simple-type-specifier,rejected,_Z5probeDi,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,char8_t,simple-type-specifier,rejected,_Z5probeDu,True,BREAKING,,CHAR8T_MIGRATION|FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,data-member-pointer,ptr-operator,rejected,_Z5probeM6Recordi,True,BREAKING,,FUNC_ADDED|FUNC_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,decltype(nullptr),decltype-specifier,rejected,_Z5probeDn,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,double,simple-type-specifier,rejected,_Z5probed,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,enum,enum-specifier,rejected,_Z5probe5Plain,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,float,simple-type-specifier,rejected,_Z5probef,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,function-adjustment,parameters-and-qualifiers,accepted,_Z5probePFiiE,False,NO_CHANGE,,PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,int,simple-type-specifier,rejected,_Z5probei,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,long,simple-type-specifier,rejected,_Z5probel,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,long double,simple-type-specifier,rejected,_Z5probee,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,long long,simple-type-specifier,rejected,_Z5probex,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,method-pointer,parameters-and-qualifiers,rejected,_Z5probeM6RecordFivE,True,BREAKING,,FUNC_ADDED|FUNC_REMOVED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,noexcept-callback,noexcept-specifier,rejected,_Z5probePDoFivE,True,BREAKING,,FUNC_ADDED|FUNC_REMOVED|PUBLIC_NOT_EXPORTED,c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,pointer,ptr-operator,rejected,_Z5probePi,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,pointer-cv,cv-qualifier,rejected,_Z5probePKi,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,record,class-specifier,rejected,_Z5probe6Record,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,reference,ptr-operator,rejected,_Z5probeRi,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,rvalue-reference,ptr-operator,rejected,_Z5probeOi,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,scoped-enum,enum-specifier,rejected,_Z5probe6Scoped,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,short,simple-type-specifier,rejected,_Z5probes,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,signed char,simple-type-specifier,rejected,_Z5probea,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,template-argument,simple-template-id,rejected,_Z5probe3BoxIiE,True,BREAKING,,DECLARATION_RENAMED|FUNC_ADDED|FUNC_REMOVED|PUBLIC_NOT_EXPORTED|TYPE_ADDED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,top-level-cv,cv-qualifier,accepted,_Z5probei,False,NO_CHANGE,,PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,union,class-specifier,rejected,_Z5probe6Choice,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,unsigned char,simple-type-specifier,rejected,_Z5probeh,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,unsigned int,simple-type-specifier,rejected,_Z5probej,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,unsigned long,simple-type-specifier,rejected,_Z5probem,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,unsigned long long,simple-type-specifier,rejected,_Z5probey,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,unsigned short,simple-type-specifier,rejected,_Z5probet,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,void,simple-type-specifier,rejected,_Z5probev,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23
+g++ (Debian 14.2.0-19) 14.2.0,parameters,wchar_t,simple-type-specifier,rejected,_Z5probew,True,BREAKING,,FUNC_PARAMS_CHANGED|PUBLIC_NOT_EXPORTED,c++11|c++14|c++17|c++20|c++23

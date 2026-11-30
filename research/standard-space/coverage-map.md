@@ -91,7 +91,10 @@ The [single-factor inventory and results](single-factors/README.md) index five C
 grammar snapshots and the option spellings advertised by two x86-64 drivers.
 The campaign measures typed imports, separately compiled clients and individual
 compiler switches. Its denominators and checker disagreements are recorded per
-profile, independently of the P0 family ledger.
+profile, independently of the P0 family ledger. For C++23, 35 of 351 grammar
+heads have a direct witness, including client contexts. All 35 observed broken
+parameter imports have a checker finding on the imported symbol in both profiles.
+Four constant-evaluation clients expose one missed declaration change.
 
 ### Scoped reductions in the single-factor generator
 

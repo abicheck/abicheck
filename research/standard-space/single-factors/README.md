@@ -47,12 +47,35 @@ implementation extensions, other targets and other toolchain versions remain ope
   come from the same producer builds. A DWARF result retains the original
   header-extraction failure in the receipt.
 
-On C++23 both profiles reported BREAKING on all 35 observed parameter link
-failures. Among 18 header edits that rejected the old client, GCC/CastXML
-reported API_BREAK or BREAKING for 13 and NO_CHANGE for five. Clang/Clang
-reported API_BREAK or BREAKING for eight, risk for two and NO_CHANGE for eight.
-Consult the observation rows for individual cases. These totals group by
-verdict and do not establish that each finding has the right attribution.
+On C++23 both profiles reported BREAKING for all 35 parameter link failures.
+Each report named the exact symbol imported by the frozen client with a
+signature-change or removal finding. All four preserving controls returned
+NO_CHANGE. Earlier fixtures introduced a public type alias purely to spell the
+parameter; those comparisons included a second API edit. The current fixtures
+declare the parameter directly. The observations table includes the import and
+attribution for each parameter comparison.
+
+On the same profiles, 21 of 27 header clients stopped compiling. The verdicts
+on those 21 clients were:
+
+| Producer / frontend | API_BREAK or BREAKING | Risk | COMPATIBLE | NO_CHANGE |
+|---|---:|---:|---:|---:|
+| GCC 14.2 / CastXML | 12 | 0 | 1 | 8 |
+| Clang 19.1.7 / Clang | 8 | 2 | 0 | 11 |
+
+Removing function `constexpr` breaks old clients using static assertion, an
+enumerator initializer, a non-type template argument or a case label. Both
+frontends reported NO_CHANGE for all four contexts. An ordinary runtime call
+still compiles for the same edit. This is one library-side change with four
+independent rejection witnesses. The canonical function model retains inline
+status but lacks the constant-evaluation specifier. CastXML emitted the same
+inline marker for both versions in this experiment. A checker repair needs a
+source of positive evidence for the specifier and its removal.
+
+The seven new client scenarios add five distinct primary grammar heads. The
+C++23 campaign now directly exercises 35 of 351 heads (previously 30).
+These counts include client-side syntax. They measure neither alternatives
+within a production nor completeness of the compatibility rules.
 
 ## Reproduce
 

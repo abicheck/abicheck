@@ -75,25 +75,36 @@ def parameter_campaign(root, cc, std, backend):
             path = root / f"type-{len(cache)}"
             path.mkdir()
             header = path / "api.hpp"
-            header.write_text(TYPES + f"\nusing Arg={spelling}; void probe(Arg);\n")
+            header.write_text(TYPES + f"\nvoid probe({spelling});\n")
             library = path / "libprobe.so"
             flags = [f"-std={std}"]
             run(
                 [cc, *flags, "-fPIC", "-shared", "-s", "-x", "c++", "-", "-o", library],
                 path,
-                '#include "api.hpp"\nvoid probe(Arg) {}',
+                f'#include "api.hpp"\nvoid probe({spelling}) {{}}',
             )
             client = f'#include "api.hpp"\nusing Old={spelling}; void (*volatile p)(Old)=&probe; int main(){{return p==nullptr;}}'
             run([cc, *flags, "-x", "c++", "-", "-c", "-o", "client.o"], path, client)
-            cache[spelling] = path, client, inspect(library, header, backend, flags)
+            imports = run(["nm", "-u", "client.o"], path).stdout.splitlines()
+            (imported,) = (
+                line.split()[-1]
+                for line in imports
+                if line.split()[-1].startswith("_Z5probe")
+            )
+            cache[spelling] = (
+                path,
+                client,
+                inspect(library, header, backend, flags),
+                imported,
+            )
         return cache[spelling]
 
     rows = []
     for edit in PARAMETERS:
         if STANDARD_BY_NAME[std].year < edit.since:
             continue
-        old, client, before = build(edit.before)
-        new, _, after = build(edit.after)
+        old, client, before, imported = build(edit.before)
+        new, _, after, _ = build(edit.after)
         run([cc, old / "client.o", "-L.", "-lprobe", "-o", "baseline"], old)
         api = run(
             [cc, f"-std={std}", "-x", "c++", "-", "-fsyntax-only"],
@@ -119,6 +130,13 @@ def parameter_campaign(root, cc, std, backend):
                 after=edit.after,
                 old_typed_client_compiles=not api.returncode,
                 frozen_object_links=not abi.returncode,
+                imported_symbol=imported,
+                attributed_break=any(
+                    sym == imported
+                    and kind
+                    in {"FUNC_REMOVED", "FUNC_PARAMS_CHANGED", "CHAR8T_MIGRATION"}
+                    for kind, sym in result["findings"]
+                ),
                 checker=result,
             )
         )

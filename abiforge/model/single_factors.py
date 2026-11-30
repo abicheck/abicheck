@@ -287,3 +287,63 @@ HEADERS = (
         since=2020,
     ),
 )
+
+# Distinct client contexts for one library edit. The runtime-only client
+# remains valid even when other clients lose constant evaluation.
+_CONSTANT = "constexpr int f(){return 2;}"
+_RUNTIME = "inline int f(){return 2;}"
+HEADERS += (
+    HeaderEdit(
+        "constexpr-enum-initializer",
+        "constant-expression",
+        _CONSTANT,
+        _RUNTIME,
+        "enum E { e=f() };",
+    ),
+    HeaderEdit(
+        "constexpr-template-argument",
+        "template-argument",
+        _CONSTANT,
+        _RUNTIME,
+        "template<int> struct Tag {}; Tag<f()> t;",
+    ),
+    HeaderEdit(
+        "constexpr-case-label",
+        "labeled-statement",
+        _CONSTANT,
+        _RUNTIME,
+        "int use(int x){switch(x){case f():return 1;}return 0;}",
+    ),
+    HeaderEdit(
+        "constexpr-static-assert-control",
+        "static_assert-declaration",
+        _CONSTANT,
+        "constexpr int f(){return 1+1;}",
+        'static_assert(f()==2,"value");',
+        True,
+    ),
+    HeaderEdit(
+        "constexpr-runtime-client",
+        "postfix-expression",
+        _CONSTANT,
+        _RUNTIME,
+        "int use(){return f();}",
+        True,
+    ),
+    HeaderEdit(
+        "constexpr-gained",
+        "constant-expression",
+        _RUNTIME,
+        _CONSTANT,
+        "int use(){return f();}",
+        True,
+    ),
+    HeaderEdit(
+        "constexpr-bound-control",
+        "constant-expression",
+        _CONSTANT,
+        "constexpr int f(){return 2U;}",
+        "using A=int[f()];",
+        True,
+    ),
+)
