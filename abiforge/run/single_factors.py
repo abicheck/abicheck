@@ -1,0 +1,353 @@
+"""Run individual C++ type edits and compiler option changes on Linux x86-64."""
+
+import argparse
+import csv
+import json
+import os
+import platform
+import subprocess
+import tempfile
+from pathlib import Path
+
+from abiforge.checkers.abicheck import judged, snapshot, try_profile_snapshot
+from abiforge.model.compiler_inventory import optimizer_toggles, option_inventory
+from abiforge.model.config import STANDARD_BY_NAME
+from abiforge.model.single_factors import HEADERS, OPTIONS, PARAMETERS, TYPES
+
+MAP = (
+    Path(__file__).resolve().parents[2]
+    / "research/standard-space/single-factors/grammar.csv"
+)
+DRAFT = {
+    "c++11": "n3337",
+    "c++14": "n4140",
+    "c++17": "n4659",
+    "c++20": "n4861",
+    "c++23": "n4950",
+}
+
+
+def run(args, cwd, source=None, *, check=True):
+    return subprocess.run(
+        args,
+        cwd=cwd,
+        input=source,
+        capture_output=True,
+        text=True,
+        check=check,
+        env={**os.environ, "LC_ALL": "C"},
+        timeout=60,
+    )
+
+
+def inspect(library, header, backend, flags):
+    return snapshot(
+        library,
+        [header],
+        version="1",
+        is_cxx=True,
+        backend=backend,
+        gcc_options=" ".join(flags),
+    )
+
+
+def answer(old, new):
+    verdict, _, _, findings = judged(old, new)
+    return {
+        "verdict": verdict,
+        "findings": sorted({(f.kind, f.symbol) for f in findings}),
+    }
+
+
+def parameter_campaign(root, cc, std, backend):
+    cache = {}
+
+    def build(spelling):
+        if spelling not in cache:
+            path = root / f"type-{len(cache)}"
+            path.mkdir()
+            header = path / "api.hpp"
+            header.write_text(TYPES + f"\nusing Arg={spelling}; void probe(Arg);\n")
+            library = path / "libprobe.so"
+            flags = [f"-std={std}"]
+            run(
+                [cc, *flags, "-fPIC", "-shared", "-s", "-x", "c++", "-", "-o", library],
+                path,
+                '#include "api.hpp"\nvoid probe(Arg) {}',
+            )
+            client = f'#include "api.hpp"\nusing Old={spelling}; void (*volatile p)(Old)=&probe; int main(){{return p==nullptr;}}'
+            run([cc, *flags, "-x", "c++", "-", "-c", "-o", "client.o"], path, client)
+            cache[spelling] = path, client, inspect(library, header, backend, flags)
+        return cache[spelling]
+
+    rows = []
+    for edit in PARAMETERS:
+        if STANDARD_BY_NAME[std].year < edit.since:
+            continue
+        old, client, before = build(edit.before)
+        new, _, after = build(edit.after)
+        run([cc, old / "client.o", "-L.", "-lprobe", "-o", "baseline"], old)
+        api = run(
+            [cc, f"-std={std}", "-x", "c++", "-", "-fsyntax-only"],
+            new,
+            client,
+            check=False,
+        )
+        abi = run(
+            [cc, old / "client.o", "-L.", "-lprobe", "-o", "upgrade"], new, check=False
+        )
+        if (
+            (api.returncode == 0) != edit.compatible
+            or (abi.returncode == 0) != edit.compatible
+            or (abi.returncode and "undefined reference" not in abi.stderr)
+        ):
+            raise ValueError((edit, api.stderr, abi.stderr))
+        result = answer(before, after)
+        rows.append(
+            dict(
+                name=edit.name,
+                grammar=edit.grammar,
+                before=edit.before,
+                after=edit.after,
+                old_typed_client_compiles=not api.returncode,
+                frozen_object_links=not abi.returncode,
+                checker=result,
+            )
+        )
+    return rows
+
+
+def header_campaign(root, cc, std, backend):
+    rows = []
+    flags = [f"-std={std}"]
+    for edit in HEADERS:
+        if STANDARD_BY_NAME[std].year < edit.since:
+            continue
+        snapshots = []
+        for side, declarations in (("old", edit.before), ("new", edit.after)):
+            path = root / f"{edit.name}-{side}"
+            path.mkdir()
+            header = path / "api.hpp"
+            header.write_text(declarations + '\nextern "C" int anchor();\n')
+            lib = path / "libprobe.so"
+            run(
+                [cc, *flags, "-shared", "-fPIC", "-s", "-x", "c++", "-", "-o", lib],
+                path,
+                '#include "api.hpp"\nint anchor(){return 0;}',
+            )
+            client = run(
+                [cc, *flags, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
+                path,
+                '#include "api.hpp"\n' + edit.client,
+                check=False,
+            )
+            if (client.returncode == 0) != (side == "old" or edit.compatible):
+                raise ValueError((edit.name, side, client.stderr))
+            snapshots.append(inspect(lib, header, backend, flags))
+        rows.append(
+            dict(
+                name=edit.name,
+                grammar=edit.grammar,
+                old_client_compiles=edit.compatible,
+                checker=answer(*snapshots),
+            )
+        )
+    return rows
+
+
+HEADER = """
+enum E { one };
+struct Row { char first; double number; E e; long double wide; wchar_t w; int bit:1; };
+extern Row row;
+extern "C" long observed(int);
+"""
+FACTS = """
+static long facts(int i) {
+    Row local{}; local.bit = -1;
+    long v[] = {sizeof(Row), alignof(Row), __builtin_offsetof(Row,number),
+      __builtin_offsetof(Row,e), sizeof(E), sizeof(wchar_t), sizeof(long double),
+      char(-1)<0, local.bit};
+    return v[i];
+}
+"""
+
+
+def option_campaign(root, cc, std, backend, *, clang=False, extra=None):
+    rows = []
+    for n, flag in enumerate(dict.fromkeys([None, *OPTIONS, *(extra or {})])):
+        path = root / f"flag-{n}"
+        path.mkdir()
+        flags = [f"-std={std}"] + ([flag] if flag else [])
+        if flag and clang:
+            probe = run(
+                [cc, *flags, "-Werror", "-x", "c++", "-fsyntax-only", "-"],
+                path,
+                "int x;",
+                check=False,
+            )
+            if probe.returncode:
+                rows.append(dict(flag=flag, unavailable=probe.stderr.strip()))
+                continue
+        header = path / "api.hpp"
+        header.write_text(HEADER)
+        lib = path / "libprobe.so"
+        debug_lib = path / "libprobe.debug.so"
+        built = run(
+            [
+                cc,
+                *flags,
+                "-shared",
+                "-fPIC",
+                "-g" if extra else "-s",
+                "-x",
+                "c++",
+                "-",
+                "-o",
+                debug_lib if extra else lib,
+            ],
+            path,
+            '#include "api.hpp"\n'
+            + FACTS
+            + "\nRow row{}; long observed(int i){return facts(i);}",
+            check=flag is None or flag in OPTIONS,
+        )
+        if built.returncode:
+            rows.append(dict(flag=flag, unavailable=built.stderr.strip()))
+            continue
+        if extra:
+            run(["objcopy", "--strip-all", debug_lib, lib], path)
+        if flag is None:
+            client = path / "client"
+            run(
+                [cc, *flags, "-x", "c++", "-", "-L.", "-lprobe", "-o", client],
+                path,
+                '#include "api.hpp"\nextern "C" int printf(const char*, ...);\n'
+                'int main(){for(int i=0;i<9;++i)printf("%ld ",observed(i));}',
+            )
+        values = list(
+            map(
+                int,
+                run(["env", f"LD_LIBRARY_PATH={path}", client], path).stdout.split(),
+            )
+        )
+        current, error = try_profile_snapshot(
+            lib,
+            [header],
+            version="1",
+            is_cxx=True,
+            backend=backend,
+            gcc_options=" ".join(flags),
+        )
+        if flag is None and error:
+            raise ValueError(f"baseline snapshot failed: {error}")
+        if flag is None:
+            baseline, before = values, current
+            if extra:
+                debug_before = snapshot(
+                    debug_lib,
+                    [],
+                    version="1",
+                    is_cxx=True,
+                    backend=backend,
+                    gcc_options=None,
+                )
+        dwarf = None
+        if error and extra:
+            debug_after, debug_error = try_profile_snapshot(
+                debug_lib,
+                [],
+                version="1",
+                is_cxx=True,
+                backend=backend,
+                gcc_options=None,
+            )
+            dwarf = (
+                {"verdict": "UNAVAILABLE", "error": debug_error}
+                if debug_error
+                else answer(debug_before, debug_after)
+            )
+        changes = [
+            i for i, (a, b) in enumerate(zip(baseline, values, strict=True)) if a != b
+        ]
+        # Clang 19 lowers long-double member alignment under -malign-double
+        # on this target. GCC 14 leaves this witness unchanged.
+        expected_change = OPTIONS.get(flag, False) or (
+            clang and flag == "-malign-double"
+        )
+        if (flag is None or flag in OPTIONS) and bool(changes) != expected_change:
+            raise ValueError((flag, baseline, values))
+        rows.append(
+            dict(
+                flag=flag,
+                observed=values,
+                compiler_diagnostics=built.stderr.replace(str(path), "<build>").strip(),
+                changed_indices=changes,
+                dwarf_fallback=dwarf,
+                checker={"verdict": "UNAVAILABLE", "error": error}
+                if error
+                else answer(before, current),
+            )
+        )
+    return rows
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--cc", default="g++")
+    parser.add_argument("--std", choices=DRAFT, default="c++20")
+    parser.add_argument("--backend", choices=("castxml", "clang"), default="castxml")
+    parser.add_argument(
+        "--sweep-optimizers",
+        action="store_true",
+        help="also toggle each advertised GCC boolean optimizer option",
+    )
+    args = parser.parse_args()
+    if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
+        parser.error("the option witness requires Linux x86-64 LP64")
+    inventory = option_inventory(args.cc)
+    clang = "clang" in inventory["compiler"].lower()
+    if args.sweep_optimizers and clang:
+        parser.error("--sweep-optimizers requires GCC effective option reporting")
+    extra = optimizer_toggles(args.cc, args.std) if args.sweep_optimizers else {}
+    with tempfile.TemporaryDirectory() as tmp:
+        params = parameter_campaign(Path(tmp), args.cc, args.std, args.backend)
+        headers = header_campaign(Path(tmp), args.cc, args.std, args.backend)
+        flags = option_campaign(
+            Path(tmp), args.cc, args.std, args.backend, clang=clang, extra=extra
+        )
+    with MAP.open() as file:
+        productions = {
+            r["production"]: []
+            for r in csv.DictReader(file)
+            if r[DRAFT[args.std]] == "1"
+        }
+    for row in params + headers:
+        productions[row["grammar"]].append(row["name"])
+    report = dict(
+        inventory,
+        standard=args.std,
+        backend=args.backend,
+        draft=DRAFT[args.std],
+        grammar=productions,
+        parameters=params,
+        header_edits=headers,
+        option_trials=flags,
+        optimizer_toggles=extra,
+        option_observations=[
+            "sizeof(Row)",
+            "alignof(Row)",
+            "offsetof(number)",
+            "offsetof(e)",
+            "sizeof(E)",
+            "sizeof(wchar_t)",
+            "sizeof(long double)",
+            "char signed",
+            "bit value",
+        ],
+    )
+    args.output.write_text(json.dumps(report, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

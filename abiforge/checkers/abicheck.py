@@ -96,6 +96,16 @@ def snapshot(
     return snap
 
 
+def try_profile_snapshot(*args, **kwargs):
+    """Retain a producer observation when the selected frontend rejects its flags."""
+    from abicheck.errors import AbicheckError
+
+    try:
+        return snapshot(*args, **kwargs), None
+    except AbicheckError as exc:
+        return None, str(exc)
+
+
 def _snapshot(
     so: Path,
     headers: Sequence[Path],

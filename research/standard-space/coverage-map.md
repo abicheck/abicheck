@@ -85,6 +85,14 @@ address projection separately from the full checker verdict. Other record
 grammars, bit-fields, loader mechanisms and mixed toolchains are outside
 this enumeration. Map family labels retain their sampled status.
 
+## Measured single-factor coverage
+
+The [single-factor inventory and results](single-factors/README.md) index five C++
+grammar snapshots and the option spellings advertised by two x86-64 drivers.
+The campaign measures typed imports, separately compiled clients and individual
+compiler switches. Its denominators and checker disagreements are recorded per
+profile, independently of the P0 family ledger.
+
 ## From P0 to language coverage
 
 Build a separate clause crosswalk per C/C++ revision and compatibility direction. For source clients include preprocessing and conditional declarations, parsing, lookup and ADL, overload selection and conversions, templates/deduction/constraints, initialization and aggregates, constant evaluation, exceptions and special members, ODR/linkage and modules. For each classify old/new compile, selected entity, resulting constant/type and link/runtime outcome as applicable. A compiling source client can silently bind to a different overload.
