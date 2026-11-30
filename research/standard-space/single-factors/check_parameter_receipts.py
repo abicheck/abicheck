@@ -37,7 +37,7 @@ def main():
     )
     directory = parser.parse_args().directory
     full, selected = [], []
-    for family in ("scalar", "array", "function", "matrix", "exception"):
+    for family in ("scalar", "array", "function", "matrix", "exception", "indirect"):
         groups = cases(family)
         expected = [
             (family, g[0], p, f) for g in groups for p, f in itertools.product(g, FLAGS)
@@ -63,7 +63,7 @@ def main():
     source.append("""
 def key (c : Cell) := (c.1, c.2.1)
 def obs (c : Cell) := c.2.2.2.2
-example : full.length = 306 ∧ selected.length = 11 := by decide
+example : full.length = 348 ∧ selected.length = 14 := by decide
 example : selected.all (fun r => full.contains r) = true := by decide +kernel
 example : full.all (fun c => selected.any (fun r =>
     key c == key r && obs c == obs r)) = true := by decide +kernel

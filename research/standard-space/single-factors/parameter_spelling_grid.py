@@ -39,6 +39,12 @@ def cases(family):
             ["const int *", "const int a[3]"],
             ["int (&)[3]"],
         ]
+    if family == "indirect":
+        return [
+            ["int **", "int **const", "int *p[]"],
+            ["int *const *", "int *const p[]"],
+            ["const int **", "const int *p[]"],
+        ]
     if family == "matrix":
         return [
             ["int (*)[3]", "int a[][3]", "int a[17][3]"],
@@ -113,7 +119,7 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument(
         "--family",
-        choices=("scalar", "array", "function", "matrix", "exception"),
+        choices=("scalar", "array", "function", "matrix", "exception", "indirect"),
         default="scalar",
     )
     parser.add_argument("--compact", action="store_true")

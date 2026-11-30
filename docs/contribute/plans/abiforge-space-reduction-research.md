@@ -723,8 +723,14 @@ reductions in this order:
 The multidimensional and callback-exception items now have a full GCC replay
 and a finite Lean certificate together with the three earlier parameter grids
 (306 → 11). The [map gives the reproduction commands and theorem scope](../../../research/standard-space/coverage-map.md#lean-checked-finite-coverage-of-the-five-c-parameter-grids).
-The M1 binary replay, single-option sweep, joint configuration replay and
-frozen array client reductions listed above still rely on their own recorded
-experiments. Extend finite certificates to their respective observations before
-claiming Lean coverage for those rows. A checker projection still needs a
+The campaign certificate ledger below records the subsequent kernel checks for
+M1, single-option trials, configuration projections and frozen array clients. A checker projection still needs a
 detector-specific evidence and attribution argument.
+
+### Campaign certificate ledger
+
+The indirect-pointer extension brings the parameter grid to 348 → 14. The
+[coverage map](../../../research/standard-space/coverage-map.md#certificates-for-the-upper-bound-ledger)
+links the common reproduction procedure for every upper-bound row above.
+The checker input audit retains 253 comparisons. Future reductions of that
+count require an independently validated projection of detector inputs.

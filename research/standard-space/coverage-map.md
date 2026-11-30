@@ -503,7 +503,7 @@ toolchain on PATH. From the single-factors directory run:
 
 ```bash
 results=$(mktemp -d)
-for family in scalar array function matrix exception; do
+for family in scalar array function matrix exception indirect; do
   python parameter_spelling_grid.py "$results/params-$family-full.csv" --family "$family"
   python parameter_spelling_grid.py "$results/params-$family-compact.csv" --family "$family" --compact
 done
@@ -516,3 +516,29 @@ the existence of a selected row with the same family, canonical parameter
 and both observed exit codes for every full row. GCC, the loader and the
 receipt importer are empirical or trusted inputs to this certificate.
 General C++ semantics and checker verdicts lie outside its statement.
+
+
+### Certificates for the upper-bound ledger
+
+The indirect-pointer parameter family adds 42 cells and three representatives.
+Parameter array adjustment and top-level pointer qualification preserve the
+function type within each class. Qualification of the intermediate pointer
+or the final int produces a different type. Six parameter families now total
+348 cells and 14 selected cases with measured source and loader exits.
+
+Run `bash research/standard-space/single-factors/replay_bounds.sh OUTPUT_DIR`
+from the repository root with the project environment and Lean 4.15 on PATH.
+The parameter and campaign checkers generate finite statements from the replay
+receipts. The kernel checks counts, distinct cell identifiers, selected-row
+membership and coverage for M1, the 20 provider classes, the joint grid,
+each active-axis grid projection and both array client profiles. For the
+253 checker comparisons it checks uniqueness within the header and fallback
+lanes. The literal model checks that eight digits in each of four bases decode to
+each of the 256 original values. The ordered-pair theorem lifts joint signature
+coverage to the 4,096 → 1,024 pair projection. For literal spellings,
+the separate GCC and Clang replay supplies its compiler correspondence.
+
+The importers and the measurements are trusted inputs. In particular, the
+option-client certificate reads the committed per-option reference observations.
+The array importer separately checks all full and compact checker results.
+These bounds count different operations and cannot be added.
