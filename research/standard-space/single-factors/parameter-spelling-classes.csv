@@ -1,0 +1,8 @@
+family,representative,full_cells,source_exit,frozen_client_exit
+scalar,int,96,0,0
+scalar,unsigned,72,1,127
+array,int *,30,0,0
+array,const int *,12,1,127
+array,int (&)[3],6,1,127
+function,int (*)(int),18,0,0
+function,int (*)(long),12,1,127

@@ -423,3 +423,67 @@ project to 1,024 distinct ordered observations. This last count describes
 offline comparisons of the recorded fields. Frozen-client behaviour and
 header-aware checker findings require their own evidence. Refresh the full
 reference when the fixture or compiler profile changes.
+
+### Which language forms and driver flags can leave the API/ABI grid?
+
+The [scalar parameter replay](single-factors/parameter_spelling_grid.py) fixes
+GCC 14.2 x86-64, C++23, -O2, -g0, a direct compiler invocation, and a public
+header containing a single non-template free-function declaration. The old
+client takes the exact address as `int (*)(int)` and calls it across the DSO.
+
+| Factor at that use site | Collapse to | Domain boundary |
+|---|---|---|
+| `int`, `signed`, `signed int`, `int signed` | One signed parameter type | Keep the unsigned type as a separate representative. |
+| `unsigned`, `unsigned int`, `int unsigned` | One unsigned parameter type | The old signed function pointer fails to compile and its frozen import fails to bind. |
+| Top-level `const` on the value parameter | Unqualified function parameter type | Qualifiers on a pointee or referred-to type remain significant. |
+| Unused parameter name or omitted name | One declaration | References to the name in defaults, constraints, macros or definitions require separate analysis. |
+| Column origin 0, column units byte/display, diagnostic location once/every-line | Default driver flags | These five concrete values format diagnostics. A workflow consuming diagnostic text has a different contract. |
+
+The C++ rules for type specifiers and parameter adjustment establish why the
+declarations produce the same function type within each class. The GCC options
+control diagnostic presentation. GCC warning selection, error promotion,
+preprocessor definitions and ABI-changing flags remain separate obligations.
+[dcl.type.simple](https://timsong-cpp.github.io/cppwp/n4950/dcl.type.simple) ·
+[dcl.fct](https://timsong-cpp.github.io/cppwp/n4950/dcl.fct) ·
+[GCC diagnostic formatting](https://gcc.gnu.org/onlinedocs/gcc-14.2.0/gcc/Diagnostic-Message-Formatting-Options.html)
+
+Crossing seven type spellings, two qualifiers, two naming choices and six
+driver configurations gives 168 cells. The full replay tests compilation of
+the old source client and execution of its frozen import for every cell,
+and compares complete provider bytes within each type class. The compact
+replay builds the two canonical declarations. Run both with
+`python parameter_spelling_grid.py full.csv` and
+`python parameter_spelling_grid.py compact.csv --compact` from the script
+directory. These are Forge source/linkage obligations. Scanner interpretation
+of source spellings is a separate checker test surface.
+
+The same script accepts `--family array` and `--family function`. Each family
+freezes its own client before changing the header and provider.
+
+| Parameter forms in the public declaration | Full → selected with six driver configurations | Control retained |
+|---|---:|---|
+| `int *`, top-level const pointer, or array of int with omitted/3/17 bound | 48 → 3 | Pointer to const int (also spelled as an array parameter) and reference to a 3-element array give two further canonical types. |
+| Pointer to function, parameter declared as a function, or top-level const callback pointer | 30 → 2 | Changing the callback's argument from int to long changes the enclosing function type and its import. |
+
+Together the three disjoint fixture families schedule 7 representatives for
+246 source and frozen-client cells. The [per-class receipt](single-factors/parameter-spelling-classes.csv) records the two client exit codes and population of each class. The compact modes skip generation of the
+other cells. Keep the full replay when changing the grammar, toolchain or
+observation. A reference-to-array parameter preserves the extent, and changing
+an inner extent in a multidimensional array can change the adjusted pointee
+type. The discarded-bound rule is confined to the outermost array parameter.
+
+### Upper bound for exact checker-input reuse in the GCC option sweep
+
+Run the single-factor C++23 GCC/CastXML sweep with
+`--sweep-optimizers --audit-snapshot-inputs`. Each successful acquisition
+records the public snapshot content digest, including provenance. The old
+snapshot is fixed within each evidence lane. For each lane, count distinct
+new digests among rows carrying its field in `option_trials`. A missing
+header digest with a DWARF digest represents a fallback comparison.
+
+The 253 scheduled cells yield 20 frozen-client replay classes. The audit
+found 94 distinct header-backed documents for 94 comparisons and 159 distinct
+DWARF documents for 159 fallback comparisons. Exact input identity therefore
+removed zero checker comparisons. Equal client values or equal verdicts do
+not establish equality of evidence. This run used CastXML without the
+optional clang++ semantic enrichment.
