@@ -118,6 +118,7 @@ _SAFE_FLAG_EXACT = {
     "-fsycl",
     "-pipe",
     "-pedantic",
+    "-pedantic-errors",
     "-pthread",
     "-Wall",
     "-Werror",
@@ -313,10 +314,14 @@ def _compile_probe(
     except OSError as e:
         return None, f"failed to invoke {cfg.compiler}: {e}"
     if proc.returncode != 0:
-        return None, (
-            f"compilation failed (rc={proc.returncode}): "
-            f"{proc.stderr.strip().splitlines()[-1] if proc.stderr.strip() else ''}"
+        # GCC often ends with a caret and Clang with an error count. Keep
+        # the actionable error (including its location) in the matrix.
+        lines = proc.stderr.strip().splitlines()
+        reason = next(
+            (line for line in lines if ": error:" in line or ": fatal error:" in line),
+            lines[-1] if lines else "",
         )
+        return None, f"compilation failed (rc={proc.returncode}): {reason}"
     return obj_path, None
 
 

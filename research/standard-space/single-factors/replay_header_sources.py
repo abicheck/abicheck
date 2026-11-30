@@ -21,7 +21,30 @@ from abicheck.buildsource.source_link import link_source_abi  # noqa: E402
 from abiforge.model.single_factors import HEADERS  # noqa: E402
 
 
-def observe(path, edit, declarations, compiler, extractor):
+def compile_client(path, client, compiler, flags):
+    """Return the first compiler error, or an empty string for a valid client."""
+    result = subprocess.run(
+        [compiler, *flags, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
+        input='#include "api.hpp"\n' + client,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        cwd=path,
+    )
+    if not result.returncode:
+        return ""
+    errors = [line for line in result.stderr.splitlines() if ": error: " in line]
+    if (
+        result.returncode != 1
+        or not errors
+        or "PLEASE submit a bug report" in result.stderr
+    ):
+        raise RuntimeError(result.stderr)
+    return errors[0].replace(str(path) + "/", "")
+
+
+def observe(path, edit, declarations, compiler, extractor, standard="c++11"):
+
     path.mkdir()
     header = path / "api.hpp"
     source = path / "provider.cpp"
@@ -29,22 +52,15 @@ def observe(path, edit, declarations, compiler, extractor):
     source.write_text('#include "api.hpp"\nint anchor(){return 0;}\n')
     for name, contents in edit.include_files:
         (path / name).write_text(contents)
-    flags = ["-std=c++11", "-I", str(path)]
+    flags = [f"-std={standard}", "-I", str(path)]
     subprocess.run([compiler, *flags, "-fsyntax-only", source], check=True)
-    client = subprocess.run(
-        [compiler, *flags, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
-        input='#include "api.hpp"\n' + edit.client,
-        capture_output=True,
-        text=True,
-    )
-    if client.returncode < 0:
-        raise RuntimeError(client.stderr)
+    diagnostic = compile_client(path, edit.client, compiler, flags)
     unit = CompileUnit(
         id="provider",
         directory=str(path),
         source=str(source),
         language="CXX",
-        standard="c++11",
+        standard=standard,
         include_paths=[str(path)],
         argv=[compiler, *flags, "-c", str(source)],
     )
@@ -58,7 +74,7 @@ def observe(path, edit, declarations, compiler, extractor):
     incomplete = incomplete_families(tu.coverage)
     return (
         link_source_abi([tu], exported_symbols=["anchor"]),
-        client.returncode == 0,
+        diagnostic,
         incomplete,
     )
 
@@ -104,8 +120,8 @@ def main():
                     edit.grammar,
                     edit.name,
                     row["checker_verdict"],
-                    baseline,
-                    replacement,
+                    not baseline,
+                    not replacement,
                     " ".join(findings),
                     " ".join(sorted(set(old_missing + new_missing))),
                 )

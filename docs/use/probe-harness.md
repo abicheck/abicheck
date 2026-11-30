@@ -115,3 +115,9 @@ check for failed results. Until a future pass adds an equivalent check,
 inspect `old.results`/`new.results` (or the compare report's coverage
 warnings) for per-result errors yourself before trusting a `NO_CHANGE`-looking
 diff from an incomplete matrix.
+
+For strict GCC or Clang source-compatibility probes, a configuration can
+specify `-pedantic-errors` alongside its `-std=` flag. A failed compilation
+records the compiler's diagnostic with the source location in
+`ProbeResult.error` when available. A sibling probe that still compiles
+against both releases can isolate which client use the header change broke.
