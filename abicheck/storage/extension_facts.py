@@ -49,6 +49,7 @@ from .extension_fact_catalog import (
     CXX_CONCEPT_HEADER_SCAN,
     CXX_TEMPLATE_DEFAULTS,
     ELF_RTTI_ACCESS,
+    ELF_SYCL_IMAGES,
     ELF_VTT_ENTRIES,
     EXPORT_READ,
     EXTENSION_FACTS,
@@ -363,17 +364,19 @@ def _apply_bitfield_units(snap: Any) -> None:
 
 
 def sync_model_extension_facts(snap: Any) -> None:
-    """Record every model field this build persists as an extension fact:
-    ADR-079's ``export_read`` and ``cxx_concept_header_scan``. Each write
-    path and the evidence digest call this first; it is idempotent."""
+    """Record model extension facts before writing or digesting the snapshot."""
     sync_export_read_fact(snap)
     sync_macho_sizes_fact(snap)
     elf = _platform_blocks(snap).get("elf")
     if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
-        if elf.rtti_access is None:
-            _drop_extension_fact(snap, ELF_RTTI_ACCESS)
-        else:
-            write_extension_fact(snap, ELF_RTTI_ACCESS, elf.rtti_access)
+        for fact, value in (
+            (ELF_SYCL_IMAGES, elf.sycl_images),
+            (ELF_RTTI_ACCESS, elf.rtti_access),
+        ):
+            if value is None:
+                _drop_extension_fact(snap, fact)
+            else:
+                write_extension_fact(snap, fact, value)
     sync_vtt_entries_fact(snap)
     _sync_binary_sha256(snap)
     # Before the early return below: its section is not this fact's, and a
@@ -677,6 +680,13 @@ def apply_model_extension_facts(snap: Any) -> None:
     apply_macho_sizes_fact(snap)
     elf = _platform_blocks(snap).get("elf")
     if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
+        images = read_extension_fact(snap, ELF_SYCL_IMAGES)
+        if images.status is FactStatus.PRESENT:
+            elf.sycl_images = images.value
+        elif images.status is not FactStatus.NOT_COLLECTED:
+            raise SnapshotError(
+                "snapshot's embedded SYCL image inventory is unreadable"
+            )
         access = read_extension_fact(snap, ELF_RTTI_ACCESS)
         if access.status is FactStatus.PRESENT:
             elf.rtti_access = access.value

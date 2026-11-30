@@ -70,6 +70,8 @@ EXPECTED_INFORMATIONAL = frozenset(
     {
         "declaration_coordinates_shifted",
         "declaration_identity_unchanged",
+        "sycl_image_packaging_changed",
+        "sycl_image_coverage_unknown",
         "public_surface_grew",
         "public_surface_shrank",
     }

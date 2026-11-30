@@ -74,6 +74,9 @@ def tier_rank(tier: str) -> int:
 # whole break is only fully visible once every contributing kind is.
 EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     # ── L0: visible in the exported symbol table / linker metadata alone ──
+    "sycl_image_packaging_changed": "L0",
+    "sycl_image_target_removed": "L0",
+    "sycl_image_coverage_unknown": "L0",
     "func_removed": "L0",
     "func_added_elf_only": "L0",
     "var_added_elf_only": "L0",

@@ -88,3 +88,37 @@ def test_markdown_discloses_without_reclassifying(weak: int) -> None:
         f"**{weak} of {weak + 1} removed export(s) with an observed binding were WEAK**"
     )
     assert (note in md) == bool(weak)
+
+
+def test_overlapping_export_detectors_share_a_symbol_heading():
+    changes = [
+        Change(
+            kind=kind,
+            symbol=symbol,
+            description=f"{kind.value} explanation",
+            demangled_symbol=f"example::backend::{symbol}()",
+            symbol_binding="weak",
+        )
+        for kind in (
+            ChangeKind.FUNC_REMOVED_ELF_ONLY,
+            ChangeKind.INSTANTIATION_MISSING_FROM_BINARY,
+        )
+        for symbol in ("backend_a", "backend_b")
+    ]
+    md = to_markdown(
+        DiffResult(
+            old_version="1",
+            new_version="2",
+            library="lib",
+            changes=changes,
+            verdict=Verdict.BREAKING,
+        )
+    )
+    assert "2 removed exports, 4 detector findings" in md
+    for symbol in ("backend_a", "backend_b"):
+        section = md.split(f"### `{symbol}`", 1)[1].split("###", 1)[0]
+        assert f"example::backend::{symbol}()" in section
+        assert "Weak export binding" in section
+        assert "Public declaration unverified" in section
+        assert "func_removed_elf_only explanation" in section
+        assert "instantiation_missing_from_binary explanation" in section

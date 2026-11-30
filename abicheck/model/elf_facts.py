@@ -294,6 +294,10 @@ class ElfMetadata:
         default=ExportReadState.UNRECORDED, compare=False, kw_only=True
     )
 
+    sycl_images: list[dict[str, str]] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
     def __post_init__(self) -> None:
         self.dynamic_flags, self.dynamic_flags_fact = bridge_legacy_and_fact(
             self.dynamic_flags, self.dynamic_flags_fact, None, None

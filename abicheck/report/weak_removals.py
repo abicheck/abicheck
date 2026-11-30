@@ -28,6 +28,31 @@ if TYPE_CHECKING:
 __all__ = ["weak_removal_counts", "weak_removal_note_lines"]
 
 
+EXPORT_REMOVAL_KINDS = frozenset(
+    {
+        "func_removed",
+        "func_removed_elf_only",
+        "var_removed",
+        "var_removed_elf_only",
+        "instantiation_missing_from_binary",
+    }
+)
+
+
+def removal_counts(changes: Sequence[Change]) -> tuple[int, int]:
+    removals = [c for c in changes if c.kind.value in EXPORT_REMOVAL_KINDS]
+    return len({c.symbol for c in removals}), len(removals)
+
+
+def removal_summary(changes: Sequence[Change]) -> str:
+    distinct, findings = removal_counts(changes)
+    if distinct == findings:
+        return ""
+    others = len(changes) - findings
+    suffix = f", {others} other breaking findings" if others else ""
+    return f"{distinct} removed export{'s' if distinct != 1 else ''}, {findings} detector findings{suffix}"
+
+
 def weak_removal_counts(changes: Sequence[Change]) -> tuple[int, int]:
     """``(weak, removed_with_binding)`` over *changes*' removal findings.
 
@@ -35,12 +60,12 @@ def weak_removal_counts(changes: Sequence[Change]) -> tuple[int, int]:
     (no symbol table read) is neither weak nor strong, so it is left out of
     both numbers rather than read as GLOBAL.
     """
-    bindings = [
-        c.symbol_binding
+    bindings = {
+        c.symbol: c.symbol_binding
         for c in changes
         if c.symbol_binding and operation_for_kind(c.kind.value) == "removed"
-    ]
-    return bindings.count(SymbolBinding.WEAK.value), len(bindings)
+    }
+    return list(bindings.values()).count(SymbolBinding.WEAK.value), len(bindings)
 
 
 def weak_removal_note_lines(changes: Sequence[Change]) -> tuple[str, ...]:

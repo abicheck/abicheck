@@ -14,6 +14,9 @@ var_removed  DH  # diff_symbols_variables.py:86: binary-only snapshots emit VAR_
 var_removed_elf_only  B  # export-table-only kind: emitted for binary-only snapshots of any format (diff_symbols_variables.py:86)
 var_visibility_changed  U  # emitted only from template_instance_absence.py:516 (typed template evidence)
 symbol_renamed_batch  B  # diff_symbols_renames.py:682-690: rename pairs from symbol names with ELF binding
+sycl_image_packaging_changed  B:ELF
+sycl_image_target_removed  B:ELF
+sycl_image_coverage_unknown  B:ELF
 symbol_size_changed              B:ELF  # st_size in .dynsym; no PE/Mach-O analogue
 symbol_size_changed_const_object B:ELF
 symbol_size_changed_internal     B:ELF
