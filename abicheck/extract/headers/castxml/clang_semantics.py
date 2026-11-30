@@ -39,6 +39,7 @@ class CastxmlClangSemantics:
     __slots__ = (
         "record_call_traits",
         "concepts",
+        "constexpr",
         "mention_files",
         "noexcept",
         "template_defaults",
@@ -53,7 +54,9 @@ class CastxmlClangSemantics:
         template_defaults: list[TemplateDefaultEntry] | None = None,
         variable_alignment: dict[str, int] | None = None,
         record_call_traits: dict[str, bool] | None = None,
+        constexpr: dict[str, bool] | None = None,
     ) -> None:
+        self.constexpr = constexpr or {}
         self.record_call_traits = record_call_traits or {}
         self.noexcept = noexcept
         self.mention_files = mention_files
@@ -110,6 +113,7 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
     concepts = loaded.get("concepts")
     alignment = loaded.get("variable_alignment")
     return CastxmlClangSemantics(
+        constexpr=loaded.get("constexpr"),
         record_call_traits=loaded.get("record_call_traits"),
         noexcept=None
         if noexcept is None

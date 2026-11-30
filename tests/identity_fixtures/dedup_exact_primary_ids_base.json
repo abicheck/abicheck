@@ -341,6 +341,9 @@
  "func_became_inline|disamb": "sig:Foo\u001ffunc_became_inline\u001fold\u001fnew\u001ffunc_became_inline on Foo",
  "func_became_inline|plain": "sig:Foo\u001ffunc_became_inline\u001fold\u001fnew\u001ffunc_became_inline on Foo",
  "func_became_inline|qn": "sig:Foo\u001ffunc_became_inline\u001fold\u001fnew\u001ffunc_became_inline on Foo",
+ "func_constexpr_removed|disamb": "sig:Foo\u001ffunc_constexpr_removed\u001fold\u001fnew\u001ffunc_constexpr_removed on Foo",
+ "func_constexpr_removed|plain": "sig:Foo\u001ffunc_constexpr_removed\u001fold\u001fnew\u001ffunc_constexpr_removed on Foo",
+ "func_constexpr_removed|qn": "sig:Foo\u001ffunc_constexpr_removed\u001fold\u001fnew\u001ffunc_constexpr_removed on Foo",
  "func_contract_attribute_added|disamb": "sig:Foo\u001ffunc_contract_attribute_added\u001fold\u001fnew\u001ffunc_contract_attribute_added on Foo",
  "func_contract_attribute_added|plain": "sig:Foo\u001ffunc_contract_attribute_added\u001fold\u001fnew\u001ffunc_contract_attribute_added on Foo",
  "func_contract_attribute_added|qn": "sig:Foo\u001ffunc_contract_attribute_added\u001fold\u001fnew\u001ffunc_contract_attribute_added on Foo",
@@ -566,6 +569,9 @@
  "layer_coverage_asymmetric|disamb": "sig:Foo\u001flayer_coverage_asymmetric\u001fold\u001fnew\u001flayer_coverage_asymmetric on Foo",
  "layer_coverage_asymmetric|plain": "sig:Foo\u001flayer_coverage_asymmetric\u001fold\u001fnew\u001flayer_coverage_asymmetric on Foo",
  "layer_coverage_asymmetric|qn": "sig:ns::Foo\u001flayer_coverage_asymmetric\u001fold\u001fnew\u001flayer_coverage_asymmetric on Foo",
+ "layout_build_config_unverified|disamb": "sig:Foo\u001flayout_build_config_unverified\u001fold\u001fnew\u001flayout_build_config_unverified on Foo",
+ "layout_build_config_unverified|plain": "sig:Foo\u001flayout_build_config_unverified\u001fold\u001fnew\u001flayout_build_config_unverified on Foo",
+ "layout_build_config_unverified|qn": "sig:ns::Foo\u001flayout_build_config_unverified\u001fold\u001fnew\u001flayout_build_config_unverified on Foo",
  "layout_unverifiable|disamb": "sig:Foo\u001flayout_unverifiable\u001fold\u001fnew\u001flayout_unverifiable on Foo",
  "layout_unverifiable|plain": "sig:Foo\u001flayout_unverifiable\u001fold\u001fnew\u001flayout_unverifiable on Foo",
  "layout_unverifiable|qn": "sig:ns::Foo\u001flayout_unverifiable\u001fold\u001fnew\u001flayout_unverifiable on Foo",
@@ -1312,8 +1318,5 @@
  "writable_executable_segment|qn": "sig:ns::Foo\u001fwritable_executable_segment\u001fold\u001fnew\u001fwritable_executable_segment on Foo",
  "x86_isa_baseline_raised|disamb": "sig:Foo\u001fx86_isa_baseline_raised\u001fold\u001fnew\u001fx86_isa_baseline_raised on Foo",
  "x86_isa_baseline_raised|plain": "sig:Foo\u001fx86_isa_baseline_raised\u001fold\u001fnew\u001fx86_isa_baseline_raised on Foo",
- "x86_isa_baseline_raised|qn": "sig:ns::Foo\u001fx86_isa_baseline_raised\u001fold\u001fnew\u001fx86_isa_baseline_raised on Foo",
- "layout_build_config_unverified|plain": "sig:Foo\u001flayout_build_config_unverified\u001fold\u001fnew\u001flayout_build_config_unverified on Foo",
- "layout_build_config_unverified|qn": "sig:ns::Foo\u001flayout_build_config_unverified\u001fold\u001fnew\u001flayout_build_config_unverified on Foo",
- "layout_build_config_unverified|disamb": "sig:Foo\u001flayout_build_config_unverified\u001fold\u001fnew\u001flayout_build_config_unverified on Foo"
+ "x86_isa_baseline_raised|qn": "sig:ns::Foo\u001fx86_isa_baseline_raised\u001fold\u001fnew\u001fx86_isa_baseline_raised on Foo"
 }

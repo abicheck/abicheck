@@ -247,6 +247,7 @@
         "functions[]": [
           "access",
           "binary_exported_fact",
+          "constexpr_function_fact",
           "contract_attributes",
           "contract_attributes_fact",
           "declared_in_headers_fact",
@@ -356,7 +357,7 @@
         "section_kind",
         "section_schema_version"
       ],
-      "section_schema_version": 5
+      "section_schema_version": 6
     },
     "graph": {
       "fields": {

@@ -226,7 +226,9 @@ def _clang_special_key(node: dict[str, Any], scope: tuple[str, ...]) -> str:
     return ""
 
 
-def clang_noexcept_map(clang_root: dict[str, Any]) -> dict[str, bool]:
+def clang_noexcept_map(
+    clang_root: dict[str, Any], *, constexpr: dict[str, bool] | None = None
+) -> dict[str, bool]:
     """``{key: is_noexcept}`` for every explicit clang function declaration,
     keyed by its mangled name and also by :func:`special_member_key` (a
     constructor or destructor) or :func:`function_decl_key` (any other). A key two declarations read differently (two
@@ -255,6 +257,8 @@ def clang_noexcept_map(clang_root: dict[str, Any]) -> dict[str, bool]:
             mangled = node.get("mangledName")
             if isinstance(mangled, str) and mangled:
                 record(mangled, value)
+                if constexpr is not None and not node.get("immediate"):
+                    constexpr[mangled] = bool(node.get("constexpr"))
             special = _clang_special_key(node, scope)
             if special:
                 record(special, value)
@@ -304,11 +308,17 @@ _Sidecar = tuple[
     list[TemplateDefaultEntry],
     dict[str, int],
     dict[str, bool],
+    dict[str, bool],
 ]
 
 
 def _valid_sidecar(payload: Any) -> _Sidecar | None:
     if not isinstance(payload, dict):
+        return None
+    constexpr = payload.get("constexpr")
+    if not isinstance(constexpr, dict) or not all(
+        isinstance(k, str) and type(v) is bool for k, v in constexpr.items()
+    ):
         return None
     traits = payload.get("record_call_traits")
     if not isinstance(traits, dict) or not all(
@@ -342,6 +352,7 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
         template_defaults,
         alignment,
         traits,
+        constexpr,
     )
 
 
@@ -353,6 +364,7 @@ def _with_semantics(
     template_defaults: list[TemplateDefaultEntry] | None,
     variable_alignment: dict[str, int] | None,
     traits: dict[str, bool] | None = None,
+    constexpr: dict[str, bool] | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -365,6 +377,7 @@ def _with_semantics(
                 "template_defaults": _encode_template_defaults(template_defaults),
                 "variable_alignment": variable_alignment,
                 "record_call_traits": traits,
+                "constexpr": constexpr,
             },
             sort_keys=True,
         ),
@@ -443,12 +456,26 @@ def join_clang_semantics(
     # Clang's call-triviality facts even without a template or noexcept clause.
     from .return_by_value import has_exported_record_argument
 
+    # A traditional header constexpr function is implicitly inline. Reuse the
+    # compiler join for inline declarations in the supplied public headers.
+    files, dirs = _local_roots(headers)
+    local_ids = {
+        el.get("id")
+        for el in root.iter("File")
+        if (path := os.path.realpath(el.get("name") or "")) in files
+        or path.startswith(dirs)
+    }
+    wants_constexpr = lang != "c" and any(
+        el.get("inline") == "1" and el.get("file") in local_ids and el.get("mangled")
+        for el in root
+    )
     wants_traits = cxx and has_exported_record_argument(root, exported_symbols)
     if (
         not mention_files
         and not wants_concepts
         and not wants_alignment
         and not wants_traits
+        and not wants_constexpr
     ):
         return root
     store = ast_cache_store(key, SEMANTICS_SIDECAR_BACKEND)
@@ -460,7 +487,7 @@ def join_clang_semantics(
     )
     if cached is not None:
         cache_dep_manifest.note(cache_dep_manifest.recall(str(entry), entry))
-        noexcept, concepts, template_defaults, alignment, traits = cached
+        noexcept, concepts, template_defaults, alignment, traits, constexpr = cached
         return _with_semantics(
             root,
             noexcept,
@@ -469,6 +496,7 @@ def join_clang_semantics(
             template_defaults,
             alignment,
             traits,
+            constexpr,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -505,7 +533,8 @@ def join_clang_semantics(
         )
         cache_dep_manifest.note_uncacheable()
         return _with_semantics(root, None, mention_files, None, None, None)
-    noexcept = clang_noexcept_map(clang_root)
+    constexpr: dict[str, bool] = {}
+    noexcept = clang_noexcept_map(clang_root, constexpr=constexpr)
     concepts = concept_constraint_entries(clang_root)
     template_defaults = template_default_entries(clang_root)
     alignment = clang_variable_alignment_map(clang_root)
@@ -520,9 +549,17 @@ def join_clang_semantics(
                 "template_defaults": _encode_template_defaults(template_defaults),
                 "variable_alignment": alignment,
                 "record_call_traits": traits,
+                "constexpr": constexpr,
             },
             (),
         )
     return _with_semantics(
-        root, noexcept, mention_files, concepts, template_defaults, alignment, traits
+        root,
+        noexcept,
+        mention_files,
+        concepts,
+        template_defaults,
+        alignment,
+        traits,
+        constexpr,
     )

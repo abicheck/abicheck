@@ -136,6 +136,7 @@ def _drop_uncaptured_type_identities(d: dict[str, Any]) -> None:
         # member_kind_fact: written only when a header backend recorded the kind.
         _drop_uncaptured(fn, _MEMBER_KIND_KEY)
         _drop_uncaptured(fn, _RETURN_TYPE_ABI_KEY)
+        _drop_uncaptured(fn, "constexpr_function_fact")
         _drop_uncaptured(fn, _RETURN_BY_VALUE_KEY)
         for param in fn.get("params", ()):
             _drop_uncaptured(param, _TYPE_IDENTITY_KEY)

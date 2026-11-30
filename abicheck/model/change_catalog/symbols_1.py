@@ -209,6 +209,16 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
         observable_at=(_OBS_H,),
     ),
     _E(
+        "func_constexpr_removed",
+        _A,
+        impact="A public function lost constexpr. Old source that evaluates a call in a required constant expression can fail to compile.",
+        description_template="Function lost constexpr: {name}",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "ctor_explicit_added",
         _A,
         impact="A constructor or conversion operator gained the `explicit` "

@@ -60,17 +60,18 @@ on those 21 clients were:
 
 | Producer / frontend | API_BREAK or BREAKING | Risk | COMPATIBLE | NO_CHANGE |
 |---|---:|---:|---:|---:|
-| GCC 14.2 / CastXML | 12 | 0 | 1 | 8 |
-| Clang 19.1.7 / Clang | 8 | 2 | 0 | 11 |
+| GCC 14.2 / CastXML | 16 | 0 | 1 | 4 |
+| Clang 19.1.7 / Clang | 12 | 2 | 0 | 7 |
 
 Removing function `constexpr` breaks old clients using static assertion, an
 enumerator initializer, a non-type template argument or a case label. Both
-frontends reported NO_CHANGE for all four contexts. An ordinary runtime call
-still compiles for the same edit. This is one library-side change with four
-independent rejection witnesses. The canonical function model retains inline
-status but lacks the constant-evaluation specifier. CastXML emitted the same
-inline marker for both versions in this experiment. A checker repair needs a
-source of positive evidence for the specifier and its removal.
+profiles report FUNC_CONSTEXPR_REMOVED on the old function in all four contexts
+and all five dialects. An ordinary runtime call still compiles for the same
+library edit. Its API_BREAK verdict concerns the broader public declaration.
+Equivalent body rewrites and adding constexpr produce no removal. CastXML
+uses its optional Clang semantic join; absence of compiler evidence leaves the
+specifier unknown. Historical pre-fix results had four additional NO_CHANGE
+verdicts on rejected clients in each profile.
 
 The seven new client scenarios add five distinct primary grammar heads. The
 C++23 campaign now directly exercises 35 of 351 heads (previously 30).
@@ -182,3 +183,36 @@ Reference mode executed all 261 trials including eight diagnostic candidates.
 The [per-option receipt](provider-replay.csv) records the original and replay
 hashes, representative, values and verdicts. These counts measure client
 executions saved, not total build time or checker comparisons removed.
+
+## Scoped reduction of literal spellings (N4950)
+
+For a public declaration of exactly the form `void f(Tag<L>)`, with
+`template<int N> struct Tag {};`, let L be an unsuffixed built-in integer
+literal of value 0 through 255 directly in the preprocessed declaration.
+Every value in this domain fits in int. Under [lex.icon], each of decimal,
+octal, hexadecimal and binary notation therefore produces the same int for
+a fixed value. Under [temp.arg.nontype] and [temp.type], the converted argument
+then denotes the same specialization. The function type is identical and the
+same Itanium target encodes the same parameter type in its linkage name.
+This reasoning covers arbitrary valid digit spellings in this domain,
+including allowed separators. One representative per **value** suffices for
+this source declaration and frozen import. Different values remain distinct.
+
+The four production heads decimal-literal, octal-literal, hexadecimal-literal
+and binary-literal share this conditional rule only at this use site. They
+remain in the inventory. Preprocessor stringization can expose spelling;
+deduced template parameters can expose a literal's type. The argument also
+requires fixed flags, target, toolchain, template, and surrounding interface.
+It says nothing about debug information, diagnostics or a checker that parses
+raw source text incorrectly.
+
+Replay with `python research/standard-space/single-factors/literal_reduction.py g++`
+and repeat with `clang++`. On Linux x86-64 GCC 14.2 and Clang 19.1.7 each
+linked and ran the old decimal client against all four providers, across all
+256 parameter types. This tests 1,024 spelling/value cells per compiler.
+The script also compiles the two counterexamples. The argument above licenses
+a 1,024 to 256 reduction in this grid; the replay tests its implementation.
+
+[N4950 integer literals](https://timsong-cpp.github.io/cppwp/n4950/lex.icon) ·
+[Non-type arguments](https://timsong-cpp.github.io/cppwp/n4950/temp.arg.nontype) ·
+[Template type equivalence](https://timsong-cpp.github.io/cppwp/n4950/temp.type)

@@ -629,6 +629,13 @@ def parse_functions(
                 is_deleted=bool(node.get("explicitlyDeleted")),
                 # NOT `bool(node.get("inline"))`: clang emits that key only for
                 # the explicit keyword. See `inline_semantics`.
+                constexpr_function_fact=Fact.present(
+                    bool(node.get("constexpr")), producer="clang"
+                )
+                if not node.get("immediate")
+                and not node.get("isImplicit")
+                and node.get("mangledName")
+                else None,
                 is_inline=is_effectively_inline(
                     node, entry.scope_path, in_friend=entry.in_friend
                 ),

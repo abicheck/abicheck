@@ -26,6 +26,7 @@ from enum import StrEnum
 from typing import Protocol
 
 class ChangeKind(StrEnum):
+    FUNC_CONSTEXPR_REMOVED = 'func_constexpr_removed'
     FUNC_REMOVED = 'func_removed'
     FUNC_REMOVED_ELF_ONLY = 'func_removed_elf_only'
     FUNC_ADDED = 'func_added'

@@ -94,7 +94,10 @@ compiler switches. Its denominators and checker disagreements are recorded per
 profile, independently of the P0 family ledger. For C++23, 35 of 351 grammar
 heads have a direct witness, including client contexts. All 35 observed broken
 parameter imports have a checker finding on the imported symbol in both profiles.
-Four constant-evaluation clients expose one missed declaration change.
+Four constant-evaluation clients verify one declaration change on both profiles.
+Four integer-literal productions share one representative per value under the
+[fixed-int template argument rule](single-factors/README.md#scoped-reduction-of-literal-spellings-n4950).
+All four remain independent obligations outside that rule's domain.
 
 ### Scoped reductions in the single-factor generator
 
