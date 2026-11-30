@@ -373,3 +373,24 @@ Run `shared-runtime/checker.py out.json` to pair the two-DSO observations with s
 
 
 The signed promotion pilot also runs the L2 scanner on each stripped provider with the public header and enum flags used for that build. Run `PYTHONPATH=. python research/standard-space/enum-certificate/checker.py enums.json --driver g++ --driver clang++ --backend castxml` from the repository root. For 22 declarations and four build profiles the receipt records 352 directed comparisons. Each frozen client checks the replacement ID, both enum endpoints on direct and variadic calls, and the variadic trailing argument. A changed underlying width requires a breaking size finding on Code even when all four endpoint calls preserve their values. Equal-width pairs in this workload require a NO_CHANGE verdict.
+
+### Joint language and compiler-option reduction for a frozen import (M1)
+
+The [binary-input replay](single-factors/binary-input-reduction.sh) crosses
+two template argument values (16 and 17), decimal, octal, hexadecimal and binary notation,
+and two GCC warning options (-Wall and -Wextra). Run it with Bash and the
+repository's abicheck executable on PATH. On Linux x86-64 with GCC 14.2.0,
+C++23, -O2 and -g0, the eight builds for each value produced byte-identical
+shared objects, including the build ID. All sixteen cells were checked individually.
+
+| Representative | Equivalent spellings and options | Frozen client | Binary-only checker exit |
+|---|---|---|---|
+| 16, -Wall | 16, 020, 0x10 or 0b10000 with either warning option | Returned success in all eight runs | 0 |
+| 17, -Wall | 17, 021, 0x11 or 0b10001 with either warning option | Old import missing in all eight runs | 4 |
+
+For this old library, fixed client, loader environment and binary-only
+comparison, two representative pairs suffice for sixteen cells in both the
+Forge client campaign and checker replay. Keep both values to exercise both
+binding outcomes. Re-establish byte identity after any build change before
+reusing results. Header acquisition, diagnostics and debug-enabled profiles
+have different inputs and require separate evidence.
