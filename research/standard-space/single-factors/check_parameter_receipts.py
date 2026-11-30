@@ -78,7 +78,7 @@ example : outcomes.all (fun c => outcomes.any (fun r =>
 example : outcomes.all (fun r => selected.contains r) = true := by decide +kernel
 example : selected.all (fun c => outcomes.any (fun r =>
     c.1 == r.1 && obs c == obs r)) = true := by decide +kernel
-example : full.length = 1068 ∧ selected.length = 74 := by decide
+example : full.length = 1092 ∧ selected.length = 76 := by decide
 example : selected.all (fun r => full.contains r) = true := by decide +kernel
 example : full.all (fun c => selected.any (fun r =>
     key c == key r && obs c == obs r)) = true := by decide +kernel

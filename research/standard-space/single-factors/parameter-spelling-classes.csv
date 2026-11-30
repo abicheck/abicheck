@@ -73,3 +73,5 @@ method,int (B::*)(int) const volatile &,12,1,127
 method,int (B::*)(int) const volatile & noexcept,12,1,127
 method,int (B::*)(int) const volatile &&,12,1,127
 method,int (B::*)(int) const volatile && noexcept,12,1,127
+function,"int (*)(int, ...)",12,1,127
+function,int (*)(...),12,1,127

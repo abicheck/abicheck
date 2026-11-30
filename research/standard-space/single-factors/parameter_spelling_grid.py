@@ -94,6 +94,8 @@ def cases(family):
     return [
         ["int (*)(int)", "int callback(int)", "int (*const callback)(int)"],
         ["int (*)(long)", "int callback(long)"],
+        ["int (*)(int, ...)", "int callback(signed, ...)"],
+        ["int (*)(...)", "int (*const callback)(...)"],
     ]
 
 

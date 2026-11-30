@@ -745,3 +745,7 @@ two observable outcomes per frozen client. The complete reference contains
 Keep nonnull member-pointer transport and invocation in the existing M3/M4
 campaigns. The [coverage map](../../../research/standard-space/coverage-map.md#references-and-pointers-to-members-under-c23)
 records the exact factors and replay modes.
+
+The variadic callback extension adds 24 full cells and two canonical types.
+The updated type schedule is 76 of 1,092 cells. The existing 18 fixed-client
+outcome cases also cover this extension under the measured exit-code projection.

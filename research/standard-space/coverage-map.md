@@ -571,3 +571,14 @@ and use the type schedule for type-specific regressions. The Lean receipt
 checks full-to-type and type-to-outcome coverage plus representative membership
 using independently executed rows from each schedule. The overall reproduction
 entry point is `replay_bounds.sh` above.
+
+### Variadic callback parameters
+
+Adding both a named int followed by an ellipsis and an ellipsis alone extends
+the function family from 30 to 54 cells. The source client holds a pointer to
+the original fixed-signature overload and the executable imports its mangled
+name. Both variadic replacements reject that source assignment and fail the
+frozen import. GCC verifies their defining types and distinct exported names.
+Across nine families the type budget becomes 76 for 1,092 cells. The fixed-client
+outcome budget remains 18. Calling a variadic target or reading its arguments
+requires the separate C4 experiments.
