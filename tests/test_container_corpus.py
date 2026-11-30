@@ -370,18 +370,19 @@ def test_reencoding_a_frozen_container_is_identity_or_a_declared_migration(
 # ── it compares clean against a fresh production ────────────────────────────
 
 
-def _fresh(sample: str, work: Path) -> Path:
+def _fresh(key: str, work: Path) -> Path:
+    entry = _entry(key)
+    sample = entry["sample"]
     missing = missing_tools(SAMPLES[sample])
     if missing:
         pytest.skip(f"needs {', '.join(missing)}")
-    key, newest = entries_of(MANIFEST, sample)[-1]
     host = toolchain(SAMPLES[sample])
-    if host != newest["toolchain"]:
+    if host != entry["toolchain"]:
         # A different compiler/castxml/clang changes the compile profile the
         # snapshot records, which compare rightly refuses (see
         # test_generation_corpus._toolchain_mismatch); CI's integration leg
         # runs the frozen toolchain.
-        pytest.skip(f"host toolchain {host} differs from {key}'s {newest['toolchain']}")
+        pytest.skip(f"host toolchain {host} differs from {key}'s {entry['toolchain']}")
     return produce(SAMPLES[sample], work)
 
 
@@ -458,7 +459,7 @@ def test_toolchain_free_sample_compares_clean_against_a_fresh_dump(
 ) -> None:
     """Mach-O and PE: produced from this checkout alone, so every lane runs
     the fresh-production oracle for them."""
-    fresh = _fresh(_entry(key)["sample"], tmp_path / "fresh-work")
+    fresh = _fresh(key, tmp_path / "fresh-work")
     _assert_clean_against_fresh(key, fresh, tmp_path)
 
 
@@ -469,5 +470,5 @@ def test_toolchain_free_sample_compares_clean_against_a_fresh_dump(
 def test_toolchain_sample_compares_clean_against_a_fresh_production(
     key: str, tmp_path: Path
 ) -> None:
-    fresh = _fresh(_entry(key)["sample"], tmp_path / "fresh-work")
+    fresh = _fresh(key, tmp_path / "fresh-work")
     _assert_clean_against_fresh(key, fresh, tmp_path)

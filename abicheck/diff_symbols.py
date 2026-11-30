@@ -42,6 +42,7 @@ from .compare.finding_identity.ctor_dtor import (
     reconcile_ctor_dtor_key_drift,
     synthetic_ctor_scope as _synthetic_ctor_scope,
 )
+from .compare.function_constexpr import constexpr_removals
 from .compare.function_cutover import function_identity_index
 from .compare.function_lifecycle import (
     converting_ctor_signature,
@@ -635,18 +636,17 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 )
             )
 
+    changes.extend(constexpr_removals(old_all, new_all))
     changes.extend(call_boundary_changes(old, new, old_all, new_all, old_decls))
     changes.extend(_detect_newly_deleted_functions(old_all, new_all, old, new))
 
-    # FUNC_BECAME_INLINE / FUNC_LOST_INLINE: detect inline↔non-inline transitions
     changes.extend(_check_inline_transitions(old_map, new_map, old, new))
 
     # HIDDEN_FRIEND_ADDED / HIDDEN_FRIEND_REMOVED for the inline-only case.
     # Inline hidden friends have no external symbol (visibility=HIDDEN) so
     # the public-symbol diff above does not see them. Match across versions
     # by mangled name across the FULL function map (not just public) —
-    # old_map/new_map are passed too so a same-key pair already covered by
-    # the public-symbol pairing above is not re-processed (Codex review).
+    # exclude pairs already covered by the public-symbol comparison.
     changes.extend(
         diff_inline_hidden_friends(
             old_all,

@@ -36,7 +36,7 @@ named sections.
 
 ```json
 {
-  "schema_version": 71,
+  "schema_version": 72,
   "sections": {
     "binary":       {"section_kind": "binary",       "section_schema_version": 1, "payload": {"...": "..."}},
     "declarations": {"section_kind": "declarations", "section_schema_version": 5, "payload": {"...": "..."}},
@@ -168,7 +168,7 @@ abicheck, rather than round-tripped.
 ## Schema version history
 
 `schema_version` is a single integer, not `MAJOR.MINOR`.
-The current value is **`71`**. See
+The current value is **`72`**. See
 `abicheck/storage/snapshot_schema_versions.py`'s `SCHEMA_VERSION` for the
 authoritative, up-to-date value and the full per-version comment.
 
@@ -765,3 +765,5 @@ contract and its stability policy, see
   `-D` macros) before they are persisted.
 
 See [Source & Build Data](../learn/build-source-data.md) for the full model.
+
+Schema v72 stores the observed constexpr status on function declarations. Older snapshots leave this source contract unknown.

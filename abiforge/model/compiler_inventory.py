@@ -1,0 +1,75 @@
+"""Discover option spellings advertised by the selected C++ driver."""
+
+import os
+import re
+import subprocess
+
+
+def option_inventory(compiler):
+    def help_text(*args):
+        return subprocess.check_output(
+            [compiler, *args], text=True, env={**os.environ, "LC_ALL": "C"}
+        )
+
+    version = help_text("--version").splitlines()[0]
+    if "clang" in version.lower():
+        groups = {"driver": ("--help-hidden",)}
+    else:
+        groups = {"driver": ("--help",)}
+        for group in (
+            "c++",
+            "common",
+            "target",
+            "warnings",
+            "optimizers",
+            "params",
+            "undocumented",
+        ):
+            groups[group] = ("-Q", "--help=" + group)
+    entries = {}
+    for group, args in groups.items():
+        for line in help_text(*args).splitlines():
+            match = re.match(r"^\s+(-[^\s]+)", line)
+            if match:
+                entries.setdefault(match[1], []).append(group)
+    if not entries:
+        raise ValueError(f"{compiler} returned no option spellings")
+    return dict(
+        compiler=version, target=help_text("-dumpmachine").strip(), options=entries
+    )
+
+
+def optimizer_toggles(compiler, std):
+    """Change one boolean option away from its GCC-reported baseline."""
+    lines = subprocess.check_output(
+        [
+            compiler,
+            "-std=" + std,
+            "-fPIC",
+            "-x",
+            "c++",
+            "-c",
+            os.devnull,
+            "-o",
+            os.devnull,
+            "-Q",
+            "--help=optimizers",
+        ],
+        text=True,
+        env={**os.environ, "LC_ALL": "C"},
+    ).splitlines()
+    trials = {}
+    for line in lines:
+        match = re.fullmatch(r"\s*(-f[\w-]+)\s+\[(enabled|disabled)\]\s*", line)
+        if match:
+            spelling, state = match.groups()
+            if state == "disabled":
+                flag = spelling
+            elif spelling.startswith("-fno-"):
+                flag = "-f" + spelling[5:]
+            else:
+                flag = "-fno-" + spelling[2:]
+            trials.setdefault(flag, []).append(spelling)
+    if not trials:
+        raise ValueError("no boolean optimizer states in GCC help")
+    return trials

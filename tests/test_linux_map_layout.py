@@ -10,30 +10,68 @@ import sys
 
 import pytest
 
-from abiforge.model.linux_coverage_map import MAP_FILE, obligations
+from abiforge.model.linux_coverage_map import (
+    MAP_FILE,
+    layout_transition_coverage,
+    obligations,
+)
 from abiforge.run import linux_map_layout
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
-def test_frozen_array_layout_map(backend, tmp_path, monkeypatch):
+@pytest.mark.parametrize("std,cc", [("c17", "gcc"), ("c++17", "g++")])
+def test_frozen_array_layout_map(backend, std, cc, tmp_path, monkeypatch):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         pytest.skip("requires the Linux x86-64 ABI")
-    for program in ("gcc", "readelf", backend):
+    for program in (cc, "readelf", backend):
         if not shutil.which(program):
             pytest.skip(f"missing {program}")
     output = tmp_path / "map.json"
     monkeypatch.setattr(
-        sys, "argv", ["linux_map_layout", str(output), "--backend", backend]
+        sys,
+        "argv",
+        [
+            "linux_map_layout",
+            str(output),
+            "--backend",
+            backend,
+            "--cc",
+            cc,
+            "--std",
+            std,
+        ],
     )
     linux_map_layout.main()
 
-    results = json.loads(output.read_text())["results"]
+    receipt = json.loads(output.read_text())
+    assert receipt["standard"] == std
+    assert receipt["coverage"]["address_partition"] == {
+        "preserved": 24,
+        "offset_only": 24,
+        "stride_only": 48,
+        "both": 48,
+    }
+    results = receipt["results"]
     states = itertools.product((False, True), (False, True), (2, 3, 4))
     expected = set(itertools.product(states, repeat=2))
     assert all(len(row["actual"]) == 4 for row in results)
     assert len(results) == len(expected)
     assert {(tuple(row["old"]), tuple(row["new"])) for row in results} == expected
+
+
+@pytest.mark.parametrize("defect", ["missing", "duplicate", "unexpected"])
+def test_incomplete_layout_receipts_fail(defect):
+    states = list(itertools.product((False, True), (False, True), (2, 3, 4)))
+    rows = [dict(old=old, new=new) for old, new in itertools.product(states, repeat=2)]
+    if defect == "missing":
+        rows.pop()
+    elif defect == "duplicate":
+        rows[-1] = rows[0]
+    else:
+        rows[-1]["new"] = (False, True, 5)
+    with pytest.raises(ValueError, match=defect):
+        layout_transition_coverage(rows)
 
 
 @pytest.mark.integration

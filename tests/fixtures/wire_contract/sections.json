@@ -1,5 +1,5 @@
 {
-  "schema_version": 71,
+  "schema_version": 72,
   "sections": {
     "binary": {
       "fields": [
@@ -74,8 +74,8 @@
         "typedefs_qualified",
         "variables"
       ],
-      "section_schema_version": 5,
-      "sha256": "e8a14c466b338f4505140d525f40dd5ccbb9bad789489571df431af0dbc7b221"
+      "section_schema_version": 6,
+      "sha256": "a115e14fb2374d93ef0c129be11ca73dfb7b45195a3e37fe376936432f59c22e"
     },
     "layout": {
       "fields": [

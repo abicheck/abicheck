@@ -150,6 +150,36 @@
         "snapshot_schema_version": 71
       }
     },
+    "clang_snapshot/6": {
+      "commit": "c5ff09a37bed",
+      "generations": {
+        "extractor": 105,
+        "resolver": 4
+      },
+      "path": "clang/6/libcorpus.json.gz",
+      "sample": "clang_snapshot",
+      "sha256": "0bba4b81047c247ccf8d62a85830c4abf43b85815776ad2c50ef23fcc3e63d86",
+      "toolchain": {
+        "clang": "Debian clang version 19.1.7 (3+b1)",
+        "g++": "g++ (Debian 14.2.0-19) 14.2.0"
+      },
+      "versions": {
+        "section_schema_versions": {
+          "baseline_set_metadata": 1,
+          "binary": 1,
+          "build": 1,
+          "bundle_composition": 2,
+          "debug": 1,
+          "declarations": 6,
+          "graph": 1,
+          "layout": 1,
+          "provenance": 1,
+          "semantic_ir": 2,
+          "types": 1
+        },
+        "snapshot_schema_version": 72
+      }
+    },
     "g38_document/1": {
       "commit": "570d74291ddf",
       "generations": {
@@ -308,6 +338,38 @@
           "types": 1
         },
         "snapshot_schema_version": 71
+      }
+    },
+    "g38_document/6": {
+      "commit": "c5ff09a37bed",
+      "generations": {
+        "extractor": 105,
+        "resolver": 4
+      },
+      "path": "g38/6/release.json.gz",
+      "sample": "g38_document",
+      "sha256": "7c51ee8687949b827c526a4499d53b1ad0dba9874afa912e9d71894864a91d4d",
+      "toolchain": {
+        "castxml": "castxml version 0.8.0",
+        "g++": "g++ (Debian 14.2.0-19) 14.2.0",
+        "gcc": "gcc (Debian 14.2.0-19) 14.2.0"
+      },
+      "versions": {
+        "bundle_facts_schema_version": 5,
+        "section_schema_versions": {
+          "baseline_set_metadata": 1,
+          "binary": 1,
+          "build": 1,
+          "bundle_composition": 2,
+          "debug": 1,
+          "declarations": 6,
+          "graph": 1,
+          "layout": 1,
+          "provenance": 1,
+          "semantic_ir": 2,
+          "types": 1
+        },
+        "snapshot_schema_version": 72
       }
     },
     "g40_archive/1": {
@@ -475,6 +537,39 @@
         "snapshot_schema_version": 71
       }
     },
+    "g40_archive/6": {
+      "commit": "c5ff09a37bed",
+      "generations": {
+        "extractor": 105,
+        "resolver": 4
+      },
+      "path": "g40/6/release.zip",
+      "sample": "g40_archive",
+      "sha256": "d371eff44a4f6fbb2f9adb4466ac2e4a9ad4ffb34c406493da9151d6380d5077",
+      "toolchain": {
+        "castxml": "castxml version 0.8.0",
+        "g++": "g++ (Debian 14.2.0-19) 14.2.0",
+        "gcc": "gcc (Debian 14.2.0-19) 14.2.0"
+      },
+      "versions": {
+        "bundle_archive_schema_version": 1,
+        "bundle_facts_schema_version": 5,
+        "section_schema_versions": {
+          "baseline_set_metadata": 1,
+          "binary": 1,
+          "build": 1,
+          "bundle_composition": 2,
+          "debug": 1,
+          "declarations": 6,
+          "graph": 1,
+          "layout": 1,
+          "provenance": 1,
+          "semantic_ir": 2,
+          "types": 1
+        },
+        "snapshot_schema_version": 72
+      }
+    },
     "macho_snapshot/1": {
       "commit": "570d74291ddf",
       "generations": {
@@ -608,6 +703,33 @@
           "types": 1
         },
         "snapshot_schema_version": 71
+      }
+    },
+    "macho_snapshot/6": {
+      "commit": "c5ff09a37bed",
+      "generations": {
+        "extractor": 105,
+        "resolver": 4
+      },
+      "path": "macho/6/libcorpus.json.gz",
+      "sample": "macho_snapshot",
+      "sha256": "588633524edff25f197a135363e0f29083cbecce5ef2d6329541fc469ed9c193",
+      "toolchain": {},
+      "versions": {
+        "section_schema_versions": {
+          "baseline_set_metadata": 1,
+          "binary": 1,
+          "build": 1,
+          "bundle_composition": 2,
+          "debug": 1,
+          "declarations": 6,
+          "graph": 1,
+          "layout": 1,
+          "provenance": 1,
+          "semantic_ir": 2,
+          "types": 1
+        },
+        "snapshot_schema_version": 72
       }
     },
     "package/1": {
@@ -780,6 +902,40 @@
         "snapshot_schema_version": 71
       }
     },
+    "package/6": {
+      "commit": "c5ff09a37bed",
+      "generations": {
+        "extractor": 105,
+        "resolver": 4
+      },
+      "path": "package/6",
+      "sample": "package",
+      "sha256": "776219581ae8313577a65b72cf4ba9d00ffc7471d74c03ecbaa8ebfc293f9171",
+      "toolchain": {
+        "castxml": "castxml version 0.8.0",
+        "g++": "g++ (Debian 14.2.0-19) 14.2.0",
+        "gcc": "gcc (Debian 14.2.0-19) 14.2.0"
+      },
+      "versions": {
+        "bundle_variant_spec_schema_version": 1,
+        "package_format_version": 2,
+        "ref_schema_version": 2,
+        "section_schema_versions": {
+          "baseline_set_metadata": 1,
+          "binary": 1,
+          "build": 1,
+          "bundle_composition": 2,
+          "debug": 1,
+          "declarations": 6,
+          "graph": 1,
+          "layout": 1,
+          "provenance": 1,
+          "semantic_ir": 2,
+          "types": 1
+        },
+        "snapshot_schema_version": 72
+      }
+    },
     "pe_snapshot/1": {
       "commit": "570d74291ddf",
       "generations": {
@@ -913,6 +1069,33 @@
           "types": 1
         },
         "snapshot_schema_version": 71
+      }
+    },
+    "pe_snapshot/6": {
+      "commit": "c5ff09a37bed",
+      "generations": {
+        "extractor": 105,
+        "resolver": 4
+      },
+      "path": "pe/6/corpus_pe.json.gz",
+      "sample": "pe_snapshot",
+      "sha256": "de6fa0bd20b85932596b9711b73d42315b27d398e836f235ffa2e2752cc20c74",
+      "toolchain": {},
+      "versions": {
+        "section_schema_versions": {
+          "baseline_set_metadata": 1,
+          "binary": 1,
+          "build": 1,
+          "bundle_composition": 2,
+          "debug": 1,
+          "declarations": 6,
+          "graph": 1,
+          "layout": 1,
+          "provenance": 1,
+          "semantic_ir": 2,
+          "types": 1
+        },
+        "snapshot_schema_version": 72
       }
     }
   },

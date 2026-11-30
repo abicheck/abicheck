@@ -1,0 +1,168 @@
+"""Keep executable witnesses and edition-specific production IDs in sync."""
+
+import csv
+import json
+import platform
+import shutil
+import sys
+
+import pytest
+
+from abiforge.model.config import STANDARD_BY_NAME
+from abiforge.model.single_factors import FUNDAMENTALS, HEADERS, OPTIONS, PARAMETERS
+from abiforge.run import single_factors
+
+
+def test_each_edit_has_a_unique_id_and_a_production_in_every_applicable_edition():
+    edits = PARAMETERS + HEADERS
+    assert len({e.name for e in edits}) == len(edits)
+    assert set(FUNDAMENTALS) <= {e.name for e in PARAMETERS}
+    with single_factors.MAP.open() as file:
+        grammar = {r["production"]: r for r in csv.DictReader(file)}
+    for std, draft in single_factors.DRAFT.items():
+        for e in edits:
+            if e.since <= STANDARD_BY_NAME[std].year:
+                assert grammar[e.grammar][draft] == "1", (e.name, draft)
+
+
+@pytest.mark.integration
+def test_single_factor_cpp20_receipt(tmp_path, monkeypatch):
+    if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
+        pytest.skip("Linux x86-64 witnesses")
+    if not all(shutil.which(tool) for tool in ("g++", "castxml")):
+        pytest.skip("requires GCC and CastXML")
+    output = tmp_path / "receipt.json"
+    monkeypatch.setattr(sys, "argv", ["single_factors", str(output)])
+    single_factors.main()
+    receipt = json.loads(output.read_text())
+    assert {e.name for e in PARAMETERS} == {r["name"] for r in receipt["parameters"]}
+    assert {e.name for e in HEADERS} == {r["name"] for r in receipt["header_edits"]}
+    assert {None, *OPTIONS} <= {r["flag"] for r in receipt["option_trials"]}
+    assert receipt["reduction"]["mode"] == "reduced"
+    assert receipt["reduction"]["skipped"] >= 2
+    assert all(
+        r["checker"]["verdict"] == "BREAKING" and r["attributed_break"]
+        for r in receipt["parameters"]
+        if not r["frozen_object_links"]
+    )
+    controls = [r for r in receipt["parameters"] if r["frozen_object_links"]]
+    assert len(controls) == 4
+    assert all(
+        r["checker"]["verdict"] == "NO_CHANGE" and not r["attributed_break"]
+        for r in controls
+    )
+    contexts = {r["name"]: r["old_client_compiles"] for r in receipt["header_edits"]}
+    assert contexts["constexpr-runtime-client"]
+    assert not any(
+        contexts[name]
+        for name in (
+            "constexpr-function",
+            "constexpr-template-argument",
+            "constexpr-case-label",
+            "constexpr-enum-initializer",
+        )
+    )
+    assert receipt["option_trials"][0]["checker"]["verdict"] == "NO_CHANGE"
+    representatives = {}
+    for row in receipt["option_trials"]:
+        if "unavailable" in row:
+            continue
+        digest = row["replay_sha256"]
+        assert row["client_executed"] == (digest not in representatives)
+        representative = representatives.setdefault(digest, row)
+        assert row["representative_flag"] == representative["flag"]
+        assert row["observed"] == representative["observed"]
+        assert "checker" in row
+
+
+def test_scoped_reduction_reference_and_fail_closed():
+    from abiforge.model.single_factor_reduction import (
+        RENAME,
+        header_candidates,
+        option_decisions,
+        reduction_receipt,
+    )
+
+    assert not option_decisions("15.0.0")
+    rules = option_decisions("14.2.0")
+    flags = {rule.factor for rule in rules}
+    assert not flags.intersection({"-O0", "-O2", "-Werror", "-g", "-DMODE=1"})
+    headers = [
+        {"name": name, "old_client_compiles": True}
+        for name in (RENAME, *(e.name for e in header_candidates()))
+    ]
+    trials = [
+        {"flag": flag, "observed": [1], "changed_indices": []}
+        for flag in (None, *flags, "-O2")
+    ]
+    report = reduction_receipt(rules, headers, trials, reduced=False)
+    assert report["skipped"] == 0
+    assert report["option_layout_status"]["-O2"] == "no_effect_observed"
+    trials[1]["observed"] = [2]
+    with pytest.raises(ValueError, match="representative disagrees"):
+        reduction_receipt(rules, headers, trials, reduced=False)
+    with pytest.raises(ValueError, match="missing representative"):
+        reduction_receipt(rules, headers, trials[1:], reduced=True)
+
+
+@pytest.mark.integration
+def test_optimization_is_observable_through_a_public_header(tmp_path):
+    import subprocess
+
+    from abiforge.model.single_factor_reduction import option_decisions
+
+    if (
+        not all(shutil.which(tool) for tool in ("g++", "nm"))
+        or platform.system() != "Linux"
+    ):
+        pytest.skip("requires GNU C++ and nm on Linux")
+    flags = ("-O0", "-O2")
+    reduced = {r.factor for r in option_decisions("14.2.0")}
+    assert not reduced.intersection(flags)
+    src = "#ifdef __OPTIMIZE__\nvoid api(long) {}\n#else\nvoid api(int) {}\n#endif\n"
+    for flag, name in zip(flags, ("api(int)", "api(long)"), strict=True):
+        obj = tmp_path / "api.o"
+        subprocess.run(
+            ["g++", flag, "-x", "c++", "-c", "-o", obj, "-"],
+            input=src,
+            text=True,
+            check=True,
+        )
+        assert name in subprocess.check_output(
+            ["nm", "-C", "--defined-only", obj], text=True
+        )
+
+
+@pytest.mark.integration
+def test_replay_key_ignores_only_build_id_bytes(tmp_path):
+    import subprocess
+
+    if platform.system() != "Linux" or not shutil.which("g++"):
+        pytest.skip("requires GNU C++ and ELF linker")
+    library = tmp_path / "libprobe.so"
+
+    def key(build_id, value):
+        subprocess.run(
+            [
+                "g++",
+                "-x",
+                "c++",
+                "-shared",
+                "-fPIC",
+                "-s",
+                f"-Wl,--build-id=0x{build_id}",
+                "-o",
+                library,
+                "-",
+            ],
+            text=True,
+            check=True,
+            input=f'extern "C" int observed() {{return {value};}}',
+        )
+        return single_factors.replay_key(library)
+
+    original = key("12345678", 1)
+    other_id = key("23456789", 1)
+    assert original[0] != other_id[0]
+    assert original[1] == other_id[1]
+    assert original[1] != key("12345678", 2)[1]

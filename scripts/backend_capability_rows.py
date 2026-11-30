@@ -302,6 +302,13 @@ LEADING_ROWS: tuple[FactRow, ...] = (
     ),
     FactRow(
         "Function",
+        "constexpr_function_fact",
+        _PARTIAL,
+        _PARTIAL,
+        note="Explicit non-immediate functions; CastXML uses the Clang semantic join or a proven negative.",
+    ),
+    FactRow(
+        "Function",
         "is_inline_fact",
         _NONE,
         _NONE,

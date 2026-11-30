@@ -41,7 +41,7 @@ def test_a_pointer_fact_with_the_kind_decodes_as_a_pointer() -> None:
 
 
 def test_the_declarations_section_reaches_v5_from_v3() -> None:
-    assert SECTION_SCHEMA_VERSIONS["declarations"] == 5
+    assert SECTION_SCHEMA_VERSIONS["declarations"] == 6
     assert DECLARATIONS_MIGRATIONS[4] is declarations_v4_to_v5
     assert 3 in migration_source_versions("declarations")
     assert DECLARATIONS_MIGRATIONS[3] is declarations_v3_to_v4

@@ -93,6 +93,16 @@ def declarations_v4_to_v5(payload: Mapping[str, Any]) -> Mapping[str, Any]:
     return payload
 
 
+def declarations_v5_to_v6(payload: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Earlier declarations did not record constexpr function status."""
+    for fn in payload.get("functions", ()):
+        if isinstance(fn, Mapping) and "constexpr_function_fact" in fn:
+            raise ValueError(
+                "'declarations' section v5 carries 'constexpr_function_fact'"
+            )
+    return payload
+
+
 #: The section's migration steps by source version, registered in
 #: ``dto._MIGRATIONS``.
 DECLARATIONS_MIGRATIONS: Mapping[
@@ -102,4 +112,5 @@ DECLARATIONS_MIGRATIONS: Mapping[
     2: declarations_v2_to_v3,
     3: declarations_v3_to_v4,
     4: declarations_v4_to_v5,
+    5: declarations_v5_to_v6,
 }

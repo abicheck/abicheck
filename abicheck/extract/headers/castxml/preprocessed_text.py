@@ -145,6 +145,7 @@ class PreprocessedText:
         lines: Mapping[str, Mapping[int, str]],
         default_cc: str = "",
         alignment_files: frozenset[str] | None = None,
+        has_constexpr: bool | None = None,
     ) -> None:
         # Every key goes through file_key here, once, so a lookup (which
         # keys its argument the same way) matches however the caller or a
@@ -155,6 +156,7 @@ class PreprocessedText:
         self.lines: dict[str, dict[int, str]] = {}
         for f, by_line in lines.items():
             self.lines.setdefault(file_key(f), {}).update(by_line)
+        self.has_constexpr = has_constexpr
         self.default_cc = default_cc
         #: :func:`file_key` of every file whose preprocessed code spells an
         #: alignment specifier. ``None``: not recorded (a document from
@@ -243,12 +245,14 @@ def alignment_files(files: Mapping[str, Mapping[int, str]]) -> frozenset[str]:
 
 def attach_preprocessed_text(root: Element, table: PreprocessedText) -> None:
     """Record *table* in the CastXML *root* (see the module docstring)."""
-    SubElement(
+    marker = SubElement(
         root,
         PREPROCESSED_TAG,
         default_cc=table.default_cc,
         alignment_recorded="1" if table.alignment_files is not None else "0",
     )
+    if table.has_constexpr is not None:
+        marker.set("has_constexpr", str(int(table.has_constexpr)))
     for key in sorted(table.alignment_files or ()):
         SubElement(root, ALIGNMENT_FILE_TAG, file=key)
     for key in sorted(table.lines):
@@ -278,7 +282,12 @@ def read_preprocessed_text(root: Element) -> PreprocessedText | None:
         if marker.get("alignment_recorded") == "1"
         else None
     )
-    return PreprocessedText(lines, marker.get("default_cc", ""), aligned)
+    return PreprocessedText(
+        lines,
+        marker.get("default_cc", ""),
+        aligned,
+        {"0": False, "1": True}.get(marker.get("has_constexpr", "")),
+    )
 
 
 def resolve_preprocessed_text(
@@ -318,4 +327,5 @@ def resolve_preprocessed_text(
         declaration_windows(root, files, has_cc),
         target_default_convention(defined),
         alignment_files(files),
+        bool(re.search(r"\b(?:constexpr|consteval)\b", text)),
     )

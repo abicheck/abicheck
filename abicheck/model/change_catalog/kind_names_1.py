@@ -44,6 +44,7 @@ original declaration carried no inline documentation for that member.
 from __future__ import annotations
 
 KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
+    ("FUNC_CONSTEXPR_REMOVED", "func_constexpr_removed", None),
     ("FUNC_REMOVED", "func_removed", "public symbol removed → BREAKING"),
     (
         "FUNC_REMOVED_ELF_ONLY",

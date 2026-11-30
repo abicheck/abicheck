@@ -274,6 +274,12 @@ These breaks are recognised from the declaration *graph* (idioms), not a single 
 
 These changes break the source-level API contract but do not affect already-compiled binaries.
 
+### Constant evaluation
+
+| Kind | Description |
+|------|-------------|
+| `func_constexpr_removed` | A public function lost `constexpr`. An old call can no longer appear in a required constant expression, including a template argument, enumerator initializer, case label or static assertion. Detection requires evidence for both versions of the same function. |
+
 ### Class specifiers
 
 | Kind | Description |

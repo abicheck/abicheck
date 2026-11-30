@@ -162,6 +162,11 @@ PROBES: dict[str, Probe] = {
         "class S { public: int get(); private: static int v; };\nint use(S*);",
         "int S::v = 1;\nint S::get() { return v; }\nint use(S* s) { return s->get(); }",
     ),
+    "func_constexpr_removed": _inline(
+        "constexpr int f(){return 1;}\nint anchor();",
+        "inline int f(){return 1;}\nint anchor();",
+        "int anchor(){return f();}",
+    ),
     "ctor_explicit_added": Probe(case="case106_ctor_became_explicit"),
     "func_became_final": _inline(
         "struct B { virtual ~B(); virtual int f(); };\nint use(B*);",

@@ -44,6 +44,7 @@ ctor_explicit_added              H
 ctor_explicit_removed            H
 ctor_overload_ambiguity_risk     H
 field_access_changed             BH_BD_ACCESS
+func_constexpr_removed           H
 func_contract_attribute_added    H
 func_contract_attribute_removed  H
 func_deleted                     H

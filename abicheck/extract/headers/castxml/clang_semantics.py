@@ -13,12 +13,15 @@ import json
 from typing import Any
 from xml.etree.ElementTree import Element
 
+from ....model import Fact
+from ....model.name_decoration.macho_underscore import is_darwin_target
 from ....model.template_default_table import TemplateDefaults
 from ..clang.concept_constraints import public_concept_constraints
 from ..clang.template_default_entries import (
     TemplateDefaultEntry,
     public_template_defaults,
 )
+from .preprocessed_text import PreprocessedText
 
 __all__ = [
     "SEMANTICS_ATTR",
@@ -39,6 +42,7 @@ class CastxmlClangSemantics:
     __slots__ = (
         "record_call_traits",
         "concepts",
+        "constexpr",
         "mention_files",
         "noexcept",
         "template_defaults",
@@ -53,13 +57,45 @@ class CastxmlClangSemantics:
         template_defaults: list[TemplateDefaultEntry] | None = None,
         variable_alignment: dict[str, int] | None = None,
         record_call_traits: dict[str, bool] | None = None,
+        constexpr: dict[str, bool] | None = None,
     ) -> None:
+        self.constexpr = constexpr or {}
         self.record_call_traits = record_call_traits or {}
         self.noexcept = noexcept
         self.mention_files = mention_files
         self.concepts = concepts
         self.template_defaults = template_defaults
         self.variable_alignment = variable_alignment
+
+    def function_constexpr(
+        self,
+        el: Element,
+        target: str | None,
+        table: PreprocessedText | None,
+        typed: str = "",
+    ) -> Fact[bool] | None:
+        name = el.get("mangled")
+        if not name:
+            return None
+        value = self.constexpr.get(name)
+        if value is None and is_darwin_target(target):
+            value = self.constexpr.get("darwin:" + name)
+        if value is None and typed:
+            value = self.constexpr.get(typed)
+        if value is not None:
+            return Fact.present(value, producer="clang")
+        # A free constexpr function must be inline. A successful preprocessor
+        # pass without either specifier also rules it out for inline functions.
+        if (
+            el.tag in ("Function", "Method", "OperatorMethod", "Converter")
+            and el.get("artificial") != "1"
+            and (
+                el.get("inline") != "1"
+                or (table is not None and table.has_constexpr is False)
+            )
+        ):
+            return Fact.present(False, producer="castxml")
+        return None
 
     def declared_variable_alignment(self, names: tuple[str, ...]) -> int | None:
         """The alignment (bits) a variable's declaration spells, read from the
@@ -110,6 +146,7 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
     concepts = loaded.get("concepts")
     alignment = loaded.get("variable_alignment")
     return CastxmlClangSemantics(
+        constexpr=loaded.get("constexpr"),
         record_call_traits=loaded.get("record_call_traits"),
         noexcept=None
         if noexcept is None
