@@ -12,6 +12,13 @@ from pathlib import Path
 from abiforge.checkers.abicheck import judged, snapshot, try_profile_snapshot
 from abiforge.model.compiler_inventory import optimizer_toggles, option_inventory
 from abiforge.model.config import STANDARD_BY_NAME
+from abiforge.model.single_factor_reduction import (
+    COLOR_ALIASES,
+    FORMATTING,
+    header_candidates,
+    option_decisions,
+    reduction_receipt,
+)
 from abiforge.model.single_factors import HEADERS, OPTIONS, PARAMETERS, TYPES
 
 MAP = (
@@ -117,10 +124,10 @@ def parameter_campaign(root, cc, std, backend):
     return rows
 
 
-def header_campaign(root, cc, std, backend):
+def header_campaign(root, cc, std, backend, *, reference=False):
     rows = []
     flags = [f"-std={std}"]
-    for edit in HEADERS:
+    for edit in HEADERS + (header_candidates() if reference else ()):
         if STANDARD_BY_NAME[std].year < edit.since:
             continue
         snapshots = []
@@ -172,9 +179,15 @@ static long facts(int i) {
 """
 
 
-def option_campaign(root, cc, std, backend, *, clang=False, extra=None):
+def option_campaign(
+    root, cc, std, backend, *, clang=False, extra=None, candidates=(), excluded=()
+):
     rows = []
-    for n, flag in enumerate(dict.fromkeys([None, *OPTIONS, *(extra or {})])):
+    for n, flag in enumerate(
+        f
+        for f in dict.fromkeys([None, *OPTIONS, *(extra or {}), *candidates])
+        if f not in excluded
+    ):
         path = root / f"flag-{n}"
         path.mkdir()
         flags = [f"-std={std}"] + ([flag] if flag else [])
@@ -302,6 +315,11 @@ def main():
         action="store_true",
         help="also toggle each advertised GCC boolean optimizer option",
     )
+    parser.add_argument(
+        "--reference",
+        action="store_true",
+        help="execute the reviewed equivalent and irrelevant variants too",
+    )
     args = parser.parse_args()
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         parser.error("the option witness requires Linux x86-64 LP64")
@@ -310,11 +328,27 @@ def main():
     if args.sweep_optimizers and clang:
         parser.error("--sweep-optimizers requires GCC effective option reporting")
     extra = optimizer_toggles(args.cc, args.std) if args.sweep_optimizers else {}
+    gcc_version = (
+        None
+        if clang
+        else subprocess.check_output([args.cc, "-dumpfullversion"], text=True).strip()
+    )
+    decisions = option_decisions(gcc_version)
+    candidates = () if clang else (*COLOR_ALIASES, *FORMATTING)
     with tempfile.TemporaryDirectory() as tmp:
         params = parameter_campaign(Path(tmp), args.cc, args.std, args.backend)
-        headers = header_campaign(Path(tmp), args.cc, args.std, args.backend)
+        headers = header_campaign(
+            Path(tmp), args.cc, args.std, args.backend, reference=args.reference
+        )
         flags = option_campaign(
-            Path(tmp), args.cc, args.std, args.backend, clang=clang, extra=extra
+            Path(tmp),
+            args.cc,
+            args.std,
+            args.backend,
+            clang=clang,
+            extra=extra,
+            candidates=candidates,
+            excluded=() if args.reference else tuple(rule.factor for rule in decisions),
         )
     with MAP.open() as file:
         productions = {
@@ -334,6 +368,9 @@ def main():
         header_edits=headers,
         option_trials=flags,
         optimizer_toggles=extra,
+        reduction=reduction_receipt(
+            decisions, headers, flags, reduced=not args.reference
+        ),
         option_observations=[
             "sizeof(Row)",
             "alignof(Row)",

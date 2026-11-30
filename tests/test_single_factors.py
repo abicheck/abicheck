@@ -37,10 +37,70 @@ def test_single_factor_cpp20_receipt(tmp_path, monkeypatch):
     receipt = json.loads(output.read_text())
     assert {e.name for e in PARAMETERS} == {r["name"] for r in receipt["parameters"]}
     assert {e.name for e in HEADERS} == {r["name"] for r in receipt["header_edits"]}
-    assert {None, *OPTIONS} == {r["flag"] for r in receipt["option_trials"]}
+    assert {None, *OPTIONS} <= {r["flag"] for r in receipt["option_trials"]}
+    assert receipt["reduction"]["mode"] == "reduced"
+    assert receipt["reduction"]["skipped"] >= 2
     assert all(
         r["checker"]["verdict"] == "BREAKING"
         for r in receipt["parameters"]
         if not r["frozen_object_links"]
     )
     assert receipt["option_trials"][0]["checker"]["verdict"] == "NO_CHANGE"
+
+
+def test_scoped_reduction_reference_and_fail_closed():
+    from abiforge.model.single_factor_reduction import (
+        RENAME,
+        header_candidates,
+        option_decisions,
+        reduction_receipt,
+    )
+
+    assert not option_decisions("15.0.0")
+    rules = option_decisions("14.2.0")
+    flags = {rule.factor for rule in rules}
+    assert not flags.intersection({"-O0", "-O2", "-Werror", "-g", "-DMODE=1"})
+    headers = [
+        {"name": name, "old_client_compiles": True}
+        for name in (RENAME, *(e.name for e in header_candidates()))
+    ]
+    trials = [
+        {"flag": flag, "observed": [1], "changed_indices": []}
+        for flag in (None, *flags, "-O2")
+    ]
+    report = reduction_receipt(rules, headers, trials, reduced=False)
+    assert report["skipped"] == 0
+    assert report["option_layout_status"]["-O2"] == "no_effect_observed"
+    trials[1]["observed"] = [2]
+    with pytest.raises(ValueError, match="representative disagrees"):
+        reduction_receipt(rules, headers, trials, reduced=False)
+    with pytest.raises(ValueError, match="missing representative"):
+        reduction_receipt(rules, headers, trials[1:], reduced=True)
+
+
+@pytest.mark.integration
+def test_optimization_is_observable_through_a_public_header(tmp_path):
+    import subprocess
+
+    from abiforge.model.single_factor_reduction import option_decisions
+
+    if (
+        not all(shutil.which(tool) for tool in ("g++", "nm"))
+        or platform.system() != "Linux"
+    ):
+        pytest.skip("requires GNU C++ and nm on Linux")
+    flags = ("-O0", "-O2")
+    reduced = {r.factor for r in option_decisions("14.2.0")}
+    assert not reduced.intersection(flags)
+    src = "#ifdef __OPTIMIZE__\nvoid api(long) {}\n#else\nvoid api(int) {}\n#endif\n"
+    for flag, name in zip(flags, ("api(int)", "api(long)"), strict=True):
+        obj = tmp_path / "api.o"
+        subprocess.run(
+            ["g++", flag, "-x", "c++", "-c", "-o", obj, "-"],
+            input=src,
+            text=True,
+            check=True,
+        )
+        assert name in subprocess.check_output(
+            ["nm", "-C", "--defined-only", obj], text=True
+        )

@@ -78,3 +78,36 @@ The five grammar inputs are the Annex A renderings for
 [N4861](https://timsong-cpp.github.io/cppwp/n4861/gram) and
 [N4950](https://timsong-cpp.github.io/cppwp/n4950/gram).
 Save them as `<draft>.html` and pass their directory to `import_grammar.py`.
+
+## Reduction audit
+
+For the same producer, dialect and backend run the command once normally and
+once with `--reference`. Both JSON receipts contain a `reduction` ledger with
+every reviewed factor, its contract, evidence source, immediate and final
+representative, execution status and counts. Reference mode executes the
+additional variants and rejects a disagreement in the measured projection.
+Checker verdicts remain attached to executed inputs only. Untested spellings
+in the driver inventory remain unclassified.
+
+On GCC 14.2.0 / Linux x86-64 / C++23 the reviewed set adds eight concrete
+diagnostic arguments and two additional rename controls. Default mode covers
+them via existing representatives. Reference mode executes the ten additional
+comparisons. This saving is relative to the expanded reference plan. The
+previously measured layout and header cases stay in the default campaign.
+
+Documented GCC 14.2 diagnostic presentation rules ground the option decisions.
+The generator supplies one changed driver argument, fixes the public fixture
+and does not read stderr into its build. Source diagnostic contents, debug
+metadata and checker-finding equality have separate observables. The reference
+run compares the fixture's observed values and source acceptance; it supports
+the implementation check for the scoped rule. A layout trial with unchanged
+values only earns `no_effect_observed` and remains scheduled. A frontend
+failure retains its separate evidence status. The `__OPTIMIZE__` integration
+test exercises a header that changes the imported name under optimization.
+
+The [reference results](reduction-reference.csv) record the observed agreement
+and actual CastXML verdict for each reviewed variant. GCC accepted
+`-fno-diagnostics-show-caret` and the nine values matched the baseline. The
+checker frontend could not acquire that header snapshot. Its status remains
+UNAVAILABLE for this input. Other GCC versions schedule the presentation
+candidates until their rules are reviewed.

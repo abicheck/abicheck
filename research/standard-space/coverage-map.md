@@ -93,6 +93,23 @@ The campaign measures typed imports, separately compiled clients and individual
 compiler switches. Its denominators and checker disagreements are recorded per
 profile, independently of the P0 family ledger.
 
+### Scoped reductions in the single-factor generator
+
+| Change | Source acceptance and typed calls | Binary linkage and layout | Generator action |
+|---|---|---|---|
+| GCC 14.2 diagnostic-color aliases | Equivalent to canonical argument | Equivalent | Follow alias to representative |
+| GCC 14.2 color, line wrapping, caret and option-name formatting | Irrelevant in the direct-driver fixture | Irrelevant | Use unchanged producer |
+| Additional fresh names in the generated declaration `void f(int name);` | Same callable function type | Same linked name and calling convention | Keep the existing rename control |
+| Optimization levels, warning policy, macros and unreviewed arguments | Open unless independently established | Retain measured effect, observed equality or unknown | Keep scheduled trials |
+
+These reductions apply to the named fixtures. Diagnostic text and debug names
+are outside their contract. Revisit the option rules on compiler changes or if
+build tooling consumes diagnostics. Revisit the rename rule for macros, default
+arguments, dependent expressions or arbitrary user headers. The compiler
+inventory keeps unreviewed spellings. No empirical equality authorizes pruning.
+The [reference run and scope](single-factors/README.md#reduction-audit) specify
+how to replay the planned variants.
+
 ## From P0 to language coverage
 
 Build a separate clause crosswalk per C/C++ revision and compatibility direction. For source clients include preprocessing and conditional declarations, parsing, lookup and ADL, overload selection and conversions, templates/deduction/constraints, initialization and aggregates, constant evaluation, exceptions and special members, ODR/linkage and modules. For each classify old/new compile, selected entity, resulting constant/type and link/runtime outcome as applicable. A compiling source client can silently bind to a different overload.
