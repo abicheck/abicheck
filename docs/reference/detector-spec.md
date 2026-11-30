@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (436 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (439 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -328,6 +328,9 @@ One row per `ChangeKind` (436 total). Columns fuse the verdict partition (`check
 | `suppression_reachability_unknown` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L1 | `suppression_reachability_unknown` | — |
 | `suppression_would_hide_public_break` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L1 | `suppression_would_hide_public_break` | — |
 | `sycl_backend_driver_req_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | unspecified | `sycl_backend_driver_req_changed` | — |
+| `sycl_image_coverage_unknown` | informational | `COMPATIBLE` | `warning` | L0 | `sycl_image_coverage_unknown` | — |
+| `sycl_image_packaging_changed` | informational | `COMPATIBLE` | `warning` | L0 | `sycl_image_packaging_changed` | — |
+| `sycl_image_target_removed` | breaking | `BREAKING` | `error` | L0 | `sycl_image_target_removed` | — |
 | `sycl_implementation_changed` | breaking | `BREAKING` | `error` | unspecified | `sycl_implementation_changed` | — |
 | `sycl_overload_set_removed` | breaking | `BREAKING` | `error` | L0 | `sycl_overload_set_removed` | [case82](examples/case82_sycl_overload_set_removed.md) |
 | `sycl_pi_entrypoint_added` | addition | `COMPATIBLE` | `warning` | unspecified | `sycl_pi_entrypoint_added` | — |

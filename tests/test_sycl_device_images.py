@@ -30,6 +30,7 @@ def image(address):
     )
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize(
     ("before", "after", "expected"),
     [
@@ -68,6 +69,12 @@ def test_embedded_images(tmp_path, before, after, expected):
 
     result = compare(snapshot("old", before), snapshot("new", after))
     changes = [c for c in result.changes if c.kind.value.startswith("sycl_image_")]
-    assert [c.kind.value for c in changes] == ["sycl_image_" + expected]
+    assert [c.kind.value for c in changes] == [
+        {
+            "target_removed": "sycl_image_target_removed",
+            "packaging_changed": "sycl_image_packaging_changed",
+            "coverage_unknown": "sycl_image_coverage_unknown",
+        }[expected]
+    ]
     if expected == "target_removed":
         assert changes[0].symbol == "spir"

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Read SPIR-V target evidence from ELF sections without loading the library."""
 
 import re

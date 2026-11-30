@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Compare embedded image inventories at the coverage the reader established."""
 
 from ..diff_helpers import make_change
