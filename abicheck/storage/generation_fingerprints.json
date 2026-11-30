@@ -184,7 +184,7 @@
       "abicheck/extract/headers/gcc/build.py": "1ee62182117ee040274b84d482cc3a9a36db2bd2b742d5dca4e892de00002ecb",
       "abicheck/extract/headers/gcc/contracts.py": "419ad694249c1477e89a60d8432bfeed202bf818c4bd4aa62361834ff452a2cf",
       "abicheck/extract/headers/gcc/discovery.py": "f07fdd43ec1e594e95a75a5447e54e3dcbfe5c944c66a305de4e9d7463ee731b",
-      "abicheck/extract/headers/gcc/gcc_facts.cc": "b9641ccc03190ceeb8c87c5883b15129d76f8157cd78f5a823e72732f4c9c193",
+      "abicheck/extract/headers/gcc/gcc_facts.cc": "8d9557dbb01bb3b45f001889ebce63f43017b8576d1bf90703c646b5e770a246",
       "abicheck/extract/headers/gcc/projection.py": "2688c5cefa69cf7e529f4638bb43bef8cff4b4c00cddb98d91c363eec63e8c38",
       "abicheck/extract/headers/manifest.py": "f5e7421de9ecfc09bac00bfae8e8f0cd0cb8c5dc34d8dcaeebf13327bd35b585",
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
@@ -251,9 +251,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "c223db603cc53be78069d340d29d586d66068b5688ad6a4fb8339a519d4948b1",
-    "generation": 104,
-    "reason": "Document the SYCL extractor license and persist its inventory exclusively through the binary extension fact."
+    "fingerprint": "029e2627e12f0c79884873659a366b4ef037136b05812e7129667b839cbb68ac",
+    "generation": 105,
+    "reason": "bumped to 105 for a semantic change"
   },
   "resolver": {
     "files": {
