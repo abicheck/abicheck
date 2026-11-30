@@ -4,6 +4,38 @@ This campaign compares separately compiled releases and records two independent
 outcomes for each edit. One is measured with a compiler, linker or frozen client.
 The other is abicheck's verdict with the findings that contributed to it.
 
+## Minimum C++11 replay
+
+The [measured selection](n3337-minimum.csv) contains **265 pairs for 265
+distinct N3337 grammar heads** on Linux x86-64 with GCC 14.2 and CastXML.
+The unit is a pair of releases plus a fixed client. Each registered edit
+has exactly one primary head. Covering 265 distinct heads therefore needs
+at least 265 pairs, and the executed selection attains that bound. This
+metric covers a single observation per head. Alternative productions,
+runtime behavior and interactions can require more tests.
+
+The selection contains 10 parameter pairs with compilation and link checks,
+and 255 header pairs with compilation checks. All original clients compiled.
+Of the 251 clients rejected with the replacement header, abicheck reported
+BREAKING for 65, API_BREAK for 82, NO_CHANGE for 100, COMPATIBLE_WITH_RISK for
+three and COMPATIBLE for one. The other 14 clients still compiled. The CSV
+leaves the link observation blank for header-only pairs. Some witnesses
+exercise GCC-specific attribute semantics or ignored attributes. This run
+used CastXML with the declaration-only fallback for the optional Clang AST
+graph.
+
+From the repository root, with the compiler, CastXML and project environment
+on PATH, these commands list the selection and reproduce the measured table:
+
+```sh
+python research/standard-space/single-factors/minimum_witnesses.py
+python research/standard-space/single-factors/minimum_witnesses.py --replay n3337.json > n3337-minimum.csv
+```
+
+The full generator retains additional controls and other uses of the same
+head. The multi-edition inventories and profile counts below record the
+earlier campaign.
+
 | Inventory | Denominator | Meaning of a populated row |
 |---|---|---|
 | [Grammar](grammar.csv) | Unique production heads extracted from each draft's informative Annex A | A 1 means the draft lists the production. [Observations](observations.csv) link an executed edit to its primary production. |
@@ -238,3 +270,29 @@ a 1,024 to 256 reduction in this grid; the replay tests its implementation.
 [N4950 integer literals](https://timsong-cpp.github.io/cppwp/n4950/lex.icon) ·
 [Non-type arguments](https://timsong-cpp.github.io/cppwp/n4950/temp.arg.nontype) ·
 [Template type equivalence](https://timsong-cpp.github.io/cppwp/n4950/temp.type)
+
+## N3337 witness scope
+
+The original campaign represented 30 heads directly. The additional 235
+primary witnesses bring the selected baseline to 265. Registry order breaks
+ties between edits that share a head. The measured CSV identifies the
+representative by name, so additional variants in the full campaign can be
+traced to the same primary rule without counting the head twice.
+
+* Literal and constant-expression clients observe values through static
+  assertions and types through typed pointers. Changing a raw-string
+  delimiter while preserving the payload is a positive control.
+* Declaration clients resolve names, call functions, instantiate templates,
+  convert base and member pointers, and check complete types and array bounds.
+  The empty throw specification and noexcept control preserves a nonthrowing
+  call. The runner limits edits to their stated editions when a grammar
+  head disappears or the syntax becomes ill-formed.
+* Statement, lambda and preprocessing clients expand a public macro in a
+  fixed use site. This exposes changes in scope, capture rules, handler order
+  or conditional compilation. The include-name pairs select from identical
+  local include trees in both builds. The skipped directive and reordered
+  captures are preserving controls.
+* The Linux attribute clients use alignment observations where GCC implements
+  the attribute. Other controls exercise parsing of ignored attributes and
+  empty assembler directives. These observations are scoped to the recorded
+  producer and target.

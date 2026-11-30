@@ -20,7 +20,13 @@ from abiforge.model.single_factor_reduction import (
     option_decisions,
     reduction_receipt,
 )
-from abiforge.model.single_factors import HEADERS, OPTIONS, PARAMETERS, TYPES
+from abiforge.model.single_factors import (
+    HEADERS,
+    OPTIONS,
+    PARAMETERS,
+    TYPES,
+    applies_in,
+)
 
 MAP = (
     Path(__file__).resolve().parents[2]
@@ -67,7 +73,7 @@ def answer(old, new):
     }
 
 
-def parameter_campaign(root, cc, std, backend):
+def parameter_campaign(root, cc, std, backend, *, edits=PARAMETERS):
     cache = {}
 
     def build(spelling):
@@ -100,8 +106,8 @@ def parameter_campaign(root, cc, std, backend):
         return cache[spelling]
 
     rows = []
-    for edit in PARAMETERS:
-        if STANDARD_BY_NAME[std].year < edit.since:
+    for edit in edits:
+        if not applies_in(edit, STANDARD_BY_NAME[std].year):
             continue
         old, client, before, imported = build(edit.before)
         new, _, after, _ = build(edit.after)
@@ -143,12 +149,18 @@ def parameter_campaign(root, cc, std, backend):
     return rows
 
 
-def header_campaign(root, cc, std, backend, *, reference=False):
+def header_campaign(root, cc, std, backend, *, reference=False, edits=HEADERS):
     rows = []
-    flags = [f"-std={std}"]
-    for edit in HEADERS + (header_candidates() if reference else ()):
-        if STANDARD_BY_NAME[std].year < edit.since:
+    for edit in edits + (header_candidates() if reference else ()):
+        if not applies_in(edit, STANDARD_BY_NAME[std].year):
             continue
+        flags = [f"-std={std}"]
+        if edit.include_files:
+            includes = root / f"{edit.name}-includes"
+            includes.mkdir()
+            for name, source in edit.include_files:
+                (includes / name).write_text(source)
+            flags.append(f"-I{includes.resolve()}")
         snapshots = []
         for side, declarations in (("old", edit.before), ("new", edit.after)):
             path = root / f"{edit.name}-{side}"
