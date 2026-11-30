@@ -19,6 +19,7 @@ C shapes are C89 and also compile as C++ (the C++ seed has the same core).
 from __future__ import annotations
 
 from abiforge.model.fragments import LAYOUT_FIXTURES, consumer_text
+from abiforge.model.linux_map_seed import CLIENTS as MAP_CLIENTS
 
 _C_CALL = r"""#include <stdio.h>
 #include "edit_seed.h"
@@ -386,6 +387,12 @@ int main() {
 """
 
 CONSUMERS: dict[str, dict[str, str]] = {
+    "cxx_linux_map": {
+        key: '#include "edit_seed.h"\n#include <cstdio>\nint main() {\n'
+        + body
+        + "\n}\n"
+        for key, body in MAP_CLIENTS.items()
+    },
     "c_core": dict(_C_SHAPES),
     "cxx_classes": {**_C_SHAPES, "derive": _CXX_DERIVE, "modern": _CXX_MODERN},
     "cxx_stdlib": {"stdlib": _CXX_STDLIB},

@@ -928,6 +928,7 @@ def test_macro_ops_detail_names_what_differs(old_ops, new_ops, contains, absent)
         assert absent not in detail
 
 
+@needs_demangler
 def test_complete_elf_exports_recover_dual_abi_twin_missing_from_headers():
     from abicheck.model.elf_facts import ElfMetadata, ElfSymbol
     from abicheck.model.export_read import ExportReadState
@@ -947,3 +948,25 @@ def test_complete_elf_exports_recover_dual_abi_twin_missing_from_headers():
         ChangeKind.GLIBCXX_DUAL_ABI_CHANGED,
         ChangeKind.GLIBCXX_DUAL_ABI_FLIP_DETECTED,
     } <= kinds
+
+
+@needs_demangler
+@pytest.mark.parametrize("partial_side", ["old", "new"])
+def test_partial_export_table_preserves_seen_names_without_proving_churn(partial_side):
+    from abicheck.compare.exported_by_mangled import dual_abi_function_names
+    from abicheck.model.elf_facts import ElfMetadata, ElfSymbol
+    from abicheck.model.export_read import ExportReadState
+
+    _, tagged, legacy, _, _ = _REAL[1]
+    old, new = _snap(), _snap()
+    for side, snap, name in (("old", old, tagged), ("new", new, legacy)):
+        state = (
+            ExportReadState.PARTIAL
+            if side == partial_side
+            else ExportReadState.COMPLETE
+        )
+        snap.elf = ElfMetadata(symbols=[ElfSymbol(name)], export_read=state)
+        assert name in dual_abi_function_names(snap)
+    kinds = {change.kind for change in compare(old, new).changes}
+    assert ChangeKind.GLIBCXX_DUAL_ABI_FLIP_DETECTED not in kinds
+    assert ChangeKind.GLIBCXX_DUAL_ABI_CHANGED not in kinds
