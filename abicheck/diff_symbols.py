@@ -42,6 +42,7 @@ from .compare.finding_identity.ctor_dtor import (
     reconcile_ctor_dtor_key_drift,
     synthetic_ctor_scope as _synthetic_ctor_scope,
 )
+from .compare.function_constexpr import constexpr_removals
 from .compare.function_cutover import function_identity_index
 from .compare.function_lifecycle import (
     converting_ctor_signature,
@@ -143,7 +144,6 @@ from .fact_provenance import (
 )
 from .model import (
     AbiSnapshot,
-    AccessLevel,
     Function,
     RecordType,
     is_abi_surface_type_name,
@@ -158,9 +158,7 @@ from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
 from .model.snapshot_reliability import both_header_aware, family_reliable
 from .model.surface_facts import (
-    in_public_contract,
     is_binary_exported,
-    is_confirmed_true,
     is_export_confirmed_absent,
     is_export_table_only_record,
     surface_fact_summary,
@@ -638,44 +636,17 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 )
             )
 
-    # Header-only inline functions need no dynamic export for old callers to
-    # rely on their constexpr specifier. Use the public header contract.
-    for key, before in old_all.items():
-        old_fact = before.constexpr_function_fact
-        if old_fact is None or not old_fact.is_present or old_fact.value is not True:
-            continue
-        after = new_all.get(key)
-        if (
-            after is None
-            or before.access == AccessLevel.PRIVATE
-            or not is_confirmed_true(in_public_contract(before))
-        ):
-            continue
-        new_fact = after.constexpr_function_fact
-        if new_fact is not None and new_fact.is_present and new_fact.value is False:
-            changes.append(
-                make_change(
-                    ChangeKind.FUNC_CONSTEXPR_REMOVED,
-                    symbol=key,
-                    name=before.name,
-                    old="constexpr",
-                    new="ordinary",
-                    entity_id=before.entity_id,
-                )
-            )
-
+    changes.extend(constexpr_removals(old_all, new_all))
     changes.extend(call_boundary_changes(old, new, old_all, new_all, old_decls))
     changes.extend(_detect_newly_deleted_functions(old_all, new_all, old, new))
 
-    # FUNC_BECAME_INLINE / FUNC_LOST_INLINE: detect inline↔non-inline transitions
     changes.extend(_check_inline_transitions(old_map, new_map, old, new))
 
     # HIDDEN_FRIEND_ADDED / HIDDEN_FRIEND_REMOVED for the inline-only case.
     # Inline hidden friends have no external symbol (visibility=HIDDEN) so
     # the public-symbol diff above does not see them. Match across versions
     # by mangled name across the FULL function map (not just public) —
-    # old_map/new_map are passed too so a same-key pair already covered by
-    # the public-symbol pairing above is not re-processed (Codex review).
+    # exclude pairs already covered by the public-symbol comparison.
     changes.extend(
         diff_inline_hidden_friends(
             old_all,

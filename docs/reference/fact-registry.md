@@ -33,6 +33,7 @@ Phase 5 section for the design this page's data comes from.
 | `EnumType.qualified_name` | `str \| None` | castxml, clang | persisted | ✅ | ✅ | ✅ | — | ✅ |
 | `EnumType.source_header` | `str \| None` | castxml, clang, dwarf, pdb | persisted | ✅ | — | ✅ | — | ✅ |
 | `Function.binary_exported` | `bool` | castxml, clang, dwarf | persisted | ✅ | — | ✅ | — | ✅ |
+| `Function.constexpr_function` | `bool` | castxml, clang | consumed | ✅ | — | ✅ | — | ✅ |
 | `Function.contract_attributes` | `list[str] \| None` | castxml, clang | persisted | ✅ | — | ✅ | — | ✅ |
 | `Function.declared_in_headers` | `bool` | castxml, clang | persisted | ✅ | — | ✅ | — | ✅ |
 | `Function.deprecated` | `str \| None` | castxml, clang | consumed | ✅ | — | ✅ | — | ✅ |

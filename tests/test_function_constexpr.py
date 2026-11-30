@@ -10,6 +10,7 @@ from abicheck.serialization import snapshot_from_dict, snapshot_to_json
 from abiforge.run.single_factors import answer, inspect, run
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 def test_constexpr_overloads_roundtrip(tmp_path, backend):
     if not all(shutil.which(tool) for tool in ("clang++", "g++", backend)):
@@ -42,6 +43,7 @@ def test_missing_constexpr_evidence_survives_storage(old, new):
             name="f",
             mangled="_Z1fv",
             return_type="int",
+            source_header="api.hpp",
             in_public_contract_fact=Fact.present(True),
             constexpr_function_fact=None if value is None else Fact.present(value),
         )
@@ -53,4 +55,63 @@ def test_missing_constexpr_evidence_survives_storage(old, new):
             )
         )
 
-    assert not answer(snap(old), snap(new))["findings"]
+    from abicheck.policy.analysis_assurance._constexpr import constexpr_findings
+
+    before, after = snap(old), snap(new)
+    assert not answer(before, after)["findings"]
+    assert [gap.side for gap in constexpr_findings(before, after)] == [
+        "old" if old is None else "new"
+    ]
+
+
+@pytest.mark.integration
+def test_castxml_ordinary_replacement(tmp_path):
+    if not all(shutil.which(tool) for tool in ("clang++", "g++", "castxml")):
+        pytest.skip("requires the C++ header toolchain")
+    header = tmp_path / "api.hpp"
+    library = tmp_path / "libprobe.so"
+    snapshots = []
+    for spec in ("constexpr", ""):
+        header.write_text(f"{spec} int f(int x){{return x;}}")
+        run(
+            ["g++", "-shared", "-fPIC", "-x", "c++", "-", "-o", library],
+            tmp_path,
+            '#include "api.hpp"\nextern "C" int anchor(){return 0;}',
+        )
+        snapshots.append(inspect(library, header, "castxml", ["-std=c++20"]))
+    assert ("FUNC_CONSTEXPR_REMOVED", "_Z1fi") in answer(*snapshots)["findings"]
+
+
+def test_constexpr_target_decoration_and_unknown():
+    from xml.etree.ElementTree import Element
+
+    from abicheck.extract.headers.castxml.clang_semantics import CastxmlClangSemantics
+    from abicheck.extract.headers.castxml.clang_semantics_join import clang_noexcept_map
+
+    values = {}
+    clang_noexcept_map(
+        {
+            "inner": [
+                {"kind": "FunctionDecl", "mangledName": "__Z1fv", "constexpr": True},
+                {
+                    "kind": "FunctionDecl",
+                    "mangledName": "__Zfake",
+                    "constexpr": True,
+                    "inner": [{"kind": "AsmLabelAttr"}],
+                },
+            ]
+        },
+        constexpr=values,
+    )
+    semantics = CastxmlClangSemantics(constexpr=values)
+
+    def read(name, target):
+        fact = semantics.function_constexpr(
+            Element("Function", mangled=name, inline="1"), target, None
+        )
+        return fact.value if fact is not None else None
+
+    assert read("_Z1fv", "x86_64-apple-darwin") is True
+    assert read("_Z1fv", "x86_64-linux-gnu") is None
+    assert read("__Zfake", "x86_64-apple-darwin") is True
+    assert read("_Zfake", "x86_64-apple-darwin") is None

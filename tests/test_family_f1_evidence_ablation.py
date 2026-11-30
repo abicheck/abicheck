@@ -261,6 +261,7 @@ UNCOVERED: dict[str, str] = {
         "so the ablation cannot reach it. Covered by tests/test_abi_equivalent_retype.py "
         "and tests/test_abi_retype_lanes.py"
     ),
+    "Function.constexpr_function_fact": "The H1 corpus has no constexpr removal; tests/test_function_constexpr.py exercises both missing sides.",
     "Function.is_inline_fact": (
         "persisted Fact[bool] sibling added in schema v60; the H1 corpus has no "
         "inline-linkage pair that differs across its operands, so the ablation "

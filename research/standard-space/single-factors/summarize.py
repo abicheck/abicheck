@@ -38,8 +38,9 @@ def summarize(receipts, out):
     trials = defaultdict(set)
     for r in receipts:
         compiler, std = r["compiler"], r["standard"]
-        if any(p[:2] == (compiler, std) for p in profiles):
-            raise ValueError(f"duplicate profile: {compiler} {std}")
+        backend, target = r["backend"], r["target"]
+        if any(p[:4] == (compiler, std, backend, target) for p in profiles):
+            raise ValueError(f"duplicate profile: {compiler} {std} {backend} {target}")
         for flag, groups in r["options"].items():
             options[compiler, flag].update(groups)
         measured = [
@@ -112,6 +113,8 @@ def summarize(receipts, out):
                 result = row.get("checker", {})
                 key = (
                     compiler,
+                    backend,
+                    target,
                     kind,
                     name,
                     row.get("grammar", ""),
@@ -149,6 +152,8 @@ def summarize(receipts, out):
         out / "observations.csv",
         (
             "compiler",
+            "backend",
+            "target",
             "campaign",
             "case",
             "production",

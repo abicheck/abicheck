@@ -64,6 +64,7 @@ from ..clang.abi_target import compile_binary_abi_tokens
 from ..clang.ast_inner import ast_inner
 from ..clang.backend import clang_header_dump
 from ..clang.concept_constraints import concept_constraint_entries
+from ..clang.context import has_explicit_asm_label
 from ..clang.functions import _function_qualifiers
 from ..clang.qualifiers import is_noexcept_qualifier
 from ..clang.template_default_entries import (
@@ -259,6 +260,8 @@ def clang_noexcept_map(
                 record(mangled, value)
                 if constexpr is not None and not node.get("immediate"):
                     constexpr[mangled] = bool(node.get("constexpr"))
+                    if mangled.startswith("__Z") and not has_explicit_asm_label(node):
+                        constexpr["darwin:" + mangled[1:]] = constexpr[mangled]
             special = _clang_special_key(node, scope)
             if special:
                 record(special, value)
@@ -465,9 +468,16 @@ def join_clang_semantics(
         if (path := os.path.realpath(el.get("name") or "")) in files
         or path.startswith(dirs)
     }
-    wants_constexpr = lang != "c" and any(
-        el.get("inline") == "1" and el.get("file") in local_ids and el.get("mangled")
-        for el in root
+    wants_constexpr = (
+        lang != "c"
+        and (spelled is None or spelled.has_constexpr is not False)
+        and any(
+            el.get("inline") == "1"
+            and el.get("artificial") != "1"
+            and el.get("file") in local_ids
+            and el.get("mangled")
+            for el in root
+        )
     )
     wants_traits = cxx and has_exported_record_argument(root, exported_symbols)
     if (
@@ -487,7 +497,9 @@ def join_clang_semantics(
     )
     if cached is not None:
         cache_dep_manifest.note(cache_dep_manifest.recall(str(entry), entry))
-        noexcept, concepts, template_defaults, alignment, traits, constexpr = cached
+        noexcept, concepts, template_defaults, alignment, traits, cached_constexpr = (
+            cached
+        )
         return _with_semantics(
             root,
             noexcept,
@@ -496,7 +508,7 @@ def join_clang_semantics(
             template_defaults,
             alignment,
             traits,
-            constexpr,
+            cached_constexpr,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:

@@ -314,7 +314,7 @@ def test_spellings_read_a_stored_package_document_with_its_carriers(
 def test_frozen_dump_compares_clean_against_newest_frozen(generation: int) -> None:
     """Fast stand-in for the fresh-dump oracle below: every frozen generation
     against the newest frozen one, both read as real pre-stamp baselines."""
-    newest = max(FROZEN)
+    newest = max(g for g in FROZEN if _profile(g) == _profile(generation))
     old = snapshot_from_dict(_frozen_document(generation))
     new = snapshot_from_dict(_frozen_document(newest))
     result = compare(old, new)
@@ -340,32 +340,22 @@ def _tool_banner(tool: str) -> str:
     return lines[0].strip() if lines else ""
 
 
-def _toolchain_mismatch() -> str:
-    """Why this host cannot reproduce the frozen generations' compile profile.
+def _profile(generation: int) -> tuple[str, str]:
+    row = MANIFEST["entries"][str(generation)]
+    return row["compiler"], row["castxml"]
 
-    The invariant is extractor-generation drift; a different compiler or
-    castxml changes the snapshot's compile profile (``compiler_version``,
-    ``language_standard``) and ``compare`` rightly refuses that as a profile
-    mismatch. So the fresh-dump checks run only on the manifest's toolchain
-    (CI: the ubuntu-24.04 integration leg) and say what differs elsewhere.
-    """
-    host = {"compiler": _tool_banner("g++"), "castxml": _tool_banner("castxml")}
-    entries = [MANIFEST["entries"][str(g)] for g in FROZEN]
-    diffs = []
-    for key, value in host.items():
-        frozen = sorted({e[key] for e in entries})
-        if frozen != [value]:
-            diffs.append(f"{key} {value!r} vs frozen {frozen}")
-    return "; ".join(diffs)
+
+def _host_generations() -> list[int]:
+    host = (_tool_banner("g++"), _tool_banner("castxml"))
+    return [g for g in FROZEN if _profile(g) == host]
 
 
 @pytest.fixture(scope="module")
 def fresh_dump(tmp_path_factory: pytest.TempPathFactory) -> Path:
     if shutil.which("g++") is None or shutil.which("castxml") is None:
         pytest.skip("needs g++ and castxml")
-    mismatch = _toolchain_mismatch()
-    if mismatch:
-        pytest.skip(f"host toolchain differs from the frozen corpus: {mismatch}")
+    if not _host_generations():
+        pytest.skip("no frozen generation matches this compiler and CastXML")
     work = tmp_path_factory.mktemp("generation_corpus")
     lib = work / "libcorpus.so"
     cmd = [
@@ -408,6 +398,8 @@ def fresh_dump(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def test_frozen_generation_compares_clean_against_fresh_dump(
     generation: int, fresh_dump: Path
 ) -> None:
+    if generation not in _host_generations():
+        pytest.skip("different frozen toolchain")
     old = snapshot_from_dict(_frozen_document(generation))
     new = snapshot_from_dict(json.loads(fresh_dump.read_text(encoding="utf-8")))
     result = compare(old, new)
@@ -423,6 +415,8 @@ def test_every_respelling_against_fresh_dump_is_a_declared_migration(
     """The detector for the next ``AutoType``: a fresh dump that spells any
     entity differently from an older generation, without a
     ``SPELLING_MIGRATIONS`` rule mapping one to the other, fails here."""
+    if generation not in _host_generations():
+        pytest.skip("different frozen toolchain")
     fresh = json.loads(fresh_dump.read_text(encoding="utf-8"))
     assert (
         _undeclared_respellings(
@@ -434,7 +428,9 @@ def test_every_respelling_against_fresh_dump_is_a_declared_migration(
 
 @pytest.mark.integration
 def test_require_same_generation_refuses_a_frozen_baseline(fresh_dump: Path) -> None:
-    baseline = CORPUS_ROOT / MANIFEST["entries"][str(max(FROZEN))]["snapshot"]
+    baseline = (
+        CORPUS_ROOT / MANIFEST["entries"][str(max(_host_generations()))]["snapshot"]
+    )
     refused = subprocess.run(
         abicheck_command(
             "compare",

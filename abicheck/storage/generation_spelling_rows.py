@@ -793,11 +793,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "Re-dump for GCC va_list/throws, GNU null contracts, DWARF char encoding and packed C layout."
     ),
     102: GenerationSpellingChange("Re-dump for legacy DWARF bit offsets."),
-    103: GenerationSpellingChange(
-        "Re-dump for ELF single-base RTTI and spelled Clang function specializations."
-    ),
-    105: GenerationSpellingChange(
-        "Re-dump Clang headers for constexpr function status; no spelling rewrite."
-    ),
+    103: GenerationSpellingChange("ELF single-base RTTI and Clang specializations."),
     104: GenerationSpellingChange("Re-dump for embedded SPIR-V target evidence."),
+    105: GenerationSpellingChange("Re-dump headers for function constexpr status."),
 }

@@ -57,6 +57,16 @@ _CS = ContractSubject
 
 SYMBOLS_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
+        "func_constexpr_removed",
+        _A,
+        impact="A public function lost constexpr. Old source that evaluates a call in a required constant expression can fail to compile.",
+        description_template="Function lost constexpr: {name}",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "python_abi3_dropped",
         _R,
         impact="A CPython extension module that was previously a stable-ABI "

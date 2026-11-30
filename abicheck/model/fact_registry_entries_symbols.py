@@ -285,7 +285,7 @@ SYMBOL_FACTS: list[FactDefinition] = [
         suppressible=False,
         reportable=True,
         lifecycle=FactLifecycle.CONSUMED,
-        consumed_by=("abicheck.diff_symbols:_diff_functions",),
+        consumed_by=("abicheck.compare.function_constexpr:constexpr_removals",),
         notes="Explicit non-immediate function in the Clang AST, also available through the CastXML semantics join.",
     ),
     _E(

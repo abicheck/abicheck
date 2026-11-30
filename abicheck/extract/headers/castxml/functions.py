@@ -677,11 +677,9 @@ def parse_function_element(
         # castxml emits inline="1" only when the *first* declaration says
         # so; a later out-of-line `inline` definition is recovered from the
         # header text (see `out_of_line_inline`).
-        constexpr_function_fact=Fact.present(
-            ctx.clang_semantics.constexpr[raw_mangled], producer="clang"
-        )
-        if raw_mangled in ctx.clang_semantics.constexpr
-        else None,
+        constexpr_function_fact=ctx.clang_semantics.function_constexpr(
+            el, ctx.target_triple, ctx.preprocessed
+        ),
         is_inline=el.get("inline") == "1" or declared_inline_out_of_line(ctx, el),
         access=access,
         return_pointer_depth=ret_ptr_depth,
