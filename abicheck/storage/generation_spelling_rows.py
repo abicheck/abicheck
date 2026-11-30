@@ -14,8 +14,6 @@
 # limitations under the License.
 """Generation spelling migrations audited by the AST gate and frozen corpus (ADR-062 D2)."""
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 
 from .generation_spelling_types import GenerationSpellingChange
@@ -796,4 +794,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     103: GenerationSpellingChange("ELF single-base RTTI and Clang specializations."),
     104: GenerationSpellingChange("Re-dump for embedded SPIR-V target evidence."),
     105: GenerationSpellingChange("Re-dump headers for function constexpr status."),
+    106: GenerationSpellingChange("Re-dump for GCC friend evidence on concrete types."),
 }

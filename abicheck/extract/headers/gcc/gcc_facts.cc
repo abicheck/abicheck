@@ -410,7 +410,8 @@ static void visit_type(tree t) {
   if(!t || (!RECORD_OR_UNION_TYPE_P(t)&&TREE_CODE(t)!=ENUMERAL_TYPE) || local_scope(TYPE_CONTEXT(t)) || seen_types.count(TYPE_UID(t)))return;
   type(t,nullptr);
   tree main=RECORD_OR_UNION_TYPE_P(t)?TYPE_MAIN_DECL(t):nullptr;
-  if(main && !dependent_type_p(t)) for(tree fl=DECL_FRIENDLIST(main);fl;fl=TREE_CHAIN(fl)) for(tree fr=TREE_VALUE(fl);fr;fr=TREE_CHAIN(fr)) {
+  // At PLUGIN_FINISH, dependent_type_p alone assumes no template is in scope.
+  if(main && !uses_template_parms(t)) for(tree fl=DECL_FRIENDLIST(main);fl;fl=TREE_CHAIN(fl)) for(tree fr=TREE_VALUE(fl);fr;fr=TREE_CHAIN(fr)) {
     tree fn=TREE_VALUE(fr);
     if(!fn || TREE_CODE(fn)!=FUNCTION_DECL)continue;
     decl(fn,nullptr);

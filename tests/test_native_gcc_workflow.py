@@ -60,6 +60,32 @@ def native_plugins(tmp_path_factory: pytest.TempPathFactory) -> tuple[str, Path]
     return compiler, output
 
 
+def test_istream_and_concrete_friend(
+    tmp_path: Path, native_plugins: tuple[str, Path]
+) -> None:
+    compiler, plugins = native_plugins
+    source = tmp_path / "probe.cpp"
+    source.write_text(
+        "#include <istream>\nstruct Concrete { friend void inspect(Concrete&); };\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "facts.jsonl"
+    subprocess.run(
+        [
+            compiler,
+            "-std=c++17",
+            "-fsyntax-only",
+            f"-fplugin={plugins / 'gcc_cpp_facts.so'}",
+            f"-fplugin-arg-gcc_cpp_facts-output={output}",
+            str(source),
+        ],
+        check=True,
+    )
+    rows = [json.loads(line) for line in output.read_text().splitlines()]
+    assert rows[-1] == {"kind": "end", "errors": 0}
+    assert any(row["kind"] == "friend" and row["owner"] == "Concrete" for row in rows)
+
+
 def cli(
     tmp_path: Path, args: list[str], plugin: Path
 ) -> subprocess.CompletedProcess[str]:
