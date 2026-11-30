@@ -1,8 +1,6 @@
 """Embedded SPIR-V packaging and target coverage through ELF and snapshot IO."""
 
-import shutil
 import struct
-import subprocess
 
 import pytest
 
@@ -10,6 +8,7 @@ from abicheck.checker import compare
 from abicheck.elf_metadata import parse_elf_metadata
 from abicheck.model import AbiSnapshot
 from abicheck.serialization import load_snapshot, save_snapshot
+from tests._elf_sections import write_elf_sections
 
 LEGACY = "__CLANG_OFFLOAD_BUNDLE__sycl-spir64"
 
@@ -44,21 +43,11 @@ def image(address):
     ],
 )
 def test_embedded_images(tmp_path, before, after, expected):
-    if not shutil.which("cc") or not shutil.which("objcopy"):
-        pytest.skip("ELF fixtures require cc and objcopy")
-    base = tmp_path / "base.so"
-    subprocess.run(
-        ["cc", "-shared", "-x", "c", "-", "-o", base], input=b"int host;", check=True
-    )
-
     def snapshot(version, sections):
-        args = []
-        for section, payload in sections.items():
-            path = tmp_path / section
-            path.write_bytes(payload)
-            args.extend(["--add-section", f"{section}={path}"])
-        lib = tmp_path / version
-        subprocess.run(["objcopy", *args, base, lib], check=True)
+        lib = write_elf_sections(
+            tmp_path / version,
+            [(name, 1, payload) for name, payload in sections.items()],  # SHT_PROGBITS
+        )
         snap = AbiSnapshot(library="libhost.so", version=version)
         snap.elf = parse_elf_metadata(lib)
         document = tmp_path / (version + ".json")

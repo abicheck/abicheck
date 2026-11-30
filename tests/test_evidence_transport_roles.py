@@ -76,6 +76,7 @@ from abicheck.workflows.evidence_transport import (
     classify_header_transport,
     unsided_debug_packages,
 )
+from tests._elf_sections import write_elf_sections
 
 # ── shape builders: content only, the caller picks the name ──────────────────
 
@@ -163,46 +164,7 @@ def _elf_with_sections(
         )
         sections.append((".note.gnu.build-id", 7, note))  # SHT_NOTE
 
-    shstrtab = b"\x00" + b"".join(n.encode() + b"\x00" for n, _t, _c in sections)
-    ehsize, shentsize = 64, 64
-
-    # Layout: ehdr | each section's content | shstrtab | section headers.
-    body = bytearray()
-    offsets: list[tuple[int, int]] = []
-    for _n, _t, content in sections:
-        offsets.append((ehsize + len(body), len(content)))
-        body += content
-    shstrtab_off = ehsize + len(body)
-    body += shstrtab
-    sh_off = ehsize + len(body)
-
-    header = bytearray(ehsize)
-    header[0:4] = b"\x7fELF"
-    header[4] = 2  # ELFCLASS64
-    header[5] = 1  # ELFDATA2LSB
-    header[6] = 1  # EV_CURRENT
-    header[16:18] = struct.pack("<H", 3)  # ET_DYN
-    header[18:20] = struct.pack("<H", 62)  # EM_X86_64
-    header[20:24] = struct.pack("<I", 1)
-    header[40:48] = struct.pack("<Q", sh_off)
-    header[52:54] = struct.pack("<H", ehsize)
-    header[58:60] = struct.pack("<H", shentsize)
-    header[60:62] = struct.pack("<H", len(sections) + 2)
-    header[62:64] = struct.pack("<H", len(sections) + 1)
-
-    shdrs = [bytes(shentsize)]  # SHT_NULL
-    name_off = 1
-    for (name, sh_type, _c), (off, size) in zip(sections, offsets, strict=True):
-        shdrs.append(
-            struct.pack("<IIQQQQIIQQ", name_off, sh_type, 0, 0, off, size, 0, 0, 1, 0)
-        )
-        name_off += len(name) + 1
-    # The .shstrtab section itself, last, as the header's shstrndx says.
-    shdrs.append(
-        struct.pack("<IIQQQQIIQQ", 0, 3, 0, 0, shstrtab_off, len(shstrtab), 0, 0, 1, 0)
-    )
-    path.write_bytes(bytes(header) + bytes(body) + b"".join(shdrs))
-    return path
+    return write_elf_sections(path, sections)
 
 
 def _write_probe_matrix(path: Path, *, tagged: bool = True, floor: int = 17) -> Path:
