@@ -487,3 +487,32 @@ DWARF documents for 159 fallback comparisons. Exact input identity therefore
 removed zero checker comparisons. Equal client values or equal verdicts do
 not establish equality of evidence. This run used CastXML without the
 optional clang++ semantic enrichment.
+
+### Lean-checked finite coverage of the five C++ parameter grids
+
+The matrix family adds 36 cells and two representatives. The outer bound of
+an array parameter disappears on adjustment. Inner extents 3 and 4 give
+different pointer types. The exception family adds 24 cells and two
+representatives. A potentially throwing callback and a nonthrowing callback
+give different enclosing function types in C++23. Each full replay exercised
+the old typed client, frozen import and byte comparison within each class.
+
+With the three families above the measured bound is 306 → 11. Reproduce the
+finite certificate on the same GCC profile with the repository's Lean 4.15.0
+toolchain on PATH. From the single-factors directory run:
+
+```bash
+results=$(mktemp -d)
+for family in scalar array function matrix exception; do
+  python parameter_spelling_grid.py "$results/params-$family-full.csv" --family "$family"
+  python parameter_spelling_grid.py "$results/params-$family-compact.csv" --family "$family" --compact
+done
+python check_parameter_receipts.py "$results"
+```
+
+The importer checks the exact inventory of cells against the generator.
+The Lean kernel checks the two counts, inclusion of each selected row, and
+the existence of a selected row with the same family, canonical parameter
+and both observed exit codes for every full row. GCC, the loader and the
+receipt importer are empirical or trusted inputs to this certificate.
+General C++ semantics and checker verdicts lie outside its statement.

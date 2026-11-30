@@ -717,3 +717,14 @@ reductions in this order:
 3. For checker reductions, identify which snapshot fields the selected detector
    reads and test changes to those fields, evidence availability and attribution.
    Any proposed projection needs a full reference run before it changes scheduling.
+
+### Evidence status after the parameter-grid extension
+
+The multidimensional and callback-exception items now have a full GCC replay
+and a finite Lean certificate together with the three earlier parameter grids
+(306 → 11). The [map gives the reproduction commands and theorem scope](../../../research/standard-space/coverage-map.md#lean-checked-finite-coverage-of-the-five-c-parameter-grids).
+The M1 binary replay, single-option sweep, joint configuration replay and
+frozen array client reductions listed above still rely on their own recorded
+experiments. Extend finite certificates to their respective observations before
+claiming Lean coverage for those rows. A checker projection still needs a
+detector-specific evidence and attribution argument.

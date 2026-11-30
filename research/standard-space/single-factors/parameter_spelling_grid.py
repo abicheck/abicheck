@@ -39,6 +39,16 @@ def cases(family):
             ["const int *", "const int a[3]"],
             ["int (&)[3]"],
         ]
+    if family == "matrix":
+        return [
+            ["int (*)[3]", "int a[][3]", "int a[17][3]"],
+            ["int (*)[4]", "int a[][4]", "int a[17][4]"],
+        ]
+    if family == "exception":
+        return [
+            ["int (*)(int)", "int callback(int) noexcept(false)"],
+            ["int (*)(int) noexcept", "int callback(int) noexcept(true)"],
+        ]
     return [
         ["int (*)(int)", "int callback(int)", "int (*const callback)(int)"],
         ["int (*)(long)", "int callback(long)"],
@@ -102,7 +112,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument(
-        "--family", choices=("scalar", "array", "function"), default="scalar"
+        "--family",
+        choices=("scalar", "array", "function", "matrix", "exception"),
+        default="scalar",
     )
     parser.add_argument("--compact", action="store_true")
     args = parser.parse_args()
