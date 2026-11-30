@@ -63,6 +63,28 @@ Run `bash research/standard-space/covariant/replay.sh` on Linux x86-64. GCC 14.2
 
 Other evidence entry points: [argument placement and returns](README.md), [construction dispatch, casts and exceptions](followup/cpp/README.md), [loader and ownership experiments](../onedal-coverage/scenario-basis.md). For each cell track independent expectation, exact fixture, compiler, control, observed client result, checker verdict, evidence mode and attribution. Missing receipts remain unverified.
 
+### Exhaustive directed transitions for the A2/A3 address projection
+
+Run `python -m abiforge.run.linux_map_layout receipt.json --std c++17 --cc g++`
+on Linux x86-64, or select the default C17/GCC profile. In each run both
+sides use the same compiler and dialect. The exported array contains seven
+records. A tag can be signed or unsigned, its byte offset is 0 or 1, and
+the record stride is 2, 3 or 4 bytes. For these 12 states the receipt
+requires all 144 ordered replacements exactly once, including 12 identities.
+The campaign checks compiled sizes and offsets, the executable's GOT import,
+four frozen-client values per transition, and the checker result.
+
+For a fixed array base, index `i` selects the tag byte at `i * stride + offset`.
+Equal offsets and strides preserve this address for every valid index.
+Conversely, equality at index zero forces equal offsets and equality at
+one then forces equal strides. These two factors exhaust this address
+observation. The four partitions are 24 preserved, 24 offset-only, 48
+stride-only and 48 joint changes. A sign change can preserve every address
+while breaking the field type contract. The receipt therefore reports the
+address projection separately from the full checker verdict. Other record
+grammars, bit-fields, loader mechanisms and mixed toolchains are outside
+this enumeration. Map family labels retain their sampled status.
+
 ## From P0 to language coverage
 
 Build a separate clause crosswalk per C/C++ revision and compatibility direction. For source clients include preprocessing and conditional declarations, parsing, lookup and ADL, overload selection and conversions, templates/deduction/constraints, initialization and aggregates, constant evaluation, exceptions and special members, ODR/linkage and modules. For each classify old/new compile, selected entity, resulting constant/type and link/runtime outcome as applicable. A compiling source client can silently bind to a different overload.

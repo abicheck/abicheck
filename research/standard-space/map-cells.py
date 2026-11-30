@@ -66,6 +66,10 @@ RELATED = {
 # samples of a requirement, never a certificate for the entire family.
 PROBES = {
     "layout": ("-m abiforge.run.linux_map_layout", "L1 L2 A2 A3 D1 A2×D1"),
+    "layout_cpp17": (
+        "-m abiforge.run.linux_map_layout --cc g++ --std c++17",
+        "L1 L2 A2 A3 D1 A2×D1",
+    ),
     "placement": ("packed_pressure.py", "C1 C3 C1×C3"),
     "members": ("member-pointers/checker.py", "L2 V1 M3 M4 H4 H4×M4"),
     "construction": ("followup/cpp/map_checker.py", "H3 V4 E1 E2 E3 E4 H3×V4 H3×E2"),
@@ -143,6 +147,11 @@ def main():
             probes[name] = json.loads(receipt.read_text())
             for label in labels.split():
                 rows[label].setdefault("probes", []).append(name)
+            if isinstance(probes[name], dict) and "coverage" in probes[name]:
+                for label in probes[name]["coverage"]["map_obligations"]:
+                    if label not in labels.split():
+                        raise ValueError(f"{name} claims unassigned obligation {label}")
+                    rows[label].setdefault("exhaustive_projections", []).append(name)
         ctx = CellContext.at(Path(temp))
         for op, seed in registry:
             if op.name not in selected:
