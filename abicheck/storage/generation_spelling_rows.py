@@ -797,4 +797,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "Re-dump for ELF single-base RTTI and spelled Clang function specializations."
     ),
     104: GenerationSpellingChange("Re-dump for embedded SPIR-V target evidence."),
+    105: GenerationSpellingChange("Re-dump for GCC friend evidence on concrete types."),
 }
