@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # Replay on Linux x86-64 with GCC and abicheck on PATH.
 set -eu
+case "$#:${1:-}" in
+    0:) compact=false ;;
+    1:--compact) compact=true ;;
+    *) echo "usage: bash $0 [--compact]" >&2; exit 2 ;;
+esac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -24,8 +29,12 @@ for value in 16 17; do
                 g++ -std=c++23 client.cc -Lold -lprobe -o client
             fi
             reference="value-$value.so"
-            if [[ ! -f "$reference" ]]; then cp libprobe.so "$reference"; fi
-            cmp "$reference" libprobe.so
+            if [[ -f "$reference" ]]; then
+                cmp "$reference" libprobe.so
+                if [[ "$compact" == true ]]; then continue; fi
+            else
+                cp libprobe.so "$reference"
+            fi
             status=0
             LD_BIND_NOW=1 LD_LIBRARY_PATH=. ./client 2>loader.log || status=$?
             verdict=0

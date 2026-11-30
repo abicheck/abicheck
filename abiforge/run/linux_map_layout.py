@@ -100,22 +100,39 @@ def expected(old, new):
     return [read(i * stride + int(moved)) for i in range(4)]
 
 
-def campaign(root, compiler, backend, std="c17"):
+def campaign(root, compiler, backend, std="c17", compact_clients=False):
     states = list(itertools.product(*LAYOUT_AXES.values()))
     artifacts = {s: generate(root, compiler, s, backend, std) for s in states}
+    providers = (
+        {
+            s: (client.parent / "librows.so").read_bytes()
+            for s, (client, _) in artifacts.items()
+        }
+        if compact_clients
+        else {}
+    )
+    executions = {}
     for old, new in itertools.product(states, repeat=2):
         client, before = artifacts[old]
         provider, after = artifacts[new]
-        output = subprocess.check_output(
-            [client],
-            text=True,
-            timeout=10,
-            env={**os.environ, "LD_LIBRARY_PATH": str(provider.parent)},
-        )
+        key = (old, providers.get(new))
+        if compact_clients and key in executions:
+            source, output = executions[key]
+        else:
+            source = new
+            output = subprocess.check_output(
+                [client],
+                text=True,
+                timeout=10,
+                env={**os.environ, "LD_LIBRARY_PATH": str(provider.parent)},
+            )
+            if compact_clients:
+                executions[key] = (source, output)
         verdict, _, _, findings = judged(before, after)
         yield dict(
             old=old,
             new=new,
+            **({"client_provider": source} if compact_clients else {}),
             actual=list(map(int, output.split())),
             expected=expected(old, new),
             verdict=verdict,
@@ -129,6 +146,11 @@ def main():
     parser.add_argument("--cc", default="gcc")
     parser.add_argument("--std", choices=("c17", "c++17"), default="c17")
     parser.add_argument("--backend", choices=("clang", "castxml"), default="castxml")
+    parser.add_argument(
+        "--compact-clients",
+        action="store_true",
+        help="reuse a frozen client run for byte-identical provider DSOs",
+    )
     args = parser.parse_args()
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         parser.error("requires Linux x86-64")
@@ -136,7 +158,11 @@ def main():
     if not set(ROWS) <= labels.keys():
         raise ValueError("coverage-map IDs changed")
     with tempfile.TemporaryDirectory() as directory:
-        results = list(campaign(Path(directory), args.cc, args.backend, args.std))
+        results = list(
+            campaign(
+                Path(directory), args.cc, args.backend, args.std, args.compact_clients
+            )
+        )
     report = dict(
         compiler=subprocess.check_output(
             [args.cc, "--version"], text=True

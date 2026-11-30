@@ -394,3 +394,32 @@ Forge client campaign and checker replay. Keep both values to exercise both
 binding outcomes. Re-establish byte identity after any build change before
 reusing results. Header acquisition, diagnostics and debug-enabled profiles
 have different inputs and require separate evidence.
+
+### Choosing a replay bound for the measured observation
+
+| Fixture and observation | Full reference | Compact replay | Evidence retained |
+|---|---:|---:|---|
+| M1 literal and warning-option grid | 16 client runs and 16 checker comparisons | 2 of each | Both binding outcomes. All 16 providers are built and compared byte for byte within their expected value class. |
+| A2/A3 frozen array client, per C17 or C++17 profile | 144 client runs | 72 | All four read values for each ordered replacement. All 144 header-aware checker comparisons still run. |
+| Six-axis configuration grid, separate observations | 64 builds | 8 | Each observation covers its active-axis combinations separately. |
+| Same grid, simultaneous observations | 64 builds | 32 | Every distinct triple of layout, joint symbol and dialect symbol. |
+
+Run the M1 script with `--compact` to skip duplicate executions. A byte
+mismatch within a class fails the replay. For the array campaign, pass
+`--compact-clients` to the existing command above. Each frozen executable
+uses its own results, and reuse requires identical provider bytes within the
+same run. Each compact result names the executed provider state in
+`client_provider`. Across both language profiles the full and compact receipts
+agreed on all 288 rows, including expected and observed values, checker verdict
+and finding attribution. Keeping all header comparisons captures signedness
+changes even when the provider bytes coincide.
+
+For the six-axis grid, run `configuration_grid.py output.csv --compact-joint`
+from the single-factors directory with Python. The full GCC 14.2 x86-64 rerun
+reproduced the committed 64 rows. The 32 triples are distinct, so any build
+set covering every triple needs at least 32 rows. For an analysis reading
+only ordered pairs of these triples, 4,096 ordered configuration pairs
+project to 1,024 distinct ordered observations. This last count describes
+offline comparisons of the recorded fields. Frozen-client behaviour and
+header-aware checker findings require their own evidence. Refresh the full
+reference when the fixture or compiler profile changes.
