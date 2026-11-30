@@ -88,7 +88,12 @@ def run(job):
     client = src[:split] + src[src.index("#ifdef CLIENT"):]
     (path/"lib.cc").write_text(src[:src.index("#ifdef CLIENT")])
     (path/"client.cc").write_text(client)
-    subprocess.run([*flags,f"-DPROFILE_ID={index}","-shared","-fPIC","-s","lib.cc","-o","libprobe.so"],cwd=path,check=True)
+    # The leaf provider uses no runtime functions. Keep startup objects, driver
+    # libraries and distro hardening defaults out of the enum ABI comparison.
+    provider_flags = ["-nostdlib", "-fno-stack-protector", "-fcf-protection=full"]
+    subprocess.run([*flags, *provider_flags, f"-DPROFILE_ID={index}", "-shared",
+                    "-fPIC", "-s", "lib.cc", "-Wl,-z,defs", "-o", "libprobe.so"],
+                   cwd=path, check=True)
     subprocess.run([*flags,"-DCLIENT","client.cc","-L.","-lprobe","-Wl,-rpath,$ORIGIN","-o","client"],cwd=path,check=True)
     facts=list(map(int,subprocess.check_output([path/"client"],text=True).split()))
     lo %= 2**64
