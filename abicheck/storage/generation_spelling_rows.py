@@ -14,8 +14,6 @@
 # limitations under the License.
 """Generation spelling migrations audited by the AST gate and frozen corpus (ADR-062 D2)."""
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 
 from .generation_spelling_types import GenerationSpellingChange
