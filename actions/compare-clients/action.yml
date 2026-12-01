@@ -1,0 +1,33 @@
+name: Compare release clients
+description: Compare a candidate SDK with each client baseline and write Markdown and JSON reports.
+inputs:
+  sdk:
+    description: Installed SDK directory
+    required: true
+  matrix:
+    description: YAML mapping of client names to baseline and config paths
+    required: true
+  reports:
+    description: Output directory for the per-client reports
+    default: abi-reports
+  policy:
+    description: Shared comparison policy file or preset
+  new-label:
+    description: Candidate revision
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        SDK: ${{ inputs.sdk }}
+        MATRIX: ${{ inputs.matrix }}
+        REPORTS: ${{ inputs.reports }}
+        POLICY: ${{ inputs.policy }}
+        LABEL: ${{ inputs.new-label }}
+      run: |
+        root="$GITHUB_ACTION_PATH/../.."
+        bash "$root/action/install-abicheck.sh" "$root"
+        args=()
+        if [[ -n "$POLICY" ]]; then args+=(--policy "$POLICY"); fi
+        if [[ -n "$LABEL" ]]; then args+=(--new-label "$LABEL"); fi
+        abicheck compare-clients "$SDK" "$MATRIX" --reports "$REPORTS" "${args[@]}"

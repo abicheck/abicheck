@@ -136,6 +136,40 @@ def _placeholder_owner(mangled_key: str) -> tuple[str, str] | None:
     return None
 
 
+def unexported_private_placeholders(
+    snapshot: AbiSnapshot, exports: frozenset[str]
+) -> set[str]:
+    """Private placeholder keys with no possible exported member of that owner.
+
+    A synthetic key never equals an ELF symbol. An exported constructor of the
+    same owner may denote any overload, so keep them all when that happens.
+    """
+    from ..model.cxx_artifact_symbols import cxx_class_artifact_kind
+    from ..model.vocabulary import AccessLevel
+
+    candidates = {
+        key: identity
+        for fn in snapshot.declarations.functions
+        if fn.access == AccessLevel.PRIVATE
+        and not fn.is_virtual
+        and not fn.is_pure_virtual
+        if (key := fn.mangled) and (identity := _placeholder_owner(key)) is not None
+    }
+    if not candidates:
+        return set()
+    exported_owners = set()
+    for symbol in exports:
+        if cxx_class_artifact_kind(symbol) not in {"constructor", "destructor"}:
+            continue
+        owner = itanium_special_member_owner(symbol)
+        if owner is None:
+            return set()
+        exported_owners.add((owner.member, owner.qualified_owner))
+    return {
+        key for key, identity in candidates.items() if identity not in exported_owners
+    }
+
+
 def declared_special_members(
     snapshot: AbiSnapshot,
 ) -> dict[tuple[str, str], list[Function]]:

@@ -95,6 +95,8 @@ class PublicSurface:
     # rather than ``non-public-type``, and the run carries a scope note plus
     # coverage warning, so the demotion is never a silent clean.
     header_origin_unknown_types: set[str] = field(default_factory=set)
+    private_unexported_methods: set[str] = field(default_factory=set)
+    preserved_method_removals: set[str] = field(default_factory=set)
     resolvable: bool = False
     # The snapshot's `public_header_identifiers` (schema v54): every
     # identifier the public header set's raw text spells, every #if branch

@@ -120,6 +120,7 @@ from ..model.type_identifiers import type_identifiers as _type_identifiers
 from ..model.vocabulary import ScopeOrigin
 from .captured_type_identities import captured_identity_seeds, field_identities
 from .class_metadata_identity import declared_class_owner_scopes
+from .export_surface_changes import index_method_removals
 from .header_identifier_evidence import present_header_identifiers
 from .header_origin_evidence import collect_header_origin_unknown_types
 from .public_surface_index import (
@@ -293,6 +294,7 @@ def _seed_public_roots(
     """
     seed_types: set[str] = set()
     has_public = False
+    index_method_removals(snap, surface)
     for fn in snap.declarations.functions:
         keys = _symbol_keys(fn.name, fn.mangled)
         surface.all_symbols |= keys
@@ -703,10 +705,8 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
     surface.header_identifiers = present_header_identifiers(snap)
     refs = referenced_identifiers_by_node(snap)
 
-    # Build the type universe and name -> record / enum indexes for closure walks.
     record_by_name, enum_by_name = _index_surface_types(snap, surface)
 
-    # Seed roots from public symbols; collect the type names they touch.
     seed_types, has_public = _seed_public_roots(snap, surface, refs)
 
     # A named enum from a parsed header is public even when no signature

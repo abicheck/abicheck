@@ -3,9 +3,19 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+from ..compare.export_owner_resolution import unexported_private_placeholders
 from ..model import ScopeOrigin
 from ..model.change import Change
+from ..model.export_index import (
+    all_export_names,
+    build_raw_export_index_from_elf,
+    platform_export_read,
+)
+from ..model.export_read import ExportReadState
 from ..model.owner_recovery import itanium_class_metadata_owner, local_entity_prefix
+from ..model.vocabulary import AccessLevel
 from .public_surface_index import PublicSurface
 
 #: Kinds that an *undeclared export* seeding must never demote.
@@ -117,3 +127,46 @@ def public_rtti_access_loss(change: Change, surface: PublicSurface) -> bool:
     if origin is None and "::" not in name and name not in surface.ambiguous_type_names:
         origin = surface.origin_by_key.get(name)
     return origin == ScopeOrigin.PUBLIC_HEADER
+
+
+if TYPE_CHECKING:
+    from ..model.snapshot import AbiSnapshot
+
+
+def index_method_removals(snap: AbiSnapshot, surface: PublicSurface) -> None:
+    """Index old-side evidence needed to judge deletion and removal."""
+    complete_elf_exports = False
+    if snap.elf is not None:
+        index = build_raw_export_index_from_elf(snap.elf)
+        exported = all_export_names(index)
+        surface.preserved_method_removals.update(exported)
+        complete_elf_exports = (
+            platform_export_read(snap.elf, index) == ExportReadState.COMPLETE
+        )
+        if complete_elf_exports:
+            surface.private_unexported_methods.update(
+                unexported_private_placeholders(snap, exported)
+            )
+    for fn in snap.declarations.functions:
+        if fn.is_virtual or fn.is_pure_virtual:
+            surface.preserved_method_removals.add(fn.mangled)
+        elif (
+            complete_elf_exports
+            and fn.mangled
+            and fn.access == AccessLevel.PRIVATE
+            and not fn.is_hidden_friend
+            and fn.binary_exported_fact is not None
+            and fn.binary_exported_fact.is_present
+            and fn.binary_exported_fact.value is False
+        ):
+            surface.private_unexported_methods.add(fn.mangled)
+
+
+def keep_method_removal(change: Change, surface: PublicSurface) -> bool | None:
+    """Return a disposition only for method losses with decisive old-side evidence."""
+    if change.kind.value in {"func_deleted", "func_removed", "inline_function_removed"}:
+        if change.symbol in surface.preserved_method_removals:
+            return True
+        if change.symbol in surface.private_unexported_methods:
+            return False
+    return None
