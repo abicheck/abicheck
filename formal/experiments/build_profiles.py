@@ -101,6 +101,58 @@ CASES = (
 )
 
 
+def boundary_cases():
+    with LAYOUT_TABLE.with_name("profile_boundaries.csv").open() as table:
+        for shape, lo, hi, reverse, before, after in csv.reader(table):
+            if shape == "enum":
+                definition = f"enum Inner {{ LOW={lo}, HIGH={hi} }};"
+                inner = "enum Inner"
+                flag = "-fshort-enums"
+            elif shape == "union":
+                definition = "union Inner { unsigned value; char bytes[4]; };"
+                inner = "union Inner"
+                flag = "-fpack-struct=1"
+            elif shape == "bits":
+                definition = "struct Inner { unsigned value:32; };"
+                inner = "struct Inner"
+                flag = "-fpack-struct=1"
+            else:
+                raise ValueError(shape)
+            old, new = ([flag], []) if reverse == "true" else ([], [flag])
+            header = (
+                f"#include <stddef.h>\n{definition}\nstruct Outer {{ char tag; {inner} item; char tail; }};"
+                "int measure(const struct Outer *p);"
+            )
+            # Encode inner size, member offset and trailing field offset; all fit two digits.
+            expression = (
+                f"sizeof({inner})*10000 + offsetof(struct Outer,item)*100"
+                " + offsetof(struct Outer,tail)"
+            )
+            source = (
+                header + f"int measure(const struct Outer *p){{return {expression};}}"
+            )
+            client = (
+                header
+                + f'\n#include <stdio.h>\nint main(void){{printf("%d %d",(int)({expression}),measure(0));}}'
+            )
+
+            def measurement(offset):
+                width = int(offset) if shape == "enum" else 4
+                return width * 10000 + int(offset) * 100 + int(offset) + width
+
+            for evidence in (
+                ("debug", "stripped", "headers") if shape == "union" else ("debug",)
+            ):
+                name = f"boundary/{shape}/{lo}/{hi}/{reverse}/{evidence}"
+                yield (
+                    (name, old, new, old, source, client),
+                    (measurement(before), measurement(after), evidence, header),
+                )
+
+
+BOUNDARIES = dict((case[0], expectation) for case, expectation in boundary_cases())
+
+
 def observe(work, case, driver, row):
     name, old, new, client, library_source, client_source = case
     cpp = name == "dual-abi"
@@ -127,14 +179,23 @@ def observe(work, case, driver, row):
             text=True,
             check=True,
         )
+        headers = []
+        if name in BOUNDARIES:
+            _, _, evidence, header = BOUNDARIES[name]
+            if evidence != "debug":
+                subprocess.run(["strip", "--strip-debug", library], check=True)
+            if evidence == "headers":
+                path = directory / "api.h"
+                path.write_text(header)
+                headers.append(path)
         snapshots.append(
             snapshot(
                 library,
-                [],
+                headers,
                 version=version,
                 is_cxx=cpp,
                 backend="clang",
-                gcc_options=None,
+                gcc_options=" ".join(flags) if headers else None,
             )
         )
     executable = work / "client"
@@ -172,6 +233,23 @@ def observe(work, case, driver, row):
     before, after = row["old"], row["new"]
     if before["code"] != 0:
         return False
+    if name in BOUNDARIES:
+        a, b, evidence, _ = BOUNDARIES[name]
+        if (
+            after["code"]
+            or before["stdout"] != f"{a} {a}"
+            or after["stdout"] != f"{a} {b}"
+        ):
+            return False
+        if evidence == "stripped":
+            row["layout_evidence"] = "unavailable"
+            return (
+                all(not snap.declarations.types for snap in snapshots)
+                and verdict == "NO_CHANGE"
+            )
+        if a == b:
+            return verdict in {"COMPATIBLE", "NO_CHANGE"}
+        return verdict == "BREAKING" and "TYPE_FIELD_OFFSET_CHANGED" in kinds
     if name.startswith("pack/"):
         _, old_cap, new_cap = name.split("/")
         old_offset, new_offset, expected = PACK_EXPECTATIONS[old_cap, new_cap]
@@ -225,7 +303,7 @@ def main():
     args = parser.parse_args()
     rows = []
     with tempfile.TemporaryDirectory() as tmp:
-        for case in CASES:
+        for case in (*CASES, *(case for case, _ in boundary_cases())):
             name, old, new, client, *_ = case
             driver = args.cxx if name == "dual-abi" else args.cc
             row = dict(

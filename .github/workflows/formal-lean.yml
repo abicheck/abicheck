@@ -141,6 +141,8 @@ jobs:
       - name: Regenerate language scenario observations
         working-directory: formal/lean
         run: |
+          lake env lean --run ProfileBoundaries.lean > "$RUNNER_TEMP/boundaries.csv"
+          diff -u ../fixtures/profile_boundaries.csv "$RUNNER_TEMP/boundaries.csv"
           lake env lean --run BuildProfileExport.lean > "$RUNNER_TEMP/build_profile_layout.csv"
           diff -u ../fixtures/build_profile_layout.csv "$RUNNER_TEMP/build_profile_layout.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"

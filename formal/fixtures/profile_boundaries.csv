@@ -1,0 +1,14 @@
+enum,0,255,false,4,1
+enum,0,255,true,1,4
+enum,0,256,false,4,2
+enum,0,256,true,2,4
+enum,0,65536,false,4,4
+enum,0,65536,true,4,4
+enum,-128,127,false,4,1
+enum,-128,127,true,1,4
+enum,-129,127,false,4,2
+enum,-129,127,true,2,4
+enum,-32769,0,false,4,4
+enum,-32769,0,true,4,4
+union,0,0,false,4,1
+bits,0,0,false,4,1
