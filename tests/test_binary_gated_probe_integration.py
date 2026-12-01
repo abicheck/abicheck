@@ -344,8 +344,7 @@ PROBES: dict[str, Probe] = {
 #: ``API_BREAK`` kinds without a probe, and why. Shrink-only: add a probe to
 #: :data:`PROBES` and delete the row here; never add a row for a kind that
 #: could be probed with a pair of C/C++ libraries.
-UNPROBED: dict[str, str] = {
-}
+UNPROBED: dict[str, str] = {}
 
 #: ``BINARY_GATED`` probes whose binary-only (DWARF, no headers) run produces
 #: the kind (probed with gcc at -O0 -g). Since extractor generation 46 a
