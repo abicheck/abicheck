@@ -25,10 +25,10 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | L0 | 133 | 64 |
 | L1 | 67 | 7 |
 | L2 | 80 | 37 |
-| L3 | 15 | 5 |
+| L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
-| unmapped | 121 | 94 |
+| unmapped | 120 | 94 |
 
 ## Most important zero-source kinds (top 20)
 
@@ -357,6 +357,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `abi_relevant_build_flag_changed` | RISK | 1 | 0 | 0 |
 | `char_signedness_changed` | RISK | 1 | 0 | 2 |
 | `compile_context_conflict` | RISK | 0 | 0 | 0 |
+| `consumer_probe_rejected` | API_BREAK | 0 | 0 | 1 |
 | `enum_size_flag_changed` | RISK | 1 | 0 | 0 |
 | `exceptions_mode_changed` | RISK | 1 | 0 | 0 |
 | `float_abi_changed` | RISK | 0 | 0 | 0 |
@@ -426,7 +427,6 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `constant_added` | COMPATIBLE | 0 | 0 | 0 |
 | `constant_removed` | API_BREAK | 0 | 0 | 0 |
 | `constexpr_value_changed` | API_BREAK | 0 | 0 | 1 |
-| `consumer_probe_rejected` | API_BREAK | 0 | 0 | 1 |
 | `ctor_explicit_removed` | RISK | 0 | 0 | 0 |
 | `cxx_standard_floor_raised` | API_BREAK | 0 | 0 | 0 |
 | `default_argument_changed` | API_BREAK | 0 | 0 | 0 |
