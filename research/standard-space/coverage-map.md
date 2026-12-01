@@ -373,3 +373,212 @@ Run `shared-runtime/checker.py out.json` to pair the two-DSO observations with s
 
 
 The signed promotion pilot also runs the L2 scanner on each stripped provider with the public header and enum flags used for that build. Run `PYTHONPATH=. python research/standard-space/enum-certificate/checker.py enums.json --driver g++ --driver clang++ --backend castxml` from the repository root. For 22 declarations and four build profiles the receipt records 352 directed comparisons. Each frozen client checks the replacement ID, both enum endpoints on direct and variadic calls, and the variadic trailing argument. A changed underlying width requires a breaking size finding on Code even when all four endpoint calls preserve their values. Equal-width pairs in this workload require a NO_CHANGE verdict.
+
+### Joint language and compiler-option reduction for a frozen import (M1)
+
+The [binary-input replay](single-factors/binary-input-reduction.sh) crosses
+two template argument values (16 and 17), decimal, octal, hexadecimal and binary notation,
+and two GCC warning options (-Wall and -Wextra). Run it with Bash and the
+repository's abicheck executable on PATH. On Linux x86-64 with GCC 14.2.0,
+C++23, -O2 and -g0, the eight builds for each value produced byte-identical
+shared objects, including the build ID. All sixteen cells were checked individually.
+
+| Representative | Equivalent spellings and options | Frozen client | Binary-only checker exit |
+|---|---|---|---|
+| 16, -Wall | 16, 020, 0x10 or 0b10000 with either warning option | Returned success in all eight runs | 0 |
+| 17, -Wall | 17, 021, 0x11 or 0b10001 with either warning option | Old import missing in all eight runs | 4 |
+
+For this old library, fixed client, loader environment and binary-only
+comparison, two representative pairs suffice for sixteen cells in both the
+Forge client campaign and checker replay. Keep both values to exercise both
+binding outcomes. Re-establish byte identity after any build change before
+reusing results. Header acquisition, diagnostics and debug-enabled profiles
+have different inputs and require separate evidence.
+
+### Choosing a replay bound for the measured observation
+
+| Fixture and observation | Full reference | Compact replay | Evidence retained |
+|---|---:|---:|---|
+| M1 literal and warning-option grid | 16 client runs and 16 checker comparisons | 2 of each | Both binding outcomes. All 16 providers are built and compared byte for byte within their expected value class. |
+| A2/A3 frozen array client, per C17 or C++17 profile | 144 client runs | 72 | All four read values for each ordered replacement. All 144 header-aware checker comparisons still run. |
+| Six-axis configuration grid, separate observations | 64 builds | 8 | Each observation covers its active-axis combinations separately. |
+| Same grid, simultaneous observations | 64 builds | 32 | Every distinct triple of layout, joint symbol and dialect symbol. |
+
+Run the M1 script with `--compact` to skip duplicate executions. A byte
+mismatch within a class fails the replay. For the array campaign, pass
+`--compact-clients` to the existing command above. Each frozen executable
+uses its own results, and reuse requires identical provider bytes within the
+same run. Each compact result names the executed provider state in
+`client_provider`. Across both language profiles the full and compact receipts
+agreed on all 288 rows, including expected and observed values, checker verdict
+and finding attribution. Keeping all header comparisons captures signedness
+changes even when the provider bytes coincide.
+
+For the six-axis grid, run `configuration_grid.py output.csv --compact-joint`
+from the single-factors directory with Python. The full GCC 14.2 x86-64 rerun
+reproduced the committed 64 rows. The 32 triples are distinct, so any build
+set covering every triple needs at least 32 rows. For an analysis reading
+only ordered pairs of these triples, 4,096 ordered configuration pairs
+project to 1,024 distinct ordered observations. This last count describes
+offline comparisons of the recorded fields. Frozen-client behaviour and
+header-aware checker findings require their own evidence. Refresh the full
+reference when the fixture or compiler profile changes.
+
+### Which language forms and driver flags can leave the API/ABI grid?
+
+The [scalar parameter replay](single-factors/parameter_spelling_grid.py) fixes
+GCC 14.2 x86-64, C++23, -O2, -g0, a direct compiler invocation, and a public
+header containing a single non-template free-function declaration. The old
+client takes the exact address as `int (*)(int)` and calls it across the DSO.
+
+| Factor at that use site | Collapse to | Domain boundary |
+|---|---|---|
+| `int`, `signed`, `signed int`, `int signed` | One signed parameter type | Keep the unsigned type as a separate representative. |
+| `unsigned`, `unsigned int`, `int unsigned` | One unsigned parameter type | The old signed function pointer fails to compile and its frozen import fails to bind. |
+| Top-level `const` on the value parameter | Unqualified function parameter type | Qualifiers on a pointee or referred-to type remain significant. |
+| Unused parameter name or omitted name | One declaration | References to the name in defaults, constraints, macros or definitions require separate analysis. |
+| Column origin 0, column units byte/display, diagnostic location once/every-line | Default driver flags | These five concrete values format diagnostics. A workflow consuming diagnostic text has a different contract. |
+
+The C++ rules for type specifiers and parameter adjustment establish why the
+declarations produce the same function type within each class. The GCC options
+control diagnostic presentation. GCC warning selection, error promotion,
+preprocessor definitions and ABI-changing flags remain separate obligations.
+[dcl.type.simple](https://timsong-cpp.github.io/cppwp/n4950/dcl.type.simple) ·
+[dcl.fct](https://timsong-cpp.github.io/cppwp/n4950/dcl.fct) ·
+[GCC diagnostic formatting](https://gcc.gnu.org/onlinedocs/gcc-14.2.0/gcc/Diagnostic-Message-Formatting-Options.html)
+
+Crossing seven type spellings, two qualifiers, two naming choices and six
+driver configurations gives 168 cells. The full replay tests compilation of
+the old source client and execution of its frozen import for every cell,
+and compares complete provider bytes within each type class. The compact
+replay builds the two canonical declarations. Run both with
+`python parameter_spelling_grid.py full.csv` and
+`python parameter_spelling_grid.py compact.csv --compact` from the script
+directory. These are Forge source/linkage obligations. Scanner interpretation
+of source spellings is a separate checker test surface.
+
+The same script accepts `--family array` and `--family function`. Each family
+freezes its own client before changing the header and provider.
+
+| Parameter forms in the public declaration | Full → selected with six driver configurations | Control retained |
+|---|---:|---|
+| `int *`, top-level const pointer, or array of int with omitted/3/17 bound | 48 → 3 | Pointer to const int (also spelled as an array parameter) and reference to a 3-element array give two further canonical types. |
+| Pointer to function, parameter declared as a function, or top-level const callback pointer | 30 → 2 | Changing the callback's argument from int to long changes the enclosing function type and its import. |
+
+Together the three disjoint fixture families schedule 7 representatives for
+246 source and frozen-client cells. The [per-class receipt](single-factors/parameter-spelling-classes.csv) records the two client exit codes and population of each class. The compact modes skip generation of the
+other cells. Keep the full replay when changing the grammar, toolchain or
+observation. A reference-to-array parameter preserves the extent, and changing
+an inner extent in a multidimensional array can change the adjusted pointee
+type. The discarded-bound rule is confined to the outermost array parameter.
+
+### Upper bound for exact checker-input reuse in the GCC option sweep
+
+Run the single-factor C++23 GCC/CastXML sweep with
+`--sweep-optimizers --audit-snapshot-inputs`. Each successful acquisition
+records the public snapshot content digest, including provenance. The old
+snapshot is fixed within each evidence lane. For each lane, count distinct
+new digests among rows carrying its field in `option_trials`. A missing
+header digest with a DWARF digest represents a fallback comparison.
+
+The 253 scheduled cells yield 20 frozen-client replay classes. The audit
+found 94 distinct header-backed documents for 94 comparisons and 159 distinct
+DWARF documents for 159 fallback comparisons. Exact input identity therefore
+removed zero checker comparisons. Equal client values or equal verdicts do
+not establish equality of evidence. This run used CastXML without the
+optional clang++ semantic enrichment.
+
+### Lean-checked finite coverage of the five C++ parameter grids
+
+The matrix family adds 36 cells and two representatives. The outer bound of
+an array parameter disappears on adjustment. Inner extents 3 and 4 give
+different pointer types. The exception family adds 24 cells and two
+representatives. A potentially throwing callback and a nonthrowing callback
+give different enclosing function types in C++23. Each full replay exercised
+the old typed client, frozen import and byte comparison within each class.
+
+With the three families above the measured bound is 306 → 11. Reproduce the
+finite certificate on the same GCC profile with the repository's Lean 4.15.0
+toolchain on PATH. From the single-factors directory run:
+
+```bash
+results=$(mktemp -d)
+for family in scalar array function matrix exception indirect reference member method; do
+  python parameter_spelling_grid.py "$results/params-$family-full.csv" --family "$family"
+  python parameter_spelling_grid.py "$results/params-$family-compact.csv" --family "$family" --compact
+  python parameter_spelling_grid.py "$results/params-$family-outcomes.csv" --family "$family" --outcomes
+done
+python check_parameter_receipts.py "$results"
+```
+
+The importer checks the exact inventory of cells against the generator.
+The Lean kernel checks the two counts, inclusion of each selected row, and
+the existence of a selected row with the same family, canonical parameter
+and both observed exit codes for every full row. GCC, the loader and the
+receipt importer are empirical or trusted inputs to this certificate.
+General C++ semantics and checker verdicts lie outside its statement.
+
+
+### Certificates for the upper-bound ledger
+
+The indirect-pointer parameter family adds 42 cells and three representatives.
+Parameter array adjustment and top-level pointer qualification preserve the
+function type within each class. Qualification of the intermediate pointer
+or the final int produces a different type. Six parameter families now total
+348 cells and 14 selected cases with measured source and loader exits.
+
+Run `bash research/standard-space/single-factors/replay_bounds.sh OUTPUT_DIR`
+from the repository root with the project environment and Lean 4.15 on PATH.
+The parameter and campaign checkers generate finite statements from the replay
+receipts. The kernel checks counts, distinct cell identifiers, selected-row
+membership and coverage for M1, the 20 provider classes, the joint grid,
+each active-axis grid projection and both array client profiles. For the
+253 checker comparisons it checks uniqueness within the header and fallback
+lanes. The literal model checks that eight digits in each of four bases decode to
+each of the 256 original values. The ordered-pair theorem lifts joint signature
+coverage to the 4,096 → 1,024 pair projection. For literal spellings,
+the separate GCC and Clang replay supplies its compiler correspondence.
+
+The importers and the measurements are trusted inputs. In particular, the
+option-client certificate reads the committed per-option reference observations.
+The array importer separately checks all full and compact checker results.
+These bounds count different operations and cannot be added.
+
+### References and pointers to members under C++23
+
+| New parameter family | Factors covered in the finite fixture | Full cells | Type representatives |
+|---|---|---:|---:|
+| Reference | Four cv combinations of int × lvalue/rvalue reference | 96 | 8 |
+| Data member pointer | Two declaring classes × mutable/const member | 48 | 4 |
+| Member function pointer | Two declaring classes × four method cv combinations × unqualified/lvalue/rvalue method × potentially throwing/nonthrowing | 576 | 48 |
+
+Each canonical type has two declaration spellings and six diagnostic-option
+configurations. For every build GCC checks the header declaration's exact
+function type against its representative before seeing the provider definition.
+The exported linkage name must also be unique among the family's representatives.
+A typed source client and a frozen importing executable supply independent
+observations. References bind a real int in the baseline. The member-pointer
+clients pass null to a provider that accepts the parameter and returns 7.
+This covers parameter type and import binding. Calling through a nonnull member
+pointer, object adjustment and representation need the M3/M4 experiments.
+
+For all nine families there are two compact schedules. Use `--compact` for
+canonical-type coverage (1,068 → 74). Use `--outcomes` for fixed-client
+source and loader exit codes within each family (1,068 → 18). Every family
+has a compatible and a broken import, so two cases per family are necessary
+for the latter observation. Run the full reference when changing the profile,
+and use the type schedule for type-specific regressions. The Lean receipt
+checks full-to-type and type-to-outcome coverage plus representative membership
+using independently executed rows from each schedule. The overall reproduction
+entry point is `replay_bounds.sh` above.
+
+### Variadic callback parameters
+
+Adding both a named int followed by an ellipsis and an ellipsis alone extends
+the function family from 30 to 54 cells. The source client holds a pointer to
+the original fixed-signature overload and the executable imports its mangled
+name. Both variadic replacements reject that source assignment and fail the
+frozen import. GCC verifies their defining types and distinct exported names.
+Across nine families the type budget becomes 76 for 1,092 cells. The fixed-client
+outcome budget remains 18. Calling a variadic target or reading its arguments
+requires the separate C4 experiments.

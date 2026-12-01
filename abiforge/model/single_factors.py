@@ -1,17 +1,11 @@
 """C++ single-parameter replacements and GCC single-option layout witnesses."""
 
-from dataclasses import dataclass
-
-
-@dataclass(frozen=True)
-class ParameterEdit:
-    name: str
-    before: str
-    after: str
-    grammar: str
-    compatible: bool = False
-    since: int = 2011
-
+from .single_factor_constants import HEADERS as CONSTANTS_HEADERS
+from .single_factor_declarations import HEADERS as DECLARATIONS_HEADERS
+from .single_factor_edits import HeaderEdit, ParameterEdit, applies_in as applies_in
+from .single_factor_lexical import HEADERS as LEXICAL_HEADERS
+from .single_factor_preprocessing import HEADERS as PREPROCESSING_HEADERS
+from .single_factor_statements import HEADERS as STATEMENTS_HEADERS
 
 # Both sides share these definitions. Every edit replaces just one public
 # parameter spelling, leaving the surrounding calling context fixed.
@@ -126,17 +120,6 @@ OPTIONS = {
     "-funsigned-bitfields": True,
     "-fsigned-bitfields": False,
 }
-
-
-@dataclass(frozen=True)
-class HeaderEdit:
-    name: str
-    grammar: str
-    before: str
-    after: str
-    client: str
-    compatible: bool = False
-    since: int = 2011
 
 
 HEADERS = (
@@ -346,4 +329,12 @@ HEADERS += (
         "using A=int[f()];",
         True,
     ),
+)
+
+HEADERS += (
+    CONSTANTS_HEADERS
+    + DECLARATIONS_HEADERS
+    + STATEMENTS_HEADERS
+    + PREPROCESSING_HEADERS
+    + LEXICAL_HEADERS
 )

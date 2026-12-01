@@ -1,0 +1,174 @@
+"""Preprocessor, attribute and assembly witnesses."""
+
+from .single_factor_edits import HeaderEdit
+
+# The client is compiled after including the public header. Keep macro uses
+# in the client so the before/after pair observes the consumer's expansion.
+_PREPROCESSOR_EDITS = (
+    (
+        "replacement-list",
+        "#define API(x) ((x)+1)",
+        "#define API(x) ((x)-1)",
+        "API(4)==5",
+    ),
+    ("identifier-list", "#define API(x,y) x", "#define API(x) x", "API(3,4)==3"),
+    ("lparen", "#define API(x) (x)", "#define API (x) (x)", "API(2)==2"),
+    ("pp-number", "#define API 1e2", "#define API 1e3", "API==100"),
+    (
+        "pp-tokens",
+        "#define STR(x) #x\n#define API STR(a b)",
+        "#define STR(x) #x\n#define API STR(ab)",
+        "sizeof(API)==4",
+    ),
+    (
+        "preprocessing-token",
+        "#define JOIN(a,b) a ## b\n#define API JOIN(1,2)",
+        "#define JOIN(a,b) a ## b\n#define API JOIN(1,U)",
+        "API==12",
+    ),
+    (
+        "new-line",
+        "#define API(x) #x\n;",
+        "#define API(x) #x ;\n",
+        "sizeof(API(test))==5",
+    ),
+    (
+        "if-section",
+        "#if 1\n#define API 3\n#else\n#define API 7\n#endif",
+        "#if 0\n#define API 3\n#else\n#define API 7\n#endif",
+        "API==3",
+    ),
+    (
+        "elif-groups",
+        "#if 0\n#elif 1\n#define API 2\n#elif 1\n#define API 3\n#endif",
+        "#if 0\n#elif 0\n#define API 2\n#elif 1\n#define API 3\n#endif",
+        "API==2",
+    ),
+    ("group", "#define API 3\n#undef API\n#define API 4", "#define API 3", "API==4"),
+    ("group-part", "#define API 5", "#define API 5\n#undef API", "API==5"),
+    (
+        "text-line",
+        "#define DECL constexpr int value=2;\nDECL",
+        "#define DECL constexpr int value=2;\n",
+        "value==2",
+    ),
+)
+
+HEADERS = tuple(
+    HeaderEdit(
+        f"preprocessor-{head}",
+        head,
+        before,
+        after,
+        f'static_assert({check}, "public expansion");',
+    )
+    for head, before, after, check in _PREPROCESSOR_EDITS
+) + (
+    HeaderEdit(
+        "public-header-name",
+        "header-name",
+        "#include <climits>",
+        "#include <cfloat>",
+        'static_assert(CHAR_BIT>=8,"bits");',
+    ),
+)
+
+
+# These primary IDs are present in N3337 and N4140 but absent in N4659.
+# This cohort measures the contiguous C++11/14 interval.
+_EARLY_DIRECTIVES = (
+    (
+        "control-line",
+        "#define API 1\n#undef API",
+        "#define API 1",
+        "#ifdef API\n#error API must be undefined\n#endif",
+        False,
+    ),
+    (
+        "if-group",
+        "#ifndef API\n#define API 2\n#endif",
+        "#ifdef API\n#define API 2\n#endif",
+        'static_assert(API==2,"value");',
+        False,
+    ),
+    (
+        "elif-group",
+        "#if 0\n#elif 3>2\n#define API 4\n#endif",
+        "#if 0\n#elif 3<2\n#define API 4\n#endif",
+        'static_assert(API==4,"value");',
+        False,
+    ),
+    (
+        "else-group",
+        "#if 0\n#else\nstruct Public {};\n#endif",
+        "#if 0\n#else\nstruct Private {};\n#endif",
+        "Public item;",
+        False,
+    ),
+    (
+        "endif-line",
+        "#if 0\n#endif\nstruct Public {};",
+        "#if 0\nstruct Public {};\n#endif",
+        "Public item;",
+        False,
+    ),
+    (
+        "preprocessing-op-or-punc",
+        "#define API(a,b) a ## b",
+        "#define API(a,b) a + b",
+        'static_assert(API(1,2)==12,"paste");',
+        False,
+    ),
+    (
+        "non-directive",
+        "#if 0\n# not_a_directive\n#endif\nstruct S {};",
+        "#if 0\n# another_non_directive\n#endif\nstruct S {};",
+        "S item;",
+        True,
+    ),
+)
+
+HEADERS += tuple(
+    HeaderEdit(
+        f"preprocessor-{head}",
+        head,
+        before,
+        after,
+        client,
+        compatible=compatible,
+        through=2014,
+    )
+    for head, before, after, client, compatible in _EARLY_DIRECTIVES
+) + (
+    HeaderEdit(
+        "remove-header-guard",
+        "preprocessing-file",
+        "#ifndef PUBLIC_HPP\n#define PUBLIC_HPP\nstruct S {};\n#endif",
+        "struct S {};",
+        '#include "api.hpp"\nS item;',
+    ),
+)
+
+
+# Both releases see exactly the same include tree. Only the header-name
+# spelling changes, including single-character edits for h-char and q-char.
+_INCLUDE_EDITS = (
+    ("h-char", "<api1.h>", "<api2.h>"),
+    ("h-char-sequence", "<left.h>", "<right.h>"),
+    ("q-char", '"api1.h"', '"api2.h"'),
+    ("q-char-sequence", '"left.h"', '"right.h"'),
+)
+HEADERS += tuple(
+    HeaderEdit(
+        f"include-{head}",
+        head,
+        f"#include {old}",
+        f"#include {new}",
+        'static_assert(value==1,"selected header");',
+        include_files=(
+            (old[1:-1], "constexpr int value=1;\n"),
+            (new[1:-1], "constexpr int value=2;\n"),
+        ),
+    )
+    for head, old, new in _INCLUDE_EDITS
+)

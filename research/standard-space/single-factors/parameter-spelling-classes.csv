@@ -1,0 +1,77 @@
+family,representative,full_cells,source_exit,frozen_client_exit
+scalar,int,96,0,0
+scalar,unsigned,72,1,127
+array,int *,30,0,0
+array,const int *,12,1,127
+array,int (&)[3],6,1,127
+function,int (*)(int),18,0,0
+function,int (*)(long),12,1,127
+matrix,int (*)[3],18,0,0
+matrix,int (*)[4],18,1,127
+exception,int (*)(int),12,0,0
+exception,int (*)(int) noexcept,12,1,127
+indirect,int **,18,0,0
+indirect,int *const *,12,1,127
+indirect,const int **,12,1,127
+reference,int &,12,0,0
+reference,int &&,12,1,127
+reference,const int &,12,1,127
+reference,const int &&,12,1,127
+reference,volatile int &,12,1,127
+reference,volatile int &&,12,1,127
+reference,const volatile int &,12,1,127
+reference,const volatile int &&,12,1,127
+member,int A::*,12,0,0
+member,const int A::*,12,1,127
+member,int B::*,12,1,127
+member,const int B::*,12,1,127
+method,int (A::*)(int),12,0,0
+method,int (A::*)(int)  noexcept,12,1,127
+method,int (A::*)(int) &,12,1,127
+method,int (A::*)(int) & noexcept,12,1,127
+method,int (A::*)(int) &&,12,1,127
+method,int (A::*)(int) && noexcept,12,1,127
+method,int (A::*)(int) const,12,1,127
+method,int (A::*)(int) const noexcept,12,1,127
+method,int (A::*)(int) const &,12,1,127
+method,int (A::*)(int) const & noexcept,12,1,127
+method,int (A::*)(int) const &&,12,1,127
+method,int (A::*)(int) const && noexcept,12,1,127
+method,int (A::*)(int) volatile,12,1,127
+method,int (A::*)(int) volatile noexcept,12,1,127
+method,int (A::*)(int) volatile &,12,1,127
+method,int (A::*)(int) volatile & noexcept,12,1,127
+method,int (A::*)(int) volatile &&,12,1,127
+method,int (A::*)(int) volatile && noexcept,12,1,127
+method,int (A::*)(int) const volatile,12,1,127
+method,int (A::*)(int) const volatile noexcept,12,1,127
+method,int (A::*)(int) const volatile &,12,1,127
+method,int (A::*)(int) const volatile & noexcept,12,1,127
+method,int (A::*)(int) const volatile &&,12,1,127
+method,int (A::*)(int) const volatile && noexcept,12,1,127
+method,int (B::*)(int),12,1,127
+method,int (B::*)(int)  noexcept,12,1,127
+method,int (B::*)(int) &,12,1,127
+method,int (B::*)(int) & noexcept,12,1,127
+method,int (B::*)(int) &&,12,1,127
+method,int (B::*)(int) && noexcept,12,1,127
+method,int (B::*)(int) const,12,1,127
+method,int (B::*)(int) const noexcept,12,1,127
+method,int (B::*)(int) const &,12,1,127
+method,int (B::*)(int) const & noexcept,12,1,127
+method,int (B::*)(int) const &&,12,1,127
+method,int (B::*)(int) const && noexcept,12,1,127
+method,int (B::*)(int) volatile,12,1,127
+method,int (B::*)(int) volatile noexcept,12,1,127
+method,int (B::*)(int) volatile &,12,1,127
+method,int (B::*)(int) volatile & noexcept,12,1,127
+method,int (B::*)(int) volatile &&,12,1,127
+method,int (B::*)(int) volatile && noexcept,12,1,127
+method,int (B::*)(int) const volatile,12,1,127
+method,int (B::*)(int) const volatile noexcept,12,1,127
+method,int (B::*)(int) const volatile &,12,1,127
+method,int (B::*)(int) const volatile & noexcept,12,1,127
+method,int (B::*)(int) const volatile &&,12,1,127
+method,int (B::*)(int) const volatile && noexcept,12,1,127
+function,"int (*)(int, ...)",12,1,127
+function,int (*)(...),12,1,127

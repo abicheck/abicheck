@@ -10,3 +10,4 @@ import AbiLean.StructRetFragment
 import AbiLean.RecordEditFragment
 import AbiLean.PointerCall
 import AbiLean.LanguageScenarios
+import AbiLean.ReplayCoverage

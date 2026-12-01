@@ -96,6 +96,13 @@ def snapshot(
     return snap
 
 
+def snapshot_input_digest(snap: AbiSnapshot) -> str:
+    """Fingerprint every field of the public snapshot document for a replay audit."""
+    from abicheck.storage.snapshot_encode import snapshot_content_digest
+
+    return snapshot_content_digest(snap)
+
+
 def try_profile_snapshot(*args, **kwargs):
     """Retain a producer observation when the selected frontend rejects its flags."""
     from abicheck.errors import AbicheckError

@@ -60,6 +60,8 @@ def probe_result_to_dict(result: ProbeResult) -> dict[str, Any]:
         "object_path": result.object_path,
         "error": result.error,
     }
+    if result.witness_digest:
+        out["witness_digest"] = result.witness_digest
     if result.snapshot is not None:
         # The flat document, or the sectioned one when the flat one would
         # lose the snapshot's ADR-062 D14/D15 carriers (a failed or blocked
@@ -78,6 +80,7 @@ def _probe_result_from_dict(data: dict[str, Any]) -> ProbeResult:
         object_path=data.get("object_path"),
         snapshot=snap,
         error=data.get("error"),
+        witness_digest=data.get("witness_digest"),
     )
 
 

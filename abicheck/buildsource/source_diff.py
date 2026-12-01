@@ -575,12 +575,7 @@ def _diff_typedefs(
 def _diff_macros(
     old: SourceAbiSurface, new: SourceAbiSurface, compat: FactCompatibility
 ) -> list[Change]:
-    """Flag a public macro whose value changed (ADR-030 D6).
-
-    The content-change loop is skipped when ``compat.structured_content_comparable``
-    is false, the same producer-recipe-dependence reasoning ``_diff_generated``
-    documents for its own content loop.
-    """
+    """Compare public macro replacements and invocation forms on comparable surfaces."""
     old_m = _by_identity(old.reachable_macros)
     new_m = _by_identity(new.reachable_macros)
     changes: list[Change] = []
@@ -589,27 +584,30 @@ def _diff_macros(
     ):
         ov, nv = old_m[key], new_m[key]
         name = nv.qualified_name
-        if ov.value != nv.value:
+        before, after = ov.value, nv.value
+        old_form, new_form = (
+            ov.relations.get("macro_form"),
+            nv.relations.get("macro_form"),
+        )
+        if old_form and new_form and old_form != new_form:
+            before, after = f"{old_form}: {before}", f"{new_form}: {after}"
+        if before != after:
             changes.append(
                 Change(
                     kind=ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
                     symbol=name,
                     description=(
                         f"Public macro {name!r} value changed: "
-                        f"{ov.value!r} -> {nv.value!r}. Consumers that baked in "
+                        f"{before!r} -> {after!r}. Consumers that baked in "
                         "the old value must be recompiled against the new headers."
                     ),
-                    old_value=ov.value,
-                    new_value=nv.value,
+                    old_value=before,
+                    new_value=after,
                     source_location=_loc(nv),
                 )
             )
-    # Removal: a public macro present in the old surface but gone from the new
-    # one. Macros never reach the binary, so no artifact layer sees the removal —
-    # only the source-replay surface does. Source that referenced it no longer
-    # compiles (a source/API break). Skipped when the new surface carries no
-    # facts (L4 extraction failed) or the two sides used incompatible fact-set
-    # contracts (Codex review) so evidence absence is not read as removal.
+    # A removal needs comparable surfaces and affirmative new-side facts.
+    # Missing extraction on the replacement cannot establish disappearance.
     for key in (
         sorted(set(old_m) - set(new_m))
         if _surface_has_facts(new) and compat.structured_facts_comparable

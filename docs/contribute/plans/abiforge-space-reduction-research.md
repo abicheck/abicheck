@@ -683,3 +683,69 @@ The [P0 ABI inventory](abiforge-abi-inventory.md) defines a first fixed profile,
 40 local obligation families and 12 initial interactions. Its 208 fixture-role
 slots are a pilot budget, not a completeness estimate. It separates this backlog
 from checker ChangeKinds and from already-proved local representative counts.
+
+## Lowering the language and compiler-option upper bounds
+
+Track the observation and unit of work for each bound in the
+[coverage map](https://github.com/abicheck/abicheck/blob/main/research/standard-space/coverage-map.md). A draft
+grammar head and an advertised driver spelling are inventory units. Neither
+alone defines a replacement scenario. Within GCC 14.2 / C++23 the inventories
+contain 351 grammar heads and 1,889 advertised option spellings.
+
+| Work item | Measured full → selected | Decision |
+|---|---|---|
+| Plain scalar parameter spelling × top-level qualification × parameter naming × diagnostic formatting | 168 → 2 source and frozen-client cases | Schedule both signedness classes. Retain full replay for rule validation. |
+| Array parameter adjustment × diagnostic formatting | 48 → 3 source and frozen-client cases | Keep the mutable pointer, pointer-to-const and reference-to-array classes. |
+| Function parameter adjustment × diagnostic formatting | 30 → 2 source and frozen-client cases | Preserve the callback argument type. |
+| Fixed-int template argument, four literal bases × 256 values | 1,024 → 256 per compiler | Preserve every value. Keep preprocessor and type-deducing contexts separate. |
+| M1 template import and two warning switches | 16 → 2 binary comparisons and client runs | Check complete provider bytes before reuse. |
+| GCC single-option layout client | 253 → 20 executions | Retain each build and header acquisition. |
+| Header and fallback comparisons for the same option sweep | 253 → 253 under exact snapshot identity | Keep separate acquisition modes and finding attribution. |
+| Six-axis configuration grid | 64 → 32 joint or 8 separate observations | Select the bound that preserves the consumer's observation. |
+| Frozen array reads across C17 and C++17 | 288 → 144 executions | Preserve all header comparisons for signedness. |
+
+These domains overlap. Report each denominator separately. Evaluate future
+reductions in this order:
+
+1. Extend the measured declarator partition to multidimensional arrays and
+   function qualifiers. Keep inner array bounds and callback exception
+   specifications explicit. Compare against old typed clients before scheduling
+   fewer cases.
+2. Review option families against the driver documentation. Give each proposed
+   exclusion a concrete value domain, compiler version, diagnostic contract
+   and interaction control. Retain unreviewed spellings and value ranges.
+3. For checker reductions, identify which snapshot fields the selected detector
+   reads and test changes to those fields, evidence availability and attribution.
+   Any proposed projection needs a full reference run before it changes scheduling.
+
+### Evidence status after the parameter-grid extension
+
+The multidimensional and callback-exception items now have a full GCC replay
+and a finite Lean certificate together with the three earlier parameter grids
+(306 → 11). The [map gives the reproduction commands and theorem scope](https://github.com/abicheck/abicheck/blob/main/research/standard-space/coverage-map.md#lean-checked-finite-coverage-of-the-five-c-parameter-grids).
+The campaign certificate ledger below records the subsequent kernel checks for
+M1, single-option trials, configuration projections and frozen array clients. A checker projection still needs a
+detector-specific evidence and attribution argument.
+
+### Campaign certificate ledger
+
+The indirect-pointer extension brings the parameter grid to 348 → 14. The
+[coverage map](https://github.com/abicheck/abicheck/blob/main/research/standard-space/coverage-map.md#certificates-for-the-upper-bound-ledger)
+links the common reproduction procedure for every upper-bound row above.
+The checker input audit retains 253 comparisons. Future reductions of that
+count require an independently validated projection of detector inputs.
+
+### Separate budgets for type and fixed-client outcome coverage
+
+The reference, data-member pointer and method-pointer extension exercises
+720 additional parameter/flag cells on GCC 14.2 C++23. Across nine families,
+schedule 74 canonical declarations for type coverage or 18 cells for the
+two observable outcomes per frozen client. The complete reference contains
+1,068 cells. Preserve the type budget for changes to type parsing or mangling.
+Keep nonnull member-pointer transport and invocation in the existing M3/M4
+campaigns. The [coverage map](https://github.com/abicheck/abicheck/blob/main/research/standard-space/coverage-map.md#references-and-pointers-to-members-under-c23)
+records the exact factors and replay modes.
+
+The variadic callback extension adds 24 full cells and two canonical types.
+The updated type schedule is 76 of 1,092 cells. The existing 18 fixed-client
+outcome cases also cover this extension under the measured exit-code projection.

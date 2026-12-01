@@ -89,13 +89,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--cc", default="g++")
-    parser.add_argument(
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
         "--compact",
         action="store_true",
         help="check representatives against the committed GCC 14.2 x86-64 reference",
     )
+    modes.add_argument(
+        "--compact-joint",
+        action="store_true",
+        help="replay every distinct triple of layout and both function names",
+    )
     args = parser.parse_args()
-    if args.compact:
+    compact = args.compact or args.compact_joint
+    if compact:
         target = subprocess.check_output([args.cc, "-dumpmachine"], text=True).strip()
         version = subprocess.check_output(
             [args.cc, "-dumpfullversion"], text=True
@@ -108,7 +115,14 @@ def main():
         ):
             parser.error("compact output would overwrite the full reference")
         baseline = load_baseline()
-        keys = representatives(baseline)
+        if args.compact_joint:
+            by_signature = {}
+            for key, row in sorted(baseline.items()):
+                signature = (row["layout"], row["joint_symbol"], row["dialect_symbol"])
+                by_signature.setdefault(signature, key)
+            keys = by_signature.values()
+        else:
+            keys = representatives(baseline)
     else:
         keys = itertools.product((0, 1), repeat=len(AXES))
     rows = {}
@@ -133,14 +147,14 @@ def main():
                 joint_symbol=joint,
                 dialect_symbol=dialect,
             )
-            if args.compact and rows[key] != baseline[key]:
+            if compact and rows[key] != baseline[key]:
                 raise ValueError(f"reference changed at {key}: {rows[key]}")
     with args.output.open("w", newline="") as f:
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow([a[0] for a in AXES] + list(next(iter(rows.values()))))
         for key, row in rows.items():
             writer.writerow([*key, *row.values()])
-    if args.compact:
+    if compact:
         print(f"{len(rows)} representative builds")
         return
     for observation, axes, outcomes in project(rows):

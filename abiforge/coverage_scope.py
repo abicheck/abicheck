@@ -202,10 +202,11 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         False,
         "decided against an input the corpus never gives compare: a policy "
         "file's require_evidence, a suppression file, or a probe environment "
-        "matrix (several configurations of one version)",
+        "matrix (across configurations or releases)",
         names=frozenset(
             {
                 "api_depends_on_consumer_env",
+                "consumer_probe_rejected",
                 "evidence_required_missing",
                 "suppression_reachability_unknown",
                 "suppression_would_hide_public_break",
