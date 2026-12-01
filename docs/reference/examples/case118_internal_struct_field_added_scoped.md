@@ -25,9 +25,11 @@ Nothing a consumer can legally depend on — `Point`/`translate()` — changed,
 so no existing binary is affected. Reporting the `InternalStats` layout
 change under public-surface scoping would be a false positive.
 
+The public headers include version-specific internal headers. Only the public headers are supplied as header roots.
+
 ## Old/new diff
 
-| v1.h | v2.h |
+| Version 1 | Version 2 |
 |------|------|
 | `struct InternalStats { int calls; };` | `struct InternalStats { int calls; int errors; };` |
 | `Point translate(Point p, int dx, int dy);` *(unchanged)* | `Point translate(Point p, int dx, int dy);` *(unchanged)* |
@@ -128,7 +130,9 @@ not installed in this environment, so no such output is reproduced here.
 - `app.c`
 - `v1.c`
 - `v1.h`
+- `v1_internal.h`
 - `v2.c`
 - `v2.h`
+- `v2_internal.h`
 
 _See also: [Compatibility Catalog](index.md) · [All NO_CHANGE cases](by-verdict/no-change.md) · [Category: No Change](by-category/no_change.md) · [Rule: Internal struct gained a field, out of contract](by-rule/internal-struct-field-added-scoped.md) · [Subject: Safe changes correctly not flagged](by-subject/safe-changes-correctly-not-flagged.md)._

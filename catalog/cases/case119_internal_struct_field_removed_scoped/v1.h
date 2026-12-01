@@ -5,10 +5,6 @@
 typedef struct { int x; int y; } Point;
 Point translate(Point p, int dx, int dy);
 
-/* ---- Internal type, not reachable from the public API ---- */
-struct InternalStats {
-    int calls;
-    int errors;
-};
+#include "v1_internal.h"
 
 #endif

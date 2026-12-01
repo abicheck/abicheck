@@ -11,9 +11,11 @@ Removing a field is normally an ABI break for that struct — but
 (`Point`, `translate()`) is unchanged, so no existing binary that uses only
 the public surface is affected.
 
+The public headers include version-specific internal headers. Only the public headers are supplied as header roots.
+
 ## Old/new diff
 
-| v1.h | v2.h |
+| Version 1 | Version 2 |
 |------|------|
 | `struct InternalStats { int calls; int errors; };` | `struct InternalStats { int calls; };` |
 | `Point translate(Point p, int dx, int dy);` *(unchanged)* | `Point translate(Point p, int dx, int dy);` *(unchanged)* |
