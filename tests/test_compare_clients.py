@@ -8,6 +8,8 @@ import sys
 import pytest
 import yaml
 
+from tests._abicheck_subprocess import abicheck_command
+
 
 def test_two_clients_share_capture_and_both_report_a_break(tmp_path):
     if (
@@ -21,7 +23,7 @@ def test_two_clients_share_capture_and_both_report_a_break(tmp_path):
         XDG_CACHE_HOME=str(tmp_path / "cache"),
         ABICHECK_AST_FRONTEND="castxml",
     )
-    cli = [sys.executable, "-m", "abicheck"]
+    cli = abicheck_command()
     sdk = tmp_path / "sdk"
     sdk.mkdir()
     config = tmp_path / "client.yml"

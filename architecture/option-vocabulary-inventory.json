@@ -628,6 +628,45 @@
    "default": "<unset>"
   },
   {
+   "id": "compare-clients --reports",
+   "command": "compare-clients",
+   "option": "--reports",
+   "aliases": [],
+   "hidden": false,
+   "help_common": true,
+   "multiple": false,
+   "is_flag": false,
+   "type": "directory",
+   "choices": null,
+   "default": "<unset>"
+  },
+  {
+   "id": "compare-clients --policy",
+   "command": "compare-clients",
+   "option": "--policy",
+   "aliases": [],
+   "hidden": false,
+   "help_common": true,
+   "multiple": false,
+   "is_flag": false,
+   "type": "text",
+   "choices": null,
+   "default": "<unset>"
+  },
+  {
+   "id": "compare-clients --new-label",
+   "command": "compare-clients",
+   "option": "--new-label",
+   "aliases": [],
+   "hidden": false,
+   "help_common": true,
+   "multiple": false,
+   "is_flag": false,
+   "type": "text",
+   "choices": null,
+   "default": "<unset>"
+  },
+  {
    "id": "deps compare --root",
    "command": "deps compare",
    "option": "--root",
@@ -3610,6 +3649,46 @@
    "status": "live",
    "required": false,
    "default": "3.13"
+  },
+  {
+   "id": "actions/compare-clients:sdk",
+   "action": "actions/compare-clients",
+   "input": "sdk",
+   "status": "live",
+   "required": true,
+   "default": null
+  },
+  {
+   "id": "actions/compare-clients:matrix",
+   "action": "actions/compare-clients",
+   "input": "matrix",
+   "status": "live",
+   "required": true,
+   "default": null
+  },
+  {
+   "id": "actions/compare-clients:reports",
+   "action": "actions/compare-clients",
+   "input": "reports",
+   "status": "live",
+   "required": false,
+   "default": "abi-reports"
+  },
+  {
+   "id": "actions/compare-clients:policy",
+   "action": "actions/compare-clients",
+   "input": "policy",
+   "status": "live",
+   "required": false,
+   "default": null
+  },
+  {
+   "id": "actions/compare-clients:new-label",
+   "action": "actions/compare-clients",
+   "input": "new-label",
+   "status": "live",
+   "required": false,
+   "default": null
   },
   {
    "id": "actions/fetch-main-snapshot:workflow",

@@ -13,19 +13,25 @@ from pathlib import Path
 import click
 import yaml
 
+from ....cli import main
+from ....deadline import run_bounded
 
-@click.command("compare-clients")
+
+@main.command("compare-clients")
 @click.argument("sdk", type=click.Path(exists=True, file_okay=False, path_type=Path))
 @click.argument("matrix", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option(
-    "--reports", required=True, type=click.Path(file_okay=False, path_type=Path)
+    "--reports",
+    required=True,
+    type=click.Path(file_okay=False, path_type=Path),
+    help="Directory for each client’s Markdown and JSON reports.",
 )
 @click.option("--policy", type=str, help="Comparison policy shared by all clients.")
 @click.option("--new-label", help="Candidate revision recorded for every capture.")
 def compare_clients(
     sdk: Path, matrix: Path, reports: Path, policy: str | None, new_label: str | None
 ) -> None:
-    """Compare one installed SDK with a YAML map of client names to baseline and config files."""
+    """Compare one installed SDK across the clients in a YAML matrix."""
     try:
         clients = yaml.safe_load(matrix.read_text(encoding="utf-8"))
     except (OSError, ValueError, yaml.YAMLError) as exc:
@@ -76,6 +82,10 @@ def compare_clients(
         )
         for name, args in commands:
             click.echo(f"Comparing client {name}", err=True)
-            code = subprocess.run(args, env=env, check=False).returncode
+            try:
+                code = run_bounded(args, env=env, timeout=6 * 60 * 60).returncode
+            except subprocess.TimeoutExpired:
+                click.echo(f"Client {name} exceeded the six-hour CI timeout", err=True)
+                code = 124
             status = max(status, code if code >= 0 else 128 - code)
     raise SystemExit(status)
