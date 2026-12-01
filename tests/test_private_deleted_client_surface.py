@@ -11,7 +11,9 @@ import pytest
 from tests._abicheck_subprocess import abicheck_command
 
 
-@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize(
+    "backend", ["clang", pytest.param("castxml", marks=pytest.mark.integration)]
+)
 def test_private_deleted_copy_operator(tmp_path, backend):
     tool = "clang++" if backend == "clang" else backend
     if sys.platform != "linux" or not shutil.which(tool) or not shutil.which("g++"):

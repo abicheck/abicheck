@@ -11,6 +11,7 @@ import yaml
 from tests._abicheck_subprocess import abicheck_command
 
 
+@pytest.mark.integration
 def test_two_clients_share_capture_and_both_report_a_break(tmp_path):
     if (
         sys.platform != "linux"
@@ -67,3 +68,27 @@ def test_two_clients_share_capture_and_both_report_a_break(tmp_path):
         assert json.loads((tmp_path / f"{name}.json").read_text())
     events = [json.loads(line)["event"] for line in trace.read_text().splitlines()]
     assert events.count("dump.cache.store:enter") == 1
+
+
+def test_report_cannot_overwrite_another_clients_baseline(tmp_path):
+    from click.testing import CliRunner
+
+    from abicheck.frontends.cli.commands.compare_clients import compare_clients
+
+    baseline = tmp_path / "first.json"
+    baseline.write_text("baseline")
+    matrix = tmp_path / "clients.yml"
+    matrix.write_text(
+        yaml.safe_dump(
+            {
+                name: {"baseline": baseline.name, "config": baseline.name}
+                for name in ("first", "second")
+            }
+        )
+    )
+    result = CliRunner().invoke(
+        compare_clients, [str(tmp_path), str(matrix), "--reports", str(tmp_path)]
+    )
+    assert result.exit_code == 2
+    assert "overwrite an input" in result.output
+    assert baseline.read_text() == "baseline"

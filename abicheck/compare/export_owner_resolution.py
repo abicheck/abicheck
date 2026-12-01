@@ -164,9 +164,13 @@ def unexported_private_placeholders(
         owner = itanium_special_member_owner(symbol)
         if owner is None:
             return set()
-        exported_owners.add((owner.member, owner.qualified_owner))
+        # A header can omit an arbitrarily named inline namespace. A matching
+        # leaf is enough to retain an ambiguous private declaration.
+        exported_owners.add((owner.member, owner.owner_components[-1]))
     return {
-        key for key, identity in candidates.items() if identity not in exported_owners
+        key
+        for key, (member, owner) in candidates.items()
+        if (member, owner.rpartition("::")[2]) not in exported_owners
     }
 
 

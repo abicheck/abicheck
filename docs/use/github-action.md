@@ -636,7 +636,7 @@ after the run. To use this storage mode across separate CI commands, set
 `ABICHECK_TEMPORARY_SNAPSHOT_DIR` to a fresh job-owned directory and clean it
 up at job end. Temporary directories have no persistent-cache eviction quota.
 
-For Linux capture diagnostics, invoke `python scripts/profile_capture_walks.py
+For Linux capture diagnostics, check out the abicheck source at the installed version, then run the following command from its root. Invoke `python scripts/profile_capture_walks.py
 dump ...` with the usual dump arguments. Its final stderr line gives the
 number of calls to each instrumented recursive visitor and the Python process
 peak RSS in bytes. Use a cold cache when measuring extraction.

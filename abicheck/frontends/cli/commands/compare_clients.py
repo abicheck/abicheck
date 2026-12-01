@@ -39,6 +39,7 @@ def compare_clients(
     if not isinstance(clients, dict) or not clients:
         raise click.UsageError("Expected a nonempty mapping of client names")
     commands = []
+    inputs = {matrix.resolve()}
     for name, spec in clients.items():
         if not isinstance(name, str) or not re.fullmatch(
             r"[A-Za-z0-9][A-Za-z0-9_.-]*", name
@@ -51,6 +52,7 @@ def compare_clients(
             if not isinstance(value, str) or not (matrix.parent / value).is_file():
                 raise click.UsageError(f"{name}: invalid {key} file {value!r}")
             paths[key] = matrix.parent / value
+            inputs.add(paths[key].resolve())
         args = [
             sys.executable,
             "-m",
@@ -72,6 +74,11 @@ def compare_clients(
         if new_label:
             args.extend(["--label", f"new={new_label}"])
         commands.append((name, args))
+    for name, _ in commands:
+        for suffix in ("md", "json"):
+            output = reports / f"{name}.{suffix}"
+            if output.resolve() in inputs:
+                raise click.UsageError(f"Report would overwrite an input: {output}")
     reports.mkdir(parents=True, exist_ok=True)
     status = 0
     with tempfile.TemporaryDirectory(prefix="abicheck-clients-") as cache:

@@ -8,10 +8,10 @@ are independent across passes. Peak RSS covers the Python process, in bytes.
 
 from __future__ import annotations
 
-import cProfile
 import json
 import resource
 import sys
+import threading
 from pathlib import Path
 
 from abicheck.cli import main
@@ -29,18 +29,27 @@ WALKS = {
 def run() -> None:
     if not sys.platform.startswith("linux"):
         raise SystemExit("Linux is required for peak RSS measurement in KiB")
-    profiler = cProfile.Profile()
-    try:
-        profiler.runcall(main, prog_name="abicheck")
-    finally:
-        visits = {name: 0 for _, name in WALKS}
-        for item in profiler.getstats():
-            code = item.code
+    visits = {name: 0 for _, name in WALKS}
+    lock = threading.Lock()
+
+    def count(frame, event, arg):
+        if event == "call":
+            code = frame.f_code
             if (
-                not isinstance(code, str)
+                code.co_name in visits
                 and (Path(code.co_filename).name, code.co_name) in WALKS
             ):
-                visits[code.co_name] += item.callcount
+                with lock:
+                    visits[code.co_name] += 1
+
+    prior_main, prior_worker = sys.getprofile(), threading.getprofile()
+    threading.setprofile(count)
+    sys.setprofile(count)
+    try:
+        main(prog_name="abicheck")
+    finally:
+        sys.setprofile(prior_main)
+        threading.setprofile(prior_worker)
         print(
             json.dumps(
                 {
