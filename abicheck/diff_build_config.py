@@ -36,6 +36,8 @@ Reported kinds:
 
 from __future__ import annotations
 
+import re
+from collections import Counter
 from typing import TYPE_CHECKING
 
 from .diff_helpers import make_change
@@ -226,6 +228,44 @@ def detect_behavioural_default_changed(
 # ---------------------------------------------------------------------------
 
 
+def detect_consumer_probe_rejected(
+    old: MatrixSnapshot, new: MatrixSnapshot
+) -> list[Change]:
+    """Compare compiler outcomes for the same consumer and configuration."""
+    if (old.library, old.spec_name) != (new.library, new.spec_name):
+        return []
+    old_counts = Counter((r.configuration_id, r.probe_id) for r in old.results)
+    new_counts = Counter((r.configuration_id, r.probe_id) for r in new.results)
+    accepted = {
+        (r.configuration_id, r.probe_id, r.witness_digest)
+        for r in old.results
+        if r.object_path and r.witness_digest and not r.error
+    }
+    changes = []
+    for r in new.results:
+        key = (r.configuration_id, r.probe_id)
+        if old_counts[key] != 1 or new_counts[key] != 1:
+            continue
+        if (*key, r.witness_digest) not in accepted:
+            continue
+        if not (
+            r.error
+            and r.error.startswith("compilation failed (rc=1):")
+            and re.search(r":\d+(?::\d+)?: error:", r.error)
+        ):
+            continue
+        name = f"{r.configuration_id}/{r.probe_id}"
+        changes.append(
+            make_change(
+                ChangeKind.CONSUMER_PROBE_REJECTED,
+                symbol=name,
+                name=name,
+                detail=r.error,
+            )
+        )
+    return changes
+
+
 def diff_matrix(
     old: MatrixSnapshot,
     new: MatrixSnapshot,
@@ -237,6 +277,7 @@ def diff_matrix(
     isolation); duplicate (kind, symbol) findings are deduped.
     """
     out: list[Change] = []
+    out.extend(detect_consumer_probe_rejected(old, new))
     out.extend(detect_api_depends_on_consumer_env(old))
     out.extend(detect_api_depends_on_consumer_env(new))
     out.extend(detect_cxx_standard_floor_raised(old, new))

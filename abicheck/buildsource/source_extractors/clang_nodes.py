@@ -207,6 +207,16 @@ def _canonical(node: Any, amap: dict[str, str]) -> Any:
         # A lambda/unnamed type spells its header's absolute path; hash the
         # checkout-stable form so a relocated checkout keeps the fingerprint.
         out["type"] = checkout_stable_spelling(str(type_obj["qualType"]))
+    # sizeof(T) and alignof(T) have a result type but no expression child.
+    # Constructor initialization also names its target outside the child tree.
+    for key in ("argType", "baseInit", "delegatingInit"):
+        operand = node.get(key)
+        if isinstance(operand, dict) and operand.get("qualType"):
+            spelling = operand.get("desugaredQualType") or operand["qualType"]
+            out[key] = checkout_stable_spelling(str(spelling))
+    member = node.get("anyInit")
+    if isinstance(member, dict) and member.get("name"):
+        out["memberInitializer"] = member["name"]
     # A DeclRefExpr stores the referenced entity (e.g. another constant) in
     # ``referencedDecl``; without its name a value change `kOld` -> `kNew` of the
     # same type would hash identically and the constexpr/default-arg change would
@@ -338,11 +348,19 @@ _WRAPPER_EXPR_KINDS = frozenset(
 )
 
 
-def _has_body(node: dict[str, Any]) -> bool:
-    return any(
-        isinstance(c, dict) and c.get("kind") == "CompoundStmt"
-        for c in node.get("inner", [])
-    )
+def _function_body(node: dict[str, Any]) -> dict[str, Any] | None:
+    """Include the constructor's initialization steps in execution order."""
+    initializers = []
+    for child in node.get("inner", []):
+        if not isinstance(child, dict):
+            continue
+        if child.get("kind") == "CXXCtorInitializer":
+            initializers.append(child)
+        elif child.get("kind") in {"CompoundStmt", "CXXTryStmt"}:
+            if initializers:
+                return {"kind": "ConstructorBody", "inner": [*initializers, child]}
+            return child
+    return None
 
 
 def _unwrap_expr(node: dict[str, Any]) -> dict[str, Any]:

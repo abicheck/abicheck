@@ -36,6 +36,7 @@ line-count reasons before this migration.
 
 from __future__ import annotations
 
+from .observability import observable
 from .registry import (
     ChangeEntity,
     ChangeKindMeta,
@@ -56,6 +57,21 @@ _OP = ChangeOperation
 _CS = ContractSubject
 
 SOURCE_ENTRIES: list[ChangeKindMeta] = [
+    _E(
+        "consumer_probe_rejected",
+        _A,
+        impact="A consumer translation unit compiled against the old headers and was rejected against the replacement.",
+        description_template="Consumer probe {name} no longer compiles: {detail}",
+        observable_at=(
+            observable(
+                ("B", "BD"),
+                rationale="paired build evidence includes the same compiled consumer probe for both releases",
+            ),
+        ),
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+    ),
     _E(
         "api_depends_on_consumer_env",
         _R,

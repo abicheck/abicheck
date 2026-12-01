@@ -509,6 +509,8 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.UNSPECIFIED_RETURN_NOW_NAMED,
     # Build-config / probe-harness patterns — exercised in tests/test_diff_build_config.py
     ChangeKind.API_DEPENDS_ON_CONSUMER_ENV,
+    # Paired compiler evidence in tests/test_consumer_probe_rejected.py.
+    ChangeKind.CONSUMER_PROBE_REJECTED,
     ChangeKind.CONCEPT_TIGHTENED,
     ChangeKind.CXX_STANDARD_FLOOR_RAISED,
     ChangeKind.BEHAVIOURAL_DEFAULT_CHANGED,

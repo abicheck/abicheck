@@ -266,3 +266,44 @@ def test_probespec_is_frozen() -> None:
     spec = ProbeSpec(name="x", configurations=(), probes=())
     with pytest.raises(Exception):  # FrozenInstanceError or AttributeError
         spec.name = "y"  # type: ignore[misc]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("compiler", ["g++", "clang++"])
+def test_strict_probe_reports_the_rejected_expression(tmp_path, compiler):
+    import shutil
+
+    from abicheck.probe_harness import run_probe_matrix
+
+    if not shutil.which(compiler):
+        pytest.skip(f"{compiler} unavailable")
+    spec = parse_probe_spec(
+        {
+            "name": "narrowing",
+            "configurations": [
+                {
+                    "id": "strict",
+                    "compiler": compiler,
+                    "flags": ["-std=c++11", "-pedantic-errors"],
+                }
+            ],
+            "probes": [
+                {
+                    "name": "good",
+                    "headers": [],
+                    "body": "int use(int x){return int{x};}",
+                },
+                {
+                    "name": "bad",
+                    "headers": [],
+                    "body": "int use(double x){return int{x};}",
+                },
+            ],
+        }
+    )
+    good, bad = run_probe_matrix(
+        spec, library_name="probe", version="1", work_dir=tmp_path, snapshot=False
+    ).results
+    assert good.object_path and not good.error
+    assert not bad.object_path and bad.error
+    assert "error:" in bad.error and "narrow" in bad.error
