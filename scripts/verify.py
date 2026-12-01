@@ -232,6 +232,15 @@ class Step:
 # Step catalog — the single source of truth for local/CI check commands.
 # ---------------------------------------------------------------------------
 
+# The parallel and serial slow lanes must partition the same wall-clock tests.
+_SERIAL_SLOW_FILES = (
+    "tests/test_performance.py",
+    "tests/test_header_scan_deadline_integration.py",
+    "tests/test_compare_scaling_shapes.py",
+    "tests/test_history_scaling.py",
+)
+
+
 STEPS: tuple[Step, ...] = (
     Step(
         "lint",
@@ -677,24 +686,12 @@ STEPS: tuple[Step, ...] = (
         # trips), so a serial run was pure wasted wall time on a multi-core
         # runner/machine and left this local step unable to reproduce CI's
         # actual timing behavior (Codex review, PR #1036).
-        # tests/test_performance.py AND
-        # tests/test_header_scan_deadline_integration.py are excluded here
-        # and covered by the separate "slow-perf" step below, run serially --
-        # see that step's own comment for why (Codex review, PR #1036).
-        # tests/test_perf_binary_scan.py used to be excluded here too --
-        # deleted with the `scan` command itself (ADR-068 Phase 6); it
-        # invoked the CLI directly with `["scan", ...]` and asserted scan's
-        # own JSON `coverage`/`pattern_scan` shape. No `compare`-side
-        # equivalent perf guard exists yet for the identical
-        # `--depth binary`/`--depth headers` concern -- a real, tracked
-        # capability gap, not silently dropped.
         _py(
             "pytest",
             "tests/",
             "-m",
             "slow",
-            "--ignore=tests/test_performance.py",
-            "--ignore=tests/test_header_scan_deadline_integration.py",
+            *(f"--ignore={path}" for path in _SERIAL_SLOW_FILES),
             # Skip collecting the ~64k-test tree's modules that never mention
             # `slow` (tests/pytest_marker_prefilter.py): `-m slow` keeps a few
             # hundred tests, but collection imported every module in every
@@ -715,25 +712,10 @@ STEPS: tuple[Step, ...] = (
     ),
     Step(
         "slow-perf",
-        # Deliberately NOT parallelized, unlike "slow" above: every test in
-        # tests/test_performance.py and
-        # tests/test_header_scan_deadline_integration.py (whole-file
-        # `pytestmark = pytest.mark.slow` in the first; the second has one
-        # `@pytest.mark.slow` test,
-        # test_pathological_header_natural_cost_is_tracked, with its own 60s
-        # ceiling) measures real wall-clock time against a fixed budget
-        # (2s/5s/30s and 60s respectively) or fits a scaling exponent --
-        # running them concurrently with other CPU-heavy tests makes
-        # scheduler contention part of the measurement, which can fail (or
-        # distort) the gate with no actual product regression (Codex review,
-        # PR #1036). ci.yml's `slow-tests` job runs this step as-is, after
-        # "slow", never alongside it; performance.yml's own
-        # dedicated job only covers the first -- an acknowledged, separate
-        # gap in that workflow, not fixed here.
+        # Wall-clock scaling fits and deadline checks share one idle worker.
         _py(
             "pytest",
-            "tests/test_performance.py",
-            "tests/test_header_scan_deadline_integration.py",
+            *_SERIAL_SLOW_FILES,
             "-m",
             "slow",
             "--tb=short",
