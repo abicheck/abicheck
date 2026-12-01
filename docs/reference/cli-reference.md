@@ -93,6 +93,25 @@ Compare two ABI surfaces and report changes.
 | `--verbose`, `-v` | no | `False` | Enable verbose/debug output. | Action: `verbose` |
 | `--variant` | no | — | Which build variant to compare when an operand is a stored ProjectSnapshot package directory declaring more than one. Scope to one side with an 'old='/'new=' prefix, repeating the flag per side (e.g. --variant old=v1 --variant new=v2); a bare value applies to both. Defaults to the package's only variant when it declares exactly one; a usage error otherwise. No-op for a live directory/archive/single-file operand. | — |
 
+## `compare-clients`
+
+Compare one installed SDK across the clients in a YAML matrix.
+
+**Arguments**
+
+| Name | Required | Description |
+|---|:--:|---|
+| `sdk` | yes |  |
+| `matrix` | yes |  |
+
+**Options**
+
+| Option | Required | Default | Description | Same option on other surfaces |
+|---|:--:|---|---|---|
+| `--reports` | yes | — | Directory for each client’s Markdown and JSON reports. | — |
+| `--policy` | no | — | Comparison policy shared by all clients. | Action: `policy`; Reusable workflow: `policy` (check-single.yml, check-project.yml) |
+| `--new-label` | no | — | Candidate revision recorded for every capture. | Action: `old-label`, `new-label` |
+
 ## `deps`
 
 Inspect a binary's shared-library dependency stack.

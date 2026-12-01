@@ -43,6 +43,9 @@ MAX_BYTES: int = 4 * 1024**3
 
 def _get_cache_dir() -> Path:
     """Return the cache directory, deferring Path.home() to call time."""
+    temporary = os.environ.get("ABICHECK_TEMPORARY_SNAPSHOT_DIR")
+    if temporary:
+        return Path(temporary)
     xdg = os.environ.get("XDG_CACHE_HOME", "")
     if xdg:
         base = Path(xdg)
@@ -229,7 +232,8 @@ def _write_entry(
             except OSError:
                 pass
         _logger.debug("Cache store: %s → %s", binary_path.name, key[:12])
-        _evict_if_needed(base, protect=cache_file.name)
+        if not os.environ.get("ABICHECK_TEMPORARY_SNAPSHOT_DIR"):
+            _evict_if_needed(base, protect=cache_file.name)
     except Exception as exc:
         # Caching is a pure optimization layered on top of a real dump that
         # already succeeded — any failure here (disk full, an unserializable

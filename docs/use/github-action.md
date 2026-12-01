@@ -603,3 +603,40 @@ Released tags are listed on the
 [Releases page](https://github.com/abicheck/abicheck/releases). Once abicheck
 reaches a stable `1.0`, a floating `v1` major tag updated on each patch/minor
 release will become the recommended pin.
+
+### Compare a release with several client profiles
+
+Use `abicheck compare-clients SDK clients.yml --reports abi-reports` or the
+`actions/compare-clients` composite action with the same `sdk`, `matrix` and
+`reports` inputs. Install the compilers specified by the clients' configurations
+on the runner. An optional `policy` applies to every comparison and `new-label`
+identifies the candidate revision.
+
+```yaml
+native-clang:
+  baseline: native-clang.bundlefacts.zip
+  config: native-clang.yml
+castxml-gcc:
+  baseline: castxml-gcc.bundlefacts.zip
+  config: castxml-gcc.yml
+```
+
+Paths in this map are relative to the matrix file. Each config uses the
+ordinary `profiles`, `release.bindings` and `release.libraries` settings.
+Select the same SYCL profile for the device libraries in both configs. The
+command compares the original SDK inventory for each baseline and writes
+`<client>.md` and `<client>.json`. It runs clients sequentially and returns
+the maximum of their compare exit codes.
+
+A run shares a temporary snapshot directory across its clients. Reusable
+captures use the existing finished-snapshot cache, including its compiler,
+flags and header dependency checks, with compact JSON and zstd level 3.
+An incomplete cache key triggers a fresh extraction. The directory is removed
+after the run. To use this storage mode across separate CI commands, set
+`ABICHECK_TEMPORARY_SNAPSHOT_DIR` to a fresh job-owned directory and clean it
+up at job end. Temporary directories have no persistent-cache eviction quota.
+
+For Linux capture diagnostics, check out the abicheck source at the installed version, then run the following command from its root. Invoke `python scripts/profile_capture_walks.py
+dump ...` with the usual dump arguments. Its final stderr line gives the
+number of calls to each instrumented recursive visitor and the Python process
+peak RSS in bytes. Use a cold cache when measuring extraction.

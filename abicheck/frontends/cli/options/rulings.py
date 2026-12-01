@@ -592,6 +592,15 @@ DUMP_OPTION_RULINGS: dict[str, OptionRuling] = {
 #: ruling table, for the gate and its test mirror.
 RULINGS_BY_COMMAND: dict[str, dict[str, OptionRuling]] = {
     "compare": COMPARE_OPTION_RULINGS,
+    "compare-clients": {
+        "--reports": _keep(
+            "The publishing job selects a destination for this run, where every client writes its own report files."
+        ),
+        "--policy": COMPARE_OPTION_RULINGS["--policy"],
+        "--new-label": _keep(
+            "The CI job supplies the candidate revision for this run so every client capture records the same build."
+        ),
+    },
     "dump": DUMP_OPTION_RULINGS,
     "aggregate": AGGREGATE_OPTION_RULINGS,
     "project validate": PROJECT_VALIDATE_OPTION_RULINGS,
