@@ -13,8 +13,10 @@ def covers (mask : Nat) := (List.range 4).all fun r =>
                             argument s true == argument r true) &&
   (rows mask).any (fun s => s%2 == r%2)
 
-example : covers 7 = true := by decide
-example : (rows 7).length = 3 := by decide
+def virtualSelection : Nat := 7
+
+example : covers virtualSelection = true := by decide
+example : (rows virtualSelection).length = 3 := by decide
 example : ∀ m : Fin 16, covers m.val = true → 3 ≤ (rows m.val).length := by decide
 
 /-- Constructor tags: 1 is the two-int constructor, 2 the list constructor. -/
@@ -24,7 +26,9 @@ def ctor (braces updated : Bool) := if braces && updated then 2 else 1
 def ctorCovers (mask : Nat) := [false, true].all fun b =>
   [false, true].any fun s => mask.testBit s.toNat && ctor s true == ctor b true
 
-example : ctorCovers 3 = true := by decide
+def ctorSelection : Nat := 3
+
+example : ctorCovers ctorSelection = true := by decide
 example : ∀ m : Fin 4, ctorCovers m.val = true →
     ([false, true].filter (fun b => m.val.testBit b.toNat)).length = 2 := by decide
 
@@ -40,7 +44,9 @@ def adlCovers (mask : Nat) : Bool :=
   (rows mask).any (fun r => r.testBit 0 && !(r.testBit 1) && adlTarget r true == 1) &&
   (rows mask).any (fun r => !(r.testBit 0) && r.testBit 1 && adlTarget r true == 1)
 
-example : adlCovers 7 = true := by decide
+def adlSelection : Nat := 7
+
+example : adlCovers adlSelection = true := by decide
 example : ∀ m : Fin 16, adlCovers m.val = true → 3 ≤ (rows m.val).length := by decide
 
 end AbiLean.CallSiteUpgrade
