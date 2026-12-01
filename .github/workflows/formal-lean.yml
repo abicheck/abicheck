@@ -402,8 +402,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - {cc: gcc, cxx: g++}
-          - {cc: clang, cxx: clang++}
+          - {cc: gcc, cxx: g++, peer_cc: clang, peer_cxx: clang++}
+          - {cc: clang, cxx: clang++, peer_cc: gcc, peer_cxx: g++}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
@@ -428,7 +428,7 @@ jobs:
           fi
           python -m formal.experiments.language_scenarios --cc "$CC" --cxx "$CXX" ${selection[@]+"${selection[@]}"} | tee "$RUNNER_TEMP/language/witnesses.json"
           python -m formal.experiments.secondary_dispatch "$RUNNER_TEMP/language/secondary-dispatch.json" --cxx "$CXX"
-          python -m formal.experiments.build_profiles "$RUNNER_TEMP/language/build-profiles.json" --cc "$CC" --cxx "$CXX"
+          python -m formal.experiments.build_profiles "$RUNNER_TEMP/language/build-profiles.json" --cc "$CC" --cxx "$CXX" --peer-cc "${{ matrix.peer_cc }}" --peer-cxx "${{ matrix.peer_cxx }}"
           python -m formal.experiments.linux_l2_contracts "$RUNNER_TEMP/language/linux-l2.json" --cc "$CC" --cxx "$CXX"
           python -m formal.experiments.mixed_upgrade --cc "$CC" > "$RUNNER_TEMP/language/upgrades.json"
           python -m formal.experiments.language_evidence "$RUNNER_TEMP/language/evidence.json" --cc "$CC" --cxx "$CXX" --family "$CC" --operator-records "$RUNNER_TEMP/language/records" ${selection[@]+"${selection[@]}"}

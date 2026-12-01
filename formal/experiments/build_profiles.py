@@ -153,7 +153,7 @@ def boundary_cases():
 BOUNDARIES = dict((case[0], expectation) for case, expectation in boundary_cases())
 
 
-def observe(work, case, driver, row):
+def observe(work, case, row):
     name, old, new, client, library_source, client_source = case
     cpp = name == "dual-abi"
     language = "c++" if cpp else "c"
@@ -164,7 +164,7 @@ def observe(work, case, driver, row):
         library = directory / "libcase.so"
         subprocess.run(
             [
-                driver,
+                row[f"{version}_driver"],
                 *flags,
                 "-g",
                 "-shared",
@@ -201,7 +201,7 @@ def observe(work, case, driver, row):
     executable = work / "client"
     subprocess.run(
         [
-            driver,
+            row["client_driver"],
             *client,
             "-x",
             language,
@@ -300,26 +300,51 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--cc", default="gcc")
     parser.add_argument("--cxx", default="g++")
+    parser.add_argument(
+        "--peer-cc", help="second C compiler for mixed-toolchain witnesses"
+    )
+    parser.add_argument(
+        "--peer-cxx", help="second C++ compiler for mixed-toolchain witnesses"
+    )
     args = parser.parse_args()
+    if bool(args.peer_cc) != bool(args.peer_cxx):
+        parser.error("supply both peer compilers")
     rows = []
     with tempfile.TemporaryDirectory() as tmp:
         for case in (*CASES, *(case for case, _ in boundary_cases())):
             name, old, new, client, *_ = case
             driver = args.cxx if name == "dual-abi" else args.cc
-            row = dict(
-                case=name,
-                driver=driver,
-                old_flags=old,
-                new_flags=new,
-                client_flags=client,
-            )
-            rows.append(row)
-            try:
-                row["passed"] = observe(Path(tmp) / name, case, driver, row)
-            except (OSError, subprocess.SubprocessError) as exc:
-                row.update(passed=False, error=str(exc))
-            finally:
-                args.output.write_text(json.dumps(rows, indent=2) + "\n")
+            profiles = [(driver, driver)]
+            if args.peer_cc and name in {
+                "dual-abi",
+                "hidden-export",
+                "short-enums",
+                "pack/1/4",
+                "boundary/union/0/0/false/debug",
+                "pack/4/8",
+            }:
+                peer = args.peer_cxx if name == "dual-abi" else args.peer_cc
+                profiles.extend(((driver, peer), (peer, driver), (peer, peer)))
+            for new_driver, client_driver in profiles:
+                row = dict(
+                    case=name,
+                    driver=driver,
+                    old_driver=driver,
+                    new_driver=new_driver,
+                    client_driver=client_driver,
+                    old_flags=old,
+                    new_flags=new,
+                    client_flags=client,
+                )
+                rows.append(row)
+                try:
+                    row["passed"] = observe(
+                        Path(tmp) / str(len(rows)) / name, case, row
+                    )
+                except (OSError, subprocess.SubprocessError) as exc:
+                    row.update(passed=False, error=str(exc))
+                finally:
+                    args.output.write_text(json.dumps(rows, indent=2) + "\n")
     return int(any(not row["passed"] for row in rows))
 
 
