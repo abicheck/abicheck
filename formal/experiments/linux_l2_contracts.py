@@ -22,7 +22,7 @@ POINTERS = ("int **", "int *const *", "const int **", "const int *const *")
 SHAPES = {"II": ("long", "long"), "DD": ("double", "double"), "NN": ("long", "long")}
 
 
-def compile_artifact(directory, driver, cpp, declaration, definition):
+def compile_artifact(directory, driver, cpp, declaration, definition, *, standard=None):
     directory.mkdir()
     header = directory / ("api.hpp" if cpp else "api.h")
     header.write_text(declaration + "\n")
@@ -30,6 +30,7 @@ def compile_artifact(directory, driver, cpp, declaration, definition):
     subprocess.run(
         [
             driver,
+            *([f"-std={standard}"] if standard else []),
             "-shared",
             "-fPIC",
             "-O2",

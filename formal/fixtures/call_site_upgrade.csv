@@ -1,0 +1,6 @@
+virtual,base_default,3,7,1
+virtual,derived_default,5,5,1
+virtual,base_explicit,9,9,1
+virtual,derived_explicit,9,9,0
+constructor,braces,1,2,1
+constructor,parens,1,1,1

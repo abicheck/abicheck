@@ -130,6 +130,7 @@ def main():
     driver = shutil.which(args.cxx)
     if not driver:
         parser.error(f"missing compiler {args.cxx}")
+    driver = str(Path(driver).absolute())
     root = Path(__file__).resolve().parents[2]
     with (root / "abiforge/receipts/fragments/cells.csv").open() as stream:
         cells = [
@@ -155,9 +156,7 @@ def main():
                 gcc_options=None,
             )
 
-        for case, before, after in secondary_dispatch(
-            str(Path(driver).absolute()), Path(temp)
-        ):
+        for case, before, after in secondary_dispatch(driver, Path(temp)):
             old, new = case["old"], case["new"]
             for backend in ("castxml", "clang"):
                 a, b = extract(*before, backend), extract(*after, backend)

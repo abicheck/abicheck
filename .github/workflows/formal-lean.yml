@@ -145,6 +145,8 @@ jobs:
           diff -u ../fixtures/profile_boundaries.csv "$RUNNER_TEMP/boundaries.csv"
           lake env lean --run BuildProfileExport.lean > "$RUNNER_TEMP/build_profile_layout.csv"
           diff -u ../fixtures/build_profile_layout.csv "$RUNNER_TEMP/build_profile_layout.csv"
+          lake env lean --run CallSiteExport.lean > "$RUNNER_TEMP/call-site.csv"
+          diff -u ../fixtures/call_site_upgrade.csv "$RUNNER_TEMP/call-site.csv"
           lake env lean --run OverloadUpgradeExport.lean > "$RUNNER_TEMP/overload-upgrade.csv"
           diff -u ../fixtures/overload_upgrade.csv "$RUNNER_TEMP/overload-upgrade.csv"
           lake env lean --run ClientTypeExport.lean > "$RUNNER_TEMP/client-types.csv"
@@ -431,6 +433,7 @@ jobs:
             selection+=(--reduced)
           fi
           python -m formal.experiments.language_scenarios --cc "$CC" --cxx "$CXX" ${selection[@]+"${selection[@]}"} | tee "$RUNNER_TEMP/language/witnesses.json"
+          python -m formal.experiments.call_site_upgrade "$RUNNER_TEMP/language/call-site.json" --cxx "$CXX" "${selection[@]}"
           python -m formal.experiments.overload_upgrade "$RUNNER_TEMP/language/overload-upgrade.json" --cxx "$CXX" "${selection[@]}"
           python -m formal.experiments.client_type_checker "$RUNNER_TEMP/language/client-types.json" --cc "$CC" --cxx "$CXX"
           python -m formal.experiments.secondary_dispatch "$RUNNER_TEMP/language/secondary-dispatch.json" --cxx "$CXX"

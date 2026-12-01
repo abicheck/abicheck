@@ -1,0 +1,31 @@
+namespace AbiLean.CallSiteUpgrade
+
+/-- The static type supplies the default; an explicit argument bypasses both defaults.
+    Rows are base omitted, derived omitted, base explicit, derived explicit. -/
+def argument (row : Nat) (updated : Bool) : Nat :=
+  if row ≥ 2 then 9 else if row == 1 then 5 else if updated then 7 else 3
+
+def rows (mask : Nat) := (List.range 4).filter mask.testBit
+
+/-- Cover all argument-value transitions and both static receiver types. -/
+def covers (mask : Nat) := (List.range 4).all fun r =>
+  (rows mask).any (fun s => argument s false == argument r false &&
+                            argument s true == argument r true) &&
+  (rows mask).any (fun s => s%2 == r%2)
+
+example : covers 7 = true := by decide
+example : (rows 7).length = 3 := by decide
+example : ∀ m : Fin 16, covers m.val = true → 3 ≤ (rows m.val).length := by decide
+
+/-- Constructor tags: 1 is the two-int constructor, 2 the list constructor. -/
+def ctor (braces updated : Bool) := if braces && updated then 2 else 1
+
+/-- Cover every reachable constructor choice on rebuild. -/
+def ctorCovers (mask : Nat) := [false, true].all fun b =>
+  [false, true].any fun s => mask.testBit s.toNat && ctor s true == ctor b true
+
+example : ctorCovers 3 = true := by decide
+example : ∀ m : Fin 4, ctorCovers m.val = true →
+    ([false, true].filter (fun b => m.val.testBit b.toNat)).length = 2 := by decide
+
+end AbiLean.CallSiteUpgrade

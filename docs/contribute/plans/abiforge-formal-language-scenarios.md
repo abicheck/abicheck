@@ -212,3 +212,21 @@ The checker sees an overload addition as a risk. Rebuilding the int call against
 the unsigned-long addition demonstrates ambiguity. With the paired consumer
 probe the CLI reports an API break. A successful change of selected overload
 is observed by the executable and retains the checker's risk verdict.
+
+### Virtual defaults and list construction
+
+Each release pair has one unchanged client source. Both versions compile it,
+then the replay runs the old executable with both libraries and the new
+executable with the new library. Its output identifies the loaded library and
+the selected implementation or constructor. In the virtual family, a negative
+result would identify the base implementation.
+
+Changing only the base default from 3 to 7 affects a rebuilt call through
+the base reference. The same derived object called through its derived
+reference still receives 5, and explicit arguments remain 9. Three calls
+cover all value transitions and both receiver types. Full replay also checks
+the explicit argument through the derived reference. Adding a list constructor
+changes the rebuilt brace call while the parenthesized call keeps the two-int
+constructor. Lean proves the reduced sizes of three and two calls for these
+respective criteria. The workflow saves the observations and the findings
+from both header backends in `call-site.json`.
