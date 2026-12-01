@@ -1,6 +1,7 @@
 """Check same-source ELF rebuilds against a client linked to the old library."""
 
 import argparse
+import csv
 import json
 import os
 import subprocess
@@ -31,7 +32,38 @@ enum Mode { OFF, ON };
 int mode_width(const enum Mode *);
 int main(void) { printf("%d", mode_width(0)); return 0; }
 """
+OFFSET_CLIENT = (
+    "#include <stdio.h>\nstruct Payload; int offset(const struct Payload*);"
+    'int main(void){printf("%d\\n",offset(0));return 0;}'
+)
+
+LAYOUT_TABLE = Path(__file__).resolve().parents[1] / "fixtures/build_profile_layout.csv"
+with LAYOUT_TABLE.open() as table:
+    PACK_EXPECTATIONS = {
+        (old, new): (before, after, outcome)
+        for old, new, before, after, outcome in csv.reader(table)
+    }
+
+CONTROL_FLAGS = (
+    "-Os",
+    "-O3",
+    "-fno-inline",
+    "-fomit-frame-pointer",
+    "-ffunction-sections",
+)
 CASES = (
+    *((f"control/{flag}", [], [flag], [], API, API_CLIENT) for flag in CONTROL_FLAGS),
+    *(
+        (
+            f"pack/{old}/{new}",
+            [f"-fpack-struct={old}"],
+            [f"-fpack-struct={new}"],
+            [f"-fpack-struct={old}"],
+            LAYOUT,
+            OFFSET_CLIENT,
+        )
+        for old, new in PACK_EXPECTATIONS
+    ),
     ("hidden-export", [], ["-fvisibility=hidden"], [], API, API_CLIENT),
     (
         "explicit-export",
@@ -56,8 +88,7 @@ CASES = (
         ["-fpack-struct=1"],
         [],
         LAYOUT,
-        "#include <stdio.h>\nstruct Payload; int offset(const struct Payload*);"
-        'int main(void){printf("%d\\n",offset(0));return 0;}',
+        OFFSET_CLIENT,
     ),
     (
         "dual-abi",
@@ -141,7 +172,18 @@ def observe(work, case, driver, row):
     before, after = row["old"], row["new"]
     if before["code"] != 0:
         return False
-    if name in {"optimization", "explicit-export"}:
+    if name.startswith("pack/"):
+        _, old_cap, new_cap = name.split("/")
+        old_offset, new_offset, expected = PACK_EXPECTATIONS[old_cap, new_cap]
+        if after["code"] or (before["stdout"], after["stdout"]) != (
+            old_offset,
+            new_offset,
+        ):
+            return False
+        if expected == "compatible":
+            return verdict in {"NO_CHANGE", "COMPATIBLE"}
+        return verdict == "BREAKING" and "TYPE_FIELD_OFFSET_CHANGED" in kinds
+    if name.startswith("control/") or name in {"optimization", "explicit-export"}:
         return after["code"] == 0 and verdict in {"NO_CHANGE", "COMPATIBLE"}
     if name == "hidden-export":
         return (
