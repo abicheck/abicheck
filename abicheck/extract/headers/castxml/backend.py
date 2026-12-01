@@ -319,8 +319,9 @@ def castxml_dump(
         # clang_semantics_join).
         # Uninstantiated templates can disappear completely from the XML.
         # Pass the actual parse language, including a successful C++ retry.
-        clang_inputs["lang"] = "c++" if parsed_cpp else "c"
-        return join_clang_semantics(joined, key, **clang_inputs)
+        return join_clang_semantics(
+            joined, key, resolved_lang_mode="c++" if parsed_cpp else "c", **clang_inputs
+        )
 
     if _expected_acquisition_key is not None and key != _expected_acquisition_key:
         raise SnapshotError("header inputs changed before CastXML acquisition started")

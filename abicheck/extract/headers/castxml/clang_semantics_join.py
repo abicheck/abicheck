@@ -470,6 +470,7 @@ def join_clang_semantics(
     lang: str | None,
     extra_hash_dirs: tuple[Path, ...],
     exported_symbols: frozenset[str],
+    resolved_lang_mode: str | None = None,
 ) -> Element:
     """Return *root* carrying clang's ``noexcept``, concept and
     template-parameter default facts.
@@ -478,7 +479,8 @@ def join_clang_semantics(
     specification, a concept or a ``requires``-clause, is returned untouched
     and costs nothing: castxml's values stand.
     """
-    cxx = lang == "c++" or (lang is None and _is_cxx_root(root))
+    mode = resolved_lang_mode or lang
+    cxx = mode == "c++" or (mode is None and _is_cxx_root(root))
     # A variable's alignment specifier is C's too: the parse runs for any root
     # whose preprocessed code spells one (an absent table cannot be ruled out).
     spelled = read_preprocessed_text(root)
@@ -504,7 +506,7 @@ def join_clang_semantics(
         or path.startswith(dirs)
     }
     wants_constexpr = (
-        lang != "c"
+        mode != "c"
         and (spelled is None or spelled.has_constexpr is not False)
         and any(
             el.get("inline") == "1"
@@ -575,6 +577,7 @@ def join_clang_semantics(
                 sysroot=sysroot,
                 nostdinc=nostdinc,
                 lang=lang,
+                resolved_lang_mode=resolved_lang_mode,
                 extra_hash_dirs=extra_hash_dirs,
                 exported_symbols=exported_symbols,
             )

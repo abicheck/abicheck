@@ -99,10 +99,10 @@
       "abicheck/extract/headers/backend_registry.py": "5223cf34abe3322c36cf70d9381f22a8c079408aca80a1559b82f7d007c7cccb",
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
       "abicheck/extract/headers/castxml/abi_fundamental.py": "1317349eb6f7c59851d049270b8065a22c3d2465fa44b714ade2c9c45bda8d50",
-      "abicheck/extract/headers/castxml/backend.py": "bfb8c1cd627fe1a4719255d8f7e1e4db30afdeb4723ec696547e928331fba91a",
+      "abicheck/extract/headers/castxml/backend.py": "461580793e6905c311940021a79c2569cc7a77bd1ce6a4a9153b04d3d0a0f784",
       "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
       "abicheck/extract/headers/castxml/clang_semantics.py": "826501c511a8d7a0b5654f1872130f7bdea579aa00343d22845e6d35cdd49600",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "8f78e52eafd9cd7bdb5b5def3252312a5389357b38255b3bb64f9209a12da102",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "b01b4137c9090aa52b2e6af37d83a259620a65e37fea23f8b4b300181c6d22aa",
       "abicheck/extract/headers/castxml/context.py": "9825e80628d568a0ed79a67046aba2b4ecc1ec79c27f32d63ba724c57249e9f2",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "1480218726fc8db4dd5aa7bb925920f1427b6571f74dcc8b43a5657d87eedc9c",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -251,9 +251,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "fd83bc975118cbdefab210cd89bd5ff5eca74d26b1b942ebed376c31008fcf88",
+    "fingerprint": "e7a12ff531e917fba4bb636d742de8cb43901ea7f4a01228bee4d51d19c2ff5c",
     "generation": 107,
-    "reason": "Record template-only C++ and public class template argument counts."
+    "reason": "Use the resolved parse language without changing the caller's header cache key."
   },
   "resolver": {
     "files": {
