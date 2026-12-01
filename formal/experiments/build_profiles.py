@@ -1,0 +1,170 @@
+"""Check same-source ELF rebuilds against a client linked to the old library."""
+
+import argparse
+import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+from abiforge.checkers.abicheck import judged, snapshot
+
+# Packing is observed without passing differently laid-out objects across the ABI.
+LAYOUT = """
+#include <stddef.h>
+struct Payload { char tag; int value; };
+int offset(const struct Payload *p) { (void)p; return offsetof(struct Payload, value); }
+"""
+STRING = """
+#include <string>
+int length(const std::string& s) { return s.size(); }
+"""
+CASES = (
+    (
+        "optimization",
+        ["-O0"],
+        ["-O2"],
+        ["-O0"],
+        "int api(void){return 42;}",
+        "int api(void); int main(void){return api()!=42;}",
+    ),
+    (
+        "packing",
+        [],
+        ["-fpack-struct=1"],
+        [],
+        LAYOUT,
+        "#include <stdio.h>\nstruct Payload; int offset(const struct Payload*);"
+        'int main(void){printf("%d\\n",offset(0));return 0;}',
+    ),
+    (
+        "dual-abi",
+        ["-D_GLIBCXX_USE_CXX11_ABI=0"],
+        ["-D_GLIBCXX_USE_CXX11_ABI=1"],
+        ["-D_GLIBCXX_USE_CXX11_ABI=0"],
+        STRING,
+        '#include <string>\nint length(const std::string&); int main(){return length("abc")!=3;}',
+    ),
+)
+
+
+def observe(work, case, driver, row):
+    name, old, new, client, library_source, client_source = case
+    cpp = name == "dual-abi"
+    language = "c++" if cpp else "c"
+    snapshots = []
+    for version, flags in (("old", old), ("new", new)):
+        directory = work / version
+        directory.mkdir(parents=True)
+        library = directory / "libcase.so"
+        subprocess.run(
+            [
+                driver,
+                *flags,
+                "-g",
+                "-shared",
+                "-fPIC",
+                "-x",
+                language,
+                "-",
+                "-o",
+                library,
+            ],
+            input=library_source,
+            text=True,
+            check=True,
+        )
+        snapshots.append(
+            snapshot(
+                library,
+                [],
+                version=version,
+                is_cxx=cpp,
+                backend="clang",
+                gcc_options=None,
+            )
+        )
+    executable = work / "client"
+    subprocess.run(
+        [
+            driver,
+            *client,
+            "-x",
+            language,
+            "-",
+            "-L",
+            work / "old",
+            "-lcase",
+            "-o",
+            executable,
+        ],
+        input=client_source,
+        text=True,
+        check=True,
+    )
+    for version in ("old", "new"):
+        result = subprocess.run(
+            [executable],
+            env={**os.environ, "LD_LIBRARY_PATH": str(work / version), "LC_ALL": "C"},
+            capture_output=True,
+            text=True,
+        )
+        row[version] = dict(
+            code=result.returncode,
+            stdout=result.stdout.strip(),
+            stderr=result.stderr.strip(),
+        )
+    verdict, kinds, _, _ = judged(*snapshots)
+    row.update(verdict=verdict, kinds=sorted(kinds))
+    before, after = row["old"], row["new"]
+    if before["code"] != 0:
+        return False
+    if name == "optimization":
+        return after["code"] == 0 and verdict in {"NO_CHANGE", "COMPATIBLE"}
+    if name == "packing":
+        return (
+            after["code"] == 0
+            and int(before["stdout"]) > 1
+            and after["stdout"] == "1"
+            and verdict == "BREAKING"
+            and any("OFFSET" in k for k in kinds)
+        )
+    return (
+        after["code"] != 0
+        and "undefined symbol" in after["stderr"]
+        and "length" in after["stderr"]
+        and verdict == "BREAKING"
+        and "GLIBCXX_DUAL_ABI_CHANGED" in kinds
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--cc", default="gcc")
+    parser.add_argument("--cxx", default="g++")
+    args = parser.parse_args()
+    rows = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for case in CASES:
+            name, old, new, client, *_ = case
+            driver = args.cxx if name == "dual-abi" else args.cc
+            row = dict(
+                case=name,
+                driver=driver,
+                old_flags=old,
+                new_flags=new,
+                client_flags=client,
+            )
+            rows.append(row)
+            try:
+                row["passed"] = observe(Path(tmp) / name, case, driver, row)
+            except (OSError, subprocess.SubprocessError) as exc:
+                row.update(passed=False, error=str(exc))
+            finally:
+                args.output.write_text(json.dumps(rows, indent=2) + "\n")
+    return int(any(not row["passed"] for row in rows))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
