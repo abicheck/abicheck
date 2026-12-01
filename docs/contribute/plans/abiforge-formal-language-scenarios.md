@@ -143,8 +143,8 @@ A passing result for one row contributes no coverage to another.
 | Itanium C++ ABI obligation on Linux x86-64 | Witness | Current gate |
 | --- | --- | --- |
 | The secondary base's virtual slot continues to select the declared override | The library returns a Right pointer into a Both object. An independently linked client calls both slots and reads a member of Both through each override. | Two declaration orders, both upgrade directions and both identity controls. The checker must name Right and the old and new positions of each moved method. |
-| A changed base-subobject offset still adjusts the receiver correctly when the slot order is fixed | Retain both methods, vary the primary base size, test the old client's conversion from Both to Right. | Open in this campaign. |
-| A covariant override adjusts the returned pointer to the caller's expected subobject | Call through the secondary base and compare the returned pointer with an independently obtained base address. | Open in this campaign. |
+| A changed base-subobject offset still adjusts the receiver correctly when the slot order is fixed | Keep the secondary slot fixed and vary the primary base payload from one long to three. Compare the client's conversion with the library's address. | Two identity controls and both directions. The addresses differ on both crossed runs. |
+| A covariant override adjusts the returned pointer to the caller's expected subobject | Return a separate object through a covariant override. Compare the result with its independently obtained secondary-base address and also exercise a null return. | Runs in the same four layout comparisons. Each call through the library-supplied receiver must reach the override and return the expected address. |
 
 Run `python -m formal.experiments.secondary_dispatch result.json --cxx g++`
 or select clang++. The CI artifact is `secondary-dispatch.json`. Matched
@@ -196,3 +196,19 @@ header-based verdict is `COMPATIBLE_WITH_RISK`. A previously valid non-throwing
 function pointer that fails to initialize produces `consumer_probe_rejected`
 and raises the verdict to `API_BREAK`. Changing a variadic prototype in either
 direction already produces `BREAKING` under the default ABI policy.
+
+### Old and rebuilt overload clients
+
+The baseline exports `f(long)`. One upgrade adds `f(int)`, another adds
+`f(unsigned long)`, and an identity control retains the original declarations.
+The same C++17 source calls with `0` or `0L`. A return marker identifies both
+the loaded library and the selected overload. Each old executable runs with
+both libraries. Accepted rebuilt clients also run with the new library.
+
+The full replay has six edit/argument pairs. Lean proves five suffice to cover
+every reachable (edit, rebuilt outcome) and both argument types, and that no
+smaller subset suffices. The only omitted PR row is the second identity call.
+The checker sees an overload addition as a risk. Rebuilding the int call against
+the unsigned-long addition demonstrates ambiguity. With the paired consumer
+probe the CLI reports an API break. A successful change of selected overload
+is observed by the executable and retains the checker's risk verdict.

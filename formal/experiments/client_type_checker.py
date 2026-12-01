@@ -54,6 +54,33 @@ def source_parts(family, api, client, bound):
     return source.split("\n", 1)
 
 
+def compare_with_clients(old_path, new_path, old_matrix, new_matrix, report):
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "abicheck",
+            "compare",
+            old_path,
+            new_path,
+            "--build-info",
+            f"old={old_matrix}",
+            "--build-info",
+            f"new={new_matrix}",
+            "-o",
+            f"json={report}",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    if proc.returncode not in (0, 2, 4):
+        raise RuntimeError(proc.stderr)
+    data = json.loads(report.read_text())
+    report.unlink()
+    return data, proc.returncode
+
+
 def replay(work, cc, cxx):
     @cache
     def artifact(family, api, bound):
@@ -142,29 +169,9 @@ def replay(work, cc, cxx):
             b, new_path, new_matrix, new_results = extract(family, new, 7, backend)
             verdict, kinds, _, _ = judged(a, b)
             report = work / "compare.json"
-            proc = subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "abicheck",
-                    "compare",
-                    old_path,
-                    new_path,
-                    "--build-info",
-                    f"old={old_matrix}",
-                    "--build-info",
-                    f"new={new_matrix}",
-                    "-o",
-                    f"json={report}",
-                ],
-                capture_output=True,
-                text=True,
-                timeout=120,
+            data, exit_code = compare_with_clients(
+                old_path, new_path, old_matrix, new_matrix, report
             )
-            if proc.returncode not in (0, 2, 4):
-                raise RuntimeError(proc.stderr)
-            data = json.loads(report.read_text())
-            report.unlink()
             detected = {
                 c["symbol"]
                 for c in data["changes"]
@@ -188,7 +195,7 @@ def replay(work, cc, cxx):
                 sorted(i for i, _, _ in clients) == [0, 1]
                 and observed_clients == [list(client) for client in clients]
                 and {c["kind"] for c in data["changes"]} == expected_report_kinds
-                and proc.returncode
+                and exit_code
                 == {"BREAKING": 4, "API_BREAK": 2}.get(expected_combined, 0)
                 and (verdict, kinds) == (expected, expected_kinds)
                 and rejected == detected
@@ -205,7 +212,7 @@ def replay(work, cc, cxx):
                 expected_rejected=sorted(rejected),
                 detected_rejected=sorted(detected),
                 combined_verdict=data["verdict"],
-                exit_code=proc.returncode,
+                exit_code=exit_code,
                 passed=passed,
             )
 
