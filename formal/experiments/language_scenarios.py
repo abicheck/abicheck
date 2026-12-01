@@ -13,6 +13,8 @@ from collections import Counter
 from functools import cache
 from pathlib import Path
 
+from abiforge.model.client_type_matrix import array_client, noexcept_client
+
 TABLE = Path(__file__).resolve().parents[1] / "fixtures/language_scenarios.csv"
 QUAL = ("", "const ", "volatile ", "const volatile ")
 REF = ("&", "const &", "&&", "const &&")
@@ -51,8 +53,35 @@ def check_source(cc, language, source, work, *, diagnostic=None, execute=False):
     return True
 
 
-def replay(cc, cxx, work, reduced):
+def replay_client_types(cc, cxx, work, reduced):
     totals = Counter()
+    with TABLE.with_name("client_type_matrix.csv").open() as fixture:
+        for family, *fields in csv.reader(fixture):
+            old, new, client, before, after, selected = map(int, fields)
+            if reduced and not selected:
+                continue
+            for api, bound, expected in ((old, 3, before), (new, 7, after)):
+                if family == "array":
+                    source = array_client(bool(api), bool(client), outer_bound=bound)
+                    driver, language = cc, "c"
+                    diagnostics = ("incompatible pointer",)
+                elif family == "noexcept":
+                    source = noexcept_client(bool(api), bool(client))
+                    driver, language = cxx, "c++"
+                    diagnostics = ("invalid conversion", "exception specification")
+                else:
+                    raise ValueError(family)
+                actual = check_source(
+                    driver, language, source, work, diagnostic=diagnostics
+                )
+                if (actual is True) != bool(expected):
+                    raise ValueError((family, fields, source, actual))
+            totals[family] += 1
+    return totals
+
+
+def replay(cc, cxx, work, reduced):
+    totals = replay_client_types(cc, cxx, work, reduced)
     seen = set()
 
     @cache

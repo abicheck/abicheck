@@ -145,6 +145,8 @@ jobs:
           diff -u ../fixtures/profile_boundaries.csv "$RUNNER_TEMP/boundaries.csv"
           lake env lean --run BuildProfileExport.lean > "$RUNNER_TEMP/build_profile_layout.csv"
           diff -u ../fixtures/build_profile_layout.csv "$RUNNER_TEMP/build_profile_layout.csv"
+          lake env lean --run ClientTypeExport.lean > "$RUNNER_TEMP/client-types.csv"
+          diff -u ../fixtures/client_type_matrix.csv "$RUNNER_TEMP/client-types.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
           diff -u ../fixtures/language_scenarios.csv "$RUNNER_TEMP/language.csv"
 

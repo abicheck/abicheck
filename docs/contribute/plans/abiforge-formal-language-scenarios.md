@@ -157,3 +157,21 @@ The artifact also groups the historical fragment receipt's L2 unknown cells by
 their recorded reason. All 106 of 288 point to an unrecorded build-time
 `-fpack-struct` flag. This classifies the stored evidence. It does not establish
 that every undecided row is inherently undecidable from the distributed ELF.
+
+### Minimum source-client matrices
+
+The language replay generates two headers and compiles the same client against
+each. For C11, the API takes a two-dimensional array parameter. The outer
+bound changes from 3 to 7 and decays in the parameter type. The inner bound
+is 2 or 3 and must match the client's pointer-to-array type. For C++17, the
+API function and the client's function-pointer slot can each be potentially
+throwing or non-throwing. A potentially throwing function cannot initialize
+a non-throwing slot.
+
+Each family has eight triples (old API, new API, client). The reduced PR
+replay uses five per family per compiler. It covers every old/new, old/client
+and new/client value pair, every reachable pair of compile outcomes, and
+each edit direction that rejects a previously accepted client. Lean checks
+the selected subset against all eight triples and proves the lower bound by
+checking all 256 subsets. The scheduled and manual runs replay all eight.
+These counts measure source compatibility for these two type rules.
