@@ -440,6 +440,8 @@ jobs:
             PYTHONPATH=. python research/standard-space/single-factors/audit_paired_clients.py --std c++17 \
               --edit bool --edit alias --edit remove-header-guard --edit constexpr-runtime-client \
               > "$RUNNER_TEMP/language/paired-clients.csv"
+            PYTHONPATH=. python research/standard-space/single-factors/audit_lookup_contracts.py --std c++17 \
+              > "$RUNNER_TEMP/language/header-lookup.csv"
           fi
           python -m formal.experiments.client_type_checker "$RUNNER_TEMP/language/client-types.json" --cc "$CC" --cxx "$CXX"
           python -m formal.experiments.secondary_dispatch "$RUNNER_TEMP/language/secondary-dispatch.json" --cxx "$CXX"

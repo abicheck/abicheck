@@ -46,6 +46,7 @@ class CastxmlClangSemantics:
         "mention_files",
         "noexcept",
         "template_defaults",
+        "class_template_arities",
         "variable_alignment",
     )
 
@@ -58,7 +59,9 @@ class CastxmlClangSemantics:
         variable_alignment: dict[str, int] | None = None,
         record_call_traits: dict[str, bool] | None = None,
         constexpr: dict[str, bool] | None = None,
+        class_template_arities: list[tuple[str, int, str]] | None = None,
     ) -> None:
+        self.class_template_arities = class_template_arities
         self.constexpr = constexpr or {}
         self.record_call_traits = record_call_traits or {}
         self.noexcept = noexcept
@@ -147,6 +150,7 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
     alignment = loaded.get("variable_alignment")
     return CastxmlClangSemantics(
         constexpr=loaded.get("constexpr"),
+        class_template_arities=loaded.get("class_template_arities"),
         record_call_traits=loaded.get("record_call_traits"),
         noexcept=None
         if noexcept is None

@@ -184,8 +184,8 @@ class AbiSnapshot:
     # encoding in model/concept_constraint.py). None: not modelled (castxml, a C parse, no declared public set, an older dump).
     # Persisted as the ``abicheck.cxx_concept_constraints`` extension fact of the debug section.
     cxx_concept_constraints: dict[str, str] | None = field(default=None, kw_only=True)
-    # Public headers' template-parameter defaults (model/template_default_table.py);
-    # None: not modelled. Extension fact ``abicheck.cxx_template_defaults``.
+    # Public template facts from the header AST. None means the table was not collected.
+    class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
     cxx_template_defaults: dict[str, TemplateDefaults] | None = field(
         default=None, kw_only=True
     )

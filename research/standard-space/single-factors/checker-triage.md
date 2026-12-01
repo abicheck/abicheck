@@ -11,15 +11,14 @@ public comparison workflow both with and without the paired probe findings.
 
 | Old client against replacement | Pairs | L2 alone | With paired probes |
 | --- | ---: | --- | --- |
-| Both compilers reject | 1,320 | 442 BREAKING, 400 API_BREAK, 454 NO_CHANGE, 16 COMPATIBLE_WITH_RISK, 8 COMPATIBLE | 442 BREAKING, 878 API_BREAK |
+| Both compilers reject | 1,320 | 442 BREAKING, 415 API_BREAK, 435 NO_CHANGE, 20 COMPATIBLE_WITH_RISK, 8 COMPATIBLE | 442 BREAKING, 878 API_BREAK |
 | Both compilers accept | 89 | 77 NO_CHANGE, 7 COMPATIBLE_WITH_RISK, 5 API_BREAK | Same verdicts, zero consumer rejection findings |
 
 Each rejected client was identified by name on both compilers. For example,
 removing an include guard breaks a client that includes the header twice;
-removing a default template argument breaks a client that omits the argument.
-Both can give NO_CHANGE at L2. To improve header-only coverage, start with
-default template arguments and the declarations made visible by using and
-namespace aliases. A compiler probe remains necessary to attribute a break
+the saved L2 snapshots still give NO_CHANGE for this use. Removing a
+template parameter default now gives API_BREAK at L2 for a class template whose
+minimum argument count increases. A compiler probe remains necessary to attribute a break
 to a particular use. Five compiling runtime-only constexpr clients received
 API_BREAK because other clients may require a constant expression.
 
@@ -34,10 +33,39 @@ Run one edition from the repository root with GCC, Clang and CastXML on PATH:
 PYTHONPATH=. python research/standard-space/single-factors/audit_paired_clients.py --std c++17 > cxx17.csv
 ```
 
-The five editions took 5 min 50 s elapsed locally with up to four parallel
+The pre-fix audit of five editions took 5 min 50 s elapsed locally with up to four parallel
 workers. PR CI exercises four representative edits. Scheduled and manual runs
 replay every registered edit in five edition jobs and upload their CSVs.
 
+
+## Header-only template and lookup replay
+
+Extractor generation 107 retains the minimum number of explicit arguments
+for a namespace-scope class template. A trailing pack contributes zero.
+CastXML uses its actual C++ parse mode even when the XML contains only
+unmangled C exports. Removing a default or adding a required argument now
+reaches API_BREAK on all 15 registered template cases across the five editions.
+Stored snapshots retain the fact. Snapshots made before this change can be
+regenerated from the headers to pick it up. Four concept/constraint cases
+also moved from NO_CHANGE to COMPATIBLE_WITH_RISK. Of the 1,320 compiler
+rejections, 857 now receive a strict L2 verdict (842 previously).
+
+[Header lookup results](header-lookup-results.csv) record a separate replay
+using only the old public header to generate small C++ programs. The replay
+asks Clang for the baseline AST, freezes the generated expressions, and
+submits the same probes on both releases through the checker's matrix API.
+Both GCC and Clang reject 25 previously valid expressions across the five
+editions and preserve 25 others. Another 15 expressions already failed on
+the baseline and are excluded from rejection findings. For all 25 edition/edit
+pairs the stored L2 snapshots alone give NO_CHANGE; paired header-derived
+probes give API_BREAK. The replay exercises namespace aliases, namespace
+imports, zero-argument inherited overloads and repeated inclusion.
+
+```sh
+PYTHONPATH=. python research/standard-space/single-factors/audit_lookup_contracts.py
+```
+
+## Historical C++11 baseline
 
 The baseline has 251 source rejections and 14 compiling controls. Of the
 251, 104 returned NO_CHANGE, COMPATIBLE or COMPATIBLE_WITH_RISK on the

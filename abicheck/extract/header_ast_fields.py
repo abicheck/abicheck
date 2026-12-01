@@ -66,7 +66,11 @@ from .headers.castxml.clang_semantics import (
     castxml_template_defaults,
 )
 from .headers.clang.concept_constraints import collect_cxx_concept_constraints
-from .headers.clang.template_default_entries import collect_cxx_template_defaults
+from .headers.clang.template_default_entries import (
+    public_class_template_arities,
+    public_template_defaults,
+    template_default_entries,
+)
 from .semantic_normalizer import normalize_header_ast
 
 __all__ = ["AST_SCOPE_ATTRIBUTES", "HeaderAstFields", "parse_header_ast_fields"]
@@ -121,6 +125,7 @@ class HeaderAstFields:
     cxx_concept_constraints: dict[str, str] | None = field(default=None, kw_only=True)
     #: The public headers' template-parameter defaults (ADR-085 D1), read from
     #: the clang AST by both backends; ``None`` when not modelled.
+    class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
     cxx_template_defaults: dict[str, TemplateDefaults] | None = field(
         default=None, kw_only=True
     )
@@ -142,6 +147,7 @@ class HeaderAstFields:
             ),
             "cxx_concept_constraints": self.cxx_concept_constraints,
             "cxx_template_defaults": self.cxx_template_defaults,
+            "class_template_min_args": self.class_template_min_args,
             "std_reexports": self.std_reexports,
         }
 
@@ -161,20 +167,35 @@ def _std_reexports(parser: object, producer: str) -> dict[str, str] | None:
     return clang_std_reexports(root, segs, dirs, have_public_set)
 
 
-def _template_defaults(
+def _template_tables(
     parser: object, producer: str
-) -> dict[str, TemplateDefaults] | None:
-    """The template-default table of a C++ parse (``None``: not modelled),
-    read the same way as :func:`_concept_constraints`."""
+) -> tuple[dict[str, TemplateDefaults] | None, dict[str, int] | None]:
+    from xml.etree.ElementTree import Element
+
+    from .headers.castxml.clang_semantics import load_clang_semantics
+
     root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
-    segs = getattr(parser, "_pub_header_segs", [])
-    dirs = getattr(parser, "_pub_dir_segs", [])
-    have_public_set = bool(getattr(parser, "_have_public_set", False))
+    headers = getattr(parser, "_pub_header_segs", [])
+    directories = getattr(parser, "_pub_dir_segs", [])
+    if not getattr(parser, "_have_public_set", False):
+        return None, None
     if producer == "castxml":
-        return castxml_template_defaults(root, segs, dirs, have_public_set)
-    if not getattr(parser, "_is_cxx", False):
-        return None
-    return collect_cxx_template_defaults(root, segs, dirs, have_public_set)
+        defaults = castxml_template_defaults(root, headers, directories, True)
+        arities = (
+            load_clang_semantics(root).class_template_arities
+            if isinstance(root, Element)
+            else None
+        )
+        return defaults, None if arities is None else public_class_template_arities(
+            arities, headers, directories
+        )
+    if not isinstance(root, dict) or not getattr(parser, "_is_cxx", False):
+        return None, None
+    entries: list[tuple[str, int, str]] = []
+    defaults = public_template_defaults(
+        template_default_entries(root, arities=entries), headers, directories
+    )
+    return defaults, public_class_template_arities(entries, headers, directories)
 
 
 def _concept_constraints(parser: object, producer: str) -> dict[str, str] | None:
@@ -272,6 +293,7 @@ def _parse_header_ast_legacy(
     typedef_entity_ids = parser.parse_typedef_entity_ids()
     constants = parser.parse_constants()
     constant_entity_ids = parser.parse_constant_entity_ids()
+    defaults, arities = _template_tables(parser, producer)
     return HeaderAstFields(
         functions=functions,
         variables=variables,
@@ -286,7 +308,8 @@ def _parse_header_ast_legacy(
         # Replaced before this private intermediate leaves this module.
         semantic_ir=SemanticIR(),
         cxx_concept_constraints=_concept_constraints(parser, producer),
-        cxx_template_defaults=_template_defaults(parser, producer),
+        cxx_template_defaults=defaults,
+        class_template_min_args=arities,
         std_reexports=_std_reexports(parser, producer),
         # What the parse could not read stays visible (ADR-063/064): its own
         # failed optional passes, and type spellings it left unresolved.

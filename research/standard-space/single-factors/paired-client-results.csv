@@ -48,7 +48,7 @@ c++11,header,using-overload,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/clie
 c++11,header,enum-constant,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enumerator-definition,enum_member_value_changed
 c++11,header,alignment,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,alignment-specifier,type_alignment_changed type_size_changed
 c++11,header,constexpr-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,decl-specifier,func_constexpr_removed
-c++11,header,template-default,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-parameter,
+c++11,header,template-default,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter,mandatory_template_param_added template_param_default_changed
 c++11,header,explicit-conversion,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,function-specifier,ctor_explicit_added
 c++11,header,inline-body-control,,,NO_CHANGE,NO_CHANGE,,compound-statement,
 c++11,header,rename-parameter-control,,,COMPATIBLE_WITH_RISK,COMPATIBLE_WITH_RISK,,parameter-declaration,param_renamed public_not_exported
@@ -150,8 +150,8 @@ c++11,header,specialize-other-argument,clang gcc,,API_BREAK,API_BREAK,clang/clie
 c++11,header,instantiate-in-header,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,explicit-instantiation,
 c++11,header,rename-class-template,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-name,
 c++11,header,retarget-specialized-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,template-id,type_added typedef_base_changed
-c++11,header,require-second-template-argument,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-parameter-list,
-c++11,header,drop-default-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,type-parameter,
+c++11,header,require-second-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter-list,mandatory_template_param_added
+c++11,header,drop-default-type,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,type-parameter,mandatory_template_param_added template_param_default_changed
 c++11,header,dependent-member-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,typename-specifier,
 c++11,header,change-pack-pointer-depth,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,abstract-pack-declarator,
 c++11,header,remove-unnamed-pack,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noptr-abstract-pack-declarator,
@@ -343,7 +343,7 @@ c++14,header,using-overload,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/clie
 c++14,header,enum-constant,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enumerator-definition,enum_member_value_changed
 c++14,header,alignment,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,alignment-specifier,type_alignment_changed type_size_changed
 c++14,header,constexpr-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,decl-specifier,func_constexpr_removed
-c++14,header,template-default,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-parameter,
+c++14,header,template-default,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter,mandatory_template_param_added template_param_default_changed
 c++14,header,explicit-conversion,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,function-specifier,ctor_explicit_added
 c++14,header,inline-body-control,,,NO_CHANGE,NO_CHANGE,,compound-statement,
 c++14,header,rename-parameter-control,,,COMPATIBLE_WITH_RISK,COMPATIBLE_WITH_RISK,,parameter-declaration,param_renamed public_not_exported
@@ -445,8 +445,8 @@ c++14,header,specialize-other-argument,clang gcc,,API_BREAK,API_BREAK,clang/clie
 c++14,header,instantiate-in-header,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,explicit-instantiation,
 c++14,header,rename-class-template,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-name,
 c++14,header,retarget-specialized-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,template-id,type_added typedef_base_changed
-c++14,header,require-second-template-argument,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-parameter-list,
-c++14,header,drop-default-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,type-parameter,
+c++14,header,require-second-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter-list,mandatory_template_param_added
+c++14,header,drop-default-type,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,type-parameter,mandatory_template_param_added template_param_default_changed
 c++14,header,dependent-member-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,typename-specifier,
 c++14,header,change-pack-pointer-depth,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,abstract-pack-declarator,
 c++14,header,remove-unnamed-pack,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noptr-abstract-pack-declarator,
@@ -639,7 +639,7 @@ c++17,header,using-overload,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/clie
 c++17,header,enum-constant,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enumerator-definition,enum_member_value_changed
 c++17,header,alignment,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,alignment-specifier,type_alignment_changed type_size_changed
 c++17,header,constexpr-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,decl-specifier,func_constexpr_removed
-c++17,header,template-default,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-parameter,
+c++17,header,template-default,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter,mandatory_template_param_added template_param_default_changed
 c++17,header,explicit-conversion,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,function-specifier,ctor_explicit_added
 c++17,header,inline-body-control,,,NO_CHANGE,NO_CHANGE,,compound-statement,
 c++17,header,rename-parameter-control,,,COMPATIBLE_WITH_RISK,COMPATIBLE_WITH_RISK,,parameter-declaration,param_renamed public_not_exported
@@ -731,8 +731,8 @@ c++17,header,specialize-other-argument,clang gcc,,API_BREAK,API_BREAK,clang/clie
 c++17,header,instantiate-in-header,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,explicit-instantiation,
 c++17,header,rename-class-template,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-name,
 c++17,header,retarget-specialized-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,template-id,type_added typedef_base_changed
-c++17,header,require-second-template-argument,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-parameter-list,
-c++17,header,drop-default-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,type-parameter,
+c++17,header,require-second-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter-list,mandatory_template_param_added
+c++17,header,drop-default-type,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,type-parameter,mandatory_template_param_added template_param_default_changed
 c++17,header,dependent-member-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,typename-specifier,
 c++17,header,change-pack-pointer-depth,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,abstract-pack-declarator,
 c++17,header,remove-unnamed-pack,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noptr-abstract-pack-declarator,
@@ -914,13 +914,13 @@ c++20,header,using-overload,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/clie
 c++20,header,enum-constant,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enumerator-definition,enum_member_value_changed
 c++20,header,alignment,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,alignment-specifier,type_alignment_changed type_size_changed
 c++20,header,constexpr-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,decl-specifier,func_constexpr_removed
-c++20,header,template-default,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-parameter,
+c++20,header,template-default,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter,mandatory_template_param_added template_param_default_changed
 c++20,header,explicit-conversion,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,function-specifier,ctor_explicit_added
 c++20,header,inline-body-control,,,NO_CHANGE,NO_CHANGE,,compound-statement,
 c++20,header,rename-parameter-control,,,COMPATIBLE_WITH_RISK,COMPATIBLE_WITH_RISK,,parameter-declaration,param_renamed public_not_exported
 c++20,header,deduction-guide,clang gcc,,COMPATIBLE,API_BREAK,clang/client gcc/client,deduction-guide,type_added
-c++20,header,constraint,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,requires-clause,
-c++20,header,concept,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,concept-definition,
+c++20,header,constraint,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,requires-clause,concept_constraint_changed
+c++20,header,concept,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,concept-definition,concept_constraint_changed
 c++20,header,designated-init,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,designated-initializer-clause,type_field_offset_changed
 c++20,header,constexpr-enum-initializer,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,constant-expression,func_constexpr_removed
 c++20,header,constexpr-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-argument,func_constexpr_removed
@@ -1005,8 +1005,8 @@ c++20,header,specialize-other-argument,clang gcc,,API_BREAK,API_BREAK,clang/clie
 c++20,header,instantiate-in-header,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,explicit-instantiation,
 c++20,header,rename-class-template,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-name,
 c++20,header,retarget-specialized-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,template-id,type_added typedef_base_changed
-c++20,header,require-second-template-argument,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-parameter-list,
-c++20,header,drop-default-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,type-parameter,
+c++20,header,require-second-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter-list,mandatory_template_param_added
+c++20,header,drop-default-type,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,type-parameter,mandatory_template_param_added template_param_default_changed
 c++20,header,dependent-member-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,typename-specifier,
 c++20,header,change-pack-pointer-depth,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,abstract-pack-declarator,
 c++20,header,remove-unnamed-pack,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noptr-abstract-pack-declarator,
@@ -1187,13 +1187,13 @@ c++23,header,using-overload,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/clie
 c++23,header,enum-constant,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enumerator-definition,enum_member_value_changed
 c++23,header,alignment,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,alignment-specifier,type_alignment_changed type_size_changed
 c++23,header,constexpr-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,decl-specifier,func_constexpr_removed
-c++23,header,template-default,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-parameter,
+c++23,header,template-default,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter,mandatory_template_param_added template_param_default_changed
 c++23,header,explicit-conversion,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,function-specifier,ctor_explicit_added
 c++23,header,inline-body-control,,,NO_CHANGE,NO_CHANGE,,compound-statement,
 c++23,header,rename-parameter-control,,,COMPATIBLE_WITH_RISK,COMPATIBLE_WITH_RISK,,parameter-declaration,param_renamed public_not_exported
 c++23,header,deduction-guide,clang gcc,,COMPATIBLE,API_BREAK,clang/client gcc/client,deduction-guide,type_added
-c++23,header,constraint,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,requires-clause,
-c++23,header,concept,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,concept-definition,
+c++23,header,constraint,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,requires-clause,concept_constraint_changed
+c++23,header,concept,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,concept-definition,concept_constraint_changed
 c++23,header,designated-init,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,designated-initializer-clause,type_field_offset_changed
 c++23,header,constexpr-enum-initializer,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,constant-expression,func_constexpr_removed
 c++23,header,constexpr-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-argument,func_constexpr_removed
@@ -1278,8 +1278,8 @@ c++23,header,specialize-other-argument,clang gcc,,API_BREAK,API_BREAK,clang/clie
 c++23,header,instantiate-in-header,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,explicit-instantiation,
 c++23,header,rename-class-template,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-name,
 c++23,header,retarget-specialized-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,template-id,type_added typedef_base_changed
-c++23,header,require-second-template-argument,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-parameter-list,
-c++23,header,drop-default-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,type-parameter,
+c++23,header,require-second-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter-list,mandatory_template_param_added
+c++23,header,drop-default-type,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,type-parameter,mandatory_template_param_added template_param_default_changed
 c++23,header,dependent-member-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,typename-specifier,
 c++23,header,change-pack-pointer-depth,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,abstract-pack-declarator,
 c++23,header,remove-unnamed-pack,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noptr-abstract-pack-declarator,

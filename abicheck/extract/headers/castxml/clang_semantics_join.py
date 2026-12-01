@@ -332,11 +332,23 @@ _Sidecar = tuple[
     dict[str, int],
     dict[str, bool],
     dict[str, bool],
+    list[tuple[str, int, str]],
 ]
 
 
 def _valid_sidecar(payload: Any) -> _Sidecar | None:
     if not isinstance(payload, dict):
+        return None
+    arities = payload.get("class_template_arities")
+    if not isinstance(arities, list) or not all(
+        isinstance(row, list)
+        and len(row) == 3
+        and isinstance(row[0], str)
+        and type(row[1]) is int
+        and row[1] >= 0
+        and isinstance(row[2], str)
+        for row in arities
+    ):
         return None
     constexpr = payload.get("constexpr")
     if not isinstance(constexpr, dict) or not all(
@@ -376,6 +388,7 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
         alignment,
         traits,
         constexpr,
+        arities,
     )
 
 
@@ -388,6 +401,7 @@ def _with_semantics(
     variable_alignment: dict[str, int] | None,
     traits: dict[str, bool] | None = None,
     constexpr: dict[str, bool] | None = None,
+    arities: list[tuple[str, int, str]] | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -398,6 +412,7 @@ def _with_semantics(
                 "mention_files": sorted(mention_files),
                 "concepts": None if concepts is None else [list(e) for e in concepts],
                 "template_defaults": _encode_template_defaults(template_defaults),
+                "class_template_arities": arities,
                 "variable_alignment": variable_alignment,
                 "record_call_traits": traits,
                 "constexpr": constexpr,
@@ -463,7 +478,7 @@ def join_clang_semantics(
     specification, a concept or a ``requires``-clause, is returned untouched
     and costs nothing: castxml's values stand.
     """
-    cxx = lang != "c" and _is_cxx_root(root)
+    cxx = lang == "c++" or (lang is None and _is_cxx_root(root))
     # A variable's alignment specifier is C's too: the parse runs for any root
     # whose preprocessed code spells one (an absent table cannot be ruled out).
     spelled = read_preprocessed_text(root)
@@ -517,9 +532,15 @@ def join_clang_semantics(
     )
     if cached is not None:
         cache_dep_manifest.note(cache_dep_manifest.recall(str(entry), entry))
-        noexcept, concepts, template_defaults, alignment, traits, cached_constexpr = (
-            cached
-        )
+        (
+            noexcept,
+            concepts,
+            template_defaults,
+            alignment,
+            traits,
+            cached_constexpr,
+            cached_arities,
+        ) = cached
         return _with_semantics(
             root,
             noexcept,
@@ -529,6 +550,7 @@ def join_clang_semantics(
             alignment,
             traits,
             cached_constexpr,
+            cached_arities,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -568,7 +590,8 @@ def join_clang_semantics(
     constexpr: dict[str, bool] = {}
     noexcept = clang_noexcept_map(clang_root, constexpr=constexpr)
     concepts = concept_constraint_entries(clang_root)
-    template_defaults = template_default_entries(clang_root)
+    arities: list[tuple[str, int, str]] = []
+    template_defaults = template_default_entries(clang_root, arities=arities)
     alignment = clang_variable_alignment_map(clang_root)
     traits = record_call_traits(clang_root)
     deps = clang_parse.manifest()
@@ -579,6 +602,7 @@ def join_clang_semantics(
                 "noexcept": noexcept,
                 "concepts": [list(e) for e in concepts],
                 "template_defaults": _encode_template_defaults(template_defaults),
+                "class_template_arities": arities,
                 "variable_alignment": alignment,
                 "record_call_traits": traits,
                 "constexpr": constexpr,
@@ -594,4 +618,5 @@ def join_clang_semantics(
         alignment,
         traits,
         constexpr,
+        arities,
     )

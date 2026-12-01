@@ -590,3 +590,71 @@ def test_an_explicit_instantiation_names_no_gap(
     assert result.verdict.name == "NO_CHANGE"
     assert _gap_notes(result) == []
     assert result.analysis_assurance.status == "complete"
+
+
+@pytest.mark.integration
+@_needs_toolchain
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+@pytest.mark.parametrize(
+    ("old_params", "new_params", "use", "accepted"),
+    [
+        ("class T=int", "class T", "Box<>", False),
+        ("class T", "class T, class U", "Box<int>", False),
+        ("class T", "class T, class U=int", "Box<int>", True),
+        ("class T", "class T, class... U", "Box<int>", True),
+        ("class... T", "class U, class... T", "Box<>", False),
+    ],
+)
+def test_class_template_arity_without_mangled_exports(
+    tmp_path, backend, old_params, new_params, use, accepted
+):
+    from abicheck.serialization import load_snapshot
+    from abicheck.storage.snapshot_codec import save_snapshot
+
+    snapshots = []
+    for side, params in (("old", old_params), ("new", new_params)):
+        directory = tmp_path / side
+        directory.mkdir()
+        header = directory / "api.hpp"
+        header.write_text(
+            f'template<{params}> struct Box {{}};\nextern "C" int anchor();\n'
+        )
+        so = directory / "libapi.so"
+        subprocess.run(
+            [
+                "g++",
+                _STD,
+                "-fPIC",
+                "-shared",
+                *_INSTALL_NAME,
+                "-x",
+                "c++",
+                "-",
+                "-o",
+                so,
+            ],
+            input='extern "C" int anchor(){return 0;}',
+            text=True,
+            check=True,
+        )
+        assert _consumer_compiles(header, use + " object;", directory) == (
+            side == "old" or accepted
+        )
+        snap = dump(
+            so,
+            [header],
+            version=side,
+            compiler="c++",
+            lang="c++",
+            public_headers=[header],
+            header_backend=backend,
+            gcc_options=_STD,
+        )
+        stored = directory / "snapshot.json"
+        save_snapshot(snap, stored)
+        snapshots.append(load_snapshot(stored))
+    result = compare(*snapshots)
+    assert result.verdict.name == ("NO_CHANGE" if accepted else "API_BREAK")
+    assert any(
+        c.kind.name == "MANDATORY_TEMPLATE_PARAM_ADDED" for c in result.changes
+    ) == (not accepted)
