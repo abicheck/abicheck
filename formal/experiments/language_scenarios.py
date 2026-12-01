@@ -13,7 +13,12 @@ from collections import Counter
 from functools import cache
 from pathlib import Path
 
-from abiforge.model.client_type_matrix import array_client, noexcept_client
+from abiforge.model.client_type_matrix import (
+    array_client,
+    constructor_client,
+    noexcept_client,
+    variadic_client,
+)
 
 TABLE = Path(__file__).resolve().parents[1] / "fixtures/language_scenarios.csv"
 QUAL = ("", "const ", "volatile ", "const volatile ")
@@ -55,6 +60,7 @@ def check_source(cc, language, source, work, *, diagnostic=None, execute=False):
 
 def replay_client_types(cc, cxx, work, reduced):
     totals = Counter()
+    compile_source = cache(check_source)
     with TABLE.with_name("client_type_matrix.csv").open() as fixture:
         for family, *fields in csv.reader(fixture):
             old, new, client, before, after, selected = map(int, fields)
@@ -69,9 +75,21 @@ def replay_client_types(cc, cxx, work, reduced):
                     source = noexcept_client(bool(api), bool(client))
                     driver, language = cxx, "c++"
                     diagnostics = ("invalid conversion", "exception specification")
+                elif family == "variadic":
+                    source = variadic_client(bool(api), bool(client))
+                    driver, language = cc, "c"
+                    diagnostics = ("too many arguments",)
+                elif family == "constructor":
+                    source = constructor_client(bool(api), bool(client))
+                    driver, language = cxx, "c++"
+                    diagnostics = (
+                        "conversion from",
+                        "no viable conversion",
+                        "no matching constructor",
+                    )
                 else:
                     raise ValueError(family)
-                actual = check_source(
+                actual = compile_source(
                     driver, language, source, work, diagnostic=diagnostics
                 )
                 if (actual is True) != bool(expected):

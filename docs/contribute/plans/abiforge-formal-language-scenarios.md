@@ -168,10 +168,17 @@ API function and the client's function-pointer slot can each be potentially
 throwing or non-throwing. A potentially throwing function cannot initialize
 a non-throwing slot.
 
+For C11 calls with one fixed parameter, the client supplies either one or two
+integers. Only a variadic prototype accepts the second argument. For C++17
+construction from an integer, direct initialization works with either form of
+the constructor. Copy initialization requires an implicit constructor.
+
 Each family has eight triples (old API, new API, client). The reduced PR
 replay uses five per family per compiler. It covers every old/new, old/client
 and new/client value pair, every reachable pair of compile outcomes, and
 each edit direction that rejects a previously accepted client. Lean checks
 the selected subset against all eight triples and proves the lower bound by
 checking all 256 subsets. The scheduled and manual runs replay all eight.
-These counts measure source compatibility for these two type rules.
+Across all four families this gives 20 PR triples or 32 exhaustive triples
+per compiler. Within a replay, repeated translation units reuse the same
+compiler observation. These counts measure source compatibility.
