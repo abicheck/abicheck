@@ -259,6 +259,18 @@ def observe(work, case, row):
         ):
             return False
         if expected == "compatible":
+            # Ubuntu's GCC and Clang defaults can differ in CET and runtime
+            # dependencies. Accept only the observed non-layout differences.
+            if (
+                row["old_driver"] != row["new_driver"]
+                and verdict == "COMPATIBLE_WITH_RISK"
+            ):
+                return "CET_PROTECTION_WEAKENED" in kinds and kinds <= {
+                    "CET_PROTECTION_WEAKENED",
+                    "NEEDED_ADDED",
+                    "SYMBOL_VERSION_REQUIRED_ADDED_COMPAT",
+                    "TOOLCHAIN_FLAG_DRIFT",
+                }
             return verdict in {"NO_CHANGE", "COMPATIBLE"}
         return verdict == "BREAKING" and "TYPE_FIELD_OFFSET_CHANGED" in kinds
     if name.startswith("control/") or name in {"optimization", "explicit-export"}:
