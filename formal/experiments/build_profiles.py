@@ -19,14 +19,36 @@ STRING = """
 #include <string>
 int length(const std::string& s) { return s.size(); }
 """
+API = "int api(void){return 42;}"
+API_CLIENT = "int api(void); int main(void){return api()!=42;}"
+ENUM = """
+enum Mode { OFF, ON };
+int mode_width(const enum Mode *p) { (void)p; return sizeof(enum Mode); }
+"""
+ENUM_CLIENT = """
+#include <stdio.h>
+enum Mode { OFF, ON };
+int mode_width(const enum Mode *);
+int main(void) { printf("%d", mode_width(0)); return 0; }
+"""
 CASES = (
+    ("hidden-export", [], ["-fvisibility=hidden"], [], API, API_CLIENT),
+    (
+        "explicit-export",
+        [],
+        ["-fvisibility=hidden"],
+        [],
+        '__attribute__((visibility("default"))) ' + API,
+        API_CLIENT,
+    ),
+    ("short-enums", [], ["-fshort-enums"], [], ENUM, ENUM_CLIENT),
     (
         "optimization",
         ["-O0"],
         ["-O2"],
         ["-O0"],
-        "int api(void){return 42;}",
-        "int api(void); int main(void){return api()!=42;}",
+        API,
+        API_CLIENT,
     ),
     (
         "packing",
@@ -119,8 +141,23 @@ def observe(work, case, driver, row):
     before, after = row["old"], row["new"]
     if before["code"] != 0:
         return False
-    if name == "optimization":
+    if name in {"optimization", "explicit-export"}:
         return after["code"] == 0 and verdict in {"NO_CHANGE", "COMPATIBLE"}
+    if name == "hidden-export":
+        return (
+            after["code"] != 0
+            and "undefined symbol: api" in after["stderr"]
+            and verdict == "BREAKING"
+            and "FUNC_VISIBILITY_CHANGED" in kinds
+        )
+    if name == "short-enums":
+        return (
+            after["code"] == 0
+            and before["stdout"] == "4"
+            and after["stdout"] == "1"
+            and verdict == "BREAKING"
+            and "ENUM_UNDERLYING_SIZE_CHANGED" in kinds
+        )
     if name == "packing":
         return (
             after["code"] == 0
