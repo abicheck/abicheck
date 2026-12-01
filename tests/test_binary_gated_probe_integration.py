@@ -93,6 +93,7 @@ class Probe:
     parse_defines: tuple[str, ...] = ()
     #: The minimum C++ standard of each side's matrix (``rich="matrix"``).
     cxx_floor: tuple[int, int] = (17, 17)
+    client_body: str | None = None
 
 
 def _inline(
@@ -312,6 +313,13 @@ PROBES: dict[str, Probe] = {
         new_defines=("WIDE",),
         parse_defines=("WIDE",),
     ),
+    "consumer_probe_rejected": _inline(
+        "int f(int value = 0);",
+        "int f(int value);",
+        "int f(int value) { return value; }",
+        rich="matrix",
+        client_body="int client() { return f(); }",
+    ),
     "cxx_standard_floor_raised": _inline(
         "int f(int);",
         "int f(int);",
@@ -436,7 +444,9 @@ def _materialize(kind: str, probe: Probe, root: Path) -> tuple[Path, Path, Path,
         if probe.rich == "sources":
             (d / "compile_commands.json").write_text(json.dumps(entries))
         if probe.rich == "matrix":
-            _write_matrix(d / "matrix.json", tag, probe.cxx_floor[tag == "v2"])
+            _write_matrix(
+                d / "matrix.json", tag, probe.cxx_floor[tag == "v2"], probe.client_body
+            )
         out.append(lib)
         headers.append(header)
     return out[0], out[1], headers[0], headers[1]
@@ -446,23 +456,49 @@ def _defines(macros: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(f"-D{m}" for m in macros)
 
 
-def _write_matrix(path: Path, version: str, cxx_floor: int) -> None:
+def _write_matrix(
+    path: Path, version: str, cxx_floor: int, client_body: str | None
+) -> None:
     """A build-configuration matrix snapshot, as ``abicheck probe`` writes it
     (``workflows/findings.matrix_snapshot_to_json``): one configuration, built
     at *cxx_floor*."""
     from abicheck.model.probe_matrix import MatrixSnapshot
     from abicheck.workflows.findings import matrix_snapshot_to_json
 
-    path.write_text(
-        matrix_snapshot_to_json(
-            MatrixSnapshot(
-                library="liba",
-                version=version,
-                spec_name="liba",
-                cxx_stds={"default": cxx_floor},
-            )
+    if client_body is None:
+        matrix = MatrixSnapshot(
+            library="liba",
+            version=version,
+            spec_name="liba",
+            cxx_stds={"default": cxx_floor},
         )
-    )
+    else:
+        from abicheck.probe_harness import parse_probe_spec, run_probe_matrix
+
+        root = path.parent
+        spec = parse_probe_spec(
+            {
+                "name": "liba",
+                "release_root": str(root),
+                "configurations": [
+                    {
+                        "id": "default",
+                        "compiler": "g++",
+                        "flags": [f"-std=c++{cxx_floor}"],
+                        "include_dirs": [str(root)],
+                    }
+                ],
+                "probes": [{"name": "client", "headers": ["a.h"], "body": client_body}],
+            }
+        )
+        matrix = run_probe_matrix(
+            spec,
+            library_name="liba",
+            version=version,
+            work_dir=root / "objects",
+            snapshot=False,
+        )
+    path.write_text(matrix_snapshot_to_json(matrix))
 
 
 def _rich_args(probe: Probe, old: Path, new: Path) -> list[str]:
