@@ -28,6 +28,7 @@ import dataclasses
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -76,22 +77,23 @@ def test_cli_reports_json_and_strict_fails_on_an_exceeded_ceiling(
 
 
 def test_the_bench_sees_an_injected_quadratic(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Non-vacuity: a case whose body is genuinely quadratic fits k ~ 2 and
-    fails its ceiling, measured in-process the same way a worker does."""
+    """Drive the worker clock with actual list comparisons for a repeatable slope."""
+    comparisons = 0
+
+    class Item:
+        def __eq__(self, other: object) -> bool:
+            nonlocal comparisons
+            comparisons += 1
+            return self is other
 
     def quadratic(n: int, tag: str):
-        items = list(range(n))
+        items = [Item() for _ in range(n)]
         return lambda: [x for x in items if x in items]
 
-    # Sizes large enough that per-size CPU time dwarfs scheduler/timer
-    # noise on fast runners: at (500, 1000, 2000) macOS arm64 measured
-    # k = 1.50 under xdist contention (main run 37645089922). Doubling again
-    # to (2000, 4000, 8000) keeps the fitted slope above the ceiling under
-    # CPU contention (a 4-core runner with four busy-loop processes measured
-    # k in 1.68..1.95; the same sizes at 1000..4000 measured 1.63..2.34).
-    # Seven samples per size (fastest kept) drop the occasional contended
-    # outlier: a 1.46 reading was seen with three.
-    case = cb.Case("quad", "injected", (2000, 4000, 8000), 1.5, samples=7)
+    # Each successful linear search compares against the preceding items.
+    # The clock therefore advances only while the worker executes the workload.
+    monkeypatch.setattr(cb, "time", SimpleNamespace(process_time=lambda: comparisons))
+    case = cb.Case("quad", "injected", (16, 32, 64), 1.5)
     monkeypatch.setitem(cb.PREPARERS, "quad", quadratic)
     k = cb.fit_exponent(cb.measure_in_process(case))
     # The docstring's contract: the body fails its ceiling, so the oracle is
