@@ -71,6 +71,7 @@ _NEVER_IN_A_DOCUMENT = (
     "cxx_concept_constraints",
     "cu_stack_protector",
     "cxx_template_defaults",
+    "class_template_min_args",
     # Stored as the binary section's extension fact (ADR-090 D1(c) identity).
     "binary_sha256",
     # Stored as the declarations section's extension fact (ADR-015 origin).

@@ -55,6 +55,7 @@ _BELOW_HEADERS = _BELOW_BUILD | {
     "contract",
     "cxx_concept_constraints",
     "cxx_template_defaults",
+    "class_template_min_args",
     "std_reexports",
     "from_headers",
     "declarations.types",

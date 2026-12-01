@@ -91,6 +91,7 @@ class ArityEvidence(StrEnum):
     with each other: ``Foo<T, U = int>`` is 1 by pattern and 2 by instantiation.
     """
 
+    EXACT_PATTERN = "exact_pattern"
     PATTERN = "pattern"
     INSTANTIATION = "instantiation"
 
@@ -132,6 +133,10 @@ def collect_arity_observations(
         obs.add(stem, ArityEvidence.INSTANTIATION, arity, "function")
         # ADR-084: an export-only function proves no public contract.
         obs.is_public.add(stem, f, header_parsed=hdr)
+    minimums = snap.class_template_min_args or {}
+    for stem, arity in minimums.items():
+        obs.add(stem, ArityEvidence.EXACT_PATTERN, arity, "type")
+        obs.is_public.confirm(stem)
     for t in snap.declarations.types:
         ident = _record_identity(t)
         arity = pattern_mandatory_arity(t)
@@ -160,7 +165,11 @@ def comparable_min_arities(
     can also mean only that the library stopped exporting its smallest use.
     """
     old_kinds, new_kinds = old.arities.get(stem, {}), new.arities.get(stem, {})
-    for kind in (ArityEvidence.PATTERN, ArityEvidence.INSTANTIATION):
+    for kind in (
+        ArityEvidence.EXACT_PATTERN,
+        ArityEvidence.PATTERN,
+        ArityEvidence.INSTANTIATION,
+    ):
         if old_kinds.get(kind) and new_kinds.get(kind):
             return min(old_kinds[kind]), min(new_kinds[kind])
     return None

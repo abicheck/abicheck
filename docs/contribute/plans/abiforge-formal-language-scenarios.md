@@ -143,8 +143,8 @@ A passing result for one row contributes no coverage to another.
 | Itanium C++ ABI obligation on Linux x86-64 | Witness | Current gate |
 | --- | --- | --- |
 | The secondary base's virtual slot continues to select the declared override | The library returns a Right pointer into a Both object. An independently linked client calls both slots and reads a member of Both through each override. | Two declaration orders, both upgrade directions and both identity controls. The checker must name Right and the old and new positions of each moved method. |
-| A changed base-subobject offset still adjusts the receiver correctly when the slot order is fixed | Retain both methods, vary the primary base size, test the old client's conversion from Both to Right. | Open in this campaign. |
-| A covariant override adjusts the returned pointer to the caller's expected subobject | Call through the secondary base and compare the returned pointer with an independently obtained base address. | Open in this campaign. |
+| A changed base-subobject offset still adjusts the receiver correctly when the slot order is fixed | Keep the secondary slot fixed and vary the primary base payload from one long to three. Compare the client's conversion with the library's address. | Two identity controls and both directions. The addresses differ on both crossed runs. |
+| A covariant override adjusts the returned pointer to the caller's expected subobject | Return a separate object through a covariant override. Compare the result with its independently obtained secondary-base address and also exercise a null return. | Runs in the same four layout comparisons. Each call through the library-supplied receiver must reach the override and return the expected address. |
 
 Run `python -m formal.experiments.secondary_dispatch result.json --cxx g++`
 or select clang++. The CI artifact is `secondary-dispatch.json`. Matched
@@ -157,3 +157,94 @@ The artifact also groups the historical fragment receipt's L2 unknown cells by
 their recorded reason. All 106 of 288 point to an unrecorded build-time
 `-fpack-struct` flag. This classifies the stored evidence. It does not establish
 that every undecided row is inherently undecidable from the distributed ELF.
+
+### Minimum source-client matrices
+
+The language replay generates two headers and compiles the same client against
+each. For C11, the API takes a two-dimensional array parameter. The outer
+bound changes from 3 to 7 and decays in the parameter type. The inner bound
+is 2 or 3 and must match the client's pointer-to-array type. For C++17, the
+API function and the client's function-pointer slot can each be potentially
+throwing or non-throwing. A potentially throwing function cannot initialize
+a non-throwing slot.
+
+For C11 calls with one fixed parameter, the client supplies either one or two
+integers. Only a variadic prototype accepts the second argument. For C++17
+construction from an integer, direct initialization works with either form of
+the constructor. Copy initialization requires an implicit constructor.
+
+Each family has eight triples (old API, new API, client). The reduced PR
+replay uses five per family per compiler. It covers every old/new, old/client
+and new/client value pair, every reachable pair of compile outcomes, and
+each edit direction that rejects a previously accepted client. Lean checks
+the selected subset against all eight triples and proves the lower bound by
+checking all 256 subsets. The scheduled and manual runs replay all eight.
+Across all four families this gives 20 PR triples or 32 exhaustive triples
+per compiler. Within a replay, repeated translation units reuse the same
+compiler observation. These counts measure source compatibility.
+
+The formal workflow also runs `formal.experiments.client_type_checker`.
+For every distinct old/new declaration pair it compares stripped libraries and
+their public headers with CastXML and Clang. It then passes the saved snapshots
+and two actual consumer probe matrices to `abicheck compare`. The campaign
+checks each consumer's old/new compile outcome against the Lean fixture, the
+specific rejected consumer IDs, findings, verdict and process exit code.
+The artifact for each producer includes `client-types.json`.
+
+Removing `noexcept` illustrates the effect of consumer evidence. The default
+header-based verdict is `COMPATIBLE_WITH_RISK`. A previously valid non-throwing
+function pointer that fails to initialize produces `consumer_probe_rejected`
+and raises the verdict to `API_BREAK`. Changing a variadic prototype in either
+direction already produces `BREAKING` under the default ABI policy.
+
+### Old and rebuilt overload clients
+
+The baseline exports `f(long)`. One upgrade adds `f(int)`, another adds
+`f(unsigned long)`, and an identity control retains the original declarations.
+The same C++17 source calls with `0` or `0L`. A return marker identifies both
+the loaded library and the selected overload. Each old executable runs with
+both libraries. Accepted rebuilt clients also run with the new library.
+
+The full replay has six edit/argument pairs. Lean proves five suffice to cover
+every reachable (edit, rebuilt outcome) and both argument types, and that no
+smaller subset suffices. The only omitted PR row is the second identity call.
+The checker sees an overload addition as a risk. Rebuilding the int call against
+the unsigned-long addition demonstrates ambiguity. With the paired consumer
+probe the CLI reports an API break. A successful change of selected overload
+is observed by the executable and retains the checker's risk verdict.
+
+### Virtual defaults and list construction
+
+Each release pair has one unchanged client source. Both versions compile it,
+then the replay runs the old executable with both libraries and the new
+executable with the new library. Its output identifies the loaded library and
+the selected implementation or constructor. In the virtual family, a negative
+result would identify the base implementation.
+
+Changing only the base default from 3 to 7 affects a rebuilt call through
+the base reference. The same derived object called through its derived
+reference still receives 5, and explicit arguments remain 9. Three calls
+cover all value transitions and both receiver types. Full replay also checks
+the explicit argument through the derived reference. Adding a list constructor
+changes the rebuilt brace call while the parenthesized call keeps the two-int
+constructor. Lean proves the reduced sizes of three and two calls for these
+respective criteria. The workflow saves the observations and the findings
+from both header backends in `call-site.json`.
+
+### Hidden friends and argument-dependent lookup
+
+The old header declares a global `pick(const api::Base&)`. The new header
+adds a friend `pick(const Item&)` inside `api::Item`, which derives from
+`Base`. Rebuilding `pick(api::Item{})` finds the friend through
+argument-dependent lookup and selects the exact match. The previously linked
+client continues calling the global function. Qualifying the function as
+`::pick` keeps the global target for the same argument. Passing a `Base` to
+the unqualified call also preserves the target.
+
+The PR replay uses these three calls in one client per release. Lean checks
+all subsets of the four argument/qualification combinations: three are
+required to observe capture and isolate the effects of qualification and
+argument type. Full replay also calls `::pick(api::Base{})`. Both header
+frontends must report `HIDDEN_FRIEND_ADDED` on the new function. The
+default verdict is `COMPATIBLE`; the executed client records the target
+change on rebuild.

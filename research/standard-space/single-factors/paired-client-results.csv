@@ -1,0 +1,1410 @@
+standard,family,edit,rejected_clients,frozen_link,l2,with_probes,attributed_probes,production,l2_kinds
+c++11,parameter,bool,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,signed char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,unsigned char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,wchar_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,char16_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,char32_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,short,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,unsigned short,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,int,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,unsigned int,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,unsigned long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,long long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,unsigned long long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,float,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,double,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,long double,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,decltype(nullptr),clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,decltype-specifier,func_params_changed public_not_exported
+c++11,parameter,void,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++11,parameter,record,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,class-specifier,func_params_changed public_not_exported
+c++11,parameter,union,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,class-specifier,func_params_changed public_not_exported
+c++11,parameter,enum,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,enum-specifier,func_params_changed public_not_exported
+c++11,parameter,scoped-enum,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,enum-specifier,func_params_changed public_not_exported
+c++11,parameter,pointer,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_params_changed public_not_exported
+c++11,parameter,pointer-cv,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,cv-qualifier,func_params_changed public_not_exported
+c++11,parameter,reference,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_params_changed public_not_exported
+c++11,parameter,rvalue-reference,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_params_changed public_not_exported
+c++11,parameter,array-reference,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,noptr-declarator,func_params_changed public_not_exported
+c++11,parameter,data-member-pointer,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_added func_removed public_not_exported
+c++11,parameter,method-pointer,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,parameters-and-qualifiers,func_added func_removed public_not_exported
+c++11,parameter,callback,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,parameters-and-qualifiers,func_params_changed public_not_exported
+c++11,parameter,template-argument,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-template-id,func_added func_removed public_not_exported type_added
+c++11,parameter,alias,,passed,NO_CHANGE,NO_CHANGE,,alias-declaration,public_not_exported
+c++11,parameter,top-level-cv,,passed,NO_CHANGE,NO_CHANGE,,cv-qualifier,public_not_exported
+c++11,parameter,array-adjustment,,passed,NO_CHANGE,NO_CHANGE,,noptr-declarator,public_not_exported
+c++11,parameter,function-adjustment,,passed,NO_CHANGE,NO_CHANGE,,parameters-and-qualifiers,public_not_exported
+c++11,header,default-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,parameter-declaration,param_default_value_removed public_not_exported
+c++11,header,deleted-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,function-definition,inline_function_removed public_not_exported public_surface_shrank
+c++11,header,access,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,access-specifier,field_access_changed
+c++11,header,public-base,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,base-specifier,base_class_access_narrowed
+c++11,header,final-class,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,class-virt-specifier,type_became_final
+c++11,header,final-method,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,virt-specifier,func_became_final public_not_exported
+c++11,header,lvalue-receiver,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,ref-qualifier,func_added func_ref_qual_changed inline_function_removed public_not_exported
+c++11,header,namespace,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,namespace-definition,func_added inline_function_removed public_not_exported
+c++11,header,using-overload,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,using-declaration,public_not_exported
+c++11,header,enum-constant,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enumerator-definition,enum_member_value_changed
+c++11,header,alignment,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,alignment-specifier,type_alignment_changed type_size_changed
+c++11,header,constexpr-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,decl-specifier,func_constexpr_removed
+c++11,header,template-default,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter,mandatory_template_param_added template_param_default_changed
+c++11,header,explicit-conversion,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,function-specifier,ctor_explicit_added
+c++11,header,inline-body-control,,,NO_CHANGE,NO_CHANGE,,compound-statement,
+c++11,header,rename-parameter-control,,,COMPATIBLE_WITH_RISK,COMPATIBLE_WITH_RISK,,parameter-declaration,param_renamed public_not_exported
+c++11,header,constexpr-enum-initializer,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,constant-expression,func_constexpr_removed
+c++11,header,constexpr-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-argument,func_constexpr_removed
+c++11,header,constexpr-case-label,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,labeled-statement,func_constexpr_removed
+c++11,header,constexpr-static-assert-control,,,NO_CHANGE,NO_CHANGE,,static_assert-declaration,
+c++11,header,constexpr-runtime-client,,,API_BREAK,API_BREAK,,postfix-expression,func_constexpr_removed
+c++11,header,constexpr-gained,,,NO_CHANGE,NO_CHANGE,,constant-expression,
+c++11,header,constexpr-bound-control,,,NO_CHANGE,NO_CHANGE,,constant-expression,
+c++11,header,constant-additive-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,additive-expression,constant_changed
+c++11,header,constant-multiplicative-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,multiplicative-expression,constant_changed
+c++11,header,constant-shift-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,shift-expression,constant_changed
+c++11,header,constant-and-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,and-expression,constant_changed
+c++11,header,constant-exclusive-or-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,exclusive-or-expression,constant_changed
+c++11,header,constant-inclusive-or-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,inclusive-or-expression,constant_changed
+c++11,header,constant-relational-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,relational-expression,constant_changed
+c++11,header,constant-equality-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,equality-expression,constant_changed
+c++11,header,constant-logical-and-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,logical-and-expression,constant_changed
+c++11,header,constant-logical-or-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,logical-or-expression,constant_changed
+c++11,header,constant-conditional-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conditional-expression,constant_changed
+c++11,header,constant-unary-operator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,unary-operator,constant_changed
+c++11,header,constant-fractional-constant,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,fractional-constant,constant_changed
+c++11,header,constant-exponent-part,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,exponent-part,constant_changed
+c++11,header,constant-sign,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,sign,constant_changed
+c++11,header,constant-digit-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,digit-sequence,constant_changed
+c++11,header,constant-nonzero-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,nonzero-digit,constant_changed
+c++11,header,constant-hexadecimal-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hexadecimal-digit,constant_changed
+c++11,header,constant-octal-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,octal-digit,constant_changed
+c++11,header,constant-s-char-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,s-char-sequence,constant_changed
+c++11,header,constant-r-char-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,r-char-sequence,constant_changed
+c++11,header,constant-boolean-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,boolean-literal,constant_changed
+c++11,header,constant-decimal-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,decimal-literal,constant_changed
+c++11,header,constant-octal-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,octal-literal,constant_changed
+c++11,header,constant-hexadecimal-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hexadecimal-literal,constant_changed
+c++11,header,constant-character-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,character-literal,constant_changed
+c++11,header,constant-simple-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,simple-escape-sequence,constant_changed
+c++11,header,constant-octal-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,octal-escape-sequence,constant_changed
+c++11,header,constant-hexadecimal-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hexadecimal-escape-sequence,constant_changed
+c++11,header,literal-type-unsigned-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,unsigned-suffix,constant_changed var_type_changed
+c++11,header,literal-type-long-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,long-suffix,constant_changed var_alignment_changed var_type_changed
+c++11,header,literal-type-long-long-suffix,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,long-long-suffix,abi_equivalent_type_changed constant_changed
+c++11,header,literal-type-integer-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,integer-suffix,constant_changed var_alignment_changed var_type_changed
+c++11,header,literal-type-encoding-prefix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,encoding-prefix,constant_changed var_alignment_changed var_type_changed
+c++11,header,raw-delimiter-control,,,NO_CHANGE,NO_CHANGE,,d-char-sequence,
+c++11,header,function-value-cast-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,cast-expression,
+c++11,header,function-value-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,expression,
+c++11,header,function-value-primary-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,primary-expression,
+c++11,header,function-value-unary-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,unary-expression,
+c++11,header,function-value-type-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,type-id,
+c++11,header,function-value-expression-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,expression-list,
+c++11,header,function-value-noexcept-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noexcept-expression,public_not_exported
+c++11,header,function-value-pointer-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pointer-literal,
+c++11,header,function-value-pm-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pm-expression,
+c++11,header,function-value-qualified-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,qualified-id,
+c++11,header,function-value-nested-name-specifier,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,nested-name-specifier,
+c++11,header,function-value-template-argument-list,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,template-argument-list,overload_set_rerouted type_added
+c++11,header,function-value-braced-init-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,braced-init-list,
+c++11,header,function-value-throw-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,throw-expression,
+c++11,header,constructor-ctor-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,ctor-initializer,
+c++11,header,constructor-mem-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,mem-initializer,
+c++11,header,constructor-mem-initializer-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,mem-initializer-id,
+c++11,header,constructor-mem-initializer-list,,,NO_CHANGE,NO_CHANGE,,mem-initializer-list,
+c++11,header,operator-literal-operator-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,literal-operator-id,
+c++11,header,operator-ud-suffix,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,ud-suffix,
+c++11,header,operator-user-defined-character-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-character-literal,
+c++11,header,operator-user-defined-integer-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-integer-literal,
+c++11,header,operator-user-defined-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-literal,
+c++11,header,string-literal-operator-length,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-string-literal,
+c++11,header,remove-second-base,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,base-specifier-list,type_base_changed
+c++11,header,class-default-access,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,class-key,field_access_changed source_level_kind_changed
+c++11,header,narrow-enum-base,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enum-base,enum_underlying_size_changed
+c++11,header,scope-enumerators,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,enum-key,enum_became_scoped
+c++11,header,rename-enumerator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,enumerator,enum_member_renamed
+c++11,header,remove-enumerator,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enumerator-list,enum_member_removed
+c++11,header,make-method-pure,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,pure-specifier,func_virtual_became_pure public_not_exported type_became_abstract
+c++11,header,retarget-namespace-alias,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,namespace-alias-definition,
+c++11,header,remove-using-directive,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,using-directive,
+c++11,header,change-trailing-reference,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,trailing-return-type,func_return_changed public_not_exported
+c++11,header,rename-qualified-typedef,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,typedef-name,typedef_removed
+c++11,header,static-to-instance,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,storage-class-specifier,public_not_exported public_surface_shrank type_alignment_changed type_field_added_compatible type_size_changed var_removed
+c++11,header,dynamic-throw-contract,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,dynamic-exception-specification,func_exception_spec_changed public_not_exported
+c++11,header,override-exception-list,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,type-id-list,func_exception_spec_changed public_not_exported
+c++11,header,exception-spec-equivalent,,,COMPATIBLE_WITH_RISK,COMPATIBLE_WITH_RISK,,exception-specification,func_exception_spec_changed func_noexcept_added public_not_exported
+c++11,header,conditional-noexcept,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,noexcept-specification,func_noexcept_removed public_not_exported
+c++11,header,replace-base-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,base-type-specifier,type_base_changed
+c++11,header,move-namespace-extension,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,extension-namespace-definition,func_added inline_function_removed symbol_renamed_batch type_added type_removed
+c++11,header,rename-original-namespace,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,original-namespace-definition,func_added inline_function_removed symbol_renamed_batch type_added type_removed
+c++11,header,lookup-original-namespace,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,original-namespace-name,
+c++11,header,change-floating-value,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,floating-literal,constant_changed
+c++11,header,change-floating-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,floating-suffix,constant_changed var_alignment_changed var_type_changed
+c++11,header,loop-initializer-scope,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,for-init-statement,
+c++11,header,trailing-base-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,trailing-type-specifier,func_return_changed public_not_exported
+c++11,header,trailing-type-qualifiers,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,trailing-type-specifier-seq,func_return_pointee_qualifier_added public_not_exported
+c++11,header,literal-floating-overload,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,user-defined-floating-literal,constant_changed
+c++11,header,pseudo-destructor-alias,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pseudo-destructor-name,
+c++11,header,remove-template-prefix,clang gcc,,COMPATIBLE,API_BREAK,clang/client gcc/client,template-declaration,func_added public_surface_grew type_added
+c++11,header,specialize-other-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,explicit-specialization,overload_set_rerouted type_added type_removed typedef_removed
+c++11,header,instantiate-in-header,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,explicit-instantiation,
+c++11,header,rename-class-template,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-name,
+c++11,header,retarget-specialized-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,template-id,type_added typedef_base_changed
+c++11,header,require-second-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter-list,mandatory_template_param_added
+c++11,header,drop-default-type,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,type-parameter,mandatory_template_param_added template_param_default_changed
+c++11,header,dependent-member-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,typename-specifier,
+c++11,header,change-pack-pointer-depth,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,abstract-pack-declarator,
+c++11,header,remove-unnamed-pack,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noptr-abstract-pack-declarator,
+c++11,header,lambda-return-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lambda-expression,
+c++11,header,lambda-add-parameter,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lambda-declarator,
+c++11,header,lambda-capture-default,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,capture-default,
+c++11,header,lambda-capture-reference,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,capture,
+c++11,header,lambda-drop-capture,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,capture-list,
+c++11,header,lambda-reorder-capture,,,NO_CHANGE,NO_CHANGE,,lambda-capture,
+c++11,header,lambda-callback-conversion,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lambda-introducer,
+c++11,header,remove-base-clause,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,base-clause,type_base_changed
+c++11,header,finalize-class-head,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,class-head,type_became_final
+c++11,header,rename-nested-class-definition,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,class-head-name,func_added inline_function_removed symbol_renamed_batch type_became_opaque
+c++11,header,change-injected-class-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,class-name,typedef_base_changed
+c++11,header,base-from-decltype,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,class-or-decltype,type_base_changed
+c++11,header,change-conversion-pointer-depth,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conversion-declarator,func_added inline_function_removed public_not_exported
+c++11,header,name-conversion-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conversion-function-id,func_added inline_function_removed public_not_exported
+c++11,header,qualify-conversion-target,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conversion-type-id,func_added inline_function_removed public_not_exported
+c++11,header,qualify-member-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,cv-qualifier-seq,func_added inline_function_removed public_not_exported
+c++11,header,hide-ordinary-type-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,elaborated-type-specifier,public_not_exported public_surface_grew type_added typedef_base_changed
+c++11,header,enum-head-qualifier,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,enum-head,type_added type_removed
+c++11,header,retarget-enum-name,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,enum-name,abi_equivalent_type_changed
+c++11,header,opaque-enum-width,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,opaque-enum-declaration,enum_underlying_size_changed
+c++11,header,remove-member-declaration,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,member-declaration,inline_function_removed public_not_exported public_surface_shrank
+c++11,header,make-member-bitfield,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,member-declarator,field_bitfield_changed
+c++11,header,shorten-member-declarator-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,member-declarator-list,type_field_removed type_size_changed
+c++11,header,reorder-access-sections,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,member-specification,field_access_changed
+c++11,header,extend-virtual-specifiers,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,virt-specifier-seq,func_became_final public_not_exported
+c++11,header,change-call-parameter-clause,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,parameter-declaration-clause,func_added inline_function_removed public_not_exported
+c++11,header,add-call-parameter,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,parameter-declaration-list,func_added inline_function_removed public_not_exported
+c++11,header,change-array-type-alias,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,noptr-abstract-declarator,typedef_base_changed
+c++11,header,qualify-pointer-type-alias,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,ptr-abstract-declarator,typedef_base_changed
+c++11,header,change-function-type-alias,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,abstract-declarator,typedef_base_changed
+c++11,header,preserve-declaration-specifier-order,,,NO_CHANGE,NO_CHANGE,,decl-specifier-seq,
+c++11,header,change-declared-pointer-depth,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,ptr-declarator,public_not_exported var_type_changed
+c++11,header,rename-exported-declarator,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,declarator-id,public_not_exported var_added var_removed
+c++11,header,change-array-declarator,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,declarator,public_not_exported var_type_changed
+c++11,header,replace-public-declaration,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,declaration,inline_function_removed public_surface_shrank type_added type_removed
+c++11,header,translation-unit-redeclaration,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,translation-unit,public_not_exported var_alignment_changed var_type_changed
+c++11,header,object-becomes-function,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,simple-declaration,cpo_kind_changed func_added public_not_exported var_removed
+c++11,header,retarget-type-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,type-name,typedef_base_changed
+c++11,header,change-declared-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,type-specifier,public_not_exported var_alignment_changed var_type_changed
+c++11,header,qualify-declared-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,type-specifier-seq,public_not_exported var_became_const
+c++11,header,change-language-linkage,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,linkage-specification,func_language_linkage_changed public_not_exported
+c++11,header,rename-namespace-definition,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,named-namespace-definition,func_added inline_function_removed public_not_exported
+c++11,header,rename-namespace-alias,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,namespace-alias,
+c++11,header,remove-namespace-member,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,namespace-body,inline_function_removed public_surface_shrank type_removed
+c++11,header,change-namespace-import,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,namespace-name,
+c++11,header,change-qualified-namespace,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,qualified-namespace-specifier,
+c++11,header,name-anonymous-namespace,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,unnamed-namespace-definition,func_added inline_function_removed
+c++11,header,assignment-requires-mutable-target,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,assignment-expression,
+c++11,header,pointer-compound-assignment,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,assignment-operator,
+c++11,header,switch-condition-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,condition,
+c++11,header,remove-loop-context,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,iteration-statement,
+c++11,header,case-label-context,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,selection-statement,
+c++11,header,return-without-value,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,jump-statement,
+c++11,header,range-reference-access,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,for-range-declaration,
+c++11,header,range-loses-array-bound,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,for-range-initializer,
+c++11,header,change-catch-binding,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,exception-declaration,
+c++11,header,hide-handler-variable,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,handler,
+c++11,header,catch-all-before-client-handler,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,handler-seq,
+c++11,header,wrap-client-try-body,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,try-block,
+c++11,header,function-handler-context,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,function-try-block,
+c++11,header,replace-function-body,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,function-body,
+c++11,header,expression-statement-target,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,expression-statement,
+c++11,header,scope-client-declaration,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,declaration-statement,
+c++11,header,block-using-declaration,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,block-declaration,
+c++11,header,scope-compound-statement,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,statement,
+c++11,header,append-client-statement,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,statement-seq,
+c++11,header,drop-second-declaration,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,declaration-seq,inline_function_removed public_not_exported public_surface_shrank
+c++11,header,remove-empty-declaration,,,NO_CHANGE,NO_CHANGE,,empty-declaration,
+c++11,header,list-narrowing,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,brace-or-equal-initializer,
+c++11,header,require-explicit-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,initializer,
+c++11,header,change-initializer-element,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,initializer-clause,constant_changed
+c++11,header,shorten-initializer-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,initializer-list,constant_changed var_type_changed
+c++11,header,change-init-declarator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,init-declarator,constant_changed
+c++11,header,shorten-init-declarator-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,init-declarator-list,public_not_exported public_surface_shrank var_removed
+c++11,header,delete-array-overload,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,delete-expression,
+c++11,header,replace-overloaded-operator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,operator,func_added inline_function_removed public_not_exported
+c++11,header,rename-subscript-operator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,operator-function-id,func_added inline_function_removed public_not_exported
+c++11,header,change-new-pointer-depth,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-declarator,
+c++11,header,replace-allocation-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-expression,
+c++11,header,direct-to-list-new-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-initializer,
+c++11,header,require-placement-allocation,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-placement,
+c++11,header,change-allocated-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-type-id,
+c++11,header,change-inner-new-bound,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noptr-new-declarator,
+c++11,header,preprocessor-replacement-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,replacement-list,
+c++11,header,preprocessor-identifier-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,identifier-list,
+c++11,header,preprocessor-lparen,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lparen,
+c++11,header,preprocessor-pp-number,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pp-number,
+c++11,header,preprocessor-pp-tokens,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pp-tokens,
+c++11,header,preprocessor-preprocessing-token,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,preprocessing-token,
+c++11,header,preprocessor-new-line,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-line,
+c++11,header,preprocessor-if-section,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,if-section,
+c++11,header,preprocessor-elif-groups,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,elif-groups,
+c++11,header,preprocessor-group,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,group,
+c++11,header,preprocessor-group-part,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,group-part,
+c++11,header,preprocessor-text-line,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,text-line,constant_removed public_surface_shrank var_removed
+c++11,header,public-header-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,header-name,public_surface_shrank var_removed
+c++11,header,preprocessor-control-line,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,control-line,
+c++11,header,preprocessor-if-group,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,if-group,
+c++11,header,preprocessor-elif-group,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,elif-group,
+c++11,header,preprocessor-else-group,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,else-group,tag_type_renamed type_added type_removed
+c++11,header,preprocessor-endif-line,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,endif-line,inline_function_removed public_surface_shrank type_removed
+c++11,header,preprocessor-preprocessing-op-or-punc,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,preprocessing-op-or-punc,
+c++11,header,preprocessor-non-directive,,,NO_CHANGE,NO_CHANGE,,non-directive,
+c++11,header,remove-header-guard,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,preprocessing-file,
+c++11,header,include-h-char,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,h-char,
+c++11,header,include-h-char-sequence,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,h-char-sequence,
+c++11,header,include-q-char,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,q-char,
+c++11,header,include-q-char-sequence,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,q-char-sequence,
+c++11,header,class-attribute,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute,type_alignment_changed type_size_changed
+c++11,header,class-attribute-argument-clause,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-argument-clause,type_alignment_changed type_size_changed
+c++11,header,class-attribute-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-list,type_alignment_changed type_size_changed
+c++11,header,class-attribute-namespace,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-namespace,type_alignment_changed type_size_changed
+c++11,header,class-attribute-scoped-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-scoped-token,type_alignment_changed type_size_changed
+c++11,header,class-attribute-specifier,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-specifier,type_alignment_changed type_size_changed
+c++11,header,class-attribute-specifier-seq,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-specifier-seq,type_alignment_changed type_size_changed
+c++11,header,class-attribute-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-token,struct_packing_changed type_alignment_changed
+c++11,header,class-balanced-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,balanced-token,type_alignment_changed type_size_changed
+c++11,header,class-balanced-token-seq,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,balanced-token-seq,type_alignment_changed type_size_changed
+c++11,header,standalone-attribute-control,,,NO_CHANGE,NO_CHANGE,,attribute-declaration,
+c++11,header,empty-assembly-control,,,NO_CHANGE,NO_CHANGE,,asm-definition,
+c++11,header,lexical-c-char,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,c-char,constant_changed
+c++11,header,lexical-c-char-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,c-char-sequence,constant_changed
+c++11,header,lexical-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,digit,constant_changed
+c++11,header,lexical-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,escape-sequence,constant_changed
+c++11,header,lexical-hex-quad,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hex-quad,constant_changed
+c++11,header,lexical-integer-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,integer-literal,constant_changed
+c++11,header,lexical-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,literal,constant_changed
+c++11,header,lexical-r-char,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,r-char,constant_changed
+c++11,header,lexical-raw-string,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,raw-string,constant_changed
+c++11,header,lexical-s-char,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,s-char,constant_changed
+c++11,header,lexical-string-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,string-literal,constant_changed
+c++11,header,lexical-universal-character-name,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,universal-character-name,constant_changed
+c++11,header,raw-delimiter-character,,,NO_CHANGE,NO_CHANGE,,d-char,
+c++11,header,rename-identifier,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,identifier,public_not_exported var_added var_removed
+c++11,header,identifier-initial-character,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,identifier-nondigit,public_not_exported var_added var_removed
+c++11,header,change-nondigit,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,nondigit,public_not_exported var_added var_removed
+c++11,header,qualified-name-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,token,typedef_base_changed
+c++11,header,replace-id-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,id-expression,constant_changed
+c++11,header,rename-unqualified-reference,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,unqualified-id,public_not_exported
+c++14,parameter,bool,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,signed char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,unsigned char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,wchar_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,char16_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,char32_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,short,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,unsigned short,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,int,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,unsigned int,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,unsigned long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,long long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,unsigned long long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,float,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,double,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,long double,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,decltype(nullptr),clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,decltype-specifier,func_params_changed public_not_exported
+c++14,parameter,void,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++14,parameter,record,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,class-specifier,func_params_changed public_not_exported
+c++14,parameter,union,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,class-specifier,func_params_changed public_not_exported
+c++14,parameter,enum,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,enum-specifier,func_params_changed public_not_exported
+c++14,parameter,scoped-enum,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,enum-specifier,func_params_changed public_not_exported
+c++14,parameter,pointer,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_params_changed public_not_exported
+c++14,parameter,pointer-cv,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,cv-qualifier,func_params_changed public_not_exported
+c++14,parameter,reference,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_params_changed public_not_exported
+c++14,parameter,rvalue-reference,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_params_changed public_not_exported
+c++14,parameter,array-reference,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,noptr-declarator,func_params_changed public_not_exported
+c++14,parameter,data-member-pointer,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_added func_removed public_not_exported
+c++14,parameter,method-pointer,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,parameters-and-qualifiers,func_added func_removed public_not_exported
+c++14,parameter,callback,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,parameters-and-qualifiers,func_params_changed public_not_exported
+c++14,parameter,template-argument,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-template-id,func_added func_removed public_not_exported type_added
+c++14,parameter,alias,,passed,NO_CHANGE,NO_CHANGE,,alias-declaration,public_not_exported
+c++14,parameter,top-level-cv,,passed,NO_CHANGE,NO_CHANGE,,cv-qualifier,public_not_exported
+c++14,parameter,array-adjustment,,passed,NO_CHANGE,NO_CHANGE,,noptr-declarator,public_not_exported
+c++14,parameter,function-adjustment,,passed,NO_CHANGE,NO_CHANGE,,parameters-and-qualifiers,public_not_exported
+c++14,header,default-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,parameter-declaration,param_default_value_removed public_not_exported
+c++14,header,deleted-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,function-definition,inline_function_removed public_not_exported public_surface_shrank
+c++14,header,access,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,access-specifier,field_access_changed
+c++14,header,public-base,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,base-specifier,base_class_access_narrowed
+c++14,header,final-class,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,class-virt-specifier,type_became_final
+c++14,header,final-method,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,virt-specifier,func_became_final public_not_exported
+c++14,header,lvalue-receiver,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,ref-qualifier,func_added func_ref_qual_changed inline_function_removed public_not_exported
+c++14,header,namespace,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,namespace-definition,func_added inline_function_removed public_not_exported
+c++14,header,using-overload,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,using-declaration,public_not_exported
+c++14,header,enum-constant,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enumerator-definition,enum_member_value_changed
+c++14,header,alignment,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,alignment-specifier,type_alignment_changed type_size_changed
+c++14,header,constexpr-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,decl-specifier,func_constexpr_removed
+c++14,header,template-default,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter,mandatory_template_param_added template_param_default_changed
+c++14,header,explicit-conversion,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,function-specifier,ctor_explicit_added
+c++14,header,inline-body-control,,,NO_CHANGE,NO_CHANGE,,compound-statement,
+c++14,header,rename-parameter-control,,,COMPATIBLE_WITH_RISK,COMPATIBLE_WITH_RISK,,parameter-declaration,param_renamed public_not_exported
+c++14,header,constexpr-enum-initializer,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,constant-expression,func_constexpr_removed
+c++14,header,constexpr-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-argument,func_constexpr_removed
+c++14,header,constexpr-case-label,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,labeled-statement,func_constexpr_removed
+c++14,header,constexpr-static-assert-control,,,NO_CHANGE,NO_CHANGE,,static_assert-declaration,
+c++14,header,constexpr-runtime-client,,,API_BREAK,API_BREAK,,postfix-expression,func_constexpr_removed
+c++14,header,constexpr-gained,,,NO_CHANGE,NO_CHANGE,,constant-expression,
+c++14,header,constexpr-bound-control,,,NO_CHANGE,NO_CHANGE,,constant-expression,
+c++14,header,constant-additive-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,additive-expression,constant_changed
+c++14,header,constant-multiplicative-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,multiplicative-expression,constant_changed
+c++14,header,constant-shift-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,shift-expression,constant_changed
+c++14,header,constant-and-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,and-expression,constant_changed
+c++14,header,constant-exclusive-or-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,exclusive-or-expression,constant_changed
+c++14,header,constant-inclusive-or-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,inclusive-or-expression,constant_changed
+c++14,header,constant-relational-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,relational-expression,constant_changed
+c++14,header,constant-equality-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,equality-expression,constant_changed
+c++14,header,constant-logical-and-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,logical-and-expression,constant_changed
+c++14,header,constant-logical-or-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,logical-or-expression,constant_changed
+c++14,header,constant-conditional-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conditional-expression,constant_changed
+c++14,header,constant-unary-operator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,unary-operator,constant_changed
+c++14,header,constant-fractional-constant,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,fractional-constant,constant_changed
+c++14,header,constant-exponent-part,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,exponent-part,constant_changed
+c++14,header,constant-sign,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,sign,constant_changed
+c++14,header,constant-digit-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,digit-sequence,constant_changed
+c++14,header,constant-nonzero-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,nonzero-digit,constant_changed
+c++14,header,constant-hexadecimal-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hexadecimal-digit,constant_changed
+c++14,header,constant-octal-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,octal-digit,constant_changed
+c++14,header,constant-s-char-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,s-char-sequence,constant_changed
+c++14,header,constant-r-char-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,r-char-sequence,constant_changed
+c++14,header,constant-boolean-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,boolean-literal,constant_changed
+c++14,header,constant-decimal-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,decimal-literal,constant_changed
+c++14,header,constant-octal-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,octal-literal,constant_changed
+c++14,header,constant-hexadecimal-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hexadecimal-literal,constant_changed
+c++14,header,constant-character-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,character-literal,constant_changed
+c++14,header,constant-simple-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,simple-escape-sequence,constant_changed
+c++14,header,constant-octal-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,octal-escape-sequence,constant_changed
+c++14,header,constant-hexadecimal-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hexadecimal-escape-sequence,constant_changed
+c++14,header,literal-type-unsigned-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,unsigned-suffix,constant_changed var_type_changed
+c++14,header,literal-type-long-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,long-suffix,constant_changed var_alignment_changed var_type_changed
+c++14,header,literal-type-long-long-suffix,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,long-long-suffix,abi_equivalent_type_changed constant_changed
+c++14,header,literal-type-integer-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,integer-suffix,constant_changed var_alignment_changed var_type_changed
+c++14,header,literal-type-encoding-prefix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,encoding-prefix,constant_changed var_alignment_changed var_type_changed
+c++14,header,raw-delimiter-control,,,NO_CHANGE,NO_CHANGE,,d-char-sequence,
+c++14,header,function-value-cast-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,cast-expression,
+c++14,header,function-value-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,expression,
+c++14,header,function-value-primary-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,primary-expression,
+c++14,header,function-value-unary-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,unary-expression,
+c++14,header,function-value-type-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,type-id,
+c++14,header,function-value-expression-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,expression-list,
+c++14,header,function-value-noexcept-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noexcept-expression,public_not_exported
+c++14,header,function-value-pointer-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pointer-literal,
+c++14,header,function-value-pm-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pm-expression,
+c++14,header,function-value-qualified-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,qualified-id,
+c++14,header,function-value-nested-name-specifier,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,nested-name-specifier,
+c++14,header,function-value-template-argument-list,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,template-argument-list,overload_set_rerouted type_added
+c++14,header,function-value-braced-init-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,braced-init-list,
+c++14,header,function-value-throw-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,throw-expression,
+c++14,header,constructor-ctor-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,ctor-initializer,
+c++14,header,constructor-mem-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,mem-initializer,
+c++14,header,constructor-mem-initializer-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,mem-initializer-id,
+c++14,header,constructor-mem-initializer-list,,,NO_CHANGE,NO_CHANGE,,mem-initializer-list,
+c++14,header,operator-literal-operator-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,literal-operator-id,
+c++14,header,operator-ud-suffix,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,ud-suffix,
+c++14,header,operator-user-defined-character-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-character-literal,
+c++14,header,operator-user-defined-integer-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-integer-literal,
+c++14,header,operator-user-defined-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-literal,
+c++14,header,string-literal-operator-length,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-string-literal,
+c++14,header,remove-second-base,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,base-specifier-list,type_base_changed
+c++14,header,class-default-access,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,class-key,field_access_changed source_level_kind_changed
+c++14,header,narrow-enum-base,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enum-base,enum_underlying_size_changed
+c++14,header,scope-enumerators,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,enum-key,enum_became_scoped
+c++14,header,rename-enumerator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,enumerator,enum_member_renamed
+c++14,header,remove-enumerator,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enumerator-list,enum_member_removed
+c++14,header,make-method-pure,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,pure-specifier,func_virtual_became_pure public_not_exported type_became_abstract
+c++14,header,retarget-namespace-alias,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,namespace-alias-definition,
+c++14,header,remove-using-directive,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,using-directive,
+c++14,header,change-trailing-reference,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,trailing-return-type,func_return_changed public_not_exported
+c++14,header,rename-qualified-typedef,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,typedef-name,typedef_removed
+c++14,header,static-to-instance,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,storage-class-specifier,public_not_exported public_surface_shrank type_alignment_changed type_field_added_compatible type_size_changed var_removed
+c++14,header,dynamic-throw-contract,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,dynamic-exception-specification,func_exception_spec_changed public_not_exported
+c++14,header,override-exception-list,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,type-id-list,func_exception_spec_changed public_not_exported
+c++14,header,exception-spec-equivalent,,,COMPATIBLE_WITH_RISK,COMPATIBLE_WITH_RISK,,exception-specification,func_exception_spec_changed func_noexcept_added public_not_exported
+c++14,header,conditional-noexcept,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,noexcept-specification,func_noexcept_removed public_not_exported
+c++14,header,replace-base-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,base-type-specifier,type_base_changed
+c++14,header,move-namespace-extension,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,extension-namespace-definition,func_added inline_function_removed symbol_renamed_batch type_added type_removed
+c++14,header,rename-original-namespace,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,original-namespace-definition,func_added inline_function_removed symbol_renamed_batch type_added type_removed
+c++14,header,lookup-original-namespace,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,original-namespace-name,
+c++14,header,change-floating-value,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,floating-literal,constant_changed
+c++14,header,change-floating-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,floating-suffix,constant_changed var_alignment_changed var_type_changed
+c++14,header,loop-initializer-scope,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,for-init-statement,
+c++14,header,trailing-base-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,trailing-type-specifier,func_return_changed public_not_exported
+c++14,header,trailing-type-qualifiers,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,trailing-type-specifier-seq,func_return_pointee_qualifier_added public_not_exported
+c++14,header,literal-floating-overload,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,user-defined-floating-literal,constant_changed
+c++14,header,pseudo-destructor-alias,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pseudo-destructor-name,
+c++14,header,remove-template-prefix,clang gcc,,COMPATIBLE,API_BREAK,clang/client gcc/client,template-declaration,func_added public_surface_grew type_added
+c++14,header,specialize-other-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,explicit-specialization,overload_set_rerouted type_added type_removed typedef_removed
+c++14,header,instantiate-in-header,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,explicit-instantiation,
+c++14,header,rename-class-template,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-name,
+c++14,header,retarget-specialized-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,template-id,type_added typedef_base_changed
+c++14,header,require-second-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter-list,mandatory_template_param_added
+c++14,header,drop-default-type,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,type-parameter,mandatory_template_param_added template_param_default_changed
+c++14,header,dependent-member-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,typename-specifier,
+c++14,header,change-pack-pointer-depth,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,abstract-pack-declarator,
+c++14,header,remove-unnamed-pack,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noptr-abstract-pack-declarator,
+c++14,header,lambda-return-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lambda-expression,
+c++14,header,lambda-add-parameter,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lambda-declarator,
+c++14,header,lambda-capture-default,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,capture-default,
+c++14,header,lambda-capture-reference,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,capture,
+c++14,header,lambda-drop-capture,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,capture-list,
+c++14,header,lambda-reorder-capture,,,NO_CHANGE,NO_CHANGE,,lambda-capture,
+c++14,header,lambda-callback-conversion,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lambda-introducer,
+c++14,header,remove-base-clause,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,base-clause,type_base_changed
+c++14,header,finalize-class-head,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,class-head,type_became_final
+c++14,header,rename-nested-class-definition,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,class-head-name,func_added inline_function_removed symbol_renamed_batch type_became_opaque
+c++14,header,change-injected-class-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,class-name,typedef_base_changed
+c++14,header,base-from-decltype,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,class-or-decltype,type_base_changed
+c++14,header,change-conversion-pointer-depth,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conversion-declarator,func_added inline_function_removed public_not_exported
+c++14,header,name-conversion-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conversion-function-id,func_added inline_function_removed public_not_exported
+c++14,header,qualify-conversion-target,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conversion-type-id,func_added inline_function_removed public_not_exported
+c++14,header,qualify-member-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,cv-qualifier-seq,func_added inline_function_removed public_not_exported
+c++14,header,hide-ordinary-type-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,elaborated-type-specifier,public_not_exported public_surface_grew type_added typedef_base_changed
+c++14,header,enum-head-qualifier,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,enum-head,type_added type_removed
+c++14,header,retarget-enum-name,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,enum-name,abi_equivalent_type_changed
+c++14,header,opaque-enum-width,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,opaque-enum-declaration,enum_underlying_size_changed
+c++14,header,remove-member-declaration,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,member-declaration,inline_function_removed public_not_exported public_surface_shrank
+c++14,header,make-member-bitfield,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,member-declarator,field_bitfield_changed
+c++14,header,shorten-member-declarator-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,member-declarator-list,type_field_removed type_size_changed
+c++14,header,reorder-access-sections,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,member-specification,field_access_changed
+c++14,header,extend-virtual-specifiers,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,virt-specifier-seq,func_became_final public_not_exported
+c++14,header,change-call-parameter-clause,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,parameter-declaration-clause,func_added inline_function_removed public_not_exported
+c++14,header,add-call-parameter,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,parameter-declaration-list,func_added inline_function_removed public_not_exported
+c++14,header,change-array-type-alias,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,noptr-abstract-declarator,typedef_base_changed
+c++14,header,qualify-pointer-type-alias,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,ptr-abstract-declarator,typedef_base_changed
+c++14,header,change-function-type-alias,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,abstract-declarator,typedef_base_changed
+c++14,header,preserve-declaration-specifier-order,,,NO_CHANGE,NO_CHANGE,,decl-specifier-seq,
+c++14,header,change-declared-pointer-depth,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,ptr-declarator,public_not_exported var_type_changed
+c++14,header,rename-exported-declarator,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,declarator-id,public_not_exported var_added var_removed
+c++14,header,change-array-declarator,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,declarator,public_not_exported var_type_changed
+c++14,header,replace-public-declaration,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,declaration,inline_function_removed public_surface_shrank type_added type_removed
+c++14,header,translation-unit-redeclaration,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,translation-unit,public_not_exported var_alignment_changed var_type_changed
+c++14,header,object-becomes-function,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,simple-declaration,cpo_kind_changed func_added public_not_exported var_removed
+c++14,header,retarget-type-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,type-name,typedef_base_changed
+c++14,header,change-declared-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,type-specifier,public_not_exported var_alignment_changed var_type_changed
+c++14,header,qualify-declared-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,type-specifier-seq,public_not_exported var_became_const
+c++14,header,change-language-linkage,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,linkage-specification,func_language_linkage_changed public_not_exported
+c++14,header,rename-namespace-definition,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,named-namespace-definition,func_added inline_function_removed public_not_exported
+c++14,header,rename-namespace-alias,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,namespace-alias,
+c++14,header,remove-namespace-member,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,namespace-body,inline_function_removed public_surface_shrank type_removed
+c++14,header,change-namespace-import,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,namespace-name,
+c++14,header,change-qualified-namespace,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,qualified-namespace-specifier,
+c++14,header,name-anonymous-namespace,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,unnamed-namespace-definition,func_added inline_function_removed
+c++14,header,assignment-requires-mutable-target,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,assignment-expression,
+c++14,header,pointer-compound-assignment,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,assignment-operator,
+c++14,header,switch-condition-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,condition,
+c++14,header,remove-loop-context,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,iteration-statement,
+c++14,header,case-label-context,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,selection-statement,
+c++14,header,return-without-value,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,jump-statement,
+c++14,header,range-reference-access,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,for-range-declaration,
+c++14,header,range-loses-array-bound,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,for-range-initializer,
+c++14,header,change-catch-binding,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,exception-declaration,
+c++14,header,hide-handler-variable,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,handler,
+c++14,header,catch-all-before-client-handler,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,handler-seq,
+c++14,header,wrap-client-try-body,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,try-block,
+c++14,header,function-handler-context,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,function-try-block,
+c++14,header,replace-function-body,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,function-body,
+c++14,header,expression-statement-target,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,expression-statement,
+c++14,header,scope-client-declaration,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,declaration-statement,
+c++14,header,block-using-declaration,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,block-declaration,
+c++14,header,scope-compound-statement,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,statement,
+c++14,header,append-client-statement,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,statement-seq,
+c++14,header,drop-second-declaration,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,declaration-seq,inline_function_removed public_not_exported public_surface_shrank
+c++14,header,remove-empty-declaration,,,NO_CHANGE,NO_CHANGE,,empty-declaration,
+c++14,header,list-narrowing,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,brace-or-equal-initializer,
+c++14,header,require-explicit-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,initializer,
+c++14,header,change-initializer-element,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,initializer-clause,constant_changed
+c++14,header,shorten-initializer-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,initializer-list,constant_changed var_type_changed
+c++14,header,change-init-declarator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,init-declarator,constant_changed
+c++14,header,shorten-init-declarator-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,init-declarator-list,public_not_exported public_surface_shrank var_removed
+c++14,header,delete-array-overload,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,delete-expression,
+c++14,header,replace-overloaded-operator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,operator,func_added inline_function_removed public_not_exported
+c++14,header,rename-subscript-operator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,operator-function-id,func_added inline_function_removed public_not_exported
+c++14,header,change-new-pointer-depth,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-declarator,
+c++14,header,replace-allocation-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-expression,
+c++14,header,direct-to-list-new-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-initializer,
+c++14,header,require-placement-allocation,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-placement,
+c++14,header,change-allocated-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-type-id,
+c++14,header,change-inner-new-bound,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noptr-new-declarator,
+c++14,header,preprocessor-replacement-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,replacement-list,
+c++14,header,preprocessor-identifier-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,identifier-list,
+c++14,header,preprocessor-lparen,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lparen,
+c++14,header,preprocessor-pp-number,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pp-number,
+c++14,header,preprocessor-pp-tokens,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pp-tokens,
+c++14,header,preprocessor-preprocessing-token,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,preprocessing-token,
+c++14,header,preprocessor-new-line,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-line,
+c++14,header,preprocessor-if-section,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,if-section,
+c++14,header,preprocessor-elif-groups,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,elif-groups,
+c++14,header,preprocessor-group,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,group,
+c++14,header,preprocessor-group-part,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,group-part,
+c++14,header,preprocessor-text-line,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,text-line,constant_removed public_surface_shrank var_removed
+c++14,header,public-header-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,header-name,public_surface_shrank var_removed
+c++14,header,preprocessor-control-line,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,control-line,
+c++14,header,preprocessor-if-group,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,if-group,
+c++14,header,preprocessor-elif-group,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,elif-group,
+c++14,header,preprocessor-else-group,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,else-group,tag_type_renamed type_added type_removed
+c++14,header,preprocessor-endif-line,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,endif-line,inline_function_removed public_surface_shrank type_removed
+c++14,header,preprocessor-preprocessing-op-or-punc,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,preprocessing-op-or-punc,
+c++14,header,preprocessor-non-directive,,,NO_CHANGE,NO_CHANGE,,non-directive,
+c++14,header,remove-header-guard,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,preprocessing-file,
+c++14,header,include-h-char,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,h-char,
+c++14,header,include-h-char-sequence,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,h-char-sequence,
+c++14,header,include-q-char,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,q-char,
+c++14,header,include-q-char-sequence,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,q-char-sequence,
+c++14,header,class-attribute,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute,type_alignment_changed type_size_changed
+c++14,header,class-attribute-argument-clause,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-argument-clause,type_alignment_changed type_size_changed
+c++14,header,class-attribute-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-list,type_alignment_changed type_size_changed
+c++14,header,class-attribute-namespace,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-namespace,type_alignment_changed type_size_changed
+c++14,header,class-attribute-scoped-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-scoped-token,type_alignment_changed type_size_changed
+c++14,header,class-attribute-specifier,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-specifier,type_alignment_changed type_size_changed
+c++14,header,class-attribute-specifier-seq,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-specifier-seq,type_alignment_changed type_size_changed
+c++14,header,class-attribute-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-token,struct_packing_changed type_alignment_changed
+c++14,header,class-balanced-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,balanced-token,type_alignment_changed type_size_changed
+c++14,header,class-balanced-token-seq,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,balanced-token-seq,type_alignment_changed type_size_changed
+c++14,header,standalone-attribute-control,,,NO_CHANGE,NO_CHANGE,,attribute-declaration,
+c++14,header,empty-assembly-control,,,NO_CHANGE,NO_CHANGE,,asm-definition,
+c++14,header,lexical-c-char,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,c-char,constant_changed
+c++14,header,lexical-c-char-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,c-char-sequence,constant_changed
+c++14,header,lexical-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,digit,constant_changed
+c++14,header,lexical-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,escape-sequence,constant_changed
+c++14,header,lexical-hex-quad,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hex-quad,constant_changed
+c++14,header,lexical-integer-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,integer-literal,constant_changed
+c++14,header,lexical-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,literal,constant_changed
+c++14,header,lexical-r-char,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,r-char,constant_changed
+c++14,header,lexical-raw-string,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,raw-string,constant_changed
+c++14,header,lexical-s-char,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,s-char,constant_changed
+c++14,header,lexical-string-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,string-literal,constant_changed
+c++14,header,lexical-universal-character-name,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,universal-character-name,constant_changed
+c++14,header,raw-delimiter-character,,,NO_CHANGE,NO_CHANGE,,d-char,
+c++14,header,rename-identifier,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,identifier,public_not_exported var_added var_removed
+c++14,header,identifier-initial-character,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,identifier-nondigit,public_not_exported var_added var_removed
+c++14,header,change-nondigit,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,nondigit,public_not_exported var_added var_removed
+c++14,header,qualified-name-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,token,typedef_base_changed
+c++14,header,replace-id-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,id-expression,constant_changed
+c++14,header,rename-unqualified-reference,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,unqualified-id,public_not_exported
+c++17,parameter,bool,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,signed char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,unsigned char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,wchar_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,char16_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,char32_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,short,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,unsigned short,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,int,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,unsigned int,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,unsigned long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,long long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,unsigned long long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,float,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,double,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,long double,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,decltype(nullptr),clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,decltype-specifier,func_params_changed public_not_exported
+c++17,parameter,void,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++17,parameter,record,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,class-specifier,func_params_changed public_not_exported
+c++17,parameter,union,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,class-specifier,func_params_changed public_not_exported
+c++17,parameter,enum,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,enum-specifier,func_params_changed public_not_exported
+c++17,parameter,scoped-enum,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,enum-specifier,func_params_changed public_not_exported
+c++17,parameter,pointer,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_params_changed public_not_exported
+c++17,parameter,pointer-cv,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,cv-qualifier,func_params_changed public_not_exported
+c++17,parameter,reference,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_params_changed public_not_exported
+c++17,parameter,rvalue-reference,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_params_changed public_not_exported
+c++17,parameter,array-reference,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,noptr-declarator,func_params_changed public_not_exported
+c++17,parameter,data-member-pointer,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_added func_removed public_not_exported
+c++17,parameter,method-pointer,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,parameters-and-qualifiers,func_added func_removed public_not_exported
+c++17,parameter,callback,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,parameters-and-qualifiers,func_params_changed public_not_exported
+c++17,parameter,template-argument,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-template-id,func_added func_removed public_not_exported type_added
+c++17,parameter,noexcept-callback,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,noexcept-specifier,func_added func_removed public_not_exported
+c++17,parameter,alias,,passed,NO_CHANGE,NO_CHANGE,,alias-declaration,public_not_exported
+c++17,parameter,top-level-cv,,passed,NO_CHANGE,NO_CHANGE,,cv-qualifier,public_not_exported
+c++17,parameter,array-adjustment,,passed,NO_CHANGE,NO_CHANGE,,noptr-declarator,public_not_exported
+c++17,parameter,function-adjustment,,passed,NO_CHANGE,NO_CHANGE,,parameters-and-qualifiers,public_not_exported
+c++17,header,default-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,parameter-declaration,param_default_value_removed public_not_exported
+c++17,header,deleted-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,function-definition,inline_function_removed public_not_exported public_surface_shrank
+c++17,header,access,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,access-specifier,field_access_changed
+c++17,header,public-base,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,base-specifier,base_class_access_narrowed
+c++17,header,final-class,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,class-virt-specifier,type_became_final
+c++17,header,final-method,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,virt-specifier,func_became_final public_not_exported
+c++17,header,lvalue-receiver,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,ref-qualifier,func_added func_ref_qual_changed inline_function_removed public_not_exported
+c++17,header,namespace,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,namespace-definition,func_added inline_function_removed public_not_exported
+c++17,header,using-overload,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,using-declaration,public_not_exported
+c++17,header,enum-constant,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enumerator-definition,enum_member_value_changed
+c++17,header,alignment,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,alignment-specifier,type_alignment_changed type_size_changed
+c++17,header,constexpr-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,decl-specifier,func_constexpr_removed
+c++17,header,template-default,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter,mandatory_template_param_added template_param_default_changed
+c++17,header,explicit-conversion,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,function-specifier,ctor_explicit_added
+c++17,header,inline-body-control,,,NO_CHANGE,NO_CHANGE,,compound-statement,
+c++17,header,rename-parameter-control,,,COMPATIBLE_WITH_RISK,COMPATIBLE_WITH_RISK,,parameter-declaration,param_renamed public_not_exported
+c++17,header,deduction-guide,clang gcc,,COMPATIBLE,API_BREAK,clang/client gcc/client,deduction-guide,type_added
+c++17,header,constexpr-enum-initializer,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,constant-expression,func_constexpr_removed
+c++17,header,constexpr-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-argument,func_constexpr_removed
+c++17,header,constexpr-case-label,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,labeled-statement,func_constexpr_removed
+c++17,header,constexpr-static-assert-control,,,NO_CHANGE,NO_CHANGE,,static_assert-declaration,
+c++17,header,constexpr-runtime-client,,,API_BREAK,API_BREAK,,postfix-expression,func_constexpr_removed
+c++17,header,constexpr-gained,,,NO_CHANGE,NO_CHANGE,,constant-expression,
+c++17,header,constexpr-bound-control,,,NO_CHANGE,NO_CHANGE,,constant-expression,
+c++17,header,constant-additive-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,additive-expression,constant_changed
+c++17,header,constant-multiplicative-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,multiplicative-expression,constant_changed
+c++17,header,constant-shift-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,shift-expression,constant_changed
+c++17,header,constant-and-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,and-expression,constant_changed
+c++17,header,constant-exclusive-or-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,exclusive-or-expression,constant_changed
+c++17,header,constant-inclusive-or-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,inclusive-or-expression,constant_changed
+c++17,header,constant-relational-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,relational-expression,constant_changed
+c++17,header,constant-equality-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,equality-expression,constant_changed
+c++17,header,constant-logical-and-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,logical-and-expression,constant_changed
+c++17,header,constant-logical-or-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,logical-or-expression,constant_changed
+c++17,header,constant-conditional-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conditional-expression,constant_changed
+c++17,header,constant-unary-operator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,unary-operator,constant_changed
+c++17,header,constant-fractional-constant,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,fractional-constant,constant_changed
+c++17,header,constant-exponent-part,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,exponent-part,constant_changed
+c++17,header,constant-sign,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,sign,constant_changed
+c++17,header,constant-digit-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,digit-sequence,constant_changed
+c++17,header,constant-nonzero-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,nonzero-digit,constant_changed
+c++17,header,constant-hexadecimal-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hexadecimal-digit,constant_changed
+c++17,header,constant-octal-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,octal-digit,constant_changed
+c++17,header,constant-s-char-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,s-char-sequence,constant_changed
+c++17,header,constant-r-char-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,r-char-sequence,constant_changed
+c++17,header,constant-boolean-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,boolean-literal,constant_changed
+c++17,header,constant-decimal-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,decimal-literal,constant_changed
+c++17,header,constant-octal-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,octal-literal,constant_changed
+c++17,header,constant-hexadecimal-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hexadecimal-literal,constant_changed
+c++17,header,constant-character-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,character-literal,constant_changed
+c++17,header,constant-simple-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,simple-escape-sequence,constant_changed
+c++17,header,constant-octal-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,octal-escape-sequence,constant_changed
+c++17,header,constant-hexadecimal-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hexadecimal-escape-sequence,constant_changed
+c++17,header,literal-type-unsigned-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,unsigned-suffix,constant_changed var_type_changed
+c++17,header,literal-type-long-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,long-suffix,constant_changed var_alignment_changed var_type_changed
+c++17,header,literal-type-long-long-suffix,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,long-long-suffix,abi_equivalent_type_changed constant_changed
+c++17,header,literal-type-integer-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,integer-suffix,constant_changed var_alignment_changed var_type_changed
+c++17,header,literal-type-encoding-prefix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,encoding-prefix,constant_changed var_alignment_changed var_type_changed
+c++17,header,raw-delimiter-control,,,NO_CHANGE,NO_CHANGE,,d-char-sequence,
+c++17,header,function-value-cast-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,cast-expression,
+c++17,header,function-value-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,expression,
+c++17,header,function-value-primary-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,primary-expression,
+c++17,header,function-value-unary-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,unary-expression,
+c++17,header,function-value-type-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,type-id,
+c++17,header,function-value-expression-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,expression-list,
+c++17,header,function-value-noexcept-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noexcept-expression,public_not_exported
+c++17,header,function-value-pointer-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pointer-literal,
+c++17,header,function-value-pm-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pm-expression,
+c++17,header,function-value-qualified-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,qualified-id,
+c++17,header,function-value-nested-name-specifier,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,nested-name-specifier,
+c++17,header,function-value-template-argument-list,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,template-argument-list,overload_set_rerouted type_added
+c++17,header,function-value-braced-init-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,braced-init-list,
+c++17,header,function-value-throw-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,throw-expression,
+c++17,header,constructor-ctor-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,ctor-initializer,
+c++17,header,constructor-mem-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,mem-initializer,
+c++17,header,constructor-mem-initializer-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,mem-initializer-id,
+c++17,header,constructor-mem-initializer-list,,,NO_CHANGE,NO_CHANGE,,mem-initializer-list,
+c++17,header,operator-literal-operator-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,literal-operator-id,
+c++17,header,operator-ud-suffix,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,ud-suffix,
+c++17,header,operator-user-defined-character-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-character-literal,
+c++17,header,operator-user-defined-integer-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-integer-literal,
+c++17,header,operator-user-defined-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-literal,
+c++17,header,string-literal-operator-length,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-string-literal,
+c++17,header,remove-second-base,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,base-specifier-list,type_base_changed
+c++17,header,class-default-access,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,class-key,field_access_changed source_level_kind_changed
+c++17,header,narrow-enum-base,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enum-base,enum_underlying_size_changed
+c++17,header,scope-enumerators,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,enum-key,enum_became_scoped
+c++17,header,rename-enumerator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,enumerator,enum_member_renamed
+c++17,header,remove-enumerator,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enumerator-list,enum_member_removed
+c++17,header,make-method-pure,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,pure-specifier,func_virtual_became_pure public_not_exported type_became_abstract
+c++17,header,retarget-namespace-alias,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,namespace-alias-definition,
+c++17,header,remove-using-directive,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,using-directive,
+c++17,header,change-trailing-reference,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,trailing-return-type,func_return_changed public_not_exported
+c++17,header,rename-qualified-typedef,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,typedef-name,typedef_removed
+c++17,header,static-to-instance,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,storage-class-specifier,public_not_exported public_surface_shrank type_alignment_changed type_field_added_compatible type_size_changed var_removed
+c++17,header,change-floating-value,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,floating-literal,constant_changed
+c++17,header,change-floating-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,floating-suffix,constant_changed var_alignment_changed var_type_changed
+c++17,header,literal-floating-overload,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,user-defined-floating-literal,constant_changed
+c++17,header,pseudo-destructor-alias,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pseudo-destructor-name,
+c++17,header,remove-template-prefix,clang gcc,,COMPATIBLE,API_BREAK,clang/client gcc/client,template-declaration,func_added public_surface_grew type_added
+c++17,header,specialize-other-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,explicit-specialization,overload_set_rerouted type_added type_removed typedef_removed
+c++17,header,instantiate-in-header,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,explicit-instantiation,
+c++17,header,rename-class-template,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-name,
+c++17,header,retarget-specialized-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,template-id,type_added typedef_base_changed
+c++17,header,require-second-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter-list,mandatory_template_param_added
+c++17,header,drop-default-type,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,type-parameter,mandatory_template_param_added template_param_default_changed
+c++17,header,dependent-member-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,typename-specifier,
+c++17,header,change-pack-pointer-depth,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,abstract-pack-declarator,
+c++17,header,remove-unnamed-pack,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noptr-abstract-pack-declarator,
+c++17,header,lambda-return-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lambda-expression,
+c++17,header,lambda-add-parameter,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lambda-declarator,
+c++17,header,lambda-capture-default,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,capture-default,
+c++17,header,lambda-capture-reference,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,capture,
+c++17,header,lambda-drop-capture,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,capture-list,
+c++17,header,lambda-reorder-capture,,,NO_CHANGE,NO_CHANGE,,lambda-capture,
+c++17,header,lambda-callback-conversion,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lambda-introducer,
+c++17,header,remove-base-clause,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,base-clause,type_base_changed
+c++17,header,finalize-class-head,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,class-head,type_became_final
+c++17,header,rename-nested-class-definition,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,class-head-name,func_added inline_function_removed symbol_renamed_batch type_became_opaque
+c++17,header,change-injected-class-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,class-name,typedef_base_changed
+c++17,header,base-from-decltype,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,class-or-decltype,type_base_changed
+c++17,header,change-conversion-pointer-depth,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conversion-declarator,func_added inline_function_removed public_not_exported
+c++17,header,name-conversion-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conversion-function-id,func_added inline_function_removed public_not_exported
+c++17,header,qualify-conversion-target,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conversion-type-id,func_added inline_function_removed public_not_exported
+c++17,header,qualify-member-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,cv-qualifier-seq,func_added inline_function_removed public_not_exported
+c++17,header,hide-ordinary-type-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,elaborated-type-specifier,public_not_exported public_surface_grew type_added typedef_base_changed
+c++17,header,enum-head-qualifier,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,enum-head,type_added type_removed
+c++17,header,retarget-enum-name,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,enum-name,abi_equivalent_type_changed
+c++17,header,opaque-enum-width,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,opaque-enum-declaration,enum_underlying_size_changed
+c++17,header,remove-member-declaration,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,member-declaration,inline_function_removed public_not_exported public_surface_shrank
+c++17,header,make-member-bitfield,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,member-declarator,field_bitfield_changed
+c++17,header,shorten-member-declarator-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,member-declarator-list,type_field_removed type_size_changed
+c++17,header,reorder-access-sections,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,member-specification,field_access_changed
+c++17,header,extend-virtual-specifiers,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,virt-specifier-seq,func_became_final public_not_exported
+c++17,header,change-call-parameter-clause,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,parameter-declaration-clause,func_added inline_function_removed public_not_exported
+c++17,header,add-call-parameter,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,parameter-declaration-list,func_added inline_function_removed public_not_exported
+c++17,header,change-array-type-alias,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,noptr-abstract-declarator,typedef_base_changed
+c++17,header,qualify-pointer-type-alias,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,ptr-abstract-declarator,typedef_base_changed
+c++17,header,change-function-type-alias,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,abstract-declarator,typedef_base_changed
+c++17,header,preserve-declaration-specifier-order,,,NO_CHANGE,NO_CHANGE,,decl-specifier-seq,
+c++17,header,change-declared-pointer-depth,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,ptr-declarator,public_not_exported var_type_changed
+c++17,header,rename-exported-declarator,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,declarator-id,public_not_exported var_added var_removed
+c++17,header,change-array-declarator,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,declarator,public_not_exported var_type_changed
+c++17,header,replace-public-declaration,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,declaration,inline_function_removed public_surface_shrank type_added type_removed
+c++17,header,translation-unit-redeclaration,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,translation-unit,public_not_exported var_alignment_changed var_type_changed
+c++17,header,object-becomes-function,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,simple-declaration,cpo_kind_changed func_added public_not_exported var_removed
+c++17,header,retarget-type-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,type-name,typedef_base_changed
+c++17,header,change-declared-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,type-specifier,public_not_exported var_alignment_changed var_type_changed
+c++17,header,qualify-declared-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,type-specifier-seq,public_not_exported var_became_const
+c++17,header,change-language-linkage,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,linkage-specification,func_language_linkage_changed public_not_exported
+c++17,header,rename-namespace-definition,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,named-namespace-definition,func_added inline_function_removed public_not_exported
+c++17,header,rename-namespace-alias,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,namespace-alias,
+c++17,header,remove-namespace-member,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,namespace-body,inline_function_removed public_surface_shrank type_removed
+c++17,header,change-namespace-import,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,namespace-name,
+c++17,header,change-qualified-namespace,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,qualified-namespace-specifier,
+c++17,header,name-anonymous-namespace,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,unnamed-namespace-definition,func_added inline_function_removed
+c++17,header,assignment-requires-mutable-target,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,assignment-expression,
+c++17,header,pointer-compound-assignment,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,assignment-operator,
+c++17,header,switch-condition-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,condition,
+c++17,header,remove-loop-context,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,iteration-statement,
+c++17,header,case-label-context,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,selection-statement,
+c++17,header,return-without-value,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,jump-statement,
+c++17,header,range-reference-access,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,for-range-declaration,
+c++17,header,range-loses-array-bound,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,for-range-initializer,
+c++17,header,change-catch-binding,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,exception-declaration,
+c++17,header,hide-handler-variable,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,handler,
+c++17,header,catch-all-before-client-handler,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,handler-seq,
+c++17,header,wrap-client-try-body,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,try-block,
+c++17,header,function-handler-context,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,function-try-block,
+c++17,header,replace-function-body,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,function-body,
+c++17,header,expression-statement-target,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,expression-statement,
+c++17,header,scope-client-declaration,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,declaration-statement,
+c++17,header,block-using-declaration,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,block-declaration,
+c++17,header,scope-compound-statement,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,statement,
+c++17,header,append-client-statement,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,statement-seq,
+c++17,header,drop-second-declaration,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,declaration-seq,inline_function_removed public_not_exported public_surface_shrank
+c++17,header,remove-empty-declaration,,,NO_CHANGE,NO_CHANGE,,empty-declaration,
+c++17,header,list-narrowing,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,brace-or-equal-initializer,
+c++17,header,require-explicit-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,initializer,
+c++17,header,change-initializer-element,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,initializer-clause,constant_changed
+c++17,header,shorten-initializer-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,initializer-list,constant_changed var_type_changed
+c++17,header,change-init-declarator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,init-declarator,constant_changed
+c++17,header,shorten-init-declarator-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,init-declarator-list,public_not_exported public_surface_shrank var_removed
+c++17,header,delete-array-overload,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,delete-expression,
+c++17,header,rename-subscript-operator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,operator-function-id,func_added inline_function_removed public_not_exported
+c++17,header,change-new-pointer-depth,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-declarator,
+c++17,header,replace-allocation-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-expression,
+c++17,header,direct-to-list-new-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-initializer,
+c++17,header,require-placement-allocation,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-placement,
+c++17,header,change-allocated-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-type-id,
+c++17,header,change-inner-new-bound,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noptr-new-declarator,
+c++17,header,preprocessor-replacement-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,replacement-list,
+c++17,header,preprocessor-identifier-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,identifier-list,
+c++17,header,preprocessor-lparen,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lparen,
+c++17,header,preprocessor-pp-number,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pp-number,
+c++17,header,preprocessor-pp-tokens,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pp-tokens,
+c++17,header,preprocessor-preprocessing-token,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,preprocessing-token,
+c++17,header,preprocessor-new-line,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-line,
+c++17,header,preprocessor-if-section,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,if-section,
+c++17,header,preprocessor-elif-groups,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,elif-groups,
+c++17,header,preprocessor-group,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,group,
+c++17,header,preprocessor-group-part,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,group-part,
+c++17,header,preprocessor-text-line,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,text-line,constant_removed public_surface_shrank var_removed
+c++17,header,public-header-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,header-name,public_surface_shrank var_removed
+c++17,header,remove-header-guard,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,preprocessing-file,
+c++17,header,include-h-char,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,h-char,
+c++17,header,include-h-char-sequence,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,h-char-sequence,
+c++17,header,include-q-char,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,q-char,
+c++17,header,include-q-char-sequence,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,q-char-sequence,
+c++17,header,class-attribute,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute,type_alignment_changed type_size_changed
+c++17,header,class-attribute-argument-clause,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-argument-clause,type_alignment_changed type_size_changed
+c++17,header,class-attribute-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-list,type_alignment_changed type_size_changed
+c++17,header,class-attribute-namespace,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-namespace,type_alignment_changed type_size_changed
+c++17,header,class-attribute-scoped-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-scoped-token,type_alignment_changed type_size_changed
+c++17,header,class-attribute-specifier,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-specifier,type_alignment_changed type_size_changed
+c++17,header,class-attribute-specifier-seq,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-specifier-seq,type_alignment_changed type_size_changed
+c++17,header,class-attribute-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-token,struct_packing_changed type_alignment_changed
+c++17,header,class-balanced-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,balanced-token,type_alignment_changed type_size_changed
+c++17,header,class-balanced-token-seq,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,balanced-token-seq,type_alignment_changed type_size_changed
+c++17,header,standalone-attribute-control,,,NO_CHANGE,NO_CHANGE,,attribute-declaration,
+c++17,header,empty-assembly-control,,,NO_CHANGE,NO_CHANGE,,asm-definition,
+c++17,header,lexical-c-char-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,c-char-sequence,constant_changed
+c++17,header,lexical-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,digit,constant_changed
+c++17,header,lexical-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,escape-sequence,constant_changed
+c++17,header,lexical-hex-quad,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hex-quad,constant_changed
+c++17,header,lexical-integer-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,integer-literal,constant_changed
+c++17,header,lexical-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,literal,constant_changed
+c++17,header,lexical-raw-string,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,raw-string,constant_changed
+c++17,header,lexical-string-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,string-literal,constant_changed
+c++17,header,lexical-universal-character-name,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,universal-character-name,constant_changed
+c++17,header,rename-identifier,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,identifier,public_not_exported var_added var_removed
+c++17,header,identifier-initial-character,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,identifier-nondigit,public_not_exported var_added var_removed
+c++17,header,change-nondigit,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,nondigit,public_not_exported var_added var_removed
+c++17,header,qualified-name-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,token,typedef_base_changed
+c++17,header,replace-id-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,id-expression,constant_changed
+c++17,header,rename-unqualified-reference,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,unqualified-id,public_not_exported
+c++20,parameter,bool,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,signed char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,unsigned char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,wchar_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,char16_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,char32_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,short,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,unsigned short,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,int,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,unsigned int,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,unsigned long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,long long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,unsigned long long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,float,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,double,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,long double,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,decltype(nullptr),clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,decltype-specifier,func_params_changed public_not_exported
+c++20,parameter,void,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++20,parameter,char8_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,char8t_migration func_params_changed public_not_exported
+c++20,parameter,record,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,class-specifier,func_params_changed public_not_exported
+c++20,parameter,union,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,class-specifier,func_params_changed public_not_exported
+c++20,parameter,enum,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,enum-specifier,func_params_changed public_not_exported
+c++20,parameter,scoped-enum,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,enum-specifier,func_params_changed public_not_exported
+c++20,parameter,pointer,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_params_changed public_not_exported
+c++20,parameter,pointer-cv,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,cv-qualifier,func_params_changed public_not_exported
+c++20,parameter,reference,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_params_changed public_not_exported
+c++20,parameter,rvalue-reference,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_params_changed public_not_exported
+c++20,parameter,array-reference,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,noptr-declarator,func_params_changed public_not_exported
+c++20,parameter,data-member-pointer,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_added func_removed public_not_exported
+c++20,parameter,method-pointer,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,parameters-and-qualifiers,func_added func_removed public_not_exported
+c++20,parameter,callback,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,parameters-and-qualifiers,func_params_changed public_not_exported
+c++20,parameter,template-argument,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-template-id,func_added func_removed public_not_exported type_added
+c++20,parameter,noexcept-callback,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,noexcept-specifier,func_added func_removed public_not_exported
+c++20,parameter,alias,,passed,NO_CHANGE,NO_CHANGE,,alias-declaration,public_not_exported
+c++20,parameter,top-level-cv,,passed,NO_CHANGE,NO_CHANGE,,cv-qualifier,public_not_exported
+c++20,parameter,array-adjustment,,passed,NO_CHANGE,NO_CHANGE,,noptr-declarator,public_not_exported
+c++20,parameter,function-adjustment,,passed,NO_CHANGE,NO_CHANGE,,parameters-and-qualifiers,public_not_exported
+c++20,header,default-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,parameter-declaration,param_default_value_removed public_not_exported
+c++20,header,deleted-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,function-definition,inline_function_removed public_not_exported public_surface_shrank
+c++20,header,access,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,access-specifier,field_access_changed
+c++20,header,public-base,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,base-specifier,base_class_access_narrowed
+c++20,header,final-class,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,class-virt-specifier,type_became_final
+c++20,header,final-method,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,virt-specifier,func_became_final public_not_exported
+c++20,header,lvalue-receiver,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,ref-qualifier,func_added func_ref_qual_changed inline_function_removed public_not_exported
+c++20,header,namespace,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,namespace-definition,func_added inline_function_removed public_not_exported
+c++20,header,using-overload,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,using-declaration,public_not_exported
+c++20,header,enum-constant,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enumerator-definition,enum_member_value_changed
+c++20,header,alignment,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,alignment-specifier,type_alignment_changed type_size_changed
+c++20,header,constexpr-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,decl-specifier,func_constexpr_removed
+c++20,header,template-default,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter,mandatory_template_param_added template_param_default_changed
+c++20,header,explicit-conversion,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,function-specifier,ctor_explicit_added
+c++20,header,inline-body-control,,,NO_CHANGE,NO_CHANGE,,compound-statement,
+c++20,header,rename-parameter-control,,,COMPATIBLE_WITH_RISK,COMPATIBLE_WITH_RISK,,parameter-declaration,param_renamed public_not_exported
+c++20,header,deduction-guide,clang gcc,,COMPATIBLE,API_BREAK,clang/client gcc/client,deduction-guide,type_added
+c++20,header,constraint,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,requires-clause,concept_constraint_changed
+c++20,header,concept,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,concept-definition,concept_constraint_changed
+c++20,header,designated-init,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,designated-initializer-clause,type_field_offset_changed
+c++20,header,constexpr-enum-initializer,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,constant-expression,func_constexpr_removed
+c++20,header,constexpr-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-argument,func_constexpr_removed
+c++20,header,constexpr-case-label,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,labeled-statement,func_constexpr_removed
+c++20,header,constexpr-static-assert-control,,,NO_CHANGE,NO_CHANGE,,static_assert-declaration,
+c++20,header,constexpr-runtime-client,,,API_BREAK,API_BREAK,,postfix-expression,func_constexpr_removed
+c++20,header,constexpr-gained,,,NO_CHANGE,NO_CHANGE,,constant-expression,
+c++20,header,constexpr-bound-control,,,NO_CHANGE,NO_CHANGE,,constant-expression,
+c++20,header,constant-additive-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,additive-expression,constant_changed
+c++20,header,constant-multiplicative-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,multiplicative-expression,constant_changed
+c++20,header,constant-shift-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,shift-expression,constant_changed
+c++20,header,constant-and-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,and-expression,constant_changed
+c++20,header,constant-exclusive-or-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,exclusive-or-expression,constant_changed
+c++20,header,constant-inclusive-or-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,inclusive-or-expression,constant_changed
+c++20,header,constant-relational-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,relational-expression,constant_changed
+c++20,header,constant-equality-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,equality-expression,constant_changed
+c++20,header,constant-logical-and-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,logical-and-expression,constant_changed
+c++20,header,constant-logical-or-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,logical-or-expression,constant_changed
+c++20,header,constant-conditional-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conditional-expression,constant_changed
+c++20,header,constant-unary-operator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,unary-operator,constant_changed
+c++20,header,constant-fractional-constant,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,fractional-constant,constant_changed
+c++20,header,constant-exponent-part,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,exponent-part,constant_changed
+c++20,header,constant-sign,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,sign,constant_changed
+c++20,header,constant-digit-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,digit-sequence,constant_changed
+c++20,header,constant-nonzero-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,nonzero-digit,constant_changed
+c++20,header,constant-hexadecimal-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hexadecimal-digit,constant_changed
+c++20,header,constant-octal-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,octal-digit,constant_changed
+c++20,header,constant-s-char-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,s-char-sequence,constant_changed
+c++20,header,constant-r-char-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,r-char-sequence,constant_changed
+c++20,header,constant-boolean-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,boolean-literal,constant_changed
+c++20,header,constant-decimal-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,decimal-literal,constant_changed
+c++20,header,constant-octal-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,octal-literal,constant_changed
+c++20,header,constant-hexadecimal-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hexadecimal-literal,constant_changed
+c++20,header,constant-character-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,character-literal,constant_changed
+c++20,header,constant-simple-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,simple-escape-sequence,constant_changed
+c++20,header,constant-octal-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,octal-escape-sequence,constant_changed
+c++20,header,constant-hexadecimal-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hexadecimal-escape-sequence,constant_changed
+c++20,header,literal-type-unsigned-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,unsigned-suffix,constant_changed var_type_changed
+c++20,header,literal-type-long-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,long-suffix,constant_changed var_alignment_changed var_type_changed
+c++20,header,literal-type-long-long-suffix,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,long-long-suffix,abi_equivalent_type_changed constant_changed
+c++20,header,literal-type-integer-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,integer-suffix,constant_changed var_alignment_changed var_type_changed
+c++20,header,literal-type-encoding-prefix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,encoding-prefix,constant_changed var_alignment_changed var_type_changed
+c++20,header,raw-delimiter-control,,,NO_CHANGE,NO_CHANGE,,d-char-sequence,
+c++20,header,function-value-cast-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,cast-expression,
+c++20,header,function-value-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,expression,
+c++20,header,function-value-primary-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,primary-expression,
+c++20,header,function-value-unary-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,unary-expression,
+c++20,header,function-value-type-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,type-id,
+c++20,header,function-value-expression-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,expression-list,
+c++20,header,function-value-noexcept-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noexcept-expression,public_not_exported
+c++20,header,function-value-pointer-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pointer-literal,
+c++20,header,function-value-pm-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pm-expression,
+c++20,header,function-value-qualified-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,qualified-id,
+c++20,header,function-value-nested-name-specifier,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,nested-name-specifier,
+c++20,header,function-value-template-argument-list,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,template-argument-list,overload_set_rerouted type_added
+c++20,header,function-value-braced-init-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,braced-init-list,
+c++20,header,function-value-throw-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,throw-expression,
+c++20,header,constructor-ctor-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,ctor-initializer,
+c++20,header,constructor-mem-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,mem-initializer,
+c++20,header,constructor-mem-initializer-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,mem-initializer-id,
+c++20,header,constructor-mem-initializer-list,,,NO_CHANGE,NO_CHANGE,,mem-initializer-list,
+c++20,header,operator-literal-operator-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,literal-operator-id,
+c++20,header,operator-ud-suffix,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,ud-suffix,
+c++20,header,operator-user-defined-character-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-character-literal,
+c++20,header,operator-user-defined-integer-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-integer-literal,
+c++20,header,operator-user-defined-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-literal,
+c++20,header,string-literal-operator-length,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-string-literal,
+c++20,header,remove-second-base,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,base-specifier-list,type_base_changed
+c++20,header,class-default-access,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,class-key,field_access_changed source_level_kind_changed
+c++20,header,narrow-enum-base,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enum-base,enum_underlying_size_changed
+c++20,header,scope-enumerators,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,enum-key,enum_became_scoped
+c++20,header,rename-enumerator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,enumerator,enum_member_renamed
+c++20,header,remove-enumerator,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enumerator-list,enum_member_removed
+c++20,header,make-method-pure,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,pure-specifier,func_virtual_became_pure public_not_exported type_became_abstract
+c++20,header,retarget-namespace-alias,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,namespace-alias-definition,
+c++20,header,remove-using-directive,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,using-directive,
+c++20,header,change-trailing-reference,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,trailing-return-type,func_return_changed public_not_exported
+c++20,header,rename-qualified-typedef,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,typedef-name,typedef_removed
+c++20,header,static-to-instance,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,storage-class-specifier,public_not_exported public_surface_shrank type_alignment_changed type_field_added_compatible type_size_changed var_removed
+c++20,header,remove-template-prefix,clang gcc,,COMPATIBLE,API_BREAK,clang/client gcc/client,template-declaration,func_added public_surface_grew type_added
+c++20,header,specialize-other-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,explicit-specialization,overload_set_rerouted type_added type_removed typedef_removed
+c++20,header,instantiate-in-header,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,explicit-instantiation,
+c++20,header,rename-class-template,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-name,
+c++20,header,retarget-specialized-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,template-id,type_added typedef_base_changed
+c++20,header,require-second-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter-list,mandatory_template_param_added
+c++20,header,drop-default-type,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,type-parameter,mandatory_template_param_added template_param_default_changed
+c++20,header,dependent-member-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,typename-specifier,
+c++20,header,change-pack-pointer-depth,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,abstract-pack-declarator,
+c++20,header,remove-unnamed-pack,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noptr-abstract-pack-declarator,
+c++20,header,lambda-return-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lambda-expression,
+c++20,header,lambda-add-parameter,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lambda-declarator,
+c++20,header,lambda-capture-default,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,capture-default,
+c++20,header,lambda-capture-reference,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,capture,
+c++20,header,lambda-drop-capture,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,capture-list,
+c++20,header,lambda-reorder-capture,,,NO_CHANGE,NO_CHANGE,,lambda-capture,
+c++20,header,lambda-callback-conversion,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lambda-introducer,
+c++20,header,remove-base-clause,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,base-clause,type_base_changed
+c++20,header,finalize-class-head,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,class-head,type_became_final
+c++20,header,rename-nested-class-definition,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,class-head-name,func_added inline_function_removed symbol_renamed_batch type_became_opaque
+c++20,header,change-injected-class-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,class-name,typedef_base_changed
+c++20,header,base-from-decltype,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,class-or-decltype,type_base_changed
+c++20,header,change-conversion-pointer-depth,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conversion-declarator,func_added inline_function_removed public_not_exported
+c++20,header,name-conversion-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conversion-function-id,func_added inline_function_removed public_not_exported
+c++20,header,qualify-conversion-target,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conversion-type-id,func_added inline_function_removed public_not_exported
+c++20,header,qualify-member-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,cv-qualifier-seq,func_added inline_function_removed public_not_exported
+c++20,header,hide-ordinary-type-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,elaborated-type-specifier,public_not_exported public_surface_grew type_added typedef_base_changed
+c++20,header,enum-head-qualifier,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,enum-head,type_added type_removed
+c++20,header,retarget-enum-name,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,enum-name,abi_equivalent_type_changed
+c++20,header,opaque-enum-width,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,opaque-enum-declaration,enum_underlying_size_changed
+c++20,header,remove-member-declaration,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,member-declaration,inline_function_removed public_not_exported public_surface_shrank
+c++20,header,make-member-bitfield,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,member-declarator,field_bitfield_changed
+c++20,header,shorten-member-declarator-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,member-declarator-list,type_field_removed type_size_changed
+c++20,header,reorder-access-sections,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,member-specification,field_access_changed
+c++20,header,extend-virtual-specifiers,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,virt-specifier-seq,func_became_final public_not_exported
+c++20,header,change-call-parameter-clause,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,parameter-declaration-clause,func_added inline_function_removed public_not_exported
+c++20,header,add-call-parameter,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,parameter-declaration-list,func_added inline_function_removed public_not_exported
+c++20,header,change-array-type-alias,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,noptr-abstract-declarator,typedef_base_changed
+c++20,header,qualify-pointer-type-alias,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,ptr-abstract-declarator,typedef_base_changed
+c++20,header,change-function-type-alias,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,abstract-declarator,typedef_base_changed
+c++20,header,preserve-declaration-specifier-order,,,NO_CHANGE,NO_CHANGE,,decl-specifier-seq,
+c++20,header,change-declared-pointer-depth,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,ptr-declarator,public_not_exported var_type_changed
+c++20,header,rename-exported-declarator,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,declarator-id,public_not_exported var_added var_removed
+c++20,header,change-array-declarator,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,declarator,public_not_exported var_type_changed
+c++20,header,replace-public-declaration,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,declaration,inline_function_removed public_surface_shrank type_added type_removed
+c++20,header,translation-unit-redeclaration,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,translation-unit,public_not_exported var_alignment_changed var_type_changed
+c++20,header,object-becomes-function,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,simple-declaration,cpo_kind_changed func_added public_not_exported var_removed
+c++20,header,retarget-type-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,type-name,typedef_base_changed
+c++20,header,change-declared-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,type-specifier,public_not_exported var_alignment_changed var_type_changed
+c++20,header,qualify-declared-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,type-specifier-seq,public_not_exported var_became_const
+c++20,header,change-language-linkage,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,linkage-specification,func_language_linkage_changed public_not_exported
+c++20,header,rename-namespace-definition,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,named-namespace-definition,func_added inline_function_removed public_not_exported
+c++20,header,rename-namespace-alias,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,namespace-alias,
+c++20,header,remove-namespace-member,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,namespace-body,inline_function_removed public_surface_shrank type_removed
+c++20,header,change-namespace-import,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,namespace-name,
+c++20,header,change-qualified-namespace,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,qualified-namespace-specifier,
+c++20,header,name-anonymous-namespace,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,unnamed-namespace-definition,func_added inline_function_removed
+c++20,header,assignment-requires-mutable-target,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,assignment-expression,
+c++20,header,pointer-compound-assignment,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,assignment-operator,
+c++20,header,switch-condition-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,condition,
+c++20,header,remove-loop-context,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,iteration-statement,
+c++20,header,case-label-context,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,selection-statement,
+c++20,header,return-without-value,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,jump-statement,
+c++20,header,range-reference-access,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,for-range-declaration,
+c++20,header,range-loses-array-bound,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,for-range-initializer,
+c++20,header,change-catch-binding,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,exception-declaration,
+c++20,header,hide-handler-variable,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,handler,
+c++20,header,catch-all-before-client-handler,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,handler-seq,
+c++20,header,wrap-client-try-body,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,try-block,
+c++20,header,function-handler-context,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,function-try-block,
+c++20,header,replace-function-body,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,function-body,
+c++20,header,expression-statement-target,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,expression-statement,
+c++20,header,scope-client-declaration,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,declaration-statement,
+c++20,header,block-using-declaration,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,block-declaration,
+c++20,header,scope-compound-statement,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,statement,
+c++20,header,append-client-statement,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,statement-seq,
+c++20,header,drop-second-declaration,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,declaration-seq,inline_function_removed public_not_exported public_surface_shrank
+c++20,header,remove-empty-declaration,,,NO_CHANGE,NO_CHANGE,,empty-declaration,
+c++20,header,list-narrowing,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,brace-or-equal-initializer,
+c++20,header,require-explicit-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,initializer,
+c++20,header,change-initializer-element,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,initializer-clause,constant_changed
+c++20,header,shorten-initializer-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,initializer-list,constant_changed var_type_changed
+c++20,header,change-init-declarator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,init-declarator,constant_changed
+c++20,header,shorten-init-declarator-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,init-declarator-list,public_not_exported public_surface_shrank var_removed
+c++20,header,delete-array-overload,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,delete-expression,
+c++20,header,rename-subscript-operator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,operator-function-id,func_added inline_function_removed public_not_exported
+c++20,header,change-new-pointer-depth,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-declarator,
+c++20,header,replace-allocation-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-expression,
+c++20,header,direct-to-list-new-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-initializer,
+c++20,header,require-placement-allocation,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-placement,
+c++20,header,change-allocated-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-type-id,
+c++20,header,change-inner-new-bound,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noptr-new-declarator,
+c++20,header,preprocessor-replacement-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,replacement-list,
+c++20,header,preprocessor-identifier-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,identifier-list,
+c++20,header,preprocessor-lparen,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lparen,
+c++20,header,preprocessor-pp-number,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pp-number,
+c++20,header,preprocessor-pp-tokens,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pp-tokens,
+c++20,header,preprocessor-preprocessing-token,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,preprocessing-token,
+c++20,header,preprocessor-new-line,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-line,
+c++20,header,preprocessor-if-section,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,if-section,
+c++20,header,preprocessor-elif-groups,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,elif-groups,
+c++20,header,preprocessor-group,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,group,
+c++20,header,preprocessor-group-part,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,group-part,
+c++20,header,preprocessor-text-line,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,text-line,constant_removed public_surface_shrank var_removed
+c++20,header,public-header-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,header-name,public_surface_shrank var_removed
+c++20,header,remove-header-guard,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,preprocessing-file,
+c++20,header,include-h-char,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,h-char,
+c++20,header,include-h-char-sequence,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,h-char-sequence,
+c++20,header,include-q-char,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,q-char,
+c++20,header,include-q-char-sequence,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,q-char-sequence,
+c++20,header,class-attribute,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute,type_alignment_changed type_size_changed
+c++20,header,class-attribute-argument-clause,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-argument-clause,type_alignment_changed type_size_changed
+c++20,header,class-attribute-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-list,type_alignment_changed type_size_changed
+c++20,header,class-attribute-namespace,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-namespace,type_alignment_changed type_size_changed
+c++20,header,class-attribute-scoped-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-scoped-token,type_alignment_changed type_size_changed
+c++20,header,class-attribute-specifier,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-specifier,type_alignment_changed type_size_changed
+c++20,header,class-attribute-specifier-seq,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-specifier-seq,type_alignment_changed type_size_changed
+c++20,header,class-attribute-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-token,struct_packing_changed type_alignment_changed
+c++20,header,class-balanced-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,balanced-token,type_alignment_changed type_size_changed
+c++20,header,class-balanced-token-seq,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,balanced-token-seq,type_alignment_changed type_size_changed
+c++20,header,standalone-attribute-control,,,NO_CHANGE,NO_CHANGE,,attribute-declaration,
+c++20,header,lexical-c-char-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,c-char-sequence,constant_changed
+c++20,header,lexical-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,digit,constant_changed
+c++20,header,lexical-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,escape-sequence,constant_changed
+c++20,header,lexical-hex-quad,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hex-quad,constant_changed
+c++20,header,lexical-integer-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,integer-literal,constant_changed
+c++20,header,lexical-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,literal,constant_changed
+c++20,header,lexical-raw-string,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,raw-string,constant_changed
+c++20,header,lexical-string-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,string-literal,constant_changed
+c++20,header,lexical-universal-character-name,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,universal-character-name,constant_changed
+c++20,header,rename-identifier,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,identifier,public_not_exported var_added var_removed
+c++20,header,identifier-initial-character,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,identifier-nondigit,public_not_exported var_added var_removed
+c++20,header,change-nondigit,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,nondigit,public_not_exported var_added var_removed
+c++20,header,qualified-name-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,token,typedef_base_changed
+c++20,header,replace-id-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,id-expression,constant_changed
+c++20,header,rename-unqualified-reference,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,unqualified-id,public_not_exported
+c++23,parameter,bool,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,signed char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,unsigned char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,wchar_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,char16_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,char32_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,short,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,unsigned short,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,int,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,unsigned int,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,unsigned long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,long long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,unsigned long long,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,float,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,double,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,long double,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,decltype(nullptr),clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,decltype-specifier,func_params_changed public_not_exported
+c++23,parameter,void,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
+c++23,parameter,char8_t,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,char8t_migration func_params_changed public_not_exported
+c++23,parameter,record,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,class-specifier,func_params_changed public_not_exported
+c++23,parameter,union,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,class-specifier,func_params_changed public_not_exported
+c++23,parameter,enum,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,enum-specifier,func_params_changed public_not_exported
+c++23,parameter,scoped-enum,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,enum-specifier,func_params_changed public_not_exported
+c++23,parameter,pointer,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_params_changed public_not_exported
+c++23,parameter,pointer-cv,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,cv-qualifier,func_params_changed public_not_exported
+c++23,parameter,reference,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_params_changed public_not_exported
+c++23,parameter,rvalue-reference,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_params_changed public_not_exported
+c++23,parameter,array-reference,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,noptr-declarator,func_params_changed public_not_exported
+c++23,parameter,data-member-pointer,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,ptr-operator,func_added func_removed public_not_exported
+c++23,parameter,method-pointer,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,parameters-and-qualifiers,func_added func_removed public_not_exported
+c++23,parameter,callback,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,parameters-and-qualifiers,func_params_changed public_not_exported
+c++23,parameter,template-argument,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-template-id,func_added func_removed public_not_exported type_added
+c++23,parameter,noexcept-callback,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,noexcept-specifier,func_added func_removed public_not_exported
+c++23,parameter,alias,,passed,NO_CHANGE,NO_CHANGE,,alias-declaration,public_not_exported
+c++23,parameter,top-level-cv,,passed,NO_CHANGE,NO_CHANGE,,cv-qualifier,public_not_exported
+c++23,parameter,array-adjustment,,passed,NO_CHANGE,NO_CHANGE,,noptr-declarator,public_not_exported
+c++23,parameter,function-adjustment,,passed,NO_CHANGE,NO_CHANGE,,parameters-and-qualifiers,public_not_exported
+c++23,header,default-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,parameter-declaration,param_default_value_removed public_not_exported
+c++23,header,deleted-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,function-definition,inline_function_removed public_not_exported public_surface_shrank
+c++23,header,access,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,access-specifier,field_access_changed
+c++23,header,public-base,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,base-specifier,base_class_access_narrowed
+c++23,header,final-class,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,class-virt-specifier,type_became_final
+c++23,header,final-method,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,virt-specifier,func_became_final public_not_exported
+c++23,header,lvalue-receiver,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,ref-qualifier,func_added func_ref_qual_changed inline_function_removed public_not_exported
+c++23,header,namespace,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,namespace-definition,func_added inline_function_removed public_not_exported
+c++23,header,using-overload,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,using-declaration,public_not_exported
+c++23,header,enum-constant,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enumerator-definition,enum_member_value_changed
+c++23,header,alignment,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,alignment-specifier,type_alignment_changed type_size_changed
+c++23,header,constexpr-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,decl-specifier,func_constexpr_removed
+c++23,header,template-default,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter,mandatory_template_param_added template_param_default_changed
+c++23,header,explicit-conversion,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,function-specifier,ctor_explicit_added
+c++23,header,inline-body-control,,,NO_CHANGE,NO_CHANGE,,compound-statement,
+c++23,header,rename-parameter-control,,,COMPATIBLE_WITH_RISK,COMPATIBLE_WITH_RISK,,parameter-declaration,param_renamed public_not_exported
+c++23,header,deduction-guide,clang gcc,,COMPATIBLE,API_BREAK,clang/client gcc/client,deduction-guide,type_added
+c++23,header,constraint,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,requires-clause,concept_constraint_changed
+c++23,header,concept,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,concept-definition,concept_constraint_changed
+c++23,header,designated-init,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,designated-initializer-clause,type_field_offset_changed
+c++23,header,constexpr-enum-initializer,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,constant-expression,func_constexpr_removed
+c++23,header,constexpr-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-argument,func_constexpr_removed
+c++23,header,constexpr-case-label,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,labeled-statement,func_constexpr_removed
+c++23,header,constexpr-static-assert-control,,,NO_CHANGE,NO_CHANGE,,static_assert-declaration,
+c++23,header,constexpr-runtime-client,,,API_BREAK,API_BREAK,,postfix-expression,func_constexpr_removed
+c++23,header,constexpr-gained,,,NO_CHANGE,NO_CHANGE,,constant-expression,
+c++23,header,constexpr-bound-control,,,NO_CHANGE,NO_CHANGE,,constant-expression,
+c++23,header,constant-additive-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,additive-expression,constant_changed
+c++23,header,constant-multiplicative-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,multiplicative-expression,constant_changed
+c++23,header,constant-shift-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,shift-expression,constant_changed
+c++23,header,constant-and-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,and-expression,constant_changed
+c++23,header,constant-exclusive-or-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,exclusive-or-expression,constant_changed
+c++23,header,constant-inclusive-or-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,inclusive-or-expression,constant_changed
+c++23,header,constant-relational-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,relational-expression,constant_changed
+c++23,header,constant-equality-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,equality-expression,constant_changed
+c++23,header,constant-logical-and-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,logical-and-expression,constant_changed
+c++23,header,constant-logical-or-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,logical-or-expression,constant_changed
+c++23,header,constant-conditional-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conditional-expression,constant_changed
+c++23,header,constant-unary-operator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,unary-operator,constant_changed
+c++23,header,constant-fractional-constant,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,fractional-constant,constant_changed
+c++23,header,constant-exponent-part,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,exponent-part,constant_changed
+c++23,header,constant-sign,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,sign,constant_changed
+c++23,header,constant-digit-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,digit-sequence,constant_changed
+c++23,header,constant-nonzero-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,nonzero-digit,constant_changed
+c++23,header,constant-hexadecimal-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hexadecimal-digit,constant_changed
+c++23,header,constant-octal-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,octal-digit,constant_changed
+c++23,header,constant-s-char-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,s-char-sequence,constant_changed
+c++23,header,constant-r-char-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,r-char-sequence,constant_changed
+c++23,header,constant-boolean-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,boolean-literal,constant_changed
+c++23,header,constant-decimal-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,decimal-literal,constant_changed
+c++23,header,constant-octal-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,octal-literal,constant_changed
+c++23,header,constant-hexadecimal-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hexadecimal-literal,constant_changed
+c++23,header,constant-character-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,character-literal,constant_changed
+c++23,header,constant-simple-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,simple-escape-sequence,constant_changed
+c++23,header,constant-octal-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,octal-escape-sequence,constant_changed
+c++23,header,constant-hexadecimal-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hexadecimal-escape-sequence,constant_changed
+c++23,header,literal-type-unsigned-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,unsigned-suffix,constant_changed var_type_changed
+c++23,header,literal-type-long-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,long-suffix,constant_changed var_alignment_changed var_type_changed
+c++23,header,literal-type-long-long-suffix,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,long-long-suffix,abi_equivalent_type_changed constant_changed
+c++23,header,literal-type-integer-suffix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,integer-suffix,constant_changed var_alignment_changed var_type_changed
+c++23,header,literal-type-encoding-prefix,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,encoding-prefix,constant_changed var_alignment_changed var_type_changed
+c++23,header,raw-delimiter-control,,,NO_CHANGE,NO_CHANGE,,d-char-sequence,
+c++23,header,function-value-cast-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,cast-expression,
+c++23,header,function-value-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,expression,
+c++23,header,function-value-primary-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,primary-expression,
+c++23,header,function-value-unary-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,unary-expression,
+c++23,header,function-value-type-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,type-id,
+c++23,header,function-value-expression-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,expression-list,
+c++23,header,function-value-noexcept-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noexcept-expression,public_not_exported
+c++23,header,function-value-pointer-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pointer-literal,
+c++23,header,function-value-pm-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pm-expression,
+c++23,header,function-value-qualified-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,qualified-id,
+c++23,header,function-value-nested-name-specifier,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,nested-name-specifier,
+c++23,header,function-value-template-argument-list,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,template-argument-list,overload_set_rerouted type_added
+c++23,header,function-value-braced-init-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,braced-init-list,
+c++23,header,function-value-throw-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,throw-expression,
+c++23,header,constructor-ctor-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,ctor-initializer,
+c++23,header,constructor-mem-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,mem-initializer,
+c++23,header,constructor-mem-initializer-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,mem-initializer-id,
+c++23,header,constructor-mem-initializer-list,,,NO_CHANGE,NO_CHANGE,,mem-initializer-list,
+c++23,header,operator-literal-operator-id,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,literal-operator-id,
+c++23,header,operator-ud-suffix,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,ud-suffix,
+c++23,header,operator-user-defined-character-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-character-literal,
+c++23,header,operator-user-defined-integer-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-integer-literal,
+c++23,header,operator-user-defined-literal,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-literal,
+c++23,header,string-literal-operator-length,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,user-defined-string-literal,
+c++23,header,remove-second-base,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,base-specifier-list,type_base_changed
+c++23,header,class-default-access,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,class-key,field_access_changed source_level_kind_changed
+c++23,header,narrow-enum-base,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enum-base,enum_underlying_size_changed
+c++23,header,scope-enumerators,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,enum-key,enum_became_scoped
+c++23,header,rename-enumerator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,enumerator,enum_member_renamed
+c++23,header,remove-enumerator,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,enumerator-list,enum_member_removed
+c++23,header,make-method-pure,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,pure-specifier,func_virtual_became_pure public_not_exported type_became_abstract
+c++23,header,retarget-namespace-alias,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,namespace-alias-definition,
+c++23,header,remove-using-directive,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,using-directive,
+c++23,header,change-trailing-reference,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,trailing-return-type,func_return_changed public_not_exported
+c++23,header,rename-qualified-typedef,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,typedef-name,typedef_removed
+c++23,header,static-to-instance,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,storage-class-specifier,public_not_exported public_surface_shrank type_alignment_changed type_field_added_compatible type_size_changed var_removed
+c++23,header,remove-template-prefix,clang gcc,,COMPATIBLE,API_BREAK,clang/client gcc/client,template-declaration,func_added public_surface_grew type_added
+c++23,header,specialize-other-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,explicit-specialization,overload_set_rerouted type_added type_removed typedef_removed
+c++23,header,instantiate-in-header,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,explicit-instantiation,
+c++23,header,rename-class-template,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,template-name,
+c++23,header,retarget-specialized-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,template-id,type_added typedef_base_changed
+c++23,header,require-second-template-argument,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,template-parameter-list,mandatory_template_param_added
+c++23,header,drop-default-type,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,type-parameter,mandatory_template_param_added template_param_default_changed
+c++23,header,dependent-member-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,typename-specifier,
+c++23,header,change-pack-pointer-depth,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,abstract-pack-declarator,
+c++23,header,remove-unnamed-pack,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noptr-abstract-pack-declarator,
+c++23,header,lambda-return-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lambda-expression,
+c++23,header,lambda-add-parameter,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lambda-declarator,
+c++23,header,lambda-capture-default,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,capture-default,
+c++23,header,lambda-capture-reference,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,capture,
+c++23,header,lambda-drop-capture,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,capture-list,
+c++23,header,lambda-reorder-capture,,,NO_CHANGE,NO_CHANGE,,lambda-capture,
+c++23,header,lambda-callback-conversion,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lambda-introducer,
+c++23,header,remove-base-clause,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,base-clause,type_base_changed
+c++23,header,finalize-class-head,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,class-head,type_became_final
+c++23,header,rename-nested-class-definition,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,class-head-name,func_added inline_function_removed symbol_renamed_batch type_became_opaque
+c++23,header,change-injected-class-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,class-name,typedef_base_changed
+c++23,header,base-from-decltype,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,class-or-decltype,type_base_changed
+c++23,header,change-conversion-pointer-depth,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conversion-declarator,func_added inline_function_removed public_not_exported
+c++23,header,name-conversion-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conversion-function-id,func_added inline_function_removed public_not_exported
+c++23,header,qualify-conversion-target,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,conversion-type-id,func_added inline_function_removed public_not_exported
+c++23,header,qualify-member-function,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,cv-qualifier-seq,func_added inline_function_removed public_not_exported
+c++23,header,hide-ordinary-type-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,elaborated-type-specifier,public_not_exported public_surface_grew type_added typedef_base_changed
+c++23,header,enum-head-qualifier,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,enum-head,type_added type_removed
+c++23,header,retarget-enum-name,clang gcc,,COMPATIBLE_WITH_RISK,API_BREAK,clang/client gcc/client,enum-name,abi_equivalent_type_changed
+c++23,header,opaque-enum-width,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,opaque-enum-declaration,enum_underlying_size_changed
+c++23,header,remove-member-declaration,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,member-declaration,inline_function_removed public_not_exported public_surface_shrank
+c++23,header,make-member-bitfield,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,member-declarator,field_bitfield_changed
+c++23,header,shorten-member-declarator-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,member-declarator-list,type_field_removed type_size_changed
+c++23,header,reorder-access-sections,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,member-specification,field_access_changed
+c++23,header,extend-virtual-specifiers,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,virt-specifier-seq,func_became_final public_not_exported
+c++23,header,change-call-parameter-clause,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,parameter-declaration-clause,func_added inline_function_removed public_not_exported
+c++23,header,add-call-parameter,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,parameter-declaration-list,func_added inline_function_removed public_not_exported
+c++23,header,change-array-type-alias,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,noptr-abstract-declarator,typedef_base_changed
+c++23,header,qualify-pointer-type-alias,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,ptr-abstract-declarator,typedef_base_changed
+c++23,header,change-function-type-alias,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,abstract-declarator,typedef_base_changed
+c++23,header,preserve-declaration-specifier-order,,,NO_CHANGE,NO_CHANGE,,decl-specifier-seq,
+c++23,header,change-declared-pointer-depth,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,ptr-declarator,public_not_exported var_type_changed
+c++23,header,rename-exported-declarator,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,declarator-id,public_not_exported var_added var_removed
+c++23,header,change-array-declarator,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,declarator,public_not_exported var_type_changed
+c++23,header,replace-public-declaration,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,declaration,inline_function_removed public_surface_shrank type_added type_removed
+c++23,header,translation-unit-redeclaration,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,translation-unit,public_not_exported var_alignment_changed var_type_changed
+c++23,header,object-becomes-function,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,simple-declaration,cpo_kind_changed func_added public_not_exported var_removed
+c++23,header,retarget-type-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,type-name,typedef_base_changed
+c++23,header,change-declared-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,type-specifier,public_not_exported var_alignment_changed var_type_changed
+c++23,header,qualify-declared-type,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,type-specifier-seq,public_not_exported var_became_const
+c++23,header,change-language-linkage,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,linkage-specification,func_language_linkage_changed public_not_exported
+c++23,header,rename-namespace-definition,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,named-namespace-definition,func_added inline_function_removed public_not_exported
+c++23,header,rename-namespace-alias,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,namespace-alias,
+c++23,header,remove-namespace-member,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,namespace-body,inline_function_removed public_surface_shrank type_removed
+c++23,header,change-namespace-import,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,namespace-name,
+c++23,header,change-qualified-namespace,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,qualified-namespace-specifier,
+c++23,header,name-anonymous-namespace,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,unnamed-namespace-definition,func_added inline_function_removed
+c++23,header,assignment-requires-mutable-target,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,assignment-expression,
+c++23,header,pointer-compound-assignment,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,assignment-operator,
+c++23,header,switch-condition-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,condition,
+c++23,header,remove-loop-context,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,iteration-statement,
+c++23,header,case-label-context,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,selection-statement,
+c++23,header,return-without-value,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,jump-statement,
+c++23,header,range-reference-access,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,for-range-declaration,
+c++23,header,range-loses-array-bound,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,for-range-initializer,
+c++23,header,change-catch-binding,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,exception-declaration,
+c++23,header,hide-handler-variable,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,handler,
+c++23,header,catch-all-before-client-handler,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,handler-seq,
+c++23,header,wrap-client-try-body,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,try-block,
+c++23,header,function-handler-context,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,function-try-block,
+c++23,header,replace-function-body,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,function-body,
+c++23,header,expression-statement-target,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,expression-statement,
+c++23,header,scope-client-declaration,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,declaration-statement,
+c++23,header,block-using-declaration,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,block-declaration,
+c++23,header,scope-compound-statement,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,statement,
+c++23,header,append-client-statement,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,statement-seq,
+c++23,header,drop-second-declaration,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,declaration-seq,inline_function_removed public_not_exported public_surface_shrank
+c++23,header,remove-empty-declaration,,,NO_CHANGE,NO_CHANGE,,empty-declaration,
+c++23,header,list-narrowing,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,brace-or-equal-initializer,
+c++23,header,require-explicit-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,initializer,
+c++23,header,change-initializer-element,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,initializer-clause,constant_changed
+c++23,header,shorten-initializer-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,initializer-list,constant_changed var_type_changed
+c++23,header,change-init-declarator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,init-declarator,constant_changed
+c++23,header,shorten-init-declarator-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,init-declarator-list,public_not_exported public_surface_shrank var_removed
+c++23,header,delete-array-overload,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,delete-expression,
+c++23,header,rename-subscript-operator,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,operator-function-id,func_added inline_function_removed public_not_exported
+c++23,header,change-new-pointer-depth,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-declarator,
+c++23,header,replace-allocation-expression,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-expression,
+c++23,header,direct-to-list-new-initializer,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-initializer,
+c++23,header,require-placement-allocation,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-placement,
+c++23,header,change-allocated-type,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-type-id,
+c++23,header,change-inner-new-bound,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,noptr-new-declarator,
+c++23,header,preprocessor-replacement-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,replacement-list,
+c++23,header,preprocessor-identifier-list,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,identifier-list,
+c++23,header,preprocessor-lparen,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,lparen,
+c++23,header,preprocessor-pp-number,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pp-number,
+c++23,header,preprocessor-pp-tokens,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,pp-tokens,
+c++23,header,preprocessor-preprocessing-token,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,preprocessing-token,
+c++23,header,preprocessor-new-line,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,new-line,
+c++23,header,preprocessor-if-section,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,if-section,
+c++23,header,preprocessor-elif-groups,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,elif-groups,
+c++23,header,preprocessor-group,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,group,
+c++23,header,preprocessor-group-part,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,group-part,
+c++23,header,preprocessor-text-line,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,text-line,constant_removed public_surface_shrank var_removed
+c++23,header,public-header-name,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,header-name,public_surface_shrank var_removed
+c++23,header,remove-header-guard,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,preprocessing-file,
+c++23,header,include-h-char,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,h-char,
+c++23,header,include-h-char-sequence,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,h-char-sequence,
+c++23,header,include-q-char,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,q-char,
+c++23,header,include-q-char-sequence,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,q-char-sequence,
+c++23,header,class-attribute,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute,type_alignment_changed type_size_changed
+c++23,header,class-attribute-argument-clause,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-argument-clause,type_alignment_changed type_size_changed
+c++23,header,class-attribute-list,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-list,type_alignment_changed type_size_changed
+c++23,header,class-attribute-namespace,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-namespace,type_alignment_changed type_size_changed
+c++23,header,class-attribute-scoped-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-scoped-token,type_alignment_changed type_size_changed
+c++23,header,class-attribute-specifier,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-specifier,type_alignment_changed type_size_changed
+c++23,header,class-attribute-specifier-seq,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-specifier-seq,type_alignment_changed type_size_changed
+c++23,header,class-attribute-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,attribute-token,struct_packing_changed type_alignment_changed
+c++23,header,class-balanced-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,balanced-token,type_alignment_changed type_size_changed
+c++23,header,class-balanced-token-seq,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,balanced-token-seq,type_alignment_changed type_size_changed
+c++23,header,standalone-attribute-control,,,NO_CHANGE,NO_CHANGE,,attribute-declaration,
+c++23,header,lexical-c-char-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,c-char-sequence,constant_changed
+c++23,header,lexical-digit,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,digit,constant_changed
+c++23,header,lexical-escape-sequence,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,escape-sequence,constant_changed
+c++23,header,lexical-hex-quad,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,hex-quad,constant_changed
+c++23,header,lexical-integer-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,integer-literal,constant_changed
+c++23,header,lexical-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,literal,constant_changed
+c++23,header,lexical-raw-string,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,raw-string,constant_changed
+c++23,header,lexical-string-literal,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,string-literal,constant_changed
+c++23,header,lexical-universal-character-name,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,universal-character-name,constant_changed
+c++23,header,rename-identifier,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,identifier,public_not_exported var_added var_removed
+c++23,header,change-nondigit,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,nondigit,public_not_exported var_added var_removed
+c++23,header,qualified-name-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,token,typedef_base_changed
+c++23,header,replace-id-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,id-expression,constant_changed
+c++23,header,rename-unqualified-reference,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,unqualified-id,public_not_exported

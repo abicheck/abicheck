@@ -281,7 +281,7 @@ def castxml_dump(
 
     key = _make_key()
 
-    def _with_vectors(root: Element) -> Element:
+    def _with_vectors(root: Element, parsed_cpp: bool) -> Element:
         joined = join_vector_spellings(
             root,
             key,
@@ -317,7 +317,11 @@ def castxml_dump(
         joined = join_variable_templates(joined, key, **clang_inputs)
         # noexcept and C++20 constraints: castxml writes neither (see
         # clang_semantics_join).
-        return join_clang_semantics(joined, key, **clang_inputs)
+        # Uninstantiated templates can disappear completely from the XML.
+        # Pass the actual parse language, including a successful C++ retry.
+        return join_clang_semantics(
+            joined, key, resolved_lang_mode="c++" if parsed_cpp else "c", **clang_inputs
+        )
 
     if _expected_acquisition_key is not None and key != _expected_acquisition_key:
         raise SnapshotError("header inputs changed before CastXML acquisition started")
@@ -370,7 +374,7 @@ def castxml_dump(
         check_deadline()
         if _selected_meta_out is not None:
             _selected_meta_out.append((resolved_compiler, force_cpp))
-        return _with_vectors(_cached_root)
+        return _with_vectors(_cached_root, force_cpp)
 
     with tempfile.NamedTemporaryFile(suffix=".xml", delete=False) as tmp:
         out_xml = Path(tmp.name)
@@ -465,7 +469,7 @@ def castxml_dump(
         check_deadline()
         if _selected_meta_out is not None:
             _selected_meta_out.append((resolved_compiler, final_force_cpp))
-        return _with_vectors(root)
+        return _with_vectors(root, final_force_cpp)
     finally:
         parse_deps.close()
         out_xml.unlink(missing_ok=True)

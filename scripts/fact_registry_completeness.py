@@ -399,6 +399,11 @@ def scan_model_dataclasses(
     non-recursive scan would silently miss a dataclass declared there;
     Codex review).
     """
+    from abicheck.storage.extension_facts import _HEADER_TABLES, EXTENSION_FACTS
+
+    # Registered header tables already persist typed availability. Save and
+    # load share these exact bindings, so an unbound sibling is still checked.
+    bound_tables = {("AbiSnapshot", attr) for attr, codec in _HEADER_TABLES if codec in EXTENSION_FACTS}
     found: dict[tuple[str, str], tuple[str, int]] = {}
     for path in sorted(model_dir.glob("**/*.py")):
         rel = _rel(path)
@@ -432,7 +437,7 @@ def scan_model_dataclasses(
                 field_name = stmt.target.id
                 if field_name.endswith("_fact"):
                     continue
-                if f"{field_name}_fact" in field_names:
+                if (owner, field_name) in bound_tables or f"{field_name}_fact" in field_names:
                     continue  # already converted
                 annotation = _annotation_text(stmt)
                 if not _is_optional_annotation(annotation):
@@ -913,13 +918,7 @@ def consumer_problems(
 
 
 def check_fact_registry_completeness(f: Findings) -> None:
-    """ERROR on any of the eight directions this module's docstring states.
-
-    Imports ``abicheck.model.fact_registry`` directly rather than
-    re-parsing its data via AST — that module is a dependency-free leaf
-    (D10) with no install-order concern the way a heavier ``abicheck``
-    import might carry elsewhere in this file.
-    """
+    """Check model fact declarations and their storage bindings."""
     try:
         from abicheck.model.fact_registry import (
             FACT_REGISTRY,

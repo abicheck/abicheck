@@ -1,0 +1,6 @@
+identity,int,1,1
+identity,long,1,0
+add-int,int,2,1
+add-int,long,1,1
+add-unsigned,int,0,1
+add-unsigned,long,1,1

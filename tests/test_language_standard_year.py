@@ -132,8 +132,21 @@ def test_a_probe_spec_accepts_every_spelling_it_can_read(
     assert spec.configurations[0].cxx_std == year % 100
 
 
-@pytest.mark.parametrize("flag", ["-std=c11", "-std=gnu11", "-std=foo", "-std="])
-def test_a_probe_spec_still_rejects_non_cxx_std_flags(flag: str) -> None:
+@pytest.mark.parametrize("flag", ["-std=c11", "-std=gnu11"])
+def test_c_probe_does_not_set_a_cpp_floor(flag: str) -> None:
+    spec = parse_probe_spec(
+        {
+            "name": "t",
+            "configurations": [{"id": "c", "compiler": "gcc", "flags": [flag]}],
+            "probes": [{"name": "p", "body": "int main(void) {}"}],
+        }
+    )
+    assert spec.configurations[0].flags == (flag,)
+    assert spec.configurations[0].cxx_std is None
+
+
+@pytest.mark.parametrize("flag", ["-std=foo", "-std="])
+def test_a_probe_spec_rejects_unknown_std_flags(flag: str) -> None:
     with pytest.raises(ValueError, match="disallowed"):
         parse_probe_spec(
             {

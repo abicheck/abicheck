@@ -148,6 +148,8 @@ class TestTheSlowLaneHasExactlyOneOwner:
         for path in (
             "tests/test_performance.py",
             "tests/test_header_scan_deadline_integration.py",
+            "tests/test_compare_scaling_shapes.py",
+            "tests/test_history_scaling.py",
         ):
             assert f"--ignore={path}" in parallel
             assert path in serial

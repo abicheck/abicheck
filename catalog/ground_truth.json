@@ -4951,17 +4951,7 @@
       ]
      ]
     }
-   },
-   "frontend_kind_differences": [
-    {
-     "kinds": [
-      "mandatory_template_param_added"
-     ],
-     "only_in": "clang",
-     "reason": "TRACED backend limit: detect_mandatory_template_param_added compares a template pattern's count of parameters without a default; castxml omits uninstantiated templates, so it records no pattern defaults for this header-only template and has no comparable arity evidence (template_param_default_changed still fires), while clang's AST records the default U = int being removed",
-     "known_gap": "castxml and clang report different change-kind sets for the same case"
-    }
-   ]
+   }
   },
   "case226_header_only_template_default_unchanged": {
    "abi_break": false,

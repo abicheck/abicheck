@@ -28,19 +28,10 @@ else (return type, layout, calling convention, ...) raise
 :class:`abicheck.errors.TuMergeError` with ``code="INCONSISTENT_DECLARATION"``
 instead of silently picking one side.
 
-**Both conflict codes are extraction-time failures, not
-:class:`~abicheck.checker_policy.ChangeKind` members**, despite the
-all-caps naming reading exactly like one. A :class:`~abicheck.checker_policy.ChangeKind`
-is something ``checker.compare``'s diff produces when comparing two already-
-complete snapshots; :class:`~abicheck.errors.TuMergeError` fires *before* a
-manifest-driven dump ever produces a snapshot to diff — a fragment set with
-an unresolved conflict is not a complete snapshot and can never reach D2's
-comparability gate as a clean side. It is therefore correctly outside the
-``ChangeKind`` registry and its four-step procedure, the
-``changekind-partition``/``changekind-detector`` completeness gates, and
-``RISK_KINDS``/``QUALITY_KINDS`` severity classification entirely — the
-same reasoning already applied to ``IncompatibleSnapshotSchemaError`` (D1)
-and ``DumpDepthNotSatisfiedError``.
+Both conflict codes are extraction-time :class:`abicheck.errors.TuMergeError`
+failures. A conflicting fragment set cannot produce a snapshot for comparison.
+The comparison-time :class:`abicheck.checker_policy.ChangeKind` registry
+therefore excludes these codes.
 
 ``HETEROGENEOUS_ABI_CONTEXT`` fires when the *declared* compiler/target is
 uniform (``dump_manifest.py``'s parse-time rule already guarantees that,
@@ -87,7 +78,13 @@ from .model import (
 from .model.cc_attributes import is_cc_attribute as _is_cc_attribute
 from .model.declaration_headers import HeaderAttributedMap, declaring_header_set
 from .model.evidence_merge import merged_capture_fact
-from .tu_fragment import MergedTuFragments, TuFragment, entity_key, merged_std_reexports
+from .tu_fragment import (
+    MergedTuFragments,
+    TuFragment,
+    entity_key,
+    merge_public_tables,
+    merged_std_reexports,
+)
 from .tu_merge_provenance import (
     _blank_provenance,
     _more_public_of,
@@ -788,6 +785,9 @@ def merge_fragments(
         ast_toolchain_unsupported_reasons=representative.ast_toolchain_unsupported_reasons,
         frontend_context_kind=representative.frontend_context_kind,
         std_reexports=merged_std_reexports(ordered),
+        class_template_min_args=merge_public_tables(
+            t.class_template_min_args for t in ordered
+        ),
     )
 
 

@@ -44,6 +44,7 @@ from .dwarf_layout_facts import collect_bitfield_units, restore_bitfield_units
 from .extension_fact_catalog import (
     BINARY_PURITY,
     BINARY_SHA256,
+    CLASS_TEMPLATE_MIN_ARGS,
     CU_STACK_PROTECTOR,
     CXX_CONCEPT_CONSTRAINTS,
     CXX_CONCEPT_HEADER_SCAN,
@@ -391,16 +392,12 @@ def sync_model_extension_facts(snap: Any) -> None:
         write_extension_fact(snap, CXX_CONCEPT_HEADER_SCAN, scan)
     elif scan is None:
         _drop_extension_fact(snap, CXX_CONCEPT_HEADER_SCAN)
-    table = getattr(snap, "cxx_concept_constraints", None)
-    if isinstance(table, dict):
-        write_extension_fact(snap, CXX_CONCEPT_CONSTRAINTS, table)
-    elif table is None:
-        _drop_extension_fact(snap, CXX_CONCEPT_CONSTRAINTS)
-    defaults = getattr(snap, "cxx_template_defaults", None)
-    if isinstance(defaults, dict):
-        write_extension_fact(snap, CXX_TEMPLATE_DEFAULTS, defaults)
-    elif defaults is None:
-        _drop_extension_fact(snap, CXX_TEMPLATE_DEFAULTS)
+    for attr, table_fact in _HEADER_TABLES:
+        table = getattr(snap, attr, None)
+        if isinstance(table, dict):
+            write_extension_fact(snap, table_fact, table)
+        elif table is None:
+            _drop_extension_fact(snap, table_fact)
     advanced = snap.declarations.debug_advanced
     if _blocked_reason(snap, PLAIN_CHAR_ENCODINGS.section) is None:
         if advanced is not None and advanced.plain_char_encodings:
@@ -696,7 +693,7 @@ def apply_model_extension_facts(snap: Any) -> None:
             )
     apply_vtt_entries_fact(snap)
     _apply_binary_sha256(snap)
-    _apply_concept_constraints(snap)
+    _apply_header_tables(snap)
     if _blocked_reason(snap, PLAIN_CHAR_ENCODINGS.section) is None:
         encodings = read_extension_fact(snap, PLAIN_CHAR_ENCODINGS)
         if encodings.is_present and encodings.value is not None:
@@ -711,7 +708,6 @@ def apply_model_extension_facts(snap: Any) -> None:
                 "snapshot's plain_char_encodings extension fact is unreadable"
             )
     _apply_stack_protector_census(snap)
-    _apply_template_defaults(snap)
     decode_noexcept_unobserved(snap)
     _apply_final_member_functions(snap)
     traits = read_extension_fact(snap, RECORD_CALL_TRAITS)
@@ -744,22 +740,31 @@ def apply_model_extension_facts(snap: Any) -> None:
     )
 
 
-def _apply_concept_constraints(snap: Any) -> None:
-    """Restore ``cxx_concept_constraints``. Missing or blocked leaves it
-    ``None`` (not modelled: the gap stays named); a stored value that does not
-    decode is refused rather than read as "not modelled"."""
-    table = read_extension_fact(snap, CXX_CONCEPT_CONSTRAINTS)
-    if table.status is FactStatus.PRESENT and isinstance(table.value, dict):
-        snap.cxx_concept_constraints = table.value
-        return
-    if table.status is FactStatus.NOT_COLLECTED:
-        return
-    if _blocked_reason(snap, CXX_CONCEPT_CONSTRAINTS.section) is not None:
-        return
-    raise SnapshotError(
-        "snapshot's cxx_concept_constraints extension fact is unreadable: "
-        + "; ".join(str(d) for d in table.diagnostics)
-    )
+_HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
+    ("cxx_concept_constraints", CXX_CONCEPT_CONSTRAINTS),
+    ("class_template_min_args", CLASS_TEMPLATE_MIN_ARGS),
+    ("cxx_template_defaults", CXX_TEMPLATE_DEFAULTS),
+)
+
+
+def _apply_header_tables(snap: Any) -> None:
+    for attr, table_fact in _HEADER_TABLES:
+        table = read_extension_fact(snap, table_fact)
+        if table.is_present and isinstance(table.value, dict):
+            value = table.value
+            if table_fact is CXX_TEMPLATE_DEFAULTS:
+                value = {
+                    k: None if row is None else tuple(row) for k, row in value.items()
+                }
+            setattr(snap, attr, value)
+        elif (
+            table.status is not FactStatus.NOT_COLLECTED
+            and _blocked_reason(snap, table_fact.section) is None
+        ):
+            raise SnapshotError(
+                f"snapshot's {attr} extension fact is unreadable: "
+                + "; ".join(map(str, table.diagnostics))
+            )
 
 
 def _apply_stack_protector_census(snap: Any) -> None:
@@ -777,24 +782,4 @@ def _apply_stack_protector_census(snap: Any) -> None:
     raise SnapshotError(
         "snapshot's cu_stack_protector extension fact is unreadable: "
         + "; ".join(str(d) for d in census.diagnostics)
-    )
-
-
-def _apply_template_defaults(snap: Any) -> None:
-    """Restore ``cxx_template_defaults``. Missing or blocked leaves it ``None``
-    (not modelled: the header-scan gap stays named); a stored value that does
-    not decode is refused rather than read as "not modelled"."""
-    table = read_extension_fact(snap, CXX_TEMPLATE_DEFAULTS)
-    if table.status is FactStatus.PRESENT and isinstance(table.value, dict):
-        snap.cxx_template_defaults = {
-            key: None if row is None else tuple(row) for key, row in table.value.items()
-        }
-        return
-    if table.status is FactStatus.NOT_COLLECTED:
-        return
-    if _blocked_reason(snap, CXX_TEMPLATE_DEFAULTS.section) is not None:
-        return
-    raise SnapshotError(
-        "snapshot's cxx_template_defaults extension fact is unreadable: "
-        + "; ".join(str(d) for d in table.diagnostics)
     )

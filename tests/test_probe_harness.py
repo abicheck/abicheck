@@ -307,3 +307,37 @@ def test_strict_probe_reports_the_rejected_expression(tmp_path, compiler):
     assert good.object_path and not good.error
     assert not bad.object_path and bad.error
     assert "error:" in bad.error and "narrow" in bad.error
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("compiler", ["gcc", "clang", "g++"])
+def test_c11_probe_uses_c_frontend(tmp_path, compiler):
+    import shutil
+
+    from abicheck.probe_harness import run_probe_matrix
+
+    if not shutil.which(compiler):
+        pytest.skip(f"{compiler} unavailable")
+    spec = parse_probe_spec(
+        {
+            "name": "c-client",
+            "configurations": [
+                {
+                    "id": "strict",
+                    "compiler": compiler,
+                    "flags": ["-std=c11", "-pedantic-errors"],
+                }
+            ],
+            "probes": [
+                {
+                    "name": "c11",
+                    "body": '_Static_assert(_Generic(1, int: 1), "expected int");',
+                }
+            ],
+        }
+    )
+    (result,) = run_probe_matrix(
+        spec, library_name="probe", version="1", work_dir=tmp_path, snapshot=False
+    ).results
+    assert result.object_path and not result.error, result.error
+    assert spec.configurations[0].cxx_std is None

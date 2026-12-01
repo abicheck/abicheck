@@ -795,4 +795,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     104: GenerationSpellingChange("Re-dump for embedded SPIR-V target evidence."),
     105: GenerationSpellingChange("Re-dump headers for function constexpr status."),
     106: GenerationSpellingChange("Re-dump for GCC friend evidence on concrete types."),
+    107: GenerationSpellingChange("Re-dump headers for class-template arity."),
 }

@@ -1,4 +1,6 @@
-"""Preserving clients for disputed single-header edits and their compiler probe manifests."""
+"""Frozen source clients and paired compiler manifests for registered single-factor edits."""
+
+from .single_factor_edits import ParameterEdit
 
 PROJECT_CONTROLS = {
     "using-overload": "void use(D d){d.f(1); d.B::f();}",
@@ -22,8 +24,18 @@ PROJECT_CONTROLS = {
 }
 
 
+def parameter_client(spelling):
+    return f"using Old={spelling}; void (*volatile p)(Old)=&probe; int main(){{return p==nullptr;}}"
+
+
 def probe_manifest(edit, include, *, standard=None, extra_includes=()):
     dialect = "-std=" + (standard or f"c++{edit.since % 100}")
+    if isinstance(edit, ParameterEdit):
+        clients = {"client": parameter_client(edit.before)}
+    else:
+        clients = {"client": edit.client}
+        if edit.name in PROJECT_CONTROLS:
+            clients["sibling"] = PROJECT_CONTROLS[edit.name]
     return {
         "name": edit.name,
         "release_root": str(include),
@@ -38,9 +50,6 @@ def probe_manifest(edit, include, *, standard=None, extra_includes=()):
         ],
         "probes": [
             {"name": name, "headers": ["api.hpp"], "body": body}
-            for name, body in (
-                ("client", edit.client),
-                ("sibling", PROJECT_CONTROLS[edit.name]),
-            )
+            for name, body in clients.items()
         ],
     }

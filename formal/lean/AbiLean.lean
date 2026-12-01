@@ -11,3 +11,6 @@ import AbiLean.RecordEditFragment
 import AbiLean.PointerCall
 import AbiLean.LanguageScenarios
 import AbiLean.ReplayCoverage
+import AbiLean.ClientTypeMatrix
+import AbiLean.OverloadUpgrade
+import AbiLean.CallSiteUpgrade

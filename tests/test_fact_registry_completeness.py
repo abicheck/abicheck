@@ -189,6 +189,19 @@ class TestScanModelDataclasses:
     synthetic fixture module, since both are genuinely tri-state str|None
     fields with a documented backend-dependence comment today."""
 
+    def test_header_table_needs_a_live_storage_binding(self, tmp_path, monkeypatch):
+        from abicheck.storage import extension_facts
+
+        (tmp_path / "snapshot.py").write_text(
+            "@dataclass\nclass AbiSnapshot:\n"
+            "    # None means not collected.\n"
+            "    class_template_min_args: dict[str, int] | None = None\n"
+        )
+        field = ("AbiSnapshot", "class_template_min_args")
+        assert field not in scan_model_dataclasses(model_dir=tmp_path)
+        monkeypatch.setattr(extension_facts, "_HEADER_TABLES", ())
+        assert field in scan_model_dataclasses(model_dir=tmp_path)
+
     def test_finds_a_str_or_none_field(self, tmp_path: Path) -> None:
         module = tmp_path / "synthetic_str_field.py"
         module.write_text(

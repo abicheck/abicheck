@@ -129,10 +129,13 @@ def _positional(spelling: str, levels: tuple[tuple[str, ...], ...]) -> str:
 
 
 class _Collector:
-    def __init__(self, root: dict[str, Any]) -> None:
+    def __init__(
+        self, root: dict[str, Any], arities: list[tuple[str, int, str]] | None = None
+    ) -> None:
+        self.arities = arities
         self._span: Callable[[str, int, int], str | None] = _source_span_reader()
         self.entries: list[TemplateDefaultEntry] = []
-        self._walk(root, (), (), "", _RECORD)
+        self._walk(root, (), (), "", _RECORD, namespace_scope=True)
 
     def _walk(
         self,
@@ -141,6 +144,7 @@ class _Collector:
         outer: tuple[tuple[str, ...], ...],
         file: str,
         mode: str,
+        namespace_scope: bool,
     ) -> str:
         # Every node is visited, in order, because clang writes ``loc.file``
         # only where it changes; recording is limited to declaration contexts.
@@ -150,7 +154,9 @@ class _Collector:
         kind = node.get("kind")
         children = ast_inner(node)
         if mode != _OFF and kind in _FAMILIES and not node.get("isImplicit"):
-            self._template(node, str(kind), children, scope, outer, file, mode)
+            self._template(
+                node, str(kind), children, scope, outer, file, mode, namespace_scope
+            )
         child_scope = scope
         child_outer = (
             (_type_param_names(children), *outer)
@@ -169,7 +175,14 @@ class _Collector:
             child_scope = (*scope, f"{node.get('name') or ''}<specialization>")
         for child in children:
             child_mode = self._child_mode(mode, kind, child, file)
-            file = self._walk(child, child_scope, child_outer, file, child_mode)
+            file = self._walk(
+                child,
+                child_scope,
+                child_outer,
+                file,
+                child_mode,
+                namespace_scope and kind not in {"ClassTemplateDecl", "CXXRecordDecl"},
+            )
         return file
 
     def _child_mode(self, mode: str, kind: object, child: Any, file: str) -> str:
@@ -208,6 +221,7 @@ class _Collector:
         outer: tuple[tuple[str, ...], ...],
         file: str,
         mode: str,
+        namespace_scope: bool,
     ) -> None:
         family, pattern_kinds = _FAMILIES[kind]
         pattern = next(
@@ -247,6 +261,22 @@ class _Collector:
             else tuple(None if s is None else _positional(s, levels) for s in spelled)
         )
         name = "::".join((*scope, str(node.get("name") or "")))
+        if (
+            self.arities is not None
+            and family == "class"
+            and mode == _RECORD
+            and namespace_scope
+            and "(anonymous)" not in scope
+        ):
+            minimum = sum(
+                1
+                for child in children
+                if isinstance(child, dict)
+                and child.get("kind") in _TEMPLATE_PARAM_KINDS
+                and child.get("defaultArg") is None
+                and not child.get("isParameterPack")
+            )
+            self.arities.append((name, minimum, header))
         if family == "function":
             # Overloads differ in their function type; a parameter rename does
             # not change the key.
@@ -257,11 +287,29 @@ class _Collector:
         self.entries.append((template_default_key(family, name), defaults, header))
 
 
-def template_default_entries(root: dict[str, Any]) -> list[TemplateDefaultEntry]:
+def template_default_entries(
+    root: dict[str, Any], *, arities: list[tuple[str, int, str]] | None = None
+) -> list[TemplateDefaultEntry]:
     """Every namespace- or class-scope template of a clang ``-ast-dump=json``
     root, as ``(key, defaults, declaring header)``, before any public-set
     filtering (a castxml run filters by its own public set)."""
-    return list(_Collector(root).entries)
+    return list(_Collector(root, arities).entries)
+
+
+def public_class_template_arities(
+    entries: list[tuple[str, int, str]],
+    headers: list[tuple[str, ...]],
+    directories: list[tuple[str, ...]],
+) -> dict[str, int]:
+    result: dict[str, int] = {}
+    for name, minimum, header in entries:
+        if (
+            classify_origin(header, headers, directories, have_public_set=True)
+            == ScopeOrigin.PUBLIC_HEADER
+        ):
+            # Redeclarations may introduce additional defaults.
+            result[name] = min(minimum, result.get(name, minimum))
+    return result
 
 
 def public_template_defaults(

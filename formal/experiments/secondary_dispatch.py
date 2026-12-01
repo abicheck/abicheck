@@ -3,6 +3,7 @@
 import os
 import subprocess
 
+from abiforge.model.secondary_adjustment import ADJUSTMENT_CLIENT, adjustment_library
 from formal.experiments.linux_l2_contracts import compile_artifact
 
 
@@ -60,6 +61,34 @@ extern "C" Right* get() { static Both obj; return &obj; }
             )
 
 
+def adjustment_cases(cxx, work):
+    artifacts = {}
+    for words in (1, 3):
+        directory = work / f"left-{words}"
+        artifact = compile_artifact(directory, cxx, True, *adjustment_library(words))
+        exe = directory / "client"
+        subprocess.run(
+            [cxx, "-std=c++17", "-O2", "-x", "c++", "-", "-L.", "-lcase", "-o", exe],
+            cwd=directory,
+            input=ADJUSTMENT_CLIENT,
+            text=True,
+            check=True,
+        )
+        artifacts[words] = artifact, exe
+    for old, (before, client) in artifacts.items():
+        for new, (after, _) in artifacts.items():
+            search = os.pathsep.join(
+                filter(None, (str(after[1].parent), os.getenv("LD_LIBRARY_PATH")))
+            )
+            actual = subprocess.check_output(
+                [client],
+                text=True,
+                timeout=10,
+                env={**os.environ, "LD_LIBRARY_PATH": search},
+            )
+            yield old, new, before, after, actual
+
+
 def expected_slots(order):
     return [f"_ZN5Right1{name}Ev" for name in order]
 
@@ -101,6 +130,7 @@ def main():
     driver = shutil.which(args.cxx)
     if not driver:
         parser.error(f"missing compiler {args.cxx}")
+    driver = str(Path(driver).absolute())
     root = Path(__file__).resolve().parents[2]
     with (root / "abiforge/receipts/fragments/cells.csv").open() as stream:
         cells = [
@@ -126,9 +156,7 @@ def main():
                 gcc_options=None,
             )
 
-        for case, before, after in secondary_dispatch(
-            str(Path(driver).absolute()), Path(temp)
-        ):
+        for case, before, after in secondary_dispatch(driver, Path(temp)):
             old, new = case["old"], case["new"]
             for backend in ("castxml", "clang"):
                 a, b = extract(*before, backend), extract(*after, backend)
@@ -155,6 +183,32 @@ def main():
                     or killed != (old != new)
                     or witness["actual"] != witness["expected"]
                 ):
+                    failures.append(row)
+        report["adjustments"] = []
+        for old, new, before, after, actual in adjustment_cases(driver, Path(temp)):
+            for backend in ("castxml", "clang"):
+                verdict, kinds, _, findings = judged(
+                    extract(*before, backend), extract(*after, backend)
+                )
+                expected = f"{int(old == new)} 1 1 1 1"
+                layout = [(f.kind, f.symbol) for f in findings if "SIZE" in f.kind]
+                correct = (
+                    (verdict == "NO_CHANGE" and not kinds)
+                    if old == new
+                    else verdict == "BREAKING"
+                    and ("TYPE_SIZE_CHANGED", "Left") in layout
+                )
+                row = dict(
+                    old=old,
+                    new=new,
+                    backend=backend,
+                    actual=actual,
+                    expected=expected,
+                    layout=layout,
+                    verdict=verdict,
+                )
+                report["adjustments"].append(row)
+                if actual != expected or not correct:
                     failures.append(row)
     if {(r["old"], r["new"], r["backend"]) for r in report["dispatch"]} != {
         (a, b, f)

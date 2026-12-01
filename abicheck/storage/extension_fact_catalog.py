@@ -67,6 +67,7 @@ __all__ = [
     "PLAIN_CHAR_ENCODINGS",
     "CXX_CONCEPT_CONSTRAINTS",
     "CXX_TEMPLATE_DEFAULTS",
+    "CLASS_TEMPLATE_MIN_ARGS",
     "CXX_CONCEPT_HEADER_SCAN",
     "EXPORT_READ",
     "MACHO_OBJECT_SIZES",
@@ -525,6 +526,28 @@ CXX_TEMPLATE_DEFAULTS: ExtensionFact[dict[str, list[str | None] | None]] = (
     )
 )
 
+
+def _class_template_min_args(value: Any) -> dict[str, int]:
+    if not isinstance(value, dict) or not all(
+        isinstance(k, str) and type(v) is int and v >= 0 for k, v in value.items()
+    ):
+        raise ValueError(
+            "expected class template names and nonnegative minimum argument counts"
+        )
+    return dict(value)
+
+
+CLASS_TEMPLATE_MIN_ARGS: ExtensionFact[dict[str, int]] = ExtensionFact(
+    name="abicheck.class_template_min_args",
+    section="debug",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="minimum template argument counts not collected",
+    owner="ADR-085",
+    encode=_class_template_min_args,
+    decode=_class_template_min_args,
+)
+
+
 #: Every compiled unit's stack-protector setting from its ``DW_AT_producer``
 #: (``AbiSnapshot.cu_stack_protector``, ``model/stack_protector.py``,
 #: extractor generation 49). Written on the ``debug`` section whenever DWARF
@@ -697,6 +720,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         CXX_CONCEPT_HEADER_SCAN,
         CXX_CONCEPT_CONSTRAINTS,
         CXX_TEMPLATE_DEFAULTS,
+        CLASS_TEMPLATE_MIN_ARGS,
         ELF_RTTI_ACCESS,
         ELF_SYCL_IMAGES,
         ELF_VTT_ENTRIES,
