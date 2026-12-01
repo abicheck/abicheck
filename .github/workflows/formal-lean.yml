@@ -417,6 +417,7 @@ jobs:
       - uses: ./.github/actions/install-system-deps
         with:
           packages: gcc g++ clang binutils
+      - uses: ./.github/actions/setup-castxml
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with:
           python-version: "3.13"
@@ -433,8 +434,13 @@ jobs:
             selection+=(--reduced)
           fi
           python -m formal.experiments.language_scenarios --cc "$CC" --cxx "$CXX" ${selection[@]+"${selection[@]}"} | tee "$RUNNER_TEMP/language/witnesses.json"
-          python -m formal.experiments.call_site_upgrade "$RUNNER_TEMP/language/call-site.json" --cxx "$CXX" "${selection[@]}"
-          python -m formal.experiments.overload_upgrade "$RUNNER_TEMP/language/overload-upgrade.json" --cxx "$CXX" "${selection[@]}"
+          python -m formal.experiments.call_site_upgrade "$RUNNER_TEMP/language/call-site.json" --cxx "$CXX" ${selection[@]+"${selection[@]}"}
+          python -m formal.experiments.overload_upgrade "$RUNNER_TEMP/language/overload-upgrade.json" --cxx "$CXX" ${selection[@]+"${selection[@]}"}
+          if [[ "$CC" == gcc ]]; then
+            PYTHONPATH=. python research/standard-space/single-factors/audit_paired_clients.py --std c++17 \
+              --edit bool --edit alias --edit remove-header-guard --edit constexpr-runtime-client \
+              > "$RUNNER_TEMP/language/paired-clients.csv"
+          fi
           python -m formal.experiments.client_type_checker "$RUNNER_TEMP/language/client-types.json" --cc "$CC" --cxx "$CXX"
           python -m formal.experiments.secondary_dispatch "$RUNNER_TEMP/language/secondary-dispatch.json" --cxx "$CXX"
           python -m formal.experiments.build_profiles "$RUNNER_TEMP/language/build-profiles.json" --cc "$CC" --cxx "$CXX" --peer-cc "${{ matrix.peer_cc }}" --peer-cxx "${{ matrix.peer_cxx }}"
@@ -447,6 +453,43 @@ jobs:
         with:
           name: language-scenarios-${{ matrix.cc }}
           path: ${{ runner.temp }}/language/
+
+  registered-client-audit:
+    name: Registered single-factor clients (C++${{ matrix.edition }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [11, 14, 17, 20, 23]
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-system-deps
+        with:
+          packages: g++-14 clang-19 binutils
+      - uses: ./.github/actions/setup-castxml
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - name: Replay registered clients against both releases
+        env:
+          EDITION: ${{ matrix.edition }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/compilers"
+          ln -s "$(command -v g++-14)" "$RUNNER_TEMP/compilers/g++"
+          ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/compilers/clang++"
+          export PATH="$RUNNER_TEMP/compilers:$PATH"
+          PYTHONPATH=. python research/standard-space/single-factors/audit_paired_clients.py \
+            --std "c++$EDITION" > "$RUNNER_TEMP/paired-clients.csv"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: always()
+        with:
+          name: registered-clients-cxx${{ matrix.edition }}
+          path: ${{ runner.temp }}/paired-clients.csv
 
   linux-coverage-map:
     name: Linux x86-64 ABI map (${{ matrix.backend }})

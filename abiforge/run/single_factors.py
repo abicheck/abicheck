@@ -19,7 +19,11 @@ from abiforge.checkers.abicheck import (
 )
 from abiforge.model.compiler_inventory import optimizer_toggles, option_inventory
 from abiforge.model.config import STANDARD_BY_NAME
-from abiforge.model.consumer_witnesses import PROJECT_CONTROLS, probe_manifest
+from abiforge.model.consumer_witnesses import (
+    PROJECT_CONTROLS,
+    parameter_client,
+    probe_manifest,
+)
 from abiforge.model.single_factor_reduction import (
     COLOR_ALIASES,
     FORMATTING,
@@ -80,6 +84,13 @@ def answer(old, new):
     }
 
 
+def write_probe_manifest(path, edit, standard, *, extra_includes=()):
+    manifest = probe_manifest(
+        edit, path.parent.resolve(), standard=standard, extra_includes=extra_includes
+    )
+    path.write_text(json.dumps(manifest, indent=2) + "\n")
+
+
 def parameter_campaign(root, cc, std, backend, *, edits=PARAMETERS):
     cache = {}
 
@@ -96,7 +107,7 @@ def parameter_campaign(root, cc, std, backend, *, edits=PARAMETERS):
                 path,
                 f'#include "api.hpp"\nvoid probe({spelling}) {{}}',
             )
-            client = f'#include "api.hpp"\nusing Old={spelling}; void (*volatile p)(Old)=&probe; int main(){{return p==nullptr;}}'
+            client = '#include "api.hpp"\n' + parameter_client(spelling)
             run([cc, *flags, "-x", "c++", "-", "-c", "-o", "client.o"], path, client)
             imports = run(["nm", "-u", "client.o"], path).stdout.splitlines()
             (imported,) = (
@@ -113,11 +124,16 @@ def parameter_campaign(root, cc, std, backend, *, edits=PARAMETERS):
         return cache[spelling]
 
     rows = []
-    for edit in edits:
+    for index, edit in enumerate(edits):
         if not applies_in(edit, STANDARD_BY_NAME[std].year):
             continue
         old, client, before, imported = build(edit.before)
         new, _, after, _ = build(edit.after)
+        # Shared release directories can serve different frozen clients. Give
+        # each edit its own manifest on both sides.
+        filename = f"consumer-probes-{index}.json"
+        for directory in {old, new}:
+            write_probe_manifest(directory / filename, edit, std)
         run([cc, old / "client.o", "-L.", "-lprobe", "-o", "baseline"], old)
         api = run(
             [cc, f"-std={std}", "-x", "c++", "-", "-fsyntax-only"],
@@ -144,6 +160,9 @@ def parameter_campaign(root, cc, std, backend, *, edits=PARAMETERS):
                 old_typed_client_compiles=not api.returncode,
                 frozen_object_links=not abi.returncode,
                 imported_symbol=imported,
+                consumer_manifests=[
+                    str((d / filename).relative_to(root)) for d in (old, new)
+                ],
                 attributed_break=any(
                     sym == imported
                     and kind
@@ -173,16 +192,12 @@ def header_campaign(root, cc, std, backend, *, reference=False, edits=HEADERS):
             path = root / f"{edit.name}-{side}"
             path.mkdir()
             header = path / "api.hpp"
-            if edit.name in PROJECT_CONTROLS:
-                manifest = probe_manifest(
-                    edit,
-                    path.resolve(),
-                    standard=std,
-                    extra_includes=(includes.resolve(),) if edit.include_files else (),
-                )
-                (path / "consumer-probes.json").write_text(
-                    json.dumps(manifest, indent=2) + "\n"
-                )
+            write_probe_manifest(
+                path / "consumer-probes.json",
+                edit,
+                std,
+                extra_includes=(includes.resolve(),) if edit.include_files else (),
+            )
             header.write_text(declarations + '\nextern "C" int anchor();\n')
             lib = path / "libprobe.so"
             run(
@@ -462,6 +477,7 @@ def main():
     decisions = option_decisions(gcc_version)
     candidates = () if clang else (*COLOR_ALIASES, *FORMATTING)
     if args.work_dir is not None:
+        args.work_dir = args.work_dir.resolve()
         args.work_dir.mkdir(parents=True, exist_ok=False)
     with (
         nullcontext(args.work_dir)

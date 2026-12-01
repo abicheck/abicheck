@@ -329,7 +329,9 @@ jobs:
     # so a cancelled run is never judged; no records at all fail the job.
     name: edit corpus coverage floor
     needs: integration
-    if: always() && (needs.integration.result == 'success' || needs.integration.result == 'failure')
+    # A cancelled non-Linux leg can coexist with three complete Linux receipts.
+    # The shard markers below determine whether the corpus is complete.
+    if: always() && !cancelled() && needs.integration.result != 'skipped'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

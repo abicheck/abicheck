@@ -154,3 +154,17 @@ def test_repeats_use_median_not_mean_or_min():
     min_exponent = _fit([min(true_value(n), outlier(n)) for n in sizes])
     assert abs(mean_exponent - 1.0) > 0.1, "fixture doesn't actually distinguish mean"
     assert abs(min_exponent - 1.0) > 0.1, "fixture doesn't actually distinguish min"
+
+
+def test_shared_runner_slowdown_does_not_look_like_quadratic_growth():
+    sizes = (600, 850, 1200, 1600)
+    calls = 0
+
+    def timed_linear_work(n: int) -> float:
+        nonlocal calls
+        # Contention doubles after each batch of four measurements.
+        factor = 2 ** (calls // len(sizes))
+        calls += 1
+        return n * factor
+
+    assert measure_scaling_exponent(timed_linear_work, sizes) == pytest.approx(1.0)

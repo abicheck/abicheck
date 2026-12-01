@@ -1,5 +1,44 @@
 # Checker support for the N3337 witnesses
 
+## All registered single-factor clients (C++11 through C++23)
+
+[Per-client results](paired-client-results.csv) cover all 1,409 registered
+edition/edit pairs. On Linux x86-64, GCC 14.2 built stripped old and new
+shared libraries. CastXML supplied the public headers for L2. GCC and
+Clang 19 independently compiled the same unchanged client against each
+release. The audit compares their outcomes with the model, then checks the
+public comparison workflow both with and without the paired probe findings.
+
+| Old client against replacement | Pairs | L2 alone | With paired probes |
+| --- | ---: | --- | --- |
+| Both compilers reject | 1,320 | 442 BREAKING, 400 API_BREAK, 454 NO_CHANGE, 16 COMPATIBLE_WITH_RISK, 8 COMPATIBLE | 442 BREAKING, 878 API_BREAK |
+| Both compilers accept | 89 | 77 NO_CHANGE, 7 COMPATIBLE_WITH_RISK, 5 API_BREAK | Same verdicts, zero consumer rejection findings |
+
+Each rejected client was identified by name on both compilers. For example,
+removing an include guard breaks a client that includes the header twice;
+removing a default template argument breaks a client that omits the argument.
+Both can give NO_CHANGE at L2. To improve header-only coverage, start with
+default template arguments and the declarations made visible by using and
+namespace aliases. A compiler probe remains necessary to attribute a break
+to a particular use. Five compiling runtime-only constexpr clients received
+API_BREAK because other clients may require a constant expression.
+
+The old GCC object also linked against both releases in the 190 parameter
+cases. All 170 replacement link failures received BREAKING. The 1,219 header
+cases measure compilation only. Runtime behavior, interactions among edits
+and arbitrary downstream programs require separate evidence.
+
+Run one edition from the repository root with GCC, Clang and CastXML on PATH:
+
+```sh
+PYTHONPATH=. python research/standard-space/single-factors/audit_paired_clients.py --std c++17 > cxx17.csv
+```
+
+The five editions took 5 min 50 s elapsed locally with up to four parallel
+workers. PR CI exercises four representative edits. Scheduled and manual runs
+replay every registered edit in five edition jobs and upload their CSVs.
+
+
 The baseline has 251 source rejections and 14 compiling controls. Of the
 251, 104 returned NO_CHANGE, COMPATIBLE or COMPATIBLE_WITH_RISK on the
 original GCC 14.2 / CastXML run with the optional Clang AST unavailable.

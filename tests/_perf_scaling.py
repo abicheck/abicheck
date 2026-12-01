@@ -67,10 +67,16 @@ def measure_scaling_exponent(
     """
     if len(sizes) < 2:
         raise ValueError("need at least two sizes to estimate a scaling exponent")
-    points: list[tuple[float, float]] = []
-    for n in sizes:
-        samples = [max(fn(n), 1e-6) for _ in range(repeats)]
-        points.append((math.log(n), math.log(statistics.median(samples))))
+    # Sample every size in each round. Grouping all repeats by size turns
+    # sustained runner contention late in a sweep into apparent size growth.
+    samples: list[list[float]] = [[] for _ in sizes]
+    for _ in range(repeats):
+        for n, timings in zip(sizes, samples, strict=True):
+            timings.append(max(fn(n), 1e-6))
+    points = [
+        (math.log(n), math.log(statistics.median(timings)))
+        for n, timings in zip(sizes, samples, strict=True)
+    ]
     mean_x = sum(x for x, _ in points) / len(points)
     mean_y = sum(y for _, y in points) / len(points)
     if len(points) > 2:
