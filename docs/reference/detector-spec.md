@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (440 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (441 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -55,6 +55,7 @@ One row per `ChangeKind` (440 total). Columns fuse the verdict partition (`check
 | `constant_changed` | api_break | `API_BREAK` | `warning` | L2 | `constant_changed` | [case124](examples/case124_header_constant_value_changed.md) |
 | `constant_removed` | api_break | `API_BREAK` | `warning` | unspecified | `constant_removed` | — |
 | `constexpr_value_changed` | api_break | `API_BREAK` | `warning` | unspecified | `constexpr_value_changed` | — |
+| `consumer_probe_rejected` | api_break | `API_BREAK` | `warning` | L3 | `consumer_probe_rejected` | — |
 | `consumer_required_symbol_removed` | breaking | `BREAKING` | `error` | L0 | `consumer_required_symbol_removed` | — |
 | `cpo_kind_changed` | breaking | `BREAKING` | `error` | L2 | `cpo_kind_changed` | [case88](examples/case88_cpo_kind_changed.md) |
 | `cpu_dispatch_isa_dropped` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `cpu_dispatch_isa_dropped` | [case83](examples/case83_cpu_dispatch_isa_dropped.md) |

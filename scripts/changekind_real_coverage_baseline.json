@@ -82,7 +82,6 @@
     "imported_symbol_added",
     "imported_symbol_removed",
     "include_graph_public_header_drift",
-    "inline_body_changed",
     "interpreter_changed",
     "kabi_export_type_changed",
     "kabi_symbol_added",

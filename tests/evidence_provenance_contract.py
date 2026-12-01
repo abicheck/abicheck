@@ -109,6 +109,7 @@ PROVENANCE_UNVERIFIED = frozenset(
         "allocator_replacement_added",
         "allocator_replacement_removed",
         "anon_field_changed",
+        "consumer_probe_rejected",
         "api_depends_on_consumer_env",
         "atomic_qualifier_changed",
         "base_class_offset_changed",

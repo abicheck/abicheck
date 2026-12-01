@@ -77,6 +77,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "sycl_image_packaging_changed": "L0",
     "sycl_image_target_removed": "L0",
     "sycl_image_coverage_unknown": "L0",
+    "consumer_probe_rejected": "L3",
     "func_removed": "L0",
     "func_added_elf_only": "L0",
     "var_added_elf_only": "L0",
