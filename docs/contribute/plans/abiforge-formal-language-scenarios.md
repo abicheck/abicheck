@@ -230,3 +230,21 @@ changes the rebuilt brace call while the parenthesized call keeps the two-int
 constructor. Lean proves the reduced sizes of three and two calls for these
 respective criteria. The workflow saves the observations and the findings
 from both header backends in `call-site.json`.
+
+### Hidden friends and argument-dependent lookup
+
+The old header declares a global `pick(const api::Base&)`. The new header
+adds a friend `pick(const Item&)` inside `api::Item`, which derives from
+`Base`. Rebuilding `pick(api::Item{})` finds the friend through
+argument-dependent lookup and selects the exact match. The previously linked
+client continues calling the global function. Qualifying the function as
+`::pick` keeps the global target for the same argument. Passing a `Base` to
+the unqualified call also preserves the target.
+
+The PR replay uses these three calls in one client per release. Lean checks
+all subsets of the four argument/qualification combinations: three are
+required to observe capture and isolate the effects of qualification and
+argument type. Full replay also calls `::pick(api::Base{})`. Both header
+frontends must report `HIDDEN_FRIEND_ADDED` on the new function. The
+default verdict is `COMPATIBLE`; the executed client records the target
+change on rebuild.

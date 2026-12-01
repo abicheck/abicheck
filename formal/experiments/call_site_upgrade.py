@@ -1,4 +1,4 @@
-"""Run old and rebuilt clients against default-argument and list-constructor upgrades."""
+"""Run old and rebuilt C++ clients against changes in call-site behavior."""
 
 import argparse
 import csv
@@ -84,7 +84,13 @@ def replay(root, family, cases, cxx):
             correct = verdict == "COMPATIBLE" and [
                 (f.kind, f.symbol, f.old_value, f.new_value) for f in findings
             ] == [("PARAM_DEFAULT_VALUE_CHANGED", "_ZN4Base1fEi", "3", "7")]
-        else:
+        elif family == "adl":
+            correct = verdict == "COMPATIBLE" and any(
+                f.kind == "HIDDEN_FRIEND_ADDED"
+                and f.symbol == "_ZN3api4pickERKNS_4ItemE"
+                for f in findings
+            )
+        elif family == "constructor":
             # Frontends may identify constructors by an Itanium symbol or a
             # synthetic declaration ID. Both must name the new list constructor.
             correct = verdict == "COMPATIBLE_WITH_RISK" and any(
@@ -93,6 +99,8 @@ def replay(root, family, cases, cxx):
                 and f.new_value == "T"
                 for f in findings
             )
+        else:
+            raise ValueError(family)
         yield dict(
             passed=correct,
             family=family,
@@ -114,12 +122,18 @@ def main():
         parser.error(f"missing compiler {args.cxx}")
     cxx = str(Path(driver).absolute())
     cases = {}
+    seen = set()
     with TABLE.with_name("call_site_upgrade.csv").open() as fixture:
         for family, form, old, new, selected in csv.reader(fixture):
+            if (family, form) in seen:
+                raise ValueError(f"duplicate call-site row: {family}/{form}")
+            seen.add((family, form))
             if not args.reduced or int(selected):
                 cases.setdefault(family, {})[form] = int(old), int(new)
-    if set(cases) != set(CALLS):
-        raise ValueError("missing call-site family")
+    if seen != {
+        (family, form) for family, forms in CALLS.items() for form in forms
+    } or set(cases) != set(CALLS):
+        raise ValueError("incomplete call-site fixture")
     with tempfile.TemporaryDirectory() as tmp:
         rows = [
             row

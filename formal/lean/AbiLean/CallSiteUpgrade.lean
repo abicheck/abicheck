@@ -28,4 +28,19 @@ example : ctorCovers 3 = true := by decide
 example : ∀ m : Fin 4, ctorCovers m.val = true →
     ([false, true].filter (fun b => m.val.testBit b.toNat)).length = 2 := by decide
 
+/-- Bit 0 qualifies the function name; bit 1 supplies Base instead of Item.
+    Only the unqualified Item call can find the newly declared hidden friend. -/
+def adlTarget (r : Nat) (updated : Bool) : Nat :=
+  if updated && r == 0 then 2 else 1
+
+/-- Exercise capture plus both independent controls: suppress argument-dependent
+    lookup on the same argument, or keep lookup enabled and change the argument. -/
+def adlCovers (mask : Nat) : Bool :=
+  (rows mask).any (fun r => adlTarget r true != adlTarget r false) &&
+  (rows mask).any (fun r => r.testBit 0 && !(r.testBit 1) && adlTarget r true == 1) &&
+  (rows mask).any (fun r => !(r.testBit 0) && r.testBit 1 && adlTarget r true == 1)
+
+example : adlCovers 7 = true := by decide
+example : ∀ m : Fin 16, adlCovers m.val = true → 3 ≤ (rows m.val).length := by decide
+
 end AbiLean.CallSiteUpgrade
