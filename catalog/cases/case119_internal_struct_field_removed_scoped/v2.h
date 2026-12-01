@@ -5,11 +5,6 @@
 typedef struct { int x; int y; } Point;
 Point translate(Point p, int dx, int dy);
 
-/* ---- Internal type: a field was removed (normally an ABI break) ----
- * Not on the public surface, so --scope-public-headers must not report it.
- */
-struct InternalStats {
-    int calls;
-};
+#include "v2_internal.h"
 
 #endif

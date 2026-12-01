@@ -25,9 +25,11 @@ function, variable, or cast anywhere in the compiled source, and no exported
 function reaches it. The public API (`Point`, `translate()`) is unchanged,
 so no existing binary that uses only the public surface is affected.
 
+The public headers include version-specific internal headers. Only the public headers are supplied as header roots.
+
 ## Old/new diff
 
-| v1.h | v2.h |
+| Version 1 | Version 2 |
 |------|------|
 | `struct InternalStats { int calls; long total; };` | `struct InternalStats { long total; int calls; };` |
 | `Point translate(Point p, int dx, int dy);` *(unchanged)* | `Point translate(Point p, int dx, int dy);` *(unchanged)* |
@@ -127,7 +129,9 @@ environment, so no cross-tool output is reproduced here.
 - `app.c`
 - `v1.c`
 - `v1.h`
+- `v1_internal.h`
 - `v2.c`
 - `v2.h`
+- `v2_internal.h`
 
 _See also: [Compatibility Catalog](index.md) · [All NO_CHANGE cases](by-verdict/no-change.md) · [Category: No Change](by-category/no_change.md) · [Rule: Internal struct reordered, out of contract](by-rule/internal-struct-reordered-scoped.md) · [Subject: Safe changes correctly not flagged](by-subject/safe-changes-correctly-not-flagged.md)._
