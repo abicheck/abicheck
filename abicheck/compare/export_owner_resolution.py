@@ -137,7 +137,7 @@ def _placeholder_owner(mangled_key: str) -> tuple[str, str] | None:
 
 
 def unexported_private_placeholders(
-    snapshot: AbiSnapshot, exports: frozenset[str]
+    functions: list[Function], exports: frozenset[str]
 ) -> set[str]:
     """Private placeholder keys with no possible exported member of that owner.
 
@@ -149,7 +149,7 @@ def unexported_private_placeholders(
 
     candidates = {
         key: identity
-        for fn in snapshot.declarations.functions
+        for fn in functions
         if fn.access == AccessLevel.PRIVATE
         and not fn.is_virtual
         and not fn.is_pure_virtual

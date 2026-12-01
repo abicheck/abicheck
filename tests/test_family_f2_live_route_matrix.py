@@ -89,6 +89,7 @@ CLI_TREE_ROUTING: dict[str, tuple[str, str]] = {
         "gate verdict; it takes no OLD/NEW operand pair",
     ),
     "compare": ("entry", "cli, release"),
+    "compare-clients": ("entry", "release"),
     "deps": ("group", "dependency-closure commands; see deps compare"),
     "deps compare": (
         "out_of_scope",
@@ -178,7 +179,7 @@ def test_tree_routing_detects_a_new_command_and_a_stale_or_bad_entry() -> None:
     assert _tree_routing_problems(paths - {"dump"}, CLI_TREE_ROUTING)
     bad = {**CLI_TREE_ROUTING, "compare": ("entry", "cli, no-such-route")}
     assert _tree_routing_problems(paths, bad)
-    unreached = {**CLI_TREE_ROUTING, "compare": ("entry", "cli")}
+    unreached = {**CLI_TREE_ROUTING, "compare": ("entry", "release")}
     assert _tree_routing_problems(paths, unreached)
 
 

@@ -130,10 +130,13 @@ def public_rtti_access_loss(change: Change, surface: PublicSurface) -> bool:
 
 
 if TYPE_CHECKING:
+    from ..model.declarations import Function
     from ..model.snapshot import AbiSnapshot
 
 
-def index_method_removals(snap: AbiSnapshot, surface: PublicSurface) -> None:
+def index_method_removals(
+    snap: AbiSnapshot, surface: PublicSurface, functions: list[Function]
+) -> None:
     """Index old-side evidence needed to judge deletion and removal."""
     complete_elf_exports = False
     if snap.elf is not None:
@@ -145,9 +148,9 @@ def index_method_removals(snap: AbiSnapshot, surface: PublicSurface) -> None:
         )
         if complete_elf_exports:
             surface.private_unexported_methods.update(
-                unexported_private_placeholders(snap, exported)
+                unexported_private_placeholders(functions, exported)
             )
-    for fn in snap.declarations.functions:
+    for fn in functions:
         if fn.is_virtual or fn.is_pure_virtual:
             surface.preserved_method_removals.add(fn.mangled)
         elif (

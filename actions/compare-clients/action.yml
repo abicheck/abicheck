@@ -30,4 +30,4 @@ runs:
         args=()
         if [[ -n "$POLICY" ]]; then args+=(--policy "$POLICY"); fi
         if [[ -n "$LABEL" ]]; then args+=(--new-label "$LABEL"); fi
-        abicheck compare-clients "$SDK" "$MATRIX" --reports "$REPORTS" "${args[@]}"
+        abicheck compare-clients "$SDK" "$MATRIX" --reports "$REPORTS" ${args[@]+"${args[@]}"}

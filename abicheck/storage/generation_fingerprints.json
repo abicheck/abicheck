@@ -262,7 +262,7 @@
       "abicheck/buildsource/providers.py": "3600c12dcfa6320f22624685931fd3b21cc9e3c41fd37fb7cfc78b7cee5216ff",
       "abicheck/buildsource/source_extractors/resolver.py": "ca778b1305f4ecf6d591c166853a33a7c66d442bffd701b091f8f52378f66730",
       "abicheck/bundle_resolution_reachability.py": "7d60ccf82fe98a12c7c81ac02d2c920492c8c20c52f0b13398195c4590615c08",
-      "abicheck/compare/export_owner_resolution.py": "e9108cbdf0459cb8171f63ca328138558cfd032bff9124e4b9bd0fd5bf8553c8",
+      "abicheck/compare/export_owner_resolution.py": "c00ed01d7ec6e69d8322bd101efc03a486e7405bf995203e01ad5211405b74d9",
       "abicheck/debug_resolver.py": "37746292726312ccf49dc91d7bb904d34633b0840f5eb298cf52063a5057d90a",
       "abicheck/model/fundamental_type.py": "c97bb2038bafedf3f21e5819df1d8e1be5bf97adbbb0fca5a16f49287b0aec0a",
       "abicheck/model/type_spelling_resolve.py": "88cdf4eb73070a87e1b806ac1629e58375caca113e9ef7e07331d6ac0e018974",
@@ -275,9 +275,9 @@
       "abicheck/workflows/compare/resolve.py": "812d01feb2c557e04aaa8643ad883998474ea6522fa390709d89d965f41e5a4c",
       "abicheck/workflows/elf_dependency_resolver.py": "69cdd9d8129410f824768fdc67ab14b2836761552fe300b63ebb0e290ee3a0b5"
     },
-    "fingerprint": "8c6d395bd7b0067ee54680989684706f6f7a93820f86ed7eb8657f72aa1bced1",
+    "fingerprint": "4b309b64a7fc99bcdcbd8c951c001881a660eef1356dae071a293decc9d87fd6",
     "generation": 4,
-    "reason": "renames the shared header-frontend admission owner (reject_unsupported_header_frontend_evidence); the same unsupported requests are refused and resolution is unchanged"
+    "reason": "The private-member helper feeds post-comparison policy only. Stored resolver identities and their generation are unchanged."
   },
   "source": {
     "files": {

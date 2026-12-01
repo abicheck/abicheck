@@ -285,8 +285,7 @@ def _seed_public_roots(
     """Record public symbols on *surface*; return (seed type names, has_public).
 
     Seeds the type-closure work-list from the return/parameter/variable types of
-    every function and variable in the public surface -- read from *refs*,
-    a fresh, directly-computed :class:`~abicheck.compare.surface_graph.
+    public functions and variables, using *refs*, a directly-computed :class:`~abicheck.compare.surface_graph.
     ReferencedIdentifiers`, rather than re-parsing ``fn.return_type``/
     ``p.type``/``var.type`` here a second time (falling back to a direct,
     per-declaration recomputation on a detected node-id collision -- see
@@ -294,8 +293,9 @@ def _seed_public_roots(
     """
     seed_types: set[str] = set()
     has_public = False
-    index_method_removals(snap, surface)
-    for fn in snap.declarations.functions:
+    declarations = snap.declarations
+    index_method_removals(snap, surface, declarations.functions)
+    for fn in declarations.functions:
         keys = _symbol_keys(fn.name, fn.mangled)
         surface.all_symbols |= keys
         _record_origin(surface, keys, getattr(fn, "origin", ScopeOrigin.UNKNOWN))
@@ -319,7 +319,7 @@ def _seed_public_roots(
             owner = owner_class_of(fn)
             if owner:
                 seed_types |= _type_identifiers(owner)
-    for var in snap.declarations.variables:
+    for var in declarations.variables:
         keys = _symbol_keys(var.name, var.mangled)
         surface.all_symbols |= keys
         _record_origin(surface, keys, getattr(var, "origin", ScopeOrigin.UNKNOWN))
