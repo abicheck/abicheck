@@ -182,3 +182,17 @@ checking all 256 subsets. The scheduled and manual runs replay all eight.
 Across all four families this gives 20 PR triples or 32 exhaustive triples
 per compiler. Within a replay, repeated translation units reuse the same
 compiler observation. These counts measure source compatibility.
+
+The formal workflow also runs `formal.experiments.client_type_checker`.
+For every distinct old/new declaration pair it compares stripped libraries and
+their public headers with CastXML and Clang. It then passes the saved snapshots
+and two actual consumer probe matrices to `abicheck compare`. The campaign
+checks each consumer's old/new compile outcome against the Lean fixture, the
+specific rejected consumer IDs, findings, verdict and process exit code.
+The artifact for each producer includes `client-types.json`.
+
+Removing `noexcept` illustrates the effect of consumer evidence. The default
+header-based verdict is `COMPATIBLE_WITH_RISK`. A previously valid non-throwing
+function pointer that fails to initialize produces `consumer_probe_rejected`
+and raises the verdict to `API_BREAK`. Changing a variadic prototype in either
+direction already produces `BREAKING` under the default ABI policy.

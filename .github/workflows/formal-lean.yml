@@ -429,6 +429,7 @@ jobs:
             selection+=(--reduced)
           fi
           python -m formal.experiments.language_scenarios --cc "$CC" --cxx "$CXX" ${selection[@]+"${selection[@]}"} | tee "$RUNNER_TEMP/language/witnesses.json"
+          python -m formal.experiments.client_type_checker "$RUNNER_TEMP/language/client-types.json" --cc "$CC" --cxx "$CXX"
           python -m formal.experiments.secondary_dispatch "$RUNNER_TEMP/language/secondary-dispatch.json" --cxx "$CXX"
           python -m formal.experiments.build_profiles "$RUNNER_TEMP/language/build-profiles.json" --cc "$CC" --cxx "$CXX" --peer-cc "${{ matrix.peer_cc }}" --peer-cxx "${{ matrix.peer_cxx }}"
           python -m formal.experiments.linux_l2_contracts "$RUNNER_TEMP/language/linux-l2.json" --cc "$CC" --cxx "$CXX"
