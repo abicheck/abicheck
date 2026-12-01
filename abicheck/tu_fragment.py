@@ -32,7 +32,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, TypeVar
 
 from .model import EnumType, Function, RecordType, Variable
 from .model.abi_fundamental import AbiFundamental
@@ -177,10 +177,19 @@ def merged_std_reexports(fragments: Iterable[TuFragment]) -> dict[str, str] | No
     with themselves (ODR-violating configuration), and picking either target
     would assert a fact the input does not establish.
     """
-    merged: dict[str, str] = {}
+    return merge_public_tables(fragment.std_reexports for fragment in fragments)
+
+
+_Value = TypeVar("_Value", str, int)
+
+
+def merge_public_tables(
+    tables: Iterable[dict[str, _Value] | None],
+) -> dict[str, _Value] | None:
+    """Union of per-TU facts when all tables were collected and agree on shared names."""
+    merged: dict[str, _Value] = {}
     seen = False
-    for fragment in fragments:
-        table = fragment.std_reexports
+    for table in tables:
         if table is None:
             return None
         seen = True

@@ -47,3 +47,22 @@ def test_the_merged_table_is_the_union_or_uncertain(tables, expected) -> None:
 
 def test_no_fragments_is_not_modelled() -> None:
     assert merge_fragments([]).std_reexports is None
+
+
+@pytest.mark.parametrize(
+    ("tables", "expected"),
+    [
+        ([], None),
+        ([{}, {}], {}),
+        ([{"Box": 0}, {"Pair": 2, "Box": 0}], {"Box": 0, "Pair": 2}),
+        ([{"Box": 0}, None], None),
+        ([{"Box": 0}, {"Box": 1}], None),
+    ],
+)
+def test_manifest_retains_known_class_template_arities(tables, expected):
+    for order in itertools.permutations(range(len(tables))):
+        fragments = [
+            TuFragment(tu_name=f"tu{i}", class_template_min_args=tables[i])
+            for i in order
+        ]
+        assert merge_fragments(fragments).class_template_min_args == expected
