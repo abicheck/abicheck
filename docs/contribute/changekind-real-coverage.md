@@ -357,7 +357,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `abi_relevant_build_flag_changed` | RISK | 1 | 0 | 0 |
 | `char_signedness_changed` | RISK | 1 | 0 | 2 |
 | `compile_context_conflict` | RISK | 0 | 0 | 0 |
-| `consumer_probe_rejected` | API_BREAK | 0 | 0 | 1 |
+| `consumer_probe_rejected` | API_BREAK | 0 | 0 | 2 |
 | `enum_size_flag_changed` | RISK | 1 | 0 | 0 |
 | `exceptions_mode_changed` | RISK | 1 | 0 | 0 |
 | `float_abi_changed` | RISK | 0 | 0 | 0 |

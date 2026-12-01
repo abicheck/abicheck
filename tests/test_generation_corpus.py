@@ -32,6 +32,7 @@ import os
 import re
 import shutil
 import subprocess
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -314,7 +315,7 @@ def test_spellings_read_a_stored_package_document_with_its_carriers(
 def test_frozen_dump_compares_clean_against_newest_frozen(generation: int) -> None:
     """Fast stand-in for the fresh-dump oracle below: every frozen generation
     against the newest frozen one, both read as real pre-stamp baselines."""
-    newest = max(g for g in FROZEN if _profile(g) == _profile(generation))
+    newest = max(g for g in FROZEN if _frozen_profile(g) == _frozen_profile(generation))
     old = snapshot_from_dict(_frozen_document(generation))
     new = snapshot_from_dict(_frozen_document(newest))
     result = compare(old, new)
@@ -345,9 +346,24 @@ def _profile(generation: int) -> tuple[str, str]:
     return row["compiler"], row["castxml"]
 
 
-def _host_generations() -> list[int]:
+def _compiler_identity(document: dict[str, Any]) -> str:
+    # The extraction contract includes the bundled Clang version and target.
+    return document["sections"]["layout"]["payload"]["contract"]["profile_fields"][
+        "compiler_version"
+    ]
+
+
+@cache
+def _frozen_profile(generation: int) -> tuple[str, str, str]:
+    return (*_profile(generation), _compiler_identity(_frozen_document(generation)))
+
+
+def _host_generations(fresh: Path | None = None) -> list[int]:
     host = (_tool_banner("g++"), _tool_banner("castxml"))
-    return [g for g in FROZEN if _profile(g) == host]
+    if fresh is None:
+        return [g for g in FROZEN if _profile(g) == host]
+    actual = (*host, _compiler_identity(json.loads(fresh.read_text(encoding="utf-8"))))
+    return [g for g in FROZEN if _frozen_profile(g) == actual]
 
 
 @pytest.fixture(scope="module")
@@ -390,6 +406,8 @@ def fresh_dump(tmp_path_factory: pytest.TempPathFactory) -> Path:
     )
     if dumped.returncode != 0:
         pytest.fail(f"abicheck dump failed:\n{dumped.stderr}")
+    if not _host_generations(out):
+        pytest.skip("no frozen generation matches the complete compiler identity")
     return out
 
 
@@ -398,7 +416,7 @@ def fresh_dump(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def test_frozen_generation_compares_clean_against_fresh_dump(
     generation: int, fresh_dump: Path
 ) -> None:
-    if generation not in _host_generations():
+    if generation not in _host_generations(fresh_dump):
         pytest.skip("different frozen toolchain")
     old = snapshot_from_dict(_frozen_document(generation))
     new = snapshot_from_dict(json.loads(fresh_dump.read_text(encoding="utf-8")))
@@ -415,7 +433,7 @@ def test_every_respelling_against_fresh_dump_is_a_declared_migration(
     """The detector for the next ``AutoType``: a fresh dump that spells any
     entity differently from an older generation, without a
     ``SPELLING_MIGRATIONS`` rule mapping one to the other, fails here."""
-    if generation not in _host_generations():
+    if generation not in _host_generations(fresh_dump):
         pytest.skip("different frozen toolchain")
     fresh = json.loads(fresh_dump.read_text(encoding="utf-8"))
     assert (
@@ -429,7 +447,8 @@ def test_every_respelling_against_fresh_dump_is_a_declared_migration(
 @pytest.mark.integration
 def test_require_same_generation_refuses_a_frozen_baseline(fresh_dump: Path) -> None:
     baseline = (
-        CORPUS_ROOT / MANIFEST["entries"][str(max(_host_generations()))]["snapshot"]
+        CORPUS_ROOT
+        / MANIFEST["entries"][str(max(_host_generations(fresh_dump)))]["snapshot"]
     )
     refused = subprocess.run(
         abicheck_command(
