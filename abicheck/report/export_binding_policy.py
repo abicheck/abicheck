@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Shared JSON evidence and Markdown wording for binding-based reclassification."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import date
+from typing import Any
+
+from ..model.change import Change
+from ..model.change_catalog.kinds import ChangeKind
+from ..policy.classification import policy_kind_sets
+from ..policy.reclassify_outcome import binding_reclassify_explanation
+from .markdown_text import md_text
+
+
+def kind_to_severity(kind: ChangeKind, policy: str) -> str:
+    """Map a ChangeKind to its severity label under the given policy (FIX-G)."""
+    breaking, api_break, compatible, risk = policy_kind_sets(policy)
+    if kind in breaking:
+        return "breaking"
+    if kind in api_break:
+        return "api_break"
+    if kind in risk:
+        return "risk"
+    if kind in compatible:
+        return "compatible"
+    return "unknown"
+
+
+def export_binding_policy(
+    change: Change, policy_file: object | None, today: date | None = None
+) -> dict[str, object] | None:
+    facts = binding_reclassify_explanation(change, policy_file, today)
+    if facts is None:
+        return None
+    return {"original_category": kind_to_severity(change.kind, "strict_abi"), **facts}
+
+
+def export_binding_policy_line(entry: Mapping[str, Any]) -> str | None:
+    audit = entry.get("export_binding_policy")
+    if not audit:
+        return None
+    binding = entry.get("symbol_binding")
+    observed = f"{binding} (old ELF .dynsym)" if binding else "unknown"
+    rules = ", ".join(
+        f"rule {item['rule']} ({item['expected_binding']}) {item['reason'].replace('_', ' ')}"
+        for item in audit["rules"]
+    )
+    category = entry.get("severity", entry.get("bucket"))
+    return md_text(
+        f"Export binding {observed}. {audit['original_category']} → {category}. "
+        f"{rules}. Gate contribution {entry['gate_contribution']}."
+    )

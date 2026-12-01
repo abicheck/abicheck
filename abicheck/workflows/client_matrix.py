@@ -1,0 +1,140 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Execute client comparisons with a memory-bounded worker pool."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from functools import partial
+from pathlib import Path
+from zipfile import BadZipFile, ZipFile
+
+from ..deadline import run_bounded
+from ..errors import SnapshotError
+from ..process_resources import mem_cap
+from ..storage.bundle_archive import DEFAULT_MAX_BLOB_BYTES, MAX_ARCHIVE_MEMBERS
+from ..storage.bundle_archive_cd_guard import reject_absurd_central_directory
+
+
+@dataclass(frozen=True)
+class ClientProfile:
+    name: str
+    baseline: Path
+    config: Path
+    baseline_member: str | None = None
+
+
+def run_client_matrix(
+    clients: list[ClientProfile],
+    *,
+    sdk: Path,
+    reports: Path,
+    policy: str | None,
+    new_label: str | None,
+    jobs: int,
+    job_memory_gib: float,
+    notify: Callable[[str], None],
+) -> list[int]:
+    cap = mem_cap(job_memory_gib)
+    workers = min(len(clients), jobs, os.cpu_count() or 1, cap or jobs)
+    notify(f"Comparing {len(clients)} clients with {workers} worker(s)")
+    with tempfile.TemporaryDirectory(prefix="abicheck-clients-") as cache:
+        env = dict(os.environ, ABICHECK_SNAPSHOT_CACHE_WRITE="1")
+        env.setdefault("ABICHECK_TEMPORARY_SNAPSHOT_DIR", cache)
+        if workers > 1:
+            # Bound nested release fan-out as well as the outer pool.
+            env["ABICHECK_MEMBER_JOBS"] = "1"
+        compare = partial(
+            _compare_client,
+            sdk=sdk,
+            reports=reports,
+            policy=policy,
+            label=new_label,
+            cache=Path(cache),
+            env=env,
+            notify=notify,
+        )
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            return list(pool.map(compare, clients))
+
+
+def _baseline_file(client: ClientProfile, cache: Path) -> Path:
+    member = client.baseline_member
+    if member is None:
+        return client.baseline
+    destination = cache / "baselines" / client.name / member
+    with client.baseline.open("rb") as stream:
+        reject_absurd_central_directory(
+            stream, client.baseline, max_entries=MAX_ARCHIVE_MEMBERS
+        )
+        with ZipFile(stream) as archive:
+            entries = [item for item in archive.infolist() if item.filename == member]
+            if len(entries) != 1 or entries[0].is_dir():
+                raise ValueError(
+                    f"Expected a single file named {member!r} in {client.baseline}"
+                )
+            entry = entries[0]
+            if entry.file_size > DEFAULT_MAX_BLOB_BYTES:
+                raise ValueError(
+                    f"Baseline member {member!r} exceeds the archive member size limit"
+                )
+            destination.parent.mkdir(parents=True)
+            with archive.open(entry) as source, destination.open("xb") as output:
+                shutil.copyfileobj(source, output, length=1024 * 1024)
+    return destination
+
+
+def _compare_client(
+    client: ClientProfile,
+    *,
+    sdk: Path,
+    reports: Path,
+    policy: str | None,
+    label: str | None,
+    cache: Path,
+    env: dict[str, str],
+    notify: Callable[[str], None],
+) -> int:
+    name = client.name
+    notify(f"Comparing client {name}")
+    try:
+        # Clear stale reports so a failed rerun cannot present the previous result.
+        markdown, json = (reports / f"{name}.{suffix}" for suffix in ("md", "json"))
+        markdown.unlink(missing_ok=True)
+        json.unlink(missing_ok=True)
+        baseline = _baseline_file(client, cache)
+        args = [
+            sys.executable,
+            "-I",
+            "-m",
+            "abicheck",
+            "compare",
+            str(baseline),
+            str(sdk),
+            "--config",
+            str(client.config),
+            "--depth",
+            "headers",
+            "-o",
+            f"markdown={markdown}",
+            "-o",
+            f"json={json}",
+        ]
+        if policy:
+            args.extend(["--policy", policy])
+        if label:
+            args.extend(["--label", f"new={label}"])
+        code = run_bounded(args, env=env, timeout=6 * 60 * 60).returncode
+    except subprocess.TimeoutExpired:
+        notify(f"Client {name} exceeded the six-hour CI timeout")
+        return 124
+    except (OSError, ValueError, BadZipFile, SnapshotError, RuntimeError) as exc:
+        notify(f"Could not run client {name}: {exc}")
+        return 125
+    return code if code >= 0 else 128 - code

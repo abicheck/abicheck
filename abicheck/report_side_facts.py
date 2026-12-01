@@ -81,3 +81,7 @@ class ReportSideFacts:
     suppression_audit: object | None = field(
         default=None, kw_only=True, compare=False, repr=False
     )
+
+    input_provenance: dict[str, object] | None = field(
+        default=None, kw_only=True, compare=False, repr=False
+    )

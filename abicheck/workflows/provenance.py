@@ -82,3 +82,57 @@ def stamp_provenance(
                 snap.git_commit = result.stdout.strip()
         except (FileNotFoundError, subprocess.TimeoutExpired):
             pass  # git not available or not a repo — leave as None
+
+
+def comparison_input_provenance(snapshot: AbiSnapshot) -> dict[str, object]:
+    """Record the identity and extraction facts that the operand carries."""
+    provenance: dict[str, object] = {
+        "revision_label": snapshot.version or None,
+        "binary_sha256": snapshot.binary_sha256,
+        "snapshot_git_commit": snapshot.git_commit,
+        "frontend": snapshot.ast_producer,
+        "toolchain": dict(snapshot.ast_toolchain),
+        "standard": snapshot.ast_resolved_standard,
+        "compiler_arguments": list(snapshot.ast_compile_args),
+        "sysroot": snapshot.ast_sysroot,
+        "from_headers": snapshot.from_headers,
+    }
+    if snapshot.contract is not None:
+        contract = snapshot.contract
+        provenance.update(
+            profile_fingerprint=contract.profile_fingerprint,
+            profile_fields=dict(contract.profile_fields),
+            scope_fingerprint=contract.scope_fingerprint,
+            scope_fields=dict(contract.scope_fields),
+        )
+    if snapshot.fact_generations:
+        extractor, resolver, source = snapshot.fact_generations
+        provenance["fact_generations"] = {
+            "extractor": extractor,
+            "resolver": resolver,
+            "source": source,
+        }
+    if snapshot.dump_provenance:
+        provenance["dump"] = dict(snapshot.dump_provenance)
+    if snapshot.ast_fallback_reason:
+        provenance["frontend_fallback"] = snapshot.ast_fallback_reason
+    return provenance
+
+
+def analyzer_version() -> str:
+    """Installed abicheck version, including the source build identifier."""
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("abicheck")
+    except PackageNotFoundError:
+        return "unrecorded"
+
+
+def comparison_input_pair(old: AbiSnapshot, new: AbiSnapshot) -> dict[str, object]:
+    """The per-member receipt shared by successful and refused comparisons."""
+    return {
+        "analyzer_version": analyzer_version(),
+        "old": comparison_input_provenance(old),
+        "new": comparison_input_provenance(new),
+    }

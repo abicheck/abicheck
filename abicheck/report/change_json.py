@@ -35,7 +35,6 @@ from ..model.evidence_status import EvidenceStatus
 from ..policy.classification import (
     evidence_status_for_result,
     impact_for,
-    policy_kind_sets as _policy_kind_sets,
 )
 from ..policy.disposition_ledger import RuleProvenance
 from ..report_model import VERDICT_TO_SEVERITY_LABEL as _VERDICT_TO_SEVERITY_LABEL
@@ -48,22 +47,11 @@ from .change_operation import entity_for_change, operation_for_change
 from .contract_fields import (
     add_contract_evaluation_fields as _add_contract_evaluation_fields,
 )
+from .export_binding_policy import (
+    export_binding_policy,
+    kind_to_severity as kind_to_severity,
+)
 from .view import finding_id
-
-
-def kind_to_severity(kind: ChangeKind, policy: str) -> str:
-    """Map a ChangeKind to its severity label under the given policy (FIX-G)."""
-    breaking, api_break, compatible, risk = _policy_kind_sets(policy)
-    if kind in breaking:
-        return "breaking"
-    if kind in api_break:
-        return "api_break"
-    if kind in risk:
-        return "risk"
-    if kind in compatible:
-        return "compatible"
-    return "unknown"
-
 
 VERDICT_TO_RECOMMENDED_ACTION: dict[Verdict, str] = {
     Verdict.BREAKING: "recompile_and_relink_required",
@@ -401,6 +389,9 @@ def change_to_dict(
             else 0
         ),
     )
+    if isinstance(c, Change):
+        if explanation := export_binding_policy(c, policy_file, today):
+            d["export_binding_policy"] = explanation
     return d
 
 

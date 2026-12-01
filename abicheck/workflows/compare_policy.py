@@ -61,6 +61,7 @@ from ..policy_file import (
     dedup_validate_overrides_warnings as _dedup_validate_overrides_warnings,
     pending_validate_overrides_warnings as _pending_validate_overrides_warnings,
 )
+from .provenance import comparison_input_pair
 from .run_input_errors import InputRefusal, RunInputError
 
 if TYPE_CHECKING:
@@ -398,7 +399,7 @@ def compare_snapshots(
     # (ADR-027 Phase 5's `--surface-metrics` findings; see the pending
     # follow-up to reconcile the change-catalog/doc text that still
     # describes them as request-only with this forced-on behavior).
-    return compare(
+    result = compare(
         old,
         new,
         suppression=suppression,
@@ -422,6 +423,9 @@ def compare_snapshots(
         acknowledgments=acknowledgments,
         acknowledgment_policy=acknowledgment_policy,
     )
+    if any(s.binary_sha256 or s.ast_toolchain or s.dump_provenance for s in (old, new)):
+        result.input_provenance = comparison_input_pair(old, new)
+    return result
 
 
 __all__ = [

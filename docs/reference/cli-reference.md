@@ -111,6 +111,8 @@ Compare one installed SDK across the clients in a YAML matrix.
 | `--reports` | yes | — | Directory for each client’s Markdown and JSON reports. | — |
 | `--policy` | no | — | Comparison policy shared by all clients. | Action: `policy`; Reusable workflow: `policy` (check-single.yml, check-project.yml) |
 | `--new-label` | no | — | Candidate revision recorded for every capture. | Action: `old-label`, `new-label` |
+| `--jobs` | no | `1` | Maximum concurrent client comparisons, capped by available memory. | — |
+| `--job-memory-gib` | no | `6.0` | Estimated peak GiB per concurrent comparison. | — |
 
 ## `deps`
 

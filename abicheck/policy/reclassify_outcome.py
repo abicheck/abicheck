@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from ..model.change_catalog.kinds import HasKind
 from .classification import Verdict, effective_category
@@ -37,6 +37,9 @@ from .reclassify import (
     _matched_kind,
     resolve_kind_sets,
 )
+
+if TYPE_CHECKING:
+    from ..model.change import Change
 
 
 @dataclass(frozen=True)
@@ -102,3 +105,65 @@ def _next_priority_verdict(change: HasKind, policy_file: object | None) -> Verdi
     if overrides and change.kind in overrides:
         return _frozen_floor(change, cast(Verdict, overrides[change.kind]), base_v)
     return base_v
+
+
+def binding_reclassify_explanation(
+    change: Change, policy_file: object | None, today: date | None = None
+) -> dict[str, object] | None:
+    """Explain active binding rules whose other selectors fit an ELF loss."""
+    from dataclasses import replace
+
+    from .selectors import EXPORT_LOSS_KINDS
+
+    if change.kind not in EXPORT_LOSS_KINDS:
+        return None
+    rules = getattr(policy_file, "reclassify", ())
+    if not any(rule.binding for rule in rules):
+        return None
+    kind = change.kind.value
+    candidates = [
+        (index, rule)
+        for index, rule in enumerate(rules)
+        if rule.binding
+        and _matched_kind(rule) in (None, kind)
+        and rule.matches(replace(change, symbol_binding=rule.binding), today)
+    ]
+    if not candidates:
+        return None
+    outcome = reclassify_outcome_for_change(change, policy_file, today)
+    decisions = []
+    for index, rule in candidates:
+        if index not in outcome.hits:
+            reason = (
+                "binding_unknown"
+                if change.symbol_binding is None
+                else "binding_mismatch"
+            )
+        elif outcome.decider is None:
+            reason = "preempted_by_finding_modulation"
+        elif index != outcome.decider:
+            reason = "shadowed_by_earlier_rule"
+        elif change.frozen_namespace_violation and (
+            _frozen_floor(
+                change,
+                rule.to_verdict,
+                effective_category(
+                    change,
+                    *resolve_kind_sets(getattr(policy_file, "base_policy", None), None),
+                ),
+            )
+            != rule.to_verdict
+        ):
+            reason = "frozen_namespace_floor"
+        else:
+            reason = "applied" if outcome.changed else "verdict_unchanged"
+        decisions.append(
+            {"rule": index + 1, "expected_binding": rule.binding, "reason": reason}
+        )
+    return {
+        "binding_source": "old_elf_dynsym"
+        if change.symbol_binding is not None
+        else None,
+        "deciding_rule": outcome.decider + 1 if outcome.decider is not None else None,
+        "rules": decisions,
+    }

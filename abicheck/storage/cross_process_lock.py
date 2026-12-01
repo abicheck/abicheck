@@ -28,6 +28,7 @@ import os
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any, TypeVar
 
 import abicheck.deadline as deadline
@@ -110,7 +111,7 @@ def _lock_backend() -> _LockBackend | None:
 
 
 @contextmanager
-def single_flight(name: str) -> Iterator[None]:
+def single_flight(name: str, *, directory: Path | None = None) -> Iterator[None]:
     """Hold the exclusive lock named *name* for the duration of the block.
 
     Waits for a holder in any process (or any thread: both primitives lock
@@ -123,7 +124,17 @@ def single_flight(name: str) -> Iterator[None]:
     if backend is None:  # pragma: no cover - no lock primitive
         yield
         return
-    path = None if reference_mode() else _lock_path(name)
+    path: str | Path | None = None
+    if not reference_mode():
+        if directory is None:
+            path = _lock_path(name)
+        else:
+            try:
+                directory.mkdir(parents=True, exist_ok=True)
+                digest = hashlib.sha256(name.encode("utf-8")).hexdigest()[:32]
+                path = directory / f"{digest}.lock"
+            except OSError:
+                pass
     fd = -1
     if path is not None:
         try:

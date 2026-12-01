@@ -70,9 +70,9 @@ def _diff_function_presence(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     unreadable = _unreadable(old) | _unreadable(new)
     if not unreadable & reads:
         return []  # `functions` ran and reported removals itself
-    from ..diff_symbols import _check_removed_function
     from .declined_comparisons import record_declined
     from .export_transition import check_function, deleted_declaration_is_public
+    from .function_removal import check_removed_function
     from .public_surface import reconciled_function_surfaces
     from .template_instance_absence import TemplateInstanceAbsence
 
@@ -113,5 +113,5 @@ def _diff_function_presence(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 "exported; the header graph that decides it is unreadable",
             )
             continue
-        changes.append(_check_removed_function(mangled, f_old, new_all, elf_only_mode))
+        changes.append(check_removed_function(mangled, f_old, new_all, elf_only_mode))
     return changes

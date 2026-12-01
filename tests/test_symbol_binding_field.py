@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 
 from abicheck.checker_policy import ChangeKind
-from abicheck.diff_symbols import _check_removed_function
+from abicheck.compare.function_removal import check_removed_function
 from abicheck.diff_symbols_variables import _var_removed
 from abicheck.elf_metadata import ElfMetadata, ElfSymbol, SymbolBinding
 from abicheck.extract.elf_symbol_classify import _populate_elf_visibility
@@ -209,13 +209,13 @@ class TestChangeSymbolBindingStamp:
             return_type="void",
             elf_binding=SymbolBinding.WEAK,
         )
-        change = _check_removed_function("_Z1fv", f_old, {}, elf_only_mode=False)
+        change = check_removed_function("_Z1fv", f_old, {}, elf_only_mode=False)
         assert change.kind == ChangeKind.FUNC_REMOVED
         assert change.symbol_binding == "weak"
 
     def test_func_removed_no_binding_captured_is_none(self) -> None:
         f_old = Function(name="f", mangled="_Z1fv", return_type="void")
-        change = _check_removed_function("_Z1fv", f_old, {}, elf_only_mode=False)
+        change = check_removed_function("_Z1fv", f_old, {}, elf_only_mode=False)
         assert change.symbol_binding is None
 
     def test_func_visibility_changed_stamps_symbol_binding(self) -> None:
@@ -240,7 +240,7 @@ class TestChangeSymbolBindingStamp:
             return_type="void",
             visibility=Visibility.HIDDEN,
         )
-        change = _check_removed_function(
+        change = check_removed_function(
             "_Z1fv", f_old, {"_Z1fv": f_hidden}, elf_only_mode=False
         )
         assert change.kind == ChangeKind.FUNC_VISIBILITY_CHANGED
@@ -255,7 +255,7 @@ class TestChangeSymbolBindingStamp:
         f_hidden = Function(
             name="f", mangled="_Z1fv", return_type="void", visibility=Visibility.HIDDEN
         )
-        change = _check_removed_function(
+        change = check_removed_function(
             "_Z1fv", f_old, {"_Z1fv": f_hidden}, elf_only_mode=False
         )
         assert change.symbol_binding is None

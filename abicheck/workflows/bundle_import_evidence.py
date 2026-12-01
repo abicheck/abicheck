@@ -159,6 +159,8 @@ def classify_unresolved_import(
     old: BundleSnapshot,
     *,
     outward_edges_all_system: bool,
+    needed: tuple[str, ...] = (),
+    runtime_mismatch: str | None = None,
 ) -> BundleFinding | None:
     """The finding an unaccounted-for import deserves, or ``None`` to drop it.
 
@@ -185,23 +187,27 @@ def classify_unresolved_import(
     provided is at most a ``COMPATIBLE_WITH_RISK`` deployment fact.
     """
     existed_in_old = import_existed_in_old(consumer, symbol, old)
-    if existed_in_old and outward_edges_all_system:
+    if runtime_mismatch is None and (
+        (existed_in_old and outward_edges_all_system)
+        or symbol in DEFAULT_SYSTEM_SYMBOLS
+        or _looks_system_symbol(symbol)
+    ):
         return None
-    if symbol in DEFAULT_SYSTEM_SYMBOLS or _looks_system_symbol(symbol):
-        return None
-    description = (
-        (
-            f"{consumer.library} imports {symbol}, and no library in the "
-            f"bundle exports it -- in the new bundle or the old one. Not a "
-            f"regression of this release: the import was already satisfied "
-            f"from outside the bundle (or not at all) before it."
-        )
+    requirement = f"{symbol}@{consumer.version}" if consumer.version else symbol
+    history = (
+        "The old SDK carried the same unresolved import."
         if existed_in_old
-        else (
-            f"{consumer.library} imports {symbol}, which is new in this "
-            f"release and which no library in the bundle exports. Nothing "
-            f"observed shows the import was ever satisfied, so it must be "
-            f"provided from outside the bundle at load time."
+        else "The import is new in this SDK."
+    )
+    dependencies = ", ".join(needed) if needed else "none recorded"
+    description = (
+        f"{consumer.library} imports {requirement}. No provider was found inside "
+        f"either SDK. {history} DT_NEEDED: {dependencies}. "
+        "The supplied evidence cannot establish whether the runtime resolves this import."
+        + (
+            f" Supplied runtime {runtime_mismatch} lacks the required export."
+            if runtime_mismatch
+            else ""
         )
     )
     return BundleFinding(

@@ -153,3 +153,95 @@ end: [Multi-Platform scenario](../integration/scenarios/multi-platform.md).
       client.
 - [ ] Treat `confidence: reduced` and `UNCONFIRMED` as "not checked", not
       as "compatible".
+
+### Comparing an installed SDK across release clients
+
+Put the per-client snapshots in one ZIP release asset. Verify the asset against
+your release checksum before calling the Action. In `release-clients.yml`,
+select an exact ZIP member for each client.
+
+```yaml
+gcc:
+  baseline: release-baseline.zip
+  baseline-member: gcc.bundlefacts.zip
+  config: gcc-client.yml
+clang:
+  baseline: release-baseline.zip
+  baseline-member: clang.bundlefacts.zip
+  config: clang-client.yml
+```
+
+Both client configs describe the full SDK. They differ in the CPU compiler
+binding and frontend. For example, `gcc-client.yml` can use the following
+configuration.
+
+```yaml
+profiles:
+  cpu:
+    compile: {frontend: castxml, binding: host, standard: c++17}
+  sycl:
+    compile:
+      frontend: clang
+      binding: dpcpp
+      standard: c++17
+      args: [-fsycl]
+      abi_macros: {ONEDAL_DATA_PARALLEL: "1"}
+release:
+  bindings: {host: g++-13, dpcpp: icpx}
+  libraries:
+    libcpu.so: {profiles: [cpu], headers: [include/api.hpp], includes: [include]}
+    libdpc.so: {profiles: [sycl], headers: [include/api.hpp], includes: [include]}
+    libdpc_extra.so: {profiles: [sycl], headers: [include/extra.hpp], includes: [include]}
+scope:
+  on_incomplete: block
+```
+
+For `clang-client.yml` set the CPU frontend to `clang` and the host binding
+to `clang++-18`. Keep the SYCL settings identical in both files so the
+candidate captures can be reused. Match the compiler versions, options and
+header roots used to publish each snapshot.
+
+```yaml
+- uses: abicheck/abicheck/actions/compare-clients@main
+  with:
+    sdk: candidate-sdk
+    matrix: release-clients.yml
+    policy: .github/abi-policy.yml
+    new-label: ${{ github.sha }}
+    reports: abi-reports/release
+    jobs: 2
+    job-memory-gib: 6
+```
+
+The runner must have the compilers named in the configs. The job summary
+lists the library coverage, verdict, exit reason and report paths for each
+client. Both JSON and Markdown reports retain the bundle findings. The memory
+estimate applies to each concurrent client comparison. abicheck lowers the
+worker count when the machine or container has less available memory.
+
+For a separate check against main, build or restore the SDK for the exact
+base revision, then capture it with the same client config.
+
+```bash
+abicheck dump main-sdk --config clang-client.yml --depth headers \
+  --label "$MAIN_SHA" --bundle-facts-out main.bundlefacts.zip
+```
+
+Use a second Action invocation with `reports: abi-reports/main` and a
+`main-clients.yml` containing `clang: {baseline: main.bundlefacts.zip,
+config: clang-client.yml}`. The report records the caller's revision label
+and the binary's SHA-256 separately. The label follows the workflow's choice
+of input. The hash identifies its contents.
+
+For an external ELF runtime you have staged on disk, add an explicit
+`file:` entry to `bundle.system_providers`, for example
+`"file:/path/to/libsycl.so.8"`. abicheck checks the SONAME, the exported
+symbol and its required version when the consumer names that runtime in
+`DT_NEEDED`. Plain SONAME entries represent expected external providers.
+
+The matrix uses a temporary snapshot cache by default. For repeated runs in
+the same job, set `ABICHECK_TEMPORARY_SNAPSHOT_DIR` to the same private
+runner directory. A worker whose process stops releases its lock. Each retry
+validates the input key and the recorded header dependencies before using
+a cached snapshot. Debug-level comparison logs include the input key and
+the reason an existing entry could not be used.

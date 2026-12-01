@@ -208,3 +208,5 @@ and public uses of a changed enumerator. A missing client input is explicit.
 **7.8** adds optional `direct_value_uses` on type changes. Keys identify linker symbols and values list exact by-value argument positions (zero-based) and returns in the old public signature.
 
 **7.7** — optional per-finding `field_name` on `changes[]` and `suppression.suppressed_changes[]` entries: the member a field-level finding is about (`f2` for a `type_field_offset_changed` on `s0::f2`), read from `Change.field_name`, which the `type_field_*`/`struct_field_*` emitters already stamp. Before, `symbol` named only the record and the member was readable only from `description` prose. Additive and optional: omitted for findings not about one member. Never affects `verdict`, `severity` or any exit code.
+
+**7.11** — added optional `input_provenance` and per-finding `export_binding_policy`. The latter records the original category, the source of the observed linkage, and the outcomes of binding selectors by their one-based policy position.

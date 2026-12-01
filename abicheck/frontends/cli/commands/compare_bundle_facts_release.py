@@ -161,6 +161,7 @@ def _unresolved_member_entries(result: Any) -> list[dict[str, object]]:
     (``not_comparable``) or extract (``ERROR``), named with its reason."""
     entries: list[dict[str, object]] = []
     not_comparable = dict(getattr(result, "not_comparable_members", {}) or {})
+    refused_inputs = getattr(result, "refused_input_provenance", {})
     for name, (kind, message) in not_comparable.items():
         entries.append(
             {
@@ -168,6 +169,11 @@ def _unresolved_member_entries(result: Any) -> list[dict[str, object]]:
                 "verdict": "not_comparable",
                 "reason": message,
                 "not_comparable": {"kind": kind, "message": message},
+                **(
+                    {"input_provenance": refused_inputs[name]}
+                    if name in refused_inputs
+                    else {}
+                ),
             }
         )
     failures = dict(getattr(result, "extraction_failures", {}) or {})

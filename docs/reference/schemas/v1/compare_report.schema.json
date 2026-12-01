@@ -78,6 +78,17 @@
     "library": {
       "type": "string"
     },
+    "input_provenance": {
+      "type": "object",
+      "description": "The analyzer version and captured operand identities, labels, and header extraction facts.",
+      "required": ["analyzer_version", "old", "new"],
+      "additionalProperties": false,
+      "properties": {
+        "analyzer_version": {"type": "string"},
+        "old": {"type": "object"},
+        "new": {"type": "object"}
+      }
+    },
     "old_version": {
       "type": "string"
     },
@@ -1299,7 +1310,33 @@
               "impact_assessment": {
                 "$ref": "#/$defs/change/properties/impact_assessment"
               },
-              "symbol_binding": {
+              "export_binding_policy": {
+          "type": "object",
+          "description": "Audit of active binding selectors for a removed export. Rule numbers are one-based positions in the reclassify list.",
+          "required": ["original_category", "binding_source", "deciding_rule", "rules"],
+          "additionalProperties": false,
+          "properties": {
+            "original_category": {"type": "string"},
+            "binding_source": {"enum": ["old_elf_dynsym", null]},
+            "deciding_rule": {"type": ["integer", "null"], "minimum": 1},
+            "rules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["rule", "expected_binding", "reason"],
+                "additionalProperties": false,
+                "properties": {
+                  "rule": {"type": "integer", "minimum": 1},
+                  "expected_binding": {"type": "string"},
+                  "reason": {
+                    "enum": ["binding_unknown", "binding_mismatch", "preempted_by_finding_modulation", "shadowed_by_earlier_rule", "frozen_namespace_floor", "applied", "verdict_unchanged"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "symbol_binding": {
                 "$ref": "#/$defs/change/properties/symbol_binding"
               },
               "field_name": {

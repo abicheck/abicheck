@@ -388,11 +388,16 @@ def _diff_thunks(
         for name in sorted(old_syms):
             parsed = _parse_thunk(name)
             if parsed and parsed[0] in standalone:
+                export = old.elf.unambiguous_symbol(name)
                 changes.append(
                     make_change(
                         ChangeKind.FUNC_REMOVED_ELF_ONLY,
                         symbol=name,
                         description=f"exported adjustment thunk removed: {name}",
+                        old=name,
+                        symbol_binding=export.binding.value
+                        if export is not None
+                        else None,
                     )
                 )
     return changes

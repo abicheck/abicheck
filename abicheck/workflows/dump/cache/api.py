@@ -18,6 +18,7 @@ type and the cacheability gate. See the package docstring."""
 from __future__ import annotations
 
 import os
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -27,6 +28,7 @@ from ....extract import cache_dep_manifest
 from ....extract.binary_identity import stamp_binary_identity
 from ....extract.extraction_limitations import EXTRACTION_LIMITATIONS_KEY
 from ....extract.macho_debug import ADJACENT_DSYM_UNREADABLE_LIMITATION
+from ....storage.cross_process_lock import single_flight
 from ...cache_probe import refuse_dump_while_probing, take_probed_miss
 from .finished import FINISHED_SUBDIR, take_pending
 from .key import (
@@ -461,6 +463,30 @@ def cached_run_dump(
     # uncacheable shape leaves the finishing to the caller, as before.
     finisher = take_pending() if initial_key else None
     finished_key = finisher.key_for(initial_key) if finisher else ""
+    # Only the shared matrix cache needs a cross-process producer lock here.
+    # Recheck the entry under that lock, even after a parent process missed it.
+    shared = bool(initial_key and os.environ.get("ABICHECK_TEMPORARY_SNAPSHOT_DIR"))
+    lock_key = finished_key if finisher is not None else initial_key
+    lock = (
+        single_flight(lock_key, directory=_entry_dir("") / ".locks")
+        if shared and _write_enabled()
+        else nullcontext()
+    )
+    with lock:
+        return _load_or_dump(
+            req, _dump_uncached, initial_key, finisher, finished_key, shared
+        )
+
+
+def _load_or_dump(
+    req: DumpCacheRequest,
+    dump_uncached: Callable[[], AbiSnapshot],
+    initial_key: str,
+    finisher: Finisher | None,
+    finished_key: str,
+    shared: bool,
+) -> AbiSnapshot:
+    path = req.path
     if finisher is not None:
         done = _lookup_key(finished_key, path, FINISHED_SUBDIR)
         if done is not None:
@@ -475,7 +501,7 @@ def cached_run_dump(
     # scoping the fresh extraction (docs/contribute/known-gaps/rescoping-a-
     # cache-reloaded-snapshot-...), and the finished tier must hold the cold
     # result. One extra extraction per operand, once; every later run hits.
-    use_raw = bool(initial_key) and not probed_miss and finisher is None
+    use_raw = bool(initial_key) and (shared or not probed_miss) and finisher is None
     cached = _lookup_key(initial_key, path) if use_raw else None
     if cached is not None:
         _stamp_cache_hit(cached, path)
@@ -485,7 +511,7 @@ def cached_run_dump(
     # The union of the dependency manifests of every header parse the dump
     # ran or was served (ADR-062 D11): the entry's validity beyond its key.
     with cache_dep_manifest.recording() as parses:
-        snap = _dump_uncached()
+        snap = dump_uncached()
     # An adjacent dSYM that could not be read is a transient, non-fatal gap: the
     # snapshot is still returned, but a retry against a readable dSYM must be
     # able to answer differently, so this dump is never stored (the same rule

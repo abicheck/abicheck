@@ -564,6 +564,19 @@ def release_finding_entry(
             gate_contribution=gate_contribution,
         )
 
+    from ..model.change_catalog.kinds import ChangeKind
+    from .export_binding_policy import export_binding_policy
+
+    if c.kind is ChangeKind.INLINE_FUNCTION_REMOVED and c.source_location:
+        entry["old_value"] = c.old_value
+        if c.modulation_reason:
+            entry["modulation_reason"] = c.modulation_reason
+
+    if audit := export_binding_policy(c, policy_file):
+        entry["export_binding_policy"] = audit
+        if c.symbol_binding is not None:
+            entry["symbol_binding"] = c.symbol_binding
+        entry["gate_contribution"] = gate_contribution
     reclassified_by = reclassified_by_for_change(c, policy_file)
     if reclassified_by:
         entry["reclassified_by"] = reclassified_by
@@ -591,6 +604,12 @@ def release_finding_detail_lines(entry: dict[str, object]) -> list[str]:
     description = entry.get("description")
     if description:
         lines.append(f"  - {description}")
+    from .export_binding_policy import export_binding_policy_line
+
+    if audit := export_binding_policy_line(entry):
+        lines.append(f"  - {audit}")
+    if reason := entry.get("modulation_reason"):
+        lines.append(f"  - {md_text(reason)}")
     reclassified_by = entry.get("reclassified_by")
     if reclassified_by:
         lines.append(f"  - _Reclassified by:_ {reclassified_by}")

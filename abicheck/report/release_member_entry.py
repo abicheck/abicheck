@@ -53,6 +53,8 @@ def stamp_member_counts(entry: dict[str, object], result: DiffResult) -> None:
     from ..report_summary import build_summary
     from ..workflows.gate import evaluate
 
+    if result.input_provenance is not None:
+        entry["input_provenance"] = result.input_provenance
     summary = build_summary(result)
     classified = evaluate(result)
     entry["breaking"] = len(classified.breaking)

@@ -22,6 +22,10 @@ from ..model.surface_facts import (
 from ..model.type_label import qualified_spelling
 from ..model.vocabulary import AccessLevel
 from .function_signature import function_signature_index
+from .header_removal_evidence import (
+    header_removal_evidence,
+    unverified_legacy_header_occurrence,
+)
 from .parameter_facts import ParameterView
 from .template_surface import reconciled_public_functions
 
@@ -299,14 +303,20 @@ def lost_header_overloads(
                     or not is_header_pattern(fn)
                 ):
                     continue
+                signature, location, evidence = header_removal_evidence(fn)
                 changes.append(
                     make_change(
                         ChangeKind.INLINE_FUNCTION_REMOVED,
                         symbol=name,
-                        description=f"Public header overload removed: {name}({', '.join(p.type for p in fn.params)})",
-                        old_value=", ".join(p.type for p in fn.params),
+                        description=(
+                            f"Old header overload could not be matched: {signature}"
+                            if evidence
+                            else f"Public header overload removed: {signature}"
+                        ),
+                        old_value=signature,
                         entity_id=eid,
-                        source_location=fn.source_location,
+                        source_location=location,
+                        **evidence,
                     )
                 )
                 reported.add(eid)
@@ -323,6 +333,7 @@ def lost_header_overloads(
             or not is_header_pattern(current)
             or previous.mangled in uncertain_leaves
             or not _fixed_arity(previous)
+            or unverified_legacy_header_occurrence(previous)
             or not all(_fixed_arity(f) for f in rhs if not f.is_deleted)
         ):
             continue

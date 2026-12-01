@@ -220,16 +220,24 @@ def _row_symbol_suffix(row: Mapping[str, Any]) -> str:
 
 
 def _render_change_row_oneline(row: Mapping[str, Any]) -> str:
+    from .export_binding_policy import export_binding_policy_line
+
     line = clip(f"- **{row['kind']}**: {md_text(row['description'])}")
     line += _row_symbol_suffix(row)
     correlated = row.get("correlated_change_kind")
     if correlated:
         line += f"\n  > See also: `{correlated}` finding for the same symbol"
     line += _row_cross_source_evolution_suffix(row)
+    if why := row.get("header_removal_uncertainty"):
+        line += f"\n  > {md_text(why)}"
+    if audit := export_binding_policy_line(row):
+        line += f"\n  > {audit}"
     return line + _row_use_cases_suffix(row)
 
 
 def _render_change_row(row: Mapping[str, Any]) -> str:
+    from .export_binding_policy import export_binding_policy_line
+
     old_val, new_val = row.get("old_value"), row.get("new_value")
     if old_val is not None:
         old_val = clip_name(old_val)
@@ -248,6 +256,10 @@ def _render_change_row(row: Mapping[str, Any]) -> str:
     if loc:
         line += f" — {md_text(clip_name(loc), code=True)}"
     line += "".join(f"\n  > {md_text(obs)}" for obs in row.get("l2_observations", ()))
+    if why := row.get("header_removal_uncertainty"):
+        line += f"\n  > {md_text(why)}"
+    if audit := export_binding_policy_line(row):
+        line += f"\n  > {audit}"
     impact = row.get("impact")
     if impact:
         line += f"\n  > {impact}"
@@ -548,7 +560,11 @@ def _environment_drift_from_mapping(
 def render_markdown_document(doc: ReportDocument) -> str:
     """Project a full-mode ``ReportDocument`` to its Markdown text."""
     d: dict[str, Any] = doc.to_mapping()
+    from .input_provenance import input_provenance_lines
+
     lines: list[str] = render_headline_table(HeadlineTable(**d["headline"]))
+    if provenance := input_provenance_lines(d.get("input_provenance")):
+        lines += ["", "## Inputs", "", *provenance]
     lines += render_analysis_caveats(d.get("analysis_caveats") or [])
     lines += render_rtti_note(
         None if d["rtti_note"] is None else RttiNote(**d["rtti_note"])

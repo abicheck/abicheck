@@ -35,6 +35,7 @@ from dataclasses import asdict, replace
 from typing import Any
 
 from ..checker_types import DiffResult
+from ..model.change import Change
 from .analysis_caveats import analysis_caveats_for
 from .change_inventory import headline_hygiene_fields, unstamped
 from .disposition_audit import (
@@ -169,6 +170,12 @@ def _change_row(
             getattr(c, "contract_reason_code", None),
         ),
         "source_location": getattr(c, "source_location", None),
+        "header_removal_uncertainty": (
+            c.modulation_reason
+            if getattr(c, "modulation_rule", None)
+            == "inline_function_removed.unverified_old_overload"
+            else None
+        ),
         "affected_symbols": list(affected) if affected else [],
         "caused_count": getattr(c, "caused_count", 0) or 0,
         "impact": impact_text_for(kind, evidence_status) if kind else None,
@@ -322,8 +329,38 @@ def build_markdown_document(
             compatible=len(hc_),
         )
 
+    from ..policy.gate_contribution import gate_contribution_for_change
+    from ..policy.reclassify import effective_verdict_for_change
+    from ..report_model import VERDICT_TO_SEVERITY_LABEL
+    from .export_binding_policy import export_binding_policy
+
+    kind_sets = kind_sets_for(result)
+
+    def change_row(c: Change) -> dict[str, Any]:
+        row = _change_row(c, result.evidence_tiers, use_cases)
+        if audit := export_binding_policy(c, result.policy_file, resolved_today):
+            verdict = effective_verdict_for_change(
+                c,
+                policy=result.policy,
+                kind_sets=kind_sets,
+                policy_file=result.policy_file,
+                today=resolved_today,
+            )
+            row["export_binding_policy"] = audit
+            row["severity"] = VERDICT_TO_SEVERITY_LABEL.get(verdict, "unknown")
+            row["gate_contribution"] = gate_contribution_for_change(
+                c,
+                severity_config,
+                policy=result.policy,
+                kind_sets=kind_sets,
+                policy_file=result.policy_file,
+                today=resolved_today,
+            )
+        return row
+
     d: dict[str, object] = {
         "report_mode": "full",
+        "input_provenance": result.input_provenance,
         "demangle": demangle,
         "headline": asdict(headline_table),
         "analysis_caveats": [c.message for c in analysis_caveats_for(result, envelope)],
@@ -351,9 +388,7 @@ def build_markdown_document(
                 "heading": g.heading,
                 "oneline": g.oneline,
                 "note_lines": list(g.note_lines),
-                "rows": [
-                    _change_row(c, result.evidence_tiers, use_cases) for c in g.changes
-                ],
+                "rows": [change_row(c) for c in g.changes],
                 # The kinds rolled up instead of itemised; a rolled-up finding
                 # is in exactly one of `rows` or here, never dropped.
                 "rollups": [asdict(r) for r in g.rollups],
