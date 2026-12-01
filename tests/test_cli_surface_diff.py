@@ -62,6 +62,7 @@ def test_dump_surface_covers_root_commands(dump_mod) -> None:  # type: ignore[no
     surface = dump_mod.dump_surface()
     assert set(surface) == {
         "aggregate",
+        "compare-clients",
         "compare",
         "deps",
         "dump",

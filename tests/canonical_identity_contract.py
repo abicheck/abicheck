@@ -179,6 +179,8 @@ UNVERIFIED = frozenset(
         "constant_changed",
         "constant_removed",
         "constexpr_value_changed",
+        # Probe identity names the configuration and probe. Its diagnostic is raw text.
+        "consumer_probe_rejected",
         "consumer_required_symbol_removed",
         "cpo_kind_changed",
         "cpu_dispatch_isa_dropped",

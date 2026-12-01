@@ -33,6 +33,7 @@ from abicheck.compare.export_owner_resolution import (
     OwnerJoin,
     declared_special_members,
     special_member_export_coverage,
+    unexported_private_placeholders,
 )
 from abicheck.compare.undeclared_exports import _diff_undeclared_exports
 from abicheck.elf_metadata import ElfMetadata, ElfSymbol
@@ -554,3 +555,14 @@ def test_a_ctor_placeholder_without_a_parameter_list_still_indexes() -> None:
         ],
     )
     assert set(declared_special_members(snap)) == {("{ctor}", "api::Base")}
+
+
+def test_private_constructor_export_in_inline_namespace():
+    from abicheck.model.vocabulary import AccessLevel
+
+    ctor = _ctor("api::Foo", inline=False)
+    ctor.access = AccessLevel.PRIVATE
+    assert unexported_private_placeholders([ctor], frozenset()) == {ctor.mangled}
+    assert not unexported_private_placeholders(
+        [ctor], frozenset({"_ZN3api2v13FooC1Ev"})
+    )

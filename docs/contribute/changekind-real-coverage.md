@@ -15,20 +15,20 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **440**
-- Kinds with at least one real source: **225**
+- Total kinds: **441**
+- Kinds with at least one real source: **227**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **313**
-- Kinds per source: catalog 159, field_shapes 9, integration 121
+- Kinds per source: catalog 159, field_shapes 9, integration 123
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 133 | 64 |
 | L1 | 67 | 7 |
 | L2 | 80 | 37 |
-| L3 | 15 | 5 |
+| L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
-| unmapped | 120 | 95 |
+| unmapped | 120 | 94 |
 
 ## Most important zero-source kinds (top 20)
 
@@ -357,6 +357,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `abi_relevant_build_flag_changed` | RISK | 1 | 0 | 0 |
 | `char_signedness_changed` | RISK | 1 | 0 | 2 |
 | `compile_context_conflict` | RISK | 0 | 0 | 0 |
+| `consumer_probe_rejected` | API_BREAK | 0 | 0 | 1 |
 | `enum_size_flag_changed` | RISK | 1 | 0 | 0 |
 | `exceptions_mode_changed` | RISK | 1 | 0 | 0 |
 | `float_abi_changed` | RISK | 0 | 0 | 0 |
@@ -453,7 +454,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `hidden_friend_added` | COMPATIBLE | 0 | 1 | 1 |
 | `ifunc_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `include_graph_public_header_drift` | RISK | 0 | 0 | 0 |
-| `inline_body_changed` | RISK | 0 | 0 | 0 |
+| `inline_body_changed` | RISK | 0 | 0 | 1 |
 | `layer_coverage_asymmetric` | RISK | 0 | 0 | 0 |
 | `layout_unverifiable` | RISK | 0 | 0 | 0 |
 | `libcpp_abi_version_changed` | RISK | 0 | 0 | 0 |
@@ -468,7 +469,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `pie_disabled` | RISK | 0 | 0 | 0 |
 | `protected_visibility_changed` | RISK | 0 | 0 | 0 |
 | `public_api_exposes_stl_by_value` | RISK | 0 | 0 | 0 |
-| `public_macro_value_changed` | API_BREAK | 0 | 0 | 1 |
+| `public_macro_value_changed` | API_BREAK | 0 | 0 | 2 |
 | `public_reachability_changed` | RISK | 0 | 0 | 0 |
 | `public_surface_grew` | COMPATIBLE | 0 | 0 | 0 |
 | `public_surface_shrank` | COMPATIBLE | 0 | 0 | 1 |

@@ -112,6 +112,12 @@ FORMS: dict[str, tuple[tuple[tuple[str, ...], ...], str, tuple[str, ...], str]] 
         ("elf",),
         "_OBS_DH_ELF_X86_64",
     ),
+    "BBD_PROBE": (
+        (("B", "BD"),),
+        "paired build evidence includes the same compiled consumer probe for both releases",
+        (),
+        "_OBS_BBD_PROBE",
+    ),
     "BBD": (
         (("B", "BD"),),
         "compiler-flag fact: the header never carries it and the binary does not; build data (a compile database) does",

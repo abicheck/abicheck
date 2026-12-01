@@ -337,7 +337,7 @@ PROBES: dict[str, Probe] = {
 #: :data:`PROBES` and delete the row here; never add a row for a kind that
 #: could be probed with a pair of C/C++ libraries.
 UNPROBED: dict[str, str] = {
-    # BINARY_GATED
+    "consumer_probe_rejected": "Requires paired client compilations (test_consumer_probe_rejected), unavailable from library snapshots alone.",
 }
 
 #: ``BINARY_GATED`` probes whose binary-only (DWARF, no headers) run produces

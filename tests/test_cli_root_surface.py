@@ -69,6 +69,7 @@ _PUBLIC_COMMANDS = frozenset(
         "compare",
         "deps",
         "aggregate",
+        "compare-clients",
         "project",
     }
 )

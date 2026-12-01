@@ -39,6 +39,11 @@ ROOT_COMMANDS = (
     CommandSpec("project", "abicheck.cli_project", "project_group"),
     CommandSpec("deps", "abicheck.cli_stack", "deps_group"),
     CommandSpec("compare", "abicheck.frontends.cli.commands.compare", "compare_cmd"),
+    CommandSpec(
+        "compare-clients",
+        "abicheck.frontends.cli.commands.compare_clients",
+        "compare_clients",
+    ),
     CommandSpec("dump", "abicheck.frontends.cli.commands.dump", "dump_cmd"),
 )
 

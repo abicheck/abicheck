@@ -149,6 +149,7 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.UNINSTANTIATED_TEMPLATE_REMOVED: "L4 source replay (buildsource/source_diff)",
     ChangeKind.HEADER_BUILD_CONTEXT_MISMATCH: "header plus build data (cross_source_checks)",
     ChangeKind.ODR_TYPE_VARIANT: "per-TU source ABI (cross_source_checks)",
+    ChangeKind.CONSUMER_PROBE_REJECTED: "matched consumer compilation under the same build configuration",
     ChangeKind.CXX_STANDARD_FLOOR_RAISED: "build configuration (diff_build_config)",
     ChangeKind.CONSTANT_CHANGED: "header macro and constant data (compare/constants)",
     ChangeKind.CONSTANT_REMOVED: "header macro and constant data (compare/constants)",

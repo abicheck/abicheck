@@ -67,9 +67,13 @@ HEADERS = tuple(
     HeaderEdit(
         "public-header-name",
         "header-name",
-        "#include <climits>",
-        "#include <cfloat>",
-        'static_assert(CHAR_BIT>=8,"bits");',
+        '#include "api_bits.hpp"',
+        '#include "api_float.hpp"',
+        'static_assert(api_bits>=8,"bits");',
+        include_files=(
+            ("api_bits.hpp", "#pragma once\nconstexpr int api_bits = 8;\n"),
+            ("api_float.hpp", "#pragma once\n"),
+        ),
     ),
 )
 

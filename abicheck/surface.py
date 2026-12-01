@@ -77,6 +77,7 @@ from .policy.export_surface_changes import (
     _UNDECLARED_EXPORT_KEEP_KINDS as _UNDECLARED_EXPORT_KEEP_KINDS,
     _is_undeclared_export_existence_change as _is_undeclared_export_existence_change,
     headerless_local_binding,
+    keep_method_removal,
     public_rtti_access_loss,
 )
 from .policy.public_surface_index import PublicSurface as PublicSurface
@@ -554,14 +555,13 @@ def classify_change_surface(
     """
     if change.kind.value in NEVER_FILTER_KIND_NAMES:
         return True, None
-    # Python-level API and CPython load-contract findings (G23/G14) live on a
-    # distinct evidence axis from the C/C++ export surface: their ``symbol`` is a
-    # dotted Python name the header-surface classifier cannot place, and demoting
-    # them would hide exactly the break they exist to catch. Never scope them out
-    # (the authority rule — makes explicit what was previously an implicit
-    # survival via the conservative-unknown fallback).
+    # Python-level API and CPython load-contract findings use dotted Python
+    # names. The C/C++ header-surface classifier cannot resolve those names,
+    # so keep them on their own evidence axis.
     if change.kind.value.startswith("python_"):
         return True, None
+    if (keep := keep_method_removal(change, surf_old)) is not None:
+        return keep, None if keep else REASON_NOT_EXPORTED
     if not (surf_old.resolvable and surf_new.resolvable):
         # If either side lacks a resolvable surface we cannot confidently
         # place a finding as private on *both* versions — keep everything
