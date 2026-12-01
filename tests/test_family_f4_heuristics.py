@@ -131,7 +131,8 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # policy/suppression/yaml_scalars.py, which the scan now reaches (the
     # module moved from the root into a scanned policy subpackage). Format
     # check on abicheck's own key shape, not a naming heuristic.
-    "own_format": 50,
+    # Probe rejection parses the harness error prefix and compiler location.
+    "own_format": 51,
     # 22: plus the retired function-name prefix check (castxml's reserved
     # __builtin_*, declared by the generation-57 SPELLING_MIGRATIONS row) in
     # policy/retired_function_drift.
@@ -142,7 +143,7 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # __sanitizer_cov_ user-callback carve-out) -- names the toolchain defines.
     # 26: plus compare/toolchain_flags' vector-math library selection flags
     # (-mveclibabi=, -fveclib=), the compiler's own flag spelling.
-    "platform": 25,
+    "platform": 26,
     # 9: main replaced the two fnmatch frozen-namespace matchers with one
     # policy.frozen_namespace helper.
     "user_rule": 9,

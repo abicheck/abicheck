@@ -12,7 +12,7 @@ PROJECT_CONTROLS = {
     "rename-namespace-alias": "namespace client=impl;",
     "change-namespace-import": "A::X item;",
     "change-qualified-namespace": "A::N::X item;",
-    "public-header-name": '#include <climits>\nstatic_assert(CHAR_BIT>=8,"bits");',
+    "public-header-name": '#include "api_bits.hpp"\nstatic_assert(api_bits>=8,"bits");',
     "preprocessor-control-line": '#ifdef API\nstatic_assert(API==1,"value");\n#endif',
     "remove-header-guard": "S item;",
     "deduction-guide": "S<long> use(){return S<long>(1);}",
