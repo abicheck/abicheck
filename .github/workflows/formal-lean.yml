@@ -141,6 +141,10 @@ jobs:
       - name: Regenerate language scenario observations
         working-directory: formal/lean
         run: |
+          lake env lean --run ProfileBoundaries.lean > "$RUNNER_TEMP/boundaries.csv"
+          diff -u ../fixtures/profile_boundaries.csv "$RUNNER_TEMP/boundaries.csv"
+          lake env lean --run BuildProfileExport.lean > "$RUNNER_TEMP/build_profile_layout.csv"
+          diff -u ../fixtures/build_profile_layout.csv "$RUNNER_TEMP/build_profile_layout.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
           diff -u ../fixtures/language_scenarios.csv "$RUNNER_TEMP/language.csv"
 
@@ -398,8 +402,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - {cc: gcc, cxx: g++}
-          - {cc: clang, cxx: clang++}
+          - {cc: gcc, cxx: g++, peer_cc: clang, peer_cxx: clang++}
+          - {cc: clang, cxx: clang++, peer_cc: gcc, peer_cxx: g++}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
@@ -424,6 +428,7 @@ jobs:
           fi
           python -m formal.experiments.language_scenarios --cc "$CC" --cxx "$CXX" ${selection[@]+"${selection[@]}"} | tee "$RUNNER_TEMP/language/witnesses.json"
           python -m formal.experiments.secondary_dispatch "$RUNNER_TEMP/language/secondary-dispatch.json" --cxx "$CXX"
+          python -m formal.experiments.build_profiles "$RUNNER_TEMP/language/build-profiles.json" --cc "$CC" --cxx "$CXX" --peer-cc "${{ matrix.peer_cc }}" --peer-cxx "${{ matrix.peer_cxx }}"
           python -m formal.experiments.linux_l2_contracts "$RUNNER_TEMP/language/linux-l2.json" --cc "$CC" --cxx "$CXX"
           python -m formal.experiments.mixed_upgrade --cc "$CC" > "$RUNNER_TEMP/language/upgrades.json"
           python -m formal.experiments.language_evidence "$RUNNER_TEMP/language/evidence.json" --cc "$CC" --cxx "$CXX" --family "$CC" --operator-records "$RUNNER_TEMP/language/records" ${selection[@]+"${selection[@]}"}

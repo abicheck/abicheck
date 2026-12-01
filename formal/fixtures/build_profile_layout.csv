@@ -1,0 +1,16 @@
+1,1,1,1,compatible
+1,2,1,2,breaking
+1,4,1,4,breaking
+1,8,1,4,breaking
+2,1,2,1,breaking
+2,2,2,2,compatible
+2,4,2,4,breaking
+2,8,2,4,breaking
+4,1,4,1,breaking
+4,2,4,2,breaking
+4,4,4,4,compatible
+4,8,4,4,compatible
+8,1,4,1,breaking
+8,2,4,2,breaking
+8,4,4,4,compatible
+8,8,4,4,compatible
