@@ -4,12 +4,19 @@ import csv
 import json
 import platform
 import shutil
+import subprocess
 import sys
 
 import pytest
 
 from abiforge.model.config import STANDARD_BY_NAME
-from abiforge.model.single_factors import FUNDAMENTALS, HEADERS, OPTIONS, PARAMETERS
+from abiforge.model.single_factors import (
+    FUNDAMENTALS,
+    HEADERS,
+    OPTIONS,
+    PARAMETERS,
+    applies_in,
+)
 from abiforge.run import single_factors
 
 
@@ -19,10 +26,28 @@ def test_each_edit_has_a_unique_id_and_a_production_in_every_applicable_edition(
     assert set(FUNDAMENTALS) <= {e.name for e in PARAMETERS}
     with single_factors.MAP.open() as file:
         grammar = {r["production"]: r for r in csv.DictReader(file)}
+    for edit in edits:
+        assert edit.through is None or edit.since <= edit.through
     for std, draft in single_factors.DRAFT.items():
         for e in edits:
-            if e.since <= STANDARD_BY_NAME[std].year:
+            if applies_in(e, STANDARD_BY_NAME[std].year):
                 assert grammar[e.grammar][draft] == "1", (e.name, draft)
+
+
+def test_minimum_n3337_selection_covers_each_annex_head_once():
+    script = single_factors.MAP.with_name("minimum_witnesses.py")
+    output = subprocess.check_output([sys.executable, str(script)], text=True)
+    rows = list(csv.DictReader(output.splitlines()))
+    with single_factors.MAP.open() as source:
+        expected = {
+            r["production"] for r in csv.DictReader(source) if r["n3337"] == "1"
+        }
+    assert {r["production"] for r in rows} == expected
+    selected = {r["representative_edit"] for r in rows}
+    assert len(rows) == len(selected) == len(expected) == 265
+    registered = {e.name: e for e in PARAMETERS + HEADERS if applies_in(e, 2011)}
+    for row in rows:
+        assert registered[row["representative_edit"]].grammar == row["production"]
 
 
 @pytest.mark.integration
@@ -35,8 +60,12 @@ def test_single_factor_cpp20_receipt(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["single_factors", str(output)])
     single_factors.main()
     receipt = json.loads(output.read_text())
-    assert {e.name for e in PARAMETERS} == {r["name"] for r in receipt["parameters"]}
-    assert {e.name for e in HEADERS} == {r["name"] for r in receipt["header_edits"]}
+    assert {e.name for e in PARAMETERS if applies_in(e, 2020)} == {
+        r["name"] for r in receipt["parameters"]
+    }
+    assert {e.name for e in HEADERS if applies_in(e, 2020)} == {
+        r["name"] for r in receipt["header_edits"]
+    }
     assert {None, *OPTIONS} <= {r["flag"] for r in receipt["option_trials"]}
     assert receipt["reduction"]["mode"] == "reduced"
     assert receipt["reduction"]["skipped"] >= 2

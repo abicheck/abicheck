@@ -497,6 +497,7 @@ NON_DETECTOR_KINDS: frozenset[str] = frozenset(
         "call_graph_public_entry_reachability_changed",
         "compile_context_conflict",
         "constexpr_value_changed",
+        "consumer_probe_rejected",
         "consumer_required_symbol_removed",
         "cpo_kind_changed",
         "cpu_dispatch_isa_dropped",

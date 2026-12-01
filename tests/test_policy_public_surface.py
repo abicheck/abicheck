@@ -416,3 +416,18 @@ class TestResolvePublicSurfaceIsNotIdentityCached:
 
         assert "Here" in second.public_types
         assert "Bystander" not in second.public_types
+
+
+def test_confirmed_global_record_in_public_header_is_its_own_root():
+    from abicheck.model.fact import Fact
+    from abicheck.model.vocabulary import ScopeOrigin
+
+    record = RecordType(
+        name="S",
+        kind="struct",
+        source_header="api.hpp",
+        origin=ScopeOrigin.PUBLIC_HEADER,
+        qualified_name_fact=Fact.present(None),
+    )
+    snap = _snapshot(types=[record], functions=[_fn("anchor", "anchor")])
+    assert "S" in resolve_public_surface(snap).public_types

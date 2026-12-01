@@ -83,6 +83,7 @@ class ProbeSpec:
     configurations: tuple[ProbeConfiguration, ...]
     probes: tuple[Probe, ...]
     defaults: dict[str, str] = field(default_factory=dict)
+    release_root: str | None = None
 
 
 @dataclass
@@ -94,6 +95,7 @@ class ProbeResult:
     object_path: str | None = None
     snapshot: AbiSnapshot | None = None
     error: str | None = None
+    witness_digest: str | None = None
 
 
 @dataclass

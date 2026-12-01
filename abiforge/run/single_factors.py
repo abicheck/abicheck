@@ -8,6 +8,7 @@ import os
 import platform
 import subprocess
 import tempfile
+from contextlib import nullcontext
 from pathlib import Path
 
 from abiforge.checkers.abicheck import (
@@ -18,6 +19,7 @@ from abiforge.checkers.abicheck import (
 )
 from abiforge.model.compiler_inventory import optimizer_toggles, option_inventory
 from abiforge.model.config import STANDARD_BY_NAME
+from abiforge.model.consumer_witnesses import PROJECT_CONTROLS, probe_manifest
 from abiforge.model.single_factor_reduction import (
     COLOR_ALIASES,
     FORMATTING,
@@ -25,7 +27,13 @@ from abiforge.model.single_factor_reduction import (
     option_decisions,
     reduction_receipt,
 )
-from abiforge.model.single_factors import HEADERS, OPTIONS, PARAMETERS, TYPES
+from abiforge.model.single_factors import (
+    HEADERS,
+    OPTIONS,
+    PARAMETERS,
+    TYPES,
+    applies_in,
+)
 
 MAP = (
     Path(__file__).resolve().parents[2]
@@ -72,7 +80,7 @@ def answer(old, new):
     }
 
 
-def parameter_campaign(root, cc, std, backend):
+def parameter_campaign(root, cc, std, backend, *, edits=PARAMETERS):
     cache = {}
 
     def build(spelling):
@@ -105,8 +113,8 @@ def parameter_campaign(root, cc, std, backend):
         return cache[spelling]
 
     rows = []
-    for edit in PARAMETERS:
-        if STANDARD_BY_NAME[std].year < edit.since:
+    for edit in edits:
+        if not applies_in(edit, STANDARD_BY_NAME[std].year):
             continue
         old, client, before, imported = build(edit.before)
         new, _, after, _ = build(edit.after)
@@ -148,17 +156,33 @@ def parameter_campaign(root, cc, std, backend):
     return rows
 
 
-def header_campaign(root, cc, std, backend, *, reference=False):
+def header_campaign(root, cc, std, backend, *, reference=False, edits=HEADERS):
     rows = []
-    flags = [f"-std={std}"]
-    for edit in HEADERS + (header_candidates() if reference else ()):
-        if STANDARD_BY_NAME[std].year < edit.since:
+    for edit in edits + (header_candidates() if reference else ()):
+        if not applies_in(edit, STANDARD_BY_NAME[std].year):
             continue
+        flags = [f"-std={std}"]
+        if edit.include_files:
+            includes = root / f"{edit.name}-includes"
+            includes.mkdir()
+            for name, source in edit.include_files:
+                (includes / name).write_text(source)
+            flags.append(f"-I{includes.resolve()}")
         snapshots = []
         for side, declarations in (("old", edit.before), ("new", edit.after)):
             path = root / f"{edit.name}-{side}"
             path.mkdir()
             header = path / "api.hpp"
+            if edit.name in PROJECT_CONTROLS:
+                manifest = probe_manifest(
+                    edit,
+                    path.resolve(),
+                    standard=std,
+                    extra_includes=(includes.resolve(),) if edit.include_files else (),
+                )
+                (path / "consumer-probes.json").write_text(
+                    json.dumps(manifest, indent=2) + "\n"
+                )
             header.write_text(declarations + '\nextern "C" int anchor();\n')
             lib = path / "libprobe.so"
             run(
@@ -174,12 +198,23 @@ def header_campaign(root, cc, std, backend, *, reference=False):
             )
             if (client.returncode == 0) != (side == "old" or edit.compatible):
                 raise ValueError((edit.name, side, client.stderr))
+            if edit.name in PROJECT_CONTROLS:
+                run(
+                    [cc, *flags, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
+                    path,
+                    '#include "api.hpp"\n' + PROJECT_CONTROLS[edit.name],
+                )
             snapshots.append(inspect(lib, header, backend, flags))
         rows.append(
             dict(
                 name=edit.name,
                 grammar=edit.grammar,
                 old_client_compiles=edit.compatible,
+                **(
+                    {"preserving_client_compiles": True}
+                    if edit.name in PROJECT_CONTROLS
+                    else {}
+                ),
                 checker=answer(*snapshots),
             )
         )
@@ -388,6 +423,11 @@ def option_campaign(
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument(
+        "--work-dir",
+        type=Path,
+        help="create a directory to retain generated releases and runnable consumer manifests",
+    )
     parser.add_argument("--cc", default="g++")
     parser.add_argument("--std", choices=DRAFT, default="c++20")
     parser.add_argument("--backend", choices=("castxml", "clang"), default="castxml")
@@ -421,7 +461,13 @@ def main():
     )
     decisions = option_decisions(gcc_version)
     candidates = () if clang else (*COLOR_ALIASES, *FORMATTING)
-    with tempfile.TemporaryDirectory() as tmp:
+    if args.work_dir is not None:
+        args.work_dir.mkdir(parents=True, exist_ok=False)
+    with (
+        nullcontext(args.work_dir)
+        if args.work_dir is not None
+        else tempfile.TemporaryDirectory()
+    ) as tmp:
         params = parameter_campaign(Path(tmp), args.cc, args.std, args.backend)
         headers = header_campaign(
             Path(tmp), args.cc, args.std, args.backend, reference=args.reference
