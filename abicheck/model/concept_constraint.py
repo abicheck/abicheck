@@ -47,6 +47,8 @@ __all__ = [
     "constraint_digest",
     "conjunctive_atoms",
     "encode_conjunctive",
+    "encode_fold_atom",
+    "fold_atom_base",
     "ref_atom_body",
     "split_table_key",
 ]
@@ -60,6 +62,7 @@ TEMPLATE_KEY_PREFIX = "template "
 LAMBDA_KEY_PREFIX = "lambda "
 #: A concept-id atom of a template's constraint: ``ref:<concept>@<args digest>``.
 REF_ATOM_PREFIX = "ref:"
+_FOLD_ATOM_PREFIX = "fold-op:"
 
 
 def split_table_key(key: str) -> tuple[str | None, str]:
@@ -80,6 +83,19 @@ def ref_atom_body(atom: str) -> str | None:
     """The ``<concept>@<args digest>`` of a concept-id atom, else ``None``."""
     head, sep, body = atom.partition(":")
     return body if sep and f"{head}:" == REF_ATOM_PREFIX else None
+
+
+def encode_fold_atom(base: str, recovered: str) -> str:
+    """A source-validated fold atom alongside the digest older extractors recorded."""
+    return f"{_FOLD_ATOM_PREFIX}{base}@{recovered}"
+
+
+def fold_atom_base(atom: str) -> str | None:
+    """Return the pre-recovery digest of a source-validated fold atom."""
+    if not atom.startswith(_FOLD_ATOM_PREFIX):
+        return None
+    base, sep, recovered = atom[len(_FOLD_ATOM_PREFIX) :].partition("@")
+    return base if base and sep and recovered else None
 
 
 def constraint_digest(*parts: str) -> str:

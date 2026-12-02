@@ -688,8 +688,7 @@ confirmed atom. These controls are verified separately.
 
 GCC 14.2 and Clang 19.1.7 confirm both schedules in C++23 and C++26
 with both frontends. The following replay covers integer packs.
-Other fold operands and operators and C++26 fold-expanded constraint
-subsumption remain open.
+Other lambda fold operands and operators remain open.
 
 ```sh
 python -m abiforge.run.lambda_pack_constraints lambda-pack-full.json --std c++23
@@ -722,8 +721,7 @@ unavailable constraint evidence. GCC 14.2 and Clang 19.1.7 verify both
 schedules in C++23 and C++26 with both frontends.
 
 The compiler witness covers equality to zero or one. Other value
-predicates, template-template packs, macro operators and fold-expanded
-subsumption remain open.
+predicates, template-template packs and macro operators remain open.
 
 ```sh
 python -m abiforge.run.lambda_pack_constraints lambda-value-pack-full.json --std c++23 --value-pack
@@ -757,8 +755,8 @@ distinct binary and unary atoms, including when their acceptance
 results agree.
 
 GCC 14.2 and Clang 19.1.7 confirm both schedules in C++23 and C++26
-with both frontends. More complex initializers, macro operators,
-and C++26 fold-expanded constraint subsumption remain open.
+with both frontends. More complex initializers and macro operators
+remain open.
 
 ```sh
 python -m abiforge.run.lambda_binary_pack lambda-binary-pack-full.json --std c++23
@@ -983,6 +981,53 @@ return type are separate observations.
 ```sh
 python -m formal.experiments.constraint_overload overload-full.json
 python -m formal.experiments.constraint_overload overload-compact.json --reduced
+```
+
+### C++26 fold-expanded constraint subsumption
+
+This overload set fixes the short-returning candidate to a conjunction
+over a base concept. The long-returning candidate varies two components
+independently. Its fold uses conjunction or disjunction, and its concept
+either includes the same base atom or an independently declared atom
+with identical satisfaction. The preferred clause has equivalent leading
+and trailing spellings with different template parameter names.
+
+The C++26 ordering selects the `long` overload when conjunctions share
+the base atom and both candidates are viable. With a different atom or
+operator, both viable candidates make the call ambiguous. Clang 19.1.7
+replays that ordering in C++26. GCC 14.2 and Clang 19.1.7 replay the
+earlier rule under C++20 and C++23. The GCC 14.2 C++26 profile is an
+explicit control for the earlier behavior.
+
+Lean proves that three presence bits determine the result for a pack of
+any length. They record whether a pack contains a type satisfying both
+concepts, only the base concept, or neither concept. The exact minimum
+per ordering profile is **76 of 512** rows for the ordered forms and
+the two resolution results. Each result distinguishes the selected
+return type, ambiguity and the absence of a viable candidate.
+
+| Old and new preferred fold operators | Minimum per directed pair |
+| --- | ---: |
+| Both `&&` | 3 |
+| Both `\|\|` | 4 |
+| One `&&` and one `\|\|` | 6 |
+
+AbiForge compiles typed consumers for both return types and checks the
+failure diagnostics directly. Abicheck attributes the header constraint
+edit to the long-returning overload. It also attributes loss of a
+previously compiling client through `consumer_probe_rejected`, including
+when the untyped call still resolves to the other overload. The operator
+comes from the source span around Clang's concept operand. Older
+snapshots still compare on the recorded atom when they lack operator
+evidence. Both header frontends check the exact finding on saved
+snapshots. The fixture fixes the fallback operator to `&&`. Other
+fallbacks, compound fold operands, macro operators and ambiguous
+snapshot identities for overloads with the same return type remain open.
+
+```sh
+python -m formal.experiments.fold_expanded_subsumption fold-full.json --cc clang++ --std c++26
+python -m formal.experiments.fold_expanded_subsumption fold-compact.json --cc clang++ --std c++26 --reduced
+python -m formal.experiments.fold_expanded_subsumption fold-legacy.json --cc g++ --std c++26 --legacy-ordering
 ```
 
 ### Inline coroutine bodies

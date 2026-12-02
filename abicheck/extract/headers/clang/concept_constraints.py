@@ -58,6 +58,7 @@ from ....model.concept_constraint import (
     TEMPLATE_KEY_PREFIX,
     constraint_digest as _digest,
     encode_conjunctive,
+    encode_fold_atom,
 )
 from ....model.identity import canonicalize_type_param_references
 from ...declaration_provenance import classify_origin, header_from_location
@@ -267,7 +268,9 @@ class _Collector:
                 str((pattern.get("type") or {}).get("qualType", ""))
             )
             name += f"({canonicalize_type_param_references(spelled, names)})"
-        value = self._associated_constraints(children, method)
+        value = self._associated_constraints(
+            children, method, function_header=header if method is not None else None
+        )
         if value is not None:
             self._record(TEMPLATE_KEY_PREFIX + name, value, header)
 
@@ -331,6 +334,7 @@ class _Collector:
         method: dict[str, Any] | None,
         *,
         pack_header: str | None = None,
+        function_header: str | None = None,
     ) -> str | None:
         def is_constraint(node: Any) -> bool:
             return _is_expression(node) or (
@@ -380,22 +384,41 @@ class _Collector:
                 if normalized is None:
                     return None
                 expr = normalized
-            atoms.extend(self._atoms(expr, names, symbolic_refs=True))
+            atoms.extend(
+                self._atoms(
+                    expr, names, symbolic_refs=True, function_header=function_header
+                )
+            )
         return encode_conjunctive(atoms)
 
     # -- atoms ---------------------------------------------------------------
 
     def _atoms(
-        self, expr: dict[str, Any], names: tuple[str, ...], *, symbolic_refs: bool
+        self,
+        expr: dict[str, Any],
+        names: tuple[str, ...],
+        *,
+        symbolic_refs: bool,
+        function_header: str | None = None,
     ) -> Iterator[str]:
         kind = expr.get("kind")
         inner = [c for c in ast_inner(expr) if isinstance(c, dict)]
         if kind == "ParenExpr" and len(inner) == 1:
-            yield from self._atoms(inner[0], names, symbolic_refs=symbolic_refs)
+            yield from self._atoms(
+                inner[0],
+                names,
+                symbolic_refs=symbolic_refs,
+                function_header=function_header,
+            )
             return
         if kind == "BinaryOperator" and expr.get("opcode") == "&&" and len(inner) == 2:
             for side in inner:
-                yield from self._atoms(side, names, symbolic_refs=symbolic_refs)
+                yield from self._atoms(
+                    side,
+                    names,
+                    symbolic_refs=symbolic_refs,
+                    function_header=function_header,
+                )
             return
         if kind == "ConceptSpecializationExpr" and symbolic_refs:
             for child in inner:
@@ -416,6 +439,16 @@ class _Collector:
             if reqs:
                 for req in reqs:
                     yield _digest("req", params, self._index.serialize(req, names))
+                return
+        if kind == "CXXFoldExpr" and function_header is not None:
+            normalized = normalize_pack_folds(
+                expr, function_header, self._read_span, self._index.concept_name
+            )
+            if normalized is not None:
+                yield encode_fold_atom(
+                    _digest("atom", self._index.serialize(expr, names)),
+                    _digest("atom", self._index.serialize(normalized, names)),
+                )
                 return
         yield _digest("atom", self._index.serialize(expr, names))
 

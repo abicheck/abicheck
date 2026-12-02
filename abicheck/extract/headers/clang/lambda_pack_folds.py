@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Recover the operator of an explicit-object lambda's logical concept fold."""
+"""Recover the operator of a logical concept fold from its source spans."""
 
 from __future__ import annotations
 

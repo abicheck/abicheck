@@ -49,6 +49,7 @@ from ..model.concept_constraint import (
     classify_constraint_change,
     conjunctive_atoms,
     constraint_digest,
+    fold_atom_base,
     ref_atom_body,
     split_table_key,
 )
@@ -85,6 +86,16 @@ def _concept_atoms(table: dict[str, str]) -> dict[str, frozenset[str] | None]:
     return out
 
 
+def _comparable_fold_atoms(
+    atoms: frozenset[str], other: frozenset[str]
+) -> frozenset[str]:
+    # A legacy atom with the same base carries no evidence about its operator.
+    return frozenset(
+        base if (base := fold_atom_base(atom)) is not None and base in other else atom
+        for atom in atoms
+    )
+
+
 def diff_concept_constraint_tables(
     old: dict[str, str] | None, new: dict[str, str] | None
 ) -> list[Change]:
@@ -117,6 +128,10 @@ def diff_concept_constraint_tables(
             if old_atoms is not None and new_atoms is not None:
                 old_atoms = _expand(old_atoms, old_concepts)
                 new_atoms = _expand(new_atoms, new_concepts)
+                old_atoms, new_atoms = (
+                    _comparable_fold_atoms(old_atoms, new_atoms),
+                    _comparable_fold_atoms(new_atoms, old_atoms),
+                )
                 if old_atoms == new_atoms:
                     continue
         elif kind_ != "concept":
