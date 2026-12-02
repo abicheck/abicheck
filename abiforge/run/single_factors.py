@@ -17,6 +17,11 @@ from abiforge.checkers.abicheck import (
     snapshot_input_digest,
     try_profile_snapshot,
 )
+from abiforge.model.aggregate_designators import (
+    CXX26_HEAD as CXX26_DESIGNATOR_HEAD,
+    HEADS as DESIGNATOR_HEADS,
+    MIN_EDITION as DESIGNATOR_EDITION,
+)
 from abiforge.model.compiler_inventory import optimizer_toggles, option_inventory
 from abiforge.model.conditional_explicit import (
     GRAMMAR_HEAD as CONDITIONAL_EXPLICIT_HEAD,
@@ -91,6 +96,10 @@ def grammar_inventory():
             registered.add(LINE_MARKER_HEAD)
         if edition.year >= CONDITIONAL_EXPLICIT_EDITION:
             registered.add(CONDITIONAL_EXPLICIT_HEAD)
+        if edition.year >= DESIGNATOR_EDITION:
+            registered.update(DESIGNATOR_HEADS)
+        if edition.year >= 2026:
+            registered.add(CXX26_DESIGNATOR_HEAD)
         if edition.year >= MIN_EDITION:
             registered.add(DECLARATION)
         if edition.year >= 2023:

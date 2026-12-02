@@ -59,9 +59,15 @@ def test_inventory_counts_registered_grammar_in_each_edition():
     assert inventory["c++17"]["missing"] == []
     assert "module-declaration" in inventory["c++23"]["missing"]
     cxx26 = inventory["c++26"]
-    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 305)
-    assert inventory["c++20"]["registered"] == 303
-    assert inventory["c++23"]["registered"] == 303
+    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 308)
+    assert inventory["c++20"]["registered"] == 305
+    assert inventory["c++23"]["registered"] == 305
+    assert all(
+        not {"designator", "designated-initializer-list"}
+        & set(inventory[std]["missing"])
+        for std in ("c++20", "c++23", "c++26")
+    )
+    assert "designated-only-initializer-list" not in cxx26["missing"]
     assert all(
         "explicit-specifier" not in inventory[std]["missing"]
         for std in ("c++20", "c++23", "c++26")

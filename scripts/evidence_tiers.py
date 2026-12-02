@@ -318,6 +318,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "union_field_removed": "L1",
     "field_bitfield_changed": "L1",
     "field_renamed": "L1",
+    "aggregate_designator_order_changed": "L2",
     "flexible_array_member_changed": "L1",
     "enum_member_value_changed": "L1",
     "enum_member_removed": "L1",

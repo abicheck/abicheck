@@ -62,6 +62,7 @@ from ....model.language_standard import language_standard_year, last_language_st
 from ....storage.ast_cache_location import ast_cache_store
 from ... import cache_dep_manifest
 from ..clang.abi_target import compile_binary_abi_tokens
+from ..clang.aggregate_designators import designator_orders
 from ..clang.ast_inner import ast_inner
 from ..clang.backend import clang_header_dump, parse_option_tokens
 from ..clang.concept_constraints import concept_constraint_entries
@@ -91,8 +92,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: Version 4 carries namespace-scope enumerator bindings.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v5"
+#: Version 6 carries compiler-confirmed aggregate member order.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v6"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -338,11 +339,20 @@ _Sidecar = tuple[
     list[tuple[str, int, str]],
     dict[str, str],
     EnumUsingRows | None,
+    dict[str, list[str]],
 ]
 
 
 def _valid_sidecar(payload: Any) -> _Sidecar | None:
     if not isinstance(payload, dict):
+        return None
+    orders = payload.get("designator_orders")
+    if not isinstance(orders, dict) or not all(
+        isinstance(name, str)
+        and isinstance(order, list)
+        and all(isinstance(member, str) for member in order)
+        for name, order in orders.items()
+    ):
         return None
     enum_using = payload.get("enum_using_rows")
     if enum_using is not None and not valid_enum_using_rows(enum_using):
@@ -404,6 +414,7 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
         arities,
         pack_values,
         enum_using,
+        orders,
     )
 
 
@@ -419,6 +430,7 @@ def _with_semantics(
     arities: list[tuple[str, int, str]] | None = None,
     pack_values: dict[str, str] | None = None,
     enum_using: EnumUsingRows | None = None,
+    orders: dict[str, list[str]] | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -435,6 +447,7 @@ def _with_semantics(
                 "constexpr": constexpr,
                 "pack_index_values": pack_values,
                 "enum_using_rows": enum_using,
+                "designator_orders": orders,
             },
             sort_keys=True,
         ),
@@ -570,6 +583,7 @@ def join_clang_semantics(
             cached_arities,
             pack_values,
             enum_using,
+            orders,
         ) = cached
         return _with_semantics(
             root,
@@ -583,6 +597,7 @@ def join_clang_semantics(
             cached_arities,
             pack_values,
             enum_using,
+            orders,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -629,6 +644,7 @@ def join_clang_semantics(
     traits = record_call_traits(clang_root)
     pack_values = pack_index_constant_values(clang_root)
     enum_using = enum_using_rows(clang_root) if cxx else None
+    orders = designator_orders(clang_root) if cxx else {}
     deps = clang_parse.manifest()
     if deps is not None and cache_dep_manifest.write_sidecar(entry, deps):
         store.publish(
@@ -643,6 +659,7 @@ def join_clang_semantics(
                 "constexpr": constexpr,
                 "pack_index_values": pack_values,
                 "enum_using_rows": enum_using,
+                "designator_orders": orders,
             },
             (),
         )
@@ -658,4 +675,5 @@ def join_clang_semantics(
         arities,
         pack_values,
         enum_using,
+        orders,
     )

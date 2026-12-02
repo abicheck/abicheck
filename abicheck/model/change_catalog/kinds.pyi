@@ -139,6 +139,7 @@ class ChangeKind(StrEnum):
     PARAM_DEFAULT_VALUE_REMOVED = 'param_default_value_removed'
     TEMPLATE_PARAM_DEFAULT_CHANGED = 'template_param_default_changed'
     FIELD_RENAMED = 'field_renamed'
+    AGGREGATE_DESIGNATOR_ORDER_CHANGED = 'aggregate_designator_order_changed'
     PARAM_RENAMED = 'param_renamed'
     FIELD_BECAME_CONST = 'field_became_const'
     FIELD_LOST_CONST = 'field_lost_const'

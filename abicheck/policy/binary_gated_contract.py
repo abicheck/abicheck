@@ -124,6 +124,9 @@ BINARY_GATED: frozenset[ChangeKind] = frozenset(
 #: Each kind's producer needs header, source or build data, which a
 #: binary-only input does not carry. The reason names that input.
 NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
+    ChangeKind.AGGREGATE_DESIGNATOR_ORDER_CHANGED: (
+        "compiler-confirmed header aggregate declaration order"
+    ),
     ChangeKind.BASE_CLASS_ACCESS_NARROWED: (
         "header base-class access specifiers (compare/base_class_diff)"
     ),

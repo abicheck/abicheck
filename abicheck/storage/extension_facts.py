@@ -48,6 +48,7 @@ from .extension_fact_catalog import (
     CU_STACK_PROTECTOR,
     CXX_CONCEPT_CONSTRAINTS,
     CXX_CONCEPT_HEADER_SCAN,
+    CXX_DESIGNATOR_ORDERS,
     CXX_TEMPLATE_DEFAULTS,
     ELF_RTTI_ACCESS,
     ELF_SYCL_IMAGES,
@@ -70,6 +71,7 @@ from .extension_fact_catalog import (
     ReaderSemantics,
 )
 from .pack_index_parameters import capture_pack_index_types, restore_pack_index_types
+from .record_extension_values import capture_record_values
 from .wire_extensions import (
     EXTENSIONS_KEY,
     MUST_UNDERSTAND_KEY,
@@ -384,8 +386,7 @@ def sync_model_extension_facts(snap: Any) -> None:
                 write_extension_fact(snap, fact, value)
     sync_vtt_entries_fact(snap)
     _sync_binary_sha256(snap)
-    # Before the early return below: its section is not this fact's, and a
-    # blocked one must not leave a stale or missing typedef_origins fact.
+    # Typedef origins belong to a different section than the early return.
     _sync_typedef_origins(snap)
     _sync_std_reexports(snap)
     _sync_binary_purity(snap)
@@ -414,7 +415,6 @@ def sync_model_extension_facts(snap: Any) -> None:
     if isinstance(census, dict) and census:
         write_extension_fact(snap, CU_STACK_PROTECTOR, census)
     elif not census:
-        # None or {}: no unit is claimed, so a stale stored census must go.
         _drop_extension_fact(snap, CU_STACK_PROTECTOR)
     _sync_bitfield_units(snap)
     encode_noexcept_unobserved(snap)
@@ -425,20 +425,14 @@ def sync_model_extension_facts(snap: Any) -> None:
             write_extension_fact(snap, RESOLVED_PACK_INDEX_PARAMETERS, rows)
         else:
             _drop_extension_fact(snap, RESOLVED_PACK_INDEX_PARAMETERS)
-    if _blocked_reason(snap, RECORD_CALL_TRAITS.section) is None:
-        traits: dict[str, bool] = {}
-        seen = set()
-        for record in snap.declarations.types:
-            key = record.qualified_name or record.name
-            if key in seen:
-                traits.pop(key, None)
-            elif record.trivial_for_calls is not None:
-                traits[key] = record.trivial_for_calls
-            seen.add(key)
+    for attr, descriptor in _RECORD_FACTS:
+        if _blocked_reason(snap, descriptor.section) is not None:
+            continue
+        traits = capture_record_values(snap.declarations.types, attr)
         if traits:
-            write_extension_fact(snap, RECORD_CALL_TRAITS, traits)
+            write_extension_fact(snap, descriptor, traits)
         else:
-            _drop_extension_fact(snap, RECORD_CALL_TRAITS)
+            _drop_extension_fact(snap, descriptor)
 
 
 def _sync_typedef_origins(snap: Any) -> None:
@@ -723,17 +717,19 @@ def apply_model_extension_facts(snap: Any) -> None:
     elif pack_parameters.status == FactStatus.FAILED:
         if _blocked_reason(snap, RESOLVED_PACK_INDEX_PARAMETERS.section) is None:
             raise SnapshotError("unreadable pack-index parameter types")
-    traits = read_extension_fact(snap, RECORD_CALL_TRAITS)
-    if traits.is_present and traits.value is not None:
-        for record in snap.declarations.types:
-            record.trivial_for_calls = traits.value.get(
-                record.qualified_name or record.name
-            )
-    elif (
-        traits.status == FactStatus.FAILED
-        and _blocked_reason(snap, RECORD_CALL_TRAITS.section) is None
-    ):
-        raise SnapshotError("unreadable record call traits: " + str(traits.diagnostics))
+    for attr, descriptor in _RECORD_FACTS:
+        traits = read_extension_fact(snap, descriptor)
+        if traits.is_present and traits.value is not None:
+            for record in snap.declarations.types:
+                setattr(
+                    record, attr, traits.value.get(record.qualified_name or record.name)
+                )
+        elif (
+            traits.status == FactStatus.FAILED
+            and _blocked_reason(snap, descriptor.section) is None
+        ):
+            label = descriptor.name.removeprefix("abicheck.").replace("_", " ")
+            raise SnapshotError(f"unreadable {label}: {traits.diagnostics}")
     _apply_binary_purity(snap)
     _apply_typedef_origins(snap)
     _apply_std_reexports(snap)
@@ -753,6 +749,10 @@ def apply_model_extension_facts(snap: Any) -> None:
     )
 
 
+_RECORD_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
+    ("trivial_for_calls", RECORD_CALL_TRAITS),
+    ("cxx_designator_order", CXX_DESIGNATOR_ORDERS),
+)
 _HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("enum_using_bindings", ENUM_USING_BINDINGS),
     ("pack_index_constant_values", PACK_INDEX_CONSTANT_VALUES),

@@ -246,6 +246,9 @@ def build_record_type(
         trivial_for_calls=ctx.clang_semantics.record_call_traits.get(
             qualified_name or name
         ),
+        cxx_designator_order=ctx.clang_semantics.designator_orders.get(
+            qualified_name or name
+        ),
         is_standard_layout=standard,
         # ADR-063 Phase 5: Fact[bool | None] sibling of is_final -- see the
         # local variable's own comment above for why this is always a real,

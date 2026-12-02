@@ -96,6 +96,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.FIELD_LOST_MUTABLE,
     ChangeKind.FIELD_LOST_VOLATILE,
     ChangeKind.FIELD_RENAMED,
+    ChangeKind.AGGREGATE_DESIGNATOR_ORDER_CHANGED,  # test_aggregate_designators.py
     ChangeKind.FUNC_ADDED,
     ChangeKind.FUNC_ADDED_ELF_ONLY,
     # tests/test_surface_fact_split.py::TestExportGainedIsRecordedNotDropped

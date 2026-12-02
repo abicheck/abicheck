@@ -42,6 +42,7 @@ class CastxmlClangSemantics:
 
     __slots__ = (
         "record_call_traits",
+        "designator_orders",
         "concepts",
         "constexpr",
         "mention_files",
@@ -65,10 +66,14 @@ class CastxmlClangSemantics:
         class_template_arities: list[tuple[str, int, str]] | None = None,
         pack_index_values: dict[str, str] | None = None,
         enum_using_rows: EnumUsingRows | None = None,
+        designator_orders: dict[str, list[str]] | None = None,
     ) -> None:
         self.class_template_arities = class_template_arities
         self.constexpr = constexpr or {}
         self.record_call_traits = record_call_traits or {}
+        self.designator_orders = {
+            name: tuple(order) for name, order in (designator_orders or {}).items()
+        }
         self.noexcept = noexcept
         self.mention_files = mention_files
         self.concepts = concepts
@@ -157,6 +162,7 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
     alignment = loaded.get("variable_alignment")
     return CastxmlClangSemantics(
         constexpr=loaded.get("constexpr"),
+        designator_orders=loaded.get("designator_orders"),
         pack_index_values=loaded.get("pack_index_values"),
         enum_using_rows=loaded.get("enum_using_rows"),
         class_template_arities=loaded.get("class_template_arities"),

@@ -91,6 +91,7 @@ class Probe:
     new_defines: tuple[str, ...] = ()
     #: ``-D`` macros the richer run's header parse uses (``compare -D``).
     parse_defines: tuple[str, ...] = ()
+    header_flags: tuple[str, ...] = ()
     #: The minimum C++ standard of each side's matrix (``rich="matrix"``).
     cxx_floor: tuple[int, int] = (17, 17)
     client_body: str | None = None
@@ -157,6 +158,12 @@ PROBES: dict[str, Probe] = {
         "int use(S* s) { return s->a; }",
     ),
     "field_renamed": Probe(case="case35_field_rename"),
+    "aggregate_designator_order_changed": _inline(
+        "struct A {}; struct B {}; struct S { [[no_unique_address]] A a; [[no_unique_address]] B b; int i; }; int use(S*);",
+        "struct A {}; struct B {}; struct S { [[no_unique_address]] B b; [[no_unique_address]] A a; int i; }; int use(S*);",
+        "int use(S* s) { return s->i; }",
+        header_flags=("--set", "compile.std=c++20"),
+    ),
     "method_access_changed": Probe(case="case34_access_level"),
     "var_access_changed": _inline(
         "class S { public: static int v; int get(); };\nint use(S*);",
@@ -501,7 +508,7 @@ def _write_matrix(
 
 def _rich_args(probe: Probe, old: Path, new: Path) -> list[str]:
     """The richer run's evidence beyond the headers (see ``Probe.rich``)."""
-    args = [f"-D{m}" for m in probe.parse_defines]
+    args = [*probe.header_flags, *(f"-D{m}" for m in probe.parse_defines)]
     if probe.rich == "sources":
         args += ["--sources", f"old={old.parent}", "--sources", f"new={new.parent}"]
         args += ["--depth", "source"]

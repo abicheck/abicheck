@@ -43,19 +43,19 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | — | 0 |
 | C++14 | 269 / 269 | 269 | 4 | 0 |
 | C++17 | 274 / 274 | 274 | 30 | 0 |
-| C++20 | 303 / 332 | 303 | 56 | 29 |
-| C++23 | 303 / 351 | 303 | 57 | 48 |
-| C++26 | 305 / 407 | 305 | 59 | 102 |
+| C++20 | 305 / 332 | 305 | 58 | 27 |
+| C++23 | 305 / 351 | 305 | 59 | 46 |
+| C++26 | 308 / 407 | 308 | 62 | 99 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
 The replay column takes the union of heads in the earlier
 [paired receipts](paired-client-results.csv) and the acceptance, coroutine,
-preprocessor, line-marker, conditional-explicit, pack-index and enum-import
+preprocessor, line-marker, conditional-explicit, aggregate designator, pack-index and enum-import
 replays at that exact edition. It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
-line-marker, conditional-explicit, pack-index and enum-import
+line-marker, conditional-explicit, aggregate designator, pack-index and enum-import
 schedules below. Annex A heads can have several alternatives with distinct
 semantic effects.
 
@@ -63,7 +63,8 @@ C++26 is pinned to the [WG21 N5054 source](https://github.com/cplusplus/draft/tr
 The C++26 lane replays 330 registered edits across 299 heads using GCC 14.2
 and Clang 19.1.7 for the frozen clients. The independent pack-index type and
 expression lanes add two heads, the enum-import lane adds two, and the GNU
-line-marker and conditional-explicit lanes add one each. The C++26
+line-marker and conditional-explicit lanes add one each. The aggregate
+designator lane adds three in C++26. The C++26
 `class-property-specifier` witness exercises
 `final`, which used the `class-virt-specifier` head through C++23.
 Regenerate the C++26 column from the pinned source with
@@ -133,6 +134,39 @@ the source-range fallback remain open.
 ```sh
 python -m abiforge.run.conditional_explicit explicit-full.json --std c++20
 python -m abiforge.run.conditional_explicit explicit-compact.json --std c++20 --reduced
+```
+
+### Aggregate designators
+
+The C++20 witness varies the name and declaration order of two distinct
+empty members marked `[[no_unique_address]]`. The compiler checks that all
+field offsets, size, alignment, and the ELF export remain fixed. A client
+that names both members in their old declaration order is rejected when
+that order reverses. A client that names one unchanged member still
+compiles. The strict compiler profiles use `-pedantic-errors` because
+Clang otherwise accepts out-of-order designators as an extension.
+
+Both header frontends attach compiler-confirmed declaration order for
+public namespace-scope aggregates with named direct members. Abicheck
+reports `aggregate_designator_order_changed` on a pure permutation with
+confirmed equal layout. A renamed member uses `field_renamed`.
+Stored snapshots without the optional order fact leave a reorder
+unconfirmed. Bases, dependent aggregates, anonymous members and bit-fields
+are outside this detector's initial scope.
+
+Lean proves a minimum of **28 out of 48** logical scenarios for
+preserving the ordered pair of release states and client acceptance.
+Every release pair needs a successful client. The twelve nonidentity
+pairs also need one rejected client. AbiForge checks all 16 release
+pairs independently for exact checker findings. This covers
+`designator` and `designated-initializer-list` from C++20 onward,
+and the pure `designated-only-initializer-list` alternative in the
+C++26 draft's grammar. C++26 mixed positional and designated forms
+remain open.
+
+```sh
+python -m abiforge.run.aggregate_designators designators-full.json --std c++20
+python -m abiforge.run.aggregate_designators designators-compact.json --std c++20 --reduced
 ```
 
 ### How many scenarios a rule needs

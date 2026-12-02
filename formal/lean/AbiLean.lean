@@ -24,5 +24,6 @@ import AbiLean.UsingEnum
 import AbiLean.UsingEnumAccess
 import AbiLean.LineMarkers
 import AbiLean.ConditionalExplicit
+import AbiLean.AggregateDesignators
 import AbiLean.UsingEnumClassRetarget
 import AbiLean.UsingEnumRetarget

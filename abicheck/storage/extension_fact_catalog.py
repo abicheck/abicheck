@@ -59,6 +59,7 @@ from .debug_extension_values import (
     stack_protector_census as _stack_protector_census,
 )
 from .extension_fact_types import ExtensionFact, ExtensionFactRegistry, ReaderSemantics
+from .record_extension_values import CXX_DESIGNATOR_ORDERS
 
 __all__ = [
     "BINARY_PURITY",
@@ -66,6 +67,7 @@ __all__ = [
     "CU_STACK_PROTECTOR",
     "PLAIN_CHAR_ENCODINGS",
     "CXX_CONCEPT_CONSTRAINTS",
+    "CXX_DESIGNATOR_ORDERS",
     "CXX_TEMPLATE_DEFAULTS",
     "CLASS_TEMPLATE_MIN_ARGS",
     "CXX_CONCEPT_HEADER_SCAN",
@@ -771,6 +773,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         EXPORT_READ,
         FINAL_MEMBER_FUNCTIONS,
         RECORD_CALL_TRAITS,
+        CXX_DESIGNATOR_ORDERS,
         LEGACY_BITFIELD_UNITS,
         MACHO_OBJECT_SIZES,
         NOEXCEPT_UNOBSERVED,

@@ -171,6 +171,8 @@ jobs:
           diff -u ../fixtures/line_markers.csv "$RUNNER_TEMP/line-markers.csv"
           lake env lean --run ConditionalExplicitExport.lean > "$RUNNER_TEMP/conditional-explicit.csv"
           diff -u ../fixtures/conditional_explicit.csv "$RUNNER_TEMP/conditional-explicit.csv"
+          lake env lean --run AggregateDesignatorsExport.lean > "$RUNNER_TEMP/aggregate-designators.csv"
+          diff -u ../fixtures/aggregate_designators.csv "$RUNNER_TEMP/aggregate-designators.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -482,6 +484,8 @@ jobs:
               --std "$std" --cc "$CXX" --backend "$modern_backend" ${selection[@]+"${selection[@]}"}
           done
           for std in c++20 c++23; do
+            python -m abiforge.run.aggregate_designators "$RUNNER_TEMP/language/aggregate-designators-$std.json" \
+              --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
             python -m abiforge.run.conditional_explicit "$RUNNER_TEMP/language/conditional-explicit-$std.json" \
               --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
             python -m formal.experiments.coroutine_bodies "$RUNNER_TEMP/language/coroutines-$std.json" \
@@ -521,6 +525,8 @@ jobs:
             python -m abiforge.run.line_markers "$RUNNER_TEMP/language/line-markers-c++26-$backend.json" \
               --std c++26 --cc clang++ --backend "$backend" --reduced
             python -m abiforge.run.conditional_explicit "$RUNNER_TEMP/language/conditional-explicit-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.aggregate_designators "$RUNNER_TEMP/language/aggregate-designators-c++26-$backend.json" \
               --std c++26 --cc clang++ --backend "$backend" --reduced
             for std in c++20 c++23 c++26; do
               python -m abiforge.run.using_enum "$RUNNER_TEMP/language/using-enum-$std-$backend.json" \
@@ -587,6 +593,8 @@ jobs:
                 --std "c++$EDITION" --backend "$backend"
             fi
             if (( EDITION >= 20 )); then
+              python -m abiforge.run.aggregate_designators "$RUNNER_TEMP/aggregate-designators-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
               python -m abiforge.run.conditional_explicit "$RUNNER_TEMP/conditional-explicit-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"
               python -m abiforge.run.using_enum "$RUNNER_TEMP/using-enum-$backend.json" \
