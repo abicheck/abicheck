@@ -12,21 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""The function-signature detector family, reading through ``SemanticIRIndex``
-(ADR-063 6B, function-signature cohort: ``FUNC_RETURN_CHANGED``/
-``FUNC_PARAMS_CHANGED``/``FUNC_REF_QUAL_CHANGED``/``FUNC_VARIADIC_ADDED``/
-``FUNC_VARIADIC_REMOVED``).
+"""Compare function signatures through ``SemanticIRIndex`` (ADR-063 6B).
 
-**What the IR carries.** The comparison-time signature projection is not
-persisted (see `storage/semantic_ir_codec.PROJECTION_FACTS`). It keeps the
-producer's raw spellings to preserve cv and scalar-equivalence decisions.
-
-Re-project current declarations over named IR occurrences, using the legacy
-adapter for those without an occurrence. This also covers edits after loading.
-
-The cutover gate (`scripts/semantic_ir_cutover.py`) forbids direct reads of
-`return_type`, `params`, `functions` and `function_map` here. Pairing stays
-with the caller's `SymbolIdentityIndex`.
+The in-memory projection preserves raw spellings for cv and scalar equivalence.
+It projects current declarations over named IR occurrences and uses the legacy
+adapter for declarations without occurrences, including edits after loading.
+The caller pairs functions through its ``SymbolIdentityIndex``.
 """
 
 from __future__ import annotations
