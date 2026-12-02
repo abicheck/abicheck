@@ -286,6 +286,13 @@ want to see).
   consumers like the PR-comment renderer use this to disclose the
   reclassification per-finding, not just as part of the active rule list.
 
+For a removed ELF export, the binding is evidence from the old `.dynsym`.
+If a stored baseline lacks that evidence, a `binding: weak` selector cannot
+match. For binding-based rules, inspect the finding's `symbol_binding`,
+`export_binding_policy`, `severity` and `gate_contribution` fields in JSON.
+The export binding note in Markdown gives the same decision, including why
+a rule did not match. Reclassification preserves the removal finding.
+
 ### Unused rules (`unused_rules`)
 
 `unused_rules: allow | warn | block` (default `allow`) at the top level of the
