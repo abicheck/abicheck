@@ -80,6 +80,10 @@ inputs:
     required: false
     default: 'false'
 
+  python-version:
+    description: 'Python version for setup-python when packaging uses Python.'
+    default: '3.14'
+
 outputs:
   asset-name:
     description: 'The resolved archive filename (asset-name-template with {profile} substituted).'
@@ -103,10 +107,18 @@ outputs:
 runs:
   using: 'composite'
   steps:
+    - name: Set up Python for archive fallbacks
+      id: python
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+      with:
+        python-version: ${{ inputs.python-version }}
+        update-environment: false
+
     - name: Package baseline-set
       id: package
       shell: bash
       env:
+        ABICHECK_STAGE_PYTHON: ${{ steps.python.outputs.python-path }}
         BASELINE_PATH: ${{ inputs.baseline-path }}
         ASSET_NAME_TEMPLATE: ${{ inputs.asset-name-template }}
         PROFILE: ${{ inputs.profile }}

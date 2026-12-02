@@ -37,6 +37,19 @@ from .bug_class_schema import BugClass, KnownGap
 
 INTEGRATION_BUG_CLASSES: tuple[BugClass, ...] = (
     BugClass(
+        id="ci.action_install_outside_worker_environment",
+        invariant=(
+            "A composite Action installs its package into the environment used "
+            "by both the CLI and its isolated workers, even when pip is otherwise "
+            "configured to install into the user site."
+        ),
+        # The mixed SDK Action test in #2204 stubbed the install step.
+        fixed_by=(2204,),
+        seed_tests=("tests/test_compare_clients.py",),
+        public_surfaces=("github-action",),
+        axes={"pip_user": ("unset", "off", "on")},
+    ),
+    BugClass(
         id="identity.name_and_referent_compared_as_one",
         invariant=(
             "A name and the object that name resolves to are two values, "

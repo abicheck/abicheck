@@ -279,7 +279,7 @@ case "$asset_name" in
       # already document for other steps), so a bare `python3` call here
       # would fail with a bare "command not found" on that platform even
       # though a usable interpreter exists (Codex review).
-      PY="$(command -v python3 || command -v python || true)"
+      PY="${ABICHECK_STAGE_PYTHON:-$(command -v python3 || command -v python || true)}"
       if [[ -z "$PY" ]]; then
         echo "::error::neither 'zstd' nor a Python interpreter is available on PATH -- cannot build $asset_name. Install zstd on this runner, or use a .tar.gz/.tgz/.tar asset-name-template instead." >&2
         exit 1
@@ -351,7 +351,7 @@ _sha256_of_file() {
     digest="$(shasum -a 256 "$file")"
   else
     local py
-    py="$(command -v python3 || command -v python || true)"
+    py="${ABICHECK_STAGE_PYTHON:-$(command -v python3 || command -v python || true)}"
     if [[ -z "$py" ]]; then
       echo "::error::neither sha256sum, shasum nor a Python interpreter is available on PATH -- cannot compute the archive digest for $asset_name." >&2
       return 1
