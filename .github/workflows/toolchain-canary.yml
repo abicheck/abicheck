@@ -105,7 +105,8 @@ jobs:
         if: runner.os == 'Linux'
         uses: ./.github/actions/install-system-deps
         with:
-          packages: gcc g++ cmake clang zlib1g-dev curl ca-certificates
+          # Match the Linux integration client's compiler for C++ witnesses.
+          packages: gcc g++ cmake clang clang-19 zlib1g-dev curl ca-certificates
 
       # setup-python prepends its bin directory. Install the tools under
       # test afterward so the CastXML wheel cannot shadow their binaries.
