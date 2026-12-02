@@ -57,6 +57,8 @@ def _compact_elf_symbols(d: dict[str, Any]) -> None:
     for sym in elf.get("symbols") or ():
         if not isinstance(sym, dict):
             continue
+        if sym.get("binding") == "unknown":
+            sym.pop("binding", None)
         if not sym.get("code_hash"):
             sym.pop("code_hash", None)
         binding = sym.get("version_binding")

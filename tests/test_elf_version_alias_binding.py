@@ -133,6 +133,27 @@ def test_single_version_binding_change_is_unchanged() -> None:
     assert foo_kinds == [ChangeKind.SYMBOL_BINDING_CHANGED]
 
 
+@pytest.mark.parametrize(
+    ("old_binding", "new_binding"),
+    [
+        (SymbolBinding.UNKNOWN, SymbolBinding.WEAK),
+        (SymbolBinding.UNIQUE, SymbolBinding.UNKNOWN),
+    ],
+)
+def test_missing_binding_is_not_a_linkage_transition(old_binding, new_binding) -> None:
+    old = ElfMetadata(symbols=[_alias("VER1", old_binding)])
+    new = ElfMetadata(symbols=[_alias("VER1", new_binding)])
+    result = compare(_snap(old), _snap(new))
+    assert _changed_kinds(result, "foo").isdisjoint(
+        {
+            ChangeKind.SYMBOL_BINDING_CHANGED,
+            ChangeKind.SYMBOL_BINDING_STRENGTHENED,
+            ChangeKind.SYMBOL_BINDING_BECAME_UNIQUE,
+            ChangeKind.SYMBOL_BINDING_LOST_UNIQUE,
+        }
+    )
+
+
 def test_single_version_identical_library_reports_nothing() -> None:
     elf = ElfMetadata(symbols=[_alias("VER1")])
     result = compare(_snap(elf), _snap(ElfMetadata(symbols=[_alias("VER1")])))

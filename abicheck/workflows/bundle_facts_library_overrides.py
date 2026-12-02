@@ -135,7 +135,7 @@ def _resolve_str_list_as_paths(
 
 
 def parse_bundle_facts_library_overrides(
-    raw: dict[str, object],
+    raw: object,
     *,
     profile_contexts: Mapping[str, CompileContext] | None = None,
     known_libraries: set[str] | None = None,
@@ -350,6 +350,16 @@ def load_bundle_facts_library_overrides(
     document, or any schema violation :func:`parse_bundle_facts_library_overrides`
     itself raises.
     """
+    return _parse_library_manifest(
+        _read_library_manifest(manifest_path),
+        manifest_path,
+        release_dir=release_dir,
+        known_libraries=known_libraries,
+        selected_paths=selected_paths,
+    )
+
+
+def _read_library_manifest(manifest_path: Path) -> object:
     try:
         text = manifest_path.read_text(encoding="utf-8")
     except UnicodeDecodeError as exc:
@@ -373,7 +383,7 @@ def load_bundle_facts_library_overrides(
     # CLI boundary (which catches ValueError, not TypeError) as a raw
     # traceback.
     try:
-        raw = load_strict_yaml(
+        return load_strict_yaml(
             text,
             error=lambda message: BundleFactsLibraryOverridesError(
                 f"--bundle-facts-library-manifest {manifest_path}: {message}"
@@ -393,6 +403,16 @@ def load_bundle_facts_library_overrides(
             f"--bundle-facts-library-manifest {manifest_path}: too deeply "
             "nested to parse"
         ) from exc
+
+
+def _parse_library_manifest(
+    raw: object,
+    manifest_path: Path,
+    *,
+    release_dir: Path | None,
+    known_libraries: set[str] | None,
+    selected_paths: dict[str, Path] | None,
+) -> BundleFactsLibraryOverrides:
     base_dir = manifest_path.resolve().parent
     if isinstance(raw, dict) and isinstance(raw.get("schema"), str):
         if raw["schema"] != "abicheck.release-interfaces/v1" or set(raw) != {
@@ -416,6 +436,28 @@ def load_bundle_facts_library_overrides(
         selected_paths=selected_paths,
         base_dir=base_dir,
     )
+
+
+RELEASE_PROFILE_SELECTION_SCHEMA = "abicheck.release-profile-selection/v1"
+
+
+def _release_profile_map(raw: dict[object, object]) -> dict[str, str]:
+    mapping = raw.get("profile-map")
+    if (
+        set(raw) != {"schema", "profile-map"}
+        or not isinstance(mapping, dict)
+        or any(
+            not isinstance(key, str)
+            or not key.strip()
+            or not isinstance(value, str)
+            or not value.strip()
+            for key, value in mapping.items()
+        )
+    ):
+        raise BundleFactsLibraryOverridesError(
+            "expected profile-map mapping nonempty profile names"
+        )
+    return mapping
 
 
 def header_profile_context(
@@ -465,13 +507,25 @@ def resolve_release_interfaces(
     members: dict[str, Path],
     base_compile: CompileContext | None,
 ) -> BundleFactsLibraryOverrides:
+    profile_map: dict[str, str] = {}
     if manifest is not None:
-        return load_bundle_facts_library_overrides(
-            manifest,
-            release_dir=release_dir,
-            known_libraries=set(members),
-            selected_paths=members,
-        )
+        raw = _read_library_manifest(manifest)
+        if (
+            not isinstance(raw, dict)
+            or raw.get("schema") != RELEASE_PROFILE_SELECTION_SCHEMA
+        ):
+            return _parse_library_manifest(
+                raw,
+                manifest,
+                release_dir=release_dir,
+                known_libraries=set(members),
+                selected_paths=members,
+            )
+        profile_map = _release_profile_map(raw)
+        if not explicit or config is None or not config.release_libraries:
+            raise BundleFactsLibraryOverridesError(
+                "release profile selection requires explicit --config with release.libraries"
+            )
     if config is None or not config.release_libraries:
         return BundleFactsLibraryOverrides()
     if not release_dir.is_dir() or config_path is None:
@@ -482,6 +536,15 @@ def resolve_release_interfaces(
         profiles = release_header_profiles(config_path)
     except ValueError as exc:
         raise BundleFactsLibraryOverridesError(str(exc)) from exc
+    unused = profile_map.keys() - {
+        spec["profiles"][0]
+        for spec in config.release_libraries.values()
+        if "profiles" in spec
+    }
+    if unused:
+        raise BundleFactsLibraryOverridesError(
+            f"profile-map source profiles not assigned in release.libraries: {', '.join(sorted(unused))}"
+        )
     contexts = {}
     roots: dict[str, object] = {}
 
@@ -491,7 +554,7 @@ def resolve_release_interfaces(
             continue
         name = spec["profiles"][0]
         contexts[library] = header_profile_context(
-            name,
+            profile_map.get(name, name),
             profiles,
             config.release_bindings,
             explicit=explicit,

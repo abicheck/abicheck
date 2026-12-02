@@ -596,6 +596,12 @@ RULINGS_BY_COMMAND: dict[str, dict[str, OptionRuling]] = {
         "--reports": _keep(
             "The publishing job selects a destination for this run, where every client writes its own report files."
         ),
+        "--jobs": _keep(
+            "The CI owner sets the maximum number of concurrent client comparisons."
+        ),
+        "--job-memory-gib": _keep(
+            "The CI owner sizes client workers for the memory needs of the SDK and compiler."
+        ),
         "--policy": COMPARE_OPTION_RULINGS["--policy"],
         "--new-label": _keep(
             "The CI job supplies the candidate revision for this run so every client capture records the same build."

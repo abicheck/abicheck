@@ -206,6 +206,8 @@ def add_evidence_fields(d: dict[str, object], result: DiffResult) -> None:
     """Add release recommendation, optional evidence coverage/metrics, and policy."""
     # Release recommendation (semver bump + soname action) — additive, machine-facing.
     d["release_recommendation"] = recommend_release_for_report(result).to_dict()
+    if result.input_provenance is not None:
+        d["input_provenance"] = result.input_provenance
     # Evidence coverage (ADR-028 D7) — L0–L5 rows when a BuildSourcePack was
     # supplied; lets consumers tell artifact-proven from build-context-only
     # findings. Additive, present only when evidence was involved.

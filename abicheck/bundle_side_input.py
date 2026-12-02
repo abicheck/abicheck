@@ -67,6 +67,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .workflows.provenance import comparison_input_pair
+
 if TYPE_CHECKING:
     from .bundle_models import BundleDiffResult, BundleSignatureEvidence
     from .checker_types import DiffResult
@@ -377,6 +379,7 @@ def compare_release_against_bundle_facts(
     # sibling's completed comparison (Codex review).
     failed: dict[str, str] = {}
     not_comparable: dict[str, tuple[str, str]] = {}
+    refused_inputs: dict[str, dict[str, object]] = {}
     # One request-local AST acquisition table for the whole BundleFacts ->
     # live fan-out, opened here in the workflow rather than in a CLI
     # adapter so a typed/Python-API caller gets the identical reuse (the
@@ -477,6 +480,7 @@ def compare_release_against_bundle_facts(
                 )
             except (ProfileMismatchError, ScopeMismatchError) as exc:
                 not_comparable[key] = (exc.not_comparable_kind, str(exc))
+                refused_inputs[key] = comparison_input_pair(old_snapshot, new_snapshot)
                 continue
             compared.append(key)
             per_library_results.append(diff)
@@ -622,6 +626,7 @@ def compare_release_against_bundle_facts(
     result.scope_record = scope_record
     result.extraction_failures = dict(failed)
     result.not_comparable_members = dict(not_comparable)
+    result.refused_input_provenance = refused_inputs
     # Codex review, P2 (Finding 5): computed directly from the resolved
     # `env_matrix` this function already has -- not inferred after the fact
     # from whichever per-library `DiffResult` happens to carry

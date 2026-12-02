@@ -73,6 +73,10 @@ from .workflows.bundle_import_evidence import (
     classify_unresolved_import,
     extra_needed_all_system,
 )
+from .workflows.bundle_runtime_evidence import (
+    load_runtime_libraries,
+    runtime_export_match,
+)
 
 if TYPE_CHECKING:
     from .bundle_manifest import InstantiationManifest
@@ -191,6 +195,7 @@ def _detect_intra_dep_removed(
     """
     findings: list[BundleFinding] = []
     old_reachable_cache: dict[str, set[str]] = {}
+    runtimes = load_runtime_libraries(explicit_providers)
 
     def _old_reachable(lib: str) -> set[str]:
         if lib not in old_reachable_cache:
@@ -225,15 +230,13 @@ def _detect_intra_dep_removed(
                 and consumer.library in old.libraries
                 and compatible_old & _old_reachable(consumer.library)
             )
-            if _import_is_external(consumer, consumer_meta, new):
-                continue
-            # Known limitations (Codex review, shared by the audit-mode
-            # sibling below): (1) absence of a *bundle* regression is not
-            # proof of a system export (no export-table parse); (2) the
-            # allow-list check is over every extra edge, not just whichever
-            # provides `symbol`. DEFAULT_SYSTEM_PROVIDERS broadened to
-            # reduce (2).
             extra_needed = new.resolution.extra_needed.get(consumer.library, [])
+            runtime = runtime_export_match(runtimes, consumer, symbol, extra_needed)
+            if runtime is not None and runtime[0]:
+                continue
+            if runtime is None and _import_is_external(consumer, consumer_meta, new):
+                continue
+            runtime_mismatch = runtime[1] if runtime else None
             outward_edges_all_system = extra_needed_all_system(
                 consumer.library, new.resolution, system_providers
             )
@@ -250,6 +253,8 @@ def _detect_intra_dep_removed(
                     symbol,
                     old,
                     outward_edges_all_system=outward_edges_all_system,
+                    needed=tuple(consumer_meta.needed),
+                    runtime_mismatch=runtime_mismatch,
                 )
                 if unresolved is not None:
                     findings.append(unresolved)
@@ -261,7 +266,8 @@ def _detect_intra_dep_removed(
             # user explicitly asserted a remaining soname -> trust the
             # assertion. Otherwise fall through to the symbol-name check.
             if (
-                outward_edges_all_system
+                runtime is None
+                and outward_edges_all_system
                 and extra_needed
                 and any(
                     soname_matches_providers(e, explicit_providers)
@@ -269,16 +275,26 @@ def _detect_intra_dep_removed(
                 )
             ):
                 continue
-            if symbol in DEFAULT_SYSTEM_SYMBOLS or _looks_system_symbol(symbol):
+            if runtime is None and (
+                symbol in DEFAULT_SYSTEM_SYMBOLS or _looks_system_symbol(symbol)
+            ):
                 continue
             findings.append(
                 BundleFinding(
                     kind=ChangeKind.BUNDLE_INTRA_DEP_REMOVED,
                     symbol=symbol,
                     description=(
-                        f"{consumer.library} imports {symbol}, but no library in "
-                        f"the new bundle exports it. Runtime load of "
-                        f"{consumer.library} will fail with undefined symbol."
+                        f"{consumer.library} imports "
+                        f"{symbol + '@' + consumer.version if consumer.version else symbol}. "
+                        "A reachable provider in the old SDK satisfied the import. "
+                        "No provider was found in the new SDK. "
+                        f"DT_NEEDED: {', '.join(consumer_meta.needed) or 'none recorded'}. "
+                        "Loading now requires a provider outside the supplied SDK."
+                        + (
+                            f" Supplied runtime {runtime_mismatch} lacks the required export."
+                            if runtime_mismatch
+                            else ""
+                        )
                     ),
                     consumer_library=consumer.library,
                     affected_libraries=[consumer.library],

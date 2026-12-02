@@ -662,3 +662,65 @@ class TestAWeakOldImportIsNotEvidenceOfAnExternalProvider:
     def test_the_rule_is_exactly_old_weakness(self, old_weak, expected):
         old = self._old_with(("libc.so", "", old_weak))
         assert import_existed_in_old(self._new_consumer(), "s", old) is expected
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="ELF runtime versioning")
+@pytest.mark.parametrize(
+    ("exported", "version", "expected"),
+    [
+        ("vendor_api", "VENDOR_1.0", True),
+        ("other_api", "VENDOR_1.0", False),
+        ("vendor_api", "VENDOR_2.0", False),
+    ],
+)
+def test_explicit_runtime_checks_symbol_and_version(
+    tmp_path, exported, version, expected
+):
+    import shutil
+    from dataclasses import replace
+
+    gcc = shutil.which("gcc")
+    if gcc is None:
+        pytest.skip("requires gcc and an ELF linker")
+    runtime = tmp_path / "runtime.so"
+    version_map = tmp_path / "versions.map"
+    version_map.write_text(f"{version} {{ global: {exported}; local: *; }};\n")
+    subprocess.run(
+        [
+            gcc,
+            "-shared",
+            "-fPIC",
+            "-x",
+            "c",
+            "-",
+            "-o",
+            str(runtime),
+            "-Wl,-soname,libruntime.so.1",
+            f"-Wl,--version-script={version_map}",
+        ],
+        input=f"int {exported}(void) {{ return 0; }}\n",
+        text=True,
+        check=True,
+    )
+    old, new = TestIntraDepRemovedRequiresAnOldInBundleProvider._pair(
+        old_has_in_bundle_provider=False,
+        needed=["libruntime.so.1"],
+        symbol="vendor_api",
+        versioned=True,
+    )
+    # The import's ELF verneed pins the provider even if another DSO has
+    # the same version namespace and symbol name.
+    for operand in (old, new):
+        entries = operand.resolution.consumers["vendor_api"]
+        entries[0] = replace(entries[0], version_soname="libruntime.so.1")
+    result = compare_bundle(old, new, [], system_providers=[f"file:{runtime}"])
+    findings = [f for f in result.bundle_findings if f.symbol == "vendor_api"]
+    if expected:
+        assert not findings
+    else:
+        assert len(findings) == 1
+        assert findings[0].kind is ChangeKind.BUNDLE_UNRESOLVED_INTRA_DEPENDENCY
+        assert "vendor_api@VENDOR_1.0" in findings[0].description
+        assert "DT_NEEDED: libruntime.so.1" in findings[0].description
+        assert "lacks the required export" in findings[0].description

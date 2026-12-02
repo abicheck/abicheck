@@ -153,3 +153,122 @@ end: [Multi-Platform scenario](../integration/scenarios/multi-platform.md).
       client.
 - [ ] Treat `confidence: reduced` and `UNCONFIRMED` as "not checked", not
       as "compatible".
+
+### Comparing an installed SDK across release clients
+
+Put the per-client snapshots in one ZIP release asset. Verify the asset against
+your release checksum before calling the Action. In `release-clients.yml`,
+select an exact ZIP member for each client.
+
+```yaml
+config: sdk.yml
+clients:
+  gcc:
+    baseline: release-baseline.zip
+    baseline-member: gcc.bundlefacts.zip
+    profile-map: {native-clang: castxml-gcc}
+  clang:
+    baseline: release-baseline.zip
+    baseline-member: clang.bundlefacts.zip
+```
+
+The shared `sdk.yml` assigns a header profile to each library. This example
+uses oneDAL's four CPU libraries and two SYCL libraries.
+
+```yaml
+profiles:
+  castxml-gcc:
+    compile: {frontend: castxml, binding: gcc, standard: c++17}
+  native-clang:
+    compile: {frontend: clang, binding: clang, standard: c++17}
+  sycl:
+    compile:
+      frontend: clang
+      binding: dpcpp
+      standard: c++17
+      args: [-fsycl]
+      abi_macros: {ONEDAL_DATA_PARALLEL: "1"}
+release:
+  bindings: {gcc: g++-13, clang: clang++-18, dpcpp: icpx}
+  libraries:
+    libonedal.so:
+      profiles: [native-clang]
+      headers: [include/oneapi/dal.hpp]
+      includes: [include]
+    libonedal_core.so:
+      profiles: [native-clang]
+      headers: [include/daal.h]
+      includes: [include]
+    libonedal_parameters.so:
+      profiles: [native-clang]
+      headers: [include/oneapi/dal/detail/parameters/system_parameters.hpp]
+      includes: [include]
+    libonedal_thread.so:
+      profiles: [native-clang]
+      headers: [include/daal.h]
+      includes: [include]
+    libonedal_dpc.so:
+      profiles: [sycl]
+      headers: [include/daal.h, include/oneapi/dal.hpp]
+      includes: [include]
+    libonedal_parameters_dpc.so:
+      profiles: [sycl]
+      headers: [include/oneapi/dal/detail/parameters/system_parameters.hpp]
+      includes: [include]
+scope:
+  on_incomplete: block
+```
+
+`profile-map` replaces the named profile on the candidate side for every
+library assigned to it. The GCC client selects CastXML with GCC for the four
+CPU libraries. The Clang client uses native Clang for those four. Both clients
+use the two `icpx -fsycl` captures, which the cache shares when the extraction
+inputs match. Each comparison checks its stored baseline's extraction provenance
+against the candidate's. Match the compiler versions, options, and header roots
+used to publish each snapshot. The matrix also accepts the flat form with
+`baseline` and `config` on each client entry.
+
+```yaml
+- uses: abicheck/abicheck/actions/compare-clients@main
+  with:
+    sdk: candidate-sdk
+    matrix: release-clients.yml
+    policy: .github/abi-policy.yml
+    new-label: ${{ github.sha }}
+    reports: abi-reports/release
+    jobs: 2
+    job-memory-gib: 6
+```
+
+The runner must have the compilers named in the configs. The job summary
+lists the library coverage, verdict, exit reason and report paths for each
+client. Both JSON and Markdown reports retain the bundle findings. The memory
+estimate applies to each concurrent client comparison. abicheck lowers the
+worker count when the machine or container has less available memory.
+
+For a separate check against main, build or restore the SDK for the exact
+base revision, then capture it with the shared configuration's default profiles.
+
+```bash
+abicheck dump main-sdk --config sdk.yml --depth headers \
+  --label "$MAIN_SHA" --bundle-facts-out main.bundlefacts.zip
+```
+
+Use a second Action invocation with `reports: abi-reports/main` and a
+`main-clients.yml` containing `config: sdk.yml` and
+`clients: {clang: {baseline: main.bundlefacts.zip}}`. The report records the caller's revision label
+and the binary's SHA-256 separately. The label follows the workflow's choice
+of input. The hash identifies its contents.
+
+For an external ELF runtime you have staged on disk, add an explicit
+`file:` entry to `bundle.system_providers`, for example
+`"file:/path/to/libsycl.so.8"`. abicheck checks the SONAME, the exported
+symbol and its required version when the consumer names that runtime in
+`DT_NEEDED`. Plain SONAME entries represent expected external providers.
+
+The matrix uses a temporary snapshot cache by default. For repeated runs in
+the same job, set `ABICHECK_TEMPORARY_SNAPSHOT_DIR` to the same private
+runner directory. A worker whose process stops releases its lock. Each retry
+validates the input key and the recorded header dependencies before using
+a cached snapshot. Debug-level comparison logs include the input key and
+the reason an existing entry could not be used.

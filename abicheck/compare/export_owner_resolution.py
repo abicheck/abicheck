@@ -46,6 +46,7 @@ from enum import Enum
 from typing import TYPE_CHECKING
 
 from ..model.owner_recovery import itanium_special_member_owner
+from ..model.special_member_identity import demangled_params
 from .detection_memo import memoized
 
 if TYPE_CHECKING:
@@ -139,39 +140,78 @@ def _placeholder_owner(mangled_key: str) -> tuple[str, str] | None:
 def unexported_private_placeholders(
     functions: list[Function], exports: frozenset[str]
 ) -> set[str]:
-    """Private placeholder keys with no possible exported member of that owner.
+    """Private placeholder keys excluded by the complete ELF export table.
 
-    A synthetic key never equals an ELF symbol. An exported constructor of the
-    same owner may denote any overload, so keep them all when that happens.
+    Constructor arity can distinguish an export from a different overload
+    even if parameter types need typedef or scope resolution. Keep candidates
+    when signatures are unavailable or compatible by arity.
     """
+    from ..demangle import demangle_batch
     from ..model.cxx_artifact_symbols import cxx_class_artifact_kind
     from ..model.vocabulary import AccessLevel
 
     candidates = {
-        key: identity
+        key: (member, owner.rpartition("::")[2])
         for fn in functions
         if fn.access == AccessLevel.PRIVATE
         and not fn.is_virtual
         and not fn.is_pure_virtual
         if (key := fn.mangled) and (identity := _placeholder_owner(key)) is not None
+        for member, owner in (identity,)
     }
     if not candidates:
         return set()
-    exported_owners = set()
+    owners = set(candidates.values())
+    exported: dict[tuple[str, str], list[str]] = {}
+    ambiguous = set()
     for symbol in exports:
         if cxx_class_artifact_kind(symbol) not in {"constructor", "destructor"}:
             continue
         owner = itanium_special_member_owner(symbol)
         if owner is None:
             return set()
-        # A header can omit an arbitrarily named inline namespace. A matching
-        # leaf is enough to retain an ambiguous private declaration.
-        exported_owners.add((owner.member, owner.owner_components[-1]))
+        identity = (owner.member, owner.owner_components[-1])
+        if identity not in owners:
+            continue
+        if owner.inherited or owner.owner_carries_template_arguments:
+            ambiguous.add(identity)
+        exported.setdefault(identity, []).append(symbol)
+    demangled = demangle_batch(
+        sorted(
+            symbol
+            for identity, symbols in exported.items()
+            if identity[0] == "{ctor}" and identity not in ambiguous
+            for symbol in symbols
+        )
+    )
+    arities: dict[tuple[str, str], set[int | None]] = {}
+    for identity, symbols in exported.items():
+        arities[identity] = {
+            len(params)
+            if (params := demangled_params(demangled.get(s) or "")) is not None
+            else None
+            for s in symbols
+        }
     return {
         key
-        for key, (member, owner) in candidates.items()
-        if (member, owner.rpartition("::")[2]) not in exported_owners
+        for key, identity in candidates.items()
+        if identity not in exported
+        or (
+            identity not in ambiguous
+            and identity[0] == "{ctor}"
+            and (arity := _constructor_arity(key)) is not None
+            and None not in arities[identity]
+            and arity not in arities[identity]
+        )
     }
+
+
+def _constructor_arity(key: str) -> int | None:
+    scope, paren, params = key.partition("(")
+    if not paren or "<" in scope or "..." in params:
+        return None
+    parsed = demangled_params(key)
+    return len(parsed) if parsed is not None else None
 
 
 def declared_special_members(

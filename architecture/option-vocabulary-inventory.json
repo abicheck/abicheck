@@ -667,6 +667,32 @@
    "default": "<unset>"
   },
   {
+   "id": "compare-clients --jobs",
+   "command": "compare-clients",
+   "option": "--jobs",
+   "aliases": [],
+   "hidden": false,
+   "help_common": true,
+   "multiple": false,
+   "is_flag": false,
+   "type": "integer range",
+   "choices": null,
+   "default": "1"
+  },
+  {
+   "id": "compare-clients --job-memory-gib",
+   "command": "compare-clients",
+   "option": "--job-memory-gib",
+   "aliases": [],
+   "hidden": false,
+   "help_common": true,
+   "multiple": false,
+   "is_flag": false,
+   "type": "float range",
+   "choices": null,
+   "default": "6.0"
+  },
+  {
    "id": "deps compare --root",
    "command": "deps compare",
    "option": "--root",
@@ -3681,6 +3707,22 @@
    "status": "live",
    "required": false,
    "default": null
+  },
+  {
+   "id": "actions/compare-clients:jobs",
+   "action": "actions/compare-clients",
+   "input": "jobs",
+   "status": "live",
+   "required": false,
+   "default": "1"
+  },
+  {
+   "id": "actions/compare-clients:job-memory-gib",
+   "action": "actions/compare-clients",
+   "input": "job-memory-gib",
+   "status": "live",
+   "required": false,
+   "default": "6"
   },
   {
    "id": "actions/compare-clients:new-label",

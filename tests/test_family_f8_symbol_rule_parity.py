@@ -220,7 +220,7 @@ def test_pe_removal_has_no_binding_so_the_weak_rule_stays_fail_closed() -> None:
     # declaration's binding unset; the removal then carries no symbol_binding
     # and a ``binding: weak`` rule must not match it (fail closed, not weak).
     from abicheck.checker_policy import Verdict
-    from abicheck.diff_symbols import _check_removed_function
+    from abicheck.compare.function_removal import check_removed_function
     from abicheck.model.declarations import Visibility
     from abicheck.policy.reclassify import ReclassifyRule
 
@@ -230,7 +230,7 @@ def test_pe_removal_has_no_binding_so_the_weak_rule_stays_fail_closed() -> None:
         return_type="int",
         visibility=Visibility.PUBLIC,
     )
-    change = _check_removed_function("weak_gone", pe_export_decl, {}, False)
+    change = check_removed_function("weak_gone", pe_export_decl, {}, False)
     assert change.symbol_binding is None
     rule = ReclassifyRule(
         to_verdict=Verdict.COMPATIBLE_WITH_RISK,

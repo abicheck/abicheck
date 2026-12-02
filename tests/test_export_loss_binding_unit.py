@@ -161,3 +161,66 @@ def test_instantiation_missing_matches_old_elf_binding(dropped: SymbolBinding) -
     assert changes, "instantiation loss not reported"
     for change in changes:
         _check(change, old_elf)
+
+
+@pytest.mark.parametrize(
+    ("binding", "severity", "gate"),
+    [("weak", "risk", 0), ("global", "breaking", 4), (None, "breaking", 4)],
+)
+def test_adjustment_thunk_loss_uses_stored_binding(tmp_path, binding, severity, gate):
+    import json
+
+    from click.testing import CliRunner
+
+    from abicheck.cli import main
+    from abicheck.serialization import save_snapshot
+    from abicheck.snapshot_platform_blocks import elf_from_dict
+
+    # Itanium non-virtual adjustment entry point for Foo::bar().
+    symbol = "_ZThn8_N3Foo3barEv"
+    entry = {"name": symbol}
+    if binding is not None:
+        entry["binding"] = binding
+    common = {"name": "control", "binding": "global"}
+    old = tmp_path / "old.json"
+    new = tmp_path / "new.json"
+    for path, symbols in ((old, [common, entry]), (new, [common])):
+        elf = elf_from_dict({"machine": "x86-64", "symbols": symbols}, 1)
+        save_snapshot(_snap([], elf), path)
+
+    policy = tmp_path / "policy.yaml"
+    policy.write_text(
+        "reclassify:\n  - {kind: func_removed_elf_only, symbol_pattern: '.*', "
+        "binding: weak, to: risk, reason: reviewed}\n"
+    )
+    out = tmp_path / "report.json"
+    markdown = tmp_path / "report.md"
+    result = CliRunner().invoke(
+        main,
+        [
+            "compare",
+            str(old),
+            str(new),
+            "--policy",
+            str(policy),
+            "-o",
+            f"json={out}",
+            "-o",
+            f"markdown={markdown}",
+        ],
+    )
+    report = json.loads(out.read_text())
+    finding = next(f for f in report["changes"] if f["symbol"] == symbol)
+    assert finding["kind"] == "func_removed_elf_only"
+    assert finding.get("symbol_binding") == binding
+    assert finding["severity"] == severity
+    assert finding["gate_contribution"] == gate
+    assert result.exit_code == gate, result.output
+    audit = finding["export_binding_policy"]
+    reason = {"weak": "applied", "global": "binding_mismatch", None: "binding_unknown"}[
+        binding
+    ]
+    assert audit["rules"] == [{"rule": 1, "expected_binding": "weak", "reason": reason}]
+    assert audit["original_category"] == "breaking"
+    assert audit["binding_source"] == ("old_elf_dynsym" if binding else None)
+    assert f"rule 1 (weak) {reason.replace('_', ' ')}" in markdown.read_text()

@@ -1287,6 +1287,20 @@ concepts:
     renames: []
     action:
       - actions/compare-clients:sdk
+  - concept: client_matrix.jobs
+    tier: core
+    renames: []
+    cli:
+      - compare-clients --jobs
+    action:
+      - actions/compare-clients:jobs
+  - concept: client_matrix.job_memory_gib
+    tier: core
+    renames: []
+    cli:
+      - compare-clients --job-memory-gib
+    action:
+      - actions/compare-clients:job-memory-gib
   - concept: output.view
     tier: config
     renames: []

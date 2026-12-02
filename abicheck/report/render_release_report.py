@@ -170,6 +170,19 @@ def _markdown_body(report: ReleaseReport) -> str:
     lines += _release_md_changed_libraries(
         ev.removed_keys, ev.added_keys, dict(ev.old_map), dict(ev.new_map)
     )
+    from .input_provenance import input_provenance_lines
+
+    inputs = []
+    for library in report.display_library_results:
+        if provenance := input_provenance_lines(library.get("input_provenance")):
+            inputs += [
+                "",
+                f"### {md_text(library['library'], code=True)}",
+                "",
+                *provenance,
+            ]
+    if inputs:
+        lines += ["", "## Inputs", *inputs]
     lines += release_md_library_findings(
         report.display_library_results,
         display_cap=MAX_RELEASE_FINDINGS_PER_LIBRARY,

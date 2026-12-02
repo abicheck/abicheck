@@ -91,7 +91,7 @@ def elf_from_dict(elf: dict[str, Any], schema_version: int) -> Any:
     syms = [
         ElfSymbol(
             name=s["name"],
-            binding=SymbolBinding(s.get("binding", "global")),
+            binding=SymbolBinding(s.get("binding") or "unknown"),
             sym_type=SymbolType(s.get("sym_type", "func")),
             size=s.get("size", 0),
             version=s.get("version", ""),

@@ -4,10 +4,17 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
+from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 import yaml
+from _workflow_exec import run_step
+from click.testing import CliRunner
 
+from abicheck.frontends.cli.commands.compare_clients import compare_clients
+from abicheck.workflows import client_matrix
 from tests._abicheck_subprocess import abicheck_command
 
 
@@ -54,27 +61,50 @@ def test_two_clients_share_capture_and_both_report_a_break(tmp_path):
                 check=True,
                 env=env,
             )
-    spec = {"baseline": baseline.name, "config": config.name}
+    release = tmp_path / "release.zip"
+    with ZipFile(release, "w") as archive:
+        archive.write(baseline, "first.bundlefacts.zip")
+        archive.write(baseline, "second.bundlefacts.zip")
+    spec = {"baseline": release.name, "config": config.name}
     matrix = tmp_path / "clients.yml"
-    matrix.write_text(yaml.safe_dump({"first": spec, "second": spec}))
+    matrix.write_text(
+        yaml.safe_dump(
+            {
+                name: {**spec, "baseline-member": f"{name}.bundlefacts.zip"}
+                for name in ("first", "second")
+            }
+        )
+    )
     trace = tmp_path / "events.jsonl"
     env["ABICHECK_MEMORY_TRACE"] = str(trace)
+    summary = tmp_path / "step-summary.md"
+    env["GITHUB_STEP_SUMMARY"] = str(summary)
     result = subprocess.run(
-        [*cli, "compare-clients", sdk, matrix, "--reports", tmp_path], env=env
+        [
+            *cli,
+            "compare-clients",
+            sdk,
+            matrix,
+            "--reports",
+            tmp_path,
+            "--jobs",
+            "2",
+            "--job-memory-gib",
+            "0.25",
+        ],
+        env=env,
     )
     assert result.returncode == 4
     for name in ("first", "second"):
         assert "BREAKING" in (tmp_path / f"{name}.md").read_text()
-        assert json.loads((tmp_path / f"{name}.json").read_text())
+        data = json.loads((tmp_path / f"{name}.json").read_text())
+        assert data["libraries"][0]["input_provenance"]["new"]["frontend"] == "castxml"
+        assert f"| {name} | 1/1 | complete | BREAKING | 4" in summary.read_text()
     events = [json.loads(line)["event"] for line in trace.read_text().splitlines()]
     assert events.count("dump.cache.store:enter") == 1
 
 
 def test_report_cannot_overwrite_another_clients_baseline(tmp_path):
-    from click.testing import CliRunner
-
-    from abicheck.frontends.cli.commands.compare_clients import compare_clients
-
     baseline = tmp_path / "first.json"
     baseline.write_text("baseline")
     matrix = tmp_path / "clients.yml"
@@ -92,3 +122,346 @@ def test_report_cannot_overwrite_another_clients_baseline(tmp_path):
     assert result.exit_code == 2
     assert "overwrite an input" in result.output
     assert baseline.read_text() == "baseline"
+
+
+@pytest.mark.parametrize(
+    ("client_overrides", "message"),
+    [
+        ({"config": "sdk.yml"}, "expected baseline"),
+        ({"baseline": "missing.zip"}, "baseline file"),
+        ({"baseline-member": "../outside"}, "archive filename"),
+        ({"profile-map": {"native-clang": None}}, "nonempty profile names"),
+    ],
+)
+def test_shared_matrix_rejects_invalid_client(tmp_path, client_overrides, message):
+    (tmp_path / "sdk.yml").touch()
+    (tmp_path / "base.zip").touch()
+    matrix = tmp_path / "clients.yml"
+    matrix.write_text(
+        yaml.safe_dump(
+            {
+                "config": "sdk.yml",
+                "clients": {"gcc": {"baseline": "base.zip", **client_overrides}},
+            }
+        )
+    )
+    result = CliRunner().invoke(
+        compare_clients, [str(tmp_path), str(matrix), "--reports", str(tmp_path)]
+    )
+    assert result.exit_code == 2
+    assert message in result.output
+
+
+def test_matrix_reports_other_clients_when_archive_member_is_missing(
+    tmp_path, monkeypatch
+):
+    config = tmp_path / "sdk.yml"
+    config.touch()
+    baseline = tmp_path / "base.zip"
+    with ZipFile(baseline, "w") as archive:
+        archive.writestr("gcc.bundlefacts.zip", b"stored baseline")
+    matrix = tmp_path / "clients.yml"
+    matrix.write_text(
+        yaml.safe_dump(
+            {
+                "config": config.name,
+                "clients": {
+                    "clang": {
+                        "baseline": baseline.name,
+                        "baseline-member": "absent.bundlefacts.zip",
+                    },
+                    "gcc": {
+                        "baseline": baseline.name,
+                        "baseline-member": "gcc.bundlefacts.zip",
+                        "profile-map": {"native-clang": "castxml-gcc"},
+                    },
+                },
+            }
+        )
+    )
+    summary = tmp_path / "summary.md"
+    stale = tmp_path / "clang.json"
+    stale.write_text("{}")
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.setattr(client_matrix, "mem_cap", lambda memory: 1)
+
+    def compare(args, *, env, timeout):
+        assert Path(args[5]).read_bytes() == b"stored baseline"
+        assert args[args.index("--config") + 1] == str(config)
+        assert args[-4:] == ["--policy", "strict", "--label", "new=revision"]
+        selection = Path(args[args.index("--bundle-facts-library-manifest") + 1])
+        assert json.loads(selection.read_text()) == {
+            "schema": "abicheck.release-profile-selection/v1",
+            "profile-map": {"native-clang": "castxml-gcc"},
+        }
+        assert env["ABICHECK_SNAPSHOT_CACHE_WRITE"] == "1"
+        assert timeout > 0
+        (tmp_path / "gcc.json").write_text(
+            json.dumps(
+                {
+                    "verdict": "BREAKING",
+                    "libraries": [{"verdict": "BREAKING"}],
+                    "exit_decision": {"reasons": ["abi_break"]},
+                }
+            )
+        )
+        return subprocess.CompletedProcess(args, 4)
+
+    monkeypatch.setattr(client_matrix, "run_bounded", compare)
+    result = CliRunner().invoke(
+        compare_clients,
+        [
+            str(tmp_path),
+            str(matrix),
+            "--reports",
+            str(tmp_path),
+            "--jobs",
+            "2",
+            "--policy",
+            "strict",
+            "--new-label",
+            "revision",
+        ],
+    )
+    assert result.exit_code == 125, result.exception
+    assert "with 1 worker(s)" in result.output
+    assert "Expected a single file named 'absent.bundlefacts.zip'" in result.output
+    assert not stale.exists()
+    rendered = summary.read_text()
+    assert "| gcc | 1/1 | complete | BREAKING | 4 (abi_break) |" in rendered
+    assert (
+        "| clang | — | unavailable | — | 125 (comparison did not produce JSON) |"
+        in rendered
+    )
+
+
+def test_reference_mode_preserves_client_order_and_exit_codes(tmp_path, monkeypatch):
+    clients = [
+        client_matrix.ClientProfile(name, tmp_path / "base.zip", tmp_path / "sdk.yml")
+        for name in ("gcc", "clang")
+    ]
+    exit_codes = {"gcc": 16, "clang": 4}
+    threads = set()
+    submitting_thread = threading.get_ident()
+
+    def compare(client, **kwargs):
+        threads.add(threading.get_ident())
+        return exit_codes[client.name]
+
+    monkeypatch.setattr(client_matrix, "_compare_client", compare)
+    monkeypatch.setattr(client_matrix, "mem_cap", lambda memory: 2)
+    monkeypatch.setenv("ABICHECK_MAX_THREADS", "2")
+
+    def run():
+        return client_matrix.run_client_matrix(
+            clients,
+            sdk=tmp_path,
+            reports=tmp_path,
+            policy=None,
+            new_label=None,
+            jobs=2,
+            job_memory_gib=0.25,
+            notify=lambda message: None,
+        )
+
+    monkeypatch.setenv("ABICHECK_REFERENCE_MODE", "0")
+    assert run() == [16, 4]
+    assert threads and submitting_thread not in threads
+    threads.clear()
+    monkeypatch.setenv("ABICHECK_REFERENCE_MODE", "1")
+    assert run() == [16, 4]
+    assert threads == {submitting_thread}
+
+
+def test_composite_action_forwards_job_value_as_one_argument(tmp_path):
+    source = Path(__file__).resolve().parents[1] / "actions/compare-clients/action.yml"
+    step = yaml.safe_load(source.read_text(encoding="utf-8"))["runs"]["steps"][0]
+    root = tmp_path / "repo"
+    (root / "action").mkdir(parents=True)
+    (root / "action/install-abicheck.sh").write_bytes(b"exit 0\n")
+    action = root / "actions/compare-clients"
+    action.mkdir(parents=True)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    abicheck = bin_dir / "abicheck"
+    abicheck.write_bytes(b'#!/bin/bash\nprintf "%s\\n" "$@" > "$CAPTURE"\n')
+    abicheck.chmod(0o755)
+    capture = tmp_path / "argv"
+    hostile = "2; touch injected"
+    env = dict(
+        os.environ,
+        PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        GITHUB_ACTION_PATH=str(action),
+        CAPTURE=str(capture),
+        SDK="sdk",
+        MATRIX="matrix.yml",
+        REPORTS="reports",
+        POLICY="",
+        LABEL="",
+        JOBS=hostile,
+        JOB_MEMORY_GIB="6",
+    )
+    result = run_step(step, workspace=tmp_path, env=env)
+    assert result.returncode == 0, result.stderr
+    args = capture.read_text().splitlines()
+    assert args[args.index("--jobs") + 1] == hostile
+    assert not (tmp_path / "injected").exists()
+
+
+@pytest.mark.integration
+def test_mixed_compiler_matrix_shares_two_sycl_captures(tmp_path):
+    gcc, clang, castxml = (shutil.which(cc) for cc in ("g++", "clang++", "castxml"))
+    if sys.platform != "linux" or not (gcc and clang and castxml):
+        pytest.skip("requires ELF, GCC, Clang and CastXML")
+    sycl_probe = subprocess.run(
+        [clang, "-fsycl", "-x", "c++", "-fsyntax-only", "-"],
+        input="",
+        text=True,
+        capture_output=True,
+    )
+    if sycl_probe.returncode:
+        pytest.skip("requires Clang with -fsycl support")
+    sdk = tmp_path / "sdk"
+    sdk.mkdir()
+    cpu = ("libcpu.so", "libcore.so", "libparams.so", "libthread.so")
+    sycl = ("libdpc.so", "libparams_dpc.so")
+    libraries = {}
+    for i, filename in enumerate(cpu + sycl):
+        header = f"api{i}.hpp"
+        macro = "CPU_PROFILE" if filename in cpu else "ONEDAL_DATA_PARALLEL"
+        sycl_check = (
+            ""
+            if filename in cpu
+            else ("#ifndef SYCL_LANGUAGE_VERSION\n#error missing -fsycl\n#endif\n")
+        )
+        signature = f'extern "C" int f{i}()'
+        (sdk / header).write_text(
+            f"#ifndef {macro}\n#error missing profile macro\n#endif\n"
+            f"{sycl_check}{signature};\n"
+        )
+        subprocess.run(
+            [gcc, "-shared", "-fPIC", "-x", "c++", "-", "-o", str(sdk / filename)],
+            input=f"{signature} {{ return {i}; }}\n",
+            text=True,
+            check=True,
+        )
+        libraries[filename] = {
+            "headers": [header],
+            "profiles": ["clang" if filename in cpu else "sycl"],
+        }
+
+    common = {
+        "profiles": {
+            "clang": {
+                "compile": {
+                    "frontend": "clang",
+                    "binding": "clang",
+                    "abi_macros": {"CPU_PROFILE": "1"},
+                }
+            },
+            "gcc": {
+                "compile": {
+                    "frontend": "castxml",
+                    "binding": "gcc",
+                    "abi_macros": {"CPU_PROFILE": "2"},
+                }
+            },
+            "sycl": {
+                "compile": {
+                    "frontend": "clang",
+                    "binding": "clang",
+                    "args": ["-fsycl"],
+                    "abi_macros": {"ONEDAL_DATA_PARALLEL": "1"},
+                }
+            },
+        },
+        "release": {"bindings": {"clang": clang, "gcc": gcc}, "libraries": libraries},
+        "scope": {"on_incomplete": "block"},
+    }
+    config = tmp_path / "sdk.yml"
+    config.write_text(yaml.safe_dump(common))
+    env = dict(os.environ, XDG_CACHE_HOME=str(tmp_path / "cache"))
+    cli = abicheck_command()
+    matrix = {"config": config.name, "clients": {}}
+    for host in ("gcc", "clang"):
+        host_config = tmp_path / f"{host}.yml"
+        host_config.write_text(
+            yaml.safe_dump(
+                {
+                    **common,
+                    "release": {
+                        **common["release"],
+                        "libraries": {
+                            name: {**spec, "profiles": [host]} if name in cpu else spec
+                            for name, spec in libraries.items()
+                        },
+                    },
+                }
+            )
+        )
+        baseline = tmp_path / f"{host}.bundlefacts.zip"
+        subprocess.run(
+            [
+                *cli,
+                "dump",
+                sdk,
+                "--config",
+                host_config,
+                "--depth",
+                "headers",
+                "--bundle-facts-out",
+                baseline,
+            ],
+            env=env,
+            check=True,
+        )
+        matrix["clients"][host] = {
+            "baseline": baseline.name,
+            **({"profile-map": {"clang": "gcc"}} if host == "gcc" else {}),
+        }
+    manifest = tmp_path / "clients.yml"
+    manifest.write_text(yaml.safe_dump(matrix))
+    trace = tmp_path / "events.jsonl"
+    env["ABICHECK_MEMORY_TRACE"] = str(trace)
+    args = [
+        *cli,
+        "compare-clients",
+        sdk,
+        manifest,
+        "--reports",
+        tmp_path,
+        "--jobs",
+        "2",
+        "--job-memory-gib",
+        "0.25",
+    ]
+    subprocess.run(args, env=env, check=True)
+    results = {}
+    for host in ("gcc", "clang"):
+        report = json.loads((tmp_path / f"{host}.json").read_text())
+        assert report["verdict"] == "NO_CHANGE"
+        results[host] = {row["library"]: row for row in report["libraries"]}
+        assert set(results[host]) == set(cpu + sycl)
+        for filename in cpu + sycl:
+            sides = results[host][filename]["input_provenance"]
+            expected = "castxml" if host == "gcc" and filename in cpu else "clang"
+            assert sides["old"]["frontend"] == sides["new"]["frontend"] == expected
+            assert (
+                sides["old"]["profile_fingerprint"]
+                == sides["new"]["profile_fingerprint"]
+            )
+    for filename in sycl:
+        gcc_side = results["gcc"][filename]["input_provenance"]["new"]
+        clang_side = results["clang"][filename]["input_provenance"]["new"]
+        assert gcc_side["profile_fingerprint"] == clang_side["profile_fingerprint"]
+        assert "-fsycl" in gcc_side["compiler_arguments"]
+    events = [json.loads(line)["event"] for line in trace.read_text().splitlines()]
+    assert events.count("dump.primary:done") == 10
+
+    matrix["clients"]["gcc"]["baseline"] = "clang.bundlefacts.zip"
+    manifest.write_text(yaml.safe_dump(matrix))
+    assert subprocess.run(args, env=env).returncode == 16
+    report = json.loads((tmp_path / "gcc.json").read_text())
+    for row in report["libraries"]:
+        expected = "not_comparable" if row["library"] in cpu else "NO_CHANGE"
+        assert row["verdict"] == expected

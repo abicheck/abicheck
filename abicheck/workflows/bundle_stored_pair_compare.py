@@ -41,6 +41,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .provenance import comparison_input_pair
 from .release_public_surface import member_pass_scope
 
 if TYPE_CHECKING:
@@ -338,6 +339,7 @@ def compare_stored_bundle_facts_pair(
         if key in old_facts.degraded_members or key in new_facts.degraded_members
     }
     not_comparable: dict[str, tuple[str, str]] = {}
+    refused_inputs: dict[str, dict[str, object]] = {}
     for key in _member_pass(matched_keys, degraded_keys):
         raw_old = old_facts.per_library_snapshots[key]
         raw_new = new_facts.per_library_snapshots[key]
@@ -391,6 +393,9 @@ def compare_stored_bundle_facts_pair(
             )
         except (ProfileMismatchError, ScopeMismatchError) as exc:
             not_comparable[key] = (exc.not_comparable_kind, str(exc))
+            refused_inputs[key] = comparison_input_pair(
+                projected_old_snapshots[key], projected_new_snapshots[key]
+            )
             continue
         if depth is not None:
             # Codex review, PR #1060, round 10: workflows.compare.
@@ -520,6 +525,7 @@ def compare_stored_bundle_facts_pair(
         result.analysis_errors.append(manifest_note)
     result.scope_record = scope_record
     result.not_comparable_members = dict(not_comparable)
+    result.refused_input_provenance = refused_inputs
     # Codex review, P2 (Finding 5): computed directly from the resolved
     # `env_matrix` this function already has -- see
     # `bundle_side_input.compare_release_against_bundle_facts`'s identical

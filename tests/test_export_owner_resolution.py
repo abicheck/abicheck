@@ -566,3 +566,26 @@ def test_private_constructor_export_in_inline_namespace():
     assert not unexported_private_placeholders(
         [ctor], frozenset({"_ZN3api2v13FooC1Ev"})
     )
+
+
+@pytest.mark.parametrize(
+    ("params", "exports", "access", "virtual", "expected"),
+    [
+        ("const Foo&", ["_ZN3api3FooC1Ev", "_ZN3api3FooC2Ev"], "private", False, True),
+        ("const Foo&", ["_ZN3api3FooC1Ei"], "private", False, False),
+        ("const Foo&", ["_ZN3api3FooC1ERKS0_"], "private", False, False),
+        ("const Foo&", ["_ZN3api3FooC1Ev"], "public", False, False),
+        ("const Foo&", ["_ZN3api3FooC1Ev"], "private", True, False),
+        ("void", ["_ZN3api3FooC1Ev"], "private", False, False),
+    ],
+)
+def test_private_constructor_export_candidates(
+    params, exports, access, virtual, expected
+):
+    from abicheck.model.vocabulary import AccessLevel
+
+    ctor = _ctor("api::Foo", params=params, inline=False)
+    ctor.access = AccessLevel(access)
+    ctor.is_virtual = virtual
+    result = unexported_private_placeholders([ctor], frozenset(exports))
+    assert (ctor.mangled in result) is expected

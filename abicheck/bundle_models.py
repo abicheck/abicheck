@@ -47,6 +47,7 @@ from .model.symbol_signature_status import (
     symbol_signature_status as symbol_signature_status,
 )
 from .policy.classification import Verdict, compute_verdict, effective_category
+from .policy.release_outcome import compatibility_rank
 
 if TYPE_CHECKING:
     from .policy_file import PolicyFile
@@ -764,6 +765,9 @@ class BundleDiffResult:
     #: (snapshot build, ``compare_bundle`` or the signature check raised).
     #: Only these floor the release exit (ADR-071); at the tail for positional callers.
     analysis_failures: list[str] = field(default_factory=list)
+    refused_input_provenance: dict[str, dict[str, object]] = field(
+        default_factory=dict, kw_only=True
+    )
 
     @property
     def bundle_verdict(self) -> Verdict:
@@ -774,27 +778,14 @@ class BundleDiffResult:
 
     @property
     def per_library_verdict(self) -> Verdict:
-        order = [
-            Verdict.NO_CHANGE,
-            Verdict.COMPATIBLE,
-            Verdict.COMPATIBLE_WITH_RISK,
-            Verdict.API_BREAK,
-            Verdict.BREAKING,
-        ]
-        rank = {v: i for i, v in enumerate(order)}
-        worst = Verdict.NO_CHANGE
-        for r in self.per_library:
-            if rank[r.verdict] > rank[worst]:
-                worst = r.verdict
-        return worst
+        return max(
+            (result.verdict for result in self.per_library),
+            default=Verdict.NO_CHANGE,
+            key=compatibility_rank,
+        )
 
     @property
     def verdict(self) -> Verdict:
-        order = [
-            Verdict.NO_CHANGE,
-            Verdict.COMPATIBLE,
-            Verdict.COMPATIBLE_WITH_RISK,
-            Verdict.API_BREAK,
-            Verdict.BREAKING,
-        ]
-        return max(self.per_library_verdict, self.bundle_verdict, key=order.index)
+        return max(
+            self.per_library_verdict, self.bundle_verdict, key=compatibility_rank
+        )

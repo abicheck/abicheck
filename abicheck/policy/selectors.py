@@ -101,7 +101,9 @@ from .selectors_namespace_glob import (
 # leaf (`may_import: []` under the `model` layer), so it carries no cycle
 # risk (mirrors `policy/suppression/rules.py`'s own pre-existing identical reasoning for
 # this same import, before this phase moved it here).
-_VALID_BINDING: frozenset[str] = frozenset(b.value for b in SymbolBinding)
+_VALID_BINDING: frozenset[str] = frozenset(
+    b.value for b in SymbolBinding if b is not SymbolBinding.UNKNOWN
+)
 
 # ChangeKind values whose evidence is a lost ELF export: the symbol was in the
 # old library's export table and is absent from the new one (or no longer

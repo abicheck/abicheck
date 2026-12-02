@@ -123,12 +123,27 @@ def _read_entry(key: str, binary_path: Path, subdir: str = "") -> AbiSnapshot | 
     # ADR-062 D11: the key folds system include dirs by spelling only; the
     # system headers the entry's parses read are checked here, against the
     # manifest stored beside it. No manifest, or a changed file, is a miss.
+    candidates = [
+        path
+        for path in (base / f"{key}.json.zst", base / f"{key}.json")
+        if path.exists()
+    ]
+    if not candidates:
+        _logger.debug(
+            "Cache miss for %s (%s): no snapshot for input key",
+            binary_path.name,
+            key[:12],
+        )
+        return None
     manifest_entry = base / key
     if not cache_dep_manifest.entry_valid(manifest_entry):
+        _logger.debug(
+            "Cache miss for %s (%s): missing or stale header dependencies",
+            binary_path.name,
+            key[:12],
+        )
         return None
-    for cache_file in (base / f"{key}.json.zst", base / f"{key}.json"):
-        if not cache_file.exists():
-            continue
+    for cache_file in candidates:
         try:
             snap = declaring_headers.attach(load_snapshot(cache_file), base, key)
         except Exception:
@@ -137,6 +152,11 @@ def _read_entry(key: str, binary_path: Path, subdir: str = "") -> AbiSnapshot | 
             )
             continue
         if snap is None:  # header-derived entry without its attribution
+            _logger.debug(
+                "Cache miss for %s (%s): missing declaring-header data",
+                binary_path.name,
+                key[:12],
+            )
             continue
         # PI/UR plugins can be installed or replaced without touching the
         # scanned ELF. Refresh this external inventory on either cache tier.

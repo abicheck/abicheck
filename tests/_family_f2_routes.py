@@ -840,6 +840,10 @@ STORED_VS_LIVE_PATHS: dict[tuple[str, ...], str] = {
     "may pre-scan the headers it just parsed, a stored snapshot must not "
     "re-read the filesystem for historical facts (#1236); the record says "
     "so explicitly instead of the findings changing",
+    ("input_provenance", "old", "dump"): "metadata written only by dump",
+    ("input_provenance", "new", "dump"): "metadata written only by dump",
+    ("input_provenance", "old", "snapshot_git_commit"): "revision recorded by dump",
+    ("input_provenance", "new", "snapshot_git_commit"): "revision recorded by dump",
 }
 
 

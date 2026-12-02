@@ -50,6 +50,7 @@ from .compare.function_lifecycle import (
     inline_changes,
     is_deleted,
 )
+from .compare.function_removal import check_removed_function
 from .compare.function_signature import (
     FunctionSignatureIndex,
     function_signature_changes,
@@ -157,13 +158,6 @@ from .model.change import Change
 # for back-compat.
 from .model.change_catalog.kinds import ChangeKind
 from .model.snapshot_reliability import both_header_aware, family_reliable
-from .model.surface_facts import (
-    is_binary_exported,
-    is_export_confirmed_absent,
-    is_export_table_only_record,
-    surface_fact_summary,
-    visibility_label,
-)
 
 # The public ABI surface is asked as a question now, not matched against a
 # set of enum members: `is_abi_visible` holds for an entity the binary
@@ -214,87 +208,6 @@ _reconciled_function_surfaces = reconciled_function_surfaces
 _should_filter_transitive_runtime_symbols = should_filter_transitive_runtime_symbols
 _elf_only_demangled_name = elf_only_demangled_name
 _prewarm_elf_only_demangling = prewarm_elf_only_demangling
-
-
-def _check_removed_function(
-    mangled: str,
-    f_old: Function,
-    new_all: dict[str, Function],
-    elf_only_mode: bool,
-) -> Change:
-    """Create a Change for a function that was removed or hidden."""
-    f_hidden = new_all.get(mangled)
-    if (
-        f_hidden is not None
-        # The new side still declares it but no longer exports it -- read
-        # from the export fact, which is exactly this question (and, unlike
-        # the old enum, does not also assert anything about the
-        # declaration). See model/surface_facts.py.
-        and is_export_confirmed_absent(f_hidden)
-        and not (elf_only_mode and is_export_table_only_record(f_old))
-    ):
-        return make_change(
-            ChangeKind.FUNC_VISIBILITY_CHANGED,
-            symbol=mangled,
-            name=f_old.name,
-            old_value=visibility_label(f_old),
-            new_value=visibility_label(f_hidden),
-            # See Change.symbol_binding's docstring -- stamped here too, not just on removal below.
-            symbol_binding=f_old.elf_binding.value if f_old.elf_binding else None,
-            entity_id=f_old.entity_id or f_hidden.entity_id,
-            # The three split facts for the *new* side, which is the side
-            # this finding is about: a reader can see that the declaration
-            # survived and only the export went away, rather than having to
-            # infer it from one conflated enum value (see Change.
-            # surface_facts and model/surface_facts.py).
-            surface_facts=surface_fact_summary(f_hidden),
-        )
-    if is_export_table_only_record(f_old) and elf_only_mode:
-        removed_kind = ChangeKind.FUNC_REMOVED_ELF_ONLY
-    elif is_export_confirmed_absent(f_old):
-        # The old side *confirmed* this declaration was never exported -- a
-        # public header-only inline, a hidden friend, a declaration a version
-        # script already kept out of the dynamic table. There is no symbol for
-        # a consumer to fail to bind to, so its disappearance cannot be the
-        # binary break `FUNC_REMOVED`'s own impact text describes ("old
-        # binaries call a symbol that no longer exists"); it is the
-        # source/API break `INLINE_FUNCTION_REMOVED` already names, and that
-        # kind's own definition is exactly this shape -- "public header-only
-        # ... removed (no exported symbol)".
-        #
-        # Reached only since the export axis gained
-        # `export_transition.has_observed_contract_evidence`, which
-        # deliberately keeps a promised-but-unexported declaration in
-        # `public_functions` (it has to, or a regained export reports as
-        # `FUNC_ADDED`). Keeping it in the population is right; scoring its
-        # removal as an ABI break is not, and it read as one for every such
-        # declaration, not only the hidden friend that surfaced it
-        # (catalog case96_hidden_friend_removed, whose verdict went
-        # API_BREAK -> BREAKING).
-        removed_kind = ChangeKind.INLINE_FUNCTION_REMOVED
-    elif f_old.is_compiler_generated is True and not is_binary_exported(f_old):
-        # An implicit special member the compiler synthesized (castxml's
-        # `artificial="1"`) and no export table confirms: it is generated
-        # inline in every consumer that uses it, so a const member deleting
-        # the implicit default constructor/`operator=` is a source break
-        # for C++ consumers, never a missing symbol (catalog case30).
-        removed_kind = ChangeKind.INLINE_FUNCTION_REMOVED
-    else:
-        removed_kind = ChangeKind.FUNC_REMOVED
-    return make_change(
-        removed_kind,
-        symbol=mangled,
-        description=f"{visibility_label(f_old).capitalize()} function removed: {f_old.name}",
-        old_value=f_old.name,
-        # See Change.symbol_binding's docstring — None when not captured.
-        symbol_binding=f_old.elf_binding.value if f_old.elf_binding else None,
-        entity_id=f_old.entity_id,
-        demangled_symbol=_elf_only_demangled_name(mangled, f_old),
-        # The old side's three facts: whether this removal rests on header
-        # evidence, on the export table, or on neither (see
-        # Change.surface_facts).
-        surface_facts=surface_fact_summary(f_old),
-    )
 
 
 def _check_function_signature(
@@ -442,7 +355,7 @@ def _match_old_function(
     decided = template_absence.changes_for(mangled, f_old, elf_only_mode)
     if decided is not None:
         return decided
-    return [_check_removed_function(mangled, f_old, new_all, elf_only_mode)]
+    return [check_removed_function(mangled, f_old, new_all, elf_only_mode)]
 
 
 def _detect_newly_deleted_functions(

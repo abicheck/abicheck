@@ -90,7 +90,7 @@ _S2_TARGET_FIELDS = (
 
 
 def _names(cls: type) -> list[str]:
-    return [f.name for f in fields(cls)]
+    return [f.name for f in fields(cls) if not f.kw_only]
 
 
 def test_the_s2_fields_are_the_tail_of_each_type() -> None:

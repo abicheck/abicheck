@@ -84,7 +84,7 @@ _BINARY_SIZES = (500, 900, 1400, 2000)
 #: Smaller for the header path: it runs a real header-AST backend per side,
 #: which cost ~1.2s at n=500 when this was written, so the binary sizes
 #: would make one lane dominate the integration job's wall clock.
-_HEADER_SIZES = (200, 380, 560, 800)
+_HEADER_SIZES = (200, 520, 950, 1600)
 
 #: True quadratic is ~2.0. Matches the bound its sibling
 #: `test_perf_dump_scaling.py` settled on: generous enough not to flake on a
