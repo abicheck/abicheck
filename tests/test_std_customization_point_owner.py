@@ -117,6 +117,15 @@ def test_a_non_customization_point_is_never_user_specializable() -> None:
     assert is_user_specializable_std_symbol("_Z3fooi") is False
 
 
+def test_transparent_less_owns_its_generic_call_operator() -> None:
+    # GCC 16 names the trailing decltype of the operator template in its ELF symbol.
+    name = (
+        "_ZNKSt4lessIvEclIRKiS3_EEDTltcl7forwardIT_Efp_Ecl7forwardIT0_Efp0_EEOS4_OS5_"
+    )
+    assert is_user_specializable_std_symbol(name) is False
+    assert is_user_specializable_std_symbol("_ZNKSt4lessIPK6MyTypeEclES2_S2_") is True
+
+
 _CPP = """\
 #include <functional>
 #include <string>

@@ -56,9 +56,19 @@ __all__ = [
 _USER_SPECIALIZABLE_STD_MEMBER_RE = re.compile(
     r"^_Z(?:GV)?N[rVK]{0,3}[RO]?(?:St|3std)"
     r"(?:\d+__[A-Za-z0-9_]+?)?"
-    r"(?:4hash|4less|7greater|8equal_to|12not_equal_to|10less_equal|"
+    r"(?P<template>4hash|4less|7greater|8equal_to|12not_equal_to|10less_equal|"
     r"13greater_equal|11char_traits|14numeric_limits|15iterator_traits|"
     r"14default_delete|9formatter|4swap|10tuple_size|11common_type)I"
+)
+_TRANSPARENT_COMPARATORS = frozenset(
+    {
+        "4less",
+        "7greater",
+        "8equal_to",
+        "12not_equal_to",
+        "10less_equal",
+        "13greater_equal",
+    }
 )
 
 
@@ -72,13 +82,20 @@ def is_user_specializable_std_symbol(name: str) -> bool:
     builtins, their pointers/references/cv-qualifications and standard types
     (``std::char_traits<char>``, ``std::less<const char*>``,
     ``std::hash<std::string>``) is the implementation's own, never the
-    library's. A program-defined type anywhere in the name, or a name the
-    scanner cannot read to its end, keeps the symbol user-owned: its body is
-    user-authored, so it is the library's own ABI.
+    library's. The generic call operator of a comparator on ``void`` is
+    also a member of a standard-owned specialization. Other names with a
+    program-defined type or an unreadable encoding stay user-owned.
     """
     if _USER_SPECIALIZABLE_STD_TEMPLATE_RE.match(name):
         return not local_name_names_only_runtime_types(name)
-    if _USER_SPECIALIZABLE_STD_MEMBER_RE.match(name):
+    if member := _USER_SPECIALIZABLE_STD_MEMBER_RE.match(name):
+        # A transparent comparator is the library's specialization on void.
+        # Its call-operator's template parameters and trailing decltype are
+        # separate from the owning class and do not make it user-specialized.
+        if member["template"] in _TRANSPARENT_COMPARATORS and name.startswith(
+            "vEclI", member.end()
+        ):
+            return False
         return not names_only_runtime_types(name)
     return False
 

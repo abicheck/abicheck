@@ -239,7 +239,7 @@
       "abicheck/extract/semantic_normalizer.py": "56f114ce3379cdbb9e5af8753ee29ca3bdf4f1f00dd69057c0c48951318730f0",
       "abicheck/extract/semantic_normalizer_dwarf.py": "d092c309a8e349f9b699e5931456188485670ef05a8048783496d915fe7a7a83",
       "abicheck/extract/semantic_normalizer_template_args.py": "9e07ae6b02395411ad22cbd02e2acbe3f9d70b5a33283b606a9296ba9d55b1b2",
-      "abicheck/extract/stdlib_local_origin.py": "c489a6ff7e3e66f09f9f50835d7a2e909bb77b8c86ea7571e15d1b15bee216a7",
+      "abicheck/extract/stdlib_local_origin.py": "b00ff588dec4caebf08be5cde495c37871f0225b7acb29e6c02368f0a455969e",
       "abicheck/extract/surface_fact_producers.py": "3a6c9b3a355342de1f4658a2154f9769dde9c1165dd7b90aba7d449f5f6b7cda",
       "abicheck/extract/sycl_images.py": "9fb7e09e007bf3a246a305de0173e53ca4f205aff57145d31fcb93b3ff01886d",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
@@ -266,9 +266,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "a488171bc2082a0eac56ed94fc0c0901b680c5089c573260687cea11fc9df183",
+    "fingerprint": "d56649df58e98f0fba4ce4ae381cc8fdee627253c2373eca2ff0114a9b0acbce",
     "generation": 109,
-    "reason": "Correct cross-version DWARF record layout and retry CastXML when GNU emulation selects unsupported libstdc++ explicit object parameters."
+    "reason": "Correct cross-version DWARF record layout, adapt CastXML GNU emulation for modern libstdc++, and recognize the standard-owned transparent comparator call operator."
   },
   "resolver": {
     "files": {
