@@ -43,9 +43,9 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | 2 | 0 |
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
-| C++20 | 316 / 332 | 316 | 70 | 16 |
-| C++23 | 326 / 351 | 326 | 81 | 25 |
-| C++26 | 329 / 407 | 329 | 84 | 78 |
+| C++20 | 317 / 332 | 317 | 71 | 15 |
+| C++23 | 326 / 351 | 326 | 82 | 25 |
+| C++26 | 329 / 407 | 329 | 85 | 78 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -55,15 +55,17 @@ preprocessor, line-marker, conditional-explicit, aggregate designator,
 three-way comparison, defaulted equality, hidden-friend equality,
 static and explicit-object lambdas, pack-index, enum-import, alternative
 operator, named Unicode, basic assembly, floating user-defined literal,
-built-in floating literal, narrow string array and character literal replays at that exact edition.
+built-in floating literal, narrow string array, character literal and elaborated
+enum parameter replays at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
 line-marker, conditional-explicit, aggregate designator, three-way comparison,
 defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index, enum-import, alternative operator, named Unicode, basic assembly,
-floating user-defined literal, built-in floating literal, narrow string array and character literal
-schedules below. The explicit-object lambda certificates cover
+floating user-defined literal, built-in floating literal, narrow string array,
+character literal and elaborated enum parameter schedules below. The
+explicit-object lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
 `fold-expression` heads in C++23 and C++26. Annex A heads can have
@@ -85,6 +87,34 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Elaborated enum parameters at C exports
+
+This witness registers `elaborated-enum-specifier` in C++20. C++23 and
+C++26 use the same syntax through the registered `elaborated-type-specifier`.
+The generator crosses two same-named enums in different namespaces with
+by-value, pointer and lvalue-reference parameters. Each type has four
+spellings using optional `enum` and `::`. GCC and Clang check the precise
+function type and confirm that each release exports the same C symbol.
+
+Lean proves that **36 of 576** ordered pairs are necessary and sufficient
+to preserve both resolved enum identities and both parameter forms. Both
+schedules compile all 24 spellings. The compact schedule adds 18
+spelling-only comparisons and a separate name-lookup control in which an
+ordinary declaration hides the enum unless the `enum` specifier is used.
+
+Clang and CastXML header snapshots use paired resolution evidence to
+distinguish `west::Code` from `east::Code` and treat `enum west::Code` and
+`enum ::west::Code` as equivalent. The saved comparison also checks the
+parameter type and pointer-depth findings independently. If either snapshot
+lacks resolution evidence, the checker uses the captured parameter spelling.
+The schedule covers the stated direct parameter forms. Arrays, nested
+declarators, and lookup through templates remain open for this certificate.
+
+```sh
+python -m formal.experiments.elaborated_enum_parameters enum-full.json --std c++20 --cc g++
+python -m formal.experiments.elaborated_enum_parameters enum-compact.json --std c++20 --cc clang++ --reduced
+```
 
 ### Direct character initializers
 

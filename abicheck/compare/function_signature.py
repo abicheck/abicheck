@@ -50,7 +50,7 @@ facts' own names, so those two are held by review rather than the scan. Pairing 
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -78,11 +78,13 @@ from .declined_comparisons import record_declined
 from .detection_memo import memoized
 from .noexcept_change import noexcept_changes
 from .parameter_facts import ParameterView, parameter_view
+from .parameter_spellings import enum_parameter_spellings, paired_parameter_spellings
 from .typedef_respelling import all_respelled
 
 if TYPE_CHECKING:
     from ..model.change import Change
     from ..model.declarations import Function
+    from ..model.entities import EnumType
     from ..model.identity import EntityId
 
 __all__ = [
@@ -115,6 +117,7 @@ class FunctionSignature:
     exception_spec: str | None = None
     vtable_index: int | None = None
     resolved_pack_index_types: tuple[str | None, ...] | None = None
+    resolved_enum_types: tuple[str | None, ...] | None = None
 
 
 def signature_of(entity: CanonicalEntity | None) -> FunctionSignature:
@@ -155,6 +158,7 @@ class FunctionSignatureIndex:
     #: index built in one ``detection_memo_scope`` so ~20 detectors read each
     #: function's views once; the entity is held so its ``id`` stays unique.
     views: dict[int, list[Any]] = field(default_factory=dict)
+    enum_names: frozenset[str] = frozenset()
 
     def entity_for(self, fn: Function) -> CanonicalEntity | None:
         entity = self.projected.get(id(fn))
@@ -175,7 +179,8 @@ class FunctionSignatureIndex:
         if entry[1] is None:
             entry[1] = signature_of(entry[0])
         sig: FunctionSignature = entry[1]
-        return sig
+        resolved = enum_parameter_spellings(fn, self.enum_names)
+        return replace(sig, resolved_enum_types=resolved) if resolved else sig
 
     def parameters_for(self, fn: Function) -> ParameterView:
         """``parameter_view(self.entity_for(fn))``, built once per entity."""
@@ -227,7 +232,10 @@ def _project(
 
 
 def function_signature_index(
-    semantic_ir: SemanticIR | None, functions: Iterable[Function]
+    semantic_ir: SemanticIR | None,
+    functions: Iterable[Function],
+    *,
+    enums: Iterable[EnumType] = (),
 ) -> FunctionSignatureIndex:
     """One side's index -- see the module docstring for the rule.
 
@@ -275,7 +283,12 @@ def function_signature_index(
     index = memoized(
         "function_signature_ir_index", ir_used, None, partial(SemanticIRIndex, ir_used)
     )
-    return FunctionSignatureIndex(index=index, projected=projected, views=views)
+    return FunctionSignatureIndex(
+        index=index,
+        projected=projected,
+        views=views,
+        enum_names=frozenset(e.qualified_name or e.name for e in enums if e.name),
+    )
 
 
 def _decline(mangled: str, what: str, both: bool) -> None:
@@ -389,19 +402,9 @@ def _params_changes(
             old.param_types is None and new.param_types is None,
         )
         return []
-    o_types, n_types = old.param_types, new.param_types
-    left, right = old.resolved_pack_index_types, new.resolved_pack_index_types
-    if (
-        old.is_extern_c
-        and new.is_extern_c
-        and left
-        and right
-        and len(left) == len(right) == len(o_types) == len(n_types)
-    ):
-        # Use resolved evidence only where both declarations supplied it.
-        paired = tuple(zip(o_types, n_types, left, right, strict=True))
-        o_types = tuple(a if a and b else written for written, _, a, b in paired)
-        n_types = tuple(b if a and b else written for _, written, a, b in paired)
+    o_types, n_types = paired_parameter_spellings(
+        old, new, old.param_types, new.param_types
+    )
     o_kinds = old.param_kinds or ("",) * len(o_types)
     n_kinds = new.param_kinds or ("",) * len(n_types)
     if len(o_types) != len(n_types):

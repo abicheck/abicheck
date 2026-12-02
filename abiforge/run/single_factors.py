@@ -48,6 +48,10 @@ from abiforge.model.consumer_witnesses import (
     parameter_client,
     probe_manifest,
 )
+from abiforge.model.elaborated_enum_parameters import (
+    EDITION as ELABORATED_ENUM_EDITION,
+    HEAD as ELABORATED_ENUM_HEAD,
+)
 from abiforge.model.floating_user_literal import (
     HEAD as FLOATING_USER_LITERAL_HEAD,
     MIN_EDITION as FLOATING_USER_LITERAL_EDITION,
@@ -147,6 +151,8 @@ def grammar_inventory():
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:
             registered.update(CHARACTER_ESCAPE_HEADS)
+        if edition.year == ELABORATED_ENUM_EDITION:
+            registered.add(ELABORATED_ENUM_HEAD)
         if edition.year >= FLOATING_USER_LITERAL_EDITION:
             registered.add(FLOATING_USER_LITERAL_HEAD)
         if edition.year >= THREE_WAY_EDITION:

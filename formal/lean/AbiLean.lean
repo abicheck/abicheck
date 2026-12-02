@@ -48,5 +48,6 @@ import AbiLean.FloatingUserLiteral
 import AbiLean.BuiltinFloatingLiteral
 import AbiLean.StringLiteralArrays
 import AbiLean.CharacterLiteralValues
+import AbiLean.ElaboratedEnumParameters
 import AbiLean.UsingEnumClassRetarget
 import AbiLean.UsingEnumRetarget

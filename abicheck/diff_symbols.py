@@ -450,16 +450,8 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     changes: list[Change] = []
     template_absence = TemplateInstanceAbsence(new, old)
     old_map, _reconciled_new_functions = reconciled_function_surfaces(old, new)
-    # ADR-049 Phase 2: the new side's matching index. A ``Mapping`` over the
-    # same keys ``public_functions`` returns -- so every loop below is
-    # unchanged and each function is still visited once -- plus the
-    # ambiguity-checked alias tier ``_match_old_function``'s extern-C fallback
-    # joins on. One shared primitive instead of a second hand-rolled multimap,
-    # the same way ``build_type_map`` already backs flat *type* matching.
-    # Since ADR-063 Phase 6B's function cohort (``compare/function_cutover.py``),
-    # built through ``SemanticIRIndex``/the legacy adapter rather than a
-    # direct ``AbiSnapshot.function_map`` read -- see that module's own
-    # docstring for why the *resolved* identity itself is unchanged.
+    # The index preserves exact matching and the ambiguity-checked C-name fallback.
+    # See compare/function_cutover.py for how SemanticIR supplies identity.
     new_map = function_identity_index(_reconciled_new_functions, new)
     _prewarm_elf_only_demangling(old_map, new_map)
 
@@ -486,11 +478,19 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
     matched_by_name: set[str] = set()
 
-    # ADR-063 6B function-signature cohort: the signature comparison reads
-    # each side's SemanticIR; pairing stays with the identity index above.
+    # Header enums anchor qualified names in the parameter projection.
+    # Each resolved position must be supported by both snapshots.
     signatures = (
-        function_signature_index(old.canonical_ir, old_map.values()),
-        function_signature_index(new.canonical_ir, new_map.values()),
+        function_signature_index(
+            old.canonical_ir,
+            old_map.values(),
+            enums=old_decls.enums if old.from_headers else (),
+        ),
+        function_signature_index(
+            new.canonical_ir,
+            new_map.values(),
+            enums=new.declarations.enums if new.from_headers else (),
+        ),
     )
     check_signature = functools.partial(
         _check_function_signature, signatures=signatures
