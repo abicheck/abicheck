@@ -149,6 +149,22 @@ def test_a_feature_still_gates_a_consumer_that_lacks_it() -> None:
     assert atomic.consumer_gap(STANDARD_BY_NAME["c11"]) is None
 
 
+@pytest.mark.parametrize(
+    ("op", "matching_std", "incompatible_std"),
+    [
+        ("dialect_cxx17_noexcept_in_function_type", "c++14", "c++17"),
+        ("dialect_cxx20_char8_t_parameter", "c++17", "c++20"),
+        ("dialect_rebuild_cxx23_control", "c++26", "c++11"),
+    ],
+)
+def test_dialect_rebuild_requires_a_consumer_that_can_link_the_old_library(
+    op: str, matching_std: str, incompatible_std: str
+) -> None:
+    rebuild = OP_BY_NAME[op]
+    assert rebuild.consumer_gap(STANDARD_BY_NAME[matching_std]) is None
+    assert rebuild.consumer_gap(STANDARD_BY_NAME[incompatible_std]) is not None
+
+
 # --- the feature table and its citations --------------------------------------
 
 
