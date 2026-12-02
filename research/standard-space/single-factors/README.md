@@ -80,18 +80,8 @@ Regenerate the C++26 column from the pinned source with
 The C++26 open list includes module interfaces and imports, reflection and
 splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
-
-### How many scenarios suffice
-
-Each certificate names the rule's observations, covers all distinct
-observations in its reference matrix and proves a lower bound on the
-number of rows required. When a row has one observation key, a minimum
-schedule needs one representative per key. For keys that retain the exact
-release pair, count the distinct outcomes for that pair. Some certificates
-require a row to cover several obligations, such as both a compile
-outcome and a directed regression. Those bounds use the joint obligations.
-Compiler and checker replays test that the chosen keys preserve the stated
-observations on their named toolchain profiles.
+See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
+for the counting method and the shared two-state models.
 
 ### Direct basic assembly in an inline function
 
@@ -968,12 +958,19 @@ python -m abiforge.run.lambda_binary_pack lambda-binary-literal-seeds-compact.js
 
 ### How many scenarios a rule needs
 
-The minimum depends on which observations the schedule preserves. This
-campaign supplies explicit contracts for 51 rules. The four C++14
+Each certificate names the observations it preserves and proves a lower
+bound on the required number of rows. When a row has one observation
+key, a minimum schedule needs one representative per key. For keys that
+retain the exact release pair, count its distinct outcomes. For a row
+that covers several obligations, such as a compile outcome and a directed
+regression, the proof uses the joint obligations. Compiler and checker
+replays verify the selected observations on the stated toolchain profiles.
+
+The shared two-state models supply explicit contracts for 51 rules. The four C++14
 rules cover binary digits, binary literals and both capture forms.
 The C++17 fixtures also cover folds, initializer scope, lookup, type
 specifiers, floating literals and preprocessing. The renamed
-floating-literal productions carry separate C++20 witnesses. Seventeen C++20
+`hexadecimal-floating-point-literal` production has a separate C++20 witness. Seventeen C++20
 rules cover forms of `requires`, concepts, constrained placeholders and
 template constraints. Three more witnesses exercise macro-expanded header names,
 attribute queries and `__VA_OPT__`.
