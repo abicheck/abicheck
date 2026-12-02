@@ -513,12 +513,49 @@ clients on all 20 headers, including exact pointer types, and compares
 GCC 14.2 and Clang 19.1.7 confirm the projection in C++23 and C++26
 with both frontends. The saved-snapshot CLI reports exact alias transitions,
 including for templates with an already-instantiated specialization.
-Top-level cv qualifiers on a by-value receiver, constrained templates,
-additional template parameters, and indirect aliases remain open.
+The next replay covers top-level cv qualifiers on a by-value receiver.
+Constrained templates, additional template parameters, and indirect
+aliases remain open.
 
 ```sh
 python -m abiforge.run.lambda_const_object value-full.json --std c++23 --value-and-rvalue-forms
 python -m abiforge.run.lambda_const_object value-compact.json --std c++23 --value-and-rvalue-forms --reduced
+```
+
+### C++23 top-level cv on by-value explicit-object lambda templates
+
+The fixture varies the four cv combinations and two spellings of a
+deduced value receiver. The client checks five exact operator pointer
+types with a fixed `int` return type. It calls each specialization and
+records the overload selected by the named `self` inside the body. With
+the `Receiver` template argument, the result identifies the declaration's
+cv qualifiers. With an explicit lvalue reference template argument,
+the result identifies the qualifiers of that reference's referent.
+
+Lean proves two minima over the same 64 ordered release pairs.
+
+| Preserved observation | Minimum |
+| --- | ---: |
+| The five exact pointer types when the rest of the signature is fixed | 1 |
+| The overload selected by the by-value `self` in both releases | 16 |
+
+AbiForge compiles and runs the client against all eight headers in both
+modes. It compares the 64 or 16 release pairs for the body schedule and
+checks each declaration against a forwarding receiver. Abicheck persists
+every top-level cv combination as the same by-value receiver category
+and reports that category's transitions to and from forwarding.
+The category records the receiver component of the signature. The
+replay measures body overload selection with the compiler, and a separate
+control shows that a cv-dependent return type can change the full
+operator pointer type. Clang may still emit a generic finding for
+different printed typedef spellings.
+
+GCC 14.2 and Clang 19.1.7 confirm both projections in C++23 and C++26
+with both header frontends.
+
+```sh
+python -m abiforge.run.lambda_value_cv value-cv-full.json --std c++23
+python -m abiforge.run.lambda_value_cv value-cv-compact.json --std c++23 --reduced
 ```
 
 ### How many scenarios a rule needs

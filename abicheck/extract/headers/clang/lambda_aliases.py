@@ -63,12 +63,13 @@ def _deduced_object_kind(record: dict[str, Any]) -> LambdaCallKind | None:
     if not isinstance(receiver, str) or not receiver or not isinstance(spelling, str):
         return None
     spelling = spelling.strip()
-    if spelling == receiver:
-        return LambdaCallKind.VALUE_EXPLICIT_OBJECT
-    if not spelling.endswith("&"):
-        return None
-    rvalue = spelling.endswith("&&")
-    parts = spelling[: -(2 if rvalue else 1)].split()
+    if spelling.endswith("&&"):
+        reference = "&&"
+    elif spelling.endswith("&"):
+        reference = "&"
+    else:
+        reference = ""
+    parts = spelling.removesuffix(reference).split()
     if parts and parts[-1] == receiver:
         qualifiers = parts[:-1]
     elif parts and parts[0] == receiver:
@@ -77,30 +78,23 @@ def _deduced_object_kind(record: dict[str, Any]) -> LambdaCallKind | None:
         return None
     match qualifiers:
         case []:
-            return (
-                LambdaCallKind.DEDUCED_EXPLICIT_OBJECT
-                if rvalue
-                else LambdaCallKind.LVALUE_EXPLICIT_OBJECT
-            )
+            lvalue = LambdaCallKind.LVALUE_EXPLICIT_OBJECT
+            rvalue = LambdaCallKind.DEDUCED_EXPLICIT_OBJECT
         case ["const"]:
-            return (
-                LambdaCallKind.CONST_RVALUE_EXPLICIT_OBJECT
-                if rvalue
-                else LambdaCallKind.CONST_LVALUE_EXPLICIT_OBJECT
-            )
+            lvalue = LambdaCallKind.CONST_LVALUE_EXPLICIT_OBJECT
+            rvalue = LambdaCallKind.CONST_RVALUE_EXPLICIT_OBJECT
         case ["volatile"]:
-            return (
-                LambdaCallKind.VOLATILE_RVALUE_EXPLICIT_OBJECT
-                if rvalue
-                else LambdaCallKind.VOLATILE_LVALUE_EXPLICIT_OBJECT
-            )
+            lvalue = LambdaCallKind.VOLATILE_LVALUE_EXPLICIT_OBJECT
+            rvalue = LambdaCallKind.VOLATILE_RVALUE_EXPLICIT_OBJECT
         case ["const", "volatile"] | ["volatile", "const"]:
-            return (
-                LambdaCallKind.CONST_VOLATILE_RVALUE_EXPLICIT_OBJECT
-                if rvalue
-                else LambdaCallKind.CONST_VOLATILE_LVALUE_EXPLICIT_OBJECT
-            )
-    return None
+            lvalue = LambdaCallKind.CONST_VOLATILE_LVALUE_EXPLICIT_OBJECT
+            rvalue = LambdaCallKind.CONST_VOLATILE_RVALUE_EXPLICIT_OBJECT
+        case _:
+            return None
+    if not reference:
+        # Top-level cv is dropped from the function parameter type.
+        return LambdaCallKind.VALUE_EXPLICIT_OBJECT
+    return rvalue if reference == "&&" else lvalue
 
 
 def _call_operator_kind(alias: dict[str, Any]) -> LambdaCallKind | None:
