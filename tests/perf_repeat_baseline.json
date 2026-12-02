@@ -17,7 +17,7 @@
     "abicheck/compare/declined_comparisons.py(declined_scope)": 831,
     "abicheck/compare/dedup_key.py(hashable_value)": 1661,
     "abicheck/compare/detection_memo.py(detection_memo_scope)": 14,
-    "abicheck/compare/detection_memo.py(memoized)": 778,
+    "abicheck/compare/detection_memo.py(memoized)": 777,
     "abicheck/compare/edge_query.py(EdgeEvidence._records_record)": 28,
     "abicheck/compare/edge_query.py(EdgeEvidence.coverage_records)": 196,
     "abicheck/compare/edge_query.py(debug_coverage_record)": 104,
@@ -248,7 +248,7 @@
     "abicheck/model/signature_normalization.py(_strip_cv_tokens_outside_nesting)": 35,
     "abicheck/model/signature_normalization.py(canonicalize_function_signature_param_type)": 563,
     "abicheck/model/snapshot.py(AbiSnapshot.canonical_ir)": 488,
-    "abicheck/model/snapshot.py(AbiSnapshot.declarations)": 4764,
+    "abicheck/model/snapshot.py(AbiSnapshot.declarations)": 4751,
     "abicheck/model/snapshot.py(AbiSnapshot.function_map)": 566,
     "abicheck/model/snapshot.py(AbiSnapshot.index)": 196,
     "abicheck/model/snapshot.py(AbiSnapshot.type_by_name)": 312,
@@ -323,5 +323,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 234930
+  "total": 234916
 }

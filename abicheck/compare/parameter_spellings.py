@@ -12,8 +12,8 @@ from ..model.availability import FactStatus
 from ..model.vocabulary import ParamKind
 
 if TYPE_CHECKING:
+    from ..model.declaration_store import Declarations
     from ..model.declarations import Function, Param
-    from ..model.snapshot import AbiSnapshot
 
 _DIRECT_NAMED_TYPE = re.compile(
     r"(?P<prefix>(?:(?:enum|const|volatile)\s+)*)"
@@ -35,12 +35,7 @@ class HeaderParameterEvidence:
     aliases: Mapping[str, str]
 
     @classmethod
-    def from_snapshot(
-        cls, snapshot: AbiSnapshot | None
-    ) -> HeaderParameterEvidence | None:
-        if snapshot is None or not snapshot.from_headers:
-            return None
-        declarations = snapshot.declarations
+    def from_declarations(cls, declarations: Declarations) -> HeaderParameterEvidence:
         names = frozenset(
             e.qualified_name or e.name for e in declarations.enums if e.name
         )

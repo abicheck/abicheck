@@ -459,8 +459,9 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     # old surface's scope-qualified owner classes, and per-class virtual
     # signatures (to skip inherited overrides). See ``virtual_method_addition``.
     old_decls = old.declarations
+    new_decls = new.declarations
     old_types = build_type_map(old_decls.types)
-    new_types = build_type_map(new.declarations.types)
+    new_types = build_type_map(new_decls.types)
     old_owner_classes = {
         owner for f in old_map.values() if (owner := owner_class_of(f)) is not None
     }
@@ -481,10 +482,14 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     # Each resolved parameter position needs evidence from both snapshots.
     signatures = (
         function_signature_index(
-            old.canonical_ir, old_map.values(), header_snapshot=old
+            old.canonical_ir,
+            old_map.values(),
+            header_declarations=old_decls if old.from_headers else None,
         ),
         function_signature_index(
-            new.canonical_ir, new_map.values(), header_snapshot=new
+            new.canonical_ir,
+            new_map.values(),
+            header_declarations=new_decls if new.from_headers else None,
         ),
     )
     check_signature = functools.partial(

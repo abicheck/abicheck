@@ -71,9 +71,9 @@ from .typedef_respelling import all_respelled
 
 if TYPE_CHECKING:
     from ..model.change import Change
+    from ..model.declaration_store import Declarations
     from ..model.declarations import Function
     from ..model.identity import EntityId
-    from ..model.snapshot import AbiSnapshot
 
 __all__ = [
     "FunctionSignature",
@@ -238,7 +238,7 @@ def function_signature_index(
     semantic_ir: SemanticIR | None,
     functions: Iterable[Function],
     *,
-    header_snapshot: AbiSnapshot | None = None,
+    header_declarations: Declarations | None = None,
 ) -> FunctionSignatureIndex:
     """Index and memoize the signature projections for one operand."""
     covered = semantic_ir is not None and semantic_ir_covers_kind(
@@ -282,11 +282,18 @@ def function_signature_index(
         index=index,
         projected=projected,
         views=views,
-        header=HeaderParameterEvidence.from_snapshot(header_snapshot),
-        header_views=memoized(
-            "function_signature_header_views", header_snapshot, None, dict
+        header=memoized(
+            "function_signature_header",
+            header_declarations,
+            None,
+            partial(HeaderParameterEvidence.from_declarations, header_declarations),
         )
-        if header_snapshot is not None
+        if header_declarations is not None
+        else None,
+        header_views=memoized(
+            "function_signature_header_views", header_declarations, None, dict
+        )
+        if header_declarations is not None
         else {},
     )
 
