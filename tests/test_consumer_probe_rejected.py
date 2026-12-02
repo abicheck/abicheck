@@ -2,23 +2,137 @@
 
 import json
 import shutil
+from dataclasses import replace
 
 import pytest
 
 from abicheck.diff_build_config import diff_matrix
 from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.probe_matrix import Probe, ProbeConfiguration, ProbeSpec
 from abicheck.probe_harness import parse_probe_spec, run_probe_matrix
 from abicheck.workflows.findings import load_matrix_snapshot, write_matrix_snapshot
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.consumer_witnesses import PROJECT_CONTROLS, probe_manifest
 from abiforge.model.single_factors import HEADERS
 from abiforge.model.static_assert_messages import PROBES, reason
+from abiforge.run.lambda_static import build_release
 from abiforge.run.single_factors import run
 from abiforge.run.toolchains import std_flag_for_driver
 from formal.experiments.static_assert_messages import build, check_pair
 from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = pytest.mark.integration
+
+
+def test_gcc_json_diagnostic_preserves_friend_access_rejection(tmp_path):
+    compiler = "g++"
+    if not all(shutil.which(tool) for tool in (compiler, "nm")):
+        pytest.skip("requires GCC and binutils")
+    flags = ("-std=c++17", "-fdiagnostics-format=json")
+    probe = Probe(
+        "read",
+        ("api.hpp",),
+        "struct Reader { int read(Vault& v) { return v.value; } };",
+    )
+    releases = []
+    for label, friend in (("old", "friend struct Reader;"), ("new", "")):
+        root = tmp_path / label
+        _, library = build_release(
+            root,
+            compiler,
+            flags[0],
+            f'extern "C" int anchor();\nclass Vault {{ int value = 0; {friend} }};\n',
+        )
+        matrix = run_probe_matrix(
+            ProbeSpec(
+                "read-value",
+                (
+                    ProbeConfiguration(
+                        "json", compiler, flags, include_dirs=(str(root),)
+                    ),
+                ),
+                (probe,),
+                release_root=str(root),
+            ),
+            library_name=library.name,
+            version=label,
+            work_dir=root / "probes",
+            snapshot=False,
+        )
+        releases.append((root, library, matrix))
+    old, new = releases
+    assert old[2].results[0].object_path
+    assert new[2].results[0].error and "is private" in new[2].results[0].error
+    expected = [(ChangeKind.CONSUMER_PROBE_REJECTED, "json/read")]
+    assert [
+        (change.kind, change.symbol) for change in diff_matrix(old[2], new[2])
+    ] == expected
+
+    given = parse_probe_spec(
+        {
+            "name": "diagnostics",
+            "configurations": [
+                {"id": "json", "compiler": compiler, "flags": list(flags)}
+            ],
+            "probes": [
+                {"name": probe.name, "headers": list(probe.headers), "body": probe.body}
+            ],
+        }
+    )
+    assert given.configurations[0].flags == flags
+
+    diagnostic = run(
+        [compiler, *flags, "-I", new[0], "-fsyntax-only", "-x", "c++", "-"],
+        new[0],
+        probe.render(),
+        check=False,
+    )
+    assert diagnostic.returncode == 1
+    entries = json.loads(diagnostic.stderr)
+    assert entries[0]["locations"][0]["caret"]["line"] > 0
+    raw_error = "compilation failed (rc=1): " + diagnostic.stderr.strip()
+    legacy = replace(new[2], results=[replace(new[2].results[0], error=raw_error)])
+    assert [
+        (change.kind, change.symbol) for change in diff_matrix(old[2], legacy)
+    ] == expected
+
+    report = tmp_path / "report.json"
+    old_path, new_path = old[0] / "matrix.json", new[0] / "matrix.json"
+    write_matrix_snapshot(old[2], old_path)
+    write_matrix_snapshot(legacy, new_path)
+    result = run(
+        abicheck_command(
+            "compare",
+            old[1],
+            new[1],
+            "--build-info",
+            f"old={old_path}",
+            "--build-info",
+            f"new={new_path}",
+            "-o",
+            f"json={report}",
+        ),
+        tmp_path,
+        check=False,
+    )
+    assert result.returncode == 2, result.stderr
+    data = json.loads(report.read_text())
+    assert data["verdict"] == "API_BREAK"
+    assert [(change["kind"], change["symbol"]) for change in data["changes"]] == [
+        ("consumer_probe_rejected", "json/read")
+    ]
+    assert "is private" in data["changes"][0]["description"]
+
+    for entry in (
+        {
+            "kind": "error",
+            "message": "example.cpp:2: error: unlocated",
+            "locations": [],
+        },
+        {**entries[0], "kind": "warning"},
+    ):
+        legacy.results[0].error = "compilation failed (rc=1): " + json.dumps([entry])
+        assert not diff_matrix(old[2], legacy)
 
 
 @pytest.mark.parametrize(

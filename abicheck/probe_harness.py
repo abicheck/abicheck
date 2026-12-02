@@ -77,6 +77,8 @@ from .model.probe_matrix import (
     ProbeConfiguration,
     ProbeResult,
     ProbeSpec,
+    gcc_json_probe_error,
+    is_gcc_json_probe_diagnostic,
     plain_probe_diagnostic,
 )
 
@@ -116,6 +118,7 @@ _SAFE_FLAG_PREFIXES = (
 _SAFE_FLAG_EXACT = {
     "-ansi",
     "-fexceptions",
+    "-fdiagnostics-format=json",
     "-fno-exceptions",
     "-frtti",
     "-fno-rtti",
@@ -318,11 +321,21 @@ def _compile_probe(
     if proc.returncode != 0:
         # GCC often ends with a caret and Clang with an error count. Keep
         # the actionable error (including its location) in the matrix.
-        lines = plain_probe_diagnostic(proc.stderr).strip().splitlines()
-        reason = next(
-            (line for line in lines if ": error:" in line or ": fatal error:" in line),
-            lines[-1] if lines else "",
-        )
+        diagnostic = plain_probe_diagnostic(proc.stderr).strip()
+        if is_gcc_json_probe_diagnostic(diagnostic):
+            reason = (
+                gcc_json_probe_error(diagnostic) or "no source-located GCC JSON error"
+            )
+        else:
+            lines = diagnostic.splitlines()
+            reason = next(
+                (
+                    line
+                    for line in lines
+                    if ": error:" in line or ": fatal error:" in line
+                ),
+                lines[-1] if lines else "",
+            )
         return None, f"compilation failed (rc={proc.returncode}): {reason}"
     return obj_path, None
 

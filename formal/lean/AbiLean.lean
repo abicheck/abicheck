@@ -56,6 +56,7 @@ import AbiLean.Labels
 import AbiLean.ModuleExports
 import AbiLean.ClassPropertySequences
 import AbiLean.StructuredBindings
+import AbiLean.FriendTypeLists
 import AbiLean.ModuleReexports
 import AbiLean.ModulePartitions
 import AbiLean.GlobalModuleFragment

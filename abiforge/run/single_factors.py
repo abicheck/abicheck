@@ -73,6 +73,10 @@ from abiforge.model.floating_user_literal import (
     MIN_EDITION as FLOATING_USER_LITERAL_EDITION,
 )
 from abiforge.model.fold_expanded_subsumption import LOGICAL_OPERATOR_HEAD
+from abiforge.model.friend_type_lists import (
+    HEADS as FRIEND_TYPE_LIST_HEADS,
+    MIN_EDITION as FRIEND_TYPE_LIST_EDITION,
+)
 from abiforge.model.global_module_fragment import (
     HEAD as GLOBAL_MODULE_FRAGMENT_HEAD,
     MIN_EDITION as GLOBAL_MODULE_FRAGMENT_EDITION,
@@ -248,6 +252,8 @@ def grammar_inventory():
             registered.add(CLASS_PROPERTY_SEQUENCE_HEAD)
         if edition.year >= STRUCTURED_BINDING_EDITION:
             registered.update(STRUCTURED_BINDING_HEADS)
+        if edition.year >= FRIEND_TYPE_LIST_EDITION:
+            registered.update(FRIEND_TYPE_LIST_HEADS)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:

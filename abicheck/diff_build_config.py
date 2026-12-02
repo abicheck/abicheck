@@ -43,7 +43,11 @@ from typing import TYPE_CHECKING
 from .diff_helpers import make_change
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
-from .model.probe_matrix import plain_probe_diagnostic
+from .model.probe_matrix import (
+    gcc_json_probe_error,
+    is_gcc_json_probe_diagnostic,
+    plain_probe_diagnostic,
+)
 from .model.surface_facts import in_public_surface
 
 if TYPE_CHECKING:
@@ -243,16 +247,23 @@ def detect_consumer_probe_rejected(
         if r.object_path and r.witness_digest and not r.error
     }
     changes = []
+    prefix = "compilation failed (rc=1):"
     for r in new.results:
         key = (r.configuration_id, r.probe_id)
         if old_counts[key] != 1 or new_counts[key] != 1:
             continue
         if (*key, r.witness_digest) not in accepted:
             continue
-        if not r.error or not r.error.startswith("compilation failed (rc=1):"):
+        if not r.error or not r.error.startswith(prefix):
             continue
         reason = plain_probe_diagnostic(r.error)
-        if not re.search(r":\d+(?::\d+)?: error:", reason):
+        diagnostic = reason[len(prefix) :].lstrip()
+        if is_gcc_json_probe_diagnostic(diagnostic):
+            located = gcc_json_probe_error(diagnostic)
+            if located is None:
+                continue
+            reason = f"{prefix} {located}"
+        elif not re.search(r":\d+(?::\d+)?: error:", diagnostic):
             continue
         name = f"{r.configuration_id}/{r.probe_id}"
         changes.append(

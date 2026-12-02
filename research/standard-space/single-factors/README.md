@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 371 / 407 | 371 | 127 | 36 |
+| C++26 | 374 / 407 | 374 | 130 | 33 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -63,7 +63,8 @@ global module fragment, private module fragment, complete module files with
 conditional private fragments, namespaced module exports, primary module
 attributes, module line directives, keywords, Unicode identifiers, embedded
 resources, deleted function bodies, static assertion messages, class
-property sequences and structured bindings at that exact edition.
+property sequences, structured bindings and friend type lists at that exact
+edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -79,7 +80,7 @@ conditional module preprocessor fragment schedule, the complete module file
 schedule and the private fragment, namespaced module export, primary module
 attribute, module line directive, keyword, Unicode identifier,
 embedded-resource, deleted-body, static assertion message, class property
-sequence and structured binding projections.
+sequence, structured binding and friend type list projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -103,6 +104,34 @@ statements, structured bindings and the remaining pack-index forms. A
 registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Friend type lists
+
+The C++26 witness covers `friend-type-declaration`,
+`friend-type-specifier-list` and `friend-type-specifier`. It varies
+access for two independent classes and keeps an always-granted sibling.
+The four spellings use plain type names, elaborated types, qualified
+`typename` names and reversed list order. A separate pack-expansion control
+checks that the listed instantiation grants access and another rejects it.
+GCC 15 compiles each consumer independently in strict C++26 mode.
+
+The saved consumer matrices use text and GCC JSON diagnostics. abicheck
+reports the exact `consumer_probe_rejected` and `API_BREAK` when a matching
+client loses access to the private member and ELF exports are unchanged.
+The comparison also accepts a complete stored GCC JSON document. Warnings
+and errors without source locations carry no rejection finding.
+
+The [Lean certificate](../../../formal/lean/AbiLean/FriendTypeLists.lean)
+keeps 16 of 256 ordered comparisons to preserve both access bits on each
+side. The full and compact replays agree on verdicts and finding identities
+for both diagnostic formats. Both schedules build all 16 releases and check
+12 spelling controls. The certificate covers the declared consumers and
+their access transitions.
+
+```bash
+python -m formal.experiments.friend_type_lists friend-lists-full.json --cc g++-15
+python -m formal.experiments.friend_type_lists friend-lists-compact.json --cc g++-15 --reduced
+```
 
 ### Structured bindings
 
