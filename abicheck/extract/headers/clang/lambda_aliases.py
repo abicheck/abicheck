@@ -23,15 +23,15 @@ def _children(node: dict[str, Any], kind: str) -> list[dict[str, Any]]:
     ]
 
 
-def _has_forwarding_object(record: dict[str, Any]) -> bool:
-    """Recognize a primary call template with one forwarding object parameter."""
+def _deduced_object_kind(record: dict[str, Any]) -> LambdaCallKind | None:
+    """Classify a reference to the primary call template's object type parameter."""
     templates = [
         child
         for child in _children(record, "FunctionTemplateDecl")
         if child.get("name") == "operator()" and not child.get("isImplicit")
     ]
     if len(templates) != 1:
-        return False
+        return None
     template = templates[0]
     parameters = [
         child
@@ -45,27 +45,32 @@ def _has_forwarding_object(record: dict[str, Any]) -> bool:
         and not _children(method, "TemplateArgument")
     ]
     if len(parameters) != 1 or len(patterns) != 1:
-        return False
+        return None
     template_parameter = parameters[0]
     if template_parameter.get(
         "kind"
     ) != "TemplateTypeParmDecl" or template_parameter.get("isParameterPack"):
-        return False
+        return None
     params = _children(patterns[0], "ParmVarDecl")
     if not params or not params[0].get("explicitObjectParameter"):
-        return False
+        return None
     receiver = (
         "auto"
         if template_parameter.get("isImplicit")
         else template_parameter.get("name")
     )
     spelling = (params[0].get("type") or {}).get("qualType")
-    return (
-        isinstance(receiver, str)
-        and bool(receiver)
-        and isinstance(spelling, str)
-        and ("".join(spelling.split()) == f"{receiver}&&")
-    )
+    if not isinstance(receiver, str) or not receiver or not isinstance(spelling, str):
+        return None
+    spelling = spelling.strip()
+    if spelling.endswith("&&") and spelling[:-2].strip() == receiver:
+        return LambdaCallKind.DEDUCED_EXPLICIT_OBJECT
+    if spelling.endswith("&") and spelling[:-1].split() in (
+        ["const", receiver],
+        [receiver, "const"],
+    ):
+        return LambdaCallKind.CONST_LVALUE_EXPLICIT_OBJECT
+    return None
 
 
 def _call_operator_kind(alias: dict[str, Any]) -> LambdaCallKind | None:
@@ -93,8 +98,8 @@ def _call_operator_kind(alias: dict[str, Any]) -> LambdaCallKind | None:
         for method in _children(records[0], "CXXMethodDecl")
         if method.get("name") == "operator()" and not method.get("isImplicit")
     ]
-    if not methods and _has_forwarding_object(records[0]):
-        return LambdaCallKind.DEDUCED_EXPLICIT_OBJECT
+    if not methods:
+        return _deduced_object_kind(records[0])
     if len(methods) != 1:
         return None
     method = methods[0]

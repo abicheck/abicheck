@@ -31,5 +31,6 @@ import AbiLean.HiddenFriendEquality
 import AbiLean.LambdaStatic
 import AbiLean.LambdaExplicitObject
 import AbiLean.LambdaDeducedObject
+import AbiLean.LambdaConstObject
 import AbiLean.UsingEnumClassRetarget
 import AbiLean.UsingEnumRetarget

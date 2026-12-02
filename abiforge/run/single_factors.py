@@ -1,5 +1,7 @@
 """Run individual C++ type edits and compiler option changes on Linux x86-64."""
 
+from __future__ import annotations
+
 import argparse
 import csv
 import hashlib
@@ -8,8 +10,10 @@ import os
 import platform
 import subprocess
 import tempfile
+from collections.abc import Sequence
 from contextlib import nullcontext
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from abiforge.checkers.abicheck import (
     judged,
@@ -65,6 +69,9 @@ from abiforge.model.three_way_comparison import (
     MIN_EDITION as THREE_WAY_EDITION,
 )
 from abiforge.model.using_enum import DECLARATION, DECLARATOR, MIN_EDITION
+
+if TYPE_CHECKING:
+    from abiforge.checkers.abicheck import AbiSnapshot
 
 MAP = (
     Path(__file__).resolve().parents[2]
@@ -130,7 +137,13 @@ def grammar_inventory():
     return editions
 
 
-def run(args, cwd, source=None, *, check=True):
+def run(
+    args: Sequence[str | Path],
+    cwd: str | Path | None,
+    source: str | None = None,
+    *,
+    check: bool = True,
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         args,
         cwd=cwd,
@@ -143,7 +156,9 @@ def run(args, cwd, source=None, *, check=True):
     )
 
 
-def inspect(library, header, backend, flags):
+def inspect(
+    library: Path, header: Path, backend: str, flags: Sequence[str]
+) -> AbiSnapshot:
     return snapshot(
         library,
         [header],

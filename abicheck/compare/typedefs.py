@@ -184,6 +184,9 @@ _LAMBDA_POINTER_FORMS: dict[str, str] = {
     LambdaCallKind.STATIC: "function pointer",
     LambdaCallKind.EXPLICIT_OBJECT: "function pointer with explicit object parameter",
     LambdaCallKind.DEDUCED_EXPLICIT_OBJECT: "function template with deduced explicit object parameter",
+    LambdaCallKind.CONST_LVALUE_EXPLICIT_OBJECT: (
+        "function template with const lvalue explicit object parameter"
+    ),
 }
 
 

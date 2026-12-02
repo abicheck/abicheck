@@ -60,8 +60,10 @@ certificate column covers the acceptance, coroutine, conditional branches,
 line-marker, conditional-explicit, aggregate designator, three-way comparison,
 defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index and enum-import
-schedules below. Annex A heads can have several alternatives with distinct
-semantic effects.
+schedules below. The forwarding and const lvalue lambda certificates cover
+additional alternatives of the already counted `lambda-declarator` and
+`parameter-declaration` heads in C++23 and C++26. Annex A heads can have
+several alternatives with distinct semantic effects.
 
 C++26 is pinned to the [WG21 N5054 source](https://github.com/cplusplus/draft/tree/45b03900ecb77e8964ba0c8e5ae1063387c2b7de/source).
 The C++26 lane replays 330 registered edits across 299 heads using GCC 14.2
@@ -416,13 +418,47 @@ Clang's separate comparison of printed typedef spellings can still report
 a generic typedef change for that edit.
 
 An independent `this const auto&` control accepts the lvalue client and
-rejects the rvalue client. Abicheck leaves that form unobserved in the new
-classification. General receiver changes, constraints, additional deduced
-parameters, and indirect aliases remain outside this certificate.
+rejects the rvalue client. The next replay covers that form and its
+interactions with the concrete and forwarding forms.
 
 ```sh
 python -m abiforge.run.lambda_deduced_object deduced-object-full.json --std c++23
 python -m abiforge.run.lambda_deduced_object deduced-object-compact.json --std c++23 --reduced
+```
+
+### C++23 const lvalue explicit-object lambda templates
+
+The fixture adds `this auto const&` and `<class Self>(this Self const&, int)`
+to the concrete and forwarding forms above. With the explicit template
+argument `Receiver`, the forwarding form yields a `Receiver&&` function
+pointer and the const lvalue form yields a `const Receiver&` function
+pointer. Clients using `Receiver&` or `const Receiver&` as the explicit
+template argument compile against both templates.
+
+Lean proves that **30 of 216** scenarios are necessary and sufficient
+for the ordered receiver forms and the two compiler acceptance results.
+Each of the three same-form release pairs has two distinct outcomes.
+Each of the six changed-form pairs has four. The two shared lvalue
+clients reproduce outcomes already represented for each pair. AbiForge
+still compiles all six clients against both spellings of every form. The
+full and compact schedules compare 36 and nine release pairs respectively,
+and both check the spelling controls. GCC 14.2 and Clang 19.1.7 confirm full
+and compact results in C++23 and C++26 using both header frontends.
+Strict C++20 rejects the syntax.
+
+Both frontends persist the newly observed form. The saved-snapshot CLI
+reports the exact alias transition between each form, including after the
+const lvalue template has been instantiated. A same-named template whose
+object type is the unrelated identifier `constSelf` remains unclassified.
+The certificate covers client acceptance, with each compiler separately
+checking the exact pointer type required by each client. Mutable lvalue
+and volatile receivers, constrained or additional template parameters,
+and indirect aliases remain open. Clang can still report a separate
+change in the printed typedef spelling between equivalent declarations.
+
+```sh
+python -m abiforge.run.lambda_const_object const-object-full.json --std c++23
+python -m abiforge.run.lambda_const_object const-object-compact.json --std c++23 --reduced
 ```
 
 ### How many scenarios a rule needs

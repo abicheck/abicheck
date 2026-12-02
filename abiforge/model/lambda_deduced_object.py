@@ -6,6 +6,8 @@ from .lambda_explicit_object import ALIAS as ALIAS, HEADS as HEADS, POINTER_FORM
 
 State = tuple[bool, bool]
 KINDS = ("explicit_object", "deduced_explicit_object")
+CONST_LVALUE_KIND = "const_lvalue_explicit_object"
+CONST_LVALUE_FORM = "function template with const lvalue explicit object parameter"
 DECLARATION_FORMS = (
     POINTER_FORMS[2],
     "function template with deduced explicit object parameter",
@@ -32,12 +34,16 @@ _DECLARATORS = (
     ("(this const Receiver& self, int n)", "(this Receiver const &self, int n)"),
     ("(this auto&& self, int n)", "<class Self>(this Self&& self, int n)"),
 )
+_CONST_DECLARATORS = (
+    "(this auto const& self, int n)",
+    "<class Self>(this Self const& self, int n)",
+)
 
 
 def header(state: State, *, const_receiver: bool = False) -> str:
     deduced, alternate = state
     declarator = (
-        "(this auto const& self, int n)"
+        _CONST_DECLARATORS[alternate]
         if const_receiver
         else _DECLARATORS[deduced][alternate]
     )

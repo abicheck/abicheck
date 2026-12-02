@@ -16,6 +16,8 @@ from abiforge.model.lambda_deduced_object import (
     ALIAS,
     CLIENT_PREAMBLE,
     CLIENTS,
+    CONST_LVALUE_FORM,
+    CONST_LVALUE_KIND,
     DECLARATION_FORMS,
     HEADS,
     KINDS,
@@ -36,6 +38,38 @@ TABLE = (
 )
 
 
+def compile_clients(
+    root: Path,
+    cc: str,
+    flag: str,
+    preamble: str,
+    clients: tuple[str, ...],
+    expected: tuple[bool, ...],
+) -> tuple[bool, ...]:
+    observed = []
+    for index, (source, should_accept) in enumerate(
+        zip(clients, expected, strict=True)
+    ):
+        result = run(
+            [cc, flag, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
+            root,
+            preamble + source + "\n",
+            check=False,
+        )
+        accepted = result.returncode == 0
+        if accepted != should_accept or (
+            not accepted
+            and (
+                result.returncode != 1 or "static assertion failed" not in result.stderr
+            )
+        ):
+            raise ValueError(
+                f"{root.name} client {index}: unexpected result: {result.stderr}"
+            )
+        observed.append(accepted)
+    return tuple(observed)
+
+
 def build(
     root: Path,
     cc: str,
@@ -54,51 +88,31 @@ def build(
         if const_receiver
         else tuple(accepts(deduced, client) for client in range(len(CLIENTS)))
     )
-    observed = []
-    for index, source in enumerate(CLIENTS):
-        result = run(
-            [cc, flag, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
-            root,
-            CLIENT_PREAMBLE + source + "\n",
-            check=False,
-        )
-        accepted = result.returncode == 0
-        if accepted != expected[index] or (
-            not accepted
-            and (
-                result.returncode != 1 or "static assertion failed" not in result.stderr
-            )
-        ):
-            raise ValueError(
-                f"{state} client {index}: unexpected result: {result.stderr}"
-            )
-        observed.append(accepted)
+    observed = compile_clients(root, cc, flag, CLIENT_PREAMBLE, CLIENTS, expected)
     snapshot = inspect(library, api, backend, [flag])
-    expected_kinds = {"unchanged::Callback": "member"}
-    if not const_receiver:
-        expected_kinds[ALIAS] = KINDS[deduced]
+    expected_kinds = {
+        "unchanged::Callback": "member",
+        ALIAS: CONST_LVALUE_KIND if const_receiver else KINDS[deduced],
+    }
     if snapshot.lambda_call_kinds != expected_kinds:
         raise ValueError(
             f"{backend} {state}: wrong lambda call forms {snapshot.lambda_call_kinds}"
         )
-    return snapshot, tuple(observed)
+    return snapshot, observed
 
 
-def _check(
-    backend: str, old: AbiSnapshot, new: AbiSnapshot, before: bool, after: bool
+def check_transition(
+    backend: str, old: AbiSnapshot, new: AbiSnapshot, before: str, after: str
 ) -> None:
     verdict, _, _, findings = judged(old, new)
+    forms = (*DECLARATION_FORMS, CONST_LVALUE_FORM)
     exact = [
         (f.symbol, f.old_value, f.new_value)
         for f in findings
         if f.kind == "TYPEDEF_BASE_CHANGED"
-        and (f.old_value in DECLARATION_FORMS or f.new_value in DECLARATION_FORMS)
+        and (f.old_value in forms or f.new_value in forms)
     ]
-    expected = (
-        []
-        if before == after
-        else [("Callback", DECLARATION_FORMS[before], DECLARATION_FORMS[after])]
-    )
+    expected = [] if before == after else [("Callback", before, after)]
     if exact != expected or (expected and verdict not in {"API_BREAK", "BREAKING"}):
         raise ValueError(
             f"{backend} {before} -> {after}: {verdict} {exact}; expected {expected}"
@@ -113,7 +127,7 @@ def replay(
         raise ValueError(f"{cc} cannot select {edition}")
     flag = f"-std={standard}"
     check_cxx20_rejects_explicit_object(root, cc, header((True, False)))
-    states = tuple(product((False, True), repeat=2))
+    states = tuple(product((False, True), (False, True)))
     releases = {
         state: build(root / f"release-{i}", cc, flag, backend, state)
         for i, state in enumerate(states)
@@ -137,11 +151,18 @@ def replay(
         raise ValueError("compiler outcomes differ from the Lean projection")
     pairs = sorted({(old, new) for old, new, _ in selected})
     for old, new in pairs:
-        _check(backend, releases[old][0], releases[new][0], old[0], new[0])
+        check_transition(
+            backend,
+            releases[old][0],
+            releases[new][0],
+            DECLARATION_FORMS[old[0]],
+            DECLARATION_FORMS[new[0]],
+        )
     for deduced in (False, True):
         plain, alternate = releases[deduced, False][0], releases[deduced, True][0]
-        _check(backend, plain, alternate, deduced, deduced)
-        _check(backend, alternate, plain, deduced, deduced)
+        form = DECLARATION_FORMS[deduced]
+        check_transition(backend, plain, alternate, form, form)
+        check_transition(backend, alternate, plain, form, form)
     _, const_control = build(
         root / "const-receiver", cc, flag, backend, (True, False), const_receiver=True
     )
