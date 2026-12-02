@@ -4,7 +4,6 @@ import json
 import platform
 import shutil
 import subprocess
-import sys
 
 import pytest
 
@@ -14,6 +13,7 @@ from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.parameter_interactions import BOUNDARIES, FORMS, parameter_cases
 from abiforge.run.parameter_interactions import _compile_release, replay
 from abiforge.run.single_factors import DRAFT, inspect
+from tests._abicheck_subprocess import abicheck_command
 
 
 @pytest.mark.parametrize("standard", DRAFT)
@@ -114,7 +114,7 @@ def test_saved_castxml_parameter_changes_are_attributed_to_stable_exports(tmp_pa
         files.append(path)
     report = tmp_path / "changes.json"
     comparison = subprocess.run(
-        [sys.executable, "-m", "abicheck", "compare", *files, "-o", f"json={report}"],
+        abicheck_command("compare", *files, "-o", f"json={report}"),
         capture_output=True,
         text=True,
         timeout=60,
