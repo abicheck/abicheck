@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from abicheck.serialization import load_snapshot, save_snapshot
-from abiforge.model.lambda_binary_pack import header, literal_header
+from abiforge.model.lambda_binary_pack import header, literal_header, value_header
 from abiforge.model.lambda_constraints import ALIAS, KEY, OTHER_KEY, SIBLING_KEY
 from abiforge.run.lambda_static import build_release
 from abiforge.run.single_factors import inspect
@@ -20,8 +20,9 @@ from tests._abicheck_subprocess import abicheck_command
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ("clang", "castxml"))
+@pytest.mark.parametrize("value_pack", (False, True), ids=("type-pack", "value-pack"))
 def test_binary_lambda_pack_folds_survive_saved_compare(
-    tmp_path: Path, backend: str
+    tmp_path: Path, backend: str, value_pack: bool
 ) -> None:
     tools = ("clang++", "nm", "castxml") if backend == "castxml" else ("clang++", "nm")
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
@@ -46,22 +47,54 @@ def test_binary_lambda_pack_folds_survive_saved_compare(
     if probe.returncode:
         pytest.skip("requires Clang with C++23 explicit object parameters")
 
+    if value_pack:
+        sources = (
+            ("and", "// Élément\n" + value_header((1, False))),
+            (
+                "and-trailing",
+                value_header((1, True))
+                + "\nusing Address = decltype(&api::Callback::operator()<api::Neither, true, 1>);\n",
+            ),
+            ("negated", value_header((3, False))),
+            ("negated-trailing", value_header((3, True))),
+            ("or", value_header((5, True))),
+            ("zero", value_header((0, False))),
+        )
+        transitions = (
+            ("and", "and-trailing", False),
+            ("negated", "negated-trailing", False),
+            ("and-trailing", "negated-trailing", True),
+            ("and-trailing", "or", True),
+            ("and-trailing", "zero", True),
+            ("zero", "and-trailing", True),
+        )
+    else:
+        sources = (
+            ("and", "// Élément\n" + header((0, False))),
+            (
+                "and-trailing",
+                header((0, True))
+                + "\nusing Address = decltype(&api::Callback::operator()<api::Neither, true, api::OnlyA>);\n",
+            ),
+            ("negated", header((1, False))),
+            ("or", header((2, True))),
+            ("left", header((0, False), left=True)),
+            ("true", literal_header("&&", True)),
+            ("false", literal_header("&&", False)),
+            ("unary", literal_header("&&", None)),
+        )
+        transitions = (
+            ("and", "and-trailing", False),
+            ("and", "negated", True),
+            ("and", "or", True),
+            ("and", "left", True),
+            ("true", "false", True),
+            ("false", "true", True),
+            ("true", "unary", True),
+        )
     paths = {}
     constraints = {}
-    for label, source in (
-        ("and", "// Élément\n" + header((0, False))),
-        (
-            "and-trailing",
-            header((0, True))
-            + "\nusing Address = decltype(&api::Callback::operator()<api::Neither, true, api::OnlyA>);\n",
-        ),
-        ("negated", header((1, False))),
-        ("or", header((2, True))),
-        ("left", header((0, False), left=True)),
-        ("true", literal_header("&&", True)),
-        ("false", literal_header("&&", False)),
-        ("unary", literal_header("&&", None)),
-    ):
+    for label, source in sources:
         api, library = build_release(tmp_path / label, "clang++", "-std=c++23", source)
         snap = inspect(library, api, backend, ["-std=c++23"])
         paths[label] = tmp_path / f"{label}.json"
@@ -77,21 +110,13 @@ def test_binary_lambda_pack_folds_survive_saved_compare(
         constraints[label] = stored[KEY]
         if label == "or":
             assert stored[KEY] == stored[SIBLING_KEY]
-    assert constraints["and"] == constraints["and-trailing"]
-    assert (
-        len({value for label, value in constraints.items() if label != "and-trailing"})
-        == 7
-    )
+    primary = {
+        value for label, value in constraints.items() if not label.endswith("-trailing")
+    }
+    assert len(primary) == (4 if value_pack else 7)
 
-    for before, after, changed in (
-        ("and", "and-trailing", False),
-        ("and", "negated", True),
-        ("and", "or", True),
-        ("and", "left", True),
-        ("true", "false", True),
-        ("false", "true", True),
-        ("true", "unary", True),
-    ):
+    for before, after, changed in transitions:
+        assert (constraints[before] != constraints[after]) == changed
         report = tmp_path / f"{before}-to-{after}.json"
         proc = subprocess.run(
             abicheck_command(

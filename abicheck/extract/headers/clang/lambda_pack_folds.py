@@ -70,20 +70,32 @@ def _operator(
     return None
 
 
-def _boolean_initializer(node: dict[str, Any]) -> bool:
-    """The supported initializer is a literal or a bool template value, optionally negated."""
-    if (node.get("type") or {}).get("qualType") != "bool":
-        return False
-    if node.get("kind") == "CXXBoolLiteralExpr":
-        return isinstance(node.get("value"), bool)
-    if node.get("kind") == "UnaryOperator" and node.get("opcode") == "!":
+def _without_parens(node: dict[str, Any]) -> dict[str, Any] | None:
+    while node.get("kind") == "ParenExpr":
         children = ast_inner(node)
         if len(children) != 1 or not isinstance(children[0], dict):
-            return False
+            return None
         node = children[0]
-    declaration = node.get("referencedDecl")
+    return node
+
+
+def _boolean_initializer(node: dict[str, Any]) -> bool:
+    """The supported initializer is a literal or a bool template value, optionally negated."""
+    initializer = _without_parens(node)
+    if initializer is None or (initializer.get("type") or {}).get("qualType") != "bool":
+        return False
+    if initializer.get("kind") == "CXXBoolLiteralExpr":
+        return isinstance(initializer.get("value"), bool)
+    if initializer.get("kind") == "UnaryOperator" and initializer.get("opcode") == "!":
+        children = ast_inner(initializer)
+        if len(children) != 1 or not isinstance(children[0], dict):
+            return False
+        initializer = _without_parens(children[0])
+        if initializer is None:
+            return False
+    declaration = initializer.get("referencedDecl")
     return (
-        node.get("kind") == "DeclRefExpr"
+        initializer.get("kind") == "DeclRefExpr"
         and isinstance(declaration, dict)
         and declaration.get("kind") == "NonTypeTemplateParmDecl"
         and (declaration.get("type") or {}).get("qualType") == "bool"
@@ -101,7 +113,7 @@ def normalize_pack_folds(
     """Canonicalize supported logical concept folds using their source gaps.
 
     Clang 19 omits the fold operator from JSON. The gaps around the compiler's
-    operand span must spell the entire unary fold syntax. A fold synthesized
+    operand spans must spell the entire unary or binary fold syntax. A fold synthesized
     for a constrained type parameter pack is a conjunction by construction.
     """
     kind = node.get("kind")

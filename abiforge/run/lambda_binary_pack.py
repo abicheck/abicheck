@@ -17,10 +17,16 @@ from abiforge.model.lambda_binary_pack import (
     ESCAPE_CLIENT,
     FORMS,
     HEADS,
+    VALUE_CLIENTS,
+    VALUE_FORMS,
+    VALUE_PREAMBLE,
     expected_acceptance,
     header,
     literal_acceptance,
     literal_header,
+    one_edit,
+    value_acceptance,
+    value_header,
 )
 from abiforge.model.lambda_constraints import KEY, OTHER_KEY, SIBLING_KEY, State
 from abiforge.run.lambda_constraints import check_constraint_finding
@@ -34,6 +40,7 @@ if TYPE_CHECKING:
     from abiforge.checkers.abicheck import AbiSnapshot
 
 TABLE = Path(__file__).resolve().parents[2] / "formal/fixtures/lambda_binary_pack.csv"
+VALUE_TABLE = TABLE.with_name("lambda_binary_value_pack.csv")
 CHANGED = "CONCEPT_CONSTRAINT_CHANGED"
 
 
@@ -46,11 +53,15 @@ def build(
     acceptance: tuple[bool, ...],
     *,
     escape: bool = False,
+    value_pack: bool = False,
 ) -> tuple[AbiSnapshot, tuple[bool, ...], str]:
     api, library = build_release(root, cc, flag, source)
-    clients = (*CLIENTS, ESCAPE_CLIENT) if escape else CLIENTS
+    preamble, base_clients = (
+        (VALUE_PREAMBLE, VALUE_CLIENTS) if value_pack else (CLIENT_PREAMBLE, CLIENTS)
+    )
+    clients = (*base_clients, ESCAPE_CLIENT) if escape else base_clients
     expected = (*acceptance, True) if escape else acceptance
-    results = compile_clients(root, cc, flag, CLIENT_PREAMBLE, clients, expected)
+    results = compile_clients(root, cc, flag, preamble, clients, expected)
     snapshot = inspect(library, api, backend, [flag])
     table = snapshot.cxx_concept_constraints
     if table is None or {key for key in table if key.startswith("lambda ")} != {
@@ -62,7 +73,7 @@ def build(
     prefix, _, atom = table[KEY].partition(":")
     if prefix != "conj" or len(atom) != 24 or table[OTHER_KEY] != "conj:":
         raise ValueError(f"{backend}: wrong fold constraint in {table}")
-    return snapshot, results[: len(CLIENTS)], atom
+    return snapshot, results[: len(base_clients)], atom
 
 
 def _check_controls(
@@ -115,43 +126,61 @@ def _check_controls(
 
 
 def replay(
-    root: Path, cc: str, backend: str, edition: str, *, reduced: bool
+    root: Path,
+    cc: str,
+    backend: str,
+    edition: str,
+    *,
+    reduced: bool,
+    value_pack: bool = False,
 ) -> dict[str, object]:
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME[edition])
     if standard is None:
         raise ValueError(f"{cc} cannot select {edition}")
     flag = f"-std={standard}"
-    check_cxx20_rejects_explicit_object(root, cc, header((0, False)))
-    states = tuple(product(range(len(FORMS)), (False, True)))
+    render, acceptance, form_count = (
+        (value_header, value_acceptance, len(VALUE_FORMS))
+        if value_pack
+        else (header, expected_acceptance, len(FORMS))
+    )
+    check_cxx20_rejects_explicit_object(root, cc, render((0, False)))
+    states = tuple(product(range(form_count), (False, True)))
     releases = {
         state: build(
             root / f"release-{i}",
             cc,
             flag,
             backend,
-            header(state),
-            expected_acceptance(state[0]),
+            render(state),
+            acceptance(state[0]),
+            value_pack=value_pack,
         )
         for i, state in enumerate(states)
     }
     primary_atoms = set()
-    for form in range(len(FORMS)):
+    for form in range(form_count):
         plain, alternate = releases[form, False], releases[form, True]
         if plain[2] != alternate[2]:
             raise ValueError(
                 f"{backend}: fold atom changes with the requires-clause position"
             )
         primary_atoms.add(plain[2])
-    if len(primary_atoms) != len(FORMS):
+    if len(primary_atoms) != form_count:
         raise ValueError(
             f"{backend}: fold operators or initializer expressions collapsed"
         )
-    with TABLE.open() as source:
+    with (VALUE_TABLE if value_pack else TABLE).open() as source:
         canonical = [
             ((old, False), (new, False), client)
             for old, new, client in (map(int, row) for row in csv.reader(source))
         ]
-    reference = list(product(states, states, range(len(CLIENTS))))
+    reference = [
+        (old, new, client)
+        for old, new, client in product(
+            states, states, range(len(VALUE_CLIENTS if value_pack else CLIENTS))
+        )
+        if not value_pack or one_edit(old[0], new[0])
+    ]
 
     def observe(row: tuple[State, State, int]) -> tuple[int, int, bool, bool]:
         old, new, client = row
@@ -172,7 +201,7 @@ def replay(
             None if old[0] == new[0] else CHANGED,
             f"{old} -> {new}",
         )
-    for form in range(len(FORMS)):
+    for form in range(form_count):
         check_constraint_finding(
             backend,
             releases[form, False][0],
@@ -180,13 +209,14 @@ def replay(
             None,
             f"{form} equivalent clause placement",
         )
-    _check_controls(
-        root,
-        cc,
-        flag,
-        backend,
-        {form: releases[form, False][0] for form in range(len(FORMS))},
-    )
+    if not value_pack:
+        _check_controls(
+            root,
+            cc,
+            flag,
+            backend,
+            {form: releases[form, False][0] for form in range(form_count)},
+        )
     return {
         "compiler": run([cc, "--version"], root).stdout.splitlines()[0],
         "backend": backend,
@@ -206,10 +236,16 @@ def main() -> None:
     parser.add_argument("--backend", choices=("clang", "castxml"), default="castxml")
     parser.add_argument("--std", choices=EDITIONS, default=EDITIONS[0])
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--value-pack", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
         receipt = replay(
-            Path(work), args.cc, args.backend, args.std, reduced=args.reduced
+            Path(work),
+            args.cc,
+            args.backend,
+            args.std,
+            reduced=args.reduced,
+            value_pack=args.value_pack,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

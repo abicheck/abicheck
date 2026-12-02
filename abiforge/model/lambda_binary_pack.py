@@ -8,6 +8,9 @@ from .lambda_constraints import State, header_with_declarator, requires_declarat
 from .lambda_pack_constraints import HEADS as HEADS, PACKS
 
 FORMS = (("&&", "Seed"), ("&&", "!Seed"), ("||", "Seed"), ("||", "!Seed"))
+VALUE_FORMS = tuple(
+    (operator, seed, target) for operator, seed in FORMS for target in (0, 1)
+)
 CLIENT_ARGUMENTS = tuple(product(PACKS, (False, True)))
 
 
@@ -31,6 +34,31 @@ def header(state: State, *, left: bool = False) -> str:
     operator, seed = FORMS[form]
     first, last = (seed, "HasA<Args>") if left else ("HasA<Args>", seed)
     return _render(trailing, f"({first} {operator} ... {operator} {last})")
+
+
+def one_edit(old: int, new: int) -> bool:
+    return (old ^ new) in (0, 1, 2, 4)
+
+
+def value_header(state: State) -> str:
+    form, trailing = state
+    operator, seed, target = VALUE_FORMS[form]
+    if trailing:
+        seed = "((!(Seed)))" if seed == "!Seed" else "((Seed))"
+    declarations = ("class Receiver", "bool Seed", "int... Values")
+    arguments = "this Receiver&&, int n"
+    return header_with_declarator(
+        requires_declarator(
+            declarations,
+            arguments,
+            f"(Enabled<Values, {target}> {operator} ... {operator} {seed})",
+            trailing,
+        ),
+        independent="<class Receiver, bool Seed, int... Values>"
+        "(this Receiver&&, int n) -> int requires (Enabled<Values, 1> || ... || Seed)",
+        untouched="<class Receiver, bool Seed, int... Values>(this Receiver&&, int n) -> int",
+        extra_concepts="template<int Value, int Expected> concept Enabled = Value == Expected;\n",
+    )
 
 
 def literal_header(operator: str, seed: bool | None) -> str:
@@ -62,6 +90,22 @@ def _client(pack: tuple[bool, ...], seed: bool) -> str:
 
 CLIENTS = tuple(_client(pack, seed) for pack, seed in CLIENT_ARGUMENTS)
 
+VALUE_PREAMBLE = """\
+#include "api.hpp"
+#include <concepts>
+template<class C, bool Seed, int... V> concept HasAddress = requires {
+    { &C::template operator()<api::Neither, Seed, V...> } -> std::same_as<int (*)(api::Neither&&, int)>;
+};
+"""
+
+
+def _value_client(pack: tuple[bool, ...], seed: bool) -> str:
+    arguments = "".join(f", {int(value)}" for value in pack)
+    return f"static_assert(HasAddress<api::Callback, {str(seed).lower()}{arguments}>);"
+
+
+VALUE_CLIENTS = tuple(_value_client(pack, seed) for pack, seed in CLIENT_ARGUMENTS)
+
 
 def _evaluate(operator: str, pack: tuple[bool, ...], seed: bool) -> bool:
     if operator == "&&":
@@ -73,6 +117,18 @@ def expected_acceptance(form: int) -> tuple[bool, ...]:
     operator, spelling = FORMS[form]
     return tuple(
         _evaluate(operator, pack, not seed if spelling == "!Seed" else seed)
+        for pack, seed in CLIENT_ARGUMENTS
+    )
+
+
+def value_acceptance(form: int) -> tuple[bool, ...]:
+    operator, spelling, target = VALUE_FORMS[form]
+    return tuple(
+        _evaluate(
+            operator,
+            tuple(value == bool(target) for value in pack),
+            not seed if spelling == "!Seed" else seed,
+        )
         for pack, seed in CLIENT_ARGUMENTS
     )
 

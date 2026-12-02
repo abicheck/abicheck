@@ -758,12 +758,49 @@ results agree.
 
 GCC 14.2 and Clang 19.1.7 confirm both schedules in C++23 and C++26
 with both frontends. More complex initializers, macro operators,
-binary folds over the integer fixtures, and C++26 fold-expanded
-constraint subsumption remain open.
+and C++26 fold-expanded constraint subsumption remain open.
 
 ```sh
 python -m abiforge.run.lambda_binary_pack lambda-binary-pack-full.json --std c++23
 python -m abiforge.run.lambda_binary_pack lambda-binary-pack-compact.json --std c++23 --reduced
+```
+
+### C++23 single edits to binary logical folds over integer packs
+
+The reference combines `&&` or `||`, `Seed` or `!Seed`, and
+`Enabled<Values, 0>` or `Enabled<Values, 1>`. It admits identity
+and changing one component at a time. Each of the eight forms has
+a leading requires-clause and a trailing version with extra parentheses
+around the Boolean initializer. The 16 clients combine eight integer
+packs over zero and one with each seed value.
+
+For each directed old/new form pair, Lean proves the minimum client
+count needed to retain all possible pairs of acceptance results.
+
+| Edit | Directed form pairs | Minimum per pair | Total |
+| --- | ---: | ---: | ---: |
+| Same form | 8 | 2 | 16 |
+| `&&` ↔ `||` | 8 | 3 | 24 |
+| `Seed` ↔ `!Seed` | 8 | 3 | 24 |
+| Literal `0` ↔ `1` | 8 | 4 | 32 |
+| All admitted pairs | 32 | | **96** |
+
+The full schedule has 2048 rows. Both schedules compile all 16
+header spellings against all 16 clients and verify the callable's
+exact pointer type. AbiForge compares 128 full or 32 representative
+release pairs, with separate clause spelling controls. Abicheck preserves
+the constraint across the equivalent spellings and attributes each
+single-component change to the exact alias. The saved comparison covers
+the literal edit in both directions and keeps a sibling with the same
+signature as a control.
+
+The Lean certificate preserves the ordered forms and whether each client
+accepts the old and new declarations. Combined edits, general integer
+predicates and overload ordering remain open for this fixture.
+
+```sh
+python -m abiforge.run.lambda_binary_pack lambda-binary-value-pack-full.json --std c++23 --value-pack
+python -m abiforge.run.lambda_binary_pack lambda-binary-value-pack-compact.json --std c++23 --value-pack --reduced
 ```
 
 ### How many scenarios a rule needs

@@ -102,8 +102,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: Version 24 preserves ordered operands of supported binary logical folds.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v24"
+#: Version 25 also observes parenthesized Boolean initializers of binary folds.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v25"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
