@@ -605,6 +605,11 @@ jobs:
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/pp-global-module-fragment-$std.json" \
                 --cc "$CXX" --std "$std" --conditional ${selection[@]+"${selection[@]}"}
+            if [[ "$CC" == clang ]]; then
+              PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+                python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/pp-private-module-fragment-$std.json" \
+                  --cc "$CXX" --std "$std" --private ${selection[@]+"${selection[@]}"}
+            fi
           done
           PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
             python -m formal.experiments.size_suffix "$RUNNER_TEMP/language/size-suffix-c++23.json" \
@@ -718,6 +723,8 @@ jobs:
           export PATH="$RUNNER_TEMP/clang-19:$PATH"
           python -m formal.experiments.module_exports "$RUNNER_TEMP/language/private-module-fragment-c++26.json" \
             --cc clang++ --std c++26 --private-fragment --reduced
+          python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/pp-private-module-fragment-c++26.json" \
+            --cc clang++ --std c++26 --private --reduced
           for cc in g++ clang++; do
             python -m formal.experiments.module_reexports "$RUNNER_TEMP/language/pp-import-c++26-$cc.json" \
               --cc "$cc" --std c++26 --pp-import --reduced

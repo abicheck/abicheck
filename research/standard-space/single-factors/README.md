@@ -43,9 +43,9 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | 2 | 0 |
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
-| C++20 | 329 / 332 | 329 | 83 | 3 |
-| C++23 | 341 / 351 | 341 | 97 | 10 |
-| C++26 | 344 / 407 | 344 | 100 | 63 |
+| C++20 | 331 / 332 | 331 | 85 | 1 |
+| C++23 | 343 / 351 | 343 | 99 | 8 |
+| C++26 | 346 / 407 | 346 | 102 | 61 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -58,8 +58,9 @@ operator, named Unicode, basic assembly, floating user-defined literal,
 built-in floating literal, narrow string array, character literal, elaborated
 enum parameter, preprocessing-operator, size-suffix, label, direct module
 export, module name, named and macro-expanded module import, interface partition,
-global module fragment, private module fragment, conditional module preprocessor
-and primary module attribute replays at that exact edition.
+global module fragment, private module fragment, complete module files with
+conditional private fragments and primary module attribute replays at that exact
+edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -70,8 +71,9 @@ floating user-defined literal, built-in floating literal, narrow string array,
 character literal, elaborated enum parameter, preprocessing-operator,
 size-suffix, label, direct module export, module name, named and macro-expanded
 module import and interface partition schedules below, plus the shared global module and
-conditional module preprocessor fragment schedule and the private fragment and
-primary module attribute projections. The explicit-object
+conditional module preprocessor fragment schedule, the complete module file
+schedule and the private fragment and primary module attribute projections.
+The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
@@ -94,6 +96,34 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Complete module files with conditional private fragments
+
+The `module-file` and `pp-private-module-fragment` witness takes a
+selector from the global fragment and reads either a literal branch
+include or a nested, macro-selected include in the private fragment.
+Each selection form is built with and without line-local comments around
+the global marker and literal selector include. The primary declaration
+and the public function declaration stay ahead of the private fragment.
+
+Clang checks the importer, the unchanged ELF export names, and a binary
+client that observes the selected return value. abicheck compares saved
+header snapshots. Changing the private value alone preserves the header
+findings, while removing the export yields `API_BREAK`. A continued
+comment that can hide a declaration leaves the module's identity unknown.
+
+The shared Lean schedule requires four of 256 ordered comparisons for
+importer visibility alone and 16 to retain both visibility and the
+binary client's return value. The compact replay builds all 16 releases
+and includes 12 spelling and four value controls. This covers named
+primary interfaces on Clang in C++20, C++23 and C++26. Multiline
+comments in the preamble, private inline functions and templates are
+outside this witness.
+
+```bash
+python -m formal.experiments.global_module_fragment pp-private-full.json --std c++20 --private
+python -m formal.experiments.global_module_fragment pp-private-compact.json --std c++20 --private --reduced
+```
 
 ### Macro-expanded named imports
 

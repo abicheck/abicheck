@@ -10,7 +10,7 @@ HEADERS = ("core.hpp", "next.hpp")
 SELECTOR = "selector.hpp"
 
 
-def interface(state: State) -> str:
+def include_selection(form: int) -> str:
     first, second = (f'"{h}"' for h in HEADERS)
     directives = {
         "include": (f"#include {first}", f"#include {second}", ""),
@@ -20,17 +20,21 @@ def interface(state: State) -> str:
             "#include CONFIG\n",
         ),
     }
-    first_arm, second_arm, tail = directives["include" if state[2] < 2 else "macro"]
-    if state[2] % 2:
+    first_arm, second_arm, tail = directives["include" if form < 2 else "macro"]
+    if form % 2:
         opening, first_arm, second_arm = "#if SELECT", second_arm, first_arm
     else:
         opening = "#if !SELECT"
     preamble = f"{opening}\n{first_arm}\n#else\n{second_arm}\n#endif\n{tail}"
-    if state[2] == 3:
+    if form == 3:
         preamble = f"#if defined(SELECT)\n{preamble}#endif\n"
+    return preamble
+
+
+def interface(state: State) -> str:
     export = "export " if state[0] else ""
     return (
-        f'module;\n#include "{SELECTOR}"\n{preamble}'
+        f'module;\n#include "{SELECTOR}"\n{include_selection(state[2])}'
         f"export module {MODULE};\n"
         f'{export}extern "C" int {FUNCTION}() {{ return ANSWER; }}\n'
     )

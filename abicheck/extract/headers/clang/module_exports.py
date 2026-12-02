@@ -19,21 +19,27 @@ _INTERFACE = re.compile(
     r"(?:\[\s*\[[\w\s,:]*\]\s*\]\s*)*;",
     re.ASCII,
 )
-_GLOBAL_FRAGMENT = re.compile(r"\s*module[ \t]*;[ \t]*\n")
+_LINE_BLOCK_COMMENT = r"/\*(?:[^*\n]|\*(?!/))*\*/"
+_INLINE_GAP = rf"(?:[ \t\f\v]|{_LINE_BLOCK_COMMENT})*"
+_LINE_TRIVIA = rf"{_INLINE_GAP}(?://[^\n]*)?"
+_COMMENT_ONLY = re.compile(_LINE_TRIVIA)
+_LEADING_TRIVIA = re.compile(rf"(?:{_LINE_TRIVIA}\n)+")
+_GLOBAL_FRAGMENT = re.compile(rf"{_INLINE_GAP}module{_INLINE_GAP};{_LINE_TRIVIA}\n")
 _DIRECTIVE = re.compile(r"[ \t]*#[ \t]*([a-z]+)(?=[ \t]|$)", re.ASCII)
 _LITERAL_INCLUDE = re.compile(
-    r'[ \t]*#[ \t]*include[ \t]+(?:"[^"\\\r\n]+"|<[^>\\\r\n]+>)[ \t]*'
+    rf'[ \t]*#[ \t]*include[ \t]+(?:"[^"\\\r\n]+"|<[^>\\\r\n]+>){_LINE_TRIVIA}'
 )
 _OPEN_CONDITIONAL = {"if", "ifdef", "ifndef"}
 _CONTINUE_CONDITIONAL = {"elif", "elifdef", "elifndef", "else"}
 _UNSAFE_DIRECTIVE = re.compile(r'\\|/\*|\?\?/|R"')
+_LINE_SPLICE = re.compile(r"(?:\\|\?\?/)[ \t\f\v]*\n")
 
 
 def _after_global_fragment(text: str, offset: int) -> int | None:
     """Skip a directive-only preamble before an unconditional declaration."""
     depth = 0
     for line in text[offset:].split("\n"):
-        if not line.strip():
+        if not line.strip() or _COMMENT_ONLY.fullmatch(line):
             offset += len(line) + 1
             continue
         match = _DIRECTIVE.match(line)
@@ -66,10 +72,15 @@ def primary_interface(file: Path) -> str | None:
     # Included files cannot open or close a conditional in this file. The AST
     # supplies visibility, and the literal module declaration must be outside
     # any conditional group in the source preamble.
-    fragment = _GLOBAL_FRAGMENT.match(text)
-    offset = 0 if fragment is None else _after_global_fragment(text, fragment.end())
-    match = None if offset is None else _INTERFACE.match(text, offset)
-    return "".join(match[1].split()) if match else None
+    trivia = _LEADING_TRIVIA.match(text)
+    offset = trivia.end() if trivia else 0
+    fragment = _GLOBAL_FRAGMENT.match(text, offset)
+    start = _after_global_fragment(text, fragment.end()) if fragment else offset
+    match = None if start is None else _INTERFACE.match(text, start)
+    # A splice can extend a comment past the physical line we matched.
+    if not match or _LINE_SPLICE.search(text, 0, match.end()):
+        return None
+    return "".join(match[1].split())
 
 
 def stamp_module_exports(root: Any, functions: Iterable[Function]) -> None:

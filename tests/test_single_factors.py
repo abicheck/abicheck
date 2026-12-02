@@ -58,10 +58,10 @@ def test_inventory_counts_registered_grammar_in_each_edition():
     assert inventory["c++17"]["registered"] == inventory["c++17"]["heads"] == 274
     assert inventory["c++17"]["missing"] == []
     cxx26 = inventory["c++26"]
-    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 344)
-    assert inventory["c++20"]["registered"] == 329
+    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 346)
+    assert inventory["c++20"]["registered"] == 331
     assert "elaborated-enum-specifier" not in inventory["c++20"]["missing"]
-    assert inventory["c++23"]["registered"] == 341
+    assert inventory["c++23"]["registered"] == 343
     assert all(
         not {
             "preprocessing-operator",
@@ -76,6 +76,8 @@ def test_inventory_counts_registered_grammar_in_each_edition():
             "module-declaration",
             "pp-module",
             "pp-import",
+            "module-file",
+            "pp-private-module-fragment",
         }
         & set(inventory[edition]["missing"])
         for edition in ("c++20", "c++23", "c++26")

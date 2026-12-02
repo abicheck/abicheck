@@ -107,6 +107,10 @@ from abiforge.model.pp_import import (
     HEAD as PP_IMPORT_HEAD,
     MIN_EDITION as PP_IMPORT_EDITION,
 )
+from abiforge.model.pp_private_module_fragment import (
+    HEADS as PP_PRIVATE_MODULE_FRAGMENT_HEADS,
+    MIN_EDITION as PP_PRIVATE_MODULE_FRAGMENT_EDITION,
+)
 from abiforge.model.preprocessing_operator import (
     HEAD as PREPROCESSING_OPERATOR_HEAD,
     MIN_EDITION as PREPROCESSING_OPERATOR_EDITION,
@@ -220,6 +224,8 @@ def grammar_inventory():
             registered.add(PP_GLOBAL_MODULE_FRAGMENT_HEAD)
         if edition.year >= PRIVATE_MODULE_FRAGMENT_EDITION:
             registered.add(PRIVATE_MODULE_FRAGMENT_HEAD)
+        if edition.year >= PP_PRIVATE_MODULE_FRAGMENT_EDITION:
+            registered.update(PP_PRIVATE_MODULE_FRAGMENT_HEADS)
         if edition.year >= MODULE_DECLARATION_EDITION:
             registered.update(MODULE_DECLARATION_HEADS)
         if edition.year >= FLOATING_USER_LITERAL_EDITION:
