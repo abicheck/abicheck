@@ -137,6 +137,9 @@ class HeaderAstFields:
     std_reexports: dict[str, str] | None = field(default=None, kw_only=True)
 
     extraction_provenance: dict[str, Any] | None = field(default=None, kw_only=True)
+    enum_using_bindings: dict[str, dict[str, str] | None] | None = field(
+        default=None, kw_only=True
+    )
 
     def clang_ast_tables(self) -> dict[str, Any]:
         """The snapshot fields read from a clang AST of the headers (the
@@ -153,6 +156,7 @@ class HeaderAstFields:
             "class_template_min_args": self.class_template_min_args,
             "std_reexports": self.std_reexports,
             "pack_index_constant_values": self.pack_index_constant_values,
+            "enum_using_bindings": self.enum_using_bindings,
         }
 
 
@@ -189,6 +193,36 @@ def _pack_index_values(
     else:
         return None
     return {name: value for name, value in values.items() if name in constants} or None
+
+
+def _enum_using_bindings(
+    parser: object, producer: str
+) -> dict[str, dict[str, str] | None] | None:
+    from xml.etree.ElementTree import Element
+
+    from .headers.castxml.clang_semantics import load_clang_semantics
+    from .headers.using_enum import enum_using_rows, public_enum_using_table
+
+    if not getattr(parser, "_have_public_set", False):
+        return None
+    root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
+    if producer == "castxml" and isinstance(root, Element):
+        rows = load_clang_semantics(root).enum_using_rows
+    elif (
+        producer == "clang"
+        and isinstance(root, dict)
+        and getattr(parser, "_is_cxx", False)
+    ):
+        rows = enum_using_rows(root)
+    else:
+        return None
+    if rows is None:
+        return None
+    return public_enum_using_table(
+        rows,
+        getattr(parser, "_pub_header_segs", []),
+        getattr(parser, "_pub_dir_segs", []),
+    )
 
 
 def _template_tables(
@@ -327,6 +361,7 @@ def _parse_header_ast_legacy(
         typedefs_qualified=typedefs_qualified,
         constants=constants,
         pack_index_constant_values=_pack_index_values(parser, producer, constants),
+        enum_using_bindings=_enum_using_bindings(parser, producer),
         typedef_entity_ids=typedef_entity_ids,
         typedef_abi_facts=parser.parse_typedef_abi_facts(),
         constant_entity_ids=constant_entity_ids,

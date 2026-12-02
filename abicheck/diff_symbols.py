@@ -34,6 +34,7 @@ from .compare.elf_only_demangle import (
     elf_only_demangled_name,
     prewarm_elf_only_demangling,
 )
+from .compare.enum_using import removed_enum_imports
 from .compare.export_names import default_export_names
 from .compare.finding_identity import SymbolIdentityIndex
 from .compare.finding_identity.ctor_dtor import (
@@ -1266,10 +1267,9 @@ def _diff_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     that side, and a side with none reads through the legacy adapter's
     projection of its own flat ``constants`` collection.
 
-    Versioned inline namespace spellings can still double-report a change.
-    See ``qualified_name_segments`` for why value equality cannot join them.
     Resolved pack-index values are passed separately so an older snapshot
     can still use the captured expression in a comparison.
+    Enumerator import removals require two observed header scopes.
     """
     if not both_header_aware(old, new):
         return []
@@ -1295,7 +1295,7 @@ def _diff_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         ),
         old_constants=old.declarations.constants,
         new_constants=new.declarations.constants,
-    )
+    ) + removed_enum_imports(old, new)
 
 
 @registry.detector("var_access")

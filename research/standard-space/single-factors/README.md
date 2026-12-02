@@ -43,24 +43,24 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | — | 0 |
 | C++14 | 269 / 269 | 269 | 4 | 0 |
 | C++17 | 273 / 274 | 273 | 29 | 1 |
-| C++20 | 300 / 332 | 300 | 53 | 32 |
-| C++23 | 299 / 351 | 299 | 53 | 52 |
-| C++26 | 301 / 407 | 301 | 55 | 106 |
+| C++20 | 301 / 332 | 301 | 54 | 31 |
+| C++23 | 301 / 351 | 301 | 55 | 50 |
+| C++26 | 303 / 407 | 303 | 57 | 104 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
 The replay column takes the union of heads in the earlier
 [paired receipts](paired-client-results.csv) and the acceptance, coroutine,
-preprocessor and pack-index replays at that exact edition. It counts recorded compiler
+preprocessor, pack-index and enum-import replays at that exact edition. It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
-certificate column covers the acceptance, coroutine, conditional and pack-index
+certificate column covers the acceptance, coroutine, conditional, pack-index and enum-import
 schedules below. Annex A heads can have several alternatives with distinct
 semantic effects.
 
 C++26 is pinned to the [WG21 N5054 source](https://github.com/cplusplus/draft/tree/45b03900ecb77e8964ba0c8e5ae1063387c2b7de/source).
 The C++26 lane replays 330 registered edits across 299 heads using GCC 14.2
 and Clang 19.1.7 for the frozen clients. The independent pack-index type and
-expression lanes add two heads. The C++26 `class-property-specifier` witness exercises
+expression lanes add two heads, and the enum-import lane adds two more. The C++26 `class-property-specifier` witness exercises
 `final`, which used the `class-virt-specifier` head through C++23.
 Regenerate the C++26 column from the pinned source with
 `python research/standard-space/single-factors/import_grammar.py --cxx26-source PATH_TO_DRAFT/source`.
@@ -287,6 +287,40 @@ shapes and pack-index template names remain open.
 ```sh
 python -m abiforge.run.pack_index_expression expression-full.json --backend castxml
 python -m abiforge.run.pack_index_expression expression-compact.json --backend castxml --reduced
+```
+
+### Namespace-scope `using enum`
+
+The C++20 `using-enum-declaration` witness switches between importing both
+enumerators, importing only `ready` with an ordinary using-declaration,
+and importing neither. Both compilers verify qualified client lookup.
+Abicheck reports the exact lost names as `constant_removed` on both
+header frontends. The ELF exports and the original qualified enumerators
+stay available. Saved snapshots carry the import table as optional
+evidence.
+
+For C++23 and C++26, a `using-enum-declarator` control checks the qualified
+and unqualified spelling of the same enumeration. Both spellings yield the
+same client outcomes and checker findings. Individual using-declarations
+and ordinary constants also keep both names available to these clients.
+A using-directive control exercises the checker's conservative fallback.
+
+Lean proves that **14 of 18 logical scenarios** are sufficient and
+necessary to preserve the pair of client-acceptance results for every
+ordered release pair. All nine release pairs need one client. Five pairs
+involve the selective-import state and need both clients. The replay also
+checks the exact surviving and removed names for each release pair
+independently of the reduction.
+
+This lane covers namespace-scope imports in single-translation-unit
+header captures. Class and block scopes, enum-target changes under a
+surviving name, and alternate lookup through modules need separate
+witnesses. If a scope has an unresolved alternative lookup path,
+comparison leaves its import-removal finding unconfirmed.
+
+```sh
+python -m abiforge.run.using_enum using-enum-full.json --std c++23
+python -m abiforge.run.using_enum using-enum-compact.json --std c++23 --reduced
 ```
 
 | Inventory | Denominator | Meaning of a populated row |

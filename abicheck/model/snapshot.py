@@ -180,8 +180,10 @@ class AbiSnapshot:
     # as the ``abicheck.cxx_concept_header_scan`` extension fact of the debug
     # section (storage/extension_fact_catalog.py), not as a section key.
     cxx_concept_header_scan: bool | None = field(default=None, kw_only=True)
-    # Public header tables carried as debug-section extension facts.
     cxx_concept_constraints: dict[str, str] | None = field(default=None, kw_only=True)
+    enum_using_bindings: dict[str, dict[str, str] | None] | None = field(
+        default=None, kw_only=True
+    )
     pack_index_constant_values: dict[str, str] | None = field(
         default=None, kw_only=True
     )
@@ -191,9 +193,7 @@ class AbiSnapshot:
     )
     cu_stack_protector: dict[str, int] | None = field(default=None, kw_only=True)
     binary_purity: dict[str, Any] | None = field(default=None, kw_only=True)
-    # ADR-015 origin of each typedef key (bare and qualified), classified by apply_provenance from the producer's declaring
-    # header; a key absent (or None: never classified, DWARF, an older dump) is UNKNOWN, never private.
-    # Extension fact ``abicheck.typedef_origins`` of the declarations section.
+    # ADR-015 header origin per typedef. Missing means unknown.
     typedef_origins: dict[str, ScopeOrigin] | None = field(default=None, kw_only=True)
     # Public headers' ``using std::X;`` re-exports, declared name -> std:: target
     # ({}: none; None: not modelled). Extension fact ``abicheck.std_reexports``.

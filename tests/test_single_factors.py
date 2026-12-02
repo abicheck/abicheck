@@ -58,7 +58,17 @@ def test_inventory_counts_registered_grammar_in_each_edition():
     assert inventory["c++17"]["missing"] == ["conditionally-supported-directive"]
     assert "module-declaration" in inventory["c++23"]["missing"]
     cxx26 = inventory["c++26"]
-    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 301)
+    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 303)
+    assert inventory["c++20"]["registered"] == 301
+    assert inventory["c++23"]["registered"] == 301
+    assert all(
+        "using-enum-declaration" not in inventory[std]["missing"]
+        for std in ("c++20", "c++23", "c++26")
+    )
+    assert all(
+        "using-enum-declarator" not in inventory[std]["missing"]
+        for std in ("c++23", "c++26")
+    )
     assert {"pack-index-specifier", "pack-index-expression"} <= {
         row["production"]
         for row in csv.DictReader(single_factors.MAP.read_text().splitlines())

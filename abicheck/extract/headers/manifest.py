@@ -220,6 +220,7 @@ def run_tu_fragment(
         cxx_template_defaults=fields.cxx_template_defaults,
         class_template_min_args=fields.class_template_min_args,
         pack_index_constant_values=fields.pack_index_constant_values,
+        enum_using_bindings=fields.enum_using_bindings,
         std_reexports=fields.std_reexports,
         extraction_provenance=fields.extraction_provenance,
     )
@@ -542,7 +543,6 @@ def run_tu_loop(
     return _dataclasses_replace(
         merged,
         semantic_ir=manifest_semantic_ir(fragments),
-        # Any unit's extraction gap is the merged snapshot's gap.
         extraction_provenance=merged_extraction_provenance(
             f.extraction_provenance for f in fragments
         ),
@@ -573,7 +573,6 @@ class ElfHeaderAstResult:
     is_clang: bool
     provenance_headers: tuple[Path, ...]
     frontend_context_kind: str | None = None
-    # ADR-063: single-TU and manifest dumps share the same normalized SemanticIR.
     semantic_ir: SemanticIR | None = None
     preprocessor_hidden: dict[str, tuple[str, ...]] | None = None
     cxx_concept_constraints: dict[str, str] | None = None
@@ -582,14 +581,12 @@ class ElfHeaderAstResult:
         default=None, kw_only=True
     )
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
+    enum_using_bindings: dict[str, dict[str, str] | None] | None = None
     std_reexports: dict[str, str] | None = None
-
     extraction_provenance: dict[str, Any] | None = field(default=None, kw_only=True)
 
     def clang_ast_tables(self) -> dict[str, Any]:
-        """The snapshot fields read from a clang AST of the headers (the
-        clang backend's own, or castxml's clang join): the concept and
-        template-default tables."""
+        """Supplemental tables from the Clang header AST."""
         return {
             **(
                 {"dump_provenance": self.extraction_provenance}
@@ -601,6 +598,7 @@ class ElfHeaderAstResult:
             "class_template_min_args": self.class_template_min_args,
             "std_reexports": self.std_reexports,
             "pack_index_constant_values": self.pack_index_constant_values,
+            "enum_using_bindings": self.enum_using_bindings,
         }
 
     def typedef_snapshot_fields(self) -> dict[str, Any]:
@@ -751,6 +749,7 @@ def resolve_header_ast_result(
             cxx_template_defaults=fragment.cxx_template_defaults,
             class_template_min_args=fragment.class_template_min_args,
             pack_index_constant_values=fragment.pack_index_constant_values,
+            enum_using_bindings=fragment.enum_using_bindings,
             std_reexports=fragment.std_reexports,
             extraction_provenance=fragment.extraction_provenance,
         )
@@ -780,6 +779,7 @@ def resolve_header_ast_result(
         cxx_template_defaults=merged.cxx_template_defaults,
         class_template_min_args=merged.class_template_min_args,
         pack_index_constant_values=merged.pack_index_constant_values,
+        enum_using_bindings=merged.enum_using_bindings,
         std_reexports=merged.std_reexports,
         extraction_provenance=merged.extraction_provenance,
         semantic_ir=(

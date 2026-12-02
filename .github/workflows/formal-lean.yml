@@ -161,6 +161,8 @@ jobs:
           diff -u ../fixtures/pack_indexing.csv "$RUNNER_TEMP/pack-indexing.csv"
           lake env lean --run PackIndexExpressionExport.lean > "$RUNNER_TEMP/pack-index-expression.csv"
           diff -u ../fixtures/pack_index_expression.csv "$RUNNER_TEMP/pack-index-expression.csv"
+          lake env lean --run UsingEnumExport.lean > "$RUNNER_TEMP/using-enum.csv"
+          diff -u ../fixtures/using_enum.csv "$RUNNER_TEMP/using-enum.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
           diff -u ../fixtures/language_scenarios.csv "$RUNNER_TEMP/language.csv"
 
@@ -430,7 +432,7 @@ jobs:
       - uses: ./.github/actions/install-system-deps
         if: github.event_name == 'pull_request' && matrix.cc == 'clang'
         with:
-          packages: clang-19
+          packages: clang-19 g++-14
       - uses: ./.github/actions/setup-castxml
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with:
@@ -486,19 +488,24 @@ jobs:
           python -m formal.experiments.mixed_upgrade --cc "$CC" > "$RUNNER_TEMP/language/upgrades.json"
           python -m formal.experiments.language_evidence "$RUNNER_TEMP/language/evidence.json" --cc "$CC" --cxx "$CXX" --family "$CC" --operator-records "$RUNNER_TEMP/language/records" ${selection[@]+"${selection[@]}"}
           python -m abiforge.coverage report "$RUNNER_TEMP/language/records" --check-floor language-scenarios
-      - name: Replay C++26 pack-index aliases
+      - name: Replay enum imports and C++26 pack indexing
         if: github.event_name == 'pull_request' && matrix.cc == 'clang'
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/clang-19"
           ln -s "$(command -v clang-19)" "$RUNNER_TEMP/clang-19/clang"
           ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/clang-19/clang++"
+          ln -s "$(command -v g++-14)" "$RUNNER_TEMP/clang-19/g++"
           export PATH="$RUNNER_TEMP/clang-19:$PATH"
           for backend in castxml clang; do
             python -m abiforge.run.pack_indexing "$RUNNER_TEMP/language/pack-indexing-$backend.json" \
               --backend "$backend" --reduced
             python -m abiforge.run.pack_index_expression "$RUNNER_TEMP/language/pack-index-expression-$backend.json" \
               --backend "$backend" --reduced
+            for std in c++20 c++23 c++26; do
+              python -m abiforge.run.using_enum "$RUNNER_TEMP/language/using-enum-$std-$backend.json" \
+                --std "$std" --cc clang++ --backend "$backend" --reduced
+            done
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
@@ -549,6 +556,10 @@ jobs:
           for backend in castxml clang; do
             python -m abiforge.run.parameter_interactions "$RUNNER_TEMP/parameter-$backend.json" \
               --std "c++$EDITION" --backend "$backend" --reference
+            if (( EDITION >= 20 )); then
+              python -m abiforge.run.using_enum "$RUNNER_TEMP/using-enum-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+            fi
             if (( EDITION == 26 )); then
               python -m abiforge.run.pack_indexing "$RUNNER_TEMP/pack-indexing-$backend.json" --backend "$backend"
               python -m abiforge.run.pack_index_expression "$RUNNER_TEMP/pack-index-expression-$backend.json" --backend "$backend"
@@ -570,6 +581,7 @@ jobs:
             ${{ runner.temp }}/parameter-*.json
             ${{ runner.temp }}/pack-indexing-*.json
             ${{ runner.temp }}/pack-index-expression-*.json
+            ${{ runner.temp }}/using-enum-*.json
             ${{ runner.temp }}/conditional-branches.json
             ${{ runner.temp }}/coroutines-*.json
 

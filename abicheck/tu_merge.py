@@ -788,10 +788,12 @@ def merge_fragments(
         class_template_min_args=merge_public_tables(
             t.class_template_min_args for t in ordered
         ),
-        # An unmodelled translation unit leaves the merged values unconfirmed.
         pack_index_constant_values=merge_public_tables(
             t.pack_index_constant_values for t in ordered
         ),
+        enum_using_bindings=representative.enum_using_bindings
+        if len(ordered) == 1
+        else None,
     )
 
 
@@ -801,10 +803,8 @@ def _merge_group(
     key_fn: Callable[[str, _T], tuple[str, str]],
     merge_fn: Callable[[_T, _T], _T | None],
 ) -> dict[tuple[str, str], tuple[_T, ...]]:
-    """Group *items* (``(tu_name, entity)`` pairs) by ``key_fn(tu_name,
-    entity)`` and fold each group's candidates through *merge_fn*, raising
-    :class:`~abicheck.errors.TuMergeError` the moment two candidates from
-    *different* TUs for the same key don't merge.
+    """Group items by *key_fn* and merge matching cross-TU declarations.
+    Conflicts between different translation units raise ``TuMergeError``.
 
     *key_fn* receives ``tu_name`` for declarations with TU-local identity.
     A single TU's own parser output may legitimately repeat a key (e.g. two

@@ -21,6 +21,7 @@ from ..clang.template_default_entries import (
     TemplateDefaultEntry,
     public_template_defaults,
 )
+from ..using_enum import EnumUsingRows
 from .preprocessed_text import PreprocessedText
 
 __all__ = [
@@ -46,6 +47,7 @@ class CastxmlClangSemantics:
         "mention_files",
         "noexcept",
         "pack_index_values",
+        "enum_using_rows",
         "template_defaults",
         "class_template_arities",
         "variable_alignment",
@@ -62,6 +64,7 @@ class CastxmlClangSemantics:
         constexpr: dict[str, bool] | None = None,
         class_template_arities: list[tuple[str, int, str]] | None = None,
         pack_index_values: dict[str, str] | None = None,
+        enum_using_rows: EnumUsingRows | None = None,
     ) -> None:
         self.class_template_arities = class_template_arities
         self.constexpr = constexpr or {}
@@ -72,6 +75,7 @@ class CastxmlClangSemantics:
         self.template_defaults = template_defaults
         self.variable_alignment = variable_alignment
         self.pack_index_values = pack_index_values or {}
+        self.enum_using_rows = enum_using_rows
 
     def function_constexpr(
         self,
@@ -154,6 +158,7 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
     return CastxmlClangSemantics(
         constexpr=loaded.get("constexpr"),
         pack_index_values=loaded.get("pack_index_values"),
+        enum_using_rows=loaded.get("enum_using_rows"),
         class_template_arities=loaded.get("class_template_arities"),
         record_call_traits=loaded.get("record_call_traits"),
         noexcept=None

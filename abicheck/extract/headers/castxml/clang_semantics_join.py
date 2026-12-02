@@ -76,6 +76,7 @@ from ..clang.template_default_entries import (
 from ..clang.type_identity import record_call_traits
 from ..clang.var_alignment import clang_variable_alignment_map
 from ..concept_scan import concept_header_scan
+from ..using_enum import EnumUsingRows, enum_using_rows, valid_enum_using_rows
 from .clang_semantics import SEMANTICS_ATTR, valid_template_default_entries
 from .preprocessed_text import PreprocessedText, file_key, read_preprocessed_text
 
@@ -90,8 +91,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: Version 3 also carries resolved pack-index constant values.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v3"
+#: Version 4 carries namespace-scope enumerator bindings.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v4"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -336,11 +337,15 @@ _Sidecar = tuple[
     dict[str, bool],
     list[tuple[str, int, str]],
     dict[str, str],
+    EnumUsingRows | None,
 ]
 
 
 def _valid_sidecar(payload: Any) -> _Sidecar | None:
     if not isinstance(payload, dict):
+        return None
+    enum_using = payload.get("enum_using_rows")
+    if enum_using is not None and not valid_enum_using_rows(enum_using):
         return None
     pack_values = payload.get("pack_index_values", {})
     if not isinstance(pack_values, dict) or not all(
@@ -398,6 +403,7 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
         constexpr,
         arities,
         pack_values,
+        enum_using,
     )
 
 
@@ -412,6 +418,7 @@ def _with_semantics(
     constexpr: dict[str, bool] | None = None,
     arities: list[tuple[str, int, str]] | None = None,
     pack_values: dict[str, str] | None = None,
+    enum_using: EnumUsingRows | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -427,6 +434,7 @@ def _with_semantics(
                 "record_call_traits": traits,
                 "constexpr": constexpr,
                 "pack_index_values": pack_values,
+                "enum_using_rows": enum_using,
             },
             sort_keys=True,
         ),
@@ -561,6 +569,7 @@ def join_clang_semantics(
             cached_constexpr,
             cached_arities,
             pack_values,
+            enum_using,
         ) = cached
         return _with_semantics(
             root,
@@ -573,6 +582,7 @@ def join_clang_semantics(
             cached_constexpr,
             cached_arities,
             pack_values,
+            enum_using,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -618,6 +628,7 @@ def join_clang_semantics(
     alignment = clang_variable_alignment_map(clang_root)
     traits = record_call_traits(clang_root)
     pack_values = pack_index_constant_values(clang_root)
+    enum_using = enum_using_rows(clang_root) if cxx else None
     deps = clang_parse.manifest()
     if deps is not None and cache_dep_manifest.write_sidecar(entry, deps):
         store.publish(
@@ -631,6 +642,7 @@ def join_clang_semantics(
                 "record_call_traits": traits,
                 "constexpr": constexpr,
                 "pack_index_values": pack_values,
+                "enum_using_rows": enum_using,
             },
             (),
         )
@@ -645,4 +657,5 @@ def join_clang_semantics(
         constexpr,
         arities,
         pack_values,
+        enum_using,
     )

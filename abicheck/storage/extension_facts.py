@@ -52,6 +52,7 @@ from .extension_fact_catalog import (
     ELF_RTTI_ACCESS,
     ELF_SYCL_IMAGES,
     ELF_VTT_ENTRIES,
+    ENUM_USING_BINDINGS,
     EXPORT_READ,
     EXTENSION_FACTS,
     FINAL_MEMBER_FUNCTIONS,
@@ -753,6 +754,7 @@ def apply_model_extension_facts(snap: Any) -> None:
 
 
 _HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
+    ("enum_using_bindings", ENUM_USING_BINDINGS),
     ("pack_index_constant_values", PACK_INDEX_CONSTANT_VALUES),
     ("cxx_concept_constraints", CXX_CONCEPT_CONSTRAINTS),
     ("class_template_min_args", CLASS_TEMPLATE_MIN_ARGS),

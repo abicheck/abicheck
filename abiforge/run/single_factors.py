@@ -43,6 +43,7 @@ from abiforge.model.single_factors import (
     TYPES,
     applies_in,
 )
+from abiforge.model.using_enum import DECLARATION, DECLARATOR, MIN_EDITION
 
 MAP = (
     Path(__file__).resolve().parents[2]
@@ -78,6 +79,10 @@ def grammar_inventory():
         }
         if edition.name == PACK_INDEX_EDITION:
             registered.update((PACK_INDEX_HEAD, EXPRESSION_GRAMMAR_HEAD))
+        if edition.year >= MIN_EDITION:
+            registered.add(DECLARATION)
+        if edition.year >= 2023:
+            registered.add(DECLARATOR)
         if unexpected := registered - heads:
             raise ValueError(
                 f"{edition.name}: unknown grammar heads {sorted(unexpected)}"

@@ -20,3 +20,4 @@ import AbiLean.CallSiteUpgrade
 import AbiLean.ParameterInteractions
 import AbiLean.PackIndexing
 import AbiLean.PackIndexExpression
+import AbiLean.UsingEnum
