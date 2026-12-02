@@ -281,6 +281,8 @@ class CanonicalEntity:
     resolved_integer_value: Fact[int] = field(default=_NOT_COLLECTED, kw_only=True)
     #: Round-tripping decimal rendering of the exact, compiler-evaluated value.
     resolved_floating_value: Fact[str] = field(default=_NOT_COLLECTED, kw_only=True)
+    #: The complete initialized byte vector of a direct narrow string array.
+    resolved_string_bytes: Fact[str] = field(default=_NOT_COLLECTED, kw_only=True)
     producer: str = ""
     #: Skip :meth:`__post_init__`'s shape validation. Only for an entity
     #: built by ``semantic_ir_function_signature.function_signature_entity``
@@ -337,12 +339,16 @@ class CanonicalEntity:
                     f"expected {canonical!r} (see canonical_cv_qualification)"
                 )
 
-    def resolved_literal_value(self) -> int | str | None:
-        """Keep integer and floating evidence distinct for pairwise comparison."""
+    def resolved_literal_value(self) -> tuple[str, str] | None:
+        """Return the observation category and its display value."""
         if self.resolved_integer_value.is_present:
-            return self.resolved_integer_value.value
-        if self.resolved_floating_value.is_present:
-            return self.resolved_floating_value.value
+            return "integer", str(self.resolved_integer_value.value)
+        floating = self.resolved_floating_value
+        if floating.is_present and floating.value is not None:
+            return "floating", floating.value
+        string = self.resolved_string_bytes
+        if string.is_present and string.value is not None:
+            return "string_array", "0x" + string.value
         return None
 
     def fact_items(self) -> tuple[tuple[str, Fact[Any]], ...]:

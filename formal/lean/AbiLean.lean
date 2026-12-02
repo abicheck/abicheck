@@ -46,5 +46,6 @@ import AbiLean.NamedUnicode
 import AbiLean.AsmDeclaration
 import AbiLean.FloatingUserLiteral
 import AbiLean.BuiltinFloatingLiteral
+import AbiLean.StringLiteralArrays
 import AbiLean.UsingEnumClassRetarget
 import AbiLean.UsingEnumRetarget

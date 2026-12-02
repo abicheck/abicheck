@@ -447,8 +447,8 @@ def diff_constants(
             new_val = _value_or_legacy(new_index, new_ids[0], name, new_constants)
             old_result = old_index.ir.occurrences[old_ids[0]].resolved_literal_value()
             new_result = new_index.ir.occurrences[new_ids[0]].resolved_literal_value()
-            if old_result is not None and type(old_result) is type(new_result):
-                old_val, new_val = str(old_result), str(new_result)
+            if old_result and new_result and old_result[0] == new_result[0]:
+                old_val, new_val = old_result[1], new_result[1]
             elif pack_index_values is not None:
                 prior, current = pack_index_values
                 if name in prior and name in current:

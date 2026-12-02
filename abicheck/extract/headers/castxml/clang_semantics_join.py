@@ -104,7 +104,7 @@ __all__ = [
 ]
 
 #: Version 25 also observes parenthesized Boolean initializers of binary folds.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v32"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v33"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -362,7 +362,14 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
         return None
     literal_values = payload.get("literal_values")
     if not isinstance(literal_values, dict) or not all(
-        isinstance(name, str) and type(value) in (int, str)
+        isinstance(name, str)
+        and (
+            type(value) in (int, str)
+            or (
+                isinstance(value, list)
+                and all(type(byte) is int and 0 <= byte <= 255 for byte in value)
+            )
+        )
         for name, value in literal_values.items()
     ):
         return None
@@ -602,7 +609,10 @@ def join_clang_semantics(
             cxx
             and any(
                 el.get("file") in local_ids
-                and _NUMERIC_LITERAL_INIT.fullmatch(el.get("init") or "")
+                and (
+                    (init := el.get("init") or "").startswith('"')
+                    or _NUMERIC_LITERAL_INIT.fullmatch(init)
+                )
                 for el in root.iter("Variable")
             )
         )

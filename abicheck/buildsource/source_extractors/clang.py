@@ -57,6 +57,7 @@ from typing import Any
 
 from ...deadline import PROBE_HANG_TIMEOUT_S, run_bounded
 from ...extract.compiler_driver import is_intel_sycl_driver
+from ...extract.headers.clang.string_literal_bytes import initialized_string_bytes
 from ...extract.headers.clang.typedefs import typedef_underlying as _typedef_underlying
 from ...model.execution_cache import memoized, path_witness
 from ..build_evidence import CompileUnit
@@ -67,6 +68,7 @@ from ..clang_ast_run import (
 from ..header_graph_ast_projection import MalformedClangAstError, validate_ast_shape
 from ..model import LayerConfidence
 from ..source_abi import (
+    CONSTEXPR_STRING_BYTES,
     SourceAbiTu,
     SourceEntity,
     coverage_state_for_family,
@@ -153,16 +155,9 @@ from .launcher_env import effective_directory
 #: pass-selector flags carried through via ``abi_relevant_flags``) on a
 #: non-Intel invoked binary now degrades that one TU (a clear
 #: SourceExtractionError) instead of failing on the raw "unknown argument".
-#: 0.10 first shipped this only for ``-fsycl-device-only``, silently
-#: STRIPPING a recorded ``-fsycl-host-only`` instead -- confirmed against a
-#: real clang install (Codex review) that this was itself wrong: stock
-#: clang's bare ``-fsycl`` defines ``__SYCL_DEVICE_ONLY__`` (device context
-#: by default), so dropping just the host-only selector silently replayed
-#: an explicitly host-pinned TU as device code. 0.11 raises for both
-#: selectors symmetrically; a bare, unselected ``-fsycl`` (ambiguous, no
-#: explicit pin either way) is left carried through as-is, matching the L2
-#: header-AST backend's own established "accepted approximation" for that
-#: shape (see ``needs_sycl_host_only``'s own docstring). 0.12:
+#: 0.10 initially stripped the host selector and replayed the TU as device.
+#: 0.11 raises for both selectors. Unselected SYCL passes through as at L2.
+#: 0.12:
 #: ``compile_invocation._carry_abi_relevant_flags`` (shared by castxml/clang) no longer
 #: dedups a repeated flag WITHIN ``abi_relevant_flags`` itself -- a real,
 #: layered build config can legitimately record the same toggle-style flag
@@ -180,7 +175,7 @@ from .launcher_env import effective_directory
 #: abicheck upgrade would otherwise silently keep serving the old label
 #: forever, since ``compute_tu_cache_key`` doesn't fold ``compiler_family``
 #: in on its own -- only the extractor version invalidates it).
-CLANG_EXTRACTOR_VERSION = "0.19"
+CLANG_EXTRACTOR_VERSION = "0.20"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -646,8 +641,10 @@ def _emit_constexpr(
         return
     name = _qualified(scope, str(node.get("name", "")))
     init = _init_expr(node)
+    # Retain the initializer spelling for older and unsupported snapshots.
     value = _expr_value(init) if init is not None else _subtree_hash(node)
     mangled = _mangled(node, ctx.target_triple, is_cxx=ctx.is_cxx)
+    content = initialized_string_bytes(node)
     tu.constexpr_values.append(
         SourceEntity(
             id=_hash("constexpr", name, value),
@@ -655,6 +652,9 @@ def _emit_constexpr(
             qualified_name=name,
             mangled_name=mangled,
             value=value,
+            relations={CONSTEXPR_STRING_BYTES: content.hex()}
+            if content is not None
+            else {},
             names=ctx.entity_names(name, mangled, node),
             ownership=_entity_ownership(visibility, origin),
             source_location=_location(file, _node_line(node), origin),

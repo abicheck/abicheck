@@ -119,7 +119,7 @@ class HeaderAstFields:
     pack_index_constant_values: dict[str, str] | None = field(
         default=None, kw_only=True
     )
-    resolved_literal_constants: dict[str, int | str] = field(
+    resolved_literal_constants: dict[str, int | str | list[int]] = field(
         default_factory=dict, kw_only=True
     )
     lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
@@ -205,7 +205,9 @@ def _pack_index_values(
     return {name: value for name, value in values.items() if name in constants} or None
 
 
-def _resolved_literal_constants(parser: object, producer: str) -> dict[str, int | str]:
+def _resolved_literal_constants(
+    parser: object, producer: str
+) -> dict[str, int | str | list[int]]:
     from xml.etree.ElementTree import Element
 
     from .headers.castxml.clang_semantics import load_clang_semantics
@@ -215,7 +217,7 @@ def _resolved_literal_constants(parser: object, producer: str) -> dict[str, int 
     if producer == "castxml" and isinstance(root, Element):
         return load_clang_semantics(root).literal_values
     if producer == "clang" and isinstance(root, dict):
-        return cast("dict[str, int | str]", root.get(VALUES_KEY, {}))
+        return cast("dict[str, int | str | list[int]]", root.get(VALUES_KEY, {}))
     return {}
 
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Ask Clang for evaluated values of direct floating literal initializers."""
+"""Collect evaluated values of supported direct literal initializers."""
 
 from __future__ import annotations
 
@@ -19,9 +19,10 @@ from uuid import uuid4
 from ... import cache_dep_manifest
 from ..ast_config import clang_aggregate_text
 from .ast_inner import ast_inner
+from .string_literal_bytes import initialized_string_bytes
 
 VALUES_KEY = "_abicheck_resolved_literal_values"
-LiteralValue = int | str
+LiteralValue = int | str | list[int]
 _EXACT_DOUBLE_TYPES = {"const _Float16", "const float", "const double"}
 _BINARY64_GUARD = (
     "__has_builtin(__builtin_bit_cast) && __FLT_RADIX__ == 2 && "
@@ -167,12 +168,17 @@ def record_literal_values(
     declarations = list(_declarations(root))
     seen = Counter(path for path, _ in declarations)
     paths = []
+    observed: dict[str, LiteralValue] = {}
     for path, node in declarations:
         if seen[path] == 1:
-            if _is_builtin_floating(node):
+            if (content := initialized_string_bytes(node)) is not None:
+                observed["::".join(path)] = list(content)
+            elif _is_builtin_floating(node):
                 paths.append((path, True))
             elif _is_cooked_floating(node):
                 paths.append((path, False))
+    if observed:
+        root[VALUES_KEY] = observed
     if not paths:
         return
     prefix = f"__abicheck_literal_{uuid4().hex}_"
@@ -199,9 +205,10 @@ def record_literal_values(
                     raise ValueError(
                         "header inputs changed during the literal constant probe"
                     )
-                root[VALUES_KEY] = _read_values(
-                    outputs[-1].read_text(encoding="utf-8"), names
+                observed.update(
+                    _read_values(outputs[-1].read_text(encoding="utf-8"), names)
                 )
+                root[VALUES_KEY] = observed
             finally:
                 for output in outputs:
                     output.unlink(missing_ok=True)

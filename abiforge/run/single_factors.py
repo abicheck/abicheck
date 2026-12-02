@@ -78,6 +78,10 @@ from abiforge.model.single_factors import (
     TYPES,
     applies_in,
 )
+from abiforge.model.string_literal_arrays import (
+    HEADS as STRING_LITERAL_HEADS,
+    MIN_EDITION as STRING_LITERAL_EDITION,
+)
 from abiforge.model.three_way_comparison import (
     HEADS as THREE_WAY_HEADS,
     MIN_EDITION as THREE_WAY_EDITION,
@@ -131,6 +135,8 @@ def grammar_inventory():
             registered.add(ASM_HEAD)
         if edition.year >= BUILTIN_FLOATING_EDITION:
             registered.update(BUILTIN_FLOATING_HEADS)
+        if edition.year >= STRING_LITERAL_EDITION:
+            registered.update(STRING_LITERAL_HEADS)
         if edition.year >= FLOATING_USER_LITERAL_EDITION:
             registered.add(FLOATING_USER_LITERAL_HEAD)
         if edition.year >= THREE_WAY_EDITION:

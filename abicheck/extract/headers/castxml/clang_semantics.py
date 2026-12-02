@@ -77,7 +77,7 @@ class CastxmlClangSemantics:
         designator_orders: dict[str, list[str]] | None = None,
         deleted_comparisons: DeletedComparisonRows | None = None,
         lambda_aliases: LambdaAliasRows | None = None,
-        literal_values: dict[str, int | str] | None = None,
+        literal_values: dict[str, int | str | list[int]] | None = None,
     ) -> None:
         self.class_template_arities = class_template_arities
         self.constexpr = constexpr or {}

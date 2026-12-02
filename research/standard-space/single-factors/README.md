@@ -43,9 +43,9 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | 2 | 0 |
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
-| C++20 | 312 / 332 | 312 | 66 | 20 |
-| C++23 | 317 / 351 | 317 | 72 | 34 |
-| C++26 | 320 / 407 | 320 | 75 | 87 |
+| C++20 | 315 / 332 | 315 | 69 | 17 |
+| C++23 | 320 / 351 | 320 | 75 | 31 |
+| C++26 | 323 / 407 | 323 | 78 | 84 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -54,14 +54,15 @@ The replay column takes the union of heads in the earlier
 preprocessor, line-marker, conditional-explicit, aggregate designator,
 three-way comparison, defaulted equality, hidden-friend equality,
 static and explicit-object lambdas, pack-index, enum-import, alternative
-operator, named Unicode, basic assembly, floating user-defined literal and
-built-in floating literal replays at that exact edition. It counts recorded compiler
+operator, named Unicode, basic assembly, floating user-defined literal,
+built-in floating literal and narrow string array replays at that exact edition.
+It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
 line-marker, conditional-explicit, aggregate designator, three-way comparison,
 defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index, enum-import, alternative operator, named Unicode, basic assembly,
-floating user-defined literal and built-in floating literal
+floating user-defined literal, built-in floating literal and narrow string array
 schedules below. The explicit-object lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
@@ -84,6 +85,34 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Direct narrow string arrays
+
+This witness registers `d-char`, `r-char` and `s-char` from C++20.
+Two independent edits change the first byte and a byte after an
+embedded zero. Each of the four byte arrays has four spellings using
+ordinary literals, escapes with explicit padding, and two raw delimiters.
+GCC and Clang independently check all five initialized bytes and the
+declared extent.
+
+Lean proves that **16 of 256** ordered pairs are necessary and sufficient
+to preserve the two complete byte arrays. The compact replay also makes
+12 spelling-only comparisons. Clang and CastXML header snapshots
+preserve the exact bytes, and Clang source replay keeps equivalent
+initializers unchanged at source depth. The saved CLI checks confirm
+that `"a"` and `"a\0"` initialize identical `char[4]` arrays and that an edit
+after the embedded zero still changes the value. A 17-byte control
+preserves a high byte and the final padding.
+
+This slice supports direct narrow string initializers of named
+`constexpr char[N]` arrays with at most 1024 elements and a recognized
+Clang byte representation. Wide strings, pointers, and larger arrays
+remain open. Older snapshots keep their captured initializer spelling.
+
+```sh
+python -m formal.experiments.string_literal_arrays string-arrays-full.json --std c++23 --cc g++
+python -m formal.experiments.string_literal_arrays string-arrays-compact.json --std c++23 --cc clang++ --reduced
+```
 
 ### Built-in floating literals and suffixes
 

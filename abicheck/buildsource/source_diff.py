@@ -644,26 +644,26 @@ def _diff_declarations(old: SourceAbiSurface, new: SourceAbiSurface) -> list[Cha
         name = nv.qualified_name
 
         if nv.kind == "constexpr":
-            if ov.value != nv.value:
+            # Compare initialized array bytes when both sides recorded them.
+            # Old snapshots and unsupported initializer forms still use
+            # the captured spelling.
+            before, after = ov.comparable_constexpr_values(nv)
+            if before != after:
                 changes.append(
                     Change(
                         kind=ChangeKind.CONSTEXPR_VALUE_CHANGED,
                         symbol=name,
                         description=(
                             f"Public constexpr {name!r} value changed: "
-                            f"{ov.value!r} -> {nv.value!r}. Consumers that baked "
+                            f"{before!r} -> {after!r}. Consumers that baked "
                             "in the old value must be recompiled."
                         ),
-                        old_value=ov.value,
-                        new_value=nv.value,
+                        old_value=before,
+                        new_value=after,
                         source_location=_loc(nv),
                     )
                 )
-            # NB: a constexpr *function* body change is not distinguished here —
-            # the clang extractor emits constexpr functions as kind="inline"
-            # (their body rides in reachable_inline_bodies), so such a change is
-            # reported as inline_body_changed by _diff_inline_bodies. kind
-            # "constexpr" is reserved for constexpr *variables* / constants.
+            # Functions use the separate inline-body detector.
             continue
 
         # Generated entities are reported as generated_header_changed by
