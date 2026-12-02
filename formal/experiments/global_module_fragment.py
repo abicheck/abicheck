@@ -22,6 +22,11 @@ from abiforge.model.global_module_fragment import (
     interface,
 )
 from abiforge.model.module_names import initializer
+from abiforge.model.pp_global_module_fragment import (
+    HEADERS as CONDITIONAL_HEADERS,
+    SELECTOR,
+    interface as conditional_interface,
+)
 from abiforge.run.single_factors import run
 from abiforge.run.toolchains import std_flag_for_driver
 
@@ -40,13 +45,21 @@ def build(
     compiler: str,
     *,
     source_text: str | None = None,
+    conditional: bool = False,
 ) -> tuple[Path, Observation]:
     root.mkdir()
     source, library = root / "api.cppm", root / "libprobe.so"
-    (root / "config.hpp").write_text(configuration(state), encoding="utf-8")
-    source.write_text(
-        interface(state) if source_text is None else source_text, encoding="utf-8"
-    )
+    if conditional:
+        for header, value in zip(CONDITIONAL_HEADERS, VALUES, strict=True):
+            (root / header).write_text(f"#define ANSWER {value}\n", encoding="utf-8")
+        (root / SELECTOR).write_text(
+            f"#define SELECT {int(state[1])}\n", encoding="utf-8"
+        )
+        text = conditional_interface(state)
+    else:
+        (root / "config.hpp").write_text(configuration(state), encoding="utf-8")
+        text = interface(state)
+    source.write_text(text if source_text is None else source_text, encoding="utf-8")
     flags = compile_interface(root, source, MODULE, standard, compiler)
     run([compiler, "-shared", "-s", "provider.o", "-o", library], root)
     exports = run(["nm", "-D", "--defined-only", library], root).stdout
@@ -76,14 +89,20 @@ def build(
     return capture_interface(root, source, library, standard), (visible, value)
 
 
-def replay(root: Path, edition: str, compiler: str, *, reduced: bool) -> dict:
+def replay(
+    root: Path, edition: str, compiler: str, *, reduced: bool, conditional: bool = False
+) -> dict:
     standard = std_flag_for_driver(compiler, STANDARD_BY_NAME[edition])
     if standard is None:
         raise ValueError(f"{compiler} does not support {edition}")
     snapshots, outcomes = {}, {}
     for state in STATES:
         snapshots[state], outcomes[state] = build(
-            root / "-".join(str(int(x)) for x in state), state, standard, compiler
+            root / "-".join(str(int(x)) for x in state),
+            state,
+            standard,
+            compiler,
+            conditional=conditional,
         )
     canonical = {outcomes[state]: state for state in STATES if state[-1] == 0}
     schedules: dict[str, list[tuple[Observation, Observation]]] = {
@@ -128,6 +147,7 @@ def replay(root: Path, edition: str, compiler: str, *, reduced: bool) -> dict:
         edition=edition,
         compiler=compiler,
         backend="clang-headers",
+        conditional=conditional,
         reference_scenarios=len(reference),
         executed_scenarios=len(selected),
         joint_observations=len(schedules["joint"]),
@@ -149,9 +169,16 @@ def main() -> None:
     parser.add_argument("--std", choices=EDITIONS, default="c++20")
     parser.add_argument("--cc", default="g++")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--conditional", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="abiforge-global-module-fragment-") as work:
-        receipt = replay(Path(work), args.std, args.cc, reduced=args.reduced)
+        receipt = replay(
+            Path(work),
+            args.std,
+            args.cc,
+            reduced=args.reduced,
+            conditional=args.conditional,
+        )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
 

@@ -15,10 +15,40 @@ _INTERFACE_SUFFIXES = {".cppm", ".ixx", ".mpp", ".cxxm", ".ccm", ".c++m"}
 _INTERFACE = re.compile(
     r"\s*export\s+module\s+([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)\s*;", re.ASCII
 )
-_INCLUDE_ONLY_GLOBAL_FRAGMENT = re.compile(
-    r"\s*module[ \t]*;[ \t]*\r?\n"
-    r'(?:[ \t]*(?:#[ \t]*include[ \t]+(?:"[^"\\\r\n]+"|<[^>\\\r\n]+>)[ \t]*)?\r?\n)*'
+_GLOBAL_FRAGMENT = re.compile(r"\s*module[ \t]*;[ \t]*\n")
+_DIRECTIVE = re.compile(r"[ \t]*#[ \t]*([a-z]+)(?=[ \t]|$)", re.ASCII)
+_LITERAL_INCLUDE = re.compile(
+    r'[ \t]*#[ \t]*include[ \t]+(?:"[^"\\\r\n]+"|<[^>\\\r\n]+>)[ \t]*'
 )
+_OPEN_CONDITIONAL = {"if", "ifdef", "ifndef"}
+_CONTINUE_CONDITIONAL = {"elif", "elifdef", "elifndef", "else"}
+_UNSAFE_DIRECTIVE = re.compile(r'\\|/\*|\?\?/|R"')
+
+
+def _after_global_fragment(text: str, offset: int) -> int | None:
+    """Skip a directive-only preamble before an unconditional declaration."""
+    depth = 0
+    for line in text[offset:].split("\n"):
+        if not line.strip():
+            offset += len(line) + 1
+            continue
+        match = _DIRECTIVE.match(line)
+        if match is None:
+            return offset if depth == 0 else None
+        # A splice, raw string, or comment can span the presumed declaration.
+        if _UNSAFE_DIRECTIVE.search(line) and _LITERAL_INCLUDE.fullmatch(line) is None:
+            return None
+        directive = match[1]
+        if directive in _OPEN_CONDITIONAL:
+            depth += 1
+        elif directive == "endif" and depth:
+            depth -= 1
+        elif directive not in {"include", "define", "undef"} and not (
+            depth and directive in _CONTINUE_CONDITIONAL
+        ):
+            return None
+        offset += len(line) + 1
+    return None
 
 
 def primary_interface(file: Path) -> str | None:
@@ -29,10 +59,12 @@ def primary_interface(file: Path) -> str | None:
             text = stream.read(4096)
     except (OSError, UnicodeError):
         return None
-    # Literal includes cannot conditionally skip the module declaration in this
-    # file. Leave other preprocessing forms unobserved.
-    fragment = _INCLUDE_ONLY_GLOBAL_FRAGMENT.match(text)
-    match = _INTERFACE.match(text, fragment.end() if fragment else 0)
+    # Included files cannot open or close a conditional in this file. The AST
+    # supplies visibility, and the literal module declaration must be outside
+    # any conditional group in the source preamble.
+    fragment = _GLOBAL_FRAGMENT.match(text)
+    offset = 0 if fragment is None else _after_global_fragment(text, fragment.end())
+    match = None if offset is None else _INTERFACE.match(text, offset)
     return "".join(match[1].split()) if match else None
 
 

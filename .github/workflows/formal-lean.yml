@@ -591,6 +591,9 @@ jobs:
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/global-module-fragment-$std.json" \
                 --cc "$CXX" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/pp-global-module-fragment-$std.json" \
+                --cc "$CXX" --std "$std" --conditional ${selection[@]+"${selection[@]}"}
           done
           PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
             python -m formal.experiments.size_suffix "$RUNNER_TEMP/language/size-suffix-c++23.json" \
@@ -715,6 +718,8 @@ jobs:
               --cc "$cc" --std c++26 --reduced
             python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/global-module-fragment-c++26-$cc.json" \
               --cc "$cc" --std c++26 --reduced
+            python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/pp-global-module-fragment-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --conditional --reduced
           done
           for backend in castxml clang; do
             python -m abiforge.run.pack_indexing "$RUNNER_TEMP/language/pack-indexing-$backend.json" \

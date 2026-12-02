@@ -43,9 +43,9 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | 2 | 0 |
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
-| C++20 | 324 / 332 | 324 | 78 | 8 |
-| C++23 | 336 / 351 | 336 | 92 | 15 |
-| C++26 | 339 / 407 | 339 | 95 | 68 |
+| C++20 | 325 / 332 | 325 | 79 | 7 |
+| C++23 | 337 / 351 | 337 | 93 | 14 |
+| C++26 | 340 / 407 | 340 | 96 | 67 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -57,8 +57,9 @@ static and explicit-object lambdas, pack-index, enum-import, alternative
 operator, named Unicode, basic assembly, floating user-defined literal,
 built-in floating literal, narrow string array, character literal, elaborated
 enum parameter, preprocessing-operator, size-suffix, label, direct module
-export, module name, named module import, interface partition and global
-module fragment replays at that exact edition.
+export, module name, named module import, interface partition, global
+module fragment and conditional module preprocessor replays at that exact
+edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -68,8 +69,8 @@ pack-index, enum-import, alternative operator, named Unicode, basic assembly,
 floating user-defined literal, built-in floating literal, narrow string array,
 character literal, elaborated enum parameter, preprocessing-operator,
 size-suffix, label, direct module export, module name, named module import
-and interface partition schedules below, plus the global module fragment
-schedule. The explicit-object
+and interface partition schedules below, plus the shared global module and
+conditional module preprocessor fragment schedule. The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
@@ -112,12 +113,33 @@ representatives, 12 spelling controls and four value-only edits.
 abicheck retains the primary interface name after plain literal includes.
 With a stable C linkage symbol, the removal of its export produces
 `func_removed` and `API_BREAK` through saved Clang header snapshots.
-The value-only control preserves the export finding set. Conditional and
-macro-expanded includes require further preprocessing evidence.
+The value-only control preserves the export finding set.
 
 ```bash
 python -m formal.experiments.global_module_fragment global-module-full.json --std c++20 --cc g++
 python -m formal.experiments.global_module_fragment global-module-compact.json --std c++20 --cc clang++ --reduced
+```
+
+### Conditional preprocessing in a global module fragment
+
+The `pp-global-module-fragment` witness uses the same visibility and
+runtime observations. A selector header switches between two headers
+under identical compile flags. The four forms reverse branch polarity,
+select the include path through a macro, and include a nested condition.
+Both compilers execute each selected header's value and independently
+probe importer visibility. The Lean schedule above applies to these
+observations too. The full and reduced runs check them against the saved
+checker findings.
+
+The extractor recognizes a literal primary declaration following closed
+conditional groups and simple include or macro directives. The compiler
+AST supplies declaration visibility. Source remapping, continued
+directives, and conditional module declarations remain outside this
+evidence.
+
+```bash
+python -m formal.experiments.global_module_fragment pp-global-module-full.json --std c++20 --cc g++ --conditional
+python -m formal.experiments.global_module_fragment pp-global-module-compact.json --std c++20 --cc clang++ --conditional --reduced
 ```
 
 ### Direct interface partition retargets

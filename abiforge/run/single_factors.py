@@ -95,6 +95,10 @@ from abiforge.model.pack_indexing import (
     EXPRESSION_GRAMMAR_HEAD,
     GRAMMAR_HEAD as PACK_INDEX_HEAD,
 )
+from abiforge.model.pp_global_module_fragment import (
+    HEAD as PP_GLOBAL_MODULE_FRAGMENT_HEAD,
+    MIN_EDITION as PP_GLOBAL_MODULE_FRAGMENT_EDITION,
+)
 from abiforge.model.preprocessing_operator import (
     HEAD as PREPROCESSING_OPERATOR_HEAD,
     MIN_EDITION as PREPROCESSING_OPERATOR_EDITION,
@@ -198,6 +202,8 @@ def grammar_inventory():
             registered.add(MODULE_PARTITION_HEAD)
         if edition.year >= GLOBAL_MODULE_FRAGMENT_EDITION:
             registered.add(GLOBAL_MODULE_FRAGMENT_HEAD)
+        if edition.year >= PP_GLOBAL_MODULE_FRAGMENT_EDITION:
+            registered.add(PP_GLOBAL_MODULE_FRAGMENT_HEAD)
         if edition.year >= FLOATING_USER_LITERAL_EDITION:
             registered.add(FLOATING_USER_LITERAL_HEAD)
         if edition.year >= THREE_WAY_EDITION:

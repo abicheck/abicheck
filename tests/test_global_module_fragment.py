@@ -25,18 +25,26 @@ pytestmark = [
 ]
 
 
-def test_global_fragment_keeps_export_and_value_independent(tmp_path):
-    old, before = build(tmp_path / "old", (True, False, 0), "c++20", "clang++")
-    new, after = build(tmp_path / "new", (False, True, 3), "c++20", "clang++")
-    alternate = interface((True, True, 1)).replace(
-        " # include", "#include <stddef.h>\n # include"
+@pytest.mark.parametrize("conditional", [False, True], ids=["literal", "conditional"])
+def test_global_fragment_keeps_export_and_value_independent(tmp_path, conditional):
+    old, before = build(
+        tmp_path / "old", (True, False, 0), "c++20", "clang++", conditional=conditional
     )
+    new, after = build(
+        tmp_path / "new", (False, True, 3), "c++20", "clang++", conditional=conditional
+    )
+    alternate = None
+    if not conditional:
+        alternate = interface((True, True, 1)).replace(
+            " # include", "#include <stddef.h>\n # include"
+        )
     value_only, with_value = build(
         tmp_path / "value-only",
         (True, True, 1),
         "c++20",
         "clang++",
         source_text=alternate,
+        conditional=conditional,
     )
     assert (before, after, with_value) == ((True, 3), (False, 5), (True, 5))
 
@@ -86,10 +94,10 @@ def test_global_fragment_keeps_export_and_value_independent(tmp_path):
     assert load_snapshot(old).declarations.functions[0].module_export == (MODULE, True)
 
     source = interface((False, True, 0)).replace(
-        '#include "config.hpp"', '#if 1\n#include "config.hpp"\n#endif'
+        '#include "config.hpp"', '#line 20\n#include "config.hpp"'
     )
     unknown, observed = build(
-        tmp_path / "conditional",
+        tmp_path / "line-directive",
         (False, True, 0),
         "c++20",
         "clang++",
@@ -98,3 +106,15 @@ def test_global_fragment_keeps_export_and_value_independent(tmp_path):
     assert observed == (False, 5)
     assert load_snapshot(unknown).declarations.functions[0].module_export is None
     assert compare(old, unknown)[2] == set()
+
+
+def test_inactive_module_declaration_does_not_supply_the_name(tmp_path):
+    source = interface((True, False, 0)).replace(
+        '#include "config.hpp"',
+        '#if 0\nexport module inactive.name;\n#endif\n#include "config.hpp"',
+    )
+    path, observed = build(
+        tmp_path / "inactive", (True, False, 0), "c++20", "clang++", source_text=source
+    )
+    assert observed == (True, 3)
+    assert load_snapshot(path).declarations.functions[0].module_export is None
