@@ -313,6 +313,32 @@ def test_packed_member_edit_requires_size_only_with_build_evidence(
     assert headers.verdict_min == debug.verdict_min == "BREAKING"
 
 
+def test_short_enum_scope_edit_requires_width_only_with_build_evidence() -> None:
+    edit = OP_BY_NAME["enum_became_scoped"]
+    config = _cfg("c++", flags=Flags(short_enums=True))
+    headers = edit.expect(config.with_(stripped=True))
+    debug = edit.expect(config)
+    assert headers.expected == frozenset({"ENUM_BECAME_SCOPED"})
+    assert headers.verdict_min == "API_BREAK"
+    assert headers.undecided
+    assert "ENUM_UNDERLYING_SIZE_CHANGED" in debug.expected
+    assert debug.verdict_min == "BREAKING"
+
+
+def test_union_member_edit_with_unrecorded_packing_keeps_the_member_claim() -> None:
+    edit = OP_BY_NAME["union_member_raises_alignment"]
+    config = _cfg(flags=Flags(pack=1))
+    headers = edit.expect(config.with_(stripped=True))
+    debug = edit.expect(config)
+    unpacked = edit.expect(config.with_(stripped=True, flags=Flags()))
+    assert headers.expected == debug.expected == frozenset({"UNION_FIELD_ADDED"})
+    assert headers.undecided
+    assert headers.verdict_max is None
+    assert debug.verdict_max == "COMPATIBLE_WITH_RISK"
+    assert not debug.undecided
+    assert unpacked.verdict_min == "BREAKING"
+
+
 def test_32bit_stripped_packing_requires_both_layout_changes() -> None:
     op = OP_BY_NAME["record_became_packed"]
     stripped = _cfg(flags=Flags(bits=32), stripped=True)

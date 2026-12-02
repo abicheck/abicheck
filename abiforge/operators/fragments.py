@@ -231,6 +231,7 @@ class _Plan:
             kind_needs=_KIND_NEEDS,
         )
         recorded = bool(atoms & _BUILD_RECORD)
+        unknown_layout = ""
         if (
             config.flags.pack is not None or new_flags.pack is not None
         ) and not recorded:
@@ -239,10 +240,23 @@ class _Plan:
             # declarations at default packing, so the storage values this
             # build really has are unknown here. Declared members and widths
             # are header facts and stay judged.
-            assertion = assertion.without_kinds(
-                _STORAGE_KINDS,
-                f"the build's -fpack-struct is unrecorded at {config.evidence_label}",
+            reason = (
+                f"the build's -fpack-struct is unrecorded at {config.evidence_label}"
             )
+            assertion = assertion.without_kinds(_STORAGE_KINDS, reason)
+            default_layout = expected_rows(
+                self.fixture.records,
+                self.new_records,
+                old_pack=None,
+                new_pack=None,
+                producer=config.producer.family,
+            )
+            if {row for row in default_layout if row.kind in _STORAGE_KINDS} != {
+                row for row in rows if row.kind in _STORAGE_KINDS
+            }:
+                # A default-packed header can indicate a layout change that the
+                # build flag absorbs. The report can still prove member edits.
+                unknown_layout = reason
             seen -= _STORAGE_KINDS
             verdict = _max_verdict(seen)
         if self.carrier and not (atoms & self.carrier):
@@ -264,7 +278,8 @@ class _Plan:
             "expected": frozenset(seen),
             "any_of": (),
             "verdict_min": verdict,
-            "verdict_max": _ceiling(verdict, bool(rows)),
+            "verdict_max": None if unknown_layout else _ceiling(verdict, bool(rows)),
+            "undecided": unknown_layout,
             "assertions": (assertion,),
         }
 

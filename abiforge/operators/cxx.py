@@ -207,7 +207,9 @@ _SPECIFIERS = (
         expected=frozenset({"ENUM_BECAME_SCOPED"}),
         rules=(
             Rule(
-                lambda c: c.flags.short_enums,
+                lambda c: (
+                    c.flags.short_enums and bool(c.evidence_set.atoms & {"D", "BD"})
+                ),
                 {
                     "expected": frozenset(
                         {"ENUM_BECAME_SCOPED", "ENUM_UNDERLYING_SIZE_CHANGED"}
@@ -218,6 +220,16 @@ _SPECIFIERS = (
                 "-fshort-enums packs the unscoped enum into 1 byte; an enum class "
                 "is int-sized whatever the flag, so sizeof(tone) 1 -> 4 also "
                 "breaks every by-value use",
+            ),
+            Rule(
+                lambda c: (
+                    c.flags.short_enums and not c.evidence_set.atoms & {"D", "BD"}
+                ),
+                {
+                    "verdict_max": None,
+                    "undecided": "the old enum's packed width needs debug or build evidence",
+                },
+                "headers expose the scoping edit, but they do not specify -fshort-enums",
             ),
         ),
         **_SOURCE_BREAK,
