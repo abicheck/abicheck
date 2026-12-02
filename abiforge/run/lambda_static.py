@@ -33,22 +33,39 @@ State = tuple[bool, bool]
 Outcome = tuple[bool, ...]
 
 
-def build(
-    root: Path, cc: str, flag: str, backend: str, state: State
-) -> tuple[AbiSnapshot, Outcome]:
-    static, alternate = state
+def build_release(root: Path, cc: str, flag: str, contents: str) -> tuple[Path, Path]:
     root.mkdir()
     api, library = root / "api.hpp", root / "libprobe.so"
-    api.write_text(header(static, alternate))
-    invoke = [cc, flag, "-pedantic-errors"]
+    api.write_text(contents)
     run(
-        [*invoke, "-shared", "-fPIC", "-s", "-x", "c++", "-", "-o", library],
+        [
+            cc,
+            flag,
+            "-pedantic-errors",
+            "-shared",
+            "-fPIC",
+            "-s",
+            "-x",
+            "c++",
+            "-",
+            "-o",
+            library,
+        ],
         root,
         '#include "api.hpp"\nint anchor() { return 42; }\n',
     )
     exports = run(["nm", "-D", "--defined-only", library], root).stdout.splitlines()
     if {line.split()[-1] for line in exports} != {"anchor"}:
-        raise ValueError(f"{state}: expected only the stable export")
+        raise ValueError(f"{root}: expected only the stable export")
+    return api, library
+
+
+def build(
+    root: Path, cc: str, flag: str, backend: str, state: State
+) -> tuple[AbiSnapshot, Outcome]:
+    static, alternate = state
+    api, library = build_release(root, cc, flag, header(static, alternate))
+    invoke = [cc, flag, "-pedantic-errors"]
 
     observed = []
     for index, source in enumerate((*CLIENTS, CONST_CLIENT)):

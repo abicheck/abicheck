@@ -29,5 +29,6 @@ import AbiLean.ThreeWayComparison
 import AbiLean.ComparisonFamilies
 import AbiLean.HiddenFriendEquality
 import AbiLean.LambdaStatic
+import AbiLean.LambdaExplicitObject
 import AbiLean.UsingEnumClassRetarget
 import AbiLean.UsingEnumRetarget

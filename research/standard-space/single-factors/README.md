@@ -349,12 +349,46 @@ closure. It distinguishes the two nonstatic variants even though both
 yield a member function pointer. That observation stays outside the
 10-scenario reduction. Strict C++20 rejects the static lambda. This
 adds `lambda-specifier` and `lambda-specifier-seq` in C++23 and C++26.
-Generic lambdas, explicit object parameters and indirect closure aliases
-remain open.
+Generic lambdas and indirect closure aliases remain open. The next
+replay covers a directly declared explicit object parameter.
 
 ```sh
 python -m abiforge.run.lambda_static lambda-static-full.json --std c++23
 python -m abiforge.run.lambda_static lambda-static-compact.json --std c++23 --reduced
+```
+
+### C++23 explicit-object lambda call operators
+
+The three forms in this fixture are an implicit-object member, a static
+operator, and a nonstatic operator with `this const Receiver&`. The last
+two yield ordinary function pointers. Their tested signatures are
+`int (*)(int)` and `int (*)(const Receiver&, int)`, respectively. The
+member yields `int (Callback::*)(int) const`. An unchanged client can
+call the stable anchor in every release. A separate namespace supplies
+a same-named alias that remains unchanged.
+
+Lean proves a minimum of **30 out of 144** logical scenarios for the
+ordered forms and the old and new results of the four frozen clients.
+Each of the three identity pairs needs one accepted and one rejected
+client. Each of the six changing pairs needs both regression directions,
+a client accepted by both and one rejected by both. The tested cv
+spellings and static specifier permutations preserve these observations.
+GCC and Clang verify every source variant in C++23 and C++26. Abicheck
+compares 36 reference or nine representative pairs and checks the
+spelling controls separately. Both compilers reject the explicit object
+parameter in strict C++20 mode.
+
+Both frontends attribute the declaration-form change to the public
+alias through saved snapshots. The earlier staticness table still
+provides evidence for ordinary and static operators. It leaves an
+explicit-object operator unobserved. This extends existing
+`lambda-declarator` and `parameter-declaration` obligations. Deduced
+explicit objects, templates, receiver-type changes within the same
+form, and indirect closure aliases remain open.
+
+```sh
+python -m abiforge.run.lambda_explicit_object explicit-object-full.json --std c++23
+python -m abiforge.run.lambda_explicit_object explicit-object-compact.json --std c++23 --reduced
 ```
 
 ### How many scenarios a rule needs

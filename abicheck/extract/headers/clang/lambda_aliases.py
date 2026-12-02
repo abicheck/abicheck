@@ -5,9 +5,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from ....model.lambda_call_kinds import LambdaCallKind
 from .ast_inner import ast_inner
 
-LambdaAliasRows = dict[str, tuple[str, bool]]
+LambdaAliasRows = dict[str, tuple[str, str]]
+_KINDS = frozenset(LambdaCallKind)
 
 
 def _children(node: dict[str, Any], kind: str) -> list[dict[str, Any]]:
@@ -18,7 +20,7 @@ def _children(node: dict[str, Any], kind: str) -> list[dict[str, Any]]:
     ]
 
 
-def _static_call_operator(alias: dict[str, Any]) -> bool | None:
+def _call_operator_kind(alias: dict[str, Any]) -> LambdaCallKind | None:
     types = _children(alias, "DecltypeType")
     if len(types) != 1:
         return None
@@ -43,11 +45,14 @@ def _static_call_operator(alias: dict[str, Any]) -> bool | None:
         for method in _children(records[0], "CXXMethodDecl")
         if method.get("name") == "operator()" and not method.get("isImplicit")
     ]
-    if len(methods) != 1 or any(
-        p.get("explicitObjectParameter") for p in _children(methods[0], "ParmVarDecl")
-    ):
+    if len(methods) != 1:
         return None
-    return methods[0].get("storageClass") == "static"
+    method = methods[0]
+    if method.get("storageClass") == "static":
+        return LambdaCallKind.STATIC
+    if any(p.get("explicitObjectParameter") for p in _children(method, "ParmVarDecl")):
+        return LambdaCallKind.EXPLICIT_OBJECT
+    return LambdaCallKind.MEMBER
 
 
 def lambda_alias_rows(root: dict[str, Any]) -> LambdaAliasRows:
@@ -69,9 +74,9 @@ def lambda_alias_rows(root: dict[str, Any]) -> LambdaAliasRows:
                 if key in rows:
                     repeated.add(key)
                 file = (child.get("loc") or {}).get("file")
-                static = _static_call_operator(child)
-                if isinstance(file, str) and file and static is not None:
-                    rows[key] = (file, static)
+                call_kind = _call_operator_kind(child)
+                if isinstance(file, str) and file and call_kind is not None:
+                    rows[key] = (file, call_kind)
 
     walk(root, ())
     return {name: row for name, row in rows.items() if name not in repeated}
@@ -87,7 +92,8 @@ def decode_lambda_alias_rows(raw: Any) -> LambdaAliasRows | None:
             or not isinstance(row, list)
             or len(row) != 2
             or not isinstance(row[0], str)
-            or type(row[1]) is not bool
+            or not isinstance(row[1], str)
+            or row[1] not in _KINDS
         ):
             return None
         result[name] = (row[0], row[1])

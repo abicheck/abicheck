@@ -78,6 +78,7 @@ from .model import (
 from .model.cc_attributes import is_cc_attribute as _is_cc_attribute
 from .model.declaration_headers import HeaderAttributedMap, declaring_header_set
 from .model.evidence_merge import merged_capture_fact
+from .model.lambda_call_kinds import legacy_static_flags
 from .tu_fragment import (
     MergedTuFragments,
     TuFragment,
@@ -730,15 +731,8 @@ def merge_fragments(
     # base-profile-only fields), so each fragment uses the same toolchain.
     # Use ordered[0] to keep the choice independent of input order.
     representative = ordered[0]
-    # resolved_lang_mode (Codex review, fresh evidence) is NOT one of the
-    # toolchain-identity facts the comment above guarantees uniform -- a
-    # perfectly ordinary mixed-language manifest (some .c TUs, some .cpp
-    # TUs, one shared compiler) legitimately resolves it differently per
-    # TU, unlike ast_producer/frontend_context_kind above, which really
-    # should never diverge and are rejected outright when they do. Blindly
-    # copying one representative TU's resolved_lang_mode would silently
-    # mislabel the whole merged snapshot's language_standard for every
-    # other TU.
+    # A shared toolchain can resolve language mode separately for C and C++
+    # TUs. A representative TU would mislabel the rest of a mixed manifest.
     #
     # Merely *dropping* the key when it's not unanimous (an earlier version
     # of this fix) is not safe either: dropping it makes
@@ -767,6 +761,11 @@ def merge_fragments(
             **representative.ast_toolchain,
             "resolved_lang_mode": _HETEROGENEOUS_LANG_MODE,
         }
+    # Merge the complete form before projecting staticness. Two TUs could
+    # disagree between an implicit-object member and an explicit-object one.
+    # The legacy projection omits the explicit-object branch, so merging the
+    # projected booleans separately could hide that conflict.
+    lambda_calls = merge_public_tables(t.lambda_call_kinds for t in ordered)
     return MergedTuFragments(
         functions=functions,
         variables=variables,
@@ -790,7 +789,8 @@ def merge_fragments(
         pack_index_constant_values=merge_public_tables(
             t.pack_index_constant_values for t in ordered
         ),
-        lambda_call_static=merge_public_tables(t.lambda_call_static for t in ordered),
+        lambda_call_static=legacy_static_flags(lambda_calls),
+        lambda_call_kinds=lambda_calls,
         enum_using_bindings=representative.enum_using_bindings
         if len(ordered) == 1
         else None,

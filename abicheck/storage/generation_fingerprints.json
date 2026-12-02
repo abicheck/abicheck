@@ -84,7 +84,7 @@
       "abicheck/extract/flat_map_dependency_scope.py": "5fa66ab2f8ebdbc37d735e3dbad3b6fe1ae3907d7a98eab5c6e6257842e2ea07",
       "abicheck/extract/header_ast_backend.py": "cab41edb9990b1b2b7d34a040b2431ac82e2898121495ab836551513a4d15f15",
       "abicheck/extract/header_ast_cache_producers.py": "aa85ae5d148526267f600b0972ca89afc27b6b8cb3f51b4c781a1526773600b4",
-      "abicheck/extract/header_ast_fields.py": "34498b069b905c036832c4ef35f570ee191eade51792fa7debe3452eb233bdac",
+      "abicheck/extract/header_ast_fields.py": "c361d6f230440a9b98ecedcca584d286b3dd91f44c6e4a8654f9c9b839869255",
       "abicheck/extract/header_binary_purity.py": "c737ff3550693314b46b29490c3a4b1b7604131f6ec646ab9c3e582e9f2970b8",
       "abicheck/extract/header_exclusions.py": "254ca6e4ccf7366b9db516183d6814cb865c279845abe7d05051ac2f72bf0884",
       "abicheck/extract/header_export_binding.py": "2a0059ee601dea4d1489028fdb438c5cceef5dff9f4e21b497740061e2d7a6fc",
@@ -102,7 +102,7 @@
       "abicheck/extract/headers/castxml/backend.py": "461580793e6905c311940021a79c2569cc7a77bd1ce6a4a9153b04d3d0a0f784",
       "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
       "abicheck/extract/headers/castxml/clang_semantics.py": "84fe89b3ad0e092558f57ea2abd1da7949513a5cefb8db72b6e1bb78d2221f84",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "575038fe1796f7bad47be9273177276db8813857bb0e9986b99ad9f7e082ab0c",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "578a6e51e61dd993295d45f1125a37efe69747e5519d787fdfc0c511088fec5f",
       "abicheck/extract/headers/castxml/context.py": "9825e80628d568a0ed79a67046aba2b4ecc1ec79c27f32d63ba724c57249e9f2",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "1480218726fc8db4dd5aa7bb925920f1427b6571f74dcc8b43a5657d87eedc9c",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -156,7 +156,7 @@
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
       "abicheck/extract/headers/clang/functions.py": "2739a96558900e8b7315507cb7f991e5e65a9e0822f133d4b504decd95e06dc7",
       "abicheck/extract/headers/clang/inline_semantics.py": "8284b543b4fa45da23c50fee0f16fd11dab8c43cf43f1cf07334572a822ad04d",
-      "abicheck/extract/headers/clang/lambda_aliases.py": "be6d92ba46ac92b1a3203f7c3171eef09123f2cf21655e0015f508f09a4c0367",
+      "abicheck/extract/headers/clang/lambda_aliases.py": "b59c1cda10d675f48b2e97b9c7da39f1b8277427b95829e8a383bfe520b8851d",
       "abicheck/extract/headers/clang/layout_tool.py": "03490daf8db2a1d1711c9b8a67f8a78b3479dfef54cce9baffbb98ba8f49420c",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
       "abicheck/extract/headers/clang/macro_qualifier.py": "f6b4d8d39639759ec555345358771937b77b7b490dae2a25ab99e077cd5d5728",
@@ -193,7 +193,7 @@
       "abicheck/extract/headers/gcc/discovery.py": "f07fdd43ec1e594e95a75a5447e54e3dcbfe5c944c66a305de4e9d7463ee731b",
       "abicheck/extract/headers/gcc/gcc_facts.cc": "8d9557dbb01bb3b45f001889ebce63f43017b8576d1bf90703c646b5e770a246",
       "abicheck/extract/headers/gcc/projection.py": "2688c5cefa69cf7e529f4638bb43bef8cff4b4c00cddb98d91c363eec63e8c38",
-      "abicheck/extract/headers/manifest.py": "697ed989614dacd0d1abffcd244f63482334ae32c286b540a832d57aad518f0e",
+      "abicheck/extract/headers/manifest.py": "ef8711add800f4aa5e9f6f234d61a6f115580d7eeb29169ee988f67733090107",
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
       "abicheck/extract/headers/preprocessor_branches.py": "d3a409d126b0dd1b19a634d4aad25660d372dad931b310cfbaaefc9d769b244d",
       "abicheck/extract/headers/scope_segments.py": "d413edec257eb1334c829263770b66dc2eda3d263c765f699eac9f7e3ace9e65",
@@ -259,9 +259,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "547177674bc404100e72cf0997e6e824afed2c0c2ce04327c8f5d7e9ba1fd7e7",
+    "fingerprint": "1617913ec8526aa527c2e30d1682985d021cc3d28f801bc77dadd477d77ca24a",
     "generation": 108,
-    "reason": "Collect compiler-confirmed static lambda call-operator facts on public aliases."
+    "reason": "Record compiler-observed lambda operator forms including explicit object parameters."
   },
   "resolver": {
     "files": {

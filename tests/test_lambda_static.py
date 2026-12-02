@@ -55,7 +55,10 @@ def test_static_lambda_pointer_category_survives_saved_compare(
         }
         if label == "static":
             paths["older"] = tmp_path / "older.json"
-            save_snapshot(replace(snapshot, lambda_call_static=None), paths["older"])
+            save_snapshot(
+                replace(snapshot, lambda_call_static=None, lambda_call_kinds=None),
+                paths["older"],
+            )
             assert load_snapshot(paths["older"]).lambda_call_static is None
 
     report = tmp_path / "report.json"

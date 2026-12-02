@@ -102,8 +102,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: Version 12 carries the static-call-operator state of direct lambda aliases.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v12"
+#: Version 13 also distinguishes explicit-object lambda operators.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v13"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,

@@ -57,7 +57,6 @@ from .extension_fact_catalog import (
     EXPORT_READ,
     EXTENSION_FACTS,
     FINAL_MEMBER_FUNCTIONS,
-    LAMBDA_CALL_STATIC,
     LEGACY_BITFIELD_UNITS,
     MACHO_OBJECT_SIZES,
     NOEXCEPT_UNOBSERVED,
@@ -71,6 +70,7 @@ from .extension_fact_catalog import (
     ExtensionFactRegistry,
     ReaderSemantics,
 )
+from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
 from .pack_index_parameters import capture_pack_index_types, restore_pack_index_types
 from .record_extension_values import capture_record_values
 from .wire_extensions import (
@@ -756,6 +756,7 @@ _HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("enum_using_bindings", ENUM_USING_BINDINGS),
     ("pack_index_constant_values", PACK_INDEX_CONSTANT_VALUES),
     ("lambda_call_static", LAMBDA_CALL_STATIC),
+    ("lambda_call_kinds", LAMBDA_CALL_KINDS),
     ("cxx_concept_constraints", CXX_CONCEPT_CONSTRAINTS),
     ("class_template_min_args", CLASS_TEMPLATE_MIN_ARGS),
     ("cxx_template_defaults", CXX_TEMPLATE_DEFAULTS),
@@ -783,9 +784,8 @@ def _apply_header_tables(snap: Any) -> None:
 
 
 def _apply_stack_protector_census(snap: Any) -> None:
-    """Restore ``cu_stack_protector``. Missing or blocked leaves it ``None``
-    (no unit read: a lost canary's cause stays unknown); a stored value that
-    does not decode is refused rather than read as that unknown."""
+    """Restore the canary census. Missing or blocked leaves the cause unknown.
+    Refuse an unreadable stored census."""
     census = read_extension_fact(snap, CU_STACK_PROTECTOR)
     if census.status is FactStatus.PRESENT and isinstance(census.value, dict):
         snap.cu_stack_protector = census.value

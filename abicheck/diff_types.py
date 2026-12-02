@@ -113,6 +113,7 @@ from .model import (
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
 from .model.identity import EntityId, EntityKind
+from .model.lambda_call_kinds import observed_lambda_call_kinds
 from .model.semantic_ir_legacy_adapter import semantic_ir_covers_kind
 from .model.snapshot_reliability import family_reliable
 
@@ -1393,12 +1394,8 @@ def _diff_typedefs(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     :class:`~abicheck.model.semantic_ir_index.SemanticIrIndex` and is
     forbidden by ``scripts/semantic_ir_cutover.py`` from touching a legacy
     typedef collection at all.
-
-    ``typedef_index_pair`` hands back the ``SemanticIR``-backed index when
-    its own rendered display names exactly reproduce those alias maps on
-    both sides, and the legacy adapter otherwise -- so this is a real read
-    of the IR wherever the IR is faithful, and bit-for-bit the previous
-    behavior everywhere else.
+    ``typedef_index_pair`` uses the IR when its display names reproduce both
+    alias maps. The legacy adapter covers other snapshots.
     """
     old_typedefs, new_typedefs = _typedef_diff_maps(old, new)
     old_index, new_index = typedef_index_pair(
@@ -1410,5 +1407,8 @@ def _diff_typedefs(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         exclude_stdlib_namespaces=_exclude_stdlib_namespaces(old, new),
         suppress_removed=_removals_are_unconfirmed(old, new),
         is_non_abi_surface_type=_is_non_abi_surface_type,
-        lambda_call_static=(old.lambda_call_static, new.lambda_call_static),
+        lambda_call_kinds=(
+            observed_lambda_call_kinds(old),
+            observed_lambda_call_kinds(new),
+        ),
     )

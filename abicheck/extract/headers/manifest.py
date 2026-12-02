@@ -221,6 +221,7 @@ def run_tu_fragment(
         class_template_min_args=fields.class_template_min_args,
         pack_index_constant_values=fields.pack_index_constant_values,
         lambda_call_static=fields.lambda_call_static,
+        lambda_call_kinds=fields.lambda_call_kinds,
         enum_using_bindings=fields.enum_using_bindings,
         std_reexports=fields.std_reexports,
         extraction_provenance=fields.extraction_provenance,
@@ -572,6 +573,7 @@ class ElfHeaderAstResult:
         default=None, kw_only=True
     )
     lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
+    lambda_call_kinds: dict[str, str] | None = field(default=None, kw_only=True)
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
     std_reexports: dict[str, str] | None = None
@@ -591,6 +593,7 @@ class ElfHeaderAstResult:
             "std_reexports": self.std_reexports,
             "pack_index_constant_values": self.pack_index_constant_values,
             "lambda_call_static": self.lambda_call_static,
+            "lambda_call_kinds": self.lambda_call_kinds,
             "enum_using_bindings": self.enum_using_bindings,
         }
 
@@ -743,6 +746,7 @@ def resolve_header_ast_result(
             class_template_min_args=fragment.class_template_min_args,
             pack_index_constant_values=fragment.pack_index_constant_values,
             lambda_call_static=fragment.lambda_call_static,
+            lambda_call_kinds=fragment.lambda_call_kinds,
             enum_using_bindings=fragment.enum_using_bindings,
             std_reexports=fragment.std_reexports,
             extraction_provenance=fragment.extraction_provenance,
@@ -774,6 +778,7 @@ def resolve_header_ast_result(
         class_template_min_args=merged.class_template_min_args,
         pack_index_constant_values=merged.pack_index_constant_values,
         lambda_call_static=merged.lambda_call_static,
+        lambda_call_kinds=merged.lambda_call_kinds,
         enum_using_bindings=merged.enum_using_bindings,
         std_reexports=merged.std_reexports,
         extraction_provenance=merged.extraction_provenance,

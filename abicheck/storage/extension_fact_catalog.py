@@ -59,6 +59,7 @@ from .debug_extension_values import (
     stack_protector_census as _stack_protector_census,
 )
 from .extension_fact_types import ExtensionFact, ExtensionFactRegistry, ReaderSemantics
+from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
 from .record_extension_values import CXX_DESIGNATOR_ORDERS
 
 __all__ = [
@@ -346,25 +347,6 @@ PACK_INDEX_CONSTANT_VALUES: ExtensionFact[dict[str, str]] = ExtensionFact(
     owner="ADR-062",
     encode=_str_map,
     decode=_str_map,
-)
-
-
-def _bool_map(value: Any) -> dict[str, bool]:
-    if not isinstance(value, dict) or not all(
-        isinstance(k, str) and type(v) is bool for k, v in value.items()
-    ):
-        raise TypeError("expected a string-to-boolean map")
-    return dict(sorted(value.items()))
-
-
-LAMBDA_CALL_STATIC: ExtensionFact[dict[str, bool]] = ExtensionFact(
-    name="abicheck.lambda_call_static",
-    section="debug",
-    semantics=ReaderSemantics.OPTIONAL,
-    absent_reads_as="the staticness of lambda call operators was not observed",
-    owner="ADR-062",
-    encode=_bool_map,
-    decode=_bool_map,
 )
 
 
@@ -777,6 +759,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         PLAIN_CHAR_ENCODINGS,
         PACK_INDEX_CONSTANT_VALUES,
         LAMBDA_CALL_STATIC,
+        LAMBDA_CALL_KINDS,
         ENUM_USING_BINDINGS,
         CXX_CONCEPT_HEADER_SCAN,
         CXX_CONCEPT_CONSTRAINTS,

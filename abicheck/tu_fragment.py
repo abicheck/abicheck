@@ -98,6 +98,7 @@ class TuFragment:
         default=None, kw_only=True
     )
     lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
+    lambda_call_kinds: dict[str, str] | None = field(default=None, kw_only=True)
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
     std_reexports: dict[str, str] | None = None
@@ -151,6 +152,7 @@ class MergedTuFragments:
         default=None, kw_only=True
     )
     lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
+    lambda_call_kinds: dict[str, str] | None = field(default=None, kw_only=True)
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
     #: Union of the TUs' tables (:func:`merged_std_reexports`): None when any TU

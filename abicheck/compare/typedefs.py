@@ -59,6 +59,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.fact import Fact
 from ..model.identity import Anonymous, EntityId, EntityKind
 from ..model.identity_stability import entity_id_is_cross_snapshot_stable
+from ..model.lambda_call_kinds import LambdaCallKind
 from ..model.occurrence import OccurrenceId
 from ..model.semantic_ir import CanonicalEntity, SemanticIR
 from ..model.semantic_ir_index import SemanticIRIndex
@@ -178,13 +179,25 @@ def _aliases(index: SemanticIRIndex) -> dict[str, list[OccurrenceId]]:
     return by_alias
 
 
+_LAMBDA_POINTER_FORMS: dict[str, str] = {
+    LambdaCallKind.MEMBER: "member function pointer",
+    LambdaCallKind.STATIC: "function pointer",
+    LambdaCallKind.EXPLICIT_OBJECT: "function pointer with explicit object parameter",
+}
+
+
 def _lambda_pointer_change(
-    before: bool | None, after: bool | None
+    before: str | None, after: str | None
 ) -> tuple[str, str] | None:
     if before is None or after is None or before == after:
         return None
-    categories = ("member function pointer", "function pointer")
-    return categories[before], categories[after]
+    before_type, after_type = (
+        _LAMBDA_POINTER_FORMS.get(before),
+        _LAMBDA_POINTER_FORMS.get(after),
+    )
+    if before_type is None or after_type is None:
+        return None
+    return before_type, after_type
 
 
 def diff_typedefs(
@@ -194,7 +207,7 @@ def diff_typedefs(
     exclude_stdlib_namespaces: bool,
     suppress_removed: bool,
     is_non_abi_surface_type: _SurfacePredicate,
-    lambda_call_static: tuple[dict[str, bool] | None, dict[str, bool] | None] = (
+    lambda_call_kinds: tuple[dict[str, str] | None, dict[str, str] | None] = (
         None,
         None,
     ),
@@ -247,7 +260,7 @@ def diff_typedefs(
     old_aliases = _aliases(old_index)
     new_aliases = _aliases(new_index)
     new_alias_keys = frozenset(new_aliases)
-    old_lambdas, new_lambdas = (table or {} for table in lambda_call_static)
+    old_lambdas, new_lambdas = (table or {} for table in lambda_call_kinds)
 
     # Sorted by alias, not the map's insertion order: a stored snapshot's
     # typedef map is written key-sorted, so insertion order differs between a
@@ -366,7 +379,7 @@ def diff_typedefs(
         for shared_id in shared_ids:
             if lambda_change is not None:
                 old_type, new_type = lambda_change
-                description = f"Lambda call operator changed pointer category: {alias}"
+                description = f"Lambda call-operator declaration form changed: {alias}"
             else:
                 old_type = _underlying(old_index, shared_id)
                 new_type = _underlying(new_index, shared_id)
