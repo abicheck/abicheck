@@ -98,6 +98,7 @@ from .extract.headers.clang import (
 # ``extract.headers.clang.functions``.
 from .extract.headers.clang.attributes import _clang_contract_attributes  # noqa: F401
 from .extract.headers.clang.constraints import FunctionConstraintIndex
+from .extract.headers.clang.deleted_comparisons import collect_generated_equality
 from .extract.headers.clang.explicit_specialization_records import (
     collect_explicit_specialization as _collect_explicit_spec,
     explicit_specialization_records as _explicit_spec_records,
@@ -461,7 +462,9 @@ class _ClangAstParser:
         kind = node.get("kind")
         name = node.get("name") or ""
 
-        if not node.get("isImplicit"):
+        if not node.get("isImplicit") or collect_generated_equality(
+            node, access, in_template, scope_path
+        ):
             self._categorize(
                 node,
                 kind,
@@ -477,11 +480,8 @@ class _ClangAstParser:
                 template_type_param_names,
             )
 
-        # A function/method body is not an ABI declaration surface: its
-        # parameters and defaults are read straight off the function node in
-        # parse_functions(), so descending into the CompoundStmt would only risk
-        # categorizing block-scope locals (a plain `int x;` with no storageClass)
-        # as ABI variables/constants. Stop here (Codex/CodeRabbit review).
+        # parse_functions reads parameters and defaults directly from the
+        # declaration. Keep block-scope locals out of the ABI surface.
         if kind in _FUNCTION_NODE_KINDS:
             return file
 

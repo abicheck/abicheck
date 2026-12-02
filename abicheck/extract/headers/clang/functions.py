@@ -51,7 +51,7 @@ from .context import (
     source_location as _source_location,
     visibility_and_surface_facts as _visibility_and_surface_facts,
 )
-from .deleted_comparisons import defaulted_comparison_deleted
+from .deleted_comparisons import defaulted_comparison_deleted, generated_equality
 from .explicit_instantiation import spelled_function_specialization
 from .explicit_specifier import explicit_specifier_fact
 from .function_template_defaults import function_template_defaults_fact
@@ -716,7 +716,7 @@ def parse_functions(
                     or (kind != "FunctionDecl" and mangled in virtual_mangled_names)
                     else None
                 ),
-                is_compiler_generated=False,
+                is_compiler_generated=generated_equality(node),
                 # ADR-085 D1 (function template): the pattern's spelled defaults.
                 template_param_defaults_fact=function_template_defaults_fact(
                     entry.node, function_template_defaults

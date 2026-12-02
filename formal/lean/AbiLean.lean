@@ -26,5 +26,6 @@ import AbiLean.LineMarkers
 import AbiLean.ConditionalExplicit
 import AbiLean.AggregateDesignators
 import AbiLean.ThreeWayComparison
+import AbiLean.ComparisonFamilies
 import AbiLean.UsingEnumClassRetarget
 import AbiLean.UsingEnumRetarget

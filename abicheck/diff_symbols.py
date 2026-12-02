@@ -321,8 +321,8 @@ def _match_old_function(
     f_new_all = new_all.get(mangled)
     if _export_transition.deleted_declaration_is_public(f_new_all, f_old):
         return []
-    # A recovered unexported declaration was already uncallable.
-    if f_new_all is None and _export_transition.unexported_deleted_recovery(f_old):
+    # An unexported deleted comparison was already uncallable.
+    if f_new_all is None and _export_transition.unexported_deleted_comparison(f_old):
         return []
 
     # Fallback by plain name when either side uses extern "C". Only join when
@@ -524,7 +524,7 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     for mangled, f_new in new_map.items():
         if (
             mangled in ctor_dtor_consumed_new
-            or _export_transition.unexported_deleted_recovery(f_new)
+            or _export_transition.unexported_deleted_comparison(f_new)
         ):
             continue
         if mangled not in old_map and f_new.name not in matched_by_name:

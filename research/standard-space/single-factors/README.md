@@ -52,11 +52,11 @@ Regenerate the per-edition lists with
 The replay column takes the union of heads in the earlier
 [paired receipts](paired-client-results.csv) and the acceptance, coroutine,
 preprocessor, line-marker, conditional-explicit, aggregate designator,
-three-way comparison, pack-index and enum-import
+three-way comparison, generated equality, pack-index and enum-import
 replays at that exact edition. It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
-line-marker, conditional-explicit, aggregate designator, three-way comparison,
+line-marker, conditional-explicit, aggregate designator, three-way comparison, generated equality,
 pack-index and enum-import
 schedules below. Annex A heads can have several alternatives with distinct
 semantic effects.
@@ -203,11 +203,49 @@ The saved-snapshot test also confirms that deletion of both formerly
 exported operators produces a binary-breaking verdict.
 The **7 of 48** bound covers acceptance in the two-state model, while
 both controls check distinctions beyond that observation.
-Other overload sets and generated equality remain open.
+Other overload sets remain open.
 
 ```sh
 python -m abiforge.run.three_way_comparison comparison-full.json --std c++20
 python -m abiforge.run.three_way_comparison comparison-compact.json --std c++20 --reduced
+```
+
+### Generated equality and its interaction with ordering
+
+An in-class defaulted `operator<=>` also declares a member `operator==`.
+The two overloads can become deleted independently. The four release states
+toggle the subobject's ordering and equality separately. GCC and Clang compile
+both a direct member call and a rewritten expression for each operation.
+All four stripped releases export only the stable anchor.
+
+The certificate retains the ordered release pair, the operation family and
+each client's acceptance on both releases. Lean proves **16 scenarios per
+family**, or **32 of 64** overall. Direct calls and the rewritten `<` or
+`!=` share acceptance within their family on this fixture. Every release
+pair still needs one ordering observation and one equality observation.
+Both schedules compile all client forms and check all 16 release pairs
+with abicheck.
+
+Clang retains the compiler-generated equality when it is callable or
+deleted. CastXML retains its native callable record and uses Clang's
+deletion evidence to restore omitted records. Both report `func_deleted`
+on the exact enclosing and subobject operators that became uncallable.
+A separate control substitutes a callable explicit defaulted equality for
+the generated one, and both comparisons preserve compatibility.
+The saved-snapshot test also checks the binary-breaking verdict when
+both equality operators were previously exported.
+
+This covers the existing `compare-expression` and `operator` heads in
+C++20, C++23 and C++26. The result adds an interaction to the same
+registered heads. The tested scope is public nonvirtual members of named
+namespace-scope classes and structs on Linux x86-64. Hidden friends,
+dependent comparisons, deletion of a user-declared defaulted equality
+and other overload sets remain open. Older Clang snapshots that omitted
+the generated declaration need a fresh dump to establish its callability.
+
+```sh
+python -m abiforge.run.comparison_families comparison-families-full.json --std c++20
+python -m abiforge.run.comparison_families comparison-families-compact.json --std c++20 --reduced
 ```
 
 ### How many scenarios a rule needs

@@ -87,8 +87,15 @@ def requires_export_only_comparison(f_old: Function, f_new: Function) -> bool:
     )
 
 
-def unexported_deleted_recovery(fn: Function) -> bool:
-    return is_recovered_deleted_comparison(fn) and is_export_confirmed_absent(fn)
+def unexported_deleted_comparison(fn: Function) -> bool:
+    return is_export_confirmed_absent(fn) and (
+        is_recovered_deleted_comparison(fn)
+        or (
+            fn.is_deleted
+            and fn.is_compiler_generated is True
+            and fn.name == "operator=="
+        )
+    )
 
 
 def check_function(mangled: str, f_old: Function, f_new: Function) -> list[Change]:

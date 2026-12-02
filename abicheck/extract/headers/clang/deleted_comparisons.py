@@ -5,30 +5,64 @@ from __future__ import annotations
 
 from typing import Any
 
+from ....model.identity import InlineNamespace, Namespace, Record, ScopePath
 from .ast_inner import ast_inner
 
 DeletedComparisonRows = list[tuple[list[str], str, dict[str, Any]]]
+_COMPARISONS = {"operator<=>", "operator=="}
 
 
 def defaulted_comparison_deleted(node: dict[str, Any]) -> bool:
     return (
         node.get("kind") == "CXXMethodDecl"
-        and node.get("name") == "operator<=>"
+        and (node.get("name") == "operator<=>" or generated_equality(node))
         and node.get("explicitlyDefaulted") == "deleted"
+    )
+
+
+def _has_itanium_symbol(node: dict[str, Any]) -> bool:
+    symbol = node.get("mangledName")
+    return isinstance(symbol, str) and symbol.startswith("_Z")
+
+
+def generated_equality(node: dict[str, Any]) -> bool:
+    """Clang's implicit member equality from an in-class defaulted comparison."""
+    return (
+        node.get("kind") == "CXXMethodDecl"
+        and node.get("name") == "operator=="
+        and node.get("isImplicit") is True
+        and node.get("explicitlyDefaulted") in {"default", "deleted"}
+        and not node.get("virtual")
+        and _has_itanium_symbol(node)
+    )
+
+
+def collect_generated_equality(
+    node: dict[str, Any], access: str, in_template: bool, scope: ScopePath
+) -> bool:
+    return (
+        generated_equality(node)
+        and access == "public"
+        and not in_template
+        and bool(scope)
+        and isinstance(scope[-1], Record)
+        and "<" not in scope[-1].name
+        and all(
+            isinstance(segment, (Namespace, InlineNamespace)) for segment in scope[:-1]
+        )
     )
 
 
 def _deleted_comparison(node: dict[str, Any]) -> bool:
     return (
         node.get("kind") == "CXXMethodDecl"
-        and node.get("name") == "operator<=>"
-        and not node.get("isImplicit")
+        and node.get("name") in _COMPARISONS
+        and (not node.get("isImplicit") or generated_equality(node))
         and not node.get("virtual")
         and (
             node.get("explicitlyDeleted") is True or defaulted_comparison_deleted(node)
         )
-        and isinstance(node.get("mangledName"), str)
-        and node["mangledName"].startswith("_Z")
+        and _has_itanium_symbol(node)
     )
 
 

@@ -97,8 +97,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: Version 7 carries compiler-confirmed deleted comparison declarations.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v7"
+#: Version 8 also carries deleted equality declarations.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v8"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
