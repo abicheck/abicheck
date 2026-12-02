@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 367 / 407 | 367 | 123 | 40 |
+| C++26 | 368 / 407 | 368 | 124 | 39 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -62,8 +62,8 @@ export, module name, named and macro-expanded module import, interface partition
 global module fragment, private module fragment, complete module files with
 conditional private fragments, namespaced module exports, primary module
 attributes, module line directives, keywords, Unicode identifiers, embedded
-resources, deleted function bodies and static assertion messages at that
-exact edition.
+resources, deleted function bodies, static assertion messages and class
+property sequences at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -78,7 +78,8 @@ module import and interface partition schedules below, plus the shared global mo
 conditional module preprocessor fragment schedule, the complete module file
 schedule and the private fragment, namespaced module export, primary module
 attribute, module line directive, keyword, Unicode identifier,
-embedded-resource, deleted-body and static assertion message projections.
+embedded-resource, deleted-body, static assertion message and class property
+sequence projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -102,6 +103,38 @@ statements, structured bindings and the remaining pack-index forms. A
 registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Class property sequences
+
+N5054 allows one class property, `final`, and forbids repetitions. The
+[Lean certificate](../../../formal/lean/AbiLean/ClassPropertySequences.lean)
+proves that a valid class head has zero or one such properties. A Boolean
+therefore determines its full property sequence.
+
+The witness crosses finality for two independent classes with four header
+spellings. One class is named `final` and the other has a base clause.
+Each class can use a literal or macro-expanded specifier, and the alternate
+header includes annotations containing the word `final`. GCC and Clang
+compile the two derived clients independently and reject duplicate specifiers
+in both a bare class head and one with a base clause. GCC ignores the Clang
+annotation and confirms the inheritance behavior of the class property.
+
+The Clang and CastXML header backends record the same finality bits. CastXML
+now reads the terminal record attribute so a literal `final` in annotation
+text preserves derivability. Adding the specifier reports `type_became_final`
+and `API_BREAK`. Its removal reports `type_lost_final` and
+`COMPATIBLE_WITH_RISK`. The ELF exports are identical in all releases.
+
+The Lean schedule needs 16 of 256 ordered comparisons to preserve both
+classes' old and new finality. The replay checks the exact verdict and
+finding identities. The compact schedule still compiles all 16 releases,
+checks 12 spelling controls and rejects the two malformed class heads.
+This certificate covers derivability and finality findings in this fixture.
+
+```bash
+python -m formal.experiments.class_property_sequences class-properties-full.json --cc g++
+python -m formal.experiments.class_property_sequences class-properties-compact.json --cc clang++ --backend clang --reduced
+```
 
 ### Static assertion messages
 

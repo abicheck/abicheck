@@ -1099,8 +1099,7 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
     BugClass(
         id="evidence.distinct_encoded_states_collapsed_to_one_value",
         invariant=(
-            "Two states a binary format encodes differently stay two states "
-            "in the model when a check reads the difference: an export bound "
+            "Distinct states in producer output stay distinct in the model. An export bound "
             "to a versioned ELF library's VER_FLG_BASE definition (index 1, "
             "objdump -T 'Base') and one with no version at all (no "
             ".gnu.version, or index 0) both left ElfSymbol.version empty, so "
@@ -1115,6 +1114,7 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
         seed_tests=(
             "tests/test_unversioned_exported_symbol.py",
             "tests/test_family_f1_evidence_ablation.py",
+            "tests/test_class_property_sequences.py",
         ),
         public_surfaces=("cli",),
         axes={

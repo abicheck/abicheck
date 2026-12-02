@@ -50,7 +50,6 @@ instead, the same way ``qualified_name``/``decl_is_public`` already do for
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from ....model import Fact, RecordType, TypeField
@@ -192,11 +191,10 @@ def build_record_type(
     standard = standard_layout(ctx, el)  # None for an incomplete record
     dsize = None if is_opaque else data_size_bits(ctx, el)
     trivially = trivially_copyable(ctx, el)  # None for an incomplete record
-    # castxml records the `final` class-key specifier as a `final` token
-    # inside the compound ``attributes`` string (e.g. ``attributes="final"``),
-    # the same channel used for noexcept -- header mode always knows the
-    # answer, so this is a concrete bool, never None on the castxml path.
-    is_final = bool(re.search(r"\bfinal\b", el.get("attributes", "")))
+    # CastXML's GetDeclAttributes appends final after the other record
+    # attributes. Annotation payloads can contain spaces and parentheses,
+    # so only the last token can be the record's final specifier.
+    is_final = el.get("attributes", "").rsplit(" ", 1)[-1] == "final"
     # ADR-063 Phase 5 (Codex review): qualified_type_name()'s own None
     # return means EITHER a genuine, confirmed global-scope record OR a
     # broken/cyclic context chain it gave up walking (see that function's

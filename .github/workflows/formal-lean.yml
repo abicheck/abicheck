@@ -750,6 +750,10 @@ jobs:
           for cc in g++ clang++; do
             python -m formal.experiments.static_assert_messages "$RUNNER_TEMP/language/static-assert-messages-c++26-$cc.json" \
               --cc "$cc" --reduced
+            for backend in castxml clang; do
+              python -m formal.experiments.class_property_sequences "$RUNNER_TEMP/language/class-properties-c++26-$cc-$backend.json" \
+                --cc "$cc" --backend "$backend" --reduced
+            done
             keyword_backend=clang
             if [[ "$cc" == g++ ]]; then
               keyword_backend=castxml

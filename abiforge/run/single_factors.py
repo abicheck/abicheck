@@ -37,6 +37,10 @@ from abiforge.model.character_literal_values import (
     HEAD as CHARACTER_HEAD,
     MIN_EDITION as CHARACTER_EDITION,
 )
+from abiforge.model.class_property_sequences import (
+    HEAD as CLASS_PROPERTY_SEQUENCE_HEAD,
+    MIN_EDITION as CLASS_PROPERTY_SEQUENCE_EDITION,
+)
 from abiforge.model.compiler_inventory import optimizer_toggles, option_inventory
 from abiforge.model.conditional_explicit import (
     GRAMMAR_HEAD as CONDITIONAL_EXPLICIT_HEAD,
@@ -236,6 +240,8 @@ def grammar_inventory():
             registered.update(DELETED_BODY_HEADS)
         if edition.year >= STATIC_ASSERT_MESSAGE_EDITION:
             registered.add(STATIC_ASSERT_MESSAGE_HEAD)
+        if edition.year >= CLASS_PROPERTY_SEQUENCE_EDITION:
+            registered.add(CLASS_PROPERTY_SEQUENCE_HEAD)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:

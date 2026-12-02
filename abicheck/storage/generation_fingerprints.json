@@ -123,7 +123,7 @@
       "abicheck/extract/headers/castxml/preprocessed_text.py": "b6c1eb071848ae231e5f0190b36ef73fdcc025f8714203f86c262a92156cb1bc",
       "abicheck/extract/headers/castxml/probe.py": "525ded3c75b147300cfaa460ce8acd62f87533859ff152e2b1f76c4302999bb0",
       "abicheck/extract/headers/castxml/record_traits.py": "b66b6d4e498d80499dc20facc1c97d0de9f96cacb4d4750530b14fb2b05e5c46",
-      "abicheck/extract/headers/castxml/records.py": "6d330684c88983cd597d04f278ba8c0b87370981c4efb65d6cf86cc05dfed1a3",
+      "abicheck/extract/headers/castxml/records.py": "1e09b347f17ff805af9156c72b93d11acd16d37a6f2918cf5c57adcae442a674",
       "abicheck/extract/headers/castxml/return_by_value.py": "70f8622d8a7868a3d5c1eae377312dac0db6033636431292d6c9242cb00db097",
       "abicheck/extract/headers/castxml/scope.py": "41cecc8dd996c10a58c022e5dca4003cce9d7775adf674b339cc199fb59297c7",
       "abicheck/extract/headers/castxml/specialization.py": "3f9f021672df1b84de42bc8de5f3c915508b3f3850e0a8acbaa80a3dee04c6f3",
@@ -268,9 +268,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "bd660b112bab35f6080ae0d4ed0f713213fcc266659cff4e8b54a630ea081f95",
+    "fingerprint": "40c84d8410ac2d0c7416caaa975349cdcfa8aa80b68386f29c14a25658ebbe2d",
     "generation": 109,
-    "reason": "Retain direct module export evidence after physical line directives"
+    "reason": "Retain direct module export evidence and distinguish CastXML annotations from class finality"
   },
   "resolver": {
     "files": {
