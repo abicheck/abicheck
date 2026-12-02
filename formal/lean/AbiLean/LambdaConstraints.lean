@@ -9,6 +9,20 @@ abbrev Row := Mask × Mask × Bool × Bool × Mask
 def accepts (required available : Mask) : Bool :=
   (required.val &&& available.val) == required.val
 
+/-- Put the receiver requirement first and the ordinary argument requirement second. -/
+def roleMask (receiver argument : Bool) : Mask :=
+  ⟨receiver.toNat + 2 * argument.toNat, by cases receiver <;> cases argument <;> decide⟩
+
+theorem role_mask_recovers_both (receiver argument : Bool) :
+    ((roleMask receiver argument).val % 2 == 1, (roleMask receiver argument).val / 2 == 1) =
+      (receiver, argument) := by
+  cases receiver <;> cases argument <;> decide
+
+theorem role_acceptance (needReceiver needArgument hasReceiver hasArgument : Bool) :
+    accepts (roleMask needReceiver needArgument) (roleMask hasReceiver hasArgument) =
+      ((!needReceiver || hasReceiver) && (!needArgument || hasArgument)) := by
+  cases needReceiver <;> cases needArgument <;> cases hasReceiver <;> cases hasArgument <;> decide
+
 def outcome (old new client : Mask) : Bool × Bool :=
   (accepts old client, accepts new client)
 

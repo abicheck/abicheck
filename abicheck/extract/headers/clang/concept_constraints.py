@@ -307,10 +307,9 @@ class _Collector:
             for c in children
             if isinstance(c, dict) and c.get("kind") in _TEMPLATE_PARAM_KINDS
         ]
-        if (
-            len(parameters) != 1
-            or parameters[0].get("kind") != "TemplateTypeParmDecl"
-            or parameters[0].get("isParameterPack")
+        if not parameters or any(
+            param.get("kind") != "TemplateTypeParmDecl" or param.get("isParameterPack")
+            for param in parameters
         ):
             return
         key = LAMBDA_KEY_PREFIX + "::".join((*scope, name))

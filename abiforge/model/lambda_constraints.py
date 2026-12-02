@@ -11,22 +11,32 @@ CONCEPTS = ("HasA", "HasB")
 State = tuple[int, bool]
 
 
-def requirements(mask: int) -> tuple[str, ...]:
-    return tuple(name for bit, name in enumerate(CONCEPTS) if mask & (1 << bit))
+def requirements(mask: int, names: tuple[str, ...] = CONCEPTS) -> tuple[str, ...]:
+    return tuple(name for bit, name in enumerate(names) if mask & (1 << bit))
 
 
 def header(state: State) -> str:
     mask, trailing = state
     parameter = "Receiver" if trailing else "Self"
     predicates = " && ".join(f"{name}<{parameter}>" for name in requirements(mask))
+    return _header(
+        _requires_declarator(
+            (parameter,), f"this {parameter}&&, int n", predicates, trailing
+        )
+    )
+
+
+def _requires_declarator(
+    parameters: tuple[str, ...], arguments: str, predicates: str, trailing: bool
+) -> str:
     clause = f" requires ({predicates})" if predicates else ""
-    declarator = f"<class {parameter}>"
+    declarator = "<" + ", ".join(f"class {param}" for param in parameters) + ">"
     if not trailing:
         declarator += clause
-    declarator += f"(this {parameter}&&, int n) -> int"
+    declarator += f"({arguments}) -> int"
     if trailing:
         declarator += clause
-    return _header(declarator)
+    return declarator
 
 
 TYPE_CONSTRAINT_HEADERS = (
@@ -39,7 +49,13 @@ def type_constraint_header(index: int) -> str:
     return _header(TYPE_CONSTRAINT_HEADERS[index])
 
 
-def _header(declarator: str) -> str:
+def _header(
+    declarator: str,
+    *,
+    independent: str = "<class Self>(this Self&&, int n) -> int requires HasB<Self>",
+    untouched: str = "<class Self>(this Self&&, int n) -> int",
+    result: str = "n",
+) -> str:
     return (
         "namespace api {\n"
         "template<class T> concept HasA = requires { typename T::A; };\n"
@@ -48,12 +64,11 @@ def _header(declarator: str) -> str:
         "struct OnlyA { using A = int; };\n"
         "struct OnlyB { using B = int; };\n"
         "struct Both { using A = int; using B = int; };\n"
-        f"using Callback = decltype([]{declarator} {{ return n; }});\n"
-        "using Independent = decltype([]<class Self>(this Self&&, int n) -> int\n"
-        "    requires HasB<Self> { return n; });\n"
+        f"using Callback = decltype([]{declarator} {{ return {result}; }});\n"
+        f"using Independent = decltype([]{independent} {{ return {result}; }});\n"
         "}\n"
         "namespace untouched {\n"
-        "using Callback = decltype([]<class Self>(this Self&&, int n) -> int { return n; });\n"
+        f"using Callback = decltype([]{untouched} {{ return {result}; }});\n"
         "}\n"
         'extern "C" int anchor();\n'
     )
@@ -74,3 +89,59 @@ CLIENTS = tuple(
 
 def accepts(mask: int, client: int) -> bool:
     return (mask & client) == mask
+
+
+def two_parameter_header(state: State) -> str:
+    mask, trailing = state
+    receiver, argument = ("Receiver", "Argument") if trailing else ("Self", "Arg")
+    roles = requirements(mask, (receiver, argument))
+    predicates = " && ".join(f"HasA<{role}>" for role in roles)
+    return _two_parameter_header(
+        _requires_declarator(
+            (receiver, argument),
+            f"this {receiver}&&, {argument}&&",
+            predicates,
+            trailing,
+        )
+    )
+
+
+def two_parameter_type_constraint_header(mask: int, abbreviated: bool) -> str:
+    receiver_constraint = "HasA " if mask & 1 else ""
+    argument_constraint = "HasA " if mask & 2 else ""
+    if abbreviated:
+        return _two_parameter_header(
+            f"(this {receiver_constraint}auto&&, {argument_constraint}auto&&) -> int"
+        )
+    receiver_template = receiver_constraint or "class "
+    argument_template = argument_constraint or "class "
+    return _two_parameter_header(
+        f"<{receiver_template}Self, {argument_template}Arg>(this Self&&, Arg&&) -> int"
+    )
+
+
+def _two_parameter_header(declarator: str) -> str:
+    return _header(
+        declarator,
+        independent="<class Self, class Arg>(this Self&&, Arg&&) -> int requires HasA<Arg>",
+        untouched="<class Self, class Arg>(this Self&&, Arg&&) -> int",
+        result="0",
+    )
+
+
+TWO_PARAMETER_PREAMBLE = """\
+#include "api.hpp"
+#include <concepts>
+template<class C, class S, class A> concept HasAddress = requires {
+    { &C::template operator()<S, A> } -> std::same_as<int (*)(S&&, A&&)>;
+};
+"""
+TWO_PARAMETER_CLIENTS = tuple(
+    f"static_assert(HasAddress<api::Callback, api::{receiver}, api::{argument}>);"
+    for receiver, argument in (
+        ("Neither", "Neither"),
+        ("OnlyA", "Neither"),
+        ("Neither", "OnlyA"),
+        ("OnlyA", "OnlyA"),
+    )
+)

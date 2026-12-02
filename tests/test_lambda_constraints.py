@@ -18,6 +18,8 @@ from abiforge.model.lambda_constraints import (
     OTHER_KEY,
     SIBLING_KEY,
     header,
+    two_parameter_header,
+    two_parameter_type_constraint_header,
     type_constraint_header,
 )
 from abiforge.run.lambda_static import build_release
@@ -27,8 +29,9 @@ from tests._abicheck_subprocess import abicheck_command
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ("clang", "castxml"))
+@pytest.mark.parametrize("two_parameters", (False, True), ids=("one-type", "two-types"))
 def test_explicit_object_lambda_constraint_survives_saved_compare(
-    tmp_path: Path, backend: str
+    tmp_path: Path, backend: str, two_parameters: bool
 ) -> None:
     tools = ("clang++", "nm", "castxml") if backend == "castxml" else ("clang++", "nm")
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
@@ -55,17 +58,25 @@ def test_explicit_object_lambda_constraint_survives_saved_compare(
 
     paths = {}
     constraints = {}
+    render = two_parameter_header if two_parameters else header
+    template_arguments = "api::OnlyA, api::OnlyA" if two_parameters else "api::Both"
+    placeholder = (
+        two_parameter_type_constraint_header(1, True)
+        if two_parameters
+        else type_constraint_header(1)
+    )
+    sibling_concept = "HasA" if two_parameters else "HasB"
     for label, source in (
-        ("none", header((0, False))),
-        ("a", header((1, False))),
-        ("b", header((2, True))),
-        ("both", header((3, False))),
+        ("none", render((0, False))),
+        ("a", render((1, False))),
+        ("b", render((2, True))),
+        ("both", render((3, False))),
         (
             "both-trailing",
-            header((3, True))
-            + "\nusing Address = decltype(&api::Callback::operator()<api::Both>);\n",
+            render((3, True))
+            + f"\nusing Address = decltype(&api::Callback::operator()<{template_arguments}>);\n",
         ),
-        ("placeholder", type_constraint_header(1)),
+        ("placeholder", placeholder),
     ):
         api, library = build_release(tmp_path / label, "clang++", "-std=c++23", source)
         snapshot = inspect(library, api, backend, ["-std=c++23"])
@@ -80,9 +91,12 @@ def test_explicit_object_lambda_constraint_survives_saved_compare(
         }
         assert not any("(anonymous)::operator()" in key for key in restored)
         assert (
-            restored[OTHER_KEY] == "conj:" and "ref:api::HasB@" in restored[SIBLING_KEY]
+            restored[OTHER_KEY] == "conj:"
+            and f"ref:api::{sibling_concept}@" in restored[SIBLING_KEY]
         )
         constraints[label] = restored[KEY]
+        if two_parameters and label == "b":
+            assert restored[KEY] == restored[SIBLING_KEY]
         if label == "none":
             assert restored[KEY] == "conj:"
             paths["older"] = tmp_path / "older.json"
@@ -98,11 +112,16 @@ def test_explicit_object_lambda_constraint_survives_saved_compare(
 
     assert constraints["a"] == constraints["placeholder"]
     assert constraints["both"] == constraints["both-trailing"]
+    left = constraints["a"].removeprefix("conj:")
+    right = constraints["b"].removeprefix("conj:")
+    assert left != right
+    assert set(constraints["both"].removeprefix("conj:").split(",")) == {left, right}
     for before, after, expected in (
         ("none", "a", "concept_tightened"),
         ("a", "both-trailing", "concept_tightened"),
         ("both", "a", "concept_constraint_changed"),
         ("a", "b", "concept_constraint_changed"),
+        ("b", "a", "concept_constraint_changed"),
         ("a", "placeholder", None),
         ("both", "both-trailing", None),
         ("older", "a", None),

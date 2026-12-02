@@ -515,9 +515,9 @@ GCC 14.2 and Clang 19.1.7 confirm the projection in C++23 and C++26
 with both frontends. The saved-snapshot CLI reports exact alias transitions,
 including for templates with an already-instantiated specialization.
 The next replay covers top-level cv qualifiers on a by-value receiver.
-The constraint replay below covers single-type-parameter call templates
-with a direct alias. Additional template parameters and indirect aliases
-remain open.
+The constraint replays below cover direct aliases with one or two
+ordinary template type parameters. Pack constraints, mixed parameter
+kinds and indirect aliases remain open.
 
 ```sh
 python -m abiforge.run.lambda_const_object value-full.json --std c++23 --value-and-rvalue-forms
@@ -587,13 +587,42 @@ its existing Clang sidecar.
 
 GCC 14.2 and Clang 19.1.7 confirm the projection for C++23 and C++26
 with both frontends. The certificate covers the two independent named
-requirements and the frozen receiver set. Mixed template parameters,
-pack constraints, dependent overload sets and indirect aliases remain
-open.
+requirements and the frozen receiver set. The next replay applies the
+same schedule to a requirement on each of two different parameters.
 
 ```sh
 python -m abiforge.run.lambda_constraints lambda-constraints-full.json --std c++23
 python -m abiforge.run.lambda_constraints lambda-constraints-compact.json --std c++23 --reduced
+```
+
+### C++23 constraints on both receiver and ordinary argument
+
+The two-parameter fixture applies the same concept `HasA` to either the
+receiver, the ordinary argument, both or neither. Four clients supply a
+qualifying type in the corresponding positions and check the exact
+specialized operator pointer type. A release that constrains only the
+receiver accepts a different pair of clients from a release that
+constrains only the argument.
+
+Lean's `role_acceptance` theorem connects the two positions to the
+independent requirement bits in the existing certificate. The resulting
+minimum stays **39 of 256** for ordered requirement positions and
+compiler acceptance. Both full and compact runs compile all clients
+with both declaration spellings. Additional controls compile constrained
+named parameters and constrained `auto` in each position and in both.
+
+Abicheck keeps the concept's argument position in the stored atom. Adding
+the other requirement is a tightening. Moving the existing requirement
+from one position to the other reports a constraint change on the exact
+alias. Both frontends report the same constraints for equivalent
+spellings and preserve the two atoms when both positions are constrained.
+GCC 14.2 and Clang 19.1.7 verify these observations in C++23 and C++26.
+Pack constraints, mixed parameter kinds, dependent overload sets and
+indirect aliases remain open.
+
+```sh
+python -m abiforge.run.lambda_constraints lambda-two-parameters-full.json --std c++23 --two-parameters
+python -m abiforge.run.lambda_constraints lambda-two-parameters-compact.json --std c++23 --two-parameters --reduced
 ```
 
 ### How many scenarios a rule needs
