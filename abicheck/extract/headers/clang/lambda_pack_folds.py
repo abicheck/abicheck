@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Recover the operator of an explicit-object lambda's unary concept fold."""
+"""Recover the operator of an explicit-object lambda's logical concept fold."""
 
 from __future__ import annotations
 
@@ -33,28 +33,61 @@ def _span(node: dict[str, Any], header: str) -> tuple[int, int] | None:
     return start, stop + width
 
 
-def _unary_operator(
+def _operator(
     fold: dict[str, Any],
-    operand: dict[str, Any],
+    operands: list[dict[str, Any]],
     header: str,
     read: Callable[[str, int, int], str | None],
 ) -> str | None:
-    bounds, inside = _span(fold, header), _span(operand, header)
-    if bounds is None or inside is None:
+    bounds = _span(fold, header)
+    if bounds is None:
         return None
-    start, stop = bounds
-    first, last = inside
-    if not start < first < last < stop:
+    cursor, stop = bounds
+    gaps = []
+    for operand in operands:
+        inside = _span(operand, header)
+        if inside is None:
+            return None
+        start, end = inside
+        if not cursor < start < end < stop:
+            return None
+        gap = read(header, cursor, start)
+        if gap is None:
+            return None
+        gaps.append("".join(gap.split()))
+        cursor = end
+    tail = read(header, cursor, stop)
+    if tail is None:
         return None
-    before = read(header, start, first)
-    after = read(header, last, stop)
-    if before is None or after is None:
-        return None
-    left, right = "".join(before.split()), "".join(after.split())
+    gaps.append("".join(tail.split()))
     for operator in ("&&", "||"):
-        if (left, right) in {("(", f"{operator}...)"), (f"(...{operator}", ")")}:
+        if gaps in (
+            ["(", f"{operator}...)"],
+            [f"(...{operator}", ")"],
+            ["(", f"{operator}...{operator}", ")"],
+        ):
             return operator
     return None
+
+
+def _boolean_initializer(node: dict[str, Any]) -> bool:
+    """The supported initializer is a literal or a bool template value, optionally negated."""
+    if (node.get("type") or {}).get("qualType") != "bool":
+        return False
+    if node.get("kind") == "CXXBoolLiteralExpr":
+        return isinstance(node.get("value"), bool)
+    if node.get("kind") == "UnaryOperator" and node.get("opcode") == "!":
+        children = ast_inner(node)
+        if len(children) != 1 or not isinstance(children[0], dict):
+            return False
+        node = children[0]
+    declaration = node.get("referencedDecl")
+    return (
+        node.get("kind") == "DeclRefExpr"
+        and isinstance(declaration, dict)
+        and declaration.get("kind") == "NonTypeTemplateParmDecl"
+        and (declaration.get("type") or {}).get("qualType") == "bool"
+    )
 
 
 def normalize_pack_folds(
@@ -65,7 +98,7 @@ def normalize_pack_folds(
     *,
     implicit: bool = False,
 ) -> dict[str, Any] | None:
-    """Canonicalize unary logical concept folds, or fail closed on unknown folds.
+    """Canonicalize supported logical concept folds using their source gaps.
 
     Clang 19 omits the fold operator from JSON. The gaps around the compiler's
     operand span must spell the entire unary fold syntax. A fold synthesized
@@ -78,25 +111,36 @@ def normalize_pack_folds(
         operands = [
             child for child in ast_inner(node) if isinstance(child, dict) and child
         ]
-        if len(operands) != 1 or operands[0].get("kind") != "ConceptSpecializationExpr":
+        concept_operands = [
+            c for c in operands if c.get("kind") == "ConceptSpecializationExpr"
+        ]
+        if len(concept_operands) != 1:
+            return None
+        if len(operands) == 2 and not implicit:
+            initializer = next(c for c in operands if c is not concept_operands[0])
+            if not _boolean_initializer(initializer):
+                return None
+        elif len(operands) != 1:
             return None
         concepts = [
             child
-            for child in ast_inner(operands[0])
+            for child in ast_inner(concept_operands[0])
             if isinstance(child, dict)
             and child.get("kind") == "ImplicitConceptSpecializationDecl"
         ]
         if len(concepts) != 1 or concept_name(concepts[0]) == "?":
             return None
-        operand = normalize_pack_folds(operands[0], header, read, concept_name)
-        if operand is None:
-            return None
-        operator = (
-            "&&" if implicit else _unary_operator(node, operands[0], header, read)
-        )
+        operator = "&&" if implicit else _operator(node, operands, header, read)
         if operator is None:
             return None
-        return {"kind": "CXXFoldExpr", "opcode": operator, "inner": [operand]}
+        normalized = []
+        for operand in operands:
+            clean = normalize_pack_folds(operand, header, read, concept_name)
+            if clean is None:
+                return None
+            normalized.append(clean)
+        # Binary folds preserve operand order (including initializer placement).
+        return {"kind": "CXXFoldExpr", "opcode": operator, "inner": normalized}
 
     children = []
     for child in ast_inner(node):

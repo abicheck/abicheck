@@ -683,8 +683,8 @@ JSON omits it, then stores independent atoms for conjunction and
 disjunction under the exact alias. The named constrained type pack
 matches the explicit conjunction. Left and right unary spellings of
 the tested concept fold preserve their atom. Macro-spelled operators
-and binary folds lack a confirmed atom in this model and do not produce
-an alias constraint finding. These controls are verified separately.
+and binary folds with unsupported initializer expressions lack a
+confirmed atom. These controls are verified separately.
 
 GCC 14.2 and Clang 19.1.7 confirm both schedules in C++23 and C++26
 with both frontends. The following replay covers integer packs.
@@ -722,12 +722,48 @@ unavailable constraint evidence. GCC 14.2 and Clang 19.1.7 verify both
 schedules in C++23 and C++26 with both frontends.
 
 The compiler witness covers equality to zero or one. Other value
-predicates, template-template packs, binary folds, macro operators
-and fold-expanded subsumption remain open.
+predicates, template-template packs, macro operators and fold-expanded
+subsumption remain open.
 
 ```sh
 python -m abiforge.run.lambda_pack_constraints lambda-value-pack-full.json --std c++23 --value-pack
 python -m abiforge.run.lambda_pack_constraints lambda-value-pack-compact.json --std c++23 --value-pack --reduced
+```
+
+### C++23 binary logical folds with a Boolean initializer
+
+The fixture combines `&&` or `||` with a `bool` template initializer
+`Seed` or `!Seed`. Each client supplies one of eight type packs and
+a Boolean seed, then checks the exact pointer type of its specialization.
+The two declaration spellings put the same binary fold in a leading
+or trailing requires-clause.
+
+Lean proves **48 of 1024** logical scenarios are necessary and
+sufficient for the ordered fold forms and the two client acceptance
+results. The compiler checks all 16 clients against all eight headers.
+AbiForge compares 64 full or 16 representative release pairs.
+For lists of Booleans, Lean also proves the left and right conjunctions
+have the same truth result and the left and right disjunctions have
+the same truth result.
+
+Abicheck stores the binary operator, initializer and operand order.
+The saved comparison detects changes to any of those components on
+the exact alias. Independent controls change a literal `true` to
+`false` and back, and compile unary and binary forms with a neutral
+initializer. An independent receiver alternative keeps the absorbing
+false conjunction satisfiable. The compiler controls verify acceptance
+for that receiver and for the frozen pack clients. The checker retains
+distinct binary and unary atoms, including when their acceptance
+results agree.
+
+GCC 14.2 and Clang 19.1.7 confirm both schedules in C++23 and C++26
+with both frontends. More complex initializers, macro operators,
+binary folds over the integer fixtures, and C++26 fold-expanded
+constraint subsumption remain open.
+
+```sh
+python -m abiforge.run.lambda_binary_pack lambda-binary-pack-full.json --std c++23
+python -m abiforge.run.lambda_binary_pack lambda-binary-pack-compact.json --std c++23 --reduced
 ```
 
 ### How many scenarios a rule needs

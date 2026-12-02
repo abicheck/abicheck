@@ -80,7 +80,8 @@ MACRO_FOLD = "#define FOLD_AND &&\n" + _pack_header(
     "<class Self, class... Args>(this Self&&, Args&&...) -> int requires (HasA<Args> FOLD_AND ...)"
 )
 BINARY_FOLD = _pack_header(
-    "<class Self, class... Args>(this Self&&, Args&&...) -> int requires (HasA<Args> && ... && true)"
+    "<class Self, class... Args>(this Self&&, Args&&...) -> int"
+    " requires (HasA<Args> && ... && (true && true))"
 )
 
 CLIENT_PREAMBLE = """\
