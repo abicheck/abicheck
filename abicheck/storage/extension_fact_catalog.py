@@ -341,6 +341,16 @@ CXX_CONCEPT_CONSTRAINTS: ExtensionFact[dict[str, str]] = ExtensionFact(
     decode=_str_map,
 )
 
+PACK_INDEX_CONSTANT_VALUES: ExtensionFact[dict[str, str]] = ExtensionFact(
+    name="abicheck.pack_index_constant_values",
+    section="debug",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="no evaluated pack-index constant values were collected",
+    owner="ADR-062",
+    encode=_str_map,
+    decode=_str_map,
+)
+
 
 def _str_list(value: Any) -> list[str]:
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
@@ -729,6 +739,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         BINARY_SHA256,
         CU_STACK_PROTECTOR,
         PLAIN_CHAR_ENCODINGS,
+        PACK_INDEX_CONSTANT_VALUES,
         CXX_CONCEPT_HEADER_SCAN,
         CXX_CONCEPT_CONSTRAINTS,
         CXX_TEMPLATE_DEFAULTS,

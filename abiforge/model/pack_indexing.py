@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 GRAMMAR_HEAD = "pack-index-specifier"
+EXPRESSION_GRAMMAR_HEAD = "pack-index-expression"
 EDITION = "c++26"
 SHAPES = {
     "value": "{type}",
@@ -12,6 +13,31 @@ SHAPES = {
 }
 ELEMENTS = ("int", "long")
 CONTROL_SYMBOL = "control_callback"
+EXPRESSION_VALUES = {"distinct": (7, 11), "repeated": (17, 17)}
+
+
+def expression_header(index: int, spelling: int) -> str:
+    expr = (str(index), f"0 + {index}")[spelling]
+    variables = [
+        f"inline constexpr int {name} = pick({first}, {second});"
+        for name, (first, second) in EXPRESSION_VALUES.items()
+    ]
+    return "\n".join(
+        [
+            "namespace fixture {",
+            f"template<class... T> consteval int pick(T... args) {{ return args...[{expr}]; }}",
+            *variables,
+            "}",
+            "namespace control {",
+            "template<class... T> consteval int pick(T... args) { return args...[0] + 1; }",
+            "inline constexpr int distinct = pick(7, 11);",
+            "template<class... T> consteval int with_prefix(int, T... args) { return args...[0]; }",
+            "inline constexpr int prefixed = with_prefix(42, 7, 11);",
+            "}",
+            'extern "C" int anchor();',
+            "",
+        ]
+    )
 
 
 def header(index: int, spelling: int) -> str:

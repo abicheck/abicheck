@@ -180,11 +180,11 @@ class AbiSnapshot:
     # as the ``abicheck.cxx_concept_header_scan`` extension fact of the debug
     # section (storage/extension_fact_catalog.py), not as a section key.
     cxx_concept_header_scan: bool | None = field(default=None, kw_only=True)
-    # The public headers' C++20 concepts and template constraints, modelled by the clang header backend (extract/headers/clang/concept_constraints.py,
-    # encoding in model/concept_constraint.py). None: not modelled (castxml, a C parse, no declared public set, an older dump).
-    # Persisted as the ``abicheck.cxx_concept_constraints`` extension fact of the debug section.
+    # Public header tables carried as debug-section extension facts.
     cxx_concept_constraints: dict[str, str] | None = field(default=None, kw_only=True)
-    # Public template facts from the header AST. None means the table was not collected.
+    pack_index_constant_values: dict[str, str] | None = field(
+        default=None, kw_only=True
+    )
     class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
     cxx_template_defaults: dict[str, TemplateDefaults] | None = field(
         default=None, kw_only=True

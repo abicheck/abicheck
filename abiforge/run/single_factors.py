@@ -26,6 +26,7 @@ from abiforge.model.consumer_witnesses import (
 )
 from abiforge.model.pack_indexing import (
     EDITION as PACK_INDEX_EDITION,
+    EXPRESSION_GRAMMAR_HEAD,
     GRAMMAR_HEAD as PACK_INDEX_HEAD,
 )
 from abiforge.model.single_factor_reduction import (
@@ -76,7 +77,7 @@ def grammar_inventory():
             if applies_in(edit, edition.year)
         }
         if edition.name == PACK_INDEX_EDITION:
-            registered.add(PACK_INDEX_HEAD)
+            registered.update((PACK_INDEX_HEAD, EXPRESSION_GRAMMAR_HEAD))
         if unexpected := registered - heads:
             raise ValueError(
                 f"{edition.name}: unknown grammar heads {sorted(unexpected)}"

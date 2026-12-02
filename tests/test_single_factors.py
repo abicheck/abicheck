@@ -58,13 +58,13 @@ def test_inventory_counts_registered_grammar_in_each_edition():
     assert inventory["c++17"]["missing"] == ["conditionally-supported-directive"]
     assert "module-declaration" in inventory["c++23"]["missing"]
     cxx26 = inventory["c++26"]
-    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 300)
-    assert "pack-index-specifier" in {
+    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 301)
+    assert {"pack-index-specifier", "pack-index-expression"} <= {
         row["production"]
         for row in csv.DictReader(single_factors.MAP.read_text().splitlines())
         if row["n5054"] == "1"
     } - set(cxx26["missing"])
-    assert "pack-index-expression" in cxx26["missing"]
+    assert "pack-index-template-name" in cxx26["missing"]
 
 
 @pytest.mark.integration

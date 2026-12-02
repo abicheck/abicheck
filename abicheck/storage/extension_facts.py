@@ -58,6 +58,7 @@ from .extension_fact_catalog import (
     LEGACY_BITFIELD_UNITS,
     MACHO_OBJECT_SIZES,
     NOEXCEPT_UNOBSERVED,
+    PACK_INDEX_CONSTANT_VALUES,
     PLAIN_CHAR_ENCODINGS,
     RECORD_CALL_TRAITS,
     RESOLVED_PACK_INDEX_PARAMETERS,
@@ -535,10 +536,7 @@ def _unobserved_noexcept(snap: Any) -> list[str]:
 
 
 def encode_noexcept_unobserved(snap: Any) -> None:
-    """The side table of ``Function.is_noexcept_fact``: the functions whose
-    specification was not observed, as :data:`NOEXCEPT_UNOBSERVED` (the
-    per-function key is not written; ``fact_codec.encode_fact_fields`` drops
-    it). Dropped when there is none."""
+    """Write or drop the side table of unobserved function specifications."""
     if _blocked_reason(snap, NOEXCEPT_UNOBSERVED.section) is not None:
         return
     names = _unobserved_noexcept(snap)
@@ -755,6 +753,7 @@ def apply_model_extension_facts(snap: Any) -> None:
 
 
 _HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
+    ("pack_index_constant_values", PACK_INDEX_CONSTANT_VALUES),
     ("cxx_concept_constraints", CXX_CONCEPT_CONSTRAINTS),
     ("class_template_min_args", CLASS_TEMPLATE_MIN_ARGS),
     ("cxx_template_defaults", CXX_TEMPLATE_DEFAULTS),

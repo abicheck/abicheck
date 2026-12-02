@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 273 / 274 | 273 | 29 | 1 |
 | C++20 | 300 / 332 | 300 | 53 | 32 |
 | C++23 | 299 / 351 | 299 | 53 | 52 |
-| C++26 | 300 / 407 | 300 | 54 | 107 |
+| C++26 | 301 / 407 | 301 | 55 | 106 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -59,8 +59,8 @@ semantic effects.
 
 C++26 is pinned to the [WG21 N5054 source](https://github.com/cplusplus/draft/tree/45b03900ecb77e8964ba0c8e5ae1063387c2b7de/source).
 The C++26 lane replays 330 registered edits across 299 heads using GCC 14.2
-and Clang 19.1.7 for the frozen clients. The independent pack-index lane
-adds the 300th head. The C++26 `class-property-specifier` witness exercises
+and Clang 19.1.7 for the frozen clients. The independent pack-index type and
+expression lanes add two heads. The C++26 `class-property-specifier` witness exercises
 `final`, which used the `class-virt-specifier` head through C++23.
 Regenerate the C++26 column from the pinned source with
 `python research/standard-space/single-factors/import_grammar.py --cxx26-source PATH_TO_DRAFT/source`.
@@ -240,8 +240,8 @@ Lean proves that **four scenarios per parameter shape** suffice and are
 necessary to retain every ordered type pair. The four shapes give
 **16 of 64 logical scenarios**. Both spellings are compiled in the reference
 replay. The projection retains the exact selected types, the alias finding
-and each per-export parameter finding. Pack-index expressions, pack-index
-template names and other selected types require separate witnesses. For
+and each per-export parameter finding. Pack-index template names and other
+selected types require separate witnesses. For
 wrapped uses, the Clang replay uses qualified aliases in file-scope C-linkage
 declarations. Clang 19.1.7 and GCC 15.3.0 both replayed the compiler assertions
 and checker findings on both frontends. GCC 14.2 lacks `__cpp_pack_indexing`.
@@ -260,6 +260,34 @@ alongside the written types. Comparison uses them where both snapshots
 recorded them. Fresh snapshots on both sides also capture the resolved alias
 targets. Older dumps can carry the opaque CastXML type or the original Clang
 spelling.
+
+### C++26 pack-index expressions
+
+The `pack-index-expression` fixture changes the index in a direct
+`consteval` pack projection. The caller still spells `pick(7, 11)`. GCC
+15.3.0 and Clang 19.1.7 check the exact selected value with
+`static_assert`. Abicheck reports `constant_changed` with `7` and `11`
+on `fixture::distinct` in both header frontends, including on saved
+snapshots. The selected value is stored as optional evidence. Comparisons
+use it when both releases recorded it.
+
+Lean proves a minimum of **five of 32 logical scenarios** to preserve
+the ordered pair of selected values. The distinct pack needs four pairs
+`(7,7)`, `(7,11)`, `(11,7)` and `(11,11)`. The repeated pack
+`(17,17)` needs one. Both index spellings compile in each producer
+profile. The checker replay confirms the corresponding value-change
+finding. The fixture also keeps a same-named constant in another namespace
+and checks that a computed return and a fixed leading argument do not
+qualify for direct-selection evidence.
+
+The implemented check covers namespace-scope `constexpr int` initializers
+that call a direct selector of an `int` literal pack. Other initializer
+shapes and pack-index template names remain open.
+
+```sh
+python -m abiforge.run.pack_index_expression expression-full.json --backend castxml
+python -m abiforge.run.pack_index_expression expression-compact.json --backend castxml --reduced
+```
 
 | Inventory | Denominator | Meaning of a populated row |
 |---|---|---|

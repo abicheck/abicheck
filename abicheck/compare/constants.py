@@ -70,14 +70,7 @@ __all__ = ["constant_index_pair", "diff_constants"]
 
 
 class _ReliabilityPredicate(Protocol):
-    """``diff_default_value_reliability.
-    constant_value_fingerprint_comparison_unreliable``'s call shape, with
-    both snapshots already closed over by the caller. Injected rather than
-    imported so this module states no opinion about cross-generation
-    fingerprint reliability -- a comparison-level concern, not a per-constant
-    one -- and so a test can substitute one without constructing two full
-    ``AbiSnapshot``\\ s. Mirrors ``compare.typedefs._SurfacePredicate``'s own
-    injection reasoning."""
+    """The caller's cross-generation reliability check for fingerprint pairs."""
 
     def __call__(self, old_value: str, new_value: str) -> bool: ...
 
@@ -268,6 +261,7 @@ def diff_constants(
     is_fingerprint_comparison_unreliable: _ReliabilityPredicate,
     old_constants: dict[str, str],
     new_constants: dict[str, str],
+    pack_index_values: tuple[dict[str, str], dict[str, str]] | None = None,
 ) -> list[Change]:
     """Detect constant additions, removals, and value changes, reading only
     through the two indexes -- plus, for a value comparison specifically,
@@ -455,6 +449,10 @@ def diff_constants(
             # any collision handling existed.
             old_val = _value_or_legacy(old_index, old_ids[0], name, old_constants)
             new_val = _value_or_legacy(new_index, new_ids[0], name, new_constants)
+            if pack_index_values is not None:
+                prior, current = pack_index_values
+                if name in prior and name in current:
+                    old_val, new_val = prior[name], current[name]
             if old_val is None or new_val is None or new_val == old_val:
                 continue
             if is_fingerprint_comparison_unreliable(old_val, new_val):

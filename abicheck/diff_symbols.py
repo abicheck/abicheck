@@ -1266,14 +1266,10 @@ def _diff_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     that side, and a side with none reads through the legacy adapter's
     projection of its own flat ``constants`` collection.
 
-    Known limitation, not attempted here: a versioned inline namespace can
-    make the same constant reachable under two qualified spellings
-    (``detail::v1::x`` / ``detail::x``), double-reporting one real change.
-    A value-equality merge was tried and reverted as unsound in both
-    directions (merges unrelated same-valued constants; misses spellings
-    that started with different values) -- see ``qualified_name_segments``'s
-    module docstring for the full reasoning; a header constant has no
-    identity beyond its own value to merge on safely.
+    Versioned inline namespace spellings can still double-report a change.
+    See ``qualified_name_segments`` for why value equality cannot join them.
+    Resolved pack-index values are passed separately so an older snapshot
+    can still use the captured expression in a comparison.
     """
     if not both_header_aware(old, new):
         return []
@@ -1286,6 +1282,10 @@ def _diff_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     return diff_constants(
         old_index,
         new_index,
+        pack_index_values=(
+            old.pack_index_constant_values or {},
+            new.pack_index_constant_values or {},
+        ),
         is_fingerprint_comparison_unreliable=(
             lambda old_value, new_value: (
                 constant_value_fingerprint_comparison_unreliable(

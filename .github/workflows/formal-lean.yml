@@ -159,6 +159,8 @@ jobs:
           diff -u ../fixtures/conditional_branches.csv "$RUNNER_TEMP/conditional-branches.csv"
           lake env lean --run PackIndexingExport.lean > "$RUNNER_TEMP/pack-indexing.csv"
           diff -u ../fixtures/pack_indexing.csv "$RUNNER_TEMP/pack-indexing.csv"
+          lake env lean --run PackIndexExpressionExport.lean > "$RUNNER_TEMP/pack-index-expression.csv"
+          diff -u ../fixtures/pack_index_expression.csv "$RUNNER_TEMP/pack-index-expression.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
           diff -u ../fixtures/language_scenarios.csv "$RUNNER_TEMP/language.csv"
 
@@ -495,6 +497,8 @@ jobs:
           for backend in castxml clang; do
             python -m abiforge.run.pack_indexing "$RUNNER_TEMP/language/pack-indexing-$backend.json" \
               --backend "$backend" --reduced
+            python -m abiforge.run.pack_index_expression "$RUNNER_TEMP/language/pack-index-expression-$backend.json" \
+              --backend "$backend" --reduced
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
@@ -547,6 +551,7 @@ jobs:
               --std "c++$EDITION" --backend "$backend" --reference
             if (( EDITION == 26 )); then
               python -m abiforge.run.pack_indexing "$RUNNER_TEMP/pack-indexing-$backend.json" --backend "$backend"
+              python -m abiforge.run.pack_index_expression "$RUNNER_TEMP/pack-index-expression-$backend.json" --backend "$backend"
             fi
           done
           if (( EDITION == 26 )); then
@@ -564,6 +569,7 @@ jobs:
             ${{ runner.temp }}/modern-client-matrix-*.json
             ${{ runner.temp }}/parameter-*.json
             ${{ runner.temp }}/pack-indexing-*.json
+            ${{ runner.temp }}/pack-index-expression-*.json
             ${{ runner.temp }}/conditional-branches.json
             ${{ runner.temp }}/coroutines-*.json
 

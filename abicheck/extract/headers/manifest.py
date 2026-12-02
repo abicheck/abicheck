@@ -219,6 +219,7 @@ def run_tu_fragment(
         cxx_concept_constraints=fields.cxx_concept_constraints,
         cxx_template_defaults=fields.cxx_template_defaults,
         class_template_min_args=fields.class_template_min_args,
+        pack_index_constant_values=fields.pack_index_constant_values,
         std_reexports=fields.std_reexports,
         extraction_provenance=fields.extraction_provenance,
     )
@@ -550,11 +551,7 @@ def run_tu_loop(
 
 @dataclass(frozen=True)
 class ElfHeaderAstResult:
-    """The single result shape :func:`resolve_header_ast_result` returns for
-    both the legacy single-header path and a real manifest -- everything a
-    format handler's snapshot-assembly step needs, so it never has to know
-    which of the two actually ran.
-    """
+    """Header evidence for snapshot assembly from one or several translation units."""
 
     functions: tuple[Function, ...]
     variables: tuple[Variable, ...]
@@ -581,6 +578,9 @@ class ElfHeaderAstResult:
     preprocessor_hidden: dict[str, tuple[str, ...]] | None = None
     cxx_concept_constraints: dict[str, str] | None = None
     class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
+    pack_index_constant_values: dict[str, str] | None = field(
+        default=None, kw_only=True
+    )
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     std_reexports: dict[str, str] | None = None
 
@@ -600,6 +600,7 @@ class ElfHeaderAstResult:
             "cxx_template_defaults": self.cxx_template_defaults,
             "class_template_min_args": self.class_template_min_args,
             "std_reexports": self.std_reexports,
+            "pack_index_constant_values": self.pack_index_constant_values,
         }
 
     def typedef_snapshot_fields(self) -> dict[str, Any]:
@@ -749,6 +750,7 @@ def resolve_header_ast_result(
             cxx_concept_constraints=fragment.cxx_concept_constraints,
             cxx_template_defaults=fragment.cxx_template_defaults,
             class_template_min_args=fragment.class_template_min_args,
+            pack_index_constant_values=fragment.pack_index_constant_values,
             std_reexports=fragment.std_reexports,
             extraction_provenance=fragment.extraction_provenance,
         )
@@ -777,9 +779,9 @@ def resolve_header_ast_result(
         cxx_concept_constraints=merged.cxx_concept_constraints,
         cxx_template_defaults=merged.cxx_template_defaults,
         class_template_min_args=merged.class_template_min_args,
+        pack_index_constant_values=merged.pack_index_constant_values,
         std_reexports=merged.std_reexports,
         extraction_provenance=merged.extraction_provenance,
-        # A real manifest carries its occurrence-preserving merged IR.
         semantic_ir=(
             merged.semantic_ir
             if merged.semantic_ir is not None

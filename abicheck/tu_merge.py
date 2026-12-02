@@ -788,6 +788,10 @@ def merge_fragments(
         class_template_min_args=merge_public_tables(
             t.class_template_min_args for t in ordered
         ),
+        # An unmodelled translation unit leaves the merged values unconfirmed.
+        pack_index_constant_values=merge_public_tables(
+            t.pack_index_constant_values for t in ordered
+        ),
     )
 
 
@@ -802,11 +806,7 @@ def _merge_group(
     :class:`~abicheck.errors.TuMergeError` the moment two candidates from
     *different* TUs for the same key don't merge.
 
-    *key_fn* receives ``tu_name`` alongside the entity so a caller can fold
-    TU identity into the key itself when an entity's identity is inherently
-    TU-scoped (e.g. a ``static``-linkage function's mangled name -- see the
-    ``functions`` call site in :func:`merge_fragments`).
-
+    *key_fn* receives ``tu_name`` for declarations with TU-local identity.
     A single TU's own parser output may legitimately repeat a key (e.g. two
     destructors both falling back to castxml's synthesized no-mangled-name
     marker within the same TU, already tolerated by the flat single-TU

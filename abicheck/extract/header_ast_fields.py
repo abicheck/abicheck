@@ -113,6 +113,9 @@ class HeaderAstFields:
     typedefs: dict[str, str]
     typedefs_qualified: dict[str, str]
     constants: dict[str, str]
+    pack_index_constant_values: dict[str, str] | None = field(
+        default=None, kw_only=True
+    )
     typedef_entity_ids: dict[str, EntityId]
     constant_entity_ids: dict[str, EntityId]
     semantic_ir: SemanticIR
@@ -149,6 +152,7 @@ class HeaderAstFields:
             "cxx_template_defaults": self.cxx_template_defaults,
             "class_template_min_args": self.class_template_min_args,
             "std_reexports": self.std_reexports,
+            "pack_index_constant_values": self.pack_index_constant_values,
         }
 
 
@@ -165,6 +169,26 @@ def _std_reexports(parser: object, producer: str) -> dict[str, str] | None:
     if not getattr(parser, "_is_cxx", False):
         return None
     return clang_std_reexports(root, segs, dirs, have_public_set)
+
+
+def _pack_index_values(
+    parser: object, producer: str, constants: dict[str, str]
+) -> dict[str, str] | None:
+    from xml.etree.ElementTree import Element
+
+    from .headers.castxml.clang_semantics import load_clang_semantics
+    from .headers.clang.pack_index_values import pack_index_constant_values
+
+    root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
+    if not constants:
+        return None
+    if producer == "castxml" and isinstance(root, Element):
+        values = load_clang_semantics(root).pack_index_values
+    elif producer == "clang" and isinstance(root, dict):
+        values = pack_index_constant_values(root)
+    else:
+        return None
+    return {name: value for name, value in values.items() if name in constants} or None
 
 
 def _template_tables(
@@ -302,6 +326,7 @@ def _parse_header_ast_legacy(
         typedefs=parser.parse_typedefs(),
         typedefs_qualified=typedefs_qualified,
         constants=constants,
+        pack_index_constant_values=_pack_index_values(parser, producer, constants),
         typedef_entity_ids=typedef_entity_ids,
         typedef_abi_facts=parser.parse_typedef_abi_facts(),
         constant_entity_ids=constant_entity_ids,

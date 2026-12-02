@@ -67,6 +67,7 @@ from ..clang.backend import clang_header_dump, parse_option_tokens
 from ..clang.concept_constraints import concept_constraint_entries
 from ..clang.context import has_explicit_asm_label
 from ..clang.functions import _function_qualifiers
+from ..clang.pack_index_values import pack_index_constant_values
 from ..clang.qualifiers import is_noexcept_qualifier
 from ..clang.template_default_entries import (
     TemplateDefaultEntry,
@@ -89,8 +90,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: Version 2 also carries alias and variable template constraint entries.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v2"
+#: Version 3 also carries resolved pack-index constant values.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v3"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -334,11 +335,17 @@ _Sidecar = tuple[
     dict[str, bool],
     dict[str, bool],
     list[tuple[str, int, str]],
+    dict[str, str],
 ]
 
 
 def _valid_sidecar(payload: Any) -> _Sidecar | None:
     if not isinstance(payload, dict):
+        return None
+    pack_values = payload.get("pack_index_values", {})
+    if not isinstance(pack_values, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in pack_values.items()
+    ):
         return None
     arities = payload.get("class_template_arities")
     if not isinstance(arities, list) or not all(
@@ -390,6 +397,7 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
         traits,
         constexpr,
         arities,
+        pack_values,
     )
 
 
@@ -403,6 +411,7 @@ def _with_semantics(
     traits: dict[str, bool] | None = None,
     constexpr: dict[str, bool] | None = None,
     arities: list[tuple[str, int, str]] | None = None,
+    pack_values: dict[str, str] | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -417,6 +426,7 @@ def _with_semantics(
                 "variable_alignment": variable_alignment,
                 "record_call_traits": traits,
                 "constexpr": constexpr,
+                "pack_index_values": pack_values,
             },
             sort_keys=True,
         ),
@@ -550,6 +560,7 @@ def join_clang_semantics(
             traits,
             cached_constexpr,
             cached_arities,
+            pack_values,
         ) = cached
         return _with_semantics(
             root,
@@ -561,6 +572,7 @@ def join_clang_semantics(
             traits,
             cached_constexpr,
             cached_arities,
+            pack_values,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -605,6 +617,7 @@ def join_clang_semantics(
     template_defaults = template_default_entries(clang_root, arities=arities)
     alignment = clang_variable_alignment_map(clang_root)
     traits = record_call_traits(clang_root)
+    pack_values = pack_index_constant_values(clang_root)
     deps = clang_parse.manifest()
     if deps is not None and cache_dep_manifest.write_sidecar(entry, deps):
         store.publish(
@@ -617,6 +630,7 @@ def join_clang_semantics(
                 "variable_alignment": alignment,
                 "record_call_traits": traits,
                 "constexpr": constexpr,
+                "pack_index_values": pack_values,
             },
             (),
         )
@@ -630,4 +644,5 @@ def join_clang_semantics(
         traits,
         constexpr,
         arities,
+        pack_values,
     )

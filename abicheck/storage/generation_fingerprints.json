@@ -84,7 +84,7 @@
       "abicheck/extract/flat_map_dependency_scope.py": "5fa66ab2f8ebdbc37d735e3dbad3b6fe1ae3907d7a98eab5c6e6257842e2ea07",
       "abicheck/extract/header_ast_backend.py": "cab41edb9990b1b2b7d34a040b2431ac82e2898121495ab836551513a4d15f15",
       "abicheck/extract/header_ast_cache_producers.py": "aa85ae5d148526267f600b0972ca89afc27b6b8cb3f51b4c781a1526773600b4",
-      "abicheck/extract/header_ast_fields.py": "9c53cc7c01dba57f930c047b5aab063489a425e662a99df166ba5cfd60429d4d",
+      "abicheck/extract/header_ast_fields.py": "d5d5072c3dd75aade40060887fbb582853cc9976a58fe4a2338bdaad26369f1f",
       "abicheck/extract/header_binary_purity.py": "c737ff3550693314b46b29490c3a4b1b7604131f6ec646ab9c3e582e9f2970b8",
       "abicheck/extract/header_exclusions.py": "254ca6e4ccf7366b9db516183d6814cb865c279845abe7d05051ac2f72bf0884",
       "abicheck/extract/header_export_binding.py": "2a0059ee601dea4d1489028fdb438c5cceef5dff9f4e21b497740061e2d7a6fc",
@@ -101,8 +101,8 @@
       "abicheck/extract/headers/castxml/abi_fundamental.py": "1317349eb6f7c59851d049270b8065a22c3d2465fa44b714ade2c9c45bda8d50",
       "abicheck/extract/headers/castxml/backend.py": "461580793e6905c311940021a79c2569cc7a77bd1ce6a4a9153b04d3d0a0f784",
       "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
-      "abicheck/extract/headers/castxml/clang_semantics.py": "826501c511a8d7a0b5654f1872130f7bdea579aa00343d22845e6d35cdd49600",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "645dc1902e1d1850861d64ea1cda7d7f3be6bf587251cc034730e2bd3c1b83d4",
+      "abicheck/extract/headers/castxml/clang_semantics.py": "8a9fd6b17279efa19d1919c0d8e9e913b19f419f1697889b1190bcea5cb3ad34",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "bb95c86d8c08b3524dd9de59904234e58dd13a1010d2a8f46cbdb17cc99b26b0",
       "abicheck/extract/headers/castxml/context.py": "9825e80628d568a0ed79a67046aba2b4ecc1ec79c27f32d63ba724c57249e9f2",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "1480218726fc8db4dd5aa7bb925920f1427b6571f74dcc8b43a5657d87eedc9c",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -158,6 +158,7 @@
       "abicheck/extract/headers/clang/macro_qualifier.py": "f6b4d8d39639759ec555345358771937b77b7b490dae2a25ab99e077cd5d5728",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_parameters.py": "7b5ce87d3f9f584b535c560fb8d4361017b5cbd4645ac690680239622dc02a5c",
+      "abicheck/extract/headers/clang/pack_index_values.py": "8be87ea50ada5dbf9f209a3a4821a911f72be0a65137e771c7056ddebb403e7d",
       "abicheck/extract/headers/clang/param_kind.py": "5f23882fce9965286398d2cf89d02e845051179dd5774a448c700d0498373fca",
       "abicheck/extract/headers/clang/pointer_depth.py": "b7bb9bae15cb5a09fdd31c5ecbe5961de31ab91120c61e6884a32c903b432995",
       "abicheck/extract/headers/clang/qualifiers.py": "8fe5b0760eec5c2c83842d147a9734275693a5ab6167bcbf2b30a73a30f39c40",
@@ -188,7 +189,7 @@
       "abicheck/extract/headers/gcc/discovery.py": "f07fdd43ec1e594e95a75a5447e54e3dcbfe5c944c66a305de4e9d7463ee731b",
       "abicheck/extract/headers/gcc/gcc_facts.cc": "8d9557dbb01bb3b45f001889ebce63f43017b8576d1bf90703c646b5e770a246",
       "abicheck/extract/headers/gcc/projection.py": "2688c5cefa69cf7e529f4638bb43bef8cff4b4c00cddb98d91c363eec63e8c38",
-      "abicheck/extract/headers/manifest.py": "21fd3170848e7fc68a7b8c8670f64d4c77012074b240366da6035f520da335b6",
+      "abicheck/extract/headers/manifest.py": "2f0d4380bf840d9ed5c81e284abd6ae0a245006132d187cd03d947e0f0920e3b",
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
       "abicheck/extract/headers/preprocessor_branches.py": "d3a409d126b0dd1b19a634d4aad25660d372dad931b310cfbaaefc9d769b244d",
       "abicheck/extract/headers/scope_segments.py": "d413edec257eb1334c829263770b66dc2eda3d263c765f699eac9f7e3ace9e65",
@@ -253,9 +254,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "973bbee13f3ceb3a2a0891709f93e4481ec5eb3cb31302d62e3402e019586705",
+    "fingerprint": "4aebb03e18a9bfa018130c5ed4e02f6b8a9d90bf07da36a6e3a4f476d0897ff1",
     "generation": 108,
-    "reason": "Record parameter declarators, constraint evidence and pack-index alias and parameter types"
+    "reason": "Record parameter and constraint evidence plus evaluated C++26 pack-index types and constants"
   },
   "resolver": {
     "files": {

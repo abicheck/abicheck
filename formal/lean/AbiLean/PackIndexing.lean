@@ -34,7 +34,7 @@ theorem keys_complete (key : Key) : key ∈ keys := by
     simpa using List.getElem_mem limit
   cases old <;> cases new <;> simp [keys, List.mem_flatMap, included]
 
-private theorem required_length
+theorem required_length
     {α : Type} [DecidableEq α] [BEq α] [LawfulBEq α]
     (required available : List α) (unique : required.Nodup)
     (covered : required ⊆ available) : required.length ≤ available.length := by

@@ -663,6 +663,7 @@ def merge_snapshots(castxml_snap: AbiSnapshot, clang_snap: AbiSnapshot) -> AbiSn
         # entity_ids`), not inlined here, so `_drop_unmatched_constant_
         # occurrences` filters `semantic_ir` against the identical set.
         constant_entity_ids=merged_constant_entity_ids,
+        pack_index_constant_values=castxml_snap.pack_index_constant_values,
         # Only clang models concepts; its table (None when not modelled) wins.
         cxx_concept_constraints=clang_snap.cxx_concept_constraints,
         # The clang side reads every template family itself.
