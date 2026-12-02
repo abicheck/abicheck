@@ -15,6 +15,7 @@ from abicheck.probe_harness import parse_probe_spec, run_probe_matrix
 from abicheck.workflows.compare_policy import compare_snapshots
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.fold_expanded_subsumption import (
+    COMPOUND_FORMS,
     CONTROLS,
     ERRORS,
     FALLBACK,
@@ -37,6 +38,7 @@ if TYPE_CHECKING:
     from abiforge.model.lambda_constraints import State
 
 TABLE = Path(__file__).resolve().parents[1] / "fixtures/fold_expanded_subsumption.csv"
+COMPOUND_TABLE = TABLE.with_name("fold_compound_operands.csv")
 CONSTRAINT_KINDS = {
     "concept_constraint_changed",
     "concept_tightened",
@@ -69,9 +71,16 @@ def _observed(matrix: MatrixSnapshot, index: int) -> int:
 
 
 def build(
-    root: Path, state: State, compiler: str, flag: str, backend: str, *, expanded: bool
+    root: Path,
+    state: State,
+    compiler: str,
+    flag: str,
+    backend: str,
+    *,
+    expanded: bool,
+    compound: bool = False,
 ) -> tuple[AbiSnapshot, MatrixSnapshot, tuple[int, ...]]:
-    api, library = build_release(root, compiler, flag, header(state))
+    api, library = build_release(root, compiler, flag, header(state, compound=compound))
     snapshot = inspect(library, api, backend, [flag])
     table = snapshot.cxx_concept_constraints or {}
     if not {f"template {key}" for key in (FALLBACK, PREFERRED)} <= table.keys():
@@ -124,6 +133,7 @@ def replay(
     *,
     reduced: bool,
     legacy_ordering: bool = False,
+    compound: bool = False,
 ) -> dict[str, object]:
     if legacy_ordering and edition != "c++26":
         raise ValueError("--legacy-ordering is a control for a C++26 compiler")
@@ -131,14 +141,21 @@ def replay(
     std = std_flag_for_driver(compiler, STANDARD_BY_NAME[edition])
     if std is None:
         raise ValueError(f"{compiler} cannot select {edition}")
-    states = tuple(product(range(FORMS), (False, True)))
+    forms = range(COMPOUND_FORMS if compound else FORMS)
+    states = tuple(product(forms, (False, True)))
     releases = {
         state: build(
-            root / str(i), state, compiler, f"-std={std}", backend, expanded=expanded
+            root / str(i),
+            state,
+            compiler,
+            f"-std={std}",
+            backend,
+            expanded=expanded,
+            compound=compound,
         )
         for i, state in enumerate(states)
     }
-    with TABLE.open() as source:
+    with (COMPOUND_TABLE if compound else TABLE).open() as source:
         rows = [
             (old, new, index, before, after)
             for mode, old, new, index, before, after in (
@@ -163,7 +180,7 @@ def replay(
 
     selected = canonical if reduced else reference
     pairs = {(old, new) for old, new, _ in selected}
-    spelling_controls = {((form, False), (form, True)) for form in range(FORMS)}
+    spelling_controls = {((form, False), (form, True)) for form in forms}
     for old, new in sorted(pairs | spelling_controls):
         old_snap, old_probes, before = releases[old]
         new_snap, new_probes, after = releases[new]
@@ -225,6 +242,7 @@ def main() -> None:
     parser.add_argument("--backend", choices=("clang", "castxml"), default="castxml")
     parser.add_argument("--std", choices=EDITIONS, default="c++26")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--compound-operands", action="store_true")
     parser.add_argument(
         "--legacy-ordering",
         action="store_true",
@@ -239,6 +257,7 @@ def main() -> None:
             args.std,
             reduced=args.reduced,
             legacy_ordering=args.legacy_ordering,
+            compound=args.compound_operands,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

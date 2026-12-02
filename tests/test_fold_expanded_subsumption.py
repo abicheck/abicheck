@@ -19,7 +19,10 @@ from tests._abicheck_subprocess import abicheck_command
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ("clang", "castxml"))
-def test_fold_operator_survives_saved_compare(tmp_path: Path, backend: str) -> None:
+@pytest.mark.parametrize("compound", (False, True), ids=("named", "compound"))
+def test_fold_operator_survives_saved_compare(
+    tmp_path: Path, backend: str, compound: bool
+) -> None:
     tools = ("clang++", "nm", "castxml") if backend == "castxml" else ("clang++", "nm")
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
         shutil.which(tool) for tool in tools
@@ -30,15 +33,26 @@ def test_fold_operator_survives_saved_compare(tmp_path: Path, backend: str) -> N
     paths: dict[str, Path] = {}
     atoms: dict[str, str] = {}
     base_atoms: set[str] = set()
-    for label, form, trailing in (
+    cases = (
         ("and", 0, False),
         ("spelling", 0, True),
         ("or", 1, False),
         ("twin-and", 2, True),
         ("twin-or", 3, True),
-    ):
+    )
+    if compound:
+        cases += (
+            ("broad-and", 4, False),
+            ("broad-or", 5, True),
+            ("broad-twin-and", 6, True),
+            ("broad-twin-or", 7, False),
+        )
+    for label, form, trailing in cases:
         api, library = build_release(
-            tmp_path / label, "clang++", flag, header((form, trailing))
+            tmp_path / label,
+            "clang++",
+            flag,
+            header((form, trailing), compound=compound),
         )
         snap = inspect(library, api, backend, [flag])
         paths[label] = tmp_path / f"{label}.json"
@@ -48,7 +62,7 @@ def test_fold_operator_survives_saved_compare(tmp_path: Path, backend: str) -> N
         atoms[label] = table[preferred]
         base_atoms.add(table[fallback])
     assert atoms["spelling"] == atoms["and"]
-    assert len({atoms[label] for label in ("and", "or", "twin-and", "twin-or")}) == 4
+    assert len(set(atoms.values())) == len(cases) - 1
     assert len(base_atoms) == 1
 
     legacy = load_snapshot(paths["and"])
@@ -62,7 +76,7 @@ def test_fold_operator_survives_saved_compare(tmp_path: Path, backend: str) -> N
     paths["legacy"] = tmp_path / "legacy.json"
     save_snapshot(legacy, paths["legacy"])
 
-    for old, new, changed in (
+    transitions = (
         ("and", "or", True),
         ("or", "and", True),
         ("and", "twin-and", True),
@@ -71,7 +85,15 @@ def test_fold_operator_survives_saved_compare(tmp_path: Path, backend: str) -> N
         ("legacy", "and", False),
         ("or", "legacy", False),
         ("legacy", "twin-and", True),
-    ):
+    )
+    if compound:
+        transitions += (
+            ("and", "broad-and", True),
+            ("broad-and", "broad-or", True),
+            ("broad-or", "broad-and", True),
+            ("broad-and", "broad-twin-or", True),
+        )
+    for old, new, changed in transitions:
         report = tmp_path / f"{old}-to-{new}.json"
         proc = subprocess.run(
             abicheck_command("compare", paths[old], paths[new], "-o", f"json={report}"),

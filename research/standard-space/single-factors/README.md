@@ -1021,13 +1021,48 @@ comes from the source span around Clang's concept operand. Older
 snapshots still compare on the recorded atom when they lack operator
 evidence. Both header frontends check the exact finding on saved
 snapshots. The fixture fixes the fallback operator to `&&`. Other
-fallbacks, compound fold operands, macro operators and ambiguous
+fallbacks, macro operators and ambiguous
 snapshot identities for overloads with the same return type remain open.
 
 ```sh
 python -m formal.experiments.fold_expanded_subsumption fold-full.json --cc clang++ --std c++26
 python -m formal.experiments.fold_expanded_subsumption fold-compact.json --cc clang++ --std c++26 --reduced
 python -m formal.experiments.fold_expanded_subsumption fold-legacy.json --cc g++ --std c++26 --legacy-ordering
+```
+
+### Compound operands in fold-expanded overload ordering
+
+The compound fixture keeps the short-returning base conjunction and
+crosses three components of the long-returning candidate. The outer
+fold and the inner Boolean comparison can each use conjunction or
+disjunction. The inner expression can refer to the same base atom or
+to an independently declared atom with the same type satisfaction.
+
+With the shared base atom and an outer conjunction, Clang's C++26
+ordering selects `long` for the inner conjunction and `short` for
+the inner disjunction when both candidates are viable. The selected
+overload changes even though both calls compile.
+The typed consumer probe observes this as loss of the original
+return type. Replacing the shared base atom with its independent
+counterpart can instead make the call ambiguous.
+
+The Lean certificate covers the same three type classes and both
+ordering profiles. For the eight forms, **276 of 2048** scenarios are
+necessary and sufficient per profile for the ordered forms and both
+overload-resolution results. Four directed pairs need two clients,
+12 need three, 24 need four, eight need five and 16 need six.
+
+Both header frontends record the inner Boolean operators from the AST
+and recover the outer operator from source spans. The saved comparison
+checks distinct atoms for all eight forms, equivalent requires-clause
+placement, exact attribution and legacy snapshots that lack the outer
+operator. The example uses resolved concept leaves joined by logical
+operators. Other expression leaves and outer operators expanded by
+macros need separate evidence.
+
+```sh
+python -m formal.experiments.fold_expanded_subsumption compound-full.json --cc clang++ --std c++26 --compound-operands
+python -m formal.experiments.fold_expanded_subsumption compound-compact.json --cc clang++ --std c++26 --compound-operands --reduced
 ```
 
 ### Inline coroutine bodies

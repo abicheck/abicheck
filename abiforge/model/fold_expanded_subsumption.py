@@ -6,6 +6,7 @@ from .lambda_constraints import State
 
 HEADS = ("fold-expression", "requires-clause", "type-constraint")
 FORMS = 4
+COMPOUND_FORMS = 8
 PREFERRED = "api::select(long (type-param-0...))"
 FALLBACK = "api::select(short (type-param-0...))"
 TYPES = ("None", "Both", "BaseOnly")
@@ -17,12 +18,22 @@ PACKS = tuple(
 CONTROLS = ((1, 0, 1), (2, 1, 2), (2, 2))
 
 
-def header(state: State) -> str:
+def header(state: State, *, compound: bool = False) -> str:
     form, trailing = state
     concept = "TwinStrict" if form & 2 else "Strict"
     operator = "||" if form & 1 else "&&"
     parameter = "Args" if trailing else "Ts"
-    fold = f"({concept}<{parameter}> {operator} ...)"
+    operand = f"{concept}<{parameter}>"
+    if compound:
+        base = "Twin" if form & 2 else "Base"
+        inner = "||" if form & 4 else "&&"
+        operand = f"({base}<{parameter}> {inner} Extra<{parameter}>)"
+    fold = f"({operand} {operator} ...)"
+    extra = (
+        "template<class T> concept Extra = requires { typename T::strict; };\n"
+        if compound
+        else ""
+    )
     declaration = (
         f"long select({parameter}...) requires {fold};"
         if trailing
@@ -37,7 +48,7 @@ template<class T> concept Base = requires {{ typename T::base; }};
 template<class T> concept Twin = requires {{ typename T::base; }};
 template<class T> concept Strict = Base<T> && requires {{ typename T::strict; }};
 template<class T> concept TwinStrict = Twin<T> && requires {{ typename T::strict; }};
-template<class... Ts> requires (Base<Ts> && ...)
+{extra}template<class... Ts> requires (Base<Ts> && ...)
 short select(Ts...);
 template<class... {parameter}>
 {declaration}
@@ -59,10 +70,12 @@ def client(pack: tuple[int, ...], selected: int | None = None) -> str:
 def resolution(form: int, pack: tuple[int, ...], *, expanded: bool) -> int:
     """Use candidate viability and the modeled fold-subsumption relation."""
     base = all(value != 0 for value in pack)
-    strict = tuple(value == 1 for value in pack)
-    preferred = any(strict) if form & 1 else all(strict)
+    elements = tuple(value != 0 if form & 4 else value == 1 for value in pack)
+    preferred = any(elements) if form & 1 else all(elements)
     if base and preferred:
-        return 2 if expanded and form == 0 else 3
+        if expanded and not form & 3:
+            return 1 if form & 4 else 2
+        return 3
     if preferred:
         return 2
     return int(base)

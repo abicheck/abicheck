@@ -102,6 +102,30 @@ def _boolean_initializer(node: dict[str, Any]) -> bool:
     )
 
 
+def _concept_operand(
+    node: dict[str, Any], concept_name: Callable[[dict[str, Any]], str]
+) -> bool:
+    operand = _without_parens(node)
+    if operand is None:
+        return False
+    kind = operand.get("kind")
+    children = ast_inner(operand)
+    if kind == "BinaryOperator" and operand.get("opcode") in {"&&", "||"}:
+        return len(children) == 2 and all(
+            isinstance(child, dict) and _concept_operand(child, concept_name)
+            for child in children
+        )
+    if kind != "ConceptSpecializationExpr":
+        return False
+    concepts = [
+        child
+        for child in children
+        if isinstance(child, dict)
+        and child.get("kind") == "ImplicitConceptSpecializationDecl"
+    ]
+    return len(concepts) == 1 and concept_name(concepts[0]) != "?"
+
+
 def normalize_pack_folds(
     node: dict[str, Any],
     header: str,
@@ -123,9 +147,7 @@ def normalize_pack_folds(
         operands = [
             child for child in ast_inner(node) if isinstance(child, dict) and child
         ]
-        concept_operands = [
-            c for c in operands if c.get("kind") == "ConceptSpecializationExpr"
-        ]
+        concept_operands = [c for c in operands if _concept_operand(c, concept_name)]
         if len(concept_operands) != 1:
             return None
         if len(operands) == 2 and not implicit:
@@ -133,14 +155,6 @@ def normalize_pack_folds(
             if not _boolean_initializer(initializer):
                 return None
         elif len(operands) != 1:
-            return None
-        concepts = [
-            child
-            for child in ast_inner(concept_operands[0])
-            if isinstance(child, dict)
-            and child.get("kind") == "ImplicitConceptSpecializationDecl"
-        ]
-        if len(concepts) != 1 or concept_name(concepts[0]) == "?":
             return None
         operator = "&&" if implicit else _operator(node, operands, header, read)
         if operator is None:
