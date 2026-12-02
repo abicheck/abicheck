@@ -26,6 +26,7 @@ Needs castxml and g++ on PATH.
 from __future__ import annotations
 
 import argparse
+import ast
 import gzip
 import hashlib
 import json
@@ -41,6 +42,37 @@ CORPUS_ROOT = REPO / "tests" / "fixtures" / "generations"
 MANIFEST = CORPUS_ROOT / "manifest.json"
 SOURCES = CORPUS_ROOT / "corpus"
 _GENERATION = re.compile(r"^EXTRACTOR_GENERATION\s*=\s*(\d+)", re.MULTILINE)
+_ROWS = Path("abicheck/storage/generation_spelling_rows.py")
+
+
+def _declared_generation(tree: Path) -> int | None:
+    """The extractor generation a source tree declares.
+
+    Old trees carry a literal ``EXTRACTOR_GENERATION = N`` in
+    ``abicheck/storage/versioning.py``. Trees from after the split derive it:
+    the head is the max key of the ``SPELLING_MIGRATIONS`` dict literal.
+    """
+    versioning = tree / "abicheck/storage/versioning.py"
+    if versioning.is_file():
+        match = _GENERATION.search(versioning.read_text(encoding="utf-8"))
+        return int(match.group(1)) if match else None
+    rows = tree / _ROWS
+    if not rows.is_file():
+        return None
+    module = ast.parse(rows.read_text(encoding="utf-8"))
+    for node in module.body:
+        target = node.target if isinstance(node, ast.AnnAssign) else None
+        if isinstance(node, ast.Assign) and len(node.targets) == 1:
+            target = node.targets[0]
+        if isinstance(target, ast.Name) and target.id == "SPELLING_MIGRATIONS":
+            if isinstance(node.value, ast.Dict):
+                keys = [
+                    k.value
+                    for k in node.value.keys
+                    if isinstance(k, ast.Constant) and isinstance(k.value, int)
+                ]
+                return max(keys) if keys else None
+    return None
 
 
 def sources_digest() -> str:
@@ -88,12 +120,10 @@ def freeze(ref: str) -> int:
             check=True,
         ).stdout
         subprocess.run(["tar", "-x", "-C", str(tree)], input=archive, check=True)
-        text = (tree / "abicheck/storage/versioning.py").read_text(encoding="utf-8")
-        match = _GENERATION.search(text)
-        if match is None:
+        generation = _declared_generation(tree)
+        if generation is None:
             print(f"{sha} declares no EXTRACTOR_GENERATION", file=sys.stderr)
             return 2
-        generation = int(match.group(1))
         lib = tmp / "libcorpus.so"
         subprocess.run(
             [

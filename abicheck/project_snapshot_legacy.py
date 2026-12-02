@@ -45,6 +45,7 @@ from .project_snapshot_store import (
     write_project_manifest,
 )
 from .storage.dto import SECTION_SCHEMA_VERSIONS
+from .storage.generation_ledger import FactGenerations
 from .storage.import_v1 import export_legacy_snapshot, import_legacy_snapshot
 from .storage.package import (
     ArtifactRef,
@@ -56,7 +57,6 @@ from .storage.package import (
 )
 from .storage.sectioned_document import check_stated_section_version
 from .storage.snapshot_encode import flat_document_and_carriers
-from .storage.versioning import FactGenerations
 from .storage.wire_extensions import (
     IDENTITY_SECTION_KIND,
     WIRE_EXTENSIONS_KEY,

@@ -27,7 +27,8 @@ from abicheck.storage.occurrence_identity import (
     OccurrenceId,
     OccurrenceSet,
 )
-from abicheck.storage.versioning import StorageVersions, check_reader_compatibility
+from abicheck.storage.reader_compatibility import check_reader_compatibility
+from abicheck.storage.storage_versions import StorageVersions
 
 
 class TestMalformedDocumentsRaiseTheDocumentedErrorKinds:
@@ -178,7 +179,7 @@ class TestMalformedDocumentsRaiseTheDocumentedErrorKinds:
                         return True
                 if isinstance(stmt, ast.If):
                     # `if not isinstance(data, Mapping): ...` -- the degrading
-                    # form `versioning.py` uses deliberately, which is still a
+                    # form `storage_versions.py` uses deliberately, which is still a
                     # container check made before any field is read.
                     return "isinstance" in ast.unparse(stmt.test)
                 return False
@@ -226,7 +227,7 @@ class TestMalformedDocumentsRaiseTheDocumentedErrorKinds:
                 if isinstance(func, ast.Name) and func.id in ("_mapping", "mapping"):
                     if sub.args and isinstance(sub.args[0], ast.Name):
                         names.add(sub.args[0].id)
-                # `isinstance(x, Mapping)` counts too -- versioning.py's
+                # `isinstance(x, Mapping)` counts too -- storage_versions.py's
                 # degrading form checks the same thing without raising.
                 if isinstance(func, ast.Name) and func.id == "isinstance":
                     if sub.args and isinstance(sub.args[0], ast.Name):

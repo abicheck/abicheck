@@ -21,7 +21,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from .versioning import GENERATION_DRIFT_NOTICE_MARKER
+from .reader_compatibility import GENERATION_DRIFT_NOTICE_MARKER
 
 __all__ = ["DWARF_FIELD_SIZE_GENERATION", "migrate_dwarf_field_size_unknown"]
 

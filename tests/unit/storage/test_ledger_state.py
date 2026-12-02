@@ -107,7 +107,7 @@ class TestLedgerStateIsCanonicalNotJustItsViews:
             OccurrenceId,
         )
         from abicheck.storage.occurrence_identity import IdentityConflict, OccurrenceSet
-        from abicheck.storage.versioning import StorageVersions
+        from abicheck.storage.storage_versions import StorageVersions
 
         first = EntityId(kind=EntityKind.FUNCTION, qualified_name="a")
         second = EntityId(kind=EntityKind.FUNCTION, qualified_name="b")

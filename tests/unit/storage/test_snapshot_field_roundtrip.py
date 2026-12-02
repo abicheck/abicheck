@@ -81,13 +81,16 @@ from abicheck.model.fact import Fact
 from abicheck.model.header_exclusion_record import KNOWN_MATCHING_RULES
 from abicheck.model.snapshot_reliability import FACT_FAMILIES
 from abicheck.serialization import snapshot_from_dict, snapshot_to_json
+from abicheck.storage.generation_ledger import (
+    EXTRACTOR_GENERATION,
+    this_build_generations,
+)
 from abicheck.storage.snapshot_encode import (
     _SNAPSHOT_SKIP_FIELDS,
     RUNTIME_ONLY_SNAPSHOT_FIELDS,
     flat_document_and_carriers,
     snapshot_to_dict,
 )
-from abicheck.storage.versioning import EXTRACTOR_GENERATION, this_build_generations
 
 #: Case id -> reason it does not round-trip today. An id is either a field
 #: (``Class.field``, the enumerated value is lossy) or one member of an enum

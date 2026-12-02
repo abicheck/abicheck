@@ -1347,7 +1347,9 @@ bytes/objects actually loaded.
 | `abicheck/storage/occurrence_identity.py` | `EntityKind`, `ObservationKind`, `EntityId`, `OccurrenceId`, `OccurrenceSet`, `IdentityConflict`, `elf_symbol_occurrence` (A0.2/A0.3) |
 | `abicheck/storage/entity_ids.py` | `EntityId`, `EntityKind`, `ObservationKind`, `OccurrenceId`, `elf_symbol_occurrence` — internal identifier leaf, re-exported in full by `identity.py`; plus `DOMAIN_ENTITY_ID_SCHEMA_VERSION`, `domain_entity_id_to_dto`, `domain_entity_id_from_dto` (ADR-063 Phase 2's storage v2 wire bridge to `model.identity.EntityId` — a separate domain type from this module's own `EntityId` above, so **not** re-exported by `identity.py`, whose surface is this module's pre-existing packed-key wire DTO and the occurrence-set collection built on it) |
 | `abicheck/storage/canonical.py` | `canonical_form`, `canonical_json`, `raw_digest`, `semantic_digest`, `strip_capture_metadata`, `CAPTURE_METADATA_KEY` (A0.4; `raw_digest` A1.1) |
-| `abicheck/storage/versioning.py` | `PACKAGE_FORMAT_VERSION`, `COMPARISON_CONTRACT_VERSION`, `UNSTATED_VERSION`, `StorageVersions`, `ProducerIdentity`, `ReaderCompatibility`, `check_reader_compatibility` (A0.5), `EXTRACTOR_GENERATION`, `RESOLVER_GENERATION`, `SOURCE_GENERATION`, `GENERATION_DRIFT_NOTICE_MARKER`, `reader_generation_compatibility` (D2 generation drift) |
+| `abicheck/storage/generation_ledger.py` | `EXTRACTOR_GENERATION`, `FactGenerations`, `GenerationAxis`, `GenerationStep`, `LEDGER`, `RESOLVER_GENERATION`, `SOURCE_GENERATION`, `UNSTATED_GENERATION`, `spelling_change_at`, `spelling_steps_between`, `steps_on_axis`, `this_build_generations` — the generation clock (ADR-062 D2): `GenerationStep`/`LEDGER` index each extractor step (its audited spelling row) and carry the current resolver and source heads; the three heads are derived from them |
+| `abicheck/storage/storage_versions.py` | `COMPARISON_CONTRACT_VERSION`, `PACKAGE_FORMAT_VERSION`, `ProducerIdentity`, `StorageVersions`, `UNSTATED_VERSION`, `stated_count`, `stated_version` — the stored version axes and the parsing of what a package states (ADR-062 D2) |
+| `abicheck/storage/reader_compatibility.py` | `GENERATION_DRIFT_NOTICE_MARKER`, `ReaderCompatibility`, `check_reader_compatibility`, `reader_generation_compatibility` — the one reader decision over the version axes (ADR-062 D2) |
 | `abicheck/storage/fact_decode.py` | `decode_fact`, `decode_fact_with_legacy_presence`, `decode_abi_slot_fact`, `abi_fundamental_from_json` (the one-`Fact[T]` JSON decode and its legacy-presence variant, moved out of `fact_codec.py`, which re-exports them; the schema v69 ABI-fact rebuild) — internal, not re-exported by the package |
 | `abicheck/storage/fact_codec_function.py` | `decode_function_facts`, `surface_facts_or_legacy_bridge` (the function-declaration decoders, split out of `fact_codec.py` for its line cap; schema v70 return-by-value fact) — internal, not re-exported by the package |
 | `abicheck/storage/fact_payload_validation.py` | `validated_identities`, `validated_template_param_defaults` (ADR-085 D1; the decoded-payload checks `fact_codec.py` applies to tuple-valued facts) — internal, not re-exported by the package |
@@ -1588,7 +1590,9 @@ human reads (never `contribute/`), which is why the trigger names a real
       - abicheck/storage/occurrence_identity.py
       - abicheck/storage/entity_ids.py
       - abicheck/storage/canonical.py
-      - abicheck/storage/versioning.py
+      - abicheck/storage/generation_ledger.py
+      - abicheck/storage/storage_versions.py
+      - abicheck/storage/reader_compatibility.py
       - abicheck/storage/package.py
       - abicheck/storage/dto.py
       - abicheck/storage/legacy_sections.py

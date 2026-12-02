@@ -30,7 +30,7 @@ import subprocess
 from typing import TYPE_CHECKING
 
 from ..deadline import PROBE_HANG_TIMEOUT_S
-from ..storage.versioning import this_build_generations
+from ..storage.generation_ledger import this_build_generations
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot

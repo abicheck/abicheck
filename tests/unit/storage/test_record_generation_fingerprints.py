@@ -17,7 +17,8 @@ from types import ModuleType
 
 import pytest
 
-from abicheck.storage import generation_scope as scope, versioning
+from abicheck.storage import generation_ledger, generation_scope as scope
+from tests._generation_axis_patch import patch_generation_axis
 
 
 def _script() -> ModuleType:
@@ -78,7 +79,7 @@ def test_cli_refuses_a_bump_that_is_not_exactly_one_above_the_record(
 ) -> None:
     script = _script()
     scope.write_record({axis: {"generation": 1, "files": {}, "fingerprint": "x"}})
-    monkeypatch.setattr(versioning, f"{axis.upper()}_GENERATION", 3)
+    patch_generation_axis(monkeypatch, f"{axis.upper()}_GENERATION", 3)
     assert script.main(["--axis", axis, "--bump"]) == 2
     # The record was not touched by the refused bump.
     assert scope.load_record()[axis]["generation"] == 1
@@ -93,7 +94,7 @@ def test_cli_refuses_no_semantic_change_when_the_constant_moved(
     record_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     scope.write_record({"resolver": {"generation": 1, "files": {}, "fingerprint": "x"}})
-    monkeypatch.setattr(versioning, "RESOLVER_GENERATION", 2)
+    patch_generation_axis(monkeypatch, "RESOLVER_GENERATION", 2)
     code = _script().main(
         ["--axis", "resolver", "--no-semantic-change", "--reason", "refactor"]
     )
@@ -105,7 +106,7 @@ def test_cli_accepts_a_bump_one_above_the_record(
     record_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     scope.write_record({"resolver": {"generation": 1, "files": {}, "fingerprint": "x"}})
-    monkeypatch.setattr(versioning, "RESOLVER_GENERATION", 2)
+    patch_generation_axis(monkeypatch, "RESOLVER_GENERATION", 2)
     assert _script().main(["--axis", "resolver", "--bump"]) == 0
     entry = scope.load_record()["resolver"]
     assert entry["generation"] == 2
@@ -121,5 +122,5 @@ def test_cli_records_the_initial_recording_without_a_prior_record(
     )
     assert code == 0
     entry = scope.load_record()["extractor"]
-    assert entry["generation"] == versioning.EXTRACTOR_GENERATION
+    assert entry["generation"] == generation_ledger.EXTRACTOR_GENERATION
     assert entry["reason"] == "initial"
