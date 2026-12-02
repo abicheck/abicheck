@@ -119,7 +119,7 @@ class HeaderAstFields:
     pack_index_constant_values: dict[str, str] | None = field(
         default=None, kw_only=True
     )
-    resolved_integer_constants: dict[str, int] = field(
+    resolved_literal_constants: dict[str, int | str] = field(
         default_factory=dict, kw_only=True
     )
     lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
@@ -205,7 +205,7 @@ def _pack_index_values(
     return {name: value for name, value in values.items() if name in constants} or None
 
 
-def _resolved_integer_constants(parser: object, producer: str) -> dict[str, int]:
+def _resolved_literal_constants(parser: object, producer: str) -> dict[str, int | str]:
     from xml.etree.ElementTree import Element
 
     from .headers.castxml.clang_semantics import load_clang_semantics
@@ -215,7 +215,7 @@ def _resolved_integer_constants(parser: object, producer: str) -> dict[str, int]
     if producer == "castxml" and isinstance(root, Element):
         return load_clang_semantics(root).literal_values
     if producer == "clang" and isinstance(root, dict):
-        return cast("dict[str, int]", root.get(VALUES_KEY, {}))
+        return cast("dict[str, int | str]", root.get(VALUES_KEY, {}))
     return {}
 
 
@@ -420,7 +420,7 @@ def _parse_header_ast_legacy(
         typedefs_qualified=typedefs_qualified,
         constants=constants,
         pack_index_constant_values=_pack_index_values(parser, producer, constants),
-        resolved_integer_constants=_resolved_integer_constants(parser, producer),
+        resolved_literal_constants=_resolved_literal_constants(parser, producer),
         lambda_call_static=legacy_static_flags(lambda_calls),
         lambda_call_kinds=lambda_calls,
         enum_using_bindings=_enum_using_bindings(parser, producer),
@@ -461,5 +461,5 @@ def _normalize_header_ast_fields(
         variables=fields.variables,
         constants=fields.constants,
         constant_entity_ids=fields.constant_entity_ids,
-        resolved_integer_constants=fields.resolved_integer_constants,
+        resolved_literal_constants=fields.resolved_literal_constants,
     )

@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Obtain evaluated integer values of direct cooked floating user-defined literals."""
+"""Ask Clang for evaluated values of direct floating literal initializers."""
 
 from __future__ import annotations
 
 import json
 import logging
+import math
 import re
+import struct
 import subprocess
 import tempfile
 from collections import Counter
@@ -18,7 +20,15 @@ from ... import cache_dep_manifest
 from ..ast_config import clang_aggregate_text
 from .ast_inner import ast_inner
 
-VALUES_KEY = "_abicheck_literal_integer_values"
+VALUES_KEY = "_abicheck_resolved_literal_values"
+LiteralValue = int | str
+_EXACT_DOUBLE_TYPES = {"const _Float16", "const float", "const double"}
+_BINARY64_GUARD = (
+    "__has_builtin(__builtin_bit_cast) && __FLT_RADIX__ == 2 && "
+    "__DBL_MANT_DIG__ == 53 && __DBL_MAX_EXP__ == 1024 && __DBL_MIN_EXP__ == -1021 && "
+    "__SIZEOF_DOUBLE__ == 8 && __SIZEOF_LONG_LONG__ == 8 && "
+    "__FLT_MANT_DIG__ == 24 && __FLT_MAX_EXP__ == 128 && __FLT_MIN_EXP__ == -125"
+)
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
 _INTEGER = re.compile(r"-?[0-9]+")
 _NONSPACE = re.compile(r"\S")
@@ -67,17 +77,46 @@ def _is_cooked_floating(node: Node) -> bool:
     )
 
 
-def _probe_declaration(prefix: str, index: int, path: tuple[str, ...]) -> str:
+def _is_builtin_floating(node: Node) -> bool:
+    if node.get("constexpr") is not True or _type(node) not in _EXACT_DOUBLE_TYPES:
+        return False
+    while True:
+        parts = ast_inner(node)
+        if len(parts) != 1 or not isinstance(parts[0], dict):
+            return False
+        node = parts[0]
+        kind = node.get("kind")
+        if kind == "FloatingLiteral":
+            return True
+        if kind in {"ConstantExpr", "ParenExpr"}:
+            continue
+        if kind == "ImplicitCastExpr" and node.get("castKind") == "FloatingCast":
+            continue
+        if kind == "UnaryOperator" and node.get("opcode") in {"+", "-"}:
+            continue
+        return False
+
+
+def _probe_declaration(name: str, path: tuple[str, ...], floating: bool) -> str:
     guard = " && ".join(f"!defined({part})" for part in path)
-    return (
-        f"#if {guard}\n"
-        f"enum : int {{ {prefix}{index} = ::{'::'.join(path)} }};\n"
-        "#endif\n"
-    )
+    underlying = "int"
+    expr = "::" + "::".join(path)
+    if floating:
+        guard += " && " + _BINARY64_GUARD
+        underlying = "unsigned long long"
+        # A quiet NaN marks a target with a nonstandard bit ordering.
+        expr = (
+            f"__builtin_bit_cast({underlying}, 1.0) == 0x3ff0000000000000ULL"
+            f" ? __builtin_bit_cast({underlying}, static_cast<double>({expr}))"
+            " : 0x7ff8000000000000ULL"
+        )
+    return f"#if {guard}\nenum : {underlying} {{ {name} = {expr} }};\n#endif\n"
 
 
-def _read_values(text: str, probes: dict[str, str]) -> dict[str, int]:
-    observed: dict[str, int] = {}
+def _read_values(
+    text: str, probes: dict[str, tuple[tuple[str, ...], bool]]
+) -> dict[str, LiteralValue]:
+    observed: dict[str, LiteralValue] = {}
     decoder = json.JSONDecoder()
     offset = 0
     while match := _NONSPACE.search(text, offset):
@@ -99,7 +138,14 @@ def _read_values(text: str, probes: dict[str, str]) -> dict[str, int]:
             and isinstance(value, str)
             and _INTEGER.fullmatch(value)
         ):
-            observed[probes[name]] = int(value)
+            path, floating = probes[name]
+            integer = int(value)
+            if not floating:
+                observed["::".join(path)] = integer
+            elif 0 <= integer < 1 << 64:
+                [number] = struct.unpack(">d", integer.to_bytes(8, "big"))
+                if math.isfinite(number):
+                    observed["::".join(path)] = repr(number)
     return observed
 
 
@@ -112,31 +158,33 @@ def record_literal_values(
 ) -> None:
     """Collect values in one unchanged-target JSON pass over the same headers.
 
-    The compiler evaluates the public declaration as an enumerator initializer
-    and returns its integer as a JSON ConstantExpr. Named namespace declarations
-    are used only when their spelling identifies exactly one original VarDecl.
+    The compiler returns an integer result or the exact binary64 bits of a
+    promoted floating result as a JSON ConstantExpr. Names must identify exactly
+    one original VarDecl. Promotion preserves each supported input format.
     """
     if not isinstance(root, dict):
         return  # The graph-only acquisition can return a derived-cache sentinel.
     declarations = list(_declarations(root))
     seen = Counter(path for path, _ in declarations)
-    paths = [
-        path
-        for path, node in declarations
-        if seen[path] == 1 and _is_cooked_floating(node)
-    ]
+    paths = []
+    for path, node in declarations:
+        if seen[path] == 1:
+            if _is_builtin_floating(node):
+                paths.append((path, True))
+            elif _is_cooked_floating(node):
+                paths.append((path, False))
     if not paths:
         return
     prefix = f"__abicheck_literal_{uuid4().hex}_"
-    names = {f"{prefix}{index}": "::".join(path) for index, path in enumerate(paths)}
+    names = {f"{prefix}{index}": entry for index, entry in enumerate(paths)}
     try:
         with tempfile.TemporaryDirectory(prefix="abicheck-literal-") as work:
             source = Path(work) / "probe.hpp"
             source.write_text(
                 clang_aggregate_text(headers)
                 + "".join(
-                    _probe_declaration(prefix, index, path)
-                    for index, path in enumerate(paths)
+                    _probe_declaration(name, path, floating)
+                    for name, (path, floating) in names.items()
                 ),
                 encoding="utf-8",
             )

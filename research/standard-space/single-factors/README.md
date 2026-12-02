@@ -43,9 +43,9 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | 2 | 0 |
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
-| C++20 | 310 / 332 | 310 | 64 | 22 |
-| C++23 | 315 / 351 | 315 | 70 | 36 |
-| C++26 | 318 / 407 | 318 | 73 | 89 |
+| C++20 | 312 / 332 | 312 | 66 | 20 |
+| C++23 | 317 / 351 | 317 | 72 | 34 |
+| C++26 | 320 / 407 | 320 | 75 | 87 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -54,14 +54,14 @@ The replay column takes the union of heads in the earlier
 preprocessor, line-marker, conditional-explicit, aggregate designator,
 three-way comparison, defaulted equality, hidden-friend equality,
 static and explicit-object lambdas, pack-index, enum-import, alternative
-operator, named Unicode, basic assembly and floating user-defined literal
-replays at that exact edition. It counts recorded compiler
+operator, named Unicode, basic assembly, floating user-defined literal and
+built-in floating literal replays at that exact edition. It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
 line-marker, conditional-explicit, aggregate designator, three-way comparison,
 defaulted equality, hidden-friend equality, static and explicit-object lambdas,
-pack-index, enum-import, alternative operator, named Unicode, basic assembly
-and floating user-defined literal
+pack-index, enum-import, alternative operator, named Unicode, basic assembly,
+floating user-defined literal and built-in floating literal
 schedules below. The explicit-object lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
@@ -84,6 +84,37 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Built-in floating literals and suffixes
+
+The witness registers `floating-point-literal` and `floating-point-suffix`
+from C++20. It crosses `float` and `double` with exact and rounded input
+values. C++23 and C++26 add `_Float16` with the `f16` and `F16` suffixes.
+Each type and value has four spellings across decimal and hexadecimal
+forms, using suffix case or alternate unsuffixed spellings. GCC and
+Clang check each declaration's exact type and bits after value-preserving
+promotion to binary64 on Linux x86-64.
+
+Lean proves **16 of 256** ordered release pairs suffice in C++20
+and **36 of 576** in C++23 and C++26. The minimum keeps one row per
+ordered pair of observed types and exact promoted values. The reduced
+schedule also compares 12 or 18 spelling controls, respectively. Each
+compiler builds every spelling on both schedules.
+
+Both header frontends retain the compiler-confirmed floating value in
+saved snapshots. Abicheck reports the type transition in `0.5f → 0.5f16`
+and reports both type and value changes in `0.1f → 0.1f16`. Equivalent
+decimal and hexadecimal spellings yield `NO_CHANGE`. A signed-zero control
+confirms that the check retains the sign bit even when numeric equality
+holds. Alignment findings and object-byte comparisons have their own
+evidence. The certificate covers these three types and the selected
+finite values. Wider `long double`, other extended standard suffixes,
+nonfinite values and compound initializers remain open.
+
+```sh
+python -m formal.experiments.builtin_floating_literal builtin-float-full.json --std c++23 --cc g++
+python -m formal.experiments.builtin_floating_literal builtin-float-compact.json --std c++23 --cc clang++ --reduced
+```
 
 ### Floating user-defined literals
 
@@ -128,7 +159,8 @@ ordered pair of emitted no-op counts, one row per ordered count pair.
 The compact run also checks four same-count spelling controls.
 
 GCC and Clang compile the client and GNU objdump confirms the exact x86-64
-instruction bytes in its exported function. Separate Clang and CastXML
+instruction bytes in its exported function after an optional compiler-emitted
+`endbr64` entry marker. Separate Clang and CastXML
 header comparisons return `NO_CHANGE`. With Clang source replay, the
 normal saved-snapshot comparison reports `inline_body_changed` on
 `fixture::produce` when the count changes in either direction.

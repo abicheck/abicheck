@@ -49,6 +49,27 @@ from .diff_types_surface import (
 from .model import AbiSnapshot, Function, TypeField, Variable
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.identity import EntityKind
+from .model.semantic_ir_legacy_adapter import render_display_name_or_leaf
+
+
+def _resolved_floating_initializers(snapshot: AbiSnapshot) -> dict[str, str]:
+    """Unambiguous constant evidence, keyed by the qualified variable name."""
+    if not snapshot.from_headers or snapshot.semantic_ir is None:
+        return {}
+    values: dict[str, str] = {}
+    seen: set[str] = set()
+    for occurrence, entity in snapshot.semantic_ir.occurrences.items():
+        if occurrence.entity_id.kind is not EntityKind.CONSTANT:
+            continue
+        name = render_display_name_or_leaf(occurrence.entity_id)
+        value = entity.resolved_floating_value
+        if name in seen:
+            values.pop(name, None)
+        elif value.is_present and value.value is not None:
+            values[name] = value.value
+        seen.add(name)
+    return values
 
 
 @registry.detector("var_values")
@@ -65,16 +86,29 @@ def _diff_var_values(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     # established contract evidence, because the surviving pair never met
     # (Codex review, P1). See abicheck.compare.surface_reconcile.
     old_map, new_map = reconciled_variable_surfaces(old, new)
+    old_floating, new_floating = (
+        _resolved_floating_initializers(snapshot) for snapshot in (old, new)
+    )
 
     for mangled, v_old in old_map.items():
         v_new = new_map.get(mangled)
         if v_new is None:
             continue
+        name = qualified_variable_name(v_old.entity_id, v_old.name, mangled=mangled)
+        old_value, new_value = v_old.value, v_new.value
         if (
-            v_old.value is not None
-            and v_new.value is not None
-            and v_old.value != v_new.value
+            old_floating
+            and new_floating
+            and old_value is not None
+            and new_value is not None
         ):
+            # Use the same paired value evidence as the constant detector.
+            new_name = qualified_variable_name(
+                v_new.entity_id, v_new.name, mangled=mangled
+            )
+            if name == new_name and name in old_floating and name in new_floating:
+                old_value, new_value = old_floating[name], new_floating[name]
+        if old_value is not None and new_value is not None and old_value != new_value:
             changes.append(
                 make_change(
                     ChangeKind.VAR_VALUE_CHANGED,
@@ -82,14 +116,12 @@ def _diff_var_values(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                     # The qualified name, not the leaf: a class-static
                     # `K_S::K_V` is reported as `K_S::K_V` (see
                     # compare.variable_names).
-                    name=qualified_variable_name(
-                        v_old.entity_id, v_old.name, mangled=mangled
-                    ),
+                    name=name,
                     entity_id=v_old.entity_id,
-                    old=repr(v_old.value),
-                    new=repr(v_new.value),
-                    old_value=v_old.value,
-                    new_value=v_new.value,
+                    old=repr(old_value),
+                    new=repr(new_value),
+                    old_value=old_value,
+                    new_value=new_value,
                 )
             )
         elif _initializer_bytes_changed(v_old, v_new):
@@ -100,9 +132,7 @@ def _diff_var_values(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 make_change(
                     ChangeKind.VAR_VALUE_CHANGED,
                     symbol=mangled,
-                    name=qualified_variable_name(
-                        v_old.entity_id, v_old.name, mangled=mangled
-                    ),
+                    name=name,
                     entity_id=v_old.entity_id,
                     old=v_old.initializer_hex,
                     new=v_new.initializer_hex,

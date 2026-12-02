@@ -64,6 +64,9 @@ def count_nops(root: Path, standard: str, compiler: str) -> int:
     )
     assembly = run(["objdump", "-d", "--disassemble=consumer", "consumer.o"], root)
     opcodes = [opcode.strip() for opcode in _INSTRUCTION.findall(assembly.stdout)]
+    # A compiler's CET entry marker is independent of the inline asm payload.
+    if opcodes[:1] == ["f3 0f 1e fa"]:
+        opcodes = opcodes[1:]
     if opcodes not in (["90", "c3"], ["90", "90", "c3"]):
         raise ValueError((root, assembly.stdout))
     return len(opcodes) - 1

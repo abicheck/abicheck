@@ -110,8 +110,8 @@ _LAYOUT_FACTS = ("size_bits", "alignment_bits")
 #: fills them from the snapshot's own records). A newer version is refused,
 #: never read as if it were this one.
 IR_DOCUMENT_VERSION = 2
-_OPTIONAL_FACTS = ("resolved_integer_value",)
-_INT_VALUED_FACTS = (*_LAYOUT_FACTS, *_OPTIONAL_FACTS)
+_OPTIONAL_FACTS = ("resolved_integer_value", "resolved_floating_value")
+_INT_VALUED_FACTS = (*_LAYOUT_FACTS, "resolved_integer_value")
 
 #: The ``CanonicalEntity`` fields carrying a tuple-valued ``Fact``. JSON has
 #: no tuple, so these come back as lists and are re-tupled on load — without

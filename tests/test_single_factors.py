@@ -59,15 +59,20 @@ def test_inventory_counts_registered_grammar_in_each_edition():
     assert inventory["c++17"]["missing"] == []
     assert "module-declaration" in inventory["c++23"]["missing"]
     cxx26 = inventory["c++26"]
-    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 318)
-    assert inventory["c++20"]["registered"] == 310
-    assert inventory["c++23"]["registered"] == 315
+    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 320)
+    assert inventory["c++20"]["registered"] == 312
+    assert inventory["c++23"]["registered"] == 317
     assert all(
         "asm-declaration" not in inventory[std]["missing"]
         for std in ("c++20", "c++23", "c++26")
     )
     assert all(
-        "user-defined-floating-point-literal" not in inventory[std]["missing"]
+        not {
+            "user-defined-floating-point-literal",
+            "floating-point-literal",
+            "floating-point-suffix",
+        }
+        & set(inventory[std]["missing"])
         for std in ("c++20", "c++23", "c++26")
     )
     assert all(

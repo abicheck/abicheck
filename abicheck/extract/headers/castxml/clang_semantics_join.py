@@ -78,7 +78,7 @@ from ..clang.lambda_aliases import (
     decode_lambda_alias_rows,
     lambda_alias_rows,
 )
-from ..clang.literal_constant_probe import VALUES_KEY
+from ..clang.literal_constant_probe import VALUES_KEY, LiteralValue
 from ..clang.pack_index_values import pack_index_constant_values
 from ..clang.qualifiers import is_noexcept_qualifier
 from ..clang.template_default_entries import (
@@ -104,7 +104,7 @@ __all__ = [
 ]
 
 #: Version 25 also observes parenthesized Boolean initializers of binary folds.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v31"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v32"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -353,7 +353,7 @@ _Sidecar = tuple[
     dict[str, list[str]],
     DeletedComparisonRows,
     LambdaAliasRows,
-    dict[str, int],
+    dict[str, LiteralValue],
 ]
 
 
@@ -362,7 +362,7 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
         return None
     literal_values = payload.get("literal_values")
     if not isinstance(literal_values, dict) or not all(
-        isinstance(name, str) and type(value) is int
+        isinstance(name, str) and type(value) in (int, str)
         for name, value in literal_values.items()
     ):
         return None
@@ -460,7 +460,7 @@ def _with_semantics(
     orders: dict[str, list[str]] | None = None,
     deleted: DeletedComparisonRows | None = None,
     lambdas: LambdaAliasRows | None = None,
-    literal_values: dict[str, int] | None = None,
+    literal_values: dict[str, LiteralValue] | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -492,7 +492,9 @@ def _with_semantics(
 
 
 _TEMPLATE_TEXT = re.compile(rb"\b(?:template|auto)\b")
-_NUMERIC_LITERAL_INIT = re.compile(r"(?:[0-9]|\.[0-9])\S*_[A-Za-z_][A-Za-z_0-9]*")
+_NUMERIC_LITERAL_INIT = re.compile(
+    r"[+-]?(?:[0-9]|\.[0-9])\S*(?:_[A-Za-z_][A-Za-z_0-9]*|[.eEpP][0-9][0-9A-Za-z]*)"
+)
 
 
 def _spells_template(headers: Iterable[Path]) -> bool:

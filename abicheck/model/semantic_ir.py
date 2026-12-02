@@ -279,6 +279,8 @@ class CanonicalEntity:
     declared_alignment_bits: Fact[int] = _NOT_COLLECTED
     #: Compiler-evaluated integer initializer of a constant.
     resolved_integer_value: Fact[int] = field(default=_NOT_COLLECTED, kw_only=True)
+    #: Round-tripping decimal rendering of the exact, compiler-evaluated value.
+    resolved_floating_value: Fact[str] = field(default=_NOT_COLLECTED, kw_only=True)
     producer: str = ""
     #: Skip :meth:`__post_init__`'s shape validation. Only for an entity
     #: built by ``semantic_ir_function_signature.function_signature_entity``
@@ -334,6 +336,14 @@ class CanonicalEntity:
                     f"cv_qualification {tuple(cv.value)!r} is not canonical; "
                     f"expected {canonical!r} (see canonical_cv_qualification)"
                 )
+
+    def resolved_literal_value(self) -> int | str | None:
+        """Keep integer and floating evidence distinct for pairwise comparison."""
+        if self.resolved_integer_value.is_present:
+            return self.resolved_integer_value.value
+        if self.resolved_floating_value.is_present:
+            return self.resolved_floating_value.value
+        return None
 
     def fact_items(self) -> tuple[tuple[str, Fact[Any]], ...]:
         """This entity's ``Fact``-typed fields as ``(name, fact)`` pairs, in

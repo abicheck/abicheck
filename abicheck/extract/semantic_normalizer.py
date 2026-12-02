@@ -289,7 +289,7 @@ def _add_occurrence(
     template_arguments: Fact[tuple[str, ...]] | None = None,
     layout: tuple[Fact[int], Fact[int]] | None = None,
     disambiguator: str = "",
-    resolved_integer_value: int | None = None,
+    resolved_literal_value: int | str | None = None,
 ) -> None:
     """Record one occurrence, first-observation-wins on a key collision.
 
@@ -328,9 +328,14 @@ def _add_occurrence(
         size_bits=size,
         alignment_bits=align,
         resolved_integer_value=(
-            Fact.not_collected()
-            if resolved_integer_value is None
-            else Fact.present(resolved_integer_value)
+            Fact.present(resolved_literal_value)
+            if isinstance(resolved_literal_value, int)
+            else Fact.not_collected()
+        ),
+        resolved_floating_value=(
+            Fact.present(resolved_literal_value)
+            if isinstance(resolved_literal_value, str)
+            else Fact.not_collected()
         ),
     )
 
@@ -346,7 +351,7 @@ def normalize_header_ast(
     variables: Iterable[Variable] = (),
     constants: Mapping[str, str] = {},
     constant_entity_ids: Mapping[str, EntityId] = {},
-    resolved_integer_constants: Mapping[str, int] = {},
+    resolved_literal_constants: Mapping[str, int | str] = {},
     disambiguate_by_source_location: bool = False,
 ) -> SemanticIR:
     """Build a :class:`SemanticIR` from one header-AST backend's already-
@@ -533,6 +538,6 @@ def normalize_header_ast(
             entity_id,
             spelling_fact,
             producer=producer,
-            resolved_integer_value=resolved_integer_constants.get(qualified_name),
+            resolved_literal_value=resolved_literal_constants.get(qualified_name),
         )
     return SemanticIR(occurrences=occurrences)
