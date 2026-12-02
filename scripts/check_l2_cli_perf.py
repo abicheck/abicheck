@@ -245,24 +245,29 @@ def scenario_compare_live_live(
     spec: fixtures.FixtureSpec, suites=("pr", "extended")
 ) -> Scenario:
     def prepare(fixture: fixtures.BuiltFixture, work: Path) -> list[Step]:
-        # An untimed calibration dump of ONE side, purely so the measured
-        # comparison's "both operands were extracted" assertion has an
-        # independent single-side number to check against. Without it that
-        # assertion could only check ">0" (see _check_extraction's docstring on
-        # why it must not calibrate from the step under test). Costs about a
-        # second of setup, outside every timed window, and buys a real bound
-        # instead of an unchecked one.
-        return _prepare_stored(fixture, work, sides=("old",))
+        # Calibrate with one live operand through compare's own capture path.
+        # A standalone dump may perform an extra parse for snapshot assembly.
+        old_snapshot, _ = _stored_paths(work)
+        calibration = _compare_argv(
+            str(old_snapshot),
+            str(fixture.new[0].so),
+            exports={"json": work / "calibration.json"},
+            new_headers=_header_args(fixture.new[:1], "new"),
+        )
+        return [
+            *_prepare_stored(fixture, work, sides=("old",)),
+            Step(
+                "prep_compare_one_side",
+                calibration,
+                scope="setup",
+                ok_exit_codes=(0, 2, 4),
+            ),
+        ]
 
     def steps(fixture: fixtures.BuiltFixture, work: Path) -> list[Step]:
         out = work / "live_live.json"
-        # Library 0 only, even for a multi-library spec. A single `compare`
-        # takes one old artifact and one new artifact; handing it every
-        # library's headers at once is not a supported shape, and the first
-        # version of this harness did exactly that and produced a compiler
-        # redefinition error rather than a measurement. The cost of a *set* of
-        # libraries is scenario_multi_library's job, as N real per-library
-        # comparisons.
+        # Each compare takes one artifact per side. The multi-library workload
+        # measures N such comparisons on separate inputs.
         old_h = _header_args(fixture.old[:1], "old")
         new_h = _header_args(fixture.new[:1], "new")
         argv = _compare_argv(
@@ -911,12 +916,7 @@ def _build_fixture_for(
 def _run_setup_steps(
     setup_steps: list[Step], execute: Callable[..., CommandRun]
 ) -> tuple[list[dict[str, Any]], str | None]:
-    """Run the untimed setup steps, returning their receipt rows and any failure.
-
-    Setup rows are returned even when a later step fails, so a reader can see how
-    far preparation got. Their scope is ``"setup"`` and they are never gated: a
-    pre-dump of a stored operand is not something a user's command pays for.
-    """
+    """Record untimed setup steps, including any that ran before a failure."""
     rows: list[dict[str, Any]] = []
     for step in setup_steps:
         run = execute(step, timed=False)
@@ -1345,17 +1345,14 @@ def run_scenario(
 
 
 def _calibrate_one_side(step_rows: list[dict[str, Any]]) -> int | None:
-    """One operand's header-extraction cost, from the SETUP dumps only.
-
-    Never from a measured step's own count, which would make the comparison
-    self-referential (see `_check_extraction`'s docstring). A setup dump of one
-    library with one side's headers is exactly "one operand's extraction cost".
-    """
-    for entry in step_rows:
-        if entry["scope"] == "setup" and entry["name"].startswith("prep_dump"):
-            calibrated = _one_side_extractions(entry["native_invocations"])
-            if calibrated is not None:
-                return calibrated
+    """One operand's extraction cost from an independent, untimed setup run."""
+    for prefix in ("prep_compare_one_side", "prep_dump"):
+        for entry in step_rows:
+            if entry["scope"] == "setup" and entry["name"].startswith(prefix):
+                if (
+                    count := _one_side_extractions(entry["native_invocations"])
+                ) is not None:
+                    return count
     return None
 
 
