@@ -1,4 +1,4 @@
-"""Persist lvalue lambda receiver qualifiers through the public saved-snapshot comparison."""
+"""Persist explicit lambda receiver forms through the public saved-snapshot comparison."""
 
 from __future__ import annotations
 
@@ -58,6 +58,12 @@ def test_const_object_lambda_form_survives_saved_compare(
         ("volatile", Form.VOLATILE_LVALUE, False),
         ("const-volatile", Form.CONST_VOLATILE_LVALUE, False),
         ("const-volatile-named", Form.CONST_VOLATILE_LVALUE, True),
+        ("value", Form.VALUE, False),
+        ("value-named", Form.VALUE, True),
+        ("const-rvalue", Form.CONST_RVALUE, False),
+        ("volatile-rvalue", Form.VOLATILE_RVALUE, False),
+        ("const-volatile-rvalue", Form.CONST_VOLATILE_RVALUE, False),
+        ("const-volatile-rvalue-named", Form.CONST_VOLATILE_RVALUE, True),
     ):
         source = header((form, alternate))
         if alternate:
@@ -89,8 +95,18 @@ def test_const_object_lambda_form_survives_saved_compare(
         ("volatile", "lvalue", True),
         ("volatile", "const-volatile", True),
         ("const-volatile-named", "volatile", True),
+        ("forwarding", "value", True),
+        ("value-named", "forwarding", True),
+        ("const", "const-rvalue", True),
+        ("const-rvalue", "const", True),
+        ("const-rvalue", "volatile-rvalue", True),
+        ("volatile-rvalue", "const-rvalue", True),
+        ("volatile-rvalue", "const-volatile-rvalue", True),
+        ("const-volatile-rvalue-named", "volatile-rvalue", True),
         ("const", "const-named", False),
         ("const-volatile", "const-volatile-named", False),
+        ("value", "value-named", False),
+        ("const-volatile-rvalue", "const-volatile-rvalue-named", False),
         ("older", "forwarding", False),
     ):
         expected = [(forms[before], forms[after])] if changed else []

@@ -60,7 +60,7 @@ certificate column covers the acceptance, coroutine, conditional branches,
 line-marker, conditional-explicit, aggregate designator, three-way comparison,
 defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index and enum-import
-schedules below. The forwarding and lvalue qualifier certificates cover
+schedules below. The explicit-object lambda certificates cover
 additional alternatives of the already counted `lambda-declarator` and
 `parameter-declaration` heads in C++23 and C++26. Annex A heads can have
 several alternatives with distinct semantic effects.
@@ -484,13 +484,41 @@ controls in both modes.
 
 GCC 14.2 and Clang 19.1.7 confirm full and compact results in C++23 and
 C++26 with both header frontends. Saved snapshots retain qualifier
-changes and the CLI reports them on the exact alias. Deduced by-value
-receivers, cv-qualified rvalue receivers, constrained templates,
-additional template parameters, and indirect aliases remain open.
+changes and the CLI reports them on the exact alias. The next replay
+also covers by-value and cv-qualified rvalue receivers.
 
 ```sh
 python -m abiforge.run.lambda_const_object lvalue-full.json --std c++23 --all-lvalue-qualifiers
 python -m abiforge.run.lambda_const_object lvalue-compact.json --std c++23 --all-lvalue-qualifiers --reduced
+```
+
+### C++23 by-value and cv-qualified rvalue explicit-object lambda templates
+
+The replay adds `this auto`, `this const auto&&`, `this volatile auto&&`
+and `this const volatile auto&&` and their named template spellings.
+Clients using the explicit template argument `Receiver` distinguish
+each form by the exact operator pointer signature. Clients using
+`Receiver&` or a cv-qualified lvalue reference as the template argument
+still obtain the reference pointer parameter from all nine template forms.
+
+Lean proves **380 of 6000** logical scenarios are necessary and
+sufficient for ordered forms and frozen-client acceptance. Every
+same-form pair has two distinct observations and every changed-form pair
+has four. The shared Lean schedule establishes coverage and verifies
+distinct observations within each ordered form pair. Different ordered
+pairs are already distinguished by their keys. AbiForge checks all 15
+clients on all 20 headers, including exact pointer types, and compares
+400 full or 100 representative release pairs plus spelling controls.
+
+GCC 14.2 and Clang 19.1.7 confirm the projection in C++23 and C++26
+with both frontends. The saved-snapshot CLI reports exact alias transitions,
+including for templates with an already-instantiated specialization.
+Top-level cv qualifiers on a by-value receiver, constrained templates,
+additional template parameters, and indirect aliases remain open.
+
+```sh
+python -m abiforge.run.lambda_const_object value-full.json --std c++23 --value-and-rvalue-forms
+python -m abiforge.run.lambda_const_object value-compact.json --std c++23 --value-and-rvalue-forms --reduced
 ```
 
 ### How many scenarios a rule needs

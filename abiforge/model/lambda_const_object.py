@@ -1,4 +1,4 @@
-"""Concrete, forwarding, and cv-qualified lvalue receivers on C++23 lambda aliases."""
+"""Concrete and deduced receivers on direct C++23 lambda aliases."""
 
 from __future__ import annotations
 
@@ -12,6 +12,10 @@ KINDS = (
     "lvalue_explicit_object",
     "volatile_lvalue_explicit_object",
     "const_volatile_lvalue_explicit_object",
+    "value_explicit_object",
+    "const_rvalue_explicit_object",
+    "volatile_rvalue_explicit_object",
+    "const_volatile_rvalue_explicit_object",
 )
 DECLARATION_FORMS = (
     *deduced.DECLARATION_FORMS,
@@ -19,6 +23,10 @@ DECLARATION_FORMS = (
     "function template with unqualified lvalue explicit object parameter",
     "function template with volatile lvalue explicit object parameter",
     "function template with const volatile lvalue explicit object parameter",
+    "function template with by-value explicit object parameter",
+    "function template with const rvalue explicit object parameter",
+    "function template with volatile rvalue explicit object parameter",
+    "function template with const volatile rvalue explicit object parameter",
 )
 CLIENT_PREAMBLE = (
     deduced.CLIENT_PREAMBLE
@@ -50,14 +58,28 @@ class Form(IntEnum):
     LVALUE = 3
     VOLATILE_LVALUE = 4
     CONST_VOLATILE_LVALUE = 5
+    VALUE = 6
+    CONST_RVALUE = 7
+    VOLATILE_RVALUE = 8
+    CONST_VOLATILE_RVALUE = 9
 
 
 State = tuple[Form, bool]
 BASE_FORMS = (Form.CONCRETE, Form.FORWARDING, Form.CONST_LVALUE)
-_QUALIFIERS = {
-    Form.LVALUE: "",
-    Form.VOLATILE_LVALUE: "volatile",
-    Form.CONST_VOLATILE_LVALUE: "const volatile",
+LVALUE_FORMS = (
+    *BASE_FORMS,
+    Form.LVALUE,
+    Form.VOLATILE_LVALUE,
+    Form.CONST_VOLATILE_LVALUE,
+)
+_RECEIVER_MODIFIERS = {
+    Form.LVALUE: ("", "&"),
+    Form.VOLATILE_LVALUE: ("volatile", "&"),
+    Form.CONST_VOLATILE_LVALUE: ("const volatile", "&"),
+    Form.VALUE: ("", ""),
+    Form.CONST_RVALUE: ("const", "&&"),
+    Form.VOLATILE_RVALUE: ("volatile", "&&"),
+    Form.CONST_VOLATILE_RVALUE: ("const volatile", "&&"),
 }
 
 
@@ -71,27 +93,41 @@ def _pointer_client(name: str, argument: str, receiver: str) -> tuple[str, str]:
     )
 
 
-def _reference(qualifiers: str) -> str:
-    return f"{qualifiers} api::Receiver".strip() + "&"
+def _receiver(qualifiers: str, reference: str) -> str:
+    return f"{qualifiers} api::Receiver".strip() + reference
 
 
-_DEDICATED = tuple(
-    _pointer_client(f"Has{form.name}", "api::Receiver", _reference(cv))
-    for form, cv in _QUALIFIERS.items()
+_DEDICATED_LVALUE = tuple(
+    _pointer_client(f"Has{form.name}", "api::Receiver", _receiver(cv, ref))
+    for form, (cv, ref) in _RECEIVER_MODIFIERS.items()
+    if form in LVALUE_FORMS
+)
+_DEDICATED_VALUE_AND_RVALUE = tuple(
+    _pointer_client(f"Has{form.name}", "api::Receiver", _receiver(cv, ref))
+    for form, (cv, ref) in _RECEIVER_MODIFIERS.items()
+    if form not in LVALUE_FORMS
 )
 _SHARED = tuple(
-    _pointer_client(f"HasReference{form.name}", _reference(cv), _reference(cv))
-    for form, cv in _QUALIFIERS.items()
-    if cv
+    _pointer_client(f"HasReference{form.name}", _receiver(cv, ref), _receiver(cv, ref))
+    for form, (cv, ref) in _RECEIVER_MODIFIERS.items()
+    if ref == "&" and cv
 )
 QUALIFIERS_PREAMBLE = CLIENT_PREAMBLE + "".join(
-    definition for definition, _ in (*_DEDICATED, *_SHARED)
+    definition for definition, _ in (*_DEDICATED_LVALUE, *_SHARED)
 )
 QUALIFIERS_CLIENTS = (
     *CLIENTS[:4],
-    *(client for _, client in _DEDICATED),
+    *(client for _, client in _DEDICATED_LVALUE),
     *CLIENTS[4:],
     *(client for _, client in _SHARED),
+)
+ALL_PREAMBLE = QUALIFIERS_PREAMBLE + "".join(
+    definition for definition, _ in _DEDICATED_VALUE_AND_RVALUE
+)
+ALL_CLIENTS = (
+    *QUALIFIERS_CLIENTS[: len(LVALUE_FORMS) + 1],
+    *(client for _, client in _DEDICATED_VALUE_AND_RVALUE),
+    *QUALIFIERS_CLIENTS[len(LVALUE_FORMS) + 1 :],
 )
 
 
@@ -102,11 +138,11 @@ def header(state: State) -> str:
             (form != Form.CONCRETE, alternate), const_receiver=form == Form.CONST_LVALUE
         )
     else:
-        cv = _QUALIFIERS[form]
+        cv, ref = _RECEIVER_MODIFIERS[form]
         template = "<class Self>" if alternate else ""
         receiver = f"Self {cv}".strip() if alternate else f"{cv} auto".strip()
         contents = deduced.header_with_declarator(
-            f"{template}(this {receiver}& self, int n)"
+            f"{template}(this {receiver}{ref} self, int n)"
         )
     return contents + (
         "namespace unrelated {\n"
@@ -116,8 +152,7 @@ def header(state: State) -> str:
     )
 
 
-def accepts(form: Form, client: int, *, all_lvalue_qualifiers: bool = False) -> bool:
-    dedicated_end = len(Form) + 1 if all_lvalue_qualifiers else len(BASE_FORMS) + 1
-    if client < dedicated_end:
+def accepts(form: Form, client: int, form_count: int) -> bool:
+    if client <= form_count:
         return client == 0 or client == form + 1
     return form != Form.CONCRETE

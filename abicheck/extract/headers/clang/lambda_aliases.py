@@ -24,7 +24,7 @@ def _children(node: dict[str, Any], kind: str) -> list[dict[str, Any]]:
 
 
 def _deduced_object_kind(record: dict[str, Any]) -> LambdaCallKind | None:
-    """Classify a reference to the primary call template's object type parameter."""
+    """Classify the primary call template's deduced object type parameter."""
     templates = [
         child
         for child in _children(record, "FunctionTemplateDecl")
@@ -63,11 +63,12 @@ def _deduced_object_kind(record: dict[str, Any]) -> LambdaCallKind | None:
     if not isinstance(receiver, str) or not receiver or not isinstance(spelling, str):
         return None
     spelling = spelling.strip()
-    if spelling.endswith("&&") and spelling[:-2].strip() == receiver:
-        return LambdaCallKind.DEDUCED_EXPLICIT_OBJECT
+    if spelling == receiver:
+        return LambdaCallKind.VALUE_EXPLICIT_OBJECT
     if not spelling.endswith("&"):
         return None
-    parts = spelling[:-1].split()
+    rvalue = spelling.endswith("&&")
+    parts = spelling[: -(2 if rvalue else 1)].split()
     if parts and parts[-1] == receiver:
         qualifiers = parts[:-1]
     elif parts and parts[0] == receiver:
@@ -76,13 +77,29 @@ def _deduced_object_kind(record: dict[str, Any]) -> LambdaCallKind | None:
         return None
     match qualifiers:
         case []:
-            return LambdaCallKind.LVALUE_EXPLICIT_OBJECT
+            return (
+                LambdaCallKind.DEDUCED_EXPLICIT_OBJECT
+                if rvalue
+                else LambdaCallKind.LVALUE_EXPLICIT_OBJECT
+            )
         case ["const"]:
-            return LambdaCallKind.CONST_LVALUE_EXPLICIT_OBJECT
+            return (
+                LambdaCallKind.CONST_RVALUE_EXPLICIT_OBJECT
+                if rvalue
+                else LambdaCallKind.CONST_LVALUE_EXPLICIT_OBJECT
+            )
         case ["volatile"]:
-            return LambdaCallKind.VOLATILE_LVALUE_EXPLICIT_OBJECT
+            return (
+                LambdaCallKind.VOLATILE_RVALUE_EXPLICIT_OBJECT
+                if rvalue
+                else LambdaCallKind.VOLATILE_LVALUE_EXPLICIT_OBJECT
+            )
         case ["const", "volatile"] | ["volatile", "const"]:
-            return LambdaCallKind.CONST_VOLATILE_LVALUE_EXPLICIT_OBJECT
+            return (
+                LambdaCallKind.CONST_VOLATILE_RVALUE_EXPLICIT_OBJECT
+                if rvalue
+                else LambdaCallKind.CONST_VOLATILE_LVALUE_EXPLICIT_OBJECT
+            )
     return None
 
 

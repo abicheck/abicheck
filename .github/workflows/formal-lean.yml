@@ -189,6 +189,8 @@ jobs:
           diff -u ../fixtures/lambda_const_object.csv "$RUNNER_TEMP/lambda-const-object.csv"
           lake env lean --run LambdaLvalueQualifiersExport.lean > "$RUNNER_TEMP/lambda-lvalue-qualifiers.csv"
           diff -u ../fixtures/lambda_lvalue_qualifiers.csv "$RUNNER_TEMP/lambda-lvalue-qualifiers.csv"
+          lake env lean --run LambdaValueAndRvalueExport.lean > "$RUNNER_TEMP/lambda-value-and-rvalue.csv"
+          diff -u ../fixtures/lambda_value_and_rvalue.csv "$RUNNER_TEMP/lambda-value-and-rvalue.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -510,6 +512,9 @@ jobs:
           PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
             python -m abiforge.run.lambda_const_object "$RUNNER_TEMP/language/lambda-lvalue-qualifiers-c++23.json" \
               --cc "$CXX" --backend "$modern_backend" --std c++23 --all-lvalue-qualifiers ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_const_object "$RUNNER_TEMP/language/lambda-value-and-rvalue-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 --value-and-rvalue-forms ${selection[@]+"${selection[@]}"}
           python -m formal.experiments.constraint_overload "$RUNNER_TEMP/language/constraint-overload.json" \
             --cc "$CXX" --backend "$modern_backend" ${selection[@]+"${selection[@]}"}
           for std in c++17 c++20 c++23; do
@@ -587,6 +592,8 @@ jobs:
               --std c++26 --cc clang++ --backend "$backend" --reduced
             python -m abiforge.run.lambda_const_object "$RUNNER_TEMP/language/lambda-lvalue-qualifiers-c++26-$backend.json" \
               --std c++26 --cc clang++ --backend "$backend" --all-lvalue-qualifiers --reduced
+            python -m abiforge.run.lambda_const_object "$RUNNER_TEMP/language/lambda-value-and-rvalue-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --value-and-rvalue-forms --reduced
             for std in c++20 c++23 c++26; do
               python -m abiforge.run.using_enum "$RUNNER_TEMP/language/using-enum-$std-$backend.json" \
                 --std "$std" --cc clang++ --backend "$backend" --reduced
@@ -658,6 +665,8 @@ jobs:
                 --std "c++$EDITION" --backend "$backend"
               python -m abiforge.run.lambda_const_object "$RUNNER_TEMP/lambda-lvalue-qualifiers-$backend.json" \
                 --std "c++$EDITION" --backend "$backend" --all-lvalue-qualifiers
+              python -m abiforge.run.lambda_const_object "$RUNNER_TEMP/lambda-value-and-rvalue-$backend.json" \
+                --std "c++$EDITION" --backend "$backend" --value-and-rvalue-forms
             fi
             if (( EDITION >= 17 )); then
               python -m abiforge.run.line_markers "$RUNNER_TEMP/line-markers-$backend.json" \

@@ -1,4 +1,4 @@
-"""Replay Lean schedules for lvalue explicit-object lambda templates."""
+"""Replay Lean schedules for explicit-object lambda templates."""
 
 from __future__ import annotations
 
@@ -6,17 +6,21 @@ import argparse
 import csv
 import json
 import tempfile
+from dataclasses import dataclass
 from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.lambda_const_object import (
+    ALL_CLIENTS,
+    ALL_PREAMBLE,
     BASE_FORMS,
     CLIENT_PREAMBLE,
     CLIENTS,
     DECLARATION_FORMS,
     KINDS,
+    LVALUE_FORMS,
     QUALIFIERS_CLIENTS,
     QUALIFIERS_PREAMBLE,
     Form,
@@ -34,8 +38,29 @@ from abiforge.run.toolchains import std_flag_for_driver
 if TYPE_CHECKING:
     from abiforge.checkers.abicheck import AbiSnapshot
 
-TABLE = Path(__file__).resolve().parents[2] / "formal/fixtures/lambda_const_object.csv"
-QUALIFIERS_TABLE = TABLE.with_name("lambda_lvalue_qualifiers.csv")
+_FIXTURES = Path(__file__).resolve().parents[2] / "formal/fixtures"
+
+
+@dataclass(frozen=True)
+class Schedule:
+    forms: tuple[Form, ...]
+    preamble: str
+    clients: tuple[str, ...]
+    table: str
+
+
+CONST_LVALUE_SCHEDULE = Schedule(
+    BASE_FORMS, CLIENT_PREAMBLE, CLIENTS, "lambda_const_object.csv"
+)
+LVALUE_QUALIFIERS_SCHEDULE = Schedule(
+    LVALUE_FORMS,
+    QUALIFIERS_PREAMBLE,
+    QUALIFIERS_CLIENTS,
+    "lambda_lvalue_qualifiers.csv",
+)
+VALUE_AND_RVALUE_SCHEDULE = Schedule(
+    tuple(Form), ALL_PREAMBLE, ALL_CLIENTS, "lambda_value_and_rvalue.csv"
+)
 
 
 def build(
@@ -45,20 +70,17 @@ def build(
     backend: str,
     state: State,
     *,
-    all_lvalue_qualifiers: bool = False,
+    schedule: Schedule = CONST_LVALUE_SCHEDULE,
 ) -> tuple[AbiSnapshot, tuple[bool, ...]]:
     form, _ = state
     api, library = build_release(root, cc, flag, header(state))
-    preamble, clients = (
-        (QUALIFIERS_PREAMBLE, QUALIFIERS_CLIENTS)
-        if all_lvalue_qualifiers
-        else (CLIENT_PREAMBLE, CLIENTS)
-    )
     expected = tuple(
-        accepts(form, index, all_lvalue_qualifiers=all_lvalue_qualifiers)
-        for index in range(len(clients))
+        accepts(form, index, len(schedule.forms))
+        for index in range(len(schedule.clients))
     )
-    observed = compile_clients(root, cc, flag, preamble, clients, expected)
+    observed = compile_clients(
+        root, cc, flag, schedule.preamble, schedule.clients, expected
+    )
     snapshot = inspect(library, api, backend, [flag])
     if snapshot.lambda_call_kinds != {
         ALIAS: KINDS[form],
@@ -77,17 +99,14 @@ def replay(
     edition: str,
     *,
     reduced: bool = False,
-    all_lvalue_qualifiers: bool = False,
+    schedule: Schedule = CONST_LVALUE_SCHEDULE,
 ) -> dict[str, object]:
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME[edition])
     if standard is None:
         raise ValueError(f"{cc} cannot select {edition}")
     flag = f"-std={standard}"
-    forms = tuple(Form) if all_lvalue_qualifiers else BASE_FORMS
-    table = QUALIFIERS_TABLE if all_lvalue_qualifiers else TABLE
-    clients = QUALIFIERS_CLIENTS if all_lvalue_qualifiers else CLIENTS
-    check_cxx20_rejects_explicit_object(root, cc, header((forms[-1], False)))
-    states = tuple(product(forms, (False, True)))
+    check_cxx20_rejects_explicit_object(root, cc, header((schedule.forms[-1], False)))
+    states = tuple(product(schedule.forms, (False, True)))
     releases = {
         state: build(
             root / f"release-{i}",
@@ -95,16 +114,16 @@ def replay(
             flag,
             backend,
             state,
-            all_lvalue_qualifiers=all_lvalue_qualifiers,
+            schedule=schedule,
         )
         for i, state in enumerate(states)
     }
-    with table.open() as source:
+    with (_FIXTURES / schedule.table).open() as source:
         canonical = [
             ((Form(old), False), (Form(new), False), client)
             for old, new, client in (map(int, row) for row in csv.reader(source))
         ]
-    reference = list(product(states, states, range(len(clients))))
+    reference = list(product(states, states, range(len(schedule.clients))))
     selected = canonical if reduced else reference
 
     def observe(row: tuple[State, State, int]) -> tuple[Form, Form, bool, bool]:
@@ -127,7 +146,7 @@ def replay(
             DECLARATION_FORMS[new[0]],
             forms=DECLARATION_FORMS,
         )
-    for kind in forms:
+    for kind in schedule.forms:
         plain, alternate = releases[kind, False][0], releases[kind, True][0]
         form = DECLARATION_FORMS[kind]
         check_transition(backend, plain, alternate, form, form, forms=DECLARATION_FORMS)
@@ -151,7 +170,20 @@ def main() -> None:
     parser.add_argument("--backend", choices=("clang", "castxml"), default="castxml")
     parser.add_argument("--std", choices=EDITIONS, default=EDITIONS[0])
     parser.add_argument("--reduced", action="store_true")
-    parser.add_argument("--all-lvalue-qualifiers", action="store_true")
+    profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument(
+        "--all-lvalue-qualifiers",
+        dest="schedule",
+        action="store_const",
+        const=LVALUE_QUALIFIERS_SCHEDULE,
+    )
+    profiles.add_argument(
+        "--value-and-rvalue-forms",
+        dest="schedule",
+        action="store_const",
+        const=VALUE_AND_RVALUE_SCHEDULE,
+    )
+    parser.set_defaults(schedule=CONST_LVALUE_SCHEDULE)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
         receipt = replay(
@@ -160,7 +192,7 @@ def main() -> None:
             args.backend,
             args.std,
             reduced=args.reduced,
-            all_lvalue_qualifiers=args.all_lvalue_qualifiers,
+            schedule=args.schedule,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

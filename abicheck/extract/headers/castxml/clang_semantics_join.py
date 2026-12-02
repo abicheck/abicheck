@@ -102,8 +102,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: Version 16 observes all cv qualifiers for lvalue explicit-object lambda templates.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v16"
+#: Version 17 adds by-value and cv-qualified rvalue explicit-object lambda templates.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v17"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
