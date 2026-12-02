@@ -98,26 +98,27 @@
     },
     "X1_libxml2_patch": {
       "dwarf_info_missing": 1,
-      "exported_object_alignment_reduced": 10,
-      "func_added": 1569,
+      "exported_object_alignment_reduced (not evaluated)": 10,
+      "func_added_elf_only (not evaluated)": 2,
+      "func_removed_elf_only (not evaluated)": 1,
       "imported_symbol_added": 12,
       "imported_symbol_removed": 7,
+      "layer_coverage_asymmetric": 1,
       "needed_removed": 3,
-      "public_surface_grew": 1,
-      "soname_bump_recommended": 1,
       "symbol_version_defined_added": 1,
       "symbol_version_required_added_compat": 2,
-      "unversioned_exported_symbol": 100
+      "unversioned_exported_symbol": 1
     },
     "Z1_zstd_minor": {
-      "func_added": 7,
+      "enum_member_added": 4,
+      "exported_not_public": 514,
+      "func_added_elf_only (not evaluated)": 8,
+      "func_removed_elf_only (not evaluated)": 3,
       "imported_symbol_added": 1,
       "imported_symbol_removed": 1,
-      "public_surface_grew": 1,
+      "param_renamed": 2,
       "runtime_floor_raised": 1,
-      "soname_bump_recommended": 1,
-      "symbol_version_required_added": 2,
-      "visibility_leak": 1
+      "symbol_version_required_added": 2
     }
   }
 }
