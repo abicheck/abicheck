@@ -182,7 +182,9 @@ CONSTRUCTS: tuple[Construct, ...] = (
     Construct("enum_class", _CXX, "enum_class"),
     Construct("typedef", _BOTH),
     Construct("function", _BOTH),
-    Construct("inline_function", _BOTH, "inline"),
+    # The C89 fixtures use __inline__, which both corpus compilers accept.
+    # Operators spelling the ISO keyword still require the inline feature.
+    Construct("inline_function", _BOTH),
     Construct("variable", _BOTH),
     Construct("visibility_block", _BOTH),
     Construct("class_virtual", _CXX),

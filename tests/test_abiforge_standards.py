@@ -69,6 +69,8 @@ def test_an_edit_is_defined_only_in_the_standards_it_is(
         ("no_unique_address", "c++20", True),
         ("concept", "c++17", False),
         ("concept", "c++20", True),
+        # The C89 corpus fixture uses __inline__ on GCC and Clang.
+        ("inline_function", "c89", True),
         # _BitInt is C23 (ISO/IEC 9899:2024).
         ("bit_int", "c17", False),
         ("bit_int", "c23", True),

@@ -608,7 +608,7 @@ def _year_oracle(construct: str, std: str) -> bool:
     first = {
         "enum_fixed_underlying": {"c": 2023, "c++": 2011},
         "enum_class": {"c++": 2011},
-        "inline_function": {"c": 1999, "c++": 2011},
+        # C89 coverage uses GNU __inline__ on the supported GCC/Clang pair.
         "concept": {"c++": 2020},
         "no_unique_address": {"c++": 2020},
         "noexcept_type": {"c++": 2017},
