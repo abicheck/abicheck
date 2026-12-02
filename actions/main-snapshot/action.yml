@@ -65,7 +65,7 @@ inputs:
   python-version:
     description: 'Python used to run abicheck.'
     required: false
-    default: '3.15t'
+    default: '3.14'
 
 outputs:
   artifact-name:

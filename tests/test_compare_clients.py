@@ -307,7 +307,7 @@ def _compare_clients_action(tmp_path, cli_script):
             '  "-I -m pip") [[ "$PIP_USER" == 0 && "$4" == install ]]; '
             'touch "$0.installed"; exit ;;\n'
             '  "-I -c import abicheck") [[ -f "$0.installed" ]]; exit ;;\n'
-            '  "-I -c import sys; print(sys.version)") echo 3.13.5; exit ;;\n'
+            '  "-I -c import sys; print(sys.version)") echo "$PYTHON_VERSION"; exit ;;\n'
             '  "-I -m abicheck") [[ -f "$0.installed" ]]; shift 3 ;;\n'
             "  *) exit 64 ;;\n"
             "esac\n"
@@ -317,7 +317,9 @@ def _compare_clients_action(tmp_path, cli_script):
     cli.chmod(0o755)
     base_python = tmp_path / "setup python"
     base_python.write_bytes(
-        b'#!/bin/bash -e\n[[ "$1 $2 $3" == "-I -m venv" ]]\n'
+        b"#!/bin/bash -e\n"
+        b'if [[ "$1 $2" == "-I -c" ]]; then printf "%s\\n" "$0" | cksum | cut -d " " -f 1; exit; fi\n'
+        b'[[ "$1 $2 $3" == "-I -m venv" ]]\n'
         b'if [[ "$RUNNER_OS" == Windows ]]; then bin="$4/Scripts"; exe=python.exe; '
         b'else bin="$4/bin"; exe=python; fi\n'
         b'mkdir -p "$bin"\ncp "$VENV_PYTHON" "$bin/$exe"\n'
@@ -327,7 +329,7 @@ def _compare_clients_action(tmp_path, cli_script):
         "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
         "GITHUB_ACTION_PATH": str(action),
         "BASE_PYTHON": str(base_python),
-        "PYTHON_VERSION": "3.13.5",
+        "PYTHON_VERSION": "3.14.10",
         "RUNNER_OS": "Windows" if sys.platform == "win32" else "Linux",
         "RUNNER_TEMP": str(tmp_path / "runner temp"),
         "PIP_USER": "1",
@@ -362,6 +364,32 @@ def test_composite_action_forwards_job_value_as_one_argument(tmp_path, pip_user)
     args = capture.read_text().splitlines()
     assert args[args.index("--jobs") + 1] == hostile
     assert not (tmp_path / "injected").exists()
+
+
+def test_composite_action_separates_builds_with_the_same_version(tmp_path):
+    step, env = _compare_clients_action(tmp_path, 'printf "%s\\n" "$0" >> "$CAPTURE"')
+    capture = tmp_path / "interpreters"
+    base = Path(env["BASE_PYTHON"])
+    alternate = base.with_name("alternate python")
+    shutil.copy2(base, alternate)
+    env.update(
+        CAPTURE=str(capture),
+        SDK="sdk",
+        MATRIX="matrix.yml",
+        REPORTS="reports",
+        POLICY="",
+        LABEL="",
+        JOBS="1",
+        JOB_MEMORY_GIB="6",
+    )
+    for selected in (base, alternate, base):
+        result = run_step(
+            step, workspace=tmp_path, env={**env, "BASE_PYTHON": str(selected)}
+        )
+        assert result.returncode == 0, result.stderr
+    first, second, third = capture.read_text().splitlines()
+    assert first != second
+    assert first == third
 
 
 @pytest.mark.integration

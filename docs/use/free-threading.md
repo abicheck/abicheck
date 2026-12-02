@@ -79,9 +79,9 @@ dependencies keeps the GIL disabled. If a dependency has no wheel for the
 runner's platform and Python version, pip may build it from source. A source
 build of `zstandard` requires a C compiler.
 
-The [GitHub Action](github-action.md#action-behavior) uses `3.15t` by
-default. Workflows that set `python-version` explicitly use the requested
-interpreter.
+To opt in on any published [abicheck Action](github-action.md#action-behavior)
+or reusable workflow, set `python-version: '3.15t'`. The default is standard
+CPython `3.14`.
 
 ## Controlling threads and memory
 

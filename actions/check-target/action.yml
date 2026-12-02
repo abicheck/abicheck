@@ -406,7 +406,7 @@ inputs:
   python-version:
     description: 'Python version for setup-python.'
     required: false
-    default: '3.15t'
+    default: '3.14'
   install-deps:
     description: 'Install system dependencies (castxml, gcc). Set to false if pre-installed.'
     required: false

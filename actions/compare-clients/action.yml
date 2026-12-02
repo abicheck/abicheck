@@ -20,6 +20,9 @@ inputs:
     default: '6'
   new-label:
     description: Candidate revision
+  python-version:
+    description: 'Python version for setup-python.'
+    default: '3.14'
 runs:
   using: composite
   steps:
@@ -27,7 +30,7 @@ runs:
       id: python
       uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
       with:
-        python-version: '3.15t'
+        python-version: ${{ inputs.python-version }}
         update-environment: false
     - shell: bash
       env:
@@ -42,7 +45,9 @@ runs:
         LABEL: ${{ inputs.new-label }}
       run: |
         root="$GITHUB_ACTION_PATH/../.."
-        venv="$RUNNER_TEMP/abicheck-compare-clients-$PYTHON_VERSION"
+        # Distinct interpreter builds can report the same version.
+        python_key="$("$BASE_PYTHON" -I -c 'import hashlib, sys; print(hashlib.sha256(sys.executable.encode()).hexdigest()[:16])')"
+        venv="$RUNNER_TEMP/abicheck-compare-clients-$PYTHON_VERSION-$python_key"
         if [[ "$RUNNER_OS" == Windows ]]; then
           python="$venv/Scripts/python.exe"
         else

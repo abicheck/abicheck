@@ -756,7 +756,7 @@ inputs:
   python-version:
     description: 'Python version for setup-python.'
     required: false
-    default: '3.15t'
+    default: '3.14'
   install-deps:
     description: >
       Deprecated — use `dependency-source` instead (kept for one release

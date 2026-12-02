@@ -125,7 +125,7 @@ on:
       python-version:
         description: 'Python version for setup-python, every job.'
         type: string
-        default: '3.15t'
+        default: '3.14'
       # `abicheck aggregate`'s missing-required/unexpected-target gate policy
       # (CLI cleanup phase two, PR 2's original manifest-carried policy, and
       # its PR 2 follow-up) is no longer a workflow input here: `project
