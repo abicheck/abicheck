@@ -47,6 +47,7 @@ from ...model.name_decoration.macho_underscore import (
     is_c_linkage_mangling,
     strip_darwin_itanium_decoration,
 )
+from .clang_labels import Position, normalize_labels
 
 #: Literal nodes whose ``value`` is a stable, human-meaningful constexpr value.
 _LITERAL_NODE_KINDS = frozenset(
@@ -175,7 +176,7 @@ def _alpha_rename_map(
     return {nid: f"${i}" for i, nid in enumerate(order)}
 
 
-def _canonical(node: Any, amap: dict[str, str]) -> Any:
+def _canonical(node: Any, amap: dict[str, str], labels: dict[str, Position]) -> Any:
     """Reduce a clang AST node to a build-root-stable structural form for hashing.
 
     Keeps only structural scalars (``kind``/``name``/``value``/``opcode``/
@@ -191,6 +192,10 @@ def _canonical(node: Any, amap: dict[str, str]) -> Any:
     if not isinstance(node, dict):
         return node
     out: dict[str, Any] = {}
+    if node.get("kind") == "GotoStmt" and labels:
+        target = node.get("targetLabelDeclId")
+        if isinstance(target, str) and target in labels:
+            out["gotoTarget"] = labels[target]
     nid = node.get("id")
     placeholder = amap.get(nid) if isinstance(nid, str) else None
     for key in _FINGERPRINT_SCALAR_KEYS:
@@ -232,7 +237,7 @@ def _canonical(node: Any, amap: dict[str, str]) -> Any:
             out["ref"] = checkout_stable_spelling(str(ref["name"]))
     inner = node.get("inner")
     if isinstance(inner, list):
-        children = [_canonical(child, amap) for child in inner]
+        children = [_canonical(child, amap, labels) for child in inner]
         # Commutative-operator normalization (ADR-030 #6): the operands of a
         # commutative binary operator (`a + b` vs `b + a`, `x == y` vs `y == x`)
         # are sorted into a canonical order so a pure reordering does not change
@@ -257,8 +262,13 @@ def _subtree_hash(node: dict[str, Any], param_ids: tuple[str, ...] = ()) -> str:
     together with them even though the parameter declarations live on the
     ``FunctionDecl``, outside the hashed ``CompoundStmt`` body (ADR-030 #6).
     """
+    node, labels = (
+        normalize_labels(node) if node.get("kind") == "CompoundStmt" else (node, {})
+    )
     amap = _alpha_rename_map(node, param_ids)
-    return _hash("clang-ast", json.dumps(_canonical(node, amap), sort_keys=True))
+    return _hash(
+        "clang-ast", json.dumps(_canonical(node, amap, labels), sort_keys=True)
+    )
 
 
 def _param_ids(node: dict[str, Any]) -> tuple[str, ...]:
@@ -349,13 +359,21 @@ _WRAPPER_EXPR_KINDS = frozenset(
 
 
 def _function_body(node: dict[str, Any]) -> dict[str, Any] | None:
-    """Include the constructor's initialization steps in execution order."""
+    """Read the authored body and include constructor initializers in order."""
     initializers = []
     for child in node.get("inner", []):
         if not isinstance(child, dict):
             continue
         if child.get("kind") == "CXXCtorInitializer":
             initializers.append(child)
+        elif child.get("kind") == "CoroutineBodyStmt":
+            # Clang stores the authored statement first. Other children are
+            # synthesized promise setup, suspension, allocation and cleanup.
+            inner = child.get("inner")
+            if isinstance(inner, list) and inner and isinstance(inner[0], dict):
+                body = inner[0]
+                if body.get("kind") in {"CompoundStmt", "CXXTryStmt"}:
+                    return body
         elif child.get("kind") in {"CompoundStmt", "CXXTryStmt"}:
             if initializers:
                 return {"kind": "ConstructorBody", "inner": [*initializers, child]}

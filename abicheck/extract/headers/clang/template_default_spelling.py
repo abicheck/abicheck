@@ -33,6 +33,7 @@ than as a spelling that could be wrong.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Callable
 from typing import Any
 
@@ -44,6 +45,10 @@ __all__ = ["_template_param_default_spellings"]
 #: A plain, possibly ``::``-qualified name: the only shape a template-template
 #: default is recorded as. Any other source text is not spelled.
 _PLAIN_TEMPLATE_NAME = re.compile(r"(?:::)?[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
+_UNIVERSAL_CHARACTER = re.compile(
+    r"\\(?:u\{(?P<delimited>[0-9A-Fa-f]+)\}|u(?P<short>[0-9A-Fa-f]{4})"
+    r"|U(?P<long>[0-9A-Fa-f]{8})|N\{(?P<name>[^{}\r\n]+)\})"
+)
 #: Literal expressions; their ``value`` is the normalized spelling.
 _LITERAL_EXPR_KINDS = frozenset(
     {"IntegerLiteral", "CharacterLiteral", "FloatingLiteral", "CXXBoolLiteralExpr"}
@@ -55,6 +60,34 @@ _TRANSPARENT_EXPR_KINDS = frozenset({"ParenExpr", "ImplicitCastExpr", "ConstantE
 _REFERENCED_DECL_KINDS = frozenset(
     {"VarDecl", "EnumConstantDecl", "NonTypeTemplateParmDecl"}
 )
+
+
+def _decode_character(match: re.Match[str]) -> str:
+    name = match.group("name")
+    if name is not None:
+        character = unicodedata.lookup(name)
+        if len(character) != 1:
+            raise ValueError("a universal character name designates one character")
+        return character
+    digits = match.group("delimited") or match.group("short") or match.group("long")
+    return chr(int(digits, 16))
+
+
+def _qualified_template_name(text: str) -> str | None:
+    if _PLAIN_TEMPLATE_NAME.fullmatch(text):
+        return text
+    # Split qualification before decoding. An escape cannot supply a separator.
+    global_prefix = "::" if text.startswith("::") else ""
+    try:
+        components = [
+            _UNIVERSAL_CHARACTER.sub(_decode_character, part)
+            for part in text.removeprefix("::").split("::")
+        ]
+    except (KeyError, ValueError):
+        return None
+    if not all(part.isidentifier() for part in components):
+        return None
+    return global_prefix + "::".join(components)
 
 
 def _expression_spelling(node: dict[str, Any]) -> str | None:
@@ -124,9 +157,7 @@ def _template_name_spelling(
     ):
         return None
     text = source_span(path, start, stop + tok_len)
-    if text is None or not _PLAIN_TEMPLATE_NAME.fullmatch(text):
-        return None
-    return text
+    return _qualified_template_name(text) if text is not None else None
 
 
 def _template_param_default_spellings(

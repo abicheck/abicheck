@@ -40,6 +40,7 @@ from xml.etree.ElementTree import Element
 from ....model import AccessLevel, Fact, Function, Param, Visibility
 from ....model.export_index import ExportMatch
 from ....model.identity import entity_id_for_function
+from ....model.source_contract_evidence import CASTXML_CONVERSION_SPECIFIER
 from ...surface_fact_producers import header_ast_surface_facts
 from ..member_kind import castxml_member_kind
 from .abi_fundamental import castxml_type_abi_fact
@@ -49,6 +50,7 @@ from .calling_convention import (
 from .clang_semantics_join import function_decl_key, special_member_key
 from .context import CastxmlParserContext
 from .cxx_header_evidence import cxx_only_files
+from .deleted_comparison_join import restore_deleted_comparisons
 from .duplicate_declarations import collapse_benign_duplicates
 from .explicit_instantiation import castxml_explicit_instantiation_fact
 from .location import (
@@ -68,6 +70,7 @@ from .names import (
     _ref_qualifier_from_mangled,
 )
 from .out_of_line_inline import declared_inline_out_of_line
+from .pack_index_parameters import pack_index_parameter_type
 from .return_by_value import castxml_return_by_value_fact, parameter_call_trait
 from .scope import scope_path
 from .type_resolution import (
@@ -404,29 +407,21 @@ def function_source_location(
     return source_loc, loc_el
 
 
-def function_is_explicit(
+def function_explicit_fact(
     ctx: CastxmlParserContext, el: Element, loc_el: Element | None
-) -> bool | None:
-    """Determine the tri-state `explicit` specifier for a function element."""
-    # castxml emits explicit="1" on a Constructor element that carries the
-    # `explicit` specifier. Tri-state: only Constructor/Converter can be
-    # explicit in real C++ -- for a plain Method/Function/Destructor the
-    # attribute is conceptually N/A and we leave is_explicit=None so the
-    # diff does not produce spurious findings. Empirically confirmed
-    # against castxml 0.7.0 (Codex review, PR #982): an ordinary Method
-    # never carries the `explicit` attribute at all, so treating it as
-    # eligible previously always evaluated to a confirmed-False reading
-    # that was really a non-gap, inconsistent with clang/DWARF which
-    # already restrict eligibility to constructors/conversion functions.
-    if el.tag == "Constructor":
-        return el.get("explicit") == "1"
-    if el.tag == "Converter":
-        return (
-            el.get("explicit") == "1"
-            if el.get("explicit") is not None
-            else source_line_has_explicit(ctx, loc_el, el)
+) -> Fact[bool | None]:
+    """CastXML records evaluated constructor explicitness, but may omit it for converters."""
+    if el.tag not in ("Constructor", "Converter"):
+        return Fact.not_applicable()
+    if el.tag == "Constructor" or el.get("explicit") is not None:
+        return Fact.present(el.get("explicit") == "1")
+    value = source_line_has_explicit(ctx, loc_el, el)
+    if value is None:
+        return Fact.not_collected(
+            "conversion specifier could not be resolved from the declaration line",
+            producer=CASTXML_CONVERSION_SPECIFIER,
         )
-    return None
+    return Fact.present(value, producer=CASTXML_CONVERSION_SPECIFIER)
 
 
 def function_ref_qualifier(el: Element, mangled: str) -> str:
@@ -574,6 +569,12 @@ def parse_function_element(
         )  # C functions have no mangled name
         or is_extern_c_override
     )
+    if is_extern_c and ctx.vector_spellings:
+        arguments = (child for child in el if child.tag == "Argument")
+        for param, argument in zip(params, arguments, strict=True):
+            param.resolved_pack_index_type = pack_index_parameter_type(
+                ctx, argument.get("type", "")
+            )
 
     source_loc, loc_el = function_source_location(ctx, el)
     decl_key = function_decl_key(
@@ -688,20 +689,7 @@ def parse_function_element(
         access=access,
         return_pointer_depth=ret_ptr_depth,
         ref_qualifier=ref_qualifier,
-        is_explicit=function_is_explicit(ctx, el, loc_el),
-        # The `explicit` specifier is conceptually inapplicable outside a
-        # Constructor/Converter element -- a plain Function/Method/
-        # Destructor's `is_explicit=None` above is a confirmed non-gap,
-        # not missing evidence, so it gets its own explicit Fact rather
-        # than falling through the generic bridge into NOT_COLLECTED
-        # (Codex review, PR #982; narrowed off "Method" per that same
-        # review's follow-up, confirmed against real castxml 0.7.0 output
-        # -- see function_is_explicit's own docstring).
-        is_explicit_fact=(
-            Fact.present(function_is_explicit(ctx, el, loc_el))
-            if el.tag in ("Constructor", "Converter")
-            else Fact.not_applicable()
-        ),
+        is_explicit_fact=function_explicit_fact(ctx, el, loc_el),
         # Hidden-friend marker: castxml records the link via the
         # ``befriending`` attribute on the class element. We resolved
         # the referenced ids upfront and check membership here.
@@ -783,6 +771,9 @@ def parse_functions(ctx: CastxmlParserContext) -> list[Function]:
     # System headers declare some entities twice under one key (glibc's cv
     # overloads, libstdc++'s copy ctor + same-signature converting template);
     # keep one record instead of handing the index a duplicate.
-    return collapse_benign_duplicates(
-        parsed, lambda el: decl_is_system_dependency(ctx, el)
+    return restore_deleted_comparisons(
+        ctx,
+        collapse_benign_duplicates(
+            parsed, lambda el: decl_is_system_dependency(ctx, el)
+        ),
     )

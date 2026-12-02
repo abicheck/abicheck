@@ -172,28 +172,28 @@ class AbiSnapshot:
     # generation 18). None: no scan ran (any other producer, a clang snapshot
     # before generation 18, and every snapshot predating schema v63).
     template_default_header_scan: bool | None = field(default=None, kw_only=True)
-    # Neither header backend models a C++20 concept or a requires-clause, so a
-    # castxml or clang run scans its public headers for one
-    # (extract/headers/concept_scan.py, extractor generation 41). True: one is
-    # declared and its constraints were not observed. False: the scan found
-    # none. None: no scan ran (another producer, or an older dump). Persisted
-    # as the ``abicheck.cxx_concept_header_scan`` extension fact of the debug
-    # section (storage/extension_fact_catalog.py), not as a section key.
+    # True: public constraints were declared but not observed. False: the scan
+    # found none. None: no scan ran. Stored as abicheck.cxx_concept_header_scan.
     cxx_concept_header_scan: bool | None = field(default=None, kw_only=True)
-    # The public headers' C++20 concepts and template constraints, modelled by the clang header backend (extract/headers/clang/concept_constraints.py,
-    # encoding in model/concept_constraint.py). None: not modelled (castxml, a C parse, no declared public set, an older dump).
-    # Persisted as the ``abicheck.cxx_concept_constraints`` extension fact of the debug section.
     cxx_concept_constraints: dict[str, str] | None = field(default=None, kw_only=True)
-    # Public template facts from the header AST. None means the table was not collected.
+    enum_using_bindings: dict[str, dict[str, str] | None] | None = field(
+        default=None, kw_only=True
+    )
+    module_reexports: dict[str, tuple[str, ...] | None] | None = field(
+        default=None, kw_only=True
+    )
+    pack_index_constant_values: dict[str, str] | None = field(
+        default=None, kw_only=True
+    )
+    lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
+    lambda_call_kinds: dict[str, str] | None = field(default=None, kw_only=True)
     class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
     cxx_template_defaults: dict[str, TemplateDefaults] | None = field(
         default=None, kw_only=True
     )
     cu_stack_protector: dict[str, int] | None = field(default=None, kw_only=True)
     binary_purity: dict[str, Any] | None = field(default=None, kw_only=True)
-    # ADR-015 origin of each typedef key (bare and qualified), classified by apply_provenance from the producer's declaring
-    # header; a key absent (or None: never classified, DWARF, an older dump) is UNKNOWN, never private.
-    # Extension fact ``abicheck.typedef_origins`` of the declarations section.
+    # ADR-015 header origin per typedef. Missing means unknown.
     typedef_origins: dict[str, ScopeOrigin] | None = field(default=None, kw_only=True)
     # Public headers' ``using std::X;`` re-exports, declared name -> std:: target
     # ({}: none; None: not modelled). Extension fact ``abicheck.std_reexports``.

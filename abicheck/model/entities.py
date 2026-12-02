@@ -217,6 +217,11 @@ class RecordType:
     trivial_for_calls: bool | None = field(
         default=None, kw_only=True, metadata={"wire": False}
     )
+    # Compiler-confirmed direct aggregate members, in declaration order.
+    # Optional declarations extension; absence leaves this contract unknown.
+    cxx_designator_order: tuple[str, ...] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
     # Bit offset of the vtable pointer within the object (0 for a simple
     # polymorphic class; nonzero with virtual bases). None when the type is
     # non-polymorphic or the dumper could not determine it. Introducing the

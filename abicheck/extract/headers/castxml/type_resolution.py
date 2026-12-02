@@ -61,7 +61,7 @@ def type_name_uncached(ctx: CastxmlParserContext, id_: str, depth: int = 0) -> s
     if el is None:
         return "?"
     tag = el.tag
-    if tag in _DECLARATOR_TAGS or tag == "FunctionType":
+    if tag in _DECLARATOR_TAGS or tag in {"FunctionType", "MethodType"}:
         spelled = _function_declarator_spelling(ctx, el, depth)
         if spelled is not None:
             return spelled
@@ -208,8 +208,7 @@ def _nameless_record_spelling(ctx: CastxmlParserContext, el: Any, tag: str) -> s
     return f"{owner_name}::{spelled}" if owner_name and owner_name != "::" else spelled
 
 
-#: Declarator wrappers that, around a ``FunctionType``, nest *inside* the
-#: function's own parentheses (``void (*const)(int)``) instead of suffixing it.
+#: Declarator wrappers around a function, array or member type.
 _DECLARATOR_TAGS = frozenset(
     {
         "PointerType",
@@ -217,6 +216,7 @@ _DECLARATOR_TAGS = frozenset(
         "RValueReferenceType",
         "CvQualifiedType",
         "ArrayType",
+        "OffsetType",
     }
 )
 
@@ -224,49 +224,63 @@ _DECLARATOR_TAGS = frozenset(
 def _function_declarator_spelling(
     ctx: CastxmlParserContext, el: Any, depth: int
 ) -> str | None:
-    """Render a (wrapped) castxml ``FunctionType`` as a full C declarator.
+    """Render a callback or pointer-to-member with its full declarator.
 
-    castxml's ``FunctionType`` node has no ``name``, so the generic fallback
-    spelled every callback ``FunctionType*`` and two callbacks with different
-    signatures compared equal (known gap 2026-10-15). This walks the
-    declarator wrappers down to the ``FunctionType`` and spells it as clang's
-    ``qualType`` does (``void (*)(int, void *)`` shape): return type, every
-    parameter type, a variadic ``...`` and castxml's calling-convention
-    ``attributes``. The signature then reaches every comparator (parameter,
-    return, field, variable, typedef) through the ordinary type spelling.
-
-    Returns ``None`` when the chain does not end at a ``FunctionType``. A
-    ``Typedef`` stops the walk: its name is the spelling there, and its
-    signature is compared on the typedef record itself.
+    XML encodes a data member pointer as OffsetType, and a member function
+    pointer as PointerType around MethodType. Both supply the owning class.
+    A typedef stops the walk at its public alias spelling.
     """
     declarator = ""
     node = el
+    group_for_array = False
+    has_data_member = False
     for _ in range(12):
         if node is None or node.tag not in _DECLARATOR_TAGS:
             break
         tag = node.tag
         if tag == "PointerType":
             declarator = "*" + declarator
+            group_for_array = True
         elif tag == "ReferenceType":
             declarator = "&" + declarator
+            group_for_array = True
         elif tag == "RValueReferenceType":
             declarator = "&&" + declarator
+            group_for_array = True
+        elif tag == "OffsetType":
+            owner = type_identities(ctx, node.get("basetype", ""))
+            if not owner:
+                return None
+            declarator = f"{owner[0]}::*{declarator}"
+            group_for_array = has_data_member = True
         elif tag == "CvQualifiedType":
             quals = " ".join(q for q in ("const", "volatile") if node.get(q) == "1")
             if quals:
                 declarator = quals + (" " + declarator if declarator else "")
-        else:  # ArrayType: castxml's ``max`` is the last valid index.
-            max_ = node.get("max", "")
-            try:
-                bound = str(int(max_) + 1) if max_ else ""
-            except ValueError:
-                bound = max_
-            declarator = f"{declarator}[{bound}]"
+        else:  # ArrayType
+            if group_for_array:
+                declarator = f"({declarator})"
+            declarator += _array_bound(node)
+            group_for_array = False
         node = ctx.resolve(node.get("type", ""))
     else:
         return None
-    if node is None or node.tag != "FunctionType":
+    if node is None:
         return None
+    if node.tag not in {"FunctionType", "MethodType"}:
+        if not has_data_member:
+            return None
+        base = type_name(ctx, node.get("id", ""), depth + 1)
+        return f"{base} {declarator}"
+    method_cv = ""
+    if node.tag == "MethodType":
+        owner = type_identities(ctx, node.get("basetype", ""))
+        if not owner or not declarator.startswith("*"):
+            return None
+        declarator = f"{owner[0]}::{declarator}"
+        method_cv = "".join(
+            f" {q}" for q in ("const", "volatile") if node.get(q) == "1"
+        )
     ret = type_name(ctx, node.get("returns", ""), depth + 1)
     args = [
         type_name(ctx, child.get("type", ""), depth + 1)
@@ -281,7 +295,7 @@ def _function_declarator_spelling(
     attrs = (node.get("attributes") or "").strip() or ctx.function_type_cc.get(
         node.get("id", ""), ""
     )
-    suffix = f" __attribute__(({attrs}))" if attrs else ""
+    suffix = method_cv + (f" __attribute__(({attrs}))" if attrs else "")
     if not declarator:
         return f"{ret} ({params}){suffix}"
     return f"{ret} ({declarator})({params}){suffix}"

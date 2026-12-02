@@ -40,6 +40,9 @@ from .model import LayerConfidence
 #: (ADR-030 D8 cache key; ADR-028 D8 versioning). Bumped on any breaking change
 #: to ``SourceAbiTu`` or ``SourceAbiSurface``.
 SOURCE_ABI_VERSION: int = 1
+INLINE_ASM_PAYLOAD = "inline_asm_payload"
+CONSTEXPR_STRING_BYTES = "constexpr_string_bytes"
+CONSTEXPR_INTEGER_VALUE = "constexpr_integer_value"
 
 #: Evidence-boundary labels stamped on every source-only finding (ADR-030 D10).
 #: They keep a source/API compatibility risk distinct from an artifact-proven
@@ -250,6 +253,28 @@ class SourceEntity:
     visibility: str = "unknown"
     api_relevant: bool = True
     confidence: LayerConfidence = LayerConfidence.UNKNOWN
+
+    def comparable_inline_bodies(self, other: SourceEntity) -> tuple[str, str]:
+        """Include basic-asm payloads when both snapshots recorded them."""
+        left = self.relations.get(INLINE_ASM_PAYLOAD)
+        right = other.relations.get(INLINE_ASM_PAYLOAD)
+        if left and right:
+            return f"{self.body_hash}+asm:{left}", f"{other.body_hash}+asm:{right}"
+        return self.body_hash, other.body_hash
+
+    def comparable_constexpr_values(self, other: SourceEntity) -> tuple[str, str]:
+        """Use structured literal values when both source facts carry them."""
+        left = self.relations.get(CONSTEXPR_STRING_BYTES)
+        right = other.relations.get(CONSTEXPR_STRING_BYTES)
+        if left and right:
+            return f"0x{left}", f"0x{right}"
+        left = self.relations.get(CONSTEXPR_INTEGER_VALUE)
+        right = other.relations.get(CONSTEXPR_INTEGER_VALUE)
+        return (
+            (left, right)
+            if left is not None and right is not None
+            else (self.value, other.value)
+        )
 
     def identity(self) -> str:
         """Stable cross-version identity that keeps C++ overloads distinct.

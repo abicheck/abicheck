@@ -34,6 +34,7 @@ from .compare.elf_only_demangle import (
     elf_only_demangled_name,
     prewarm_elf_only_demangling,
 )
+from .compare.enum_using import enum_import_changes
 from .compare.export_names import default_export_names
 from .compare.finding_identity import SymbolIdentityIndex
 from .compare.finding_identity.ctor_dtor import (
@@ -223,7 +224,7 @@ def _check_function_signature(
     read from its ``SemanticIR`` through *signatures* (compare/function_signature,
     ADR-063 6B); without one, each side is projected on its own. A pair with an
     export-table-only side has no signature (export_transition)."""
-    if _export_transition.carries_no_signature(f_old, f_new):
+    if _export_transition.requires_export_only_comparison(f_old, f_new):
         return _export_transition.check_function(mangled, f_old, f_new)
     if signatures is None:
         signatures = (
@@ -315,16 +316,13 @@ def _match_old_function(
             )
         )
 
-    # A function that still exists on the new side but is ``= delete``'d is a
-    # deletion, not a removal: _detect_newly_deleted_functions reports it once
-    # as FUNC_DELETED / FUNC_DELETED_DWARF from the full function map. When a
-    # DWARF-deleted member also drops out of .dynsym, public_functions excludes
-    # it from new_map (it is no longer exported), so without this guard the old
-    # exported peer would additionally be flagged FUNC_REMOVED here, double-
-    # reporting the same symbol. The castxml-deleted path keeps such functions
-    # in new_map and is matched above; this aligns the deleted_from_dwarf path.
+    # The full declaration map handles deletions even after an export loss,
+    # including DWARF-deleted functions that are no longer public functions.
     f_new_all = new_all.get(mangled)
     if _export_transition.deleted_declaration_is_public(f_new_all, f_old):
+        return []
+    # An unexported deleted comparison was already uncallable.
+    if f_new_all is None and _export_transition.unexported_deleted_comparison(f_old):
         return []
 
     # Fallback by plain name when either side uses extern "C". Only join when
@@ -452,16 +450,8 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     changes: list[Change] = []
     template_absence = TemplateInstanceAbsence(new, old)
     old_map, _reconciled_new_functions = reconciled_function_surfaces(old, new)
-    # ADR-049 Phase 2: the new side's matching index. A ``Mapping`` over the
-    # same keys ``public_functions`` returns -- so every loop below is
-    # unchanged and each function is still visited once -- plus the
-    # ambiguity-checked alias tier ``_match_old_function``'s extern-C fallback
-    # joins on. One shared primitive instead of a second hand-rolled multimap,
-    # the same way ``build_type_map`` already backs flat *type* matching.
-    # Since ADR-063 Phase 6B's function cohort (``compare/function_cutover.py``),
-    # built through ``SemanticIRIndex``/the legacy adapter rather than a
-    # direct ``AbiSnapshot.function_map`` read -- see that module's own
-    # docstring for why the *resolved* identity itself is unchanged.
+    # The index preserves exact matching and the ambiguity-checked C-name fallback.
+    # See compare/function_cutover.py for how SemanticIR supplies identity.
     new_map = function_identity_index(_reconciled_new_functions, new)
     _prewarm_elf_only_demangling(old_map, new_map)
 
@@ -488,11 +478,19 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
     matched_by_name: set[str] = set()
 
-    # ADR-063 6B function-signature cohort: the signature comparison reads
-    # each side's SemanticIR; pairing stays with the identity index above.
+    # Header enums anchor qualified names in the parameter projection.
+    # Each resolved position must be supported by both snapshots.
     signatures = (
-        function_signature_index(old.canonical_ir, old_map.values()),
-        function_signature_index(new.canonical_ir, new_map.values()),
+        function_signature_index(
+            old.canonical_ir,
+            old_map.values(),
+            enums=old_decls.enums if old.from_headers else (),
+        ),
+        function_signature_index(
+            new.canonical_ir,
+            new_map.values(),
+            enums=new.declarations.enums if new.from_headers else (),
+        ),
     )
     check_signature = functools.partial(
         _check_function_signature, signatures=signatures
@@ -524,7 +522,10 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         )
 
     for mangled, f_new in new_map.items():
-        if mangled in ctor_dtor_consumed_new:
+        if (
+            mangled in ctor_dtor_consumed_new
+            or _export_transition.unexported_deleted_comparison(f_new)
+        ):
             continue
         if mangled not in old_map and f_new.name not in matched_by_name:
             virtual_break = virtual_method_addition(
@@ -1266,14 +1267,9 @@ def _diff_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     that side, and a side with none reads through the legacy adapter's
     projection of its own flat ``constants`` collection.
 
-    Known limitation, not attempted here: a versioned inline namespace can
-    make the same constant reachable under two qualified spellings
-    (``detail::v1::x`` / ``detail::x``), double-reporting one real change.
-    A value-equality merge was tried and reverted as unsound in both
-    directions (merges unrelated same-valued constants; misses spellings
-    that started with different values) -- see ``qualified_name_segments``'s
-    module docstring for the full reasoning; a header constant has no
-    identity beyond its own value to merge on safely.
+    Resolved pack-index values are passed separately so an older snapshot
+    can still use the captured expression in a comparison.
+    Enumerator import removals require two observed header scopes.
     """
     if not both_header_aware(old, new):
         return []
@@ -1286,6 +1282,10 @@ def _diff_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     return diff_constants(
         old_index,
         new_index,
+        pack_index_values=(
+            old.pack_index_constant_values or {},
+            new.pack_index_constant_values or {},
+        ),
         is_fingerprint_comparison_unreliable=(
             lambda old_value, new_value: (
                 constant_value_fingerprint_comparison_unreliable(
@@ -1295,7 +1295,7 @@ def _diff_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         ),
         old_constants=old.declarations.constants,
         new_constants=new.declarations.constants,
-    )
+    ) + enum_import_changes(old, new)
 
 
 @registry.detector("var_access")

@@ -149,8 +149,98 @@ jobs:
           diff -u ../fixtures/call_site_upgrade.csv "$RUNNER_TEMP/call-site.csv"
           lake env lean --run OverloadUpgradeExport.lean > "$RUNNER_TEMP/overload-upgrade.csv"
           diff -u ../fixtures/overload_upgrade.csv "$RUNNER_TEMP/overload-upgrade.csv"
+          lake env lean --run ConstraintOverloadExport.lean > "$RUNNER_TEMP/constraint-overload.csv"
+          diff -u ../fixtures/constraint_overload.csv "$RUNNER_TEMP/constraint-overload.csv"
           lake env lean --run ClientTypeExport.lean > "$RUNNER_TEMP/client-types.csv"
           diff -u ../fixtures/client_type_matrix.csv "$RUNNER_TEMP/client-types.csv"
+          lake env lean --run CoroutineBodiesExport.lean > "$RUNNER_TEMP/coroutine-bodies.csv"
+          diff -u ../fixtures/coroutine_bodies.csv "$RUNNER_TEMP/coroutine-bodies.csv"
+          lake env lean --run ConditionalBranchesExport.lean > "$RUNNER_TEMP/conditional-branches.csv"
+          diff -u ../fixtures/conditional_branches.csv "$RUNNER_TEMP/conditional-branches.csv"
+          lake env lean --run PackIndexingExport.lean > "$RUNNER_TEMP/pack-indexing.csv"
+          diff -u ../fixtures/pack_indexing.csv "$RUNNER_TEMP/pack-indexing.csv"
+          lake env lean --run PackIndexExpressionExport.lean > "$RUNNER_TEMP/pack-index-expression.csv"
+          diff -u ../fixtures/pack_index_expression.csv "$RUNNER_TEMP/pack-index-expression.csv"
+          lake env lean --run UsingEnumExport.lean > "$RUNNER_TEMP/using-enum.csv"
+          diff -u ../fixtures/using_enum.csv "$RUNNER_TEMP/using-enum.csv"
+          lake env lean --run UsingEnumAccessExport.lean > "$RUNNER_TEMP/using-enum-access.csv"
+          diff -u ../fixtures/using_enum_access.csv "$RUNNER_TEMP/using-enum-access.csv"
+          lake env lean --run UsingEnumClassRetargetExport.lean > "$RUNNER_TEMP/using-enum-class-retarget.csv"
+          diff -u ../fixtures/using_enum_class_retarget.csv "$RUNNER_TEMP/using-enum-class-retarget.csv"
+          lake env lean --run LineMarkersExport.lean > "$RUNNER_TEMP/line-markers.csv"
+          diff -u ../fixtures/line_markers.csv "$RUNNER_TEMP/line-markers.csv"
+          lake env lean --run ConditionalExplicitExport.lean > "$RUNNER_TEMP/conditional-explicit.csv"
+          diff -u ../fixtures/conditional_explicit.csv "$RUNNER_TEMP/conditional-explicit.csv"
+          lake env lean --run AggregateDesignatorsExport.lean > "$RUNNER_TEMP/aggregate-designators.csv"
+          diff -u ../fixtures/aggregate_designators.csv "$RUNNER_TEMP/aggregate-designators.csv"
+          lake env lean --run ThreeWayComparisonExport.lean > "$RUNNER_TEMP/three-way-comparison.csv"
+          diff -u ../fixtures/three_way_comparison.csv "$RUNNER_TEMP/three-way-comparison.csv"
+          lake env lean --run ComparisonFamiliesExport.lean > "$RUNNER_TEMP/comparison-families.csv"
+          diff -u ../fixtures/comparison_families.csv "$RUNNER_TEMP/comparison-families.csv"
+          lake env lean --run HiddenFriendEqualityExport.lean > "$RUNNER_TEMP/hidden-friend-equality.csv"
+          diff -u ../fixtures/hidden_friend_equality.csv "$RUNNER_TEMP/hidden-friend-equality.csv"
+          lake env lean --run LambdaStaticExport.lean > "$RUNNER_TEMP/lambda-static.csv"
+          diff -u ../fixtures/lambda_static.csv "$RUNNER_TEMP/lambda-static.csv"
+          lake env lean --run LambdaExplicitObjectExport.lean > "$RUNNER_TEMP/lambda-explicit-object.csv"
+          diff -u ../fixtures/lambda_explicit_object.csv "$RUNNER_TEMP/lambda-explicit-object.csv"
+          lake env lean --run LambdaDeducedObjectExport.lean > "$RUNNER_TEMP/lambda-deduced-object.csv"
+          diff -u ../fixtures/lambda_deduced_object.csv "$RUNNER_TEMP/lambda-deduced-object.csv"
+          lake env lean --run LambdaConstObjectExport.lean > "$RUNNER_TEMP/lambda-const-object.csv"
+          diff -u ../fixtures/lambda_const_object.csv "$RUNNER_TEMP/lambda-const-object.csv"
+          lake env lean --run LambdaLvalueQualifiersExport.lean > "$RUNNER_TEMP/lambda-lvalue-qualifiers.csv"
+          diff -u ../fixtures/lambda_lvalue_qualifiers.csv "$RUNNER_TEMP/lambda-lvalue-qualifiers.csv"
+          lake env lean --run LambdaValueAndRvalueExport.lean > "$RUNNER_TEMP/lambda-value-and-rvalue.csv"
+          diff -u ../fixtures/lambda_value_and_rvalue.csv "$RUNNER_TEMP/lambda-value-and-rvalue.csv"
+          lake env lean --run LambdaValueCVExport.lean > "$RUNNER_TEMP/lambda-value-cv.csv"
+          diff -u ../fixtures/lambda_value_cv.csv "$RUNNER_TEMP/lambda-value-cv.csv"
+          lake env lean --run LambdaConstraintsExport.lean > "$RUNNER_TEMP/lambda-constraints.csv"
+          diff -u ../fixtures/lambda_constraints.csv "$RUNNER_TEMP/lambda-constraints.csv"
+          lake env lean --run LambdaPackConstraintsExport.lean > "$RUNNER_TEMP/lambda-pack-constraints.csv"
+          diff -u ../fixtures/lambda_pack_constraints.csv "$RUNNER_TEMP/lambda-pack-constraints.csv"
+          lake env lean --run LambdaValuePackLiteralsExport.lean > "$RUNNER_TEMP/lambda-value-pack-literals.csv"
+          diff -u ../fixtures/lambda_value_pack_literals.csv "$RUNNER_TEMP/lambda-value-pack-literals.csv"
+          lake env lean --run LambdaBinaryPackExport.lean > "$RUNNER_TEMP/lambda-binary-pack.csv"
+          diff -u ../fixtures/lambda_binary_pack.csv "$RUNNER_TEMP/lambda-binary-pack.csv"
+          lake env lean --run LambdaBinaryValuePackExport.lean > "$RUNNER_TEMP/lambda-binary-value-pack.csv"
+          diff -u ../fixtures/lambda_binary_value_pack.csv "$RUNNER_TEMP/lambda-binary-value-pack.csv"
+          lake env lean --run LambdaBinaryValueEditsExport.lean > "$RUNNER_TEMP/lambda-binary-value-edits.csv"
+          diff -u ../fixtures/lambda_binary_value_edits.csv "$RUNNER_TEMP/lambda-binary-value-edits.csv"
+          lake env lean --run LambdaBinaryLiteralSeedsExport.lean > "$RUNNER_TEMP/lambda-binary-literal-seeds.csv"
+          diff -u ../fixtures/lambda_binary_literal_seeds.csv "$RUNNER_TEMP/lambda-binary-literal-seeds.csv"
+          lake env lean --run FoldExpandedSubsumptionExport.lean > "$RUNNER_TEMP/fold-expanded-subsumption.csv"
+          diff -u ../fixtures/fold_expanded_subsumption.csv "$RUNNER_TEMP/fold-expanded-subsumption.csv"
+          lake env lean --run FoldCompoundOperandsExport.lean > "$RUNNER_TEMP/fold-compound-operands.csv"
+          diff -u ../fixtures/fold_compound_operands.csv "$RUNNER_TEMP/fold-compound-operands.csv"
+          lake env lean --run FoldDisjunctiveBaseExport.lean > "$RUNNER_TEMP/fold-disjunctive-base.csv"
+          diff -u ../fixtures/fold_disjunctive_base.csv "$RUNNER_TEMP/fold-disjunctive-base.csv"
+          lake env lean --run NamedUnicodeExport.lean > "$RUNNER_TEMP/named-unicode.csv"
+          diff -u ../fixtures/named_unicode.csv "$RUNNER_TEMP/named-unicode.csv"
+          lake env lean --run AsmDeclarationExport.lean > "$RUNNER_TEMP/asm-declaration.csv"
+          diff -u ../fixtures/asm_declaration.csv "$RUNNER_TEMP/asm-declaration.csv"
+          lake env lean --run FloatingUserLiteralExport.lean > "$RUNNER_TEMP/floating-user-literal.csv"
+          diff -u ../fixtures/floating_user_literal.csv "$RUNNER_TEMP/floating-user-literal.csv"
+          lake env lean --run BuiltinFloatingLiteralExport.lean > "$RUNNER_TEMP/builtin-floating-literal.csv"
+          diff -u ../fixtures/builtin_floating_literal.csv "$RUNNER_TEMP/builtin-floating-literal.csv"
+          lake env lean --run StringLiteralArraysExport.lean > "$RUNNER_TEMP/string-literal-arrays.csv"
+          diff -u ../fixtures/string_literal_arrays.csv "$RUNNER_TEMP/string-literal-arrays.csv"
+          lake env lean --run CharacterLiteralValuesExport.lean > "$RUNNER_TEMP/character-literal-values.csv"
+          diff -u ../fixtures/character_literal_values.csv "$RUNNER_TEMP/character-literal-values.csv"
+          lake env lean --run ElaboratedEnumParametersExport.lean > "$RUNNER_TEMP/elaborated-enum-parameters.csv"
+          diff -u ../fixtures/elaborated_enum_parameters.csv "$RUNNER_TEMP/elaborated-enum-parameters.csv"
+          lake env lean --run PreprocessingOperatorExport.lean > "$RUNNER_TEMP/preprocessing-operator.csv"
+          diff -u ../fixtures/preprocessing_operator.csv "$RUNNER_TEMP/preprocessing-operator.csv"
+          lake env lean --run SizeSuffixExport.lean > "$RUNNER_TEMP/size-suffix.csv"
+          diff -u ../fixtures/size_suffix.csv "$RUNNER_TEMP/size-suffix.csv"
+          lake env lean --run LabelsExport.lean > "$RUNNER_TEMP/labels.csv"
+          diff -u ../fixtures/labels.csv "$RUNNER_TEMP/labels.csv"
+          lake env lean --run ModuleExportsExport.lean > "$RUNNER_TEMP/module-exports.csv"
+          diff -u ../fixtures/module_exports.csv "$RUNNER_TEMP/module-exports.csv"
+          lake env lean --run ModuleNamesExport.lean > "$RUNNER_TEMP/module-names.csv"
+          diff -u ../fixtures/module_names.csv "$RUNNER_TEMP/module-names.csv"
+          lake env lean --run ModuleReexportsExport.lean > "$RUNNER_TEMP/module-reexports.csv"
+          diff -u ../fixtures/module_reexports.csv "$RUNNER_TEMP/module-reexports.csv"
+          lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
+          diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
           diff -u ../fixtures/language_scenarios.csv "$RUNNER_TEMP/language.csv"
 
@@ -417,6 +507,9 @@ jobs:
       - uses: ./.github/actions/install-system-deps
         with:
           packages: gcc g++ clang binutils
+      - uses: ./.github/actions/install-system-deps
+        with:
+          packages: clang-19 g++-14
       - uses: ./.github/actions/setup-castxml
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with:
@@ -444,12 +537,259 @@ jobs:
               > "$RUNNER_TEMP/language/header-lookup.csv"
           fi
           python -m formal.experiments.client_type_checker "$RUNNER_TEMP/language/client-types.json" --cc "$CC" --cxx "$CXX"
+          modern_backend=castxml
+          if [[ "$CC" == clang ]]; then
+            modern_backend=clang
+          fi
+          modern="$RUNNER_TEMP/language/modern-client-matrix"
+          python -m abiforge.run.lambda_static "$RUNNER_TEMP/language/lambda-static-c++23.json" \
+            --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
+          mkdir -p "$RUNNER_TEMP/lambda-compilers"
+          ln -s "$(command -v g++-14)" "$RUNNER_TEMP/lambda-compilers/g++"
+          ln -s "$(command -v clang-19)" "$RUNNER_TEMP/lambda-compilers/clang"
+          ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/lambda-compilers/clang++"
+          for std in c++11 c++14 c++17 c++20 c++23; do
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.asm_declaration "$RUNNER_TEMP/language/asm-declaration-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.floating_user_literal "$RUNNER_TEMP/language/floating-user-literal-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+          done
+          for std in c++20 c++23; do
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.builtin_floating_literal "$RUNNER_TEMP/language/builtin-floating-literal-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.string_literal_arrays "$RUNNER_TEMP/language/string-literal-arrays-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.character_literal_values "$RUNNER_TEMP/language/character-literal-values-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.elaborated_enum_parameters "$RUNNER_TEMP/language/elaborated-enum-parameters-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.preprocessing_operator "$RUNNER_TEMP/language/preprocessing-operator-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.module_exports "$RUNNER_TEMP/language/module-exports-$std.json" \
+                --cc "$CXX" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.module_names "$RUNNER_TEMP/language/module-names-$std.json" \
+                --cc "$CXX" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.module_reexports "$RUNNER_TEMP/language/module-reexports-$std.json" \
+                --cc "$CXX" --std "$std" ${selection[@]+"${selection[@]}"}
+          done
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m formal.experiments.size_suffix "$RUNNER_TEMP/language/size-suffix-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m formal.experiments.labels "$RUNNER_TEMP/language/labels-c++23.json" \
+              --cc "$CXX" --std c++23 ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.named_unicode "$RUNNER_TEMP/language/named-unicode-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_explicit_object "$RUNNER_TEMP/language/lambda-explicit-object-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_deduced_object "$RUNNER_TEMP/language/lambda-deduced-object-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_const_object "$RUNNER_TEMP/language/lambda-const-object-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_const_object "$RUNNER_TEMP/language/lambda-lvalue-qualifiers-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 --all-lvalue-qualifiers ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_const_object "$RUNNER_TEMP/language/lambda-value-and-rvalue-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 --value-and-rvalue-forms ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_value_cv "$RUNNER_TEMP/language/lambda-value-cv-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_constraints "$RUNNER_TEMP/language/lambda-constraints-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_constraints "$RUNNER_TEMP/language/lambda-two-parameters-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 --two-parameters ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_constraints "$RUNNER_TEMP/language/lambda-mixed-parameters-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 --mixed-parameters ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_pack_constraints "$RUNNER_TEMP/language/lambda-pack-constraints-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_pack_constraints "$RUNNER_TEMP/language/lambda-value-pack-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 --value-pack ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/language/lambda-binary-pack-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/language/lambda-binary-literal-seeds-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 --literal-seeds ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/language/lambda-binary-value-pack-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 --all-edits ${selection[@]+"${selection[@]}"}
+          python -m formal.experiments.constraint_overload "$RUNNER_TEMP/language/constraint-overload.json" \
+            --cc "$CXX" --backend "$modern_backend" ${selection[@]+"${selection[@]}"}
+          for std in c++20 c++23; do
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-expanded-subsumption-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-compound-operands-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" --compound-operands ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-disjunctive-base-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" --compound-operands --base-disjunction ${selection[@]+"${selection[@]}"}
+          done
+          for std in c++17 c++20 c++23; do
+            python -m abiforge.run.line_markers "$RUNNER_TEMP/language/line-markers-$std.json" \
+              --std "$std" --cc "$CXX" --backend "$modern_backend" ${selection[@]+"${selection[@]}"}
+          done
+          for std in c++20 c++23; do
+            python -m abiforge.run.three_way_comparison "$RUNNER_TEMP/language/three-way-comparison-$std.json" \
+              --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            python -m abiforge.run.comparison_families "$RUNNER_TEMP/language/comparison-families-$std.json" \
+              --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            python -m abiforge.run.comparison_families "$RUNNER_TEMP/language/hidden-comparison-families-$std.json" \
+              --cc "$CXX" --backend "$modern_backend" --std "$std" --hidden-friends ${selection[@]+"${selection[@]}"}
+            python -m abiforge.run.hidden_friend_equality "$RUNNER_TEMP/language/hidden-friend-equality-$std.json" \
+              --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            python -m abiforge.run.aggregate_designators "$RUNNER_TEMP/language/aggregate-designators-$std.json" \
+              --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            python -m abiforge.run.conditional_explicit "$RUNNER_TEMP/language/conditional-explicit-$std.json" \
+              --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            python -m formal.experiments.coroutine_bodies "$RUNNER_TEMP/language/coroutines-$std.json" \
+              --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            python -m formal.experiments.conditional_branches "$RUNNER_TEMP/language/conditional-branches-$std.json" \
+              --std "$std" ${selection[@]+"${selection[@]}"}
+          done
+          python -m formal.experiments.modern_client_matrix "$modern-compact.json" --cc "$CXX" --backend "$modern_backend" --reduced
+          if (( ${#selection[@]} == 0 )); then
+            python -m formal.experiments.modern_client_matrix "$modern-reference.json" --cc "$CXX" --backend "$modern_backend"
+            python -m formal.experiments.modern_client_matrix "$modern-audit.json" --audit-schedules "$modern-reference.json" "$modern-compact.json"
+          fi
+          for backend in castxml clang; do
+            python -m abiforge.run.parameter_interactions "$RUNNER_TEMP/language/parameter-$backend.json" \
+              --cc "$CXX" --backend "$backend"
+          done
           python -m formal.experiments.secondary_dispatch "$RUNNER_TEMP/language/secondary-dispatch.json" --cxx "$CXX"
           python -m formal.experiments.build_profiles "$RUNNER_TEMP/language/build-profiles.json" --cc "$CC" --cxx "$CXX" --peer-cc "${{ matrix.peer_cc }}" --peer-cxx "${{ matrix.peer_cxx }}"
           python -m formal.experiments.linux_l2_contracts "$RUNNER_TEMP/language/linux-l2.json" --cc "$CC" --cxx "$CXX"
           python -m formal.experiments.mixed_upgrade --cc "$CC" > "$RUNNER_TEMP/language/upgrades.json"
           python -m formal.experiments.language_evidence "$RUNNER_TEMP/language/evidence.json" --cc "$CC" --cxx "$CXX" --family "$CC" --operator-records "$RUNNER_TEMP/language/records" ${selection[@]+"${selection[@]}"}
           python -m abiforge.coverage report "$RUNNER_TEMP/language/records" --check-floor language-scenarios
+      - name: Replay enum imports and C++26 pack indexing
+        if: github.event_name == 'pull_request' && matrix.cc == 'clang'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/clang-19"
+          ln -s "$(command -v clang-19)" "$RUNNER_TEMP/clang-19/clang"
+          ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/clang-19/clang++"
+          ln -s "$(command -v g++-14)" "$RUNNER_TEMP/clang-19/g++"
+          export PATH="$RUNNER_TEMP/clang-19:$PATH"
+          for cc in g++ clang++; do
+            python -m formal.experiments.labels "$RUNNER_TEMP/language/labels-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --reduced
+            python -m formal.experiments.module_exports "$RUNNER_TEMP/language/module-exports-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --reduced
+            python -m formal.experiments.module_names "$RUNNER_TEMP/language/module-names-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --reduced
+            python -m formal.experiments.module_reexports "$RUNNER_TEMP/language/module-reexports-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --reduced
+          done
+          for backend in castxml clang; do
+            python -m abiforge.run.pack_indexing "$RUNNER_TEMP/language/pack-indexing-$backend.json" \
+              --backend "$backend" --reduced
+            python -m abiforge.run.pack_index_expression "$RUNNER_TEMP/language/pack-index-expression-$backend.json" \
+              --backend "$backend" --reduced
+            python -m abiforge.run.named_unicode "$RUNNER_TEMP/language/named-unicode-c++26-$backend.json" \
+              --cc clang++ --backend "$backend" --std c++26 --reduced
+            for cc in g++ clang++; do
+              python -m formal.experiments.asm_declaration "$RUNNER_TEMP/language/asm-declaration-c++26-$backend-$cc.json" \
+                --cc "$cc" --backend "$backend" --std c++26 --reduced
+              python -m formal.experiments.floating_user_literal "$RUNNER_TEMP/language/floating-user-literal-c++26-$backend-$cc.json" \
+                --cc "$cc" --backend "$backend" --std c++26 --reduced
+              python -m formal.experiments.builtin_floating_literal "$RUNNER_TEMP/language/builtin-floating-literal-c++26-$backend-$cc.json" \
+                --cc "$cc" --backend "$backend" --std c++26 --reduced
+              python -m formal.experiments.string_literal_arrays "$RUNNER_TEMP/language/string-literal-arrays-c++26-$backend-$cc.json" \
+                --cc "$cc" --backend "$backend" --std c++26 --reduced
+              python -m formal.experiments.character_literal_values "$RUNNER_TEMP/language/character-literal-values-c++26-$backend-$cc.json" \
+                --cc "$cc" --backend "$backend" --std c++26 --reduced
+              python -m formal.experiments.elaborated_enum_parameters "$RUNNER_TEMP/language/elaborated-enum-parameters-c++26-$backend-$cc.json" \
+                --cc "$cc" --backend "$backend" --std c++26 --reduced
+              python -m formal.experiments.preprocessing_operator "$RUNNER_TEMP/language/preprocessing-operator-c++26-$backend-$cc.json" \
+                --cc "$cc" --backend "$backend" --std c++26 --reduced
+              python -m formal.experiments.size_suffix "$RUNNER_TEMP/language/size-suffix-c++26-$backend-$cc.json" \
+                --cc "$cc" --backend "$backend" --std c++26 --reduced
+            done
+            python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-expanded-subsumption-c++26-$backend.json" \
+              --cc clang++ --backend "$backend" --std c++26 --reduced
+            python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-expanded-legacy-c++26-$backend.json" \
+              --cc g++ --backend "$backend" --std c++26 --legacy-ordering --reduced
+            python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-compound-operands-c++26-$backend.json" \
+              --cc clang++ --backend "$backend" --std c++26 --compound-operands --reduced
+            python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-disjunctive-base-c++26-$backend.json" \
+              --cc clang++ --backend "$backend" --std c++26 --compound-operands --base-disjunction --reduced
+            python -m abiforge.run.line_markers "$RUNNER_TEMP/language/line-markers-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.conditional_explicit "$RUNNER_TEMP/language/conditional-explicit-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.aggregate_designators "$RUNNER_TEMP/language/aggregate-designators-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.three_way_comparison "$RUNNER_TEMP/language/three-way-comparison-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.comparison_families "$RUNNER_TEMP/language/comparison-families-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.comparison_families "$RUNNER_TEMP/language/hidden-comparison-families-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --hidden-friends --reduced
+            python -m abiforge.run.hidden_friend_equality "$RUNNER_TEMP/language/hidden-friend-equality-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.lambda_static "$RUNNER_TEMP/language/lambda-static-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.lambda_explicit_object "$RUNNER_TEMP/language/lambda-explicit-object-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.lambda_deduced_object "$RUNNER_TEMP/language/lambda-deduced-object-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.lambda_const_object "$RUNNER_TEMP/language/lambda-const-object-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.lambda_const_object "$RUNNER_TEMP/language/lambda-lvalue-qualifiers-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --all-lvalue-qualifiers --reduced
+            python -m abiforge.run.lambda_const_object "$RUNNER_TEMP/language/lambda-value-and-rvalue-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --value-and-rvalue-forms --reduced
+            python -m abiforge.run.lambda_value_cv "$RUNNER_TEMP/language/lambda-value-cv-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.lambda_constraints "$RUNNER_TEMP/language/lambda-constraints-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.lambda_constraints "$RUNNER_TEMP/language/lambda-two-parameters-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --two-parameters --reduced
+            python -m abiforge.run.lambda_constraints "$RUNNER_TEMP/language/lambda-mixed-parameters-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --mixed-parameters --reduced
+            python -m abiforge.run.lambda_pack_constraints "$RUNNER_TEMP/language/lambda-pack-constraints-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.lambda_pack_constraints "$RUNNER_TEMP/language/lambda-value-pack-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --value-pack --reduced
+            python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/language/lambda-binary-pack-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/language/lambda-binary-literal-seeds-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --literal-seeds --reduced
+            python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/language/lambda-binary-value-pack-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --all-edits --reduced
+            for std in c++20 c++23 c++26; do
+              python -m abiforge.run.using_enum "$RUNNER_TEMP/language/using-enum-$std-$backend.json" \
+                --std "$std" --cc clang++ --backend "$backend" --reduced
+              python -m abiforge.run.using_enum_access "$RUNNER_TEMP/language/using-enum-access-$std-$backend.json" \
+                --std "$std" --cc clang++ --backend "$backend" --reduced
+              python -m abiforge.run.using_enum_class_retarget "$RUNNER_TEMP/language/using-enum-class-retarget-$std-$backend.json" \
+                --std "$std" --cc clang++ --backend "$backend" --reduced
+              python -m abiforge.run.using_enum_retarget "$RUNNER_TEMP/language/using-enum-retarget-$std-$backend.json" \
+                --std "$std" --cc clang++ --backend "$backend" --reduced
+            done
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
         with:
@@ -464,7 +804,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        edition: [11, 14, 17, 20, 23]
+        edition: [11, 14, 17, 20, 23, 26]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
@@ -481,17 +821,118 @@ jobs:
         env:
           EDITION: ${{ matrix.edition }}
         run: |
+          set -euo pipefail
           mkdir -p "$RUNNER_TEMP/compilers"
           ln -s "$(command -v g++-14)" "$RUNNER_TEMP/compilers/g++"
+          ln -s "$(command -v clang-19)" "$RUNNER_TEMP/compilers/clang"
           ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/compilers/clang++"
           export PATH="$RUNNER_TEMP/compilers:$PATH"
           PYTHONPATH=. python research/standard-space/single-factors/audit_paired_clients.py \
             --std "c++$EDITION" > "$RUNNER_TEMP/paired-clients.csv"
+          if (( EDITION >= 14 )); then
+            modern="$RUNNER_TEMP/modern-client-matrix"
+            python -m formal.experiments.modern_client_matrix "$modern-reference.json" --std "c++$EDITION"
+            python -m formal.experiments.modern_client_matrix "$modern-compact.json" --std "c++$EDITION" --reduced
+            python -m formal.experiments.modern_client_matrix "$modern-audit.json" --std "c++$EDITION" \
+              --audit-schedules "$modern-reference.json" "$modern-compact.json"
+          fi
+          for backend in castxml clang; do
+            python -m abiforge.run.parameter_interactions "$RUNNER_TEMP/parameter-$backend.json" \
+              --std "c++$EDITION" --backend "$backend" --reference
+            if (( EDITION >= 23 )); then
+              python -m abiforge.run.named_unicode "$RUNNER_TEMP/named-unicode-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.lambda_static "$RUNNER_TEMP/lambda-static-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.lambda_explicit_object "$RUNNER_TEMP/lambda-explicit-object-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.lambda_deduced_object "$RUNNER_TEMP/lambda-deduced-object-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.lambda_const_object "$RUNNER_TEMP/lambda-const-object-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.lambda_const_object "$RUNNER_TEMP/lambda-lvalue-qualifiers-$backend.json" \
+                --std "c++$EDITION" --backend "$backend" --all-lvalue-qualifiers
+              python -m abiforge.run.lambda_const_object "$RUNNER_TEMP/lambda-value-and-rvalue-$backend.json" \
+                --std "c++$EDITION" --backend "$backend" --value-and-rvalue-forms
+              python -m abiforge.run.lambda_value_cv "$RUNNER_TEMP/lambda-value-cv-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.lambda_constraints "$RUNNER_TEMP/lambda-constraints-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.lambda_constraints "$RUNNER_TEMP/lambda-two-parameters-$backend.json" \
+                --std "c++$EDITION" --backend "$backend" --two-parameters
+              python -m abiforge.run.lambda_constraints "$RUNNER_TEMP/lambda-mixed-parameters-$backend.json" \
+                --std "c++$EDITION" --backend "$backend" --mixed-parameters
+              python -m abiforge.run.lambda_pack_constraints "$RUNNER_TEMP/lambda-pack-constraints-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.lambda_pack_constraints "$RUNNER_TEMP/lambda-value-pack-$backend.json" \
+                --std "c++$EDITION" --backend "$backend" --value-pack
+              python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/lambda-binary-pack-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/lambda-binary-literal-seeds-$backend.json" \
+                --std "c++$EDITION" --backend "$backend" --literal-seeds
+              python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/lambda-binary-value-pack-$backend.json" \
+                --std "c++$EDITION" --backend "$backend" --all-edits
+            fi
+            if (( EDITION >= 17 )); then
+              python -m abiforge.run.line_markers "$RUNNER_TEMP/line-markers-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+            fi
+            if (( EDITION >= 20 )); then
+              fold_driver=g++
+              if (( EDITION >= 26 )); then
+                fold_driver=clang++
+              fi
+              python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/fold-expanded-subsumption-$backend.json" \
+                --cc "$fold_driver" --std "c++$EDITION" --backend "$backend"
+              python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/fold-compound-operands-$backend.json" \
+                --cc "$fold_driver" --std "c++$EDITION" --backend "$backend" --compound-operands
+              python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/fold-disjunctive-base-$backend.json" \
+                --cc "$fold_driver" --std "c++$EDITION" --backend "$backend" --compound-operands --base-disjunction
+              python -m abiforge.run.three_way_comparison "$RUNNER_TEMP/three-way-comparison-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.comparison_families "$RUNNER_TEMP/comparison-families-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.comparison_families "$RUNNER_TEMP/hidden-comparison-families-$backend.json" \
+                --std "c++$EDITION" --backend "$backend" --hidden-friends
+              python -m abiforge.run.hidden_friend_equality "$RUNNER_TEMP/hidden-friend-equality-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.aggregate_designators "$RUNNER_TEMP/aggregate-designators-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.conditional_explicit "$RUNNER_TEMP/conditional-explicit-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.using_enum "$RUNNER_TEMP/using-enum-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.using_enum_access "$RUNNER_TEMP/using-enum-access-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.using_enum_class_retarget "$RUNNER_TEMP/using-enum-class-retarget-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.using_enum_retarget "$RUNNER_TEMP/using-enum-retarget-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+            fi
+            if (( EDITION == 26 )); then
+              python -m abiforge.run.pack_indexing "$RUNNER_TEMP/pack-indexing-$backend.json" --backend "$backend"
+              python -m abiforge.run.pack_index_expression "$RUNNER_TEMP/pack-index-expression-$backend.json" --backend "$backend"
+            fi
+          done
+          if (( EDITION == 26 )); then
+            python -m formal.experiments.conditional_branches "$RUNNER_TEMP/conditional-branches.json" --std c++26
+            python -m formal.experiments.coroutine_bodies "$RUNNER_TEMP/coroutines-castxml.json" --std c++26
+            python -m formal.experiments.coroutine_bodies "$RUNNER_TEMP/coroutines-clang.json" \
+              --std c++26 --cc clang++ --backend clang
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
         with:
           name: registered-clients-cxx${{ matrix.edition }}
-          path: ${{ runner.temp }}/paired-clients.csv
+          path: |
+            ${{ runner.temp }}/paired-clients.csv
+            ${{ runner.temp }}/modern-client-matrix-*.json
+            ${{ runner.temp }}/parameter-*.json
+            ${{ runner.temp }}/pack-indexing-*.json
+            ${{ runner.temp }}/pack-index-expression-*.json
+            ${{ runner.temp }}/using-enum-*.json
+            ${{ runner.temp }}/conditional-branches.json
+            ${{ runner.temp }}/coroutines-*.json
 
   linux-coverage-map:
     name: Linux x86-64 ABI map (${{ matrix.backend }})

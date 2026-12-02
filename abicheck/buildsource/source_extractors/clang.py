@@ -81,6 +81,8 @@ from .clang_command import (
     compile_unit_invocation,
 )
 from .clang_dump_errors import _missing_generated_header_hint, ast_or_raise
+from .clang_inline_asm import inline_asm_relation
+from .clang_literals import constexpr_literal_relations
 from .clang_macros import macros_from_preprocessor
 from .clang_node_predicates import (
     _SCOPE_NODE_KINDS,
@@ -152,16 +154,9 @@ from .launcher_env import effective_directory
 #: pass-selector flags carried through via ``abi_relevant_flags``) on a
 #: non-Intel invoked binary now degrades that one TU (a clear
 #: SourceExtractionError) instead of failing on the raw "unknown argument".
-#: 0.10 first shipped this only for ``-fsycl-device-only``, silently
-#: STRIPPING a recorded ``-fsycl-host-only`` instead -- confirmed against a
-#: real clang install (Codex review) that this was itself wrong: stock
-#: clang's bare ``-fsycl`` defines ``__SYCL_DEVICE_ONLY__`` (device context
-#: by default), so dropping just the host-only selector silently replayed
-#: an explicitly host-pinned TU as device code. 0.11 raises for both
-#: selectors symmetrically; a bare, unselected ``-fsycl`` (ambiguous, no
-#: explicit pin either way) is left carried through as-is, matching the L2
-#: header-AST backend's own established "accepted approximation" for that
-#: shape (see ``needs_sycl_host_only``'s own docstring). 0.12:
+#: 0.10 initially stripped the host selector and replayed the TU as device.
+#: 0.11 raises for both selectors. Unselected SYCL passes through as at L2.
+#: 0.12:
 #: ``compile_invocation._carry_abi_relevant_flags`` (shared by castxml/clang) no longer
 #: dedups a repeated flag WITHIN ``abi_relevant_flags`` itself -- a real,
 #: layered build config can legitimately record the same toggle-style flag
@@ -179,7 +174,11 @@ from .launcher_env import effective_directory
 #: abicheck upgrade would otherwise silently keep serving the old label
 #: forever, since ``compute_tu_cache_key`` doesn't fold ``compiler_family``
 #: in on its own -- only the extractor version invalidates it).
-CLANG_EXTRACTOR_VERSION = "0.16"
+#: 0.21 records direct integer and character results beside the raw
+#: initializer. In comparisons with older L4 facts, the raw spelling
+#: remains available.
+#: 0.22 records the statement positions named by direct jumps.
+CLANG_EXTRACTOR_VERSION = "0.22"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -518,8 +517,8 @@ def _emit_function(
             confidence=LayerConfidence.HIGH,
         )
     )
-    # Any function/method *defined* in a public header (it has a CompoundStmt
-    # body) ships that body to consumers — whether explicitly inline/constexpr,
+    # A function/method *defined* in a public header ships its body to
+    # consumers — whether explicitly inline/constexpr,
     # an in-class member (implicitly inline, no `inline` key in clang's JSON), or
     # a header out-of-line definition. Fingerprint the body whenever one is
     # present, so an implicitly-inline method body change fires inline_body_changed
@@ -534,10 +533,9 @@ def _emit_function(
                 mangled_name=mangled,
                 signature_hash=_hash("sig", sig),
                 names=ctx.entity_names(name, mangled, node),
-                relations=relations,
+                relations=relations | inline_asm_relation(body, file),
                 ownership=_entity_ownership(visibility, origin),
-                # Alpha-rename the function's parameters together with the body so
-                # a parameter rename does not flip the fingerprint (ADR-030 #6).
+                # Normalize parameters together with the body (ADR-030 #6).
                 body_hash=_subtree_hash(body, _param_ids(node)),
                 source_location=loc,
                 visibility=visibility,
@@ -646,6 +644,7 @@ def _emit_constexpr(
         return
     name = _qualified(scope, str(node.get("name", "")))
     init = _init_expr(node)
+    # Retain the initializer spelling for older and unsupported snapshots.
     value = _expr_value(init) if init is not None else _subtree_hash(node)
     mangled = _mangled(node, ctx.target_triple, is_cxx=ctx.is_cxx)
     tu.constexpr_values.append(
@@ -655,6 +654,7 @@ def _emit_constexpr(
             qualified_name=name,
             mangled_name=mangled,
             value=value,
+            relations=constexpr_literal_relations(node),
             names=ctx.entity_names(name, mangled, node),
             ownership=_entity_ownership(visibility, origin),
             source_location=_location(file, _node_line(node), origin),

@@ -51,11 +51,13 @@ from .context import (
     source_location as _source_location,
     visibility_and_surface_facts as _visibility_and_surface_facts,
 )
+from .deleted_comparisons import generated_equality, record_defaulted_deletion
 from .explicit_instantiation import spelled_function_specialization
 from .explicit_specifier import explicit_specifier_fact
 from .function_template_defaults import function_template_defaults_fact
 from .inline_semantics import fold_inline_across_redeclarations, is_effectively_inline
 from .macro_qualifier import node_qualtype_without_macro_qualifiers
+from .pack_index_parameters import PackIndexAliases
 from .param_kind import (
     param_has_default as _param_has_default,
     param_kind as _param_kind,
@@ -367,6 +369,7 @@ def parse_functions(
     type_identities: TypeIdentityIndex | None = None,
     typedef_abi_facts: Mapping[str, Fact[AbiFundamental] | None] | None = None,
     va_list_decl_ids: frozenset[str] = frozenset(),
+    pack_index_aliases: PackIndexAliases | None = None,
 ) -> list[Function]:
     funcs: list[Function] = []
     source_cache: dict[str, bytes | None] = {}
@@ -504,6 +507,11 @@ def parse_functions(
                 name=str(p.get("name", "")),
                 # Top-level `restrict` is `is_restrict` below, not the type.
                 type=without_top_level_restrict(_qualtype(p)),
+                resolved_pack_index_type=pack_index_aliases.resolve(
+                    p, global_scope=not entry.scope
+                )
+                if is_extern_c and pack_index_aliases
+                else None,
                 # Desugar aliases before classifying indirection or record passing.
                 trivial_for_calls_fact=type_identities.parameter_call_trait(
                     _qualtype_desugared(p), entry.scope
@@ -556,13 +564,17 @@ def parse_functions(
         # boolean for its own extern-"C" bare-name normalization.
         is_const = bool(re.search(r"\bconst\b", quals))
         is_volatile = bool(re.search(r"\bvolatile\b", quals))
-        is_variadic = bool(node.get("variadic")) or "..." in qualtype
+        # Only this declaration's ellipsis makes the function variadic.
+        is_variadic = bool(node.get("variadic"))
         vis, surface_facts = _visibility_and_surface_facts(
             exported_dynamic,
             exported_static,
             str(node.get("mangledName", "")),
             name,
             no_binary_evidence=no_binary_evidence,
+        )
+        defaulted_deleted = record_defaulted_deletion(
+            node, entry.in_friend, surface_facts
         )
         rt = return_type_facts(
             entry.node,
@@ -616,9 +628,6 @@ def parse_functions(
                 is_virtual=bool(node.get("virtual"))
                 or (kind != "FunctionDecl" and mangled in virtual_mangled_names),
                 is_noexcept=_is_noexcept_qualifier(quals),
-                # An ``extern "C"`` linkage spec is authoritative; fall back
-                # to the mangled==name heuristic for a plain C-mode parse
-                # (no LinkageSpecDecl, but C-linkage names equal their symbol).
                 is_extern_c=is_extern_c,
                 vtable_index=None,
                 source_location=_source_location(entry),
@@ -626,7 +635,7 @@ def parse_functions(
                 is_const=is_const,
                 is_volatile=is_volatile,
                 is_pure_virtual=bool(node.get("pure")),
-                is_deleted=bool(node.get("explicitlyDeleted")),
+                is_deleted=bool(node.get("explicitlyDeleted")) or defaulted_deleted,
                 # NOT `bool(node.get("inline"))`: clang emits that key only for
                 # the explicit keyword. See `inline_semantics`.
                 constexpr_function_fact=Fact.present(
@@ -674,7 +683,6 @@ def parse_functions(
                     if not entry.in_friend
                     else (Fact.present("::".join(entry.scope)) if entry.scope else None)
                 ),
-                # "variadic" on FunctionDecl; the qualtype spelling is the fallback.
                 is_variadic=is_variadic,
                 contract_attributes=_clang_contract_attributes(
                     node, target_triple=target_triple
@@ -706,7 +714,9 @@ def parse_functions(
                     or (kind != "FunctionDecl" and mangled in virtual_mangled_names)
                     else None
                 ),
-                is_compiler_generated=False,
+                is_compiler_generated=generated_equality(
+                    node, in_friend=entry.in_friend
+                ),
                 # ADR-085 D1 (function template): the pattern's spelled defaults.
                 template_param_defaults_fact=function_template_defaults_fact(
                     entry.node, function_template_defaults

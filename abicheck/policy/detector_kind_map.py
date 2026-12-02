@@ -43,7 +43,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "bit_int_width": frozenset({"bit_int_width_changed"}),
         "char8t_migration": frozenset({"char8t_migration"}),
         "concept_constraints": frozenset(
-            {"concept_constraint_changed", "concept_tightened"}
+            {"concept_constraint_changed", "concept_removed", "concept_tightened"}
         ),
         "const_overloads": frozenset({"removed_const_overload"}),
         "constants": frozenset(
@@ -203,6 +203,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         ),
         "function_presence": frozenset(
             {
+                "func_added",
                 "func_export_added",
                 "func_removed",
                 "func_removed_elf_only",
@@ -305,6 +306,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "func_virtual_became_pure",
             }
         ),
+        "module_reexports": frozenset(
+            {"module_reexport_added", "module_reexport_removed"}
+        ),
         "overload_additions": frozenset({"overload_added"}),
         "overload_ambiguity": frozenset({"overload_ambiguity_introduced"}),
         "param_defaults": frozenset(
@@ -404,6 +408,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         ),
         "types": frozenset(
             {
+                "aggregate_designator_order_changed",
                 "base_class_access_narrowed",
                 "base_class_position_changed",
                 "base_class_virtual_changed",

@@ -58,14 +58,28 @@ from xml.etree.ElementTree import Element
 from ....errors import SnapshotError
 from ....model.execution_cache import memoized
 from ....model.file_revision import content_witness
+from ....model.language_standard import language_standard_year, last_language_standard
 from ....storage.ast_cache_location import ast_cache_store
 from ... import cache_dep_manifest
 from ..clang.abi_target import compile_binary_abi_tokens
+from ..clang.aggregate_designators import designator_orders
 from ..clang.ast_inner import ast_inner
-from ..clang.backend import clang_header_dump
+from ..clang.backend import clang_header_dump, parse_option_tokens
 from ..clang.concept_constraints import concept_constraint_entries
 from ..clang.context import has_explicit_asm_label
+from ..clang.deleted_comparisons import (
+    DeletedComparisonRows,
+    decode_deleted_comparison_rows,
+    deleted_comparison_rows,
+)
 from ..clang.functions import _function_qualifiers
+from ..clang.lambda_aliases import (
+    LambdaAliasRows,
+    decode_lambda_alias_rows,
+    lambda_alias_rows,
+)
+from ..clang.literal_constant_probe import VALUES_KEY, LiteralValue
+from ..clang.pack_index_values import pack_index_constant_values
 from ..clang.qualifiers import is_noexcept_qualifier
 from ..clang.template_default_entries import (
     TemplateDefaultEntry,
@@ -74,6 +88,7 @@ from ..clang.template_default_entries import (
 from ..clang.type_identity import record_call_traits
 from ..clang.var_alignment import clang_variable_alignment_map
 from ..concept_scan import concept_header_scan
+from ..using_enum import EnumUsingRows, enum_using_rows, valid_enum_using_rows
 from .clang_semantics import SEMANTICS_ATTR, valid_template_default_entries
 from .preprocessed_text import PreprocessedText, file_key, read_preprocessed_text
 
@@ -88,8 +103,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: The AST-cache namespace of the sidecar, distinct from the castxml XML entry.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics"
+#: Version 25 also observes parenthesized Boolean initializers of binary folds.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v34"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -333,11 +348,50 @@ _Sidecar = tuple[
     dict[str, bool],
     dict[str, bool],
     list[tuple[str, int, str]],
+    dict[str, str],
+    EnumUsingRows | None,
+    dict[str, list[str]],
+    DeletedComparisonRows,
+    LambdaAliasRows,
+    dict[str, LiteralValue],
 ]
 
 
 def _valid_sidecar(payload: Any) -> _Sidecar | None:
     if not isinstance(payload, dict):
+        return None
+    literal_values = payload.get("literal_values")
+    if not isinstance(literal_values, dict) or not all(
+        isinstance(name, str)
+        and (
+            type(value) in (int, str)
+            or (
+                isinstance(value, list)
+                and all(type(byte) is int and 0 <= byte <= 255 for byte in value)
+            )
+        )
+        for name, value in literal_values.items()
+    ):
+        return None
+    orders = payload.get("designator_orders")
+    deleted = decode_deleted_comparison_rows(payload.get("deleted_comparisons"))
+    lambdas = decode_lambda_alias_rows(payload.get("lambda_aliases"))
+    if deleted is None or lambdas is None:
+        return None
+    if not isinstance(orders, dict) or not all(
+        isinstance(name, str)
+        and isinstance(order, list)
+        and all(isinstance(member, str) for member in order)
+        for name, order in orders.items()
+    ):
+        return None
+    enum_using = payload.get("enum_using_rows")
+    if enum_using is not None and not valid_enum_using_rows(enum_using):
+        return None
+    pack_values = payload.get("pack_index_values", {})
+    if not isinstance(pack_values, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in pack_values.items()
+    ):
         return None
     arities = payload.get("class_template_arities")
     if not isinstance(arities, list) or not all(
@@ -389,6 +443,12 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
         traits,
         constexpr,
         arities,
+        pack_values,
+        enum_using,
+        orders,
+        deleted,
+        lambdas,
+        literal_values,
     )
 
 
@@ -402,6 +462,12 @@ def _with_semantics(
     traits: dict[str, bool] | None = None,
     constexpr: dict[str, bool] | None = None,
     arities: list[tuple[str, int, str]] | None = None,
+    pack_values: dict[str, str] | None = None,
+    enum_using: EnumUsingRows | None = None,
+    orders: dict[str, list[str]] | None = None,
+    deleted: DeletedComparisonRows | None = None,
+    lambdas: LambdaAliasRows | None = None,
+    literal_values: dict[str, LiteralValue] | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -416,6 +482,12 @@ def _with_semantics(
                 "variable_alignment": variable_alignment,
                 "record_call_traits": traits,
                 "constexpr": constexpr,
+                "pack_index_values": pack_values,
+                "enum_using_rows": enum_using,
+                "designator_orders": orders,
+                "deleted_comparisons": deleted,
+                "lambda_aliases": lambdas,
+                "literal_values": literal_values,
             },
             sort_keys=True,
         ),
@@ -427,6 +499,9 @@ def _with_semantics(
 
 
 _TEMPLATE_TEXT = re.compile(rb"\b(?:template|auto)\b")
+_NUMERIC_LITERAL_INIT = re.compile(
+    r"[+-]?(?:[0-9]|\.[0-9])\S*(?:_[A-Za-z_][A-Za-z_0-9]*|[.eEpP][0-9][0-9A-Za-z]*)"
+)
 
 
 def _spells_template(headers: Iterable[Path]) -> bool:
@@ -475,9 +550,9 @@ def join_clang_semantics(
     """Return *root* carrying clang's ``noexcept``, concept and
     template-parameter default facts.
 
-    A C parse, or a C++ parse none of whose local headers spells an exception
-    specification, a concept or a ``requires``-clause, is returned untouched
-    and costs nothing: castxml's values stand.
+    An explicit C++20 or newer parse also needs the concept table when no
+    concept is spelled. A successfully parsed empty table can establish that
+    a name present in the preceding release left the public headers.
     """
     mode = resolved_lang_mode or lang
     cxx = mode == "c++" or (mode is None and _is_cxx_root(root))
@@ -491,7 +566,14 @@ def join_clang_semantics(
     # A template with no constraint is recorded too (the empty set), so the
     # baseline of a requires-clause added later is modelled: any template
     # (abbreviated ones included) counts, not only a constrained one.
-    wants_concepts = cxx and (concept_header_scan(headers) or _spells_template(headers))
+    edition = last_language_standard(
+        parse_option_tokens(gcc_options, gcc_option_tokens)
+    )
+    wants_concepts = cxx and (
+        (language_standard_year(edition) or 0) >= 2020
+        or concept_header_scan(headers)
+        or _spells_template(headers)
+    )
     # Exported record returns, parameters and typed callback arguments need
     # Clang's call-triviality facts even without a template or noexcept clause.
     from .return_by_value import has_exported_record_argument
@@ -523,6 +605,17 @@ def join_clang_semantics(
         and not wants_alignment
         and not wants_traits
         and not wants_constexpr
+        and not (
+            cxx
+            and any(
+                el.get("file") in local_ids
+                and (
+                    (init := el.get("init") or "").startswith('"')
+                    or _NUMERIC_LITERAL_INIT.fullmatch(init)
+                )
+                for el in root.iter("Variable")
+            )
+        )
     ):
         return root
     store = ast_cache_store(key, SEMANTICS_SIDECAR_BACKEND)
@@ -542,6 +635,12 @@ def join_clang_semantics(
             traits,
             cached_constexpr,
             cached_arities,
+            pack_values,
+            enum_using,
+            orders,
+            deleted,
+            lambdas,
+            literal_values,
         ) = cached
         return _with_semantics(
             root,
@@ -553,6 +652,12 @@ def join_clang_semantics(
             traits,
             cached_constexpr,
             cached_arities,
+            pack_values,
+            enum_using,
+            orders,
+            deleted,
+            lambdas,
+            literal_values,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -597,6 +702,12 @@ def join_clang_semantics(
     template_defaults = template_default_entries(clang_root, arities=arities)
     alignment = clang_variable_alignment_map(clang_root)
     traits = record_call_traits(clang_root)
+    pack_values = pack_index_constant_values(clang_root)
+    literal_values = clang_root.get(VALUES_KEY, {})
+    enum_using = enum_using_rows(clang_root) if cxx else None
+    orders = designator_orders(clang_root) if cxx else {}
+    deleted = deleted_comparison_rows(clang_root) if cxx else []
+    lambdas = lambda_alias_rows(clang_root) if cxx else {}
     deps = clang_parse.manifest()
     if deps is not None and cache_dep_manifest.write_sidecar(entry, deps):
         store.publish(
@@ -609,6 +720,12 @@ def join_clang_semantics(
                 "variable_alignment": alignment,
                 "record_call_traits": traits,
                 "constexpr": constexpr,
+                "pack_index_values": pack_values,
+                "enum_using_rows": enum_using,
+                "designator_orders": orders,
+                "deleted_comparisons": deleted,
+                "lambda_aliases": lambdas,
+                "literal_values": literal_values,
             },
             (),
         )
@@ -622,4 +739,10 @@ def join_clang_semantics(
         traits,
         constexpr,
         arities,
+        pack_values,
+        enum_using,
+        orders,
+        deleted,
+        lambdas,
+        literal_values,
     )

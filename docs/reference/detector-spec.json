@@ -1,6 +1,6 @@
 {
   "description": "Formal detector specification matrix (generated).",
-  "count": 441,
+  "count": 445,
   "detectors": [
     {
       "kind": "abi_equivalent_type_changed",
@@ -37,6 +37,15 @@
       "min_evidence": "L0",
       "doc_slug": "abi_tag_changed",
       "examples": "case113_abi_tag_changed"
+    },
+    {
+      "kind": "aggregate_designator_order_changed",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "aggregate_designator_order_changed",
+      "examples": ""
     },
     {
       "kind": "allocator_replacement_added",
@@ -396,6 +405,15 @@
       "severity": "warning",
       "min_evidence": "L4",
       "doc_slug": "concept_constraint_changed",
+      "examples": ""
+    },
+    {
+      "kind": "concept_removed",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "concept_removed",
       "examples": ""
     },
     {
@@ -1846,6 +1864,24 @@
       "min_evidence": "L2",
       "doc_slug": "method_access_changed",
       "examples": "case34_access_level"
+    },
+    {
+      "kind": "module_reexport_added",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "unspecified",
+      "doc_slug": "module_reexport_added",
+      "examples": ""
+    },
+    {
+      "kind": "module_reexport_removed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "unspecified",
+      "doc_slug": "module_reexport_removed",
+      "examples": ""
     },
     {
       "kind": "musllinux_glibc_dependency_detected",

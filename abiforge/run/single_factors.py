@@ -1,5 +1,7 @@
 """Run individual C++ type edits and compiler option changes on Linux x86-64."""
 
+from __future__ import annotations
+
 import argparse
 import csv
 import hashlib
@@ -8,8 +10,10 @@ import os
 import platform
 import subprocess
 import tempfile
+from collections.abc import Sequence
 from contextlib import nullcontext
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from abiforge.checkers.abicheck import (
     judged,
@@ -17,12 +21,75 @@ from abiforge.checkers.abicheck import (
     snapshot_input_digest,
     try_profile_snapshot,
 )
+from abiforge.model.aggregate_designators import (
+    CXX26_HEAD as CXX26_DESIGNATOR_HEAD,
+    HEADS as DESIGNATOR_HEADS,
+    MIN_EDITION as DESIGNATOR_EDITION,
+)
+from abiforge.model.asm_declaration import HEAD as ASM_HEAD, MIN_EDITION as ASM_EDITION
+from abiforge.model.builtin_floating_literal import (
+    HEADS as BUILTIN_FLOATING_HEADS,
+    MIN_EDITION as BUILTIN_FLOATING_EDITION,
+)
+from abiforge.model.character_literal_values import (
+    EXTENDED_EDITION as CHARACTER_ESCAPE_EDITION,
+    EXTENDED_HEADS as CHARACTER_ESCAPE_HEADS,
+    HEAD as CHARACTER_HEAD,
+    MIN_EDITION as CHARACTER_EDITION,
+)
 from abiforge.model.compiler_inventory import optimizer_toggles, option_inventory
-from abiforge.model.config import STANDARD_BY_NAME
+from abiforge.model.conditional_explicit import (
+    GRAMMAR_HEAD as CONDITIONAL_EXPLICIT_HEAD,
+    MIN_EDITION as CONDITIONAL_EXPLICIT_EDITION,
+)
+from abiforge.model.config import STANDARD_BY_NAME, STANDARDS
 from abiforge.model.consumer_witnesses import (
     PROJECT_CONTROLS,
     parameter_client,
     probe_manifest,
+)
+from abiforge.model.elaborated_enum_parameters import (
+    EDITION as ELABORATED_ENUM_EDITION,
+    HEAD as ELABORATED_ENUM_HEAD,
+)
+from abiforge.model.floating_user_literal import (
+    HEAD as FLOATING_USER_LITERAL_HEAD,
+    MIN_EDITION as FLOATING_USER_LITERAL_EDITION,
+)
+from abiforge.model.fold_expanded_subsumption import LOGICAL_OPERATOR_HEAD
+from abiforge.model.labels import HEADS as LABEL_HEADS, MIN_EDITION as LABEL_EDITION
+from abiforge.model.lambda_static import (
+    HEADS as LAMBDA_STATIC_HEADS,
+    MIN_EDITION as LAMBDA_STATIC_EDITION,
+)
+from abiforge.model.line_markers import (
+    GRAMMAR_HEAD as LINE_MARKER_HEAD,
+    MIN_EDITION as LINE_MARKER_EDITION,
+)
+from abiforge.model.module_exports import (
+    HEAD as MODULE_EXPORT_HEAD,
+    MIN_EDITION as MODULE_EXPORT_EDITION,
+)
+from abiforge.model.module_names import (
+    HEADS as MODULE_NAME_HEADS,
+    MIN_EDITION as MODULE_NAME_EDITION,
+)
+from abiforge.model.module_reexports import (
+    HEAD as MODULE_REEXPORT_HEAD,
+    MIN_EDITION as MODULE_REEXPORT_EDITION,
+)
+from abiforge.model.named_unicode import (
+    HEADS as NAMED_UNICODE_HEADS,
+    MIN_EDITION as NAMED_UNICODE_EDITION,
+)
+from abiforge.model.pack_indexing import (
+    EDITION as PACK_INDEX_EDITION,
+    EXPRESSION_GRAMMAR_HEAD,
+    GRAMMAR_HEAD as PACK_INDEX_HEAD,
+)
+from abiforge.model.preprocessing_operator import (
+    HEAD as PREPROCESSING_OPERATOR_HEAD,
+    MIN_EDITION as PREPROCESSING_OPERATOR_EDITION,
 )
 from abiforge.model.single_factor_reduction import (
     COLOR_ALIASES,
@@ -38,6 +105,22 @@ from abiforge.model.single_factors import (
     TYPES,
     applies_in,
 )
+from abiforge.model.size_suffix import (
+    HEAD as SIZE_SUFFIX_HEAD,
+    MIN_EDITION as SIZE_SUFFIX_EDITION,
+)
+from abiforge.model.string_literal_arrays import (
+    HEADS as STRING_LITERAL_HEADS,
+    MIN_EDITION as STRING_LITERAL_EDITION,
+)
+from abiforge.model.three_way_comparison import (
+    HEADS as THREE_WAY_HEADS,
+    MIN_EDITION as THREE_WAY_EDITION,
+)
+from abiforge.model.using_enum import DECLARATION, DECLARATOR, MIN_EDITION
+
+if TYPE_CHECKING:
+    from abiforge.checkers.abicheck import AbiSnapshot
 
 MAP = (
     Path(__file__).resolve().parents[2]
@@ -49,10 +132,97 @@ DRAFT = {
     "c++17": "n4659",
     "c++20": "n4861",
     "c++23": "n4950",
+    "c++26": "n5054",
 }
 
 
-def run(args, cwd, source=None, *, check=True):
+def grammar_inventory():
+    """Inventory registered single-factor witnesses against each Annex A."""
+    with MAP.open() as file:
+        productions = tuple(csv.DictReader(file))
+    editions = {}
+    for edition in STANDARDS:
+        if edition.lang != "c++":
+            continue
+        draft = DRAFT.get(edition.name)
+        if draft is None:
+            editions[edition.name] = {"draft": None, "status": "unindexed"}
+            continue
+        heads = {row["production"] for row in productions if row[draft] == "1"}
+        registered = {
+            edit.grammar
+            for edit in (*PARAMETERS, *HEADERS)
+            if applies_in(edit, edition.year)
+        }
+        if edition.name == PACK_INDEX_EDITION:
+            registered.update((PACK_INDEX_HEAD, EXPRESSION_GRAMMAR_HEAD))
+        if edition.year >= LINE_MARKER_EDITION:
+            registered.add(LINE_MARKER_HEAD)
+        if edition.year >= CONDITIONAL_EXPLICIT_EDITION:
+            registered.add(CONDITIONAL_EXPLICIT_HEAD)
+        if edition.year >= DESIGNATOR_EDITION:
+            registered.update(DESIGNATOR_HEADS)
+        if edition.year >= ASM_EDITION:
+            registered.add(ASM_HEAD)
+        if edition.year >= BUILTIN_FLOATING_EDITION:
+            registered.update(BUILTIN_FLOATING_HEADS)
+        if edition.year >= STRING_LITERAL_EDITION:
+            registered.update(STRING_LITERAL_HEADS)
+        if edition.year >= CHARACTER_EDITION:
+            registered.add(CHARACTER_HEAD)
+        if edition.year >= CHARACTER_ESCAPE_EDITION:
+            registered.update(CHARACTER_ESCAPE_HEADS)
+        if edition.year == ELABORATED_ENUM_EDITION:
+            registered.add(ELABORATED_ENUM_HEAD)
+        if edition.year >= PREPROCESSING_OPERATOR_EDITION:
+            registered.add(PREPROCESSING_OPERATOR_HEAD)
+        if edition.year >= SIZE_SUFFIX_EDITION:
+            registered.add(SIZE_SUFFIX_HEAD)
+        if edition.year >= LABEL_EDITION:
+            registered.update(LABEL_HEADS)
+        if edition.year >= MODULE_EXPORT_EDITION:
+            registered.add(MODULE_EXPORT_HEAD)
+        if edition.year >= MODULE_NAME_EDITION:
+            registered.update(MODULE_NAME_HEADS)
+        if edition.year >= MODULE_REEXPORT_EDITION:
+            registered.add(MODULE_REEXPORT_HEAD)
+        if edition.year >= FLOATING_USER_LITERAL_EDITION:
+            registered.add(FLOATING_USER_LITERAL_HEAD)
+        if edition.year >= THREE_WAY_EDITION:
+            registered.update(THREE_WAY_HEADS)
+        if edition.year >= 2020:
+            registered.add(LOGICAL_OPERATOR_HEAD)
+        if edition.year >= NAMED_UNICODE_EDITION:
+            registered.update(NAMED_UNICODE_HEADS)
+        if edition.year >= LAMBDA_STATIC_EDITION:
+            registered.update(LAMBDA_STATIC_HEADS)
+        if edition.year >= 2026:
+            registered.add(CXX26_DESIGNATOR_HEAD)
+        if edition.year >= MIN_EDITION:
+            registered.add(DECLARATION)
+        if edition.year >= 2023:
+            registered.add(DECLARATOR)
+        if unexpected := registered - heads:
+            raise ValueError(
+                f"{edition.name}: unknown grammar heads {sorted(unexpected)}"
+            )
+        editions[edition.name] = dict(
+            draft=draft,
+            status="indexed",
+            heads=len(heads),
+            registered=len(registered),
+            missing=sorted(heads - registered),
+        )
+    return editions
+
+
+def run(
+    args: Sequence[str | Path],
+    cwd: str | Path | None,
+    source: str | None = None,
+    *,
+    check: bool = True,
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         args,
         cwd=cwd,
@@ -65,7 +235,9 @@ def run(args, cwd, source=None, *, check=True):
     )
 
 
-def inspect(library, header, backend, flags):
+def inspect(
+    library: Path, header: Path, backend: str, flags: Sequence[str]
+) -> AbiSnapshot:
     return snapshot(
         library,
         [header],
@@ -447,6 +619,11 @@ def main():
     parser.add_argument("--std", choices=DRAFT, default="c++20")
     parser.add_argument("--backend", choices=("castxml", "clang"), default="castxml")
     parser.add_argument(
+        "--inventory",
+        action="store_true",
+        help="write the registered and missing Annex A heads across editions without compiling",
+    )
+    parser.add_argument(
         "--sweep-optimizers",
         action="store_true",
         help="also toggle each advertised GCC boolean optimizer option",
@@ -462,6 +639,9 @@ def main():
         help="record complete public snapshot digests for option comparisons",
     )
     args = parser.parse_args()
+    if args.inventory:
+        args.output.write_text(json.dumps(grammar_inventory(), indent=2) + "\n")
+        return
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         parser.error("the option witness requires Linux x86-64 LP64")
     inventory = option_inventory(args.cc)

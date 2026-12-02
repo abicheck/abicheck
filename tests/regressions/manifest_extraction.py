@@ -79,7 +79,8 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "and the pointer/reference/cv/array declarator around it), so two "
             "callbacks compare equal exactly when their signatures are equal, "
             "wherever the callback appears: inline parameter, pointer to it, "
-            "typedef, struct field or return."
+            "typedef, struct field or return. Member pointers retain the owning "
+            "class and the member type, including member cv and array extent."
         ),
         fixed_by=(1796,),
         seed_tests=(
@@ -88,6 +89,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_function_type_calling_convention.py",
             "tests/test_dwarf_subroutine_calling_convention.py",
             "tests/test_type_spelling_differential_matrix.py",
+            "tests/test_parameter_interactions.py",
         ),
         axes={
             "signature_part": ("arity", "param_type", "return", "variadic", "cc"),

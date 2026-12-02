@@ -15,12 +15,6 @@
 """ADR-050 D3/D4 (G32 Phase B/C) — the per-TU header-AST invocation loop and
 the real compatible merge across translation units.
 
-Lives in a sibling module, not inline in ``dumper.py``, because ``dumper.py``
-has essentially no headroom left before the AI-readiness file-size gate's
-2000-line hard cap (see ``AGENTS.md``'s "Files that are large" and this
-phase's own G32 plan entry) — the same split precedent ``dumper_castxml.py``/
-``dumper_clang.py`` already set for per-backend logic.
-
 **Dependency direction**: this module never imports from ``dumper.py`` at
 module level, even though its whole purpose is to be called *from*
 ``dumper.py``'s manifest-driven ``dump()`` path (wired in a later G32 task,
@@ -62,7 +56,6 @@ from ...model.abi_fundamental import AbiFundamental
 from ...model.fact import Fact
 from ...model.identity import EntityId
 from ...model.semantic_ir import SemanticIR
-from ...model.template_default_table import TemplateDefaults
 from ...process_resources import BudgetedExecutor
 from ...tu_fragment import (
     MergedTuFragments as MergedTuFragments,
@@ -72,7 +65,11 @@ from ...tu_fragment import (
 from ...tu_merge import merge_fragments as merge_tu_fragments
 from ..extraction_limitations import merged_extraction_provenance
 from ..header_ast_backend import validate_native_gcc_manifest
-from ..header_ast_fields import _HeaderAstParser, parse_header_ast_fields
+from ..header_ast_fields import (
+    ClangAstTables,
+    _HeaderAstParser,
+    parse_header_ast_fields,
+)
 from ..manifest_semantic_ir import manifest_semantic_ir
 from ..path_aliases import absolutize_include_roots
 from ..progress import track
@@ -219,6 +216,11 @@ def run_tu_fragment(
         cxx_concept_constraints=fields.cxx_concept_constraints,
         cxx_template_defaults=fields.cxx_template_defaults,
         class_template_min_args=fields.class_template_min_args,
+        pack_index_constant_values=fields.pack_index_constant_values,
+        lambda_call_static=fields.lambda_call_static,
+        lambda_call_kinds=fields.lambda_call_kinds,
+        enum_using_bindings=fields.enum_using_bindings,
+        module_reexports=fields.module_reexports,
         std_reexports=fields.std_reexports,
         extraction_provenance=fields.extraction_provenance,
     )
@@ -471,19 +473,10 @@ def run_tu_loop(
     explicit_public_paths = [str(p) for p in public_header_paths]
     explicit_public_dirs = [str(d) for d in public_header_dirs]
 
-    # Codex review, PR #840: the streaming pruner's root set must match
-    # `extract.dump_manifest_roots.dump_manifest_header_roots`'s own computation exactly
-    # -- the *manifest-wide* union across every TU's own `forced_includes`/
-    # `project_owned` includes, not just the one TU currently being parsed.
-    # A per-TU-only slice (this function's own siblings compute one, for
-    # the legacy single-TU call that has no "other TUs" to union with)
-    # misses a root a *different* TU declares ownership of -- e.g. a
-    # non-contributing support TU that owns a shared include directory --
-    # letting the current TU's own declaration under that same directory
-    # be misclassified as a dependency and permanently pruned, even though
-    # the authoritative post-hoc filter would retain it via the real union.
-    # Computed once here (this is the one place that sees every TU) and
-    # passed down unchanged to every TU's own `run_tu_fragment` call.
+    # Use the manifest-wide header roots from dump_manifest_header_roots.
+    # A support TU can own a shared include directory. A worker with only
+    # its own roots could prune declarations that the final scope retains.
+    # Every run_tu_fragment call receives the same union.
     manifest_pruning_roots = tuple(
         resolved_public_paths
         + resolved_public_dirs
@@ -536,12 +529,10 @@ def run_tu_loop(
         public_header_paths=explicit_public_paths,
         public_header_dirs=explicit_public_dirs,
     )
-    # ADR-063 Phase 6: built from the raw, pre-merge `fragments`, not
-    # `merged`'s own already-folded flat fields -- see the docstring below.
+    # ADR-063 Phase 6 builds the IR from the pre-merge fragments.
     return _dataclasses_replace(
         merged,
         semantic_ir=manifest_semantic_ir(fragments),
-        # Any unit's extraction gap is the merged snapshot's gap.
         extraction_provenance=merged_extraction_provenance(
             f.extraction_provenance for f in fragments
         ),
@@ -549,12 +540,8 @@ def run_tu_loop(
 
 
 @dataclass(frozen=True)
-class ElfHeaderAstResult:
-    """The single result shape :func:`resolve_header_ast_result` returns for
-    both the legacy single-header path and a real manifest -- everything a
-    format handler's snapshot-assembly step needs, so it never has to know
-    which of the two actually ran.
-    """
+class ElfHeaderAstResult(ClangAstTables):
+    """Header evidence for snapshot assembly from one or several translation units."""
 
     functions: tuple[Function, ...]
     variables: tuple[Variable, ...]
@@ -576,31 +563,8 @@ class ElfHeaderAstResult:
     is_clang: bool
     provenance_headers: tuple[Path, ...]
     frontend_context_kind: str | None = None
-    # ADR-063: single-TU and manifest dumps share the same normalized SemanticIR.
     semantic_ir: SemanticIR | None = None
     preprocessor_hidden: dict[str, tuple[str, ...]] | None = None
-    cxx_concept_constraints: dict[str, str] | None = None
-    class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
-    cxx_template_defaults: dict[str, TemplateDefaults] | None = None
-    std_reexports: dict[str, str] | None = None
-
-    extraction_provenance: dict[str, Any] | None = field(default=None, kw_only=True)
-
-    def clang_ast_tables(self) -> dict[str, Any]:
-        """The snapshot fields read from a clang AST of the headers (the
-        clang backend's own, or castxml's clang join): the concept and
-        template-default tables."""
-        return {
-            **(
-                {"dump_provenance": self.extraction_provenance}
-                if self.extraction_provenance is not None
-                else {}
-            ),
-            "cxx_concept_constraints": self.cxx_concept_constraints,
-            "cxx_template_defaults": self.cxx_template_defaults,
-            "class_template_min_args": self.class_template_min_args,
-            "std_reexports": self.std_reexports,
-        }
 
     def typedef_snapshot_fields(self) -> dict[str, Any]:
         """The typedef maps a snapshot carries, under their snapshot field names."""
@@ -749,6 +713,11 @@ def resolve_header_ast_result(
             cxx_concept_constraints=fragment.cxx_concept_constraints,
             cxx_template_defaults=fragment.cxx_template_defaults,
             class_template_min_args=fragment.class_template_min_args,
+            pack_index_constant_values=fragment.pack_index_constant_values,
+            lambda_call_static=fragment.lambda_call_static,
+            lambda_call_kinds=fragment.lambda_call_kinds,
+            enum_using_bindings=fragment.enum_using_bindings,
+            module_reexports=fragment.module_reexports,
             std_reexports=fragment.std_reexports,
             extraction_provenance=fragment.extraction_provenance,
         )
@@ -777,9 +746,13 @@ def resolve_header_ast_result(
         cxx_concept_constraints=merged.cxx_concept_constraints,
         cxx_template_defaults=merged.cxx_template_defaults,
         class_template_min_args=merged.class_template_min_args,
+        pack_index_constant_values=merged.pack_index_constant_values,
+        lambda_call_static=merged.lambda_call_static,
+        lambda_call_kinds=merged.lambda_call_kinds,
+        enum_using_bindings=merged.enum_using_bindings,
+        module_reexports=merged.module_reexports,
         std_reexports=merged.std_reexports,
         extraction_provenance=merged.extraction_provenance,
-        # A real manifest carries its occurrence-preserving merged IR.
         semantic_ir=(
             merged.semantic_ir
             if merged.semantic_ir is not None

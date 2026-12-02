@@ -59,6 +59,10 @@ from .debug_extension_values import (
     stack_protector_census as _stack_protector_census,
 )
 from .extension_fact_types import ExtensionFact, ExtensionFactRegistry, ReaderSemantics
+from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
+from .module_function_exports import MODULE_FUNCTION_EXPORTS
+from .module_reexports import MODULE_REEXPORTS
+from .record_extension_values import CXX_DESIGNATOR_ORDERS
 
 __all__ = [
     "BINARY_PURITY",
@@ -66,6 +70,7 @@ __all__ = [
     "CU_STACK_PROTECTOR",
     "PLAIN_CHAR_ENCODINGS",
     "CXX_CONCEPT_CONSTRAINTS",
+    "CXX_DESIGNATOR_ORDERS",
     "CXX_TEMPLATE_DEFAULTS",
     "CLASS_TEMPLATE_MIN_ARGS",
     "CXX_CONCEPT_HEADER_SCAN",
@@ -76,6 +81,7 @@ __all__ = [
     "ELF_VTT_ENTRIES",
     "FINAL_MEMBER_FUNCTIONS",
     "RECORD_CALL_TRAITS",
+    "RESOLVED_PACK_INDEX_PARAMETERS",
     "LEGACY_BITFIELD_UNITS",
     "EXTENSION_FACTS",
     "NOEXCEPT_UNOBSERVED",
@@ -322,14 +328,9 @@ def _str_map(value: Any) -> dict[str, str]:
     return dict(sorted(value.items()))
 
 
-#: The public headers' C++20 concepts and template constraints the clang
-#: header backend modelled (``AbiSnapshot.cxx_concept_constraints``, extractor
-#: generation 42; keys and encoding in ``model/concept_constraint.py``).
-#: Written on the ``debug`` section whenever a run modelled them, the empty
-#: map included. Absent, nothing was modelled: no constraint change can be
-#: assessed and the concept scan's coverage gap stays named. An older reader
-#: that ignores it keeps that gap and reports no concept change -- what it
-#: always did -- so it is optional.
+#: Public C++20 constraints collected by Clang, including an observed empty
+#: map. When absent, constraint coverage stays unknown. Older readers
+#: preserve that gap. Encoding is defined in model/concept_constraint.py.
 CXX_CONCEPT_CONSTRAINTS: ExtensionFact[dict[str, str]] = ExtensionFact(
     name="abicheck.cxx_concept_constraints",
     section="debug",
@@ -338,6 +339,36 @@ CXX_CONCEPT_CONSTRAINTS: ExtensionFact[dict[str, str]] = ExtensionFact(
     owner="ADR-062",
     encode=_str_map,
     decode=_str_map,
+)
+
+PACK_INDEX_CONSTANT_VALUES: ExtensionFact[dict[str, str]] = ExtensionFact(
+    name="abicheck.pack_index_constant_values",
+    section="debug",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="no evaluated pack-index constant values were collected",
+    owner="ADR-062",
+    encode=_str_map,
+    decode=_str_map,
+)
+
+
+def _enum_using_bindings(value: Any) -> dict[str, dict[str, str] | None]:
+    if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
+        raise TypeError("expected a map from scope name to enumerator bindings")
+    return {
+        scope: None if row is None else _str_map(row)
+        for scope, row in sorted(value.items())
+    }
+
+
+ENUM_USING_BINDINGS: ExtensionFact[dict[str, dict[str, str] | None]] = ExtensionFact(
+    name="abicheck.enum_using_bindings",
+    section="debug",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="enumerator imports were not observed",
+    owner="ADR-062",
+    encode=_enum_using_bindings,
+    decode=_enum_using_bindings,
 )
 
 
@@ -483,9 +514,8 @@ BINARY_PURITY: ExtensionFact[dict[str, Any]] = ExtensionFact(
 )
 
 
-def _template_default_map(value: Any) -> dict[str, list[str | None] | None]:
-    """A ``{key: [default | null, ...] | null}`` map (each template's spelled
-    defaults, ``null`` when not known; ``model/template_default_table.py``)."""
+def _spelling_slots(value: Any) -> dict[str, list[str | None] | None]:
+    """Validate named rows of optional, position-indexed spellings."""
     if not isinstance(value, dict):
         raise TypeError("expected a {str: list | null} map")
     out: dict[str, list[str | None] | None] = {}
@@ -521,8 +551,20 @@ CXX_TEMPLATE_DEFAULTS: ExtensionFact[dict[str, list[str | None] | None]] = (
             "not modelled: no default change is assessed from it, the gap is named"
         ),
         owner="ADR-085",
-        encode=_template_default_map,
-        decode=_template_default_map,
+        encode=_spelling_slots,
+        decode=_spelling_slots,
+    )
+)
+
+RESOLVED_PACK_INDEX_PARAMETERS: ExtensionFact[dict[str, list[str | None] | None]] = (
+    ExtensionFact(
+        name="abicheck.resolved_pack_index_parameters",
+        section="declarations",
+        semantics=ReaderSemantics.OPTIONAL,
+        absent_reads_as="no resolved pack-index parameter type was collected",
+        owner="ADR-062",
+        encode=_spelling_slots,
+        decode=_spelling_slots,
     )
 )
 
@@ -717,6 +759,11 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         BINARY_SHA256,
         CU_STACK_PROTECTOR,
         PLAIN_CHAR_ENCODINGS,
+        PACK_INDEX_CONSTANT_VALUES,
+        LAMBDA_CALL_STATIC,
+        LAMBDA_CALL_KINDS,
+        ENUM_USING_BINDINGS,
+        MODULE_REEXPORTS,
         CXX_CONCEPT_HEADER_SCAN,
         CXX_CONCEPT_CONSTRAINTS,
         CXX_TEMPLATE_DEFAULTS,
@@ -727,9 +774,12 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         EXPORT_READ,
         FINAL_MEMBER_FUNCTIONS,
         RECORD_CALL_TRAITS,
+        CXX_DESIGNATOR_ORDERS,
         LEGACY_BITFIELD_UNITS,
         MACHO_OBJECT_SIZES,
         NOEXCEPT_UNOBSERVED,
+        RESOLVED_PACK_INDEX_PARAMETERS,
+        MODULE_FUNCTION_EXPORTS,
         STD_REEXPORTS,
         TYPEDEF_ORIGINS,
     )

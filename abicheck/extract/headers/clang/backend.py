@@ -15,16 +15,10 @@
 
 """The clang header-AST backend (lane B, stage B2a).
 
-:class:`ClangBackend` runs ``clang -Xclang -ast-dump=json`` over a header
-set and returns the :class:`~abicheck.dumper_clang._ClangAstParser` built
-from its AST -- the IR-fragment producer
-:func:`~abicheck.extract.header_ast_fields.parse_header_ast_fields` reads.
-:func:`clang_header_dump` is the cached, coordinated, self-healing tool run
-it wraps, moved verbatim from ``extract.headers.clang.backend.clang_header_dump``.
+:class:`ClangBackend` wraps the cached :func:`clang_header_dump` tool run.
+It returns the parser consumed by ``parse_header_ast_fields``.
 
-The process runner is injected: ``ClangBackend(runner=...)`` hands its
-runner to :func:`clang_header_dump`, which uses it for every clang
-invocation instead of a module-level name a test would have to patch.
+The injected runner handles every invocation made by ``clang_header_dump``.
 """
 
 from __future__ import annotations
@@ -95,7 +89,9 @@ from .explicit_instantiation import (
     may_hold_explicit_instantiation,
     parse_explicit_dump,
 )
+from .literal_constant_probe import record_literal_values
 from .locations import materialize_locations
+from .module_reexports import collect_module_reexports
 
 # The orchestrator's logger name, kept from before the move so callers and
 # tests capturing "abicheck.dumper" logging see no change.
@@ -107,8 +103,6 @@ EXPLICIT_INSTANTIATION_GAP = (
     "pass failed, so removing one from a header is judged only by its export"
 )
 
-#: Runs one clang command (``cmd``, ``timeout``, ``on_created``) and returns
-#: the completed process; the default checks the scan deadline first.
 ClangAstRunner = Callable[..., subprocess.CompletedProcess[str]]
 
 
@@ -246,18 +240,10 @@ def clang_header_dump(
 
     ``frontend_context`` selects the host or device DPC++ evidence.
 
-    ``resolved_lang_mode`` (``"c"``/``"c++"``) is the mode an earlier pass
-    over the same headers already resolved, from evidence this call may not
-    have -- the primary dump's export table (``_resolve_force_cpp``). With no
-    explicit ``lang``, ``"c++"`` is used instead of re-deriving C from header
-    text alone; the cache key is then the one that pass produced. It never
-    demotes: header text that already proves C++ stays C++.
+    Without explicit ``lang``, ``resolved_lang_mode="c++"`` retains an earlier
+    pass's C++ mode and cache key even without that pass's export evidence.
     """
-    # The acquisition key folds the ``-I`` spelling in, so the spelling is
-    # canonicalized here -- the one choke point every caller reaches --
-    # rather than trusted to each caller: a relative root on one caller and
-    # an absolute one on another made two keys (and two full parses) for
-    # one header set. Idempotent for absolute roots.
+    # Canonicalize includes before sharing the acquisition cache key.
     extra_includes = absolutize_include_roots(list(extra_includes))
     clang_bin = resolve_clang_bin(compiler, gcc_path, gcc_prefix)
     dpcpp_multi_context, dpcpp_host_context = resolve_dpcpp_acquisition(
@@ -377,6 +363,42 @@ def clang_header_dump(
         cache_dep_manifest.note(cache_dep_manifest.recall(str(served), served))
         return acquired
 
+    def _command(
+        path: Path, fcpp: bool, fcpp20: bool, sysinc: tuple[str, ...]
+    ) -> list[str]:
+        return _build_clang_header_command(
+            clang_bin,
+            cc_id,
+            extra_includes,
+            path,
+            sysroot=sysroot,
+            nostdinc=nostdinc,
+            gcc_options=gcc_options,
+            gcc_option_tokens=gcc_option_tokens,
+            force_cpp=fcpp,
+            force_cpp20=fcpp20,
+            system_includes=sysinc,
+            dpcpp_multi_context=dpcpp_multi_context,
+            dpcpp_host_context=dpcpp_host_context,
+        )
+
+    def _read_literals(
+        root: dict[str, Any],
+        active: list[Path],
+        fcpp: bool,
+        fcpp20: bool,
+        sysinc: tuple[str, ...],
+        manifest: cache_dep_manifest.DepManifest | None,
+    ) -> None:
+        if fcpp and resolved_kind is None and manifest is not None:
+            record_literal_values(
+                root,
+                active,
+                lambda path: _command(path, fcpp, fcpp20, sysinc),
+                run_ast,
+                manifest,
+            )
+
     _memoize = resolve_request_memoization(memoize)
     _cached_result = load_cached_ast(
         key,
@@ -387,8 +409,11 @@ def clang_header_dump(
         entry_valid=cache_dep_manifest.entry_valid,
     )
     if _cached_result is not None:
-        cache_dep_manifest.note(cache_dep_manifest.recall(str(cached), cached))
-        return cast("dict[str, Any]", _cached_result), resolved_kind, force_cpp
+        manifest = cache_dep_manifest.recall(str(cached), cached)
+        cache_dep_manifest.note(manifest)
+        root = cast("dict[str, Any]", _cached_result)
+        _read_literals(root, headers, force_cpp, force_cpp20, system_includes, manifest)
+        return root, resolved_kind, force_cpp
 
     agg_ext = ".hpp" if force_cpp else ".h"
     with tempfile.NamedTemporaryFile(suffix=agg_ext, mode="w", delete=False) as agg:
@@ -411,21 +436,7 @@ def clang_header_dump(
     def _run_clang(
         fcpp: bool, fcpp20: bool, sysinc: tuple[str, ...]
     ) -> subprocess.CompletedProcess[str]:
-        cmd = _build_clang_header_command(
-            clang_bin,
-            cc_id,
-            extra_includes,
-            agg_path,
-            sysroot=sysroot,
-            nostdinc=nostdinc,
-            gcc_options=gcc_options,
-            gcc_option_tokens=gcc_option_tokens,
-            force_cpp=fcpp,
-            force_cpp20=fcpp20,
-            system_includes=sysinc,
-            dpcpp_multi_context=dpcpp_multi_context,
-            dpcpp_host_context=dpcpp_host_context,
-        )
+        cmd = _command(agg_path, fcpp, fcpp20, sysinc)
         cmd[-1:-1] = parse_deps.args()  # the aggregate header stays last
         try:
             return run_ast(cmd, timeout=120, on_created=_ast_paths.append)
@@ -520,14 +531,9 @@ def clang_header_dump(
             if pruning_header_roots is not None
             else tuple(str(h) for h in headers),
         )
+        _read_literals(root, active_headers, cur_fcpp, cur_fcpp20, cur_sysinc, manifest)
         if identities_stable and _memoize:
-            # Kept under the ORIGINAL `key`, not `write_key` (Codex review, P1):
-            # the memo is a one-shot HANDOFF to `_attach_header_graph`'s own
-            # follow-up call, which independently recomputes this same
-            # pre-retry key -- storing under `write_key` would miss that
-            # lookup, repeating both clang attempts and leaking the handed-off
-            # tree in this thread's slot forever. Safe: that consumer discards
-            # `resolved_force_cpp`, unlike the disk path keyed correctly above.
+            # The graph handoff looks up the original pre-retry key.
             store_cached_ast(key, "clang", root)
         return root, resolved_kind, cur_fcpp
     finally:
@@ -654,8 +660,6 @@ class ClangBackend:
         """
         r = request
         clang_bin = resolve_clang_bin(r.compiler, r.gcc_path, r.gcc_prefix)
-        # Parse for the C++ ABI the binary's exports are mangled for, not
-        # clang's own Windows default (abi_target's docstring).
         r = dataclasses.replace(
             r,
             gcc_option_tokens=with_binary_abi_target(
@@ -705,10 +709,7 @@ class ClangBackend:
             and is_default_clang_bin(clang_bin, r.compiler)
             and not _clang_bin_is_explicitly_configured(r.gcc_path, r.gcc_prefix)
         )
-        # ``established_triple`` is what the compiler (or an explicit target
-        # flag) states; only that is recorded as the effective target. The
-        # host ``sys.platform`` guess steers the parser's own heuristics but
-        # is never stamped as provenance -- unrecorded beats fabricated.
+        # Only compiler-established targets reach provenance.
         established_triple = _configured_target_triple(
             r.gcc_options, r.gcc_option_tokens, clang_bin
         ) or (
@@ -735,6 +736,12 @@ class ClangBackend:
             no_binary_evidence=r.no_binary_evidence,
             is_cxx=resolved_force_cpp,
         )
+        if resolved_force_cpp:
+            setattr(
+                parser,
+                "_abicheck_module_reexports",
+                collect_module_reexports(ast_root, r),
+            )
         # The same options the parse was given, in the same order (the
         # ``gcc_options`` string, then ``gcc_option_tokens``): a probe that
         # drops ``-m32`` measures the host's builtins, not the parsed target's.

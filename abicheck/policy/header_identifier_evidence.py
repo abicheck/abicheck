@@ -34,6 +34,9 @@ def present_header_identifiers(snap: AbiSnapshot) -> frozenset[str] | None:
     fact = snap.public_header_identifiers_fact
     if fact is None or fact.status is not FactStatus.PRESENT:
         return None
+    # The original scanner missed %:%: and could attest false completeness.
+    if fact.producer == "public_header_text":
+        return None
     return frozenset(fact.value or ())
 
 

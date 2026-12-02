@@ -73,9 +73,10 @@ PLATFORM_FACTS: list[FactDefinition] = [
             "spells, every preprocessor branch included "
             "(extract/public_header_identifiers.py). NOT_COLLECTED: no "
             "public header set; FAILED: a named header missing or "
-            "unreadable; UNSUPPORTED: a header token-pastes (##). Only a "
-            "PRESENT fact lets `--contract public` close its domain for an "
-            "undeclared export (policy/contract_closed_domain.py)."
+            "unreadable; UNSUPPORTED: a header token-pastes (## or %:%:). "
+            "A PRESENT fact from the original scanner cannot close the "
+            "public contract domain for an undeclared export because that "
+            "scanner missed the alternative spelling."
         ),
     ),
     # ── Phase 5's seventh batch: the three binary-format dataclasses' ──

@@ -151,6 +151,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     # DWARF carries no equivalent attribute — so the ambiguity heuristic that
     # reads it needs L2.
     "ctor_overload_ambiguity_risk": "L2",
+    "concept_removed": "L2",
     "overload_added": "L0",
     # G23 Phase D — ecosystem detectors (all read symbol-level manifests / names).
     "unnamed_type_in_public_abi": "L0",  # exported mangled symbol names
@@ -317,6 +318,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "union_field_removed": "L1",
     "field_bitfield_changed": "L1",
     "field_renamed": "L1",
+    "aggregate_designator_order_changed": "L2",
     "flexible_array_member_changed": "L1",
     "enum_member_value_changed": "L1",
     "enum_member_removed": "L1",

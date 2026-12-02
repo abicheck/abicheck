@@ -110,7 +110,12 @@ _LAYOUT_FACTS = ("size_bits", "alignment_bits")
 #: fills them from the snapshot's own records). A newer version is refused,
 #: never read as if it were this one.
 IR_DOCUMENT_VERSION = 2
-_INT_VALUED_FACTS = _LAYOUT_FACTS
+_OPTIONAL_FACTS = (
+    "resolved_integer_value",
+    "resolved_floating_value",
+    "resolved_string_bytes",
+)
+_INT_VALUED_FACTS = (*_LAYOUT_FACTS, "resolved_integer_value")
 
 #: The ``CanonicalEntity`` fields carrying a tuple-valued ``Fact``. JSON has
 #: no tuple, so these come back as lists and are re-tupled on load — without
@@ -251,7 +256,9 @@ def _entity_to_dict(entity: CanonicalEntity, *, is_record: bool) -> dict[str, An
     document: dict[str, Any] = {
         name: _fact_to_dict(fact)
         for name, fact in entity.fact_items()
-        if name not in PROJECTION_FACTS and (is_record or name not in _LAYOUT_FACTS)
+        if name not in PROJECTION_FACTS
+        and (is_record or name not in _LAYOUT_FACTS)
+        and (name not in _OPTIONAL_FACTS or fact.is_present)
     }
     if entity.producer:
         document["producer"] = entity.producer
@@ -270,6 +277,8 @@ def _entity_from_dict(raw: Any, *, is_record: bool, version: int) -> CanonicalEn
             "projection fact that is never persisted"
         )
     for name in _FACT_FIELDS:
+        if name in _OPTIONAL_FACTS and name not in data:
+            continue
         if name in _LAYOUT_FACTS and not (is_record and version >= 2):
             if name in data:
                 raise ValueError(

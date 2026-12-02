@@ -81,8 +81,9 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from ....model import Fact, RecordType, TypeField
-from ....model.identity import entity_id_for_type
+from ....model.identity import InlineNamespace, Namespace, entity_id_for_type
 from ...builtin_abi import BuiltinAbi, builtin_type_fact
+from .aggregate_designators import designator_order
 from .ast_inner import ast_inner
 from .context import (
     _Decl,
@@ -367,6 +368,14 @@ def _build_record(
         is_standard_layout=is_standard_layout,
         is_trivially_copyable=is_trivially_copyable,
         trivial_for_calls=record_call_trait(node) if not entry.in_template else None,
+        cxx_designator_order=(
+            designator_order(node)
+            if not entry.in_template
+            and all(
+                isinstance(p, (Namespace, InlineNamespace)) for p in entry.scope_path
+            )
+            else None
+        ),
         is_template_pattern=entry.in_template,
         # ADR-085 D1: the spelled defaults when the caller resolved them (a
         # class-template pattern whose defaults are all spelled), else not

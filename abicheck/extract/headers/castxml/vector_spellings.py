@@ -37,6 +37,7 @@ from xml.etree.ElementTree import Element
 
 from ....model.fundamental_type import is_fundamental_type_spelling
 from ..clang.ast_inner import ast_inner
+from ..clang.typedefs import pack_index_alias_target
 from .context import CastxmlParserContext
 
 __all__ = [
@@ -58,9 +59,11 @@ VECTOR_SPELLINGS_ATTR = "abicheck-vector-spellings"
 #: fundamental type castxml cannot spell: a vector (``Vector``), a complex
 #: number (``Complex``: ``float _Complex``), and a bit-precise integer
 #: (``BitInt``: ``_BitInt(N)``). Each is joined from the clang AST, so none is
-#: left as the literal ``Unimplemented`` -- a spelling every such type shares,
-#: which made ``float _Complex`` and ``double _Complex`` parameters compare equal.
-UNEXPRESSIBLE_TYPE_CLASSES: frozenset[str] = frozenset({"Vector", "Complex", "BitInt"})
+#: left as the literal ``Unimplemented``. Pack indexing uses a qualified
+#: alias anchor and a concrete target supplied by the Clang AST.
+UNEXPRESSIBLE_TYPE_CLASSES: frozenset[str] = frozenset(
+    {"Vector", "Complex", "BitInt", "PackIndexing"}
+)
 
 #: Byte size of each element type a vector may carry (LP64 / common ABIs). An
 #: element type missing here yields no spelling, so the node keeps its
@@ -230,7 +233,10 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
         kind = node.get("kind")
         name = node.get("name") or ""
         inner = ast_inner(node)
-        if kind == "TypedefDecl" and name:
+        if kind == "TypeAliasDecl" and name:
+            if target := pack_index_alias_target(node):
+                keyed.append((f"pack:typedef:{_clang_qualified(scope, name)}", target))
+        elif kind == "TypedefDecl" and name:
             spelling = _declared_spelling(
                 (node.get("type") or {}).get("qualType", ""), typedefs
             )
@@ -365,17 +371,24 @@ def castxml_declaration_keys(root: Element) -> dict[str, list[str]]:
     )
     keys: dict[str, list[str]] = {}
 
-    def add(type_id: str, key: str) -> None:
+    def add(type_id: str, key: str, pack_key: str | None = None) -> None:
         node = _unexpressible_under(type_id, index, unexpressible)
         if node is None:
             return
+        if index[node].get("type_class") == "PackIndexing":
+            if pack_key is None:
+                return
+            key = pack_key
         found = keys.setdefault(node, [])
         if key not in found:
             found.append(key)
 
     for el in root.iter():
         if el.tag == "Typedef" and el.get("name"):
-            add(el.get("type", ""), f"typedef:{el.get('name')}")
+            scope = _castxml_scope(el, index)
+            name = el.get("name", "")
+            qname = f"{scope}::{name}" if scope else name
+            add(el.get("type", ""), f"typedef:{name}", f"pack:typedef:{qname}")
         elif el.tag == "Field" and el.get("name"):
             scope = _castxml_scope(el, index)
             add(el.get("type", ""), f"field:{scope}::{el.get('name')}")

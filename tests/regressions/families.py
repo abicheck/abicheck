@@ -68,6 +68,7 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_state_guards_phase5.py",
                 "tests/test_header_extraction_limitations.py",
                 "tests/test_l2_observations.py",
+                "tests/test_public_header_identifiers.py",
             ),
         ),
         Family(
@@ -363,7 +364,10 @@ FAMILIES: dict[str, Family] = {
                 "declaration and never collapses to an opaque tag, so a header "
                 "comparison sees the change."
             ),
-            harness_tests=("tests/test_type_spelling_differential_matrix.py",),
+            harness_tests=(
+                "tests/test_type_spelling_differential_matrix.py",
+                "tests/test_parameter_interactions.py",
+            ),
             planned_reason="",
         ),
         Family(

@@ -59,6 +59,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.fact import Fact
 from ..model.identity import Anonymous, EntityId, EntityKind
 from ..model.identity_stability import entity_id_is_cross_snapshot_stable
+from ..model.lambda_call_kinds import LambdaCallKind
 from ..model.occurrence import OccurrenceId
 from ..model.semantic_ir import CanonicalEntity, SemanticIR
 from ..model.semantic_ir_index import SemanticIRIndex
@@ -178,6 +179,52 @@ def _aliases(index: SemanticIRIndex) -> dict[str, list[OccurrenceId]]:
     return by_alias
 
 
+_LAMBDA_POINTER_FORMS: dict[str, str] = {
+    LambdaCallKind.MEMBER: "member function pointer",
+    LambdaCallKind.STATIC: "function pointer",
+    LambdaCallKind.EXPLICIT_OBJECT: "function pointer with explicit object parameter",
+    LambdaCallKind.DEDUCED_EXPLICIT_OBJECT: "function template with deduced explicit object parameter",
+    LambdaCallKind.CONST_LVALUE_EXPLICIT_OBJECT: (
+        "function template with const lvalue explicit object parameter"
+    ),
+    LambdaCallKind.LVALUE_EXPLICIT_OBJECT: (
+        "function template with unqualified lvalue explicit object parameter"
+    ),
+    LambdaCallKind.VOLATILE_LVALUE_EXPLICIT_OBJECT: (
+        "function template with volatile lvalue explicit object parameter"
+    ),
+    LambdaCallKind.CONST_VOLATILE_LVALUE_EXPLICIT_OBJECT: (
+        "function template with const volatile lvalue explicit object parameter"
+    ),
+    LambdaCallKind.VALUE_EXPLICIT_OBJECT: (
+        "function template with by-value explicit object parameter"
+    ),
+    LambdaCallKind.CONST_RVALUE_EXPLICIT_OBJECT: (
+        "function template with const rvalue explicit object parameter"
+    ),
+    LambdaCallKind.VOLATILE_RVALUE_EXPLICIT_OBJECT: (
+        "function template with volatile rvalue explicit object parameter"
+    ),
+    LambdaCallKind.CONST_VOLATILE_RVALUE_EXPLICIT_OBJECT: (
+        "function template with const volatile rvalue explicit object parameter"
+    ),
+}
+
+
+def _lambda_pointer_change(
+    before: str | None, after: str | None
+) -> tuple[str, str] | None:
+    if before is None or after is None or before == after:
+        return None
+    before_type, after_type = (
+        _LAMBDA_POINTER_FORMS.get(before),
+        _LAMBDA_POINTER_FORMS.get(after),
+    )
+    if before_type is None or after_type is None:
+        return None
+    return before_type, after_type
+
+
 def diff_typedefs(
     old_index: SemanticIRIndex,
     new_index: SemanticIRIndex,
@@ -185,6 +232,10 @@ def diff_typedefs(
     exclude_stdlib_namespaces: bool,
     suppress_removed: bool,
     is_non_abi_surface_type: _SurfacePredicate,
+    lambda_call_kinds: tuple[dict[str, str] | None, dict[str, str] | None] = (
+        None,
+        None,
+    ),
 ) -> list[Change]:
     """Detect typedef removals, base-type changes, and version-sentinel
     rotations, reading only through the two indexes.
@@ -234,6 +285,7 @@ def diff_typedefs(
     old_aliases = _aliases(old_index)
     new_aliases = _aliases(new_index)
     new_alias_keys = frozenset(new_aliases)
+    old_lambdas, new_lambdas = (table or {} for table in lambda_call_kinds)
 
     # Sorted by alias, not the map's insertion order: a stored snapshot's
     # typedef map is written key-sorted, so insertion order differs between a
@@ -344,9 +396,21 @@ def diff_typedefs(
         # order, so multiple stable shared entities emitted their
         # `TYPEDEF_BASE_CHANGED`s in a `PYTHONHASHSEED`-dependent order.
         shared_ids = [i for i in old_ids if i in shared_id_set]
+        lambda_change = (
+            _lambda_pointer_change(old_lambdas.get(alias), new_lambdas.get(alias))
+            if len(old_ids) == len(new_ids) == 1
+            else None
+        )
         for shared_id in shared_ids:
-            old_type = _underlying(old_index, shared_id)
-            new_type = _underlying(new_index, shared_id)
+            if lambda_change is not None:
+                old_type, new_type = lambda_change
+                description = f"Lambda call-operator declaration form changed: {alias}"
+            else:
+                old_type = _underlying(old_index, shared_id)
+                new_type = _underlying(new_index, shared_id)
+                description = (
+                    f"Typedef base type changed: {bare_alias}{qualified_suffix}"
+                )
             if old_type == new_type:
                 continue
             changes.append(
@@ -358,9 +422,7 @@ def diff_typedefs(
                     new_value=new_type,
                     entity_id=producer_entity_id(shared_id.entity_id),
                     disambiguator=_group_safe_disambiguator(shared_id, len(shared_ids)),
-                    description=(
-                        f"Typedef base type changed: {bare_alias}{qualified_suffix}"
-                    ),
+                    description=description,
                 )
             )
         # Occurrence-level bookkeeping over the *remaining*, identity-
