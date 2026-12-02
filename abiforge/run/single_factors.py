@@ -37,6 +37,7 @@ from abiforge.model.consumer_witnesses import (
     parameter_client,
     probe_manifest,
 )
+from abiforge.model.fold_expanded_subsumption import LOGICAL_OPERATOR_HEAD
 from abiforge.model.lambda_static import (
     HEADS as LAMBDA_STATIC_HEADS,
     MIN_EDITION as LAMBDA_STATIC_EDITION,
@@ -115,6 +116,8 @@ def grammar_inventory():
             registered.update(DESIGNATOR_HEADS)
         if edition.year >= THREE_WAY_EDITION:
             registered.update(THREE_WAY_HEADS)
+        if edition.year >= 2020:
+            registered.add(LOGICAL_OPERATOR_HEAD)
         if edition.year >= LAMBDA_STATIC_EDITION:
             registered.update(LAMBDA_STATIC_HEADS)
         if edition.year >= 2026:

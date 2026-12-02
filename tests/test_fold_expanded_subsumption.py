@@ -19,9 +19,13 @@ from tests._abicheck_subprocess import abicheck_command
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ("clang", "castxml"))
-@pytest.mark.parametrize("compound", (False, True), ids=("named", "compound"))
+@pytest.mark.parametrize(
+    ("compound", "base_disjunction"),
+    ((False, False), (True, False), (True, True)),
+    ids=("named", "compound", "disjunctive-base"),
+)
 def test_fold_operator_survives_saved_compare(
-    tmp_path: Path, backend: str, compound: bool
+    tmp_path: Path, backend: str, compound: bool, base_disjunction: bool
 ) -> None:
     tools = ("clang++", "nm", "castxml") if backend == "castxml" else ("clang++", "nm")
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
@@ -52,7 +56,9 @@ def test_fold_operator_survives_saved_compare(
             tmp_path / label,
             "clang++",
             flag,
-            header((form, trailing), compound=compound),
+            header(
+                (form, trailing), compound=compound, base_disjunction=base_disjunction
+            ),
         )
         snap = inspect(library, api, backend, [flag])
         paths[label] = tmp_path / f"{label}.json"

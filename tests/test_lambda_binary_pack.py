@@ -88,6 +88,14 @@ def test_binary_lambda_pack_folds_survive_saved_compare(
             ("or", header((2, True))),
             ("left", header((0, False), left=True)),
             ("true", literal_header("&&", True)),
+            (
+                "true-words-trailing",
+                literal_header("&&", True).replace("&& ... &&", "and ... &&"),
+            ),
+            (
+                "or-words-trailing",
+                header((2, True)).replace("|| ... ||", "|| ... or"),
+            ),
             ("false", literal_header("&&", False)),
             ("not-true", literal_form_header((3, False))),
             ("not-true-trailing", literal_form_header((3, True))),
@@ -101,6 +109,8 @@ def test_binary_lambda_pack_folds_survive_saved_compare(
             ("and", "left", True),
             ("true", "false", True),
             ("false", "true", True),
+            ("true", "true-words-trailing", False),
+            ("or", "or-words-trailing", False),
             ("true", "not-true", True),
             ("false", "not-true", True),
             ("not-true", "false", True),

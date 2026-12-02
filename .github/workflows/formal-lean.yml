@@ -211,6 +211,8 @@ jobs:
           diff -u ../fixtures/fold_expanded_subsumption.csv "$RUNNER_TEMP/fold-expanded-subsumption.csv"
           lake env lean --run FoldCompoundOperandsExport.lean > "$RUNNER_TEMP/fold-compound-operands.csv"
           diff -u ../fixtures/fold_compound_operands.csv "$RUNNER_TEMP/fold-compound-operands.csv"
+          lake env lean --run FoldDisjunctiveBaseExport.lean > "$RUNNER_TEMP/fold-disjunctive-base.csv"
+          diff -u ../fixtures/fold_disjunctive_base.csv "$RUNNER_TEMP/fold-disjunctive-base.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -571,6 +573,9 @@ jobs:
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-compound-operands-$std.json" \
                 --cc "$CXX" --backend "$modern_backend" --std "$std" --compound-operands ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-disjunctive-base-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" --compound-operands --base-disjunction ${selection[@]+"${selection[@]}"}
           done
           for std in c++17 c++20 c++23; do
             python -m abiforge.run.line_markers "$RUNNER_TEMP/language/line-markers-$std.json" \
@@ -629,6 +634,8 @@ jobs:
               --cc g++ --backend "$backend" --std c++26 --legacy-ordering --reduced
             python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-compound-operands-c++26-$backend.json" \
               --cc clang++ --backend "$backend" --std c++26 --compound-operands --reduced
+            python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-disjunctive-base-c++26-$backend.json" \
+              --cc clang++ --backend "$backend" --std c++26 --compound-operands --base-disjunction --reduced
             python -m abiforge.run.line_markers "$RUNNER_TEMP/language/line-markers-c++26-$backend.json" \
               --std c++26 --cc clang++ --backend "$backend" --reduced
             python -m abiforge.run.conditional_explicit "$RUNNER_TEMP/language/conditional-explicit-c++26-$backend.json" \
@@ -778,6 +785,8 @@ jobs:
                 --cc "$fold_driver" --std "c++$EDITION" --backend "$backend"
               python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/fold-compound-operands-$backend.json" \
                 --cc "$fold_driver" --std "c++$EDITION" --backend "$backend" --compound-operands
+              python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/fold-disjunctive-base-$backend.json" \
+                --cc "$fold_driver" --std "c++$EDITION" --backend "$backend" --compound-operands --base-disjunction
               python -m abiforge.run.three_way_comparison "$RUNNER_TEMP/three-way-comparison-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"
               python -m abiforge.run.comparison_families "$RUNNER_TEMP/comparison-families-$backend.json" \

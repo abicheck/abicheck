@@ -3,10 +3,18 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Any
 
 from .ast_inner import ast_inner
+
+_FOLD_TOKEN = re.compile(r"&&|\|\||\.\.\.|[A-Za-z_][A-Za-z_0-9]*|\S")
+_ALTERNATIVE_OPERATOR = {"and": "&&", "or": "||"}
+
+
+def _fold_tokens(text: str) -> list[str]:
+    return [_ALTERNATIVE_OPERATOR.get(t, t) for t in _FOLD_TOKEN.findall(text)]
 
 
 def _span(node: dict[str, Any], header: str) -> tuple[int, int] | None:
@@ -54,17 +62,17 @@ def _operator(
         gap = read(header, cursor, start)
         if gap is None:
             return None
-        gaps.append("".join(gap.split()))
+        gaps.append(_fold_tokens(gap))
         cursor = end
     tail = read(header, cursor, stop)
     if tail is None:
         return None
-    gaps.append("".join(tail.split()))
+    gaps.append(_fold_tokens(tail))
     for operator in ("&&", "||"):
         if gaps in (
-            ["(", f"{operator}...)"],
-            [f"(...{operator}", ")"],
-            ["(", f"{operator}...{operator}", ")"],
+            [["("], [operator, "...", ")"]],
+            [["(", "...", operator], [")"]],
+            [["("], [operator, "...", operator], [")"]],
         ):
             return operator
     return None

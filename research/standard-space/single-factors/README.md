@@ -43,23 +43,23 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | — | 0 |
 | C++14 | 269 / 269 | 269 | 4 | 0 |
 | C++17 | 274 / 274 | 274 | 30 | 0 |
-| C++20 | 307 / 332 | 307 | 61 | 25 |
-| C++23 | 309 / 351 | 309 | 64 | 42 |
-| C++26 | 312 / 407 | 312 | 67 | 95 |
+| C++20 | 308 / 332 | 308 | 62 | 24 |
+| C++23 | 310 / 351 | 310 | 65 | 41 |
+| C++26 | 313 / 407 | 313 | 68 | 94 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
 The replay column takes the union of heads in the earlier
 [paired receipts](paired-client-results.csv) and the acceptance, coroutine,
 preprocessor, line-marker, conditional-explicit, aggregate designator,
-three-way comparison, defaulted equality, hidden-friend equality, static and explicit-object lambdas,
-pack-index and enum-import
+three-way comparison, defaulted equality, hidden-friend equality,
+static and explicit-object lambdas, pack-index, enum-import and alternative operator
 replays at that exact edition. It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
 line-marker, conditional-explicit, aggregate designator, three-way comparison,
 defaulted equality, hidden-friend equality, static and explicit-object lambdas,
-pack-index and enum-import
+pack-index, enum-import and alternative operator
 schedules below. The explicit-object lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
@@ -1021,7 +1021,7 @@ comes from the source span around Clang's concept operand. Older
 snapshots still compare on the recorded atom when they lack operator
 evidence. Both header frontends check the exact finding on saved
 snapshots. The fixture fixes the fallback operator to `&&`. Other
-fallbacks, macro operators and ambiguous
+fallback clauses, macro operators and ambiguous
 snapshot identities for overloads with the same return type remain open.
 
 ```sh
@@ -1063,6 +1063,36 @@ macros need separate evidence.
 ```sh
 python -m formal.experiments.fold_expanded_subsumption compound-full.json --cc clang++ --std c++26 --compound-operands
 python -m formal.experiments.fold_expanded_subsumption compound-compact.json --cc clang++ --std c++26 --compound-operands --reduced
+```
+
+### Disjunctive base folds and alternative operator tokens
+
+The disjunctive base needs at least one element that satisfies the base
+concept. With a matching preferred disjunction and the shared base
+atom, Clang C++26 selects `long` for the stricter inner conjunction and
+`short` for the broader inner disjunction. Under the earlier ordering,
+two viable candidates remain ambiguous in those cases.
+
+Lean proves **68 of 512** scenarios for named operands and **268 of
+2048** for compound operands, per ordering profile. For named
+operands with a disjunctive base, two preferred disjunctions need
+three clients, two conjunctions need four, and changing the operator
+needs five. For compound operands, the 64 directed pairs need two,
+three, four, five or six clients in 4, 12, 24, 16 and 8 cases,
+respectively. The observations are the ordered forms and both
+overload-resolution results.
+
+The reference compiles symbolic and word operator spellings. Abicheck
+recognizes `and` and `or` as whole tokens and normalizes them to `&&`
+and `||`. The first witness for the `operator-or-punctuator` head
+covers these two alternatives in C++20, C++23 and C++26. A saved
+lambda comparison also checks a binary fold that mixes word and
+symbol spellings. Other alternative tokens and outer operators
+produced by macros have separate coverage obligations.
+
+```sh
+python -m formal.experiments.fold_expanded_subsumption base-or-named.json --cc clang++ --std c++26 --base-disjunction --reduced
+python -m formal.experiments.fold_expanded_subsumption base-or-compound.json --cc clang++ --std c++26 --base-disjunction --compound-operands
 ```
 
 ### Inline coroutine bodies

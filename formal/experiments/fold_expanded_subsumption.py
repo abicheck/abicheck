@@ -21,6 +21,7 @@ from abiforge.model.fold_expanded_subsumption import (
     FALLBACK,
     FORMS,
     HEADS,
+    LOGICAL_OPERATOR_HEAD,
     PACKS,
     PREFERRED,
     RETURN_TYPES,
@@ -39,6 +40,7 @@ if TYPE_CHECKING:
 
 TABLE = Path(__file__).resolve().parents[1] / "fixtures/fold_expanded_subsumption.csv"
 COMPOUND_TABLE = TABLE.with_name("fold_compound_operands.csv")
+DISJUNCTION_TABLE = TABLE.with_name("fold_disjunctive_base.csv")
 CONSTRAINT_KINDS = {
     "concept_constraint_changed",
     "concept_tightened",
@@ -79,8 +81,10 @@ def build(
     *,
     expanded: bool,
     compound: bool = False,
+    base_disjunction: bool = False,
 ) -> tuple[AbiSnapshot, MatrixSnapshot, tuple[int, ...]]:
-    api, library = build_release(root, compiler, flag, header(state, compound=compound))
+    source = header(state, compound=compound, base_disjunction=base_disjunction)
+    api, library = build_release(root, compiler, flag, source)
     snapshot = inspect(library, api, backend, [flag])
     table = snapshot.cxx_concept_constraints or {}
     if not {f"template {key}" for key in (FALLBACK, PREFERRED)} <= table.keys():
@@ -117,7 +121,10 @@ def build(
         snapshot=False,
     )
     observed = tuple(_observed(matrix, index) for index in range(len(packs)))
-    expected = tuple(resolution(state[0], pack, expanded=expanded) for pack in packs)
+    expected = tuple(
+        resolution(state[0], pack, expanded=expanded, base_disjunction=base_disjunction)
+        for pack in packs
+    )
     if observed != expected:
         raise ValueError(
             f"{compiler} {flag} {state}: expected {expected}, observed {observed}"
@@ -134,6 +141,7 @@ def replay(
     reduced: bool,
     legacy_ordering: bool = False,
     compound: bool = False,
+    base_disjunction: bool = False,
 ) -> dict[str, object]:
     if legacy_ordering and edition != "c++26":
         raise ValueError("--legacy-ordering is a control for a C++26 compiler")
@@ -152,16 +160,20 @@ def replay(
             backend,
             expanded=expanded,
             compound=compound,
+            base_disjunction=base_disjunction,
         )
         for i, state in enumerate(states)
     }
-    with (COMPOUND_TABLE if compound else TABLE).open() as source:
+    table = COMPOUND_TABLE if compound else TABLE
+    if base_disjunction:
+        table = DISJUNCTION_TABLE
+    with table.open() as source:
         rows = [
             (old, new, index, before, after)
             for mode, old, new, index, before, after in (
                 map(int, row) for row in csv.reader(source)
             )
-            if mode == int(expanded)
+            if mode == int(expanded) and old in forms and new in forms
         ]
     canonical = [((old, False), (new, False), index) for old, new, index, _, _ in rows]
     reference = list(product(states, states, range(len(PACKS))))
@@ -227,7 +239,10 @@ def replay(
         "backend": backend,
         "standard": edition,
         "fold_expanded_subsumption": expanded,
-        "standard_heads": HEADS,
+        "base_disjunction": base_disjunction,
+        "standard_heads": (*HEADS, LOGICAL_OPERATOR_HEAD)
+        if base_disjunction
+        else HEADS,
         "reference_scenarios": len(reference),
         "executed_scenarios": len(selected),
         "checker_release_pairs": len(pairs),
@@ -243,6 +258,7 @@ def main() -> None:
     parser.add_argument("--std", choices=EDITIONS, default="c++26")
     parser.add_argument("--reduced", action="store_true")
     parser.add_argument("--compound-operands", action="store_true")
+    parser.add_argument("--base-disjunction", action="store_true")
     parser.add_argument(
         "--legacy-ordering",
         action="store_true",
@@ -258,6 +274,7 @@ def main() -> None:
             reduced=args.reduced,
             legacy_ordering=args.legacy_ordering,
             compound=args.compound_operands,
+            base_disjunction=args.base_disjunction,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
