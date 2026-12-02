@@ -56,6 +56,10 @@ from abiforge.model.elaborated_enum_parameters import (
     EDITION as ELABORATED_ENUM_EDITION,
     HEAD as ELABORATED_ENUM_HEAD,
 )
+from abiforge.model.embed_resources import (
+    HEADS as EMBED_HEADS,
+    MIN_EDITION as EMBED_EDITION,
+)
 from abiforge.model.floating_user_literal import (
     HEAD as FLOATING_USER_LITERAL_HEAD,
     MIN_EDITION as FLOATING_USER_LITERAL_EDITION,
@@ -214,6 +218,8 @@ def grammar_inventory():
             registered.update(STRING_LITERAL_HEADS)
         if edition.year >= CONDITIONAL_STRING_EDITION:
             registered.update(CONDITIONAL_STRING_HEADS)
+        if edition.year >= EMBED_EDITION:
+            registered.update(EMBED_HEADS)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:

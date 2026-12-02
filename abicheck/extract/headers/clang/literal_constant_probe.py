@@ -10,8 +10,9 @@ import re
 import struct
 import subprocess
 import tempfile
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -33,9 +34,19 @@ _BINARY64_GUARD = (
 )
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
 _INTEGER = re.compile(r"-?[0-9]+")
+_BYTE_ARRAY_TYPE = re.compile(r"const unsigned char\[([1-9][0-9]?)\]")
+_MAX_BYTE_ARRAY_EXTENT = 64
+_BYTES_PER_WORD = 8
 _NONSPACE = re.compile(r"\S")
 log = logging.getLogger(__name__)
 Node = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class _Probe:
+    path: tuple[str, ...]
+    floating: bool = False
+    indices: range | None = None
 
 
 def _declarations(
@@ -99,11 +110,36 @@ def _is_builtin_floating(node: Node) -> bool:
         return False
 
 
-def _probe_declaration(name: str, path: tuple[str, ...], floating: bool) -> str:
-    guard = " && ".join(f"!defined({part})" for part in path)
+def _byte_array_extent(node: Node) -> int | None:
+    if node.get("constexpr") is not True:
+        return None
+    match = _BYTE_ARRAY_TYPE.fullmatch(_type(node))
+    children = ast_inner(node)
+    if (
+        match is None
+        or len(children) != 1
+        or not isinstance(children[0], dict)
+        or children[0].get("kind") != "InitListExpr"
+    ):
+        return None
+    extent = int(match[1])
+    return extent if extent <= _MAX_BYTE_ARRAY_EXTENT else None
+
+
+def _probe_declaration(name: str, probe: _Probe) -> str:
+    guard = " && ".join(f"!defined({part})" for part in probe.path)
     underlying = "int"
-    expr = "::" + "::".join(path)
-    if floating:
+    expr = "::" + "::".join(probe.path)
+    if probe.indices is not None:
+        guard += " && __CHAR_BIT__ == 8"
+        underlying = "unsigned long long"
+        # Pack up to eight initialized elements into one ConstantExpr. The
+        # shifts define the order independently of the target's endianness.
+        expr = " | ".join(
+            f"(static_cast<{underlying}>({expr}[{index}]) << {8 * offset})"
+            for offset, index in enumerate(probe.indices)
+        )
+    elif probe.floating:
         guard += " && " + _BINARY64_GUARD
         underlying = "unsigned long long"
         # A quiet NaN marks a target with a nonstandard bit ordering.
@@ -115,10 +151,8 @@ def _probe_declaration(name: str, path: tuple[str, ...], floating: bool) -> str:
     return f"#if {guard}\nenum : {underlying} {{ {name} = {expr} }};\n#endif\n"
 
 
-def _read_values(
-    text: str, probes: dict[str, tuple[tuple[str, ...], bool]]
-) -> dict[str, LiteralValue]:
-    observed: dict[str, LiteralValue] = {}
+def _read_values(text: str, probes: dict[str, _Probe]) -> dict[str, int]:
+    observed: dict[str, int] = {}
     decoder = json.JSONDecoder()
     offset = 0
     while match := _NONSPACE.search(text, offset):
@@ -140,14 +174,34 @@ def _read_values(
             and isinstance(value, str)
             and _INTEGER.fullmatch(value)
         ):
-            path, floating = probes[name]
-            integer = int(value)
-            if not floating:
-                observed["::".join(path)] = integer
-            elif 0 <= integer < 1 << 64:
-                [number] = struct.unpack(">d", integer.to_bytes(8, "big"))
+            observed[name] = int(value)
+    return observed
+
+
+def _resolve_values(text: str, probes: dict[str, _Probe]) -> dict[str, LiteralValue]:
+    words = _read_values(text, probes)
+    observed: dict[str, LiteralValue] = {}
+    arrays: dict[str, bytearray] = defaultdict(bytearray)
+    incomplete: set[str] = set()
+    for name, probe in probes.items():
+        value = words.get(name)
+        path = "::".join(probe.path)
+        if probe.indices is not None:
+            size = len(probe.indices)
+            if value is None or not 0 <= value < 1 << (size * 8):
+                incomplete.add(path)
+            else:
+                arrays[path].extend(value.to_bytes(size, "little"))
+        elif value is not None:
+            if not probe.floating:
+                observed[path] = value
+            elif 0 <= value < 1 << 64:
+                [number] = struct.unpack(">d", value.to_bytes(8, "big"))
                 if math.isfinite(number):
-                    observed["::".join(path)] = repr(number)
+                    observed[path] = repr(number)
+    observed.update(
+        (path, list(data)) for path, data in arrays.items() if path not in incomplete
+    )
     return observed
 
 
@@ -160,15 +214,15 @@ def record_literal_values(
 ) -> None:
     """Collect values in one unchanged-target JSON pass over the same headers.
 
-    The compiler returns an integer result or the exact binary64 bits of a
-    promoted floating result as a JSON ConstantExpr. Names must identify exactly
-    one original VarDecl. Promotion preserves each supported input format.
+    The compiler returns integer, exact promoted floating-point bits or packed
+    array elements as JSON ConstantExprs. Names must identify exactly one
+    original VarDecl. A byte array is published only when all its words resolve.
     """
     if not isinstance(root, dict):
         return  # The graph-only acquisition can return a derived-cache sentinel.
     declarations = list(_declarations(root))
     seen = Counter(path for path, _ in declarations)
-    paths = []
+    probes: list[_Probe] = []
     observed: dict[str, LiteralValue] = {}
     for path, node in declarations:
         if seen[path] == 1:
@@ -176,24 +230,30 @@ def record_literal_values(
                 observed["::".join(path)] = list(content)
             elif (integer := initialized_int_value(node)) is not None:
                 observed["::".join(path)] = integer
+            elif (extent := _byte_array_extent(node)) is not None:
+                probes.extend(
+                    _Probe(
+                        path, indices=range(start, min(start + _BYTES_PER_WORD, extent))
+                    )
+                    for start in range(0, extent, _BYTES_PER_WORD)
+                )
             elif _is_builtin_floating(node):
-                paths.append((path, True))
+                probes.append(_Probe(path, floating=True))
             elif _is_cooked_floating(node):
-                paths.append((path, False))
+                probes.append(_Probe(path))
     if observed:
         root[VALUES_KEY] = observed
-    if not paths:
+    if not probes:
         return
     prefix = f"__abicheck_literal_{uuid4().hex}_"
-    names = {f"{prefix}{index}": entry for index, entry in enumerate(paths)}
+    names = {f"{prefix}{index}": probe for index, probe in enumerate(probes)}
     try:
         with tempfile.TemporaryDirectory(prefix="abicheck-literal-") as work:
             source = Path(work) / "probe.hpp"
             source.write_text(
                 clang_aggregate_text(headers)
                 + "".join(
-                    _probe_declaration(name, path, floating)
-                    for name, (path, floating) in names.items()
+                    _probe_declaration(name, probe) for name, probe in names.items()
                 ),
                 encoding="utf-8",
             )
@@ -209,7 +269,7 @@ def record_literal_values(
                         "header inputs changed during the literal constant probe"
                     )
                 observed.update(
-                    _read_values(outputs[-1].read_text(encoding="utf-8"), names)
+                    _resolve_values(outputs[-1].read_text(encoding="utf-8"), names)
                 )
                 root[VALUES_KEY] = observed
             finally:

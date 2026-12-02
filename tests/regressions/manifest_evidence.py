@@ -853,8 +853,8 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_module_exports.py",
             "tests/test_global_module_fragment.py",
             "tests/test_string_literal_arrays.py",
-            # a failed optional header pass (castxml clang joins, clang text
-            # and layout passes) recorded as an extraction limitation
+            "tests/test_embed_resources.py",
+            # Failed optional header passes surface an extraction limitation.
             "tests/test_header_extraction_limitations.py",
             "tests/test_castxml_clang_join_failure_integration.py",
             # a corrupt PE/Mach-O/DWARF/storage-v2 input read as a smaller

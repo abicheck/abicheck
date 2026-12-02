@@ -647,6 +647,7 @@ def parse_function_element(
     is_const = el.get("const") == "1"
     is_volatile = el.get("volatile") == "1"
     ref_qualifier = function_ref_qualifier(el, mangled)
+    explicit_fact = function_explicit_fact(ctx, el, loc_el)
     return Function(
         name=name,
         mangled=mangled,
@@ -689,7 +690,8 @@ def parse_function_element(
         access=access,
         return_pointer_depth=ret_ptr_depth,
         ref_qualifier=ref_qualifier,
-        is_explicit_fact=function_explicit_fact(ctx, el, loc_el),
+        is_explicit=explicit_fact.value if explicit_fact.is_present else None,
+        is_explicit_fact=explicit_fact,
         # Hidden-friend marker: castxml records the link via the
         # ``befriending`` attribute on the class element. We resolved
         # the referenced ids upfront and check membership here.

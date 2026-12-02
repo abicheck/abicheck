@@ -76,7 +76,7 @@ _LEGEND = """| Cell | Meaning |
 | ✅ Yes | The backend's own parse populates this fact. |
 | ⚠️ Partial | Populated, but narrower or less precise than the sibling backend's value — the note says how. |
 | 🔧 Companion tool | Populated only when the optional LibTooling layout companion (`ABICHECK_CLANG_LAYOUT_TOOL`, G28 Phase 4) is configured; the plain `clang -ast-dump=json` parse computes no record layout. |
-| ❌ No | Never populated by this backend; the field keeps its model default. |
+| ❌ No | The declaration constructor leaves this field at its default. Notes describe values supplied by later passes. |
 | — n/a | No header-AST backend populates it — another layer owns the fact (DWARF, the ELF symbol table, the provenance pass), or nothing does. |"""
 
 

@@ -47,6 +47,7 @@ import AbiLean.AsmDeclaration
 import AbiLean.FloatingUserLiteral
 import AbiLean.BuiltinFloatingLiteral
 import AbiLean.StringLiteralArrays
+import AbiLean.EmbedResources
 import AbiLean.CharacterLiteralValues
 import AbiLean.ElaboratedEnumParameters
 import AbiLean.PreprocessingOperator

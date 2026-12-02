@@ -370,15 +370,12 @@ LEADING_ROWS: tuple[FactRow, ...] = (
         "Function",
         "is_compiler_generated",
         _FULL,
-        _NONE,
+        _PARTIAL,
         note=(
-            'castxml reads its own `artificial="1"` XML attribute (any '
-            "function-like element, not just Constructor/Destructor). clang "
-            "never derives this per-declaration -- it hardcodes False for "
-            "every Function it emits, which is still a correct answer, not "
-            "a gap: its own AST walk skips a node entirely whenever it is "
-            "`isImplicit`, so a node reaching `parse_functions()` is "
-            "structurally guaranteed to have been written by the user."
+            'CastXML reads its `artificial="1"` XML attribute on function-like '
+            "elements. Clang records generated equality from defaulted member "
+            "and hidden-friend comparisons. Its declaration walk skips other "
+            "implicit functions."
         ),
     ),
     FactRow(
@@ -411,6 +408,17 @@ LEADING_ROWS: tuple[FactRow, ...] = (
             "`extract.ownership_stamp` from the declaring file -- neither "
             "backend's parser sets it, and it is identical for both. "
             "Persisted in `AbiSnapshot.extraction_scope`."
+        ),
+    ),
+    FactRow(
+        "Function",
+        "module_export",
+        _OTHER,
+        _OTHER,
+        note=(
+            "The Clang module export pass records a primary module name and "
+            "direct import visibility after function parsing. CastXML supplies "
+            "no module export observation."
         ),
     ),
     # ── Variable ───────────────────────────────────────────────────────────

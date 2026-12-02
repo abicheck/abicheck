@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 354 / 407 | 354 | 110 | 53 |
+| C++26 | 361 / 407 | 361 | 117 | 46 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -61,7 +61,7 @@ enum parameter, preprocessing-operator, size-suffix, label, direct module
 export, module name, named and macro-expanded module import, interface partition,
 global module fragment, private module fragment, complete module files with
 conditional private fragments, namespaced module exports, primary module
-attributes, keywords and Unicode identifiers at that exact edition.
+attributes, keywords, Unicode identifiers and embedded resources at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -75,7 +75,7 @@ size-suffix, label, direct module export, module name, named and macro-expanded
 module import and interface partition schedules below, plus the shared global module and
 conditional module preprocessor fragment schedule, the complete module file
 schedule and the private fragment, namespaced module export, primary module
-attribute, keyword and Unicode identifier projections.
+attribute, keyword, Unicode identifier and embedded-resource projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -94,11 +94,48 @@ static lambdas add two. The C++26
 `final`, which used the `class-virt-specifier` head through C++23.
 Regenerate the C++26 column from the pinned source with
 `python research/standard-space/single-factors/import_grammar.py --cxx26-source PATH_TO_DRAFT/source`.
-The C++26 open list includes module interfaces, preprocessor imports, reflection and
-splicing, contracts, expansion statements, and the remaining pack-index
-forms. A registered head can also have open alternatives or checker gaps.
+The C++26 open list includes reflection and splicing, contracts, expansion
+statements, structured bindings, static assertion messages and the remaining
+pack-index forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Embedded resources
+
+The C++26 witness registers `embed-parameter`, `embed-parameter-seq`,
+`embed-prefixed-parameter`, `embed-standard-parameter`,
+`has-embed-expression`, `pp-balanced-token` and `pp-balanced-token-seq`.
+Two independent resource edits change a byte after an embedded zero and
+replace an empty resource with a one-byte resource. Direct and macro-expanded
+resource names cross with plain and nested parameter tokens. The clients
+check found, empty and missing resources and an unrecognized prefixed
+parameter. They also verify all 11 initialized elements, including padding.
+The library always exports the same `anchor`.
+
+The Clang header backend evaluates small, list-initialized `constexpr unsigned
+char` arrays on targets with eight-bit bytes. A byte edit in a resource produces
+`constant_changed` and `API_BREAK`, including after reuse of the same header
+path. Equal initialized bytes preserve the report. The producer supports up
+to 64 elements and records a value only when every element is available.
+The cache regression changes files already listed in Clang's dependency output.
+
+The [Lean certificate](../../../formal/lean/AbiLean/EmbedResources.lean)
+proves that 16 of 256 ordered comparisons are necessary and sufficient to
+cover the ordered pairs of complete initialized byte vectors. Both schedules
+build all 16 releases and check 12 equivalent-spelling controls. The receipt
+uses the exact byte vectors exported from Lean and checks them with compiler
+assertions before comparing saved abicheck snapshots.
+
+GCC 15.3 runs with strict diagnostics and `gnu::offset`. Clang 19.1.7
+recognizes `#embed` as an extension in C++26 mode and uses `clang::offset`.
+The unprefixed `offset` alternative remains open. CastXML 0.8.0 with Clang
+20.1.8 aborts while serializing an embed expression. Use the Clang backend
+for this witness.
+
+```bash
+python -m formal.experiments.embed_resources embed-full.json --cc g++-15
+python -m formal.experiments.embed_resources embed-compact.json --cc clang++ --reduced
+```
 
 ### Named namespace declarations and exports
 

@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import tempfile
+from collections.abc import Mapping
 from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -34,9 +35,17 @@ Outcome = tuple[bool, ...]
 
 
 def build_release(
-    root: Path, cc: str, flag: str, contents: str, *, pedantic: bool = True
+    root: Path,
+    cc: str,
+    flag: str,
+    contents: str,
+    *,
+    pedantic: bool = True,
+    resources: Mapping[str, bytes] | None = None,
 ) -> tuple[Path, Path]:
     root.mkdir()
+    for name, content in (resources or {}).items():
+        (root / name).write_bytes(content)
     api, library = root / "api.hpp", root / "libprobe.so"
     api.write_text(contents, encoding="utf-8")
     run(

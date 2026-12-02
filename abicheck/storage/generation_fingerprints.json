@@ -112,7 +112,7 @@
       "abicheck/extract/headers/castxml/enums.py": "e616c768543061d71812378dd92cbcb7b8d00afbb734bcb7b4b5334ee34042aa",
       "abicheck/extract/headers/castxml/explicit_instantiation.py": "02efd130ec0654aa7e4fb684b83c2be6c2273c85d58a6b6ca8fd1c90221e1616",
       "abicheck/extract/headers/castxml/function_type_cc.py": "629328f9a0e9c3842ef43c05e11ef3f781b9f5c351e3f14638ce54b91e36405a",
-      "abicheck/extract/headers/castxml/functions.py": "2624e3d9ffb6806b5b1532c560943a01f8f27424b2ac71bdf0b67a8f5c03fa7f",
+      "abicheck/extract/headers/castxml/functions.py": "defba61f246571b76500b4fd753c5b6b134ade112e69a869598a17417c7a2f8d",
       "abicheck/extract/headers/castxml/hidden_declarations.py": "500abf62faa042e1c33a3ef3897557e263f0c7b1060b60c323d8d34895f5b057",
       "abicheck/extract/headers/castxml/inline_variables.py": "60ee92e7a810d81f113a6f5fb4f218ea6287258948dc9a838fbdef37ef37ea32",
       "abicheck/extract/headers/castxml/location.py": "c986049bdd15b4d3319991abac468eb7c34ef812a9b10495f72fb52fba6c1d8a",
@@ -160,7 +160,7 @@
       "abicheck/extract/headers/clang/lambda_aliases.py": "cf5e277c87f013e70324553cc79efd5f386f281762981c703f8a742333a427d5",
       "abicheck/extract/headers/clang/lambda_pack_folds.py": "0adf081158baa2d296fb7a8b29fc1ac55ff6e2e58be0456661cddcbd9373ddd8",
       "abicheck/extract/headers/clang/layout_tool.py": "03490daf8db2a1d1711c9b8a67f8a78b3479dfef54cce9baffbb98ba8f49420c",
-      "abicheck/extract/headers/clang/literal_constant_probe.py": "dc4ac6ce1403df984b4d3b74c36e82d3073e90fdb8dda2f726e7fe9753a08c97",
+      "abicheck/extract/headers/clang/literal_constant_probe.py": "ce1cc47d93ee0b2806e08162882418d353e30b8f74840844ca678839eecb34ec",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
       "abicheck/extract/headers/clang/macro_qualifier.py": "f6b4d8d39639759ec555345358771937b77b7b490dae2a25ab99e077cd5d5728",
       "abicheck/extract/headers/clang/module_exports.py": "338c2453b723747b4ffce22983243274ac3357d7767f63e9d9c32a78eed29ed3",
@@ -268,9 +268,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "506068d9f24d949c3dd05a7a7a936ddd6af0e57da02252df2ada7205ba888919",
+    "fingerprint": "d419eac9521c29133eef7c2497ca5647c86b0375ee372bc84cc94cf68d85e190",
     "generation": 109,
-    "reason": "Record module namespace exports, UTF-8 export correlation and wrapped narrow string bytes."
+    "reason": "Record evaluated C++ array values and preserve the CastXML explicitness producer projection"
   },
   "resolver": {
     "files": {

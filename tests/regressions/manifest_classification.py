@@ -887,6 +887,7 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
         ),
         fixed_by=(2211,),
         seed_tests=(
+            "tests/test_family_f3_identity.py",
             "tests/test_private_module_fragment.py",
             "tests/test_surface_graph.py",
         ),

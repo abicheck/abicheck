@@ -223,6 +223,8 @@ jobs:
           diff -u ../fixtures/builtin_floating_literal.csv "$RUNNER_TEMP/builtin-floating-literal.csv"
           lake env lean --run StringLiteralArraysExport.lean > "$RUNNER_TEMP/string-literal-arrays.csv"
           diff -u ../fixtures/string_literal_arrays.csv "$RUNNER_TEMP/string-literal-arrays.csv"
+          lake env lean --run EmbedResourcesExport.lean > "$RUNNER_TEMP/embed-resources.csv"
+          diff -u ../fixtures/embed_resources.csv "$RUNNER_TEMP/embed-resources.csv"
           lake env lean --run CharacterLiteralValuesExport.lean > "$RUNNER_TEMP/character-literal-values.csv"
           diff -u ../fixtures/character_literal_values.csv "$RUNNER_TEMP/character-literal-values.csv"
           lake env lean --run ElaboratedEnumParametersExport.lean > "$RUNNER_TEMP/elaborated-enum-parameters.csv"
@@ -737,6 +739,8 @@ jobs:
           ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/clang-19/clang++"
           ln -s "$(command -v g++-14)" "$RUNNER_TEMP/clang-19/g++"
           export PATH="$RUNNER_TEMP/clang-19:$PATH"
+          python -m formal.experiments.embed_resources "$RUNNER_TEMP/language/embed-resources-c++26.json" \
+            --cc clang++ --reduced
           python -m formal.experiments.module_exports "$RUNNER_TEMP/language/private-module-fragment-c++26.json" \
             --cc clang++ --std c++26 --private-fragment --reduced
           python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/pp-private-module-fragment-c++26.json" \
