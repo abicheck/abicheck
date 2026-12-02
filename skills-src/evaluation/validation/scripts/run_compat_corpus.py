@@ -21,7 +21,9 @@ conda-forge release pairs with cited ground truth), writes one JSON result per
 pair, and gates the run:
 
 * a known-**compatible** pair fails on any BREAKING or API_BREAK finding
-  that compatibility policy actually scored. A finding the report marks
+  that compatibility policy actually scored. An evaluated finding carries
+  the report's compatibility decision, including evidence-dependent risk.
+  A finding the report marks
   ``compatibility_evaluation_status: NOT_EVALUATED`` (contract relevance
   unproven, ``gate_contribution`` 0) is still counted, under
   ``<kind> (not evaluated)``, but as a non-breaking count: re-deriving a
@@ -163,11 +165,7 @@ def load_baseline(path: Path) -> dict[str, dict[str, int]] | None:
 
 
 def _kind_category(kind: str) -> str:
-    """``breaking`` / ``api_break`` / ``other`` for a ChangeKind value.
-
-    Uses the registry-derived partitions rather than the report's own
-    severity strings, so the gate's notion of "a break" is the product's.
-    """
+    """Fall back to the intrinsic kind for reports without policy decisions."""
     from abicheck.checker_policy import API_BREAK_KINDS, BREAKING_KINDS, ChangeKind
 
     try:
@@ -182,19 +180,37 @@ def _kind_category(kind: str) -> str:
 
 
 def summarize_report(report: dict) -> dict:
-    """Reduce one ``abicheck compare`` JSON to verdict + counts by kind."""
+    """Keep per-kind counts and the report's compatibility decisions."""
+    from abicheck.model.change_catalog.registry import Verdict
+
     changes = report.get("changes") or report.get("findings") or []
     counts: dict[str, int] = {}
+    categories: dict[str, dict[str, int]] = {}
     for c in changes:
         if isinstance(c, dict) and isinstance(c.get("kind"), str):
             key = c["kind"]
+            decision = c.get("compatibility_decision")
             if c.get("compatibility_evaluation_status") == NOT_EVALUATED:
                 key += NOT_EVALUATED_SUFFIX
+                category = "other"
+            elif decision in (Verdict.BREAKING, Verdict.API_BREAK):
+                category = decision.lower()
+            elif decision in (
+                Verdict.NO_CHANGE,
+                Verdict.COMPATIBLE,
+                Verdict.COMPATIBLE_WITH_RISK,
+            ):
+                category = "other"
+            else:
+                category = _kind_category(key)
             counts[key] = counts.get(key, 0) + 1
+            by_kind = categories.setdefault(category, {})
+            by_kind[key] = by_kind.get(key, 0) + 1
     verdict = report.get("verdict") or (report.get("summary") or {}).get("verdict")
     out: dict[str, Any] = {
         "verdict": verdict,
         "counts_by_kind": dict(sorted(counts.items())),
+        "counts_by_category": categories,
     }
     if not verdict:
         # abicheck reached no verdict: a refused comparison (``not_comparable``
@@ -216,15 +232,20 @@ def pair_totals(result: dict) -> dict:
     non_breaking: dict[str, int] = {}
     kinds_seen: set[str] = set()
     for lib in (result.get("libraries") or {}).values():
-        for kind, n in (lib.get("counts_by_kind") or {}).items():
-            kinds_seen.add(kind)
-            cat = _kind_category(kind)
-            if cat == "breaking":
-                breaking += n
-            elif cat == "api_break":
-                api_break += n
+        categories = lib.get("counts_by_category")
+        if categories is None:
+            categories = {}
+            for kind, n in (lib.get("counts_by_kind") or {}).items():
+                categories.setdefault(_kind_category(kind), {})[kind] = n
+        for category, counts in categories.items():
+            kinds_seen.update(counts)
+            if category == "breaking":
+                breaking += sum(counts.values())
+            elif category == "api_break":
+                api_break += sum(counts.values())
             else:
-                non_breaking[kind] = non_breaking.get(kind, 0) + n
+                for kind, n in counts.items():
+                    non_breaking[kind] = non_breaking.get(kind, 0) + n
     return {
         "breaking": breaking,
         "api_break": api_break,
