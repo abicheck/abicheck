@@ -134,7 +134,7 @@ on:
       python-version:
         description: 'Python version for setup-python.'
         type: string
-        default: '3.13'
+        default: '3.14'
     outputs:
       posted:
         description: "'true' when a comment was created, updated or cleared."
