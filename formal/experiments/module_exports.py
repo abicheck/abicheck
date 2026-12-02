@@ -9,11 +9,9 @@ import tempfile
 from itertools import product
 from pathlib import Path
 
-from abicheck.storage.snapshot_codec import save_snapshot
 from abicheck.workflows.compare.execute import run_compare_request
 from abicheck.workflows.request_inputs import InputSpec
 from abicheck.workflows.service_requests import CompareRequest
-from abiforge.checkers.abicheck import snapshot
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.module_exports import (
     FUNCTIONS,
@@ -29,6 +27,8 @@ from abiforge.model.module_exports import (
 from abiforge.run.single_factors import run
 from abiforge.run.toolchains import std_flag_for_driver
 
+from .compiled_module import capture_interface, compile_interface
+
 TABLE = Path(__file__).resolve().parents[1] / "fixtures/module_exports.csv"
 EDITIONS = ("c++20", "c++23", "c++26")
 
@@ -40,41 +40,7 @@ def build(
     source, library = root / "api.cppm", root / "libprobe.so"
     source.write_text(interface(state))
     flag = f"-std={standard}"
-    version = run([compiler, "--version"], root).stdout.lower()
-    if "clang" in version:
-        pcm = root / f"{MODULE}.pcm"
-        run(
-            [
-                compiler,
-                flag,
-                "-pedantic-errors",
-                "-fPIC",
-                "--precompile",
-                source,
-                "-o",
-                pcm,
-            ],
-            root,
-        )
-        run([compiler, flag, "-fPIC", "-c", pcm, "-o", "provider.o"], root)
-        flags = [flag, f"-fmodule-file={MODULE}={pcm}"]
-    else:
-        flags = [flag, "-fmodules-ts"]
-        run(
-            [
-                compiler,
-                *flags,
-                "-pedantic-errors",
-                "-fPIC",
-                "-x",
-                "c++",
-                "-c",
-                source,
-                "-o",
-                "provider.o",
-            ],
-            root,
-        )
+    flags = compile_interface(root, source, MODULE, standard, compiler)
     objects = ["provider.o"]
     if state[2] == 2:
         source_impl = root / "implementation.cpp"
@@ -118,15 +84,8 @@ def build(
     run([compiler, "binary-client.o", library, "-o", "binary-client"], root)
     run([root / "binary-client"], root)
 
-    snap = snapshot(
-        library, [source], version="1", is_cxx=True, backend="clang", gcc_options=flag
-    )
-    if not snap.from_headers or snap.ast_producer != "clang":
-        raise ValueError(f"{root}: Clang header data unavailable")
-    path = root / "snapshot.json"
-    save_snapshot(snap, path)
     first, second = outcomes
-    return path, (first, second)
+    return capture_interface(root, source, library, standard), (first, second)
 
 
 def check_pair(

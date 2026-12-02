@@ -163,7 +163,7 @@
       "abicheck/extract/headers/clang/literal_constant_probe.py": "dc4ac6ce1403df984b4d3b74c36e82d3073e90fdb8dda2f726e7fe9753a08c97",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
       "abicheck/extract/headers/clang/macro_qualifier.py": "f6b4d8d39639759ec555345358771937b77b7b490dae2a25ab99e077cd5d5728",
-      "abicheck/extract/headers/clang/module_exports.py": "570bc59219d314508a730c3b4bf691dc21db365a964adb3669cef947f53e2a8f",
+      "abicheck/extract/headers/clang/module_exports.py": "bf4b61426beccbf28609314e82c1f2b02a682fe78a2f5350565ffa29caf86579",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_parameters.py": "7b5ce87d3f9f584b535c560fb8d4361017b5cbd4645ac690680239622dc02a5c",
       "abicheck/extract/headers/clang/pack_index_values.py": "8be87ea50ada5dbf9f209a3a4821a911f72be0a65137e771c7056ddebb403e7d",
@@ -265,9 +265,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "c5a9e9ee834f53a111666342686e3ae84724230575d168c00643ee2e677553b3",
+    "fingerprint": "cab2e4de9aee6c03d0a4f5364eaeb34cba79453844a866995c254cdca6e0abc1",
     "generation": 108,
-    "reason": "Retain Clang module import visibility for direct C-linkage declarations."
+    "reason": "Canonicalize whitespace within qualified C++ module names from Clang header evidence."
   },
   "resolver": {
     "files": {

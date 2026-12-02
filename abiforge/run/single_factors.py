@@ -70,6 +70,10 @@ from abiforge.model.module_exports import (
     HEAD as MODULE_EXPORT_HEAD,
     MIN_EDITION as MODULE_EXPORT_EDITION,
 )
+from abiforge.model.module_names import (
+    HEADS as MODULE_NAME_HEADS,
+    MIN_EDITION as MODULE_NAME_EDITION,
+)
 from abiforge.model.named_unicode import (
     HEADS as NAMED_UNICODE_HEADS,
     MIN_EDITION as NAMED_UNICODE_EDITION,
@@ -174,6 +178,8 @@ def grammar_inventory():
             registered.update(LABEL_HEADS)
         if edition.year >= MODULE_EXPORT_EDITION:
             registered.add(MODULE_EXPORT_HEAD)
+        if edition.year >= MODULE_NAME_EDITION:
+            registered.update(MODULE_NAME_HEADS)
         if edition.year >= FLOATING_USER_LITERAL_EDITION:
             registered.add(FLOATING_USER_LITERAL_HEAD)
         if edition.year >= THREE_WAY_EDITION:

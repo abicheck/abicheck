@@ -43,9 +43,9 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | 2 | 0 |
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
-| C++20 | 319 / 332 | 319 | 73 | 13 |
-| C++23 | 331 / 351 | 331 | 87 | 20 |
-| C++26 | 334 / 407 | 334 | 90 | 73 |
+| C++20 | 321 / 332 | 321 | 75 | 11 |
+| C++23 | 333 / 351 | 333 | 89 | 18 |
+| C++26 | 336 / 407 | 336 | 92 | 71 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -56,8 +56,8 @@ three-way comparison, defaulted equality, hidden-friend equality,
 static and explicit-object lambdas, pack-index, enum-import, alternative
 operator, named Unicode, basic assembly, floating user-defined literal,
 built-in floating literal, narrow string array, character literal, elaborated
-enum parameter, preprocessing-operator, size-suffix, label and direct module
-export replays at that exact edition.
+enum parameter, preprocessing-operator, size-suffix, label, direct module
+export and module name replays at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -66,7 +66,7 @@ defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index, enum-import, alternative operator, named Unicode, basic assembly,
 floating user-defined literal, built-in floating literal, narrow string array,
 character literal, elaborated enum parameter, preprocessing-operator,
-size-suffix, label and direct module export schedules below. The explicit-object
+size-suffix, label, direct module export and module name schedules below. The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
@@ -89,6 +89,36 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Qualified module names and initializer dependencies
+
+The `module-name` and `module-name-qualifier` witness varies the two
+components of a dotted name and the need for dynamic initialization
+independently. GCC and Clang compile an importer for the current name
+and reject each of the other three names. The original importer object
+always references the stable C-linkage function. It also references the
+module initializer in releases with dynamic initialization.
+
+Lean proves that **64 of 1024** ordered pairs are necessary and sufficient
+to preserve the name and initializer dependency of each release. Both
+schedules compile all 32 releases, compare 24 spelling controls, and
+check all 64 ordered name-and-dependency combinations with the linker.
+The original importer still links after a rename if its object only
+references the C function. A reference to the old initializer causes a
+link failure when that name disappears.
+
+Clang snapshots retain the previous and new module names in a source
+API finding for the function. They also report the changed ELF
+initializer symbols independently. The checker keeps its existing ELF
+removal grade without frozen-client evidence. Whitespace around the
+qualifier dot preserves the stored name. The experiment uses direct
+global C-linkage functions in primary interfaces on Linux ELF. General
+module re-exports, partitions, and the CastXML path remain open.
+
+```sh
+python -m formal.experiments.module_names module-names-full.json --std c++20 --cc g++
+python -m formal.experiments.module_names module-names-compact.json --std c++20 --cc clang++ --reduced
+```
 
 ### Direct function exports of a named module
 

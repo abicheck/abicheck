@@ -13,7 +13,7 @@ from .ast_inner import ast_inner
 
 _INTERFACE_SUFFIXES = {".cppm", ".ixx", ".mpp", ".cxxm", ".ccm", ".c++m"}
 _INTERFACE = re.compile(
-    r"\s*export\s+module\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*;", re.ASCII
+    r"\s*export\s+module\s+([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)\s*;", re.ASCII
 )
 
 
@@ -27,7 +27,7 @@ def _primary_interface(path: str) -> str | None:
     except (OSError, UnicodeError):
         return None
     match = _INTERFACE.match(text)
-    return match[1] if match else None
+    return "".join(match[1].split()) if match else None
 
 
 def stamp_module_exports(root: Any, functions: Iterable[Function]) -> None:

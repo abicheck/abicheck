@@ -15,8 +15,6 @@ def module_export_changes(mangled: str, old: Function, new: Function) -> list[Ch
     if (
         before is None
         or after is None
-        or before[0] != after[0]
-        or before[1] == after[1]
         or not old.is_extern_c
         or not new.is_extern_c
         or old.mangled != new.mangled
@@ -24,15 +22,30 @@ def module_export_changes(mangled: str, old: Function, new: Function) -> list[Ch
         or not is_binary_exported(new)
     ):
         return []
-    direction = "no longer exported" if before[1] else "now exported"
+    old_module, old_exported = before
+    new_module, new_exported = after
+    if before == after or not (old_exported or new_exported):
+        return []
+    direction = "no longer exported" if old_exported else "now exported"
+    module = old_module if old_exported else new_module
+    description = f"Function {new.name} is {direction} to importers of module {module}"
+    old_value = "exported" if old_exported else "not exported"
+    new_value = "exported" if new_exported else "not exported"
+    if old_module != new_module:
+        old_value = old_module if old_exported else old_value
+        new_value = new_module if new_exported else new_value
+        if old_exported and new_exported:
+            description = (
+                f"Function {new.name} moved from module {old_module} to {new_module}"
+            )
     return [
         make_change(
-            ChangeKind.FUNC_REMOVED if before[1] else ChangeKind.FUNC_ADDED,
+            ChangeKind.FUNC_REMOVED if old_exported else ChangeKind.FUNC_ADDED,
             symbol=mangled,
             name=new.name,
-            description=f"Function {new.name} is {direction} to importers of module {after[0]}",
-            old_value="exported" if before[1] else "not exported",
-            new_value="exported" if after[1] else "not exported",
+            description=description,
+            old_value=old_value,
+            new_value=new_value,
             entity_id=old.entity_id or new.entity_id,
         )
     ]
