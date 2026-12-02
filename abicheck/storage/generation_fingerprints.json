@@ -264,7 +264,7 @@
     },
     "fingerprint": "7ef3d27e7fa2ec226009d27c2145a314153da1414bfe2cf44c13abcf7dbe4094",
     "generation": 108,
-    "reason": "Retain exact compile-time values of direct floating literals independently of type spelling."
+    "reason": "Keep generation 108 for the C++ declarator, constraint and literal evidence on the unified storage ledger."
   },
   "resolver": {
     "files": {
@@ -341,6 +341,6 @@
     },
     "fingerprint": "0b7731e0d25998e55f7f014f1dc5ff701947c1fa17cb026bd3c91ffb19334289",
     "generation": 19,
-    "reason": "Retain evidence for direct basic asm string payloads in inline bodies."
+    "reason": "Keep generation 19 for the coroutine, assembly and preprocessor evidence on the unified storage ledger."
   }
 }

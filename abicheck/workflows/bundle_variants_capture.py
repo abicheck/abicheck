@@ -400,8 +400,8 @@ def _write_package(
 ) -> tuple[dict[str, dict[str, str]], dict[str, tuple[str, ...]]]:
     from ..project_snapshot_store import DirectoryObjectStore, write_project_manifest
     from ..storage.bundle_facts_package import write_bundle_facts_package
+    from ..storage.generation_ledger import this_build_generations
     from ..storage.package import ArtifactRef, ObjectRef, PackageManifest, VariantRef
-    from ..storage.versioning import this_build_generations
     from .bundle_facts_capture import capture_bundle_facts
 
     store = DirectoryObjectStore(staging)

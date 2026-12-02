@@ -99,6 +99,20 @@ from .dto import (
     types_from_dto,
     types_to_dto,
 )
+from .generation_ledger import (
+    EXTRACTOR_GENERATION,
+    LEDGER,
+    RESOLVER_GENERATION,
+    SOURCE_GENERATION,
+    UNSTATED_GENERATION,
+    FactGenerations,
+    GenerationAxis,
+    GenerationStep,
+    spelling_change_at,
+    spelling_steps_between,
+    steps_on_axis,
+    this_build_generations,
+)
 from .import_baseline_set import export_baseline_set, import_baseline_set
 from .import_bundle_facts import (
     BUNDLE_FACTS_ARTIFACT_TYPE,
@@ -140,6 +154,12 @@ from .package import (
     object_relpath,
     variant_ref_relpath,
 )
+from .reader_compatibility import (
+    GENERATION_DRIFT_NOTICE_MARKER,
+    ReaderCompatibility,
+    check_reader_compatibility,
+    reader_generation_compatibility,
+)
 from .sectioned_document import (
     SECTION_SCHEMA_VERSIONS_KEY,
     SECTIONS_KEY,
@@ -147,25 +167,20 @@ from .sectioned_document import (
     is_sectioned_document,
     to_sectioned_document,
 )
+from .storage_versions import (
+    COMPARISON_CONTRACT_VERSION,
+    PACKAGE_FORMAT_VERSION,
+    UNSTATED_VERSION,
+    ProducerIdentity,
+    StorageVersions,
+    stated_count,
+    stated_version,
+)
 from .variant_composition import (
     read_variant_composition_degraded_members,
     read_variant_composition_inventory_complete,
     read_variant_composition_library_filenames,
     read_variant_composition_manifest_payload,
-)
-from .versioning import (
-    COMPARISON_CONTRACT_VERSION,
-    EXTRACTOR_GENERATION,
-    GENERATION_DRIFT_NOTICE_MARKER,
-    PACKAGE_FORMAT_VERSION,
-    RESOLVER_GENERATION,
-    SOURCE_GENERATION,
-    UNSTATED_VERSION,
-    ProducerIdentity,
-    ReaderCompatibility,
-    StorageVersions,
-    check_reader_compatibility,
-    reader_generation_compatibility,
 )
 
 __all__ = [
@@ -186,12 +201,16 @@ __all__ = [
     "EntityId",
     "EntityKind",
     "FactAvailability",
+    "FactGenerations",
     "FactStatus",
     "GENERATION_DRIFT_NOTICE_MARKER",
     "GRAPH_SECTION_KIND",
+    "GenerationAxis",
+    "GenerationStep",
     "IdentityConflict",
     "InMemoryObjectStore",
     "LAYOUT_SECTION_KIND",
+    "LEDGER",
     "LEGACY_SECTION_KINDS",
     "MANIFEST_RELPATH",
     "ObjectRef",
@@ -215,6 +234,7 @@ __all__ = [
     "SectionDTO",
     "StorageVersions",
     "TYPES_SECTION_KIND",
+    "UNSTATED_GENERATION",
     "UNSTATED_VERSION",
     "VariantRef",
     "artifact_object_refs",
@@ -264,8 +284,14 @@ __all__ = [
     "semantic_digest",
     "semantic_ir_from_dto",
     "semantic_ir_to_dto",
+    "spelling_change_at",
+    "spelling_steps_between",
     "split_legacy_document",
+    "stated_count",
+    "stated_version",
+    "steps_on_axis",
     "strip_capture_metadata",
+    "this_build_generations",
     "to_sectioned_document",
     "types_from_dto",
     "types_to_dto",

@@ -16,13 +16,13 @@ import pytest
 from abicheck.checker import compare
 from abicheck.model.bundle_facts import BundleFacts
 from abicheck.model.snapshot import AbiSnapshot
-from abicheck.storage import versioning
 from abicheck.storage.bundle_facts_package import (
     read_bundle_facts_package,
     write_bundle_facts_package,
 )
 from abicheck.storage.package import InMemoryObjectStore
 from abicheck.workflows.bundle_facts_capture import capture_bundle_facts
+from tests._generation_axis_patch import patch_generation_axis
 
 WRITER = 3
 
@@ -75,8 +75,8 @@ def test_bundle_notice_matches_the_project_snapshot_surface(
     axis: str, state: str, ret: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The BundleFacts drift notice matches the ProjectSnapshot surface and never moves the verdict."""
-    monkeypatch.setattr(versioning, "EXTRACTOR_GENERATION", WRITER)
-    monkeypatch.setattr(versioning, "RESOLVER_GENERATION", WRITER)
+    patch_generation_axis(monkeypatch, "EXTRACTOR_GENERATION", WRITER)
+    patch_generation_axis(monkeypatch, "RESOLVER_GENERATION", WRITER)
     stated: int | None = {
         "same": WRITER,
         "older": WRITER - 1,

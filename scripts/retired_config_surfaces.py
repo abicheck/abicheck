@@ -8,6 +8,14 @@ from __future__ import annotations
 
 RETIRED_CONFIG_SURFACES: tuple[tuple[str, tuple[str, ...], frozenset[str]], ...] = (
     (
+        "abicheck/storage/versioning.py (split by ADR-062 D2 into generation_ledger.py, storage_versions.py and reader_compatibility.py)",
+        (
+            "storage/versioning.py",
+            "storage.versioning",
+        ),
+        frozenset(),
+    ),
+    (
         "ADR-091 R3/R13 config keys (acknowledgment: -> acknowledgments:, source.method -> sources.method)",
         ("source.method", "acknowledgment.file", "acknowledgment.breaks"),
         frozenset(

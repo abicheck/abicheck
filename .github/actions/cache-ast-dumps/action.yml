@@ -53,7 +53,7 @@ runs:
     # catalog/example sources (headers), the toolchain versions, and the whole
     # abicheck package source. The package hash is not optional: a dump is a
     # function of the extractor's code (argv builders, header-dialect and
-    # target inference, EXTRACTOR_GENERATION in storage/versioning.py), so a
+    # target inference, EXTRACTOR_GENERATION in storage/generation_ledger.py), so a
     # cache keyed only on the toolchain and on ast_config.py could restore
     # entries an older extractor wrote and serve them to a newer one. Unchanged inputs mean an
     # exact hit, and actions/cache skips the save on an exact hit, so a run

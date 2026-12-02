@@ -33,12 +33,18 @@ def test_key_hashes_the_whole_abicheck_package():
 
 
 def test_package_hash_covers_extractor_generation_module():
-    # EXTRACTOR_GENERATION (storage/versioning.py) is the knob that says "this
-    # binary now yields a different surface"; the key must hash the file it lives in.
-    generation_file = REPO / "abicheck" / "storage" / "versioning.py"
-    assert "EXTRACTOR_GENERATION" in generation_file.read_text(encoding="utf-8")
+    # EXTRACTOR_GENERATION (storage/generation_ledger.py) is the knob that says
+    # "this binary now yields a different surface"; the key must hash the file
+    # that declares it. The head is derived, so read the runtime value and the
+    # module it is defined in rather than regex-parsing a literal.
+    from abicheck.storage import generation_ledger
+    from abicheck.storage.generation_ledger import EXTRACTOR_GENERATION
+
+    assert isinstance(EXTRACTOR_GENERATION, int) and EXTRACTOR_GENERATION >= 1
+    generation_file = (REPO / "abicheck" / "storage" / "generation_ledger.py").resolve()
+    assert Path(generation_ledger.__file__).resolve() == generation_file
     covered = {p.resolve() for p in (REPO / "abicheck").glob("**/*.py")}
-    assert generation_file.resolve() in covered
+    assert generation_file in covered
 
 
 def test_key_keeps_toolchain_and_header_inputs():

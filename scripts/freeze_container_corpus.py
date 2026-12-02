@@ -76,7 +76,10 @@ def _commit() -> str:
 
 
 def _generations() -> dict[str, int]:
-    from abicheck.storage.versioning import EXTRACTOR_GENERATION, RESOLVER_GENERATION
+    from abicheck.storage.generation_ledger import (
+        EXTRACTOR_GENERATION,
+        RESOLVER_GENERATION,
+    )
 
     return {"extractor": EXTRACTOR_GENERATION, "resolver": RESOLVER_GENERATION}
 

@@ -12,8 +12,9 @@ from typing import Any
 
 import pytest
 
-from abicheck.storage import generation_scope as scope, versioning
+from abicheck.storage import generation_scope as scope
 from scripts import record_generation_fingerprints as script
+from tests._generation_axis_patch import patch_generation_axis
 
 
 def _main_text(extractor: int) -> str:
@@ -28,7 +29,7 @@ def record(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     written: dict[str, Any] = {}
     monkeypatch.setattr(scope, "load_record", lambda: dict(state))
     monkeypatch.setattr(scope, "write_record", lambda data: written.update(data))
-    monkeypatch.setattr(versioning, "EXTRACTOR_GENERATION", 85)
+    patch_generation_axis(monkeypatch, "EXTRACTOR_GENERATION", 85)
     monkeypatch.setattr(
         script,
         "_entry",
@@ -99,6 +100,6 @@ def test_a_main_record_without_the_axis_fails_closed(record: dict[str, Any]) -> 
 def test_a_constant_not_equal_to_the_record_is_refused(
     record: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(versioning, "EXTRACTOR_GENERATION", 86)
+    patch_generation_axis(monkeypatch, "EXTRACTOR_GENERATION", 86)
     assert _run(_argv("--reason", "x"), _main_text(84)) == 2
     assert record == {}

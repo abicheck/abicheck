@@ -37,7 +37,7 @@ from abicheck.storage.dto import (
 from abicheck.storage.import_v1 import import_legacy_snapshot as _import_legacy_snapshot
 from abicheck.storage.package import ArtifactRef, ObjectRef, PackageManifest, VariantRef
 from abicheck.storage.package_publish import versioned_ref_relpath
-from abicheck.storage.versioning import StorageVersions
+from abicheck.storage.storage_versions import StorageVersions
 from tests._project_manifest_reader import read_project_manifest
 
 

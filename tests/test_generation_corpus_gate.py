@@ -1,10 +1,11 @@
 """``check_ai_readiness.py``'s ``generation-corpus`` gate
-(``scripts/generation_corpus_gate.py``): bumping ``EXTRACTOR_GENERATION``
-requires an audited ``SPELLING_MIGRATIONS`` row and a frozen corpus entry (or
-skip note) for the generation being retired."""
+(``scripts/generation_corpus_gate.py``): the extractor generation head is
+``max(SPELLING_MIGRATIONS)``, so bumping it means appending an audited row
+and freezing a corpus entry (or skip note) for the generation being retired."""
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import json
 import re
@@ -20,14 +21,9 @@ gate = importlib.util.module_from_spec(_SPEC)
 sys.modules["generation_corpus_gate"] = gate
 _SPEC.loader.exec_module(gate)
 
-_VERSIONING = gate.VERSIONING.read_text(encoding="utf-8")
 _MIGRATIONS = gate.MIGRATIONS.read_text(encoding="utf-8")
 _MANIFEST = json.loads((gate.CORPUS / "manifest.json").read_text(encoding="utf-8"))
-_CURRENT = int(gate._GENERATION.search(_VERSIONING).group(1))
-
-
-def _bumped(versioning: str, to: int) -> str:
-    return gate._GENERATION.sub(f"EXTRACTOR_GENERATION = {to}", versioning)
+_HEAD = max(gate._rows(ast.parse(_MIGRATIONS)))
 
 
 def _with_row(migrations: str, generation: int, reason: str) -> str:
@@ -39,6 +35,26 @@ def _with_row(migrations: str, generation: int, reason: str) -> str:
     return head + row + anchor + tail
 
 
+def _without_row(migrations: str, generation: int) -> str:
+    """*migrations* with the literal row for *generation* removed (a row may
+    span several lines; it ends before the next row or the closing brace)."""
+    out: list[str] = []
+    skipping = False
+    for line in migrations.splitlines(keepends=True):
+        if line.startswith(f"    {generation}: "):
+            skipping = True
+            continue
+        if skipping:
+            if re.match(r"    \d+: |\}", line):
+                skipping = False
+            else:
+                continue
+        out.append(line)
+    result = "".join(out)
+    assert result != migrations, f"no row for generation {generation} to remove"
+    return result
+
+
 def _frozen(manifest: dict, generation: int) -> dict:
     out = json.loads(json.dumps(manifest))
     out["entries"][str(generation)] = {"snapshot": "gen1/corpus.json.gz"}
@@ -46,17 +62,23 @@ def _frozen(manifest: dict, generation: int) -> dict:
 
 
 def test_repository_state_passes() -> None:
-    assert gate.evaluate(_VERSIONING, _MIGRATIONS, _MANIFEST, gate.CORPUS) == []
+    assert gate.evaluate(_MIGRATIONS, _MANIFEST, gate.CORPUS) == []
 
 
-def test_bump_without_a_row_fails() -> None:
-    problems = gate.evaluate(
-        _bumped(_VERSIONING, _CURRENT + 1),
-        _MIGRATIONS,
-        _frozen(_MANIFEST, _CURRENT),
-        gate.CORPUS,
-    )
-    assert any(f"no row for generation {_CURRENT + 1}" in p for p in problems)
+def test_head_is_derived_from_the_rows_and_matches_the_runtime_ledger() -> None:
+    from abicheck.storage.generation_ledger import EXTRACTOR_GENERATION
+
+    assert _HEAD == EXTRACTOR_GENERATION
+
+
+def test_row_gap_is_reported() -> None:
+    gap = 2
+    problems = gate.evaluate(_without_row(_MIGRATIONS, gap), _MANIFEST, gate.CORPUS)
+    assert problems == [
+        f"SPELLING_MIGRATIONS has a gap: no row for generation {gap} "
+        f"(head is {_HEAD}): audit that bump's extractor diff and "
+        "record the spelling rewrites it introduced, or why there are none"
+    ]
 
 
 @pytest.mark.parametrize(
@@ -71,9 +93,8 @@ def test_bump_without_a_row_fails() -> None:
 )
 def test_bump_with_a_placeholder_reason_fails(reason: str) -> None:
     problems = gate.evaluate(
-        _bumped(_VERSIONING, _CURRENT + 1),
-        _with_row(_MIGRATIONS, _CURRENT + 1, reason),
-        _frozen(_MANIFEST, _CURRENT),
+        _with_row(_MIGRATIONS, _HEAD + 1, reason),
+        _frozen(_MANIFEST, _HEAD),
         gate.CORPUS,
     )
     assert [p for p in problems if "placeholder reason" in p], problems
@@ -81,49 +102,40 @@ def test_bump_with_a_placeholder_reason_fails(reason: str) -> None:
 
 def test_bump_without_freezing_the_retired_generation_fails() -> None:
     problems = gate.evaluate(
-        _bumped(_VERSIONING, _CURRENT + 1),
-        _with_row(_MIGRATIONS, _CURRENT + 1, "abc1234: new fact X, no respelling"),
+        _with_row(_MIGRATIONS, _HEAD + 1, "abc1234: new fact X, no respelling"),
         _MANIFEST,
         gate.CORPUS,
     )
     assert len(problems) == 1
-    assert re.search(rf"generation {_CURRENT} is retired", problems[0])
+    assert re.search(rf"generation {_HEAD} is retired", problems[0])
 
 
 def test_complete_bump_passes_with_a_snapshot_or_a_skip_note() -> None:
-    versioning = _bumped(_VERSIONING, _CURRENT + 1)
-    migrations = _with_row(
-        _MIGRATIONS, _CURRENT + 1, "abc1234: new fact X, no respelling"
-    )
-    assert (
-        gate.evaluate(versioning, migrations, _frozen(_MANIFEST, _CURRENT), gate.CORPUS)
-        == []
-    )
+    migrations = _with_row(_MIGRATIONS, _HEAD + 1, "abc1234: new fact X, no respelling")
+    assert gate.evaluate(migrations, _frozen(_MANIFEST, _HEAD), gate.CORPUS) == []
     skipped = json.loads(json.dumps(_MANIFEST))
-    skipped["skipped"][str(_CURRENT)] = "its code cannot run any more on this toolchain"
-    assert gate.evaluate(versioning, migrations, skipped, gate.CORPUS) == []
+    skipped["skipped"][str(_HEAD)] = "its code cannot run any more on this toolchain"
+    assert gate.evaluate(migrations, skipped, gate.CORPUS) == []
 
 
 def test_entry_naming_a_missing_file_fails() -> None:
     manifest = json.loads(json.dumps(_MANIFEST))
     first = min(manifest["entries"], key=int)
     manifest["entries"][first]["snapshot"] = "gen999/absent.json.gz"
-    problems = gate.evaluate(_VERSIONING, _MIGRATIONS, manifest, gate.CORPUS)
+    problems = gate.evaluate(_MIGRATIONS, manifest, gate.CORPUS)
     assert problems == [
         f"frozen corpus entry for generation {first} names a missing file absent.json.gz"
     ]
 
 
 def test_missing_manifest_fails() -> None:
-    problems = gate.evaluate(_VERSIONING, _MIGRATIONS, None, gate.CORPUS)
+    problems = gate.evaluate(_MIGRATIONS, None, gate.CORPUS)
     assert any("manifest.json is missing" in p for p in problems)
 
 
 def test_gate_placeholders_agree_with_the_runtime_predicate() -> None:
     """The stdlib gate reads PLACEHOLDER_REASONS from source; the runtime
     helper must refuse the same set."""
-    import ast
-
     from abicheck.storage.generation_spelling_types import (
         PLACEHOLDER_REASONS,
         is_placeholder_reason,

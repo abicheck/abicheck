@@ -47,7 +47,7 @@ from abicheck.storage.project_package_archive import (
     pack_project_package,
     unpack_project_package,
 )
-from abicheck.storage.versioning import PACKAGE_FORMAT_VERSION
+from abicheck.storage.storage_versions import PACKAGE_FORMAT_VERSION
 from tests._project_manifest_reader import read_project_manifest
 
 _MISSING = "sha256:" + "1" * 64

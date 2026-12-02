@@ -19,11 +19,11 @@
 A single-file snapshot records the ``(extractor, resolver, source)``
 generations of the build that *extracted its facts* under the top-level
 ``fact_generations`` key. An absent key reads as
-:data:`~.versioning.UNSTATED_GENERATION` (a snapshot written before the stamp
+:data:`~.generation_ledger.UNSTATED_GENERATION` (a snapshot written before the stamp
 existed), never as "current".
 
 On load, the stated generations go through the same owner every package read
-uses, :func:`~.versioning.reader_generation_compatibility`, and a drift (or an
+uses, :func:`~.reader_compatibility.reader_generation_compatibility`, and a drift (or an
 unstated extractor generation) becomes a runtime ``load_notice`` that reaches
 ``DiffResult.coverage_warnings``.
 
@@ -32,10 +32,10 @@ say how to read the older spelling, or every baseline dumped before the bump
 diffs a renamed spelling as a real change (field report: castxml's undeduced
 ``AutoType`` became ``auto`` at generation 6, and a stored ``AutoType&``
 return compared against a fresh ``auto&`` read as ``func_return_changed``).
-:data:`SPELLING_MIGRATIONS` holds one row per extractor generation: either the
-spelling rewrites that generation introduced, or the reason it introduced
-none. ``tests/test_snapshot_generation_migration.py`` fails when
-``EXTRACTOR_GENERATION`` moves without a row. Each applied rewrite is
+The generation ledger (:mod:`.generation_ledger`) declares one step per
+extractor generation, each carrying the spelling rewrites that generation
+introduced or the reason it introduced none. Rewrites are looked up through
+the ledger, never a separate table, and a bump is one new step. Each applied rewrite is
 reported as a load notice (record before disposing, ADR-067), never applied
 silently.
 """
@@ -54,15 +54,17 @@ from .castxml_base_offset_migration import migrate_castxml_base_offsets
 from .castxml_noexcept_migration import migrate_castxml_noexcept
 from .clang_vtable_base_migration import migrate_clang_vtable_bases
 from .dwarf_field_size_migration import migrate_dwarf_field_size_unknown
-from .generation_spelling_rows import SPELLING_MIGRATIONS
-from .versioning import (
+from .generation_ledger import (
     EXTRACTOR_GENERATION,
-    GENERATION_DRIFT_NOTICE_MARKER,
     UNSTATED_GENERATION,
     FactGenerations,
-    StorageVersions,
+    spelling_steps_between,
+)
+from .reader_compatibility import (
+    GENERATION_DRIFT_NOTICE_MARKER,
     reader_generation_compatibility,
 )
+from .storage_versions import StorageVersions
 
 __all__ = [
     "FACT_GENERATIONS_KEY",
@@ -105,7 +107,7 @@ def extractor_generation_of(fact_generations: FactGenerations | None) -> int:
     """The extractor generation a snapshot's facts were extracted under:
     ``None`` (extracted by this process) reads as this build's
     ``EXTRACTOR_GENERATION``; an unstated stamp stays
-    :data:`~.versioning.UNSTATED_GENERATION`."""
+    :data:`~.generation_ledger.UNSTATED_GENERATION`."""
     if fact_generations is None:
         return EXTRACTOR_GENERATION
     return fact_generations[0]
@@ -115,9 +117,9 @@ def pending_extent_shift(old_generation: int, new_generation: int) -> int:
     """The array-extent shift the generations in (*old_generation*,
     *new_generation*] declared; 0 when none did or the order is reversed."""
     return sum(
-        change.extent_shift
-        for introduced, change in SPELLING_MIGRATIONS.items()
-        if old_generation < introduced <= new_generation
+        step.spelling.extent_shift
+        for step in spelling_steps_between(old_generation, new_generation)
+        if step.spelling is not None
     )
 
 
@@ -126,9 +128,9 @@ def erased_extents_restored_between(generation_a: int, generation_b: int) -> boo
     spelling the array bounds an older DWARF extractor erased to ``[]``."""
     low, high = sorted((generation_a, generation_b))
     return any(
-        change.restores_erased_extents
-        for introduced, change in SPELLING_MIGRATIONS.items()
-        if low < introduced <= high
+        step.spelling.restores_erased_extents
+        for step in spelling_steps_between(low, high)
+        if step.spelling is not None
     )
 
 
@@ -141,9 +143,9 @@ def retired_function_prefixes_between(
     low, high = sorted((generation_a, generation_b))
     return tuple(
         prefix
-        for introduced in sorted(SPELLING_MIGRATIONS)
-        if low < introduced <= high
-        for prefix in SPELLING_MIGRATIONS[introduced].retires_function_prefixes
+        for step in spelling_steps_between(low, high)
+        if step.spelling is not None
+        for prefix in step.spelling.retires_function_prefixes
     )
 
 
@@ -187,9 +189,9 @@ def decode_fact_generations(document: Mapping[str, Any]) -> FactGenerations:
 def _pending_rewrites(extractor_generation: int) -> list[tuple[str, str]]:
     return [
         pair
-        for generation in sorted(SPELLING_MIGRATIONS)
-        if generation > extractor_generation
-        for pair in SPELLING_MIGRATIONS[generation].rewrites
+        for step in spelling_steps_between(extractor_generation, EXTRACTOR_GENERATION)
+        if step.spelling is not None
+        for pair in step.spelling.rewrites
     ]
 
 
@@ -277,7 +279,7 @@ def migrate_and_describe(
     Returns the (possibly rewritten, never mutated in place) document, the
     stated generations, the generation whose spellings the returned document
     carries (``None`` when no migration was due), and the notices. Drift is decided by
-    :func:`~.versioning.reader_generation_compatibility` -- the one owner
+    :func:`~.reader_compatibility.reader_generation_compatibility` -- the one owner
     every package read uses -- not by a second comparison here.
     """
     generations = decode_fact_generations(document)

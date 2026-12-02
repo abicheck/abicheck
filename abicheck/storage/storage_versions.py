@@ -13,36 +13,24 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Separated storage version axes — ADR-062 D2.
+"""Stored version axes: their values, and parsing of what a package states (ADR-062 D2).
 
-``AbiSnapshot.SCHEMA_VERSION`` is one integer (25 today) carrying at least
-four independent facts: JSON field layout, producer implementation epoch,
-per-fact reliability, and comparison-critical contract compatibility. That
-conflation is why several bumps exist for reasons that are not field-layout
-changes at all — v9, v19-v23, and v25 each mark a point where a producer
-began emitting a *correct* value where it previously emitted a real-but-wrong
-default, which the loader then reconstructs into whole-snapshot
-``*_facts_reliable`` flags.
+``AbiSnapshot.SCHEMA_VERSION`` once carried at least four independent facts.
+The storage format splits them into separate axes so that a display-only
+addition does not read to every consumer like a new evidence recipe. This
+module owns the two layout axes and the parsing of every axis a package
+states: :class:`StorageVersions` (the seven axes), :class:`ProducerIdentity`
+(what emitted the facts), and the defensive normalizers both of them use.
 
-Two consequences follow, and both are load-bearing:
+Two axes fail closed, for two different reasons:
+:data:`PACKAGE_FORMAT_VERSION` (a reader may not be able to *locate* a newer
+container's structures) and :data:`COMPARISON_CONTRACT_VERSION` (comparing
+without understanding the change could produce a *wrong verdict*). Each also
+fails closed when the package does not state it validly. The decision that
+reads them lives in :mod:`.reader_compatibility`; this module only parses.
 
-* a normalization or resolver change can alter what a stored fact *means*
-  without changing any field, so a layout-shaped version cannot express it;
-* adding an optional display field forces a bump that reads, to every
-  consumer, like a new evidence recipe.
-
-So the axes are split. Exactly two fail closed, for two different reasons:
-:attr:`StorageVersions.package_format_version` (a reader may not be able to
-*locate* a newer container's structures) and
-:attr:`StorageVersions.comparison_contract_version` (comparing without
-understanding the change could produce a *wrong verdict*). Each also fails
-closed when the package does not state it validly, since an axis that exists
-to refuse unknown semantics cannot treat "unknown" as agreement.
-
-The remaining five are informational to a reader that does not recognize
-them, which is exactly what lets a display-only addition ship without
-locking out existing readers, and they parse defensively: a malformed
-informational value must never abort a load, because no decision reads it.
+The generation axes are not declared here: their values and their step
+history come from :mod:`.generation_ledger`.
 """
 
 from __future__ import annotations
@@ -52,22 +40,19 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
 
+from .generation_ledger import UNSTATED_GENERATION, FactGenerations
 from .guards import instance_of as _instance_of
 
 __all__ = [
-    "UNSTATED_VERSION",
-    "PACKAGE_FORMAT_VERSION",
     "COMPARISON_CONTRACT_VERSION",
-    "EXTRACTOR_GENERATION",
-    "GENERATION_DRIFT_NOTICE_MARKER",
-    "RESOLVER_GENERATION",
-    "SOURCE_GENERATION",
-    "reader_generation_compatibility",
+    "PACKAGE_FORMAT_VERSION",
+    "UNSTATED_VERSION",
     "ProducerIdentity",
-    "ReaderCompatibility",
     "StorageVersions",
-    "check_reader_compatibility",
+    "stated_count",
+    "stated_version",
 ]
+
 
 #: Container/manifest layout. Bumped when the package *shape* changes.
 #: v2 (ADR-062 D17): ref records are content-addressed objects named by
@@ -80,56 +65,13 @@ PACKAGE_FORMAT_VERSION = 2
 #: never for a field a reader can ignore.
 COMPARISON_CONTRACT_VERSION = 1
 
-#: This build's extraction semantics generation (ADR-062 D2). Stamped into
-#: every package this build writes and passed by every reader, so a package
-#: produced under different extraction semantics is reported, never refused.
-#: Bump it when what an extractor records for the same input changes.
-EXTRACTOR_GENERATION = 108
-
-#: This build's resolution semantics generation (ADR-062 D2): provider
-#: selection, alias normalization, symbol-version handling, reachability.
-#: Bump it when a graph derived from the same stored facts would change.
-RESOLVER_GENERATION = 6
-
-#: This build's source-tier semantics generation (ADR-062 D2 amendment): what
-#: the L4 source extractors and the L5 graph passes record for the same build
-#: tree. A separate axis from ``EXTRACTOR_GENERATION``, so an L4/L5 change does
-#: not drift an L2 (binary plus headers) package. Stamped only on a package
-#: that carries source-tier facts. Bump it when what those extractors or passes
-#: record for the same input changes.
-SOURCE_GENERATION = 19
-
-#: Substring every generation-drift notice carries, so a consumer can filter
-#: ``coverage_warnings`` for it.
-GENERATION_DRIFT_NOTICE_MARKER = "produced under different"
-
-#: A generation the package did not record (a legacy writer): unknown, never
-#: drift.
-UNSTATED_GENERATION = 0
-
-#: ``(extractor_generation, resolver_generation, source_generation)`` of the
-#: build that produced a package's facts.
-FactGenerations = tuple[int, int, int]
-
-
-def this_build_generations(*, carries_source_facts: bool = False) -> FactGenerations:
-    """The triple for facts this build extracts itself (read at call time).
-
-    The source axis is stamped only when the package carries source-tier (L4/L5)
-    facts. A package of binary-and-header facts alone leaves it unstated, so a
-    change to the source extractors cannot drift an L2 snapshot (ADR-062 D2).
-    """
-    source = SOURCE_GENERATION if carries_source_facts else UNSTATED_GENERATION
-    return EXTRACTOR_GENERATION, RESOLVER_GENERATION, source
-
-
 #: A version axis the package did not state, or stated unusably. Distinct from
 #: any real version so that "unknown" can never be mistaken for "the same as
 #: mine".
 UNSTATED_VERSION = 0
 
 
-def _stated_version(raw: object) -> int:
+def stated_version(raw: object) -> int:
     """A package's version value, or :data:`UNSTATED_VERSION` if unusable.
 
     A real version is a positive integer. Anything else — absent, fractional,
@@ -150,7 +92,7 @@ def _stated_version(raw: object) -> int:
     return value if value > 0 else UNSTATED_VERSION
 
 
-def _stated_count(raw: object) -> int:
+def stated_count(raw: object) -> int:
     """A generation/count an informational axis stated, or ``0`` if unusable.
 
     The informational axes must parse *defensively* — this repo's convention
@@ -164,7 +106,7 @@ def _stated_count(raw: object) -> int:
     *informational* field, one no decision even reads, could abort loading a
     package whose real evidence was intact.
 
-    Unlike :func:`_stated_version` this accepts ``0``, since ``0`` is these
+    Unlike :func:`stated_version` this accepts ``0``, since ``0`` is these
     axes' own "unset" value rather than an invalid one.
     """
     if isinstance(raw, bool) or not isinstance(raw, (int, float)):
@@ -178,7 +120,7 @@ def _stated_count(raw: object) -> int:
 def _stated_text(raw: object) -> str:
     """An informational *text* field, or ``""`` if it is not one.
 
-    The text counterpart of :func:`_stated_count`, and it was `str()` at both
+    The text counterpart of :func:`stated_count`, and it was `str()` at both
     doors until a review round showed what that buys (Codex review):
 
     * ``producer.name: null`` became the literal producer name ``"None"`` — a
@@ -258,11 +200,9 @@ def _stated_sections(raw: object) -> dict[str, int]:
     if not isinstance(raw, Mapping):
         return {}
     stated = sorted(
-        (key, _stated_count(value))
-        for key, value in raw.items()
-        if isinstance(key, str)
+        (key, stated_count(value)) for key, value in raw.items() if isinstance(key, str)
     )
-    # A zero count is `_stated_count`'s own "unstated", and an entry stating
+    # A zero count is `stated_count`'s own "unstated", and an entry stating
     # nothing is dropped rather than written as `0` — otherwise
     # `{"layout": "bad"}` reserialized as `{"layout": 0}` and took a
     # different digest from a document that states no section version at all,
@@ -426,14 +366,14 @@ class StorageVersions:
         """
         _instance_of(self.producer, ProducerIdentity, "producer")
         for field_name, normalize in (
-            ("package_format_version", _stated_version),
-            ("comparison_contract_version", _stated_version),
+            ("package_format_version", stated_version),
+            ("comparison_contract_version", stated_version),
             ("section_schema_versions", _frozen_sections),
             ("normalization_recipe", _stated_text),
-            ("extractor_generation", _stated_count),
-            ("resolver_generation", _stated_count),
-            ("source_generation", _stated_count),
-            ("source_schema_version", _stated_count),
+            ("extractor_generation", stated_count),
+            ("resolver_generation", stated_count),
+            ("source_generation", stated_count),
+            ("source_schema_version", stated_count),
             ("source_producer_generation", _stated_text),
         ):
             object.__setattr__(self, field_name, normalize(getattr(self, field_name)))
@@ -442,7 +382,7 @@ class StorageVersions:
         """Canonical mapping form.
 
         The two fail-closed axes are written through the same
-        :func:`_stated_version` rule the reader applies, not as the field
+        :func:`stated_version` rule the reader applies, not as the field
         holds them. Writing the raw value let a directly-constructed
         ``StorageVersions(package_format_version=1.5)`` emit ``1.5``, which
         ``from_dict`` then restored as ``UNSTATED_VERSION`` — a document that
@@ -458,8 +398,8 @@ class StorageVersions:
         package can be read as: nothing usable.
         """
         out: dict[str, Any] = {
-            "package_format_version": _stated_version(self.package_format_version),
-            "comparison_contract_version": _stated_version(
+            "package_format_version": stated_version(self.package_format_version),
+            "comparison_contract_version": stated_version(
                 self.comparison_contract_version
             ),
         }
@@ -494,7 +434,7 @@ class StorageVersions:
         # field in the round before this one was the usual mistake — the site
         # that was reported rather than the rule that covers all of them.
         #
-        # `_stated_count`/`str()` rather than a rejection stays the documented
+        # `stated_count`/`str()` rather than a rejection stays the documented
         # informational-axis exception; the truthiness test is applied to the
         # *normalized* value, so a field that reads back as absent is written
         # as absent instead of as an unreadable value.
@@ -509,10 +449,10 @@ class StorageVersions:
             "resolver_generation",
             "source_generation",
         ):
-            count = _stated_count(getattr(self, name))
+            count = stated_count(getattr(self, name))
             if count:
                 out[name] = count
-        source_schema = _stated_count(self.source_schema_version)
+        source_schema = stated_count(self.source_schema_version)
         if source_schema:
             out["source_schema_version"] = source_schema
         source_generation = _stated_text(self.source_producer_generation)
@@ -552,7 +492,7 @@ class StorageVersions:
             # principle rather than a deliberate exception: a fail-closed axis
             # must treat "not validly stated" identically whether the value is
             # wrong or simply missing.
-            package_format_version=_stated_version(
+            package_format_version=stated_version(
                 data.get("package_format_version", UNSTATED_VERSION)
             ),
             section_schema_versions=_stated_sections(
@@ -560,9 +500,9 @@ class StorageVersions:
             ),
             normalization_recipe=_stated_text(data.get("normalization_recipe")),
             producer=ProducerIdentity.from_dict(data.get("producer", {})),
-            extractor_generation=_stated_count(data.get("extractor_generation")),
-            resolver_generation=_stated_count(data.get("resolver_generation")),
-            source_generation=_stated_count(data.get("source_generation")),
+            extractor_generation=stated_count(data.get("extractor_generation")),
+            resolver_generation=stated_count(data.get("resolver_generation")),
+            source_generation=stated_count(data.get("source_generation")),
             # Absence is recorded as UNSTATED, never synthesized as this
             # reader's own version. Defaulting to `COMPARISON_CONTRACT_VERSION`
             # made a malformed or pre-versioned package claim to share this
@@ -572,187 +512,11 @@ class StorageVersions:
             # review). Parsing stays defensive, per this repo's convention
             # that a hand-edited package must not abort a load; the refusal
             # belongs at the decision point, not here.
-            comparison_contract_version=_stated_version(
+            comparison_contract_version=stated_version(
                 data.get("comparison_contract_version", UNSTATED_VERSION)
             ),
-            source_schema_version=_stated_count(data.get("source_schema_version")),
+            source_schema_version=stated_count(data.get("source_schema_version")),
             source_producer_generation=_stated_text(
                 data.get("source_producer_generation")
             ),
         )
-
-
-@dataclass(frozen=True)
-class ReaderCompatibility:
-    """Whether this build may read a package, and what it must say if not.
-
-    Carries a ``reason`` even when compatible, so a caller rendering a
-    diagnostic never has to reconstruct one — and so the "readable but
-    produced by different semantics" case can explain itself, which is the
-    case a bare boolean cannot express.
-    """
-
-    readable: bool
-    reason: str = ""
-    #: True when the package is readable but was produced under different
-    #: extraction/resolution semantics, so a *derived* answer (a rebuilt
-    #: resolution graph, a reachability walk) may differ from the one the
-    #: package's own producer would have computed. Readable, not equivalent.
-    semantics_differ: bool = False
-
-
-def check_reader_compatibility(
-    versions: StorageVersions,
-    *,
-    reader_extractor_generation: int | None = None,
-    reader_resolver_generation: int | None = None,
-    reader_source_generation: int | None = None,
-) -> ReaderCompatibility:
-    """Decide whether this build may read a package, per ADR-062 D2.
-
-    Both fail-closed axes are re-validated here through the same
-    :func:`_stated_version` rule ``from_dict`` applies, rather than being
-    compared as given. ``StorageVersions`` is public and constructible
-    directly, so a loader or migration adapter that builds one without going
-    through ``from_dict`` hands this function whatever it was given — and two
-    successive review rounds found the guard here failing open on exactly
-    that path. First a negative version, which is neither equal to the
-    sentinel nor newer than supported; comparing ``<= UNSTATED_VERSION``
-    instead of ``==`` closed that one but not the class, because the
-    remaining malformed shapes are not *ordered* the way that fix assumed:
-    ``0.5`` is greater than the sentinel and not greater than the supported
-    version, so it read as compatible; ``True`` is ``1`` under comparison, so
-    it was accepted as v1; and a string raised ``TypeError`` out of the
-    comparison itself instead of failing closed (Codex review).
-
-    Sharing one rule with the sanitizer is the point rather than an
-    optimization: a second, differently-spelled notion of "a usable version"
-    at the decision point is what let these three diverge from the one
-    ``_stated_version`` already stated. The sanitizer and the decision point
-    must each be safe on their own, and they must agree on what safe means.
-
-    Two axes fail closed and the rest do not, which is the whole point of
-    splitting them:
-
-    * a newer ``package_format_version`` means the container itself may hold
-      structures this reader cannot locate;
-    * a newer ``comparison_contract_version`` means comparing without
-      understanding the change could produce a *wrong verdict*.
-
-    A newer ``extractor_generation``/``resolver_generation`` is reported as
-    ``semantics_differ`` rather than refused. A stored baseline stays
-    readable across a resolver correction — provider selection, alias
-    normalization, symbol-version handling and reachability have each been
-    corrected over time — but a graph *derived* from it under today's
-    semantics is not necessarily the answer its original producer would have
-    given, and a consumer that cares must be able to see that rather than
-    have the package silently refused or silently reinterpreted.
-
-    The record is checked before it is read. This is the package's one
-    public decision point, so an untyped loader or migration adapter handing
-    it a parsed mapping used to leak `AttributeError` from the first
-    attribute access — which is neither arm of the `TypeError`/`ValueError`
-    pair this package documents as "the package is malformed", so a caller
-    separating a corrupt package from a broken reader read it as the second
-    (Codex review). The malformed *contents* of a real record still degrade
-    rather than raise; it is the record itself that must be one.
-    """
-    _instance_of(versions, StorageVersions, "versions")
-    package_format = _stated_version(versions.package_format_version)
-    comparison_contract = _stated_version(versions.comparison_contract_version)
-    if package_format > PACKAGE_FORMAT_VERSION:
-        return ReaderCompatibility(
-            readable=False,
-            reason=(
-                f"package format v{package_format} is newer than "
-                f"this build's v{PACKAGE_FORMAT_VERSION}; upgrade abicheck to read it"
-            ),
-        )
-    if package_format <= UNSTATED_VERSION:
-        return ReaderCompatibility(
-            readable=False,
-            reason=(
-                "package does not state a usable package format version, so its "
-                "layout is unknown; this reader may not locate its structures"
-            ),
-        )
-    if comparison_contract <= UNSTATED_VERSION:
-        return ReaderCompatibility(
-            readable=False,
-            reason=(
-                "package does not state a usable comparison contract version, so "
-                "its comparison semantics are unknown; comparing against it could "
-                "produce a wrong verdict"
-            ),
-        )
-    if comparison_contract > COMPARISON_CONTRACT_VERSION:
-        return ReaderCompatibility(
-            readable=False,
-            reason=(
-                f"comparison contract v{comparison_contract} is newer "
-                f"than this build's v{COMPARISON_CONTRACT_VERSION}; comparing without "
-                "it could produce a wrong verdict"
-            ),
-        )
-    # `_stated_count` on the package's own value, because that is what both
-    # doors of the document already apply: a directly-constructed
-    # `extractor_generation="1"` compared raw here and reported drift against
-    # a reader generation of `0`, while the *same object after its documented
-    # round trip* reported none — so whether a rebuild was advised depended on
-    # whether it had been serialized first (Codex review). A decision reading
-    # a field must read the same value the format stores.
-    drifted = [
-        (name, _stated_count(reader_value), package_value)
-        for name, reader_value, package_value in (
-            (
-                "extractor",
-                reader_extractor_generation,
-                _stated_count(versions.extractor_generation),
-            ),
-            (
-                "resolver",
-                reader_resolver_generation,
-                _stated_count(versions.resolver_generation),
-            ),
-            (
-                "source",
-                reader_source_generation,
-                _stated_count(versions.source_generation),
-            ),
-        )
-        # A package that never recorded a generation (`0`, a legacy writer)
-        # is unknown, not drifted: claiming a difference would be a guess.
-        if reader_value is not None
-        and package_value != UNSTATED_GENERATION
-        and package_value != _stated_count(reader_value)
-    ]
-    if drifted:
-        details = ", ".join(
-            f"{name} {stated} vs this build's {reader}"
-            for name, reader, stated in drifted
-        )
-        return ReaderCompatibility(
-            readable=True,
-            semantics_differ=True,
-            reason=(
-                f"package was {GENERATION_DRIFT_NOTICE_MARKER} "
-                f"{'/'.join(name for name, _, _ in drifted)} semantics ({details}); "
-                "derived results may differ from the original producer's"
-            ),
-        )
-    return ReaderCompatibility(readable=True)
-
-
-def reader_generation_compatibility(versions: StorageVersions) -> ReaderCompatibility:
-    """:func:`check_reader_compatibility` as *this build* reads a package:
-    with its own :data:`EXTRACTOR_GENERATION`/:data:`RESOLVER_GENERATION`.
-
-    The one call every production reader makes, so no reader can forget to
-    state its generations and silently skip ADR-062 D2's drift report.
-    """
-    return check_reader_compatibility(
-        versions,
-        reader_extractor_generation=EXTRACTOR_GENERATION,
-        reader_resolver_generation=RESOLVER_GENERATION,
-        reader_source_generation=SOURCE_GENERATION,
-    )
