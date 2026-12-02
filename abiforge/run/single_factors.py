@@ -74,6 +74,10 @@ from abiforge.model.module_names import (
     HEADS as MODULE_NAME_HEADS,
     MIN_EDITION as MODULE_NAME_EDITION,
 )
+from abiforge.model.module_partitions import (
+    HEAD as MODULE_PARTITION_HEAD,
+    MIN_EDITION as MODULE_PARTITION_EDITION,
+)
 from abiforge.model.module_reexports import (
     HEAD as MODULE_REEXPORT_HEAD,
     MIN_EDITION as MODULE_REEXPORT_EDITION,
@@ -186,6 +190,8 @@ def grammar_inventory():
             registered.update(MODULE_NAME_HEADS)
         if edition.year >= MODULE_REEXPORT_EDITION:
             registered.add(MODULE_REEXPORT_HEAD)
+        if edition.year >= MODULE_PARTITION_EDITION:
+            registered.add(MODULE_PARTITION_HEAD)
         if edition.year >= FLOATING_USER_LITERAL_EDITION:
             registered.add(FLOATING_USER_LITERAL_HEAD)
         if edition.year >= THREE_WAY_EDITION:

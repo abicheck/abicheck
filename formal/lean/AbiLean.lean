@@ -54,6 +54,7 @@ import AbiLean.SizeSuffix
 import AbiLean.Labels
 import AbiLean.ModuleExports
 import AbiLean.ModuleReexports
+import AbiLean.ModulePartitions
 import AbiLean.ModuleNames
 import AbiLean.UsingEnumClassRetarget
 import AbiLean.UsingEnumRetarget

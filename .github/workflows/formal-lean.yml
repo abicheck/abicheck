@@ -239,6 +239,8 @@ jobs:
           diff -u ../fixtures/module_names.csv "$RUNNER_TEMP/module-names.csv"
           lake env lean --run ModuleReexportsExport.lean > "$RUNNER_TEMP/module-reexports.csv"
           diff -u ../fixtures/module_reexports.csv "$RUNNER_TEMP/module-reexports.csv"
+          lake env lean --run ModulePartitionsExport.lean > "$RUNNER_TEMP/module-partitions.csv"
+          diff -u ../fixtures/module_partitions.csv "$RUNNER_TEMP/module-partitions.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -581,6 +583,9 @@ jobs:
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.module_reexports "$RUNNER_TEMP/language/module-reexports-$std.json" \
                 --cc "$CXX" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.module_partitions "$RUNNER_TEMP/language/module-partitions-$std.json" \
+                --cc "$CXX" --std "$std" ${selection[@]+"${selection[@]}"}
           done
           PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
             python -m formal.experiments.size_suffix "$RUNNER_TEMP/language/size-suffix-c++23.json" \
@@ -700,6 +705,8 @@ jobs:
             python -m formal.experiments.module_names "$RUNNER_TEMP/language/module-names-c++26-$cc.json" \
               --cc "$cc" --std c++26 --reduced
             python -m formal.experiments.module_reexports "$RUNNER_TEMP/language/module-reexports-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --reduced
+            python -m formal.experiments.module_partitions "$RUNNER_TEMP/language/module-partitions-c++26-$cc.json" \
               --cc "$cc" --std c++26 --reduced
           done
           for backend in castxml clang; do

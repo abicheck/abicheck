@@ -122,22 +122,31 @@ def check_pair(
     before: tuple[bool, bool],
     after: tuple[bool, bool],
 ) -> dict:
+    return check_module_edges(
+        old,
+        new,
+        tuple(name for name, visible in zip(TARGETS, before, strict=True) if visible),
+        tuple(name for name, visible in zip(TARGETS, after, strict=True) if visible),
+    )
+
+
+def check_module_edges(
+    old: Path, new: Path, before: tuple[str, ...], after: tuple[str, ...]
+) -> dict:
     report = run_compare_request(
         CompareRequest(
             InputSpec(path=old), InputSpec(path=new), depth="headers", contract="all"
         )
     ).diff
-    expected = []
-    for target, prior, current in zip(TARGETS, before, after, strict=True):
-        if prior != current:
-            expected.append(
-                (
-                    "module_reexport_removed" if prior else "module_reexport_added",
-                    f"{FACADE} -> {target}",
-                    target if prior else None,
-                    target if current else None,
-                )
-            )
+    expected = [
+        ("module_reexport_removed", f"{FACADE} -> {target}", target, None)
+        for target in before
+        if target not in after
+    ] + [
+        ("module_reexport_added", f"{FACADE} -> {target}", None, target)
+        for target in after
+        if target not in before
+    ]
     findings = sorted(
         (c.kind.value, c.symbol, c.old_value, c.new_value)
         for c in report.changes

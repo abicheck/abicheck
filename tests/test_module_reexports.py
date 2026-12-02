@@ -13,6 +13,7 @@ from abicheck.serialization import load_snapshot
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.model.module_reexports import interface
 from abiforge.run.single_factors import run
+from formal.experiments.module_partitions import build as build_partition
 from formal.experiments.module_reexports import build
 from tests._abicheck_subprocess import abicheck_command
 
@@ -137,3 +138,49 @@ def test_reexport_diff_preserves_alternate_route_and_unknown_evidence(tmp_path):
     )
     assert client == (False, False)
     assert load_snapshot(empty).module_reexports == {"facade": ()}
+
+
+def test_saved_partition_retarget_reports_changed_edges(tmp_path):
+    old, before = build_partition(
+        tmp_path / "old", (False, False, 0), "c++20", "clang++"
+    )
+    one, changed = build_partition(
+        tmp_path / "one", (True, False, 2), "c++20", "clang++"
+    )
+    both, after = build_partition(
+        tmp_path / "both", (True, True, 1), "c++20", "clang++"
+    )
+    equivalent, _ = build_partition(
+        tmp_path / "equivalent", (True, True, 3), "c++20", "clang++"
+    )
+    assert (before, changed, after) == ((False, False), (True, False), (True, True))
+    run(
+        [
+            "clang++",
+            old.parent / "client.o",
+            both.parent / "libprobe.so",
+            "-o",
+            "old-client",
+        ],
+        tmp_path,
+    )
+    run([tmp_path / "old-client"], tmp_path)
+
+    def retarget(stem):
+        prior, current = f"facade:{stem}.core", f"facade:{stem}.next"
+        return {
+            ("module_reexport_removed", f"facade -> {prior}", prior, None),
+            ("module_reexport_added", f"facade -> {current}", None, current),
+        }
+
+    report, changes = _compare(tmp_path, old, one)
+    assert report["verdict"] == "COMPATIBLE_WITH_RISK"
+    assert changes == retarget("api")
+    report, changes = _compare(tmp_path, old, both, contract="all")
+    assert report["verdict"] == "COMPATIBLE_WITH_RISK"
+    assert changes == retarget("api") | retarget("other")
+    assert _compare(tmp_path, both, equivalent)[0]["verdict"] == "NO_CHANGE"
+    assert not _compare(tmp_path, old, both, depth="binary", contract="all")[1]
+    assert load_snapshot(both).module_reexports == {
+        "facade": ("facade:api.next", "facade:other.next")
+    }

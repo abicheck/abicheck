@@ -69,7 +69,7 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
         "module_reexport_removed",
         _R,
         impact="A public C++ module lost a direct re-export of another named "
-        "module. Importers may lose visibility of its declarations if there is "
+        "module or an interface partition. Importers may lose visibility if there is "
         "no other path to them.",
         description_template="Module '{name}' no longer directly re-exports '{detail}'.",
         entity=_ENT.SOURCE,
@@ -81,7 +81,7 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
         "module_reexport_added",
         _R,
         impact="A public C++ module gained a direct re-export of another named "
-        "module. Newly visible declarations may affect name lookup in importers.",
+        "module or an interface partition. Newly visible declarations may affect name lookup.",
         description_template="Module '{name}' now directly re-exports '{detail}'.",
         entity=_ENT.SOURCE,
         contract_subject=_CS.DEPENDENCY_EDGE,

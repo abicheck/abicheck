@@ -18,7 +18,7 @@ def _decode(value: object) -> dict[str, tuple[str, ...] | None]:
         ):
             rows[key] = tuple(sorted(set(targets)))
         else:
-            raise TypeError("expected a list of named modules")
+            raise TypeError("expected a list of named modules or qualified partitions")
     return rows
 
 
@@ -32,7 +32,7 @@ MODULE_REEXPORTS: ExtensionFact[dict[str, tuple[str, ...] | None]] = ExtensionFa
     name="abicheck.module_reexports",
     section="debug",
     semantics=ReaderSemantics.OPTIONAL,
-    absent_reads_as="direct named module re-exports were not observed",
+    absent_reads_as="direct module and partition re-exports were not observed",
     owner="ADR-062",
     encode=_encode,
     decode=_decode,

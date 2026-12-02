@@ -43,9 +43,9 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | 2 | 0 |
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
-| C++20 | 322 / 332 | 322 | 76 | 10 |
-| C++23 | 334 / 351 | 334 | 90 | 17 |
-| C++26 | 337 / 407 | 337 | 93 | 70 |
+| C++20 | 323 / 332 | 323 | 77 | 9 |
+| C++23 | 335 / 351 | 335 | 91 | 16 |
+| C++26 | 338 / 407 | 338 | 94 | 69 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -57,7 +57,8 @@ static and explicit-object lambdas, pack-index, enum-import, alternative
 operator, named Unicode, basic assembly, floating user-defined literal,
 built-in floating literal, narrow string array, character literal, elaborated
 enum parameter, preprocessing-operator, size-suffix, label, direct module
-export, module name and named module import replays at that exact edition.
+export, module name, named module import and interface partition replays at
+that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -66,8 +67,8 @@ defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index, enum-import, alternative operator, named Unicode, basic assembly,
 floating user-defined literal, built-in floating literal, narrow string array,
 character literal, elaborated enum parameter, preprocessing-operator,
-size-suffix, label, direct module export, module name and named module import
-schedules below. The explicit-object
+size-suffix, label, direct module export, module name, named module import
+and interface partition schedules below. The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
@@ -91,6 +92,35 @@ forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
 
+### Direct interface partition retargets
+
+The `module-partition` witness varies the suffix of two interface partitions
+independently. The primary interface directly exports both partitions. GCC
+and Clang compile sibling module units that try each candidate name. They
+also reject direct partition imports from an unrelated translation unit,
+build and run a public importer through the primary interface, and confirm
+the same ELF export names in every release. The ELF link uses a version
+script to keep the per-partition initializers local. A saved-object control
+links and runs the old public importer against the new library.
+
+There are four observed name pairs and four whitespace spellings per
+release. Lean proves that 16 of the 256 ordered scenarios are necessary
+and sufficient to preserve both qualified partition names on each side.
+The reduced run still compiles all 16 releases and checks 12 spelling
+controls. The certificate covers the two name choices and the direct
+edges they imply in this fixture.
+
+Clang snapshots qualify a plain `export import :p;` with the primary
+module name, for example `facade:api.core`. abicheck reports the exact
+removed and added edges as source compatibility risks. Implementation
+partitions, transitive reachability, and module preprocessor forms remain
+open.
+
+```bash
+python -m formal.experiments.module_partitions module-partitions-full.json --std c++20 --cc g++
+python -m formal.experiments.module_partitions module-partitions-compact.json --std c++20 --cc clang++ --reduced
+```
+
 ### Direct named module re-exports
 
 The `module-import-declaration` witness toggles `import` and `export import`
@@ -113,8 +143,8 @@ module interfaces with a simple module preamble. The Clang checker path
 reports `module_reexport_removed` and `module_reexport_added` as source
 compatibility risks. A direct edge alone leaves downstream lookup and
 alternate routes unresolved. Missing or unsupported input records an
-unavailable comparison for that module. Module partitions, header units,
-imports with attributes and preprocessor forms still need evidence.
+unavailable comparison for that module. Header units, imports with
+attributes and preprocessor forms still need evidence.
 
 ```bash
 python -m formal.experiments.module_reexports module-reexports-full.json --std c++20 --cc g++

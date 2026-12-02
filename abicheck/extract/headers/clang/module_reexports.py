@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Recover direct named module edges from compiler-observed import declarations."""
+"""Recover direct module re-exports from compiler-observed import declarations."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from .ast_inner import ast_inner
 from .module_exports import primary_interface
 
 _IMPORT = re.compile(
-    rb"(export\s+)?import\s+(([A-Za-z_]\w*)(?:\s*\.\s*[A-Za-z_]\w*)*)\s*;"
+    rb"(export\s+)?import(?=\s|:)\s*((?::\s*)?([A-Za-z_]\w*)(?:\s*\.\s*[A-Za-z_]\w*)*)\s*;"
 )
 
 
@@ -99,7 +99,8 @@ def collect_module_reexports(
         if edge is None:
             rows[module] = None
         elif exported or edge[1]:
-            targets.add(edge[0])
+            target = edge[0]
+            targets.add(f"{module}{target}" if target.startswith(":") else target)
 
     visit(root)
     return {
