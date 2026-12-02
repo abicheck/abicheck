@@ -43,9 +43,9 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | 2 | 0 |
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
-| C++20 | 321 / 332 | 321 | 75 | 11 |
-| C++23 | 333 / 351 | 333 | 89 | 18 |
-| C++26 | 336 / 407 | 336 | 92 | 71 |
+| C++20 | 322 / 332 | 322 | 76 | 10 |
+| C++23 | 334 / 351 | 334 | 90 | 17 |
+| C++26 | 337 / 407 | 337 | 93 | 70 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -57,7 +57,7 @@ static and explicit-object lambdas, pack-index, enum-import, alternative
 operator, named Unicode, basic assembly, floating user-defined literal,
 built-in floating literal, narrow string array, character literal, elaborated
 enum parameter, preprocessing-operator, size-suffix, label, direct module
-export and module name replays at that exact edition.
+export, module name and named module import replays at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -66,7 +66,8 @@ defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index, enum-import, alternative operator, named Unicode, basic assembly,
 floating user-defined literal, built-in floating literal, narrow string array,
 character literal, elaborated enum parameter, preprocessing-operator,
-size-suffix, label, direct module export and module name schedules below. The explicit-object
+size-suffix, label, direct module export, module name and named module import
+schedules below. The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
@@ -84,11 +85,41 @@ static lambdas add two. The C++26
 `final`, which used the `class-virt-specifier` head through C++23.
 Regenerate the C++26 column from the pinned source with
 `python research/standard-space/single-factors/import_grammar.py --cxx26-source PATH_TO_DRAFT/source`.
-The C++26 open list includes module interfaces and imports, reflection and
+The C++26 open list includes module interfaces, preprocessor imports, reflection and
 splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Direct named module re-exports
+
+The `module-import-declaration` witness toggles `import` and `export import`
+for two independent named modules, including a dotted name. Each facade form
+links the same ELF exports. GCC and Clang separately try two frozen clients
+that import the facade and call one of the dependency functions. Both build
+and run every accepted client.
+
+Each side has four visibility states and four whitespace spellings. The
+full schedule compares 256 ordered pairs. Lean proves that 16 pairs are
+necessary and sufficient to preserve the two compiler-probed bits on each
+side. That observation also determines the two directed edge edits in this
+fixture. The compact replay builds all 16 interface spellings, compares the
+16 representatives and checks 12 spelling controls. A separate compiler
+control retains visibility through a second module after losing a direct
+edge. The certificate covers the two independent names in the fixture.
+
+abicheck records plain direct named edges in explicitly selected primary
+module interfaces with a simple module preamble. The Clang checker path
+reports `module_reexport_removed` and `module_reexport_added` as source
+compatibility risks. A direct edge alone leaves downstream lookup and
+alternate routes unresolved. Missing or unsupported input records an
+unavailable comparison for that module. Module partitions, header units,
+imports with attributes and preprocessor forms still need evidence.
+
+```bash
+python -m formal.experiments.module_reexports module-reexports-full.json --std c++20 --cc g++
+python -m formal.experiments.module_reexports module-reexports-compact.json --std c++20 --cc clang++ --reduced
+```
 
 ### Qualified module names and initializer dependencies
 
@@ -113,7 +144,7 @@ initializer symbols independently. The checker keeps its existing ELF
 removal grade without frozen-client evidence. Whitespace around the
 qualifier dot preserves the stored name. The experiment uses direct
 global C-linkage functions in primary interfaces on Linux ELF. General
-module re-exports, partitions, and the CastXML path remain open.
+module partitions and the CastXML path remain open.
 
 ```sh
 python -m formal.experiments.module_names module-names-full.json --std c++20 --cc g++

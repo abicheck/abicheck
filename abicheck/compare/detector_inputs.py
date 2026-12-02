@@ -461,6 +461,11 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "concept_constraints": DetectorInputs(
         requires=frozenset({"cxx_concept_constraints"})
     ),
+    "module_reexports": DetectorInputs(
+        tolerates={
+            "module_reexports": "only compare interfaces with observations on both sides"
+        },
+    ),
     "function_presence": _NONE,
     # The ELF export table decides; a declared record only vetoes (lost vtable).
     "type_visibility": DetectorInputs(

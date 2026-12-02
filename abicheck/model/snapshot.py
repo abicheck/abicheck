@@ -172,14 +172,14 @@ class AbiSnapshot:
     # generation 18). None: no scan ran (any other producer, a clang snapshot
     # before generation 18, and every snapshot predating schema v63).
     template_default_header_scan: bool | None = field(default=None, kw_only=True)
-    # Neither header backend models a C++20 concept or a requires-clause, so a
-    # castxml or clang run scans its public headers for one
-    # (extract/headers/concept_scan.py, extractor generation 41). True: one is
-    # declared and its constraints were not observed. False: the scan found
-    # none. None: no scan ran. Stored as ``abicheck.cxx_concept_header_scan``.
+    # True: public constraints were declared but not observed. False: the scan
+    # found none. None: no scan ran. Stored as abicheck.cxx_concept_header_scan.
     cxx_concept_header_scan: bool | None = field(default=None, kw_only=True)
     cxx_concept_constraints: dict[str, str] | None = field(default=None, kw_only=True)
     enum_using_bindings: dict[str, dict[str, str] | None] | None = field(
+        default=None, kw_only=True
+    )
+    module_reexports: dict[str, tuple[str, ...] | None] | None = field(
         default=None, kw_only=True
     )
     pack_index_constant_values: dict[str, str] | None = field(

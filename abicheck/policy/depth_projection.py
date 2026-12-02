@@ -446,6 +446,7 @@ def _strip_header_and_above_evidence(
     # Header-scan facts (concept scan, export-table fallback) describe the
     # headers this projection excludes, so no gap they name applies below it.
     snap.class_template_min_args = None
+    snap.module_reexports = None
     snap.cxx_concept_header_scan = None
     snap.scope_fallback = None
     snap.cxx_concept_constraints = snap.cxx_template_defaults = snap.std_reexports = (

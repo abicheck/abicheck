@@ -103,57 +103,30 @@ class _HeaderAstParser(Protocol):
     def parse_constant_entity_ids(self) -> dict[str, EntityId]: ...
 
 
-@dataclass(frozen=True)
-class HeaderAstFields:
-    """The already-parsed-object fields one header-AST *parser* feeds into a
-    single-TU ``AbiSnapshot`` construction, plus the ``SemanticIR``
-    normalized from them.
-    """
+@dataclass(frozen=True, kw_only=True)
+class ClangAstTables:
+    """Supplemental evidence shared by single-TU and manifest results."""
 
-    functions: tuple[Function, ...]
-    variables: tuple[Variable, ...]
-    types: tuple[RecordType, ...]
-    enums: tuple[EnumType, ...]
-    typedefs: dict[str, str]
-    typedefs_qualified: dict[str, str]
-    constants: dict[str, str]
-    pack_index_constant_values: dict[str, str] | None = field(
-        default=None, kw_only=True
-    )
-    resolved_literal_constants: dict[str, int | str | list[int]] = field(
-        default_factory=dict, kw_only=True
-    )
-    lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
-    lambda_call_kinds: dict[str, str] | None = field(default=None, kw_only=True)
-    typedef_entity_ids: dict[str, EntityId]
-    constant_entity_ids: dict[str, EntityId]
-    semantic_ir: SemanticIR
-    #: Schema v69: each typedef's target ABI fact (see AbiSnapshot.typedef_abi_facts).
-    typedef_abi_facts: dict[str, Fact[AbiFundamental]] = field(
-        default_factory=dict, kw_only=True
-    )
+    pack_index_constant_values: dict[str, str] | None = None
+    lambda_call_static: dict[str, bool] | None = None
+    lambda_call_kinds: dict[str, str] | None = None
     #: The clang parse's C++20 concept/template-constraint table; ``None`` for
     #: castxml, a C parse, or no declared public set (not modelled).
-    cxx_concept_constraints: dict[str, str] | None = field(default=None, kw_only=True)
+    cxx_concept_constraints: dict[str, str] | None = None
     #: The public headers' template-parameter defaults (ADR-085 D1), read from
     #: the clang AST by both backends; ``None`` when not modelled.
-    class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
-    cxx_template_defaults: dict[str, TemplateDefaults] | None = field(
-        default=None, kw_only=True
-    )
+    class_template_min_args: dict[str, int] | None = None
+    cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     #: The public headers' ``using std::X;`` re-exports
     #: (``extract/headers/std_reexports.py``); ``None`` when not modelled.
-    std_reexports: dict[str, str] | None = field(default=None, kw_only=True)
+    std_reexports: dict[str, str] | None = None
 
-    extraction_provenance: dict[str, Any] | None = field(default=None, kw_only=True)
-    enum_using_bindings: dict[str, dict[str, str] | None] | None = field(
-        default=None, kw_only=True
-    )
+    extraction_provenance: dict[str, Any] | None = None
+    enum_using_bindings: dict[str, dict[str, str] | None] | None = None
+    module_reexports: dict[str, tuple[str, ...] | None] | None = None
 
     def clang_ast_tables(self) -> dict[str, Any]:
-        """The snapshot fields read from a clang AST of the headers (the
-        clang backend's own, or castxml's clang join): the concept and
-        template-default tables."""
+        """Project supplemental header evidence to snapshot constructor keywords."""
         return {
             **(
                 {"dump_provenance": self.extraction_provenance}
@@ -168,7 +141,34 @@ class HeaderAstFields:
             "lambda_call_static": self.lambda_call_static,
             "lambda_call_kinds": self.lambda_call_kinds,
             "enum_using_bindings": self.enum_using_bindings,
+            "module_reexports": self.module_reexports,
         }
+
+
+@dataclass(frozen=True)
+class HeaderAstFields(ClangAstTables):
+    """The already-parsed-object fields one header-AST *parser* feeds into a
+    single-TU ``AbiSnapshot`` construction, plus the ``SemanticIR``
+    normalized from them.
+    """
+
+    functions: tuple[Function, ...]
+    variables: tuple[Variable, ...]
+    types: tuple[RecordType, ...]
+    enums: tuple[EnumType, ...]
+    typedefs: dict[str, str]
+    typedefs_qualified: dict[str, str]
+    constants: dict[str, str]
+    resolved_literal_constants: dict[str, int | str | list[int]] = field(
+        default_factory=dict, kw_only=True
+    )
+    typedef_entity_ids: dict[str, EntityId]
+    constant_entity_ids: dict[str, EntityId]
+    semantic_ir: SemanticIR
+    #: Schema v69: each typedef's target ABI fact (see AbiSnapshot.typedef_abi_facts).
+    typedef_abi_facts: dict[str, Fact[AbiFundamental]] = field(
+        default_factory=dict, kw_only=True
+    )
 
 
 def _std_reexports(parser: object, producer: str) -> dict[str, str] | None:
@@ -429,6 +429,7 @@ def _parse_header_ast_legacy(
         lambda_call_static=legacy_static_flags(lambda_calls),
         lambda_call_kinds=lambda_calls,
         enum_using_bindings=_enum_using_bindings(parser, producer),
+        module_reexports=getattr(parser, "_abicheck_module_reexports", None),
         typedef_entity_ids=typedef_entity_ids,
         typedef_abi_facts=parser.parse_typedef_abi_facts(),
         constant_entity_ids=constant_entity_ids,

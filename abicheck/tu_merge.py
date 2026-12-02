@@ -42,10 +42,8 @@ the same manifest (Codex review, PR #635). ``merge_fragments`` checks every
 contributing fragment's ``ast_producer`` for exactly this before merging
 any entities.
 
-**Determinism**: merge is deterministic regardless of the order fragments
-are passed in — a required property (shuffled TU-processing order must
-produce byte-identical merged output). This module never folds fragments
-in the caller-supplied order: every per-``entity_key`` candidate list is
+**Determinism**: shuffled TU-processing order produces byte-identical
+output: every per-``entity_key`` candidate list is
 built by iterating fragments sorted by their (unique) ``tu_name`` first, so
 both which candidate "wins" a union (e.g. which side's default argument is
 kept) and the final entity ordering depend only on fragment *content*
@@ -84,6 +82,7 @@ from .tu_fragment import (
     TuFragment,
     entity_key,
     merge_public_tables,
+    merged_module_reexports,
     merged_std_reexports,
 )
 from .tu_merge_provenance import (
@@ -794,6 +793,7 @@ def merge_fragments(
         enum_using_bindings=representative.enum_using_bindings
         if len(ordered) == 1
         else None,
+        module_reexports=merged_module_reexports(ordered),
     )
 
 

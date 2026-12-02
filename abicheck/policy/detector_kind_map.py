@@ -306,6 +306,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "func_virtual_became_pure",
             }
         ),
+        "module_reexports": frozenset(
+            {"module_reexport_added", "module_reexport_removed"}
+        ),
         "overload_additions": frozenset({"overload_added"}),
         "overload_ambiguity": frozenset({"overload_ambiguity_introduced"}),
         "param_defaults": frozenset(

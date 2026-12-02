@@ -84,7 +84,7 @@
       "abicheck/extract/flat_map_dependency_scope.py": "5fa66ab2f8ebdbc37d735e3dbad3b6fe1ae3907d7a98eab5c6e6257842e2ea07",
       "abicheck/extract/header_ast_backend.py": "cab41edb9990b1b2b7d34a040b2431ac82e2898121495ab836551513a4d15f15",
       "abicheck/extract/header_ast_cache_producers.py": "aa85ae5d148526267f600b0972ca89afc27b6b8cb3f51b4c781a1526773600b4",
-      "abicheck/extract/header_ast_fields.py": "63aad82f8c8db87f0f73a2a59ab2214e536f168e9b0803418d4689e852ac8f2b",
+      "abicheck/extract/header_ast_fields.py": "88168e0e5b14eb38c06c19e39af76600650812aa79e36e471bd644da25d0f685",
       "abicheck/extract/header_binary_purity.py": "c737ff3550693314b46b29490c3a4b1b7604131f6ec646ab9c3e582e9f2970b8",
       "abicheck/extract/header_exclusions.py": "254ca6e4ccf7366b9db516183d6814cb865c279845abe7d05051ac2f72bf0884",
       "abicheck/extract/header_export_binding.py": "2a0059ee601dea4d1489028fdb438c5cceef5dff9f4e21b497740061e2d7a6fc",
@@ -140,7 +140,7 @@
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "f695f5bb01048fa924a1b67acbbcc29630c871607f1a3b4329ec781133f296f8",
       "abicheck/extract/headers/clang/attributes.py": "4f35afe72ef319265695d3e199e10c9ef0076db4a5238161b33a076fd3a599fe",
-      "abicheck/extract/headers/clang/backend.py": "7a033d5eee4c861983bdec1da4e52fd39f647a1d6d23cde1801bcfff91d6158b",
+      "abicheck/extract/headers/clang/backend.py": "5e6d652d32dc82cc1f1baba5a9caca14bd9cf7ea9bc1c5f4d9749a5ba6ca92fa",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/concept_constraints.py": "d497e0e421510ce9f455b819e8130e15a43fdd28604888f0788c8314c35170c4",
       "abicheck/extract/headers/clang/constraints.py": "a983103fce6534b18ec8694dd8152c95f1c0626908db92c6698c1082560ffa74",
@@ -163,7 +163,8 @@
       "abicheck/extract/headers/clang/literal_constant_probe.py": "dc4ac6ce1403df984b4d3b74c36e82d3073e90fdb8dda2f726e7fe9753a08c97",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
       "abicheck/extract/headers/clang/macro_qualifier.py": "f6b4d8d39639759ec555345358771937b77b7b490dae2a25ab99e077cd5d5728",
-      "abicheck/extract/headers/clang/module_exports.py": "bf4b61426beccbf28609314e82c1f2b02a682fe78a2f5350565ffa29caf86579",
+      "abicheck/extract/headers/clang/module_exports.py": "9de8a7207019f9695bc3fadcee830c2c380e5709d788823d8a98cfd5c8e9631e",
+      "abicheck/extract/headers/clang/module_reexports.py": "669e9b72fe4d891c0689e34a5c7a8f78c2606f9e63e480179bd5285b9a16e87b",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_parameters.py": "7b5ce87d3f9f584b535c560fb8d4361017b5cbd4645ac690680239622dc02a5c",
       "abicheck/extract/headers/clang/pack_index_values.py": "8be87ea50ada5dbf9f209a3a4821a911f72be0a65137e771c7056ddebb403e7d",
@@ -199,7 +200,7 @@
       "abicheck/extract/headers/gcc/discovery.py": "f07fdd43ec1e594e95a75a5447e54e3dcbfe5c944c66a305de4e9d7463ee731b",
       "abicheck/extract/headers/gcc/gcc_facts.cc": "8d9557dbb01bb3b45f001889ebce63f43017b8576d1bf90703c646b5e770a246",
       "abicheck/extract/headers/gcc/projection.py": "2688c5cefa69cf7e529f4638bb43bef8cff4b4c00cddb98d91c363eec63e8c38",
-      "abicheck/extract/headers/manifest.py": "ef8711add800f4aa5e9f6f234d61a6f115580d7eeb29169ee988f67733090107",
+      "abicheck/extract/headers/manifest.py": "945aff62d6f21eeda5892c3030734a3c57e1e91f4def520d460939a44dda7641",
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
       "abicheck/extract/headers/preprocessor_branches.py": "d3a409d126b0dd1b19a634d4aad25660d372dad931b310cfbaaefc9d769b244d",
       "abicheck/extract/headers/scope_segments.py": "d413edec257eb1334c829263770b66dc2eda3d263c765f699eac9f7e3ace9e65",
@@ -265,9 +266,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "cab2e4de9aee6c03d0a4f5364eaeb34cba79453844a866995c254cdca6e0abc1",
+    "fingerprint": "8c413b827c6cfb30c1a653dadf792a0c2b64f7f4d6289edab391a6eca6442ec0",
     "generation": 108,
-    "reason": "Canonicalize whitespace within qualified C++ module names from Clang header evidence."
+    "reason": "Capture direct named C++ module re-exports and canonical qualified interface names from Clang header evidence."
   },
   "resolver": {
     "files": {

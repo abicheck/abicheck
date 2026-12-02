@@ -101,6 +101,7 @@ class TuFragment:
     lambda_call_kinds: dict[str, str] | None = field(default=None, kw_only=True)
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
+    module_reexports: dict[str, tuple[str, ...] | None] | None = None
     std_reexports: dict[str, str] | None = None
     extraction_provenance: dict[str, Any] | None = field(default=None, kw_only=True)
 
@@ -155,6 +156,7 @@ class MergedTuFragments:
     lambda_call_kinds: dict[str, str] | None = field(default=None, kw_only=True)
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
+    module_reexports: dict[str, tuple[str, ...] | None] | None = None
     #: Union of the TUs' tables (:func:`merged_std_reexports`): None when any TU
     #: is unmodelled or two TUs bind one name to different targets.
     std_reexports: dict[str, str] | None = None
@@ -190,6 +192,18 @@ def merged_std_reexports(fragments: Iterable[TuFragment]) -> dict[str, str] | No
     would assert a fact the input does not establish.
     """
     return merge_public_tables(fragment.std_reexports for fragment in fragments)
+
+
+def merged_module_reexports(
+    fragments: Iterable[TuFragment],
+) -> dict[str, tuple[str, ...] | None] | None:
+    """Compare only modules whose observed translation units agree."""
+    merged: dict[str, tuple[str, ...] | None] = {}
+    for fragment in fragments:
+        for module, targets in (fragment.module_reexports or {}).items():
+            if merged.setdefault(module, targets) != targets:
+                merged[module] = None
+    return merged or None
 
 
 _Value = TypeVar("_Value", bound=str | int)

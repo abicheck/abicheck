@@ -220,6 +220,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "runtime_requirements": frozenset(["binary"]),
     "imported_symbols_unprovided": frozenset(["binary", "provenance"]),
     "concept_constraints": frozenset(["debug"]),
+    "module_reexports": frozenset(["debug"]),
     "template_inner_types": frozenset(
         ["binary", "declarations", "layout", "provenance", "types"]
     ),

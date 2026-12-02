@@ -402,9 +402,14 @@ def _params_changes(
             old.param_types is None and new.param_types is None,
         )
         return []
-    o_types, n_types = paired_parameter_spellings(
-        old, new, old.param_types, new.param_types
-    )
+    o_types, n_types = old.param_types, new.param_types
+    if old.is_extern_c and new.is_extern_c:
+        o_types, n_types = paired_parameter_spellings(
+            o_types,
+            n_types,
+            (old.resolved_pack_index_types, new.resolved_pack_index_types),
+            (old.resolved_enum_types, new.resolved_enum_types),
+        )
     o_kinds = old.param_kinds or ("",) * len(o_types)
     n_kinds = new.param_kinds or ("",) * len(n_types)
     if len(o_types) != len(n_types):

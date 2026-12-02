@@ -86,6 +86,11 @@ def test_operator_body_change_survives_saved_compare(tmp_path, backend):
 
     legacy = load_snapshot(paths["old"])
     assert legacy.semantic_ir is not None
+    assert {
+        entity.resolved_integer_value.value
+        for entity in legacy.semantic_ir.occurrences.values()
+        if entity.resolved_integer_value.is_present
+    } == {2}
     legacy.semantic_ir = SemanticIR(
         occurrences={
             occurrence: replace(entity, resolved_integer_value=Fact.not_collected())

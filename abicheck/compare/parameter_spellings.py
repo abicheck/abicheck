@@ -10,7 +10,6 @@ from ..model.availability import FactStatus
 
 if TYPE_CHECKING:
     from ..model.declarations import Function, Param
-    from .function_signature import FunctionSignature
 
 _DIRECT_NAMED_TYPE = re.compile(
     r"(?P<prefix>(?:(?:enum|const|volatile)\s+)*)"
@@ -53,18 +52,12 @@ def enum_parameter_spellings(
 
 
 def paired_parameter_spellings(
-    old: FunctionSignature,
-    new: FunctionSignature,
     before: tuple[str, ...],
     after: tuple[str, ...],
+    *resolutions: tuple[tuple[str | None, ...] | None, tuple[str | None, ...] | None],
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """Apply each resolution only where both sides established it."""
-    if not (old.is_extern_c and new.is_extern_c):
-        return before, after
-    for left, right in (
-        (old.resolved_pack_index_types, new.resolved_pack_index_types),
-        (old.resolved_enum_types, new.resolved_enum_types),
-    ):
+    for left, right in resolutions:
         if left and right and len(left) == len(right) == len(before) == len(after):
             pairs = tuple(zip(before, after, left, right, strict=True))
             before = tuple(a if a and b else written for written, _, a, b in pairs)

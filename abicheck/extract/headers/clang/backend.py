@@ -15,16 +15,10 @@
 
 """The clang header-AST backend (lane B, stage B2a).
 
-:class:`ClangBackend` runs ``clang -Xclang -ast-dump=json`` over a header
-set and returns the :class:`~abicheck.dumper_clang._ClangAstParser` built
-from its AST -- the IR-fragment producer
-:func:`~abicheck.extract.header_ast_fields.parse_header_ast_fields` reads.
-:func:`clang_header_dump` is the cached, coordinated, self-healing tool run
-it wraps, moved verbatim from ``extract.headers.clang.backend.clang_header_dump``.
+:class:`ClangBackend` wraps the cached :func:`clang_header_dump` tool run.
+It returns the parser consumed by ``parse_header_ast_fields``.
 
-The process runner is injected: ``ClangBackend(runner=...)`` hands its
-runner to :func:`clang_header_dump`, which uses it for every clang
-invocation instead of a module-level name a test would have to patch.
+The injected runner handles every invocation made by ``clang_header_dump``.
 """
 
 from __future__ import annotations
@@ -97,6 +91,7 @@ from .explicit_instantiation import (
 )
 from .literal_constant_probe import record_literal_values
 from .locations import materialize_locations
+from .module_reexports import collect_module_reexports
 
 # The orchestrator's logger name, kept from before the move so callers and
 # tests capturing "abicheck.dumper" logging see no change.
@@ -741,6 +736,12 @@ class ClangBackend:
             no_binary_evidence=r.no_binary_evidence,
             is_cxx=resolved_force_cpp,
         )
+        if resolved_force_cpp:
+            setattr(
+                parser,
+                "_abicheck_module_reexports",
+                collect_module_reexports(ast_root, r),
+            )
         # The same options the parse was given, in the same order (the
         # ``gcc_options`` string, then ``gcc_option_tokens``): a probe that
         # drops ``-m32`` measures the host's builtins, not the parsed target's.

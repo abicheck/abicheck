@@ -37,7 +37,7 @@ or neither.
 |---------|---------|
 | `BREAKING` | Binary ABI break — existing compiled binaries may crash, fail to load, or produce incorrect results. |
 | `API_BREAK` | Source API break — existing source code will fail to compile, but compiled binaries are still compatible. |
-| `COMPATIBLE_WITH_RISK` | Binary-compatible but with a deployment risk — existing compiled binaries are unaffected, but the change may prevent the library from loading on some target environments. **Needs manual review.** |
+| `COMPATIBLE_WITH_RISK` | The change may affect deployment, source consumers, or runtime behavior. **Needs manual review.** |
 | `COMPATIBLE` | Compatible change — additive or informational; no impact on existing binaries or source. |
 
 ---
@@ -349,9 +349,8 @@ These changes break the source-level API contract but do not affect already-comp
 
 ## Deployment Risk (`COMPATIBLE_WITH_RISK`)
 
-These changes do **not** break existing compiled binaries (consumers already linked
-against the old library continue to work). However, they may prevent the **new**
-library from loading in some deployment environments. Manual review is required.
+These findings track compatibility risks that depend on the deployment
+environment, consumer source, or runtime behavior. Manual review is required.
 
 | Kind | Description |
 |------|-------------|
@@ -361,6 +360,8 @@ library from loading in some deployment environments. Manual review is required.
 | `symbol_version_alias_changed` | The default symbol version alias changed (e.g. `foo@@VER_1.0` → `foo@@VER_2.0`). Existing binaries that requested the previous default version may fail to link or load if the old alias is not retained. **Recommended action:** retain the old alias as a non-default version to preserve resolution for existing consumers. |
 | `protected_visibility_changed` | An ELF symbol's visibility changed between `STV_DEFAULT` and `STV_PROTECTED`. For data symbols this can break copy relocations; for functions it changes interposition semantics. The symbol remains exported, but consumers using `LD_PRELOAD`-based interposition may stop seeing the override. |
 | `param_renamed` | A function parameter was renamed. Not a binary break, and not a C/C++ source break either (neither language has named arguments), so it is reported as a risk: generated bindings, documentation or IDE tooling keyed on the old name may notice. |
+| `module_reexport_removed` | A public C++ module stopped directly re-exporting a named module. Source importers may lose declarations, depending on the other paths that provide those names. Requires Clang header evidence for the interface on both sides. |
+| `module_reexport_added` | A public C++ module started directly re-exporting a named module. The newly visible declarations may affect name lookup in source importers. Requires Clang header evidence for the interface on both sides. |
 | `vtable_symbol_identity_changed` | A vtable or `typeinfo` symbol's identity changed (e.g. via a visibility or version-script change) while the class layout is stable. Cross-DSO `dynamic_cast` and exception matching can silently fail because they compare RTTI pointers, not contents. |
 | `overload_set_rerouted` | The overload set under a public name changed in a way where some overloads were removed and others added. Existing call sites that previously resolved to a removed overload now resolve to a different one (often via implicit conversion or a templated catch-all) — compiles, links, runs, but runs **different** code. |
 | `overload_added` | A new overload was added under a public name that previously had exactly one declaration. Old binaries are unaffected (binary compatible), but it is not source-compatible: taking the function's address (`&Foo::bar`) becomes ambiguous and fails to compile, and call sites relying on an implicit conversion may now resolve to the new overload. KDE's C++ binary-compatibility policy lists adding an overload to a non-overloaded function as a change to avoid. Raise to `API_BREAK` under a strict source-compatibility profile. |

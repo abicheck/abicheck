@@ -1,6 +1,6 @@
 {
   "description": "Formal detector specification matrix (generated).",
-  "count": 443,
+  "count": 445,
   "detectors": [
     {
       "kind": "abi_equivalent_type_changed",
@@ -1864,6 +1864,24 @@
       "min_evidence": "L2",
       "doc_slug": "method_access_changed",
       "examples": "case34_access_level"
+    },
+    {
+      "kind": "module_reexport_added",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "unspecified",
+      "doc_slug": "module_reexport_added",
+      "examples": ""
+    },
+    {
+      "kind": "module_reexport_removed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "unspecified",
+      "doc_slug": "module_reexport_removed",
+      "examples": ""
     },
     {
       "kind": "musllinux_glibc_dependency_detected",

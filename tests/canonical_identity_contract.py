@@ -434,6 +434,8 @@ UNVERIFIED = frozenset(
         "static_tls_introduced",
         "static_tls_removed",
         "std_reexport_removed",
+        "module_reexport_removed",
+        "module_reexport_added",
         "stdlib_debug_mode_changed",
         "stdlib_implementation_changed",
         "struct_field_offset_changed",

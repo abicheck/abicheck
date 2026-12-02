@@ -17,8 +17,7 @@ _INTERFACE = re.compile(
 )
 
 
-def _primary_interface(path: str) -> str | None:
-    file = Path(path)
+def primary_interface(file: Path) -> str | None:
     if file.suffix not in _INTERFACE_SUFFIXES:
         return None
     try:
@@ -47,7 +46,7 @@ def stamp_module_exports(root: Any, functions: Iterable[Function]) -> None:
         if not isinstance(path, str):
             return None
         if path not in modules:
-            modules[path] = _primary_interface(path)
+            modules[path] = primary_interface(Path(path))
         return modules[path]
 
     def visit(node: dict[str, Any], exported: bool) -> None:

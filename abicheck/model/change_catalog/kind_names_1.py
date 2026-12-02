@@ -610,4 +610,6 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
         "layout_build_config_unverified",
         "ADR-095: header-derived layout with no build-flag evidence on either side reads a change as compatible only because of padding or enum width that a config-level layout flag (-fpack-struct, -fshort-enums) would remove → COMPATIBLE_WITH_RISK",
     ),
+    ("MODULE_REEXPORT_REMOVED", "module_reexport_removed", None),
+    ("MODULE_REEXPORT_ADDED", "module_reexport_added", None),
 )

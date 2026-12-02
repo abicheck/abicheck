@@ -61,6 +61,7 @@ from .debug_extension_values import (
 from .extension_fact_types import ExtensionFact, ExtensionFactRegistry, ReaderSemantics
 from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
 from .module_function_exports import MODULE_FUNCTION_EXPORTS
+from .module_reexports import MODULE_REEXPORTS
 from .record_extension_values import CXX_DESIGNATOR_ORDERS
 
 __all__ = [
@@ -762,6 +763,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         LAMBDA_CALL_STATIC,
         LAMBDA_CALL_KINDS,
         ENUM_USING_BINDINGS,
+        MODULE_REEXPORTS,
         CXX_CONCEPT_HEADER_SCAN,
         CXX_CONCEPT_CONSTRAINTS,
         CXX_TEMPLATE_DEFAULTS,

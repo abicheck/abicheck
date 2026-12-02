@@ -66,6 +66,7 @@ from .module_function_exports import (
     capture_module_exports,
     restore_module_exports,
 )
+from .module_reexports import MODULE_REEXPORTS
 from .pack_index_parameters import capture_pack_index_types, restore_pack_index_types
 from .record_extension_values import capture_record_values
 from .wire_extensions import (
@@ -754,6 +755,7 @@ _RECORD_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
 )
 _HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("enum_using_bindings", ENUM_USING_BINDINGS),
+    ("module_reexports", MODULE_REEXPORTS),
     ("pack_index_constant_values", PACK_INDEX_CONSTANT_VALUES),
     ("lambda_call_static", LAMBDA_CALL_STATIC),
     ("lambda_call_kinds", LAMBDA_CALL_KINDS),
@@ -784,8 +786,6 @@ def _apply_header_tables(snap: Any) -> None:
 
 
 def _apply_stack_protector_census(snap: Any) -> None:
-    """Restore the canary census. Missing or blocked leaves the cause unknown.
-    Refuse an unreadable stored census."""
     census = read_extension_fact(snap, CU_STACK_PROTECTOR)
     if census.status is FactStatus.PRESENT and isinstance(census.value, dict):
         snap.cu_stack_protector = census.value
