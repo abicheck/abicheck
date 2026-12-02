@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Any
 
 from ....model.identity import InlineNamespace, Namespace, Record, ScopePath
@@ -12,11 +13,18 @@ DeletedComparisonRows = list[tuple[list[str], str, dict[str, Any]]]
 _COMPARISONS = {"operator<=>", "operator=="}
 
 
-def defaulted_comparison_deleted(node: dict[str, Any]) -> bool:
+def defaulted_comparison_deleted(
+    node: dict[str, Any], *, in_friend: bool = False
+) -> bool:
+    if node.get("explicitlyDefaulted") != "deleted":
+        return False
+    if node.get("kind") == "CXXMethodDecl":
+        return node.get("name") in _COMPARISONS
     return (
-        node.get("kind") == "CXXMethodDecl"
-        and node.get("name") in _COMPARISONS
-        and node.get("explicitlyDefaulted") == "deleted"
+        in_friend
+        and node.get("kind") == "FunctionDecl"
+        and node.get("name") == "operator=="
+        and not node.get("isImplicit")
     )
 
 
@@ -54,6 +62,10 @@ def collect_generated_equality(
 
 
 def _deleted_comparison(node: dict[str, Any]) -> bool:
+    if not _has_itanium_symbol(node):
+        return False
+    if node.get("kind") == "FunctionDecl":
+        return defaulted_comparison_deleted(node, in_friend=True)
     return (
         node.get("kind") == "CXXMethodDecl"
         and node.get("name") in _COMPARISONS
@@ -62,12 +74,33 @@ def _deleted_comparison(node: dict[str, Any]) -> bool:
         and (
             node.get("explicitlyDeleted") is True or defaulted_comparison_deleted(node)
         )
-        and _has_itanium_symbol(node)
     )
 
 
+def _deleted_record_comparisons(record: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    public = record["tagUsed"] == "struct"
+    for decl in ast_inner(record):
+        if not isinstance(decl, dict):
+            continue
+        kind = decl.get("kind")
+        if kind == "AccessSpecDecl":
+            public = decl.get("access") == "public"
+        elif kind == "FriendDecl":
+            # [class.friend] grants the same access from any section of the
+            # class. The function itself is visible to ADL on the owner.
+            yield from (
+                friend
+                for friend in ast_inner(decl)
+                if isinstance(friend, dict)
+                and friend.get("kind") == "FunctionDecl"
+                and _deleted_comparison(friend)
+            )
+        elif kind == "CXXMethodDecl" and public and _deleted_comparison(decl):
+            yield decl
+
+
 def deleted_comparison_rows(root: dict[str, Any]) -> DeletedComparisonRows:
-    """Keep deleted, public, direct methods of named namespace-scope records."""
+    """Keep deleted public methods and direct hidden friends of named records."""
     rows: dict[str, tuple[list[str], str, dict[str, Any]]] = {}
     repeated: set[str] = set()
 
@@ -87,21 +120,15 @@ def deleted_comparison_rows(root: dict[str, Any]) -> DeletedComparisonRows:
                 and name
                 and child.get("tagUsed") in {"class", "struct"}
             ):
-                public = child["tagUsed"] == "struct"
-                for method in ast_inner(child):
-                    if not isinstance(method, dict):
+                for comparison in _deleted_record_comparisons(child):
+                    loc = comparison.get("loc") or {}
+                    file = loc.get("file")
+                    if not isinstance(file, str) or not file:
                         continue
-                    if method.get("kind") == "AccessSpecDecl":
-                        public = method.get("access") == "public"
-                    elif public and _deleted_comparison(method):
-                        loc = method.get("loc") or {}
-                        file = loc.get("file")
-                        if not isinstance(file, str) or not file:
-                            continue
-                        symbol = method["mangledName"]
-                        if symbol in rows:
-                            repeated.add(symbol)
-                        rows[symbol] = ([*scope, name], file, method)
+                    symbol = comparison["mangledName"]
+                    if symbol in rows:
+                        repeated.add(symbol)
+                    rows[symbol] = ([*scope, name], file, comparison)
 
     walk(root, [])
     return [row for symbol, row in rows.items() if symbol not in repeated]

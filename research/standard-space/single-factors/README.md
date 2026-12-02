@@ -43,20 +43,20 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | — | 0 |
 | C++14 | 269 / 269 | 269 | 4 | 0 |
 | C++17 | 274 / 274 | 274 | 30 | 0 |
-| C++20 | 307 / 332 | 307 | 60 | 25 |
-| C++23 | 307 / 351 | 307 | 61 | 44 |
-| C++26 | 310 / 407 | 310 | 64 | 97 |
+| C++20 | 307 / 332 | 307 | 61 | 25 |
+| C++23 | 307 / 351 | 307 | 62 | 44 |
+| C++26 | 310 / 407 | 310 | 65 | 97 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
 The replay column takes the union of heads in the earlier
 [paired receipts](paired-client-results.csv) and the acceptance, coroutine,
 preprocessor, line-marker, conditional-explicit, aggregate designator,
-three-way comparison, defaulted equality, pack-index and enum-import
+three-way comparison, defaulted equality, hidden-friend equality, pack-index and enum-import
 replays at that exact edition. It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
-line-marker, conditional-explicit, aggregate designator, three-way comparison, defaulted equality,
+line-marker, conditional-explicit, aggregate designator, three-way comparison, defaulted equality, hidden-friend equality,
 pack-index and enum-import
 schedules below. Annex A heads can have several alternatives with distinct
 semantic effects.
@@ -243,8 +243,8 @@ binary-breaking verdict when both equality operators were previously exported.
 This covers the existing `compare-expression` and `operator` heads in
 C++20, C++23 and C++26. The result adds an interaction to the same
 registered heads. The tested scope is public nonvirtual members of named
-namespace-scope classes and structs on Linux x86-64. Hidden friends,
-dependent comparisons and other overload sets remain open. Older Clang
+namespace-scope classes and structs on Linux x86-64. Dependent comparisons
+and other overload sets remain open. Older Clang
 snapshots that omitted the generated declaration need a fresh dump to
 establish its callability. A cross-generation finding for a user-defaulted
 equality is qualified when both snapshots confirm no export for that symbol.
@@ -252,6 +252,42 @@ equality is qualified when both snapshots confirm no export for that symbol.
 ```sh
 python -m abiforge.run.comparison_families comparison-families-full.json --std c++20
 python -m abiforge.run.comparison_families comparison-families-compact.json --std c++20 --reduced
+```
+
+### Defaulted hidden-friend equality and ADL
+
+A hidden `friend operator==` is a namespace function that argument-dependent
+lookup can find through its associated class. The fixture has callable,
+implicitly deleted and absent declarations in a named namespace-scope class.
+It places each declaration in a public or private section. The four clients
+call the stable export, call `operator==` by ADL, use `a == b` or try
+qualified namespace lookup. The compiler distinguishes success, selecting a
+deleted function, an absent equality candidate and missing qualified lookup.
+
+Lean proves a minimum of **26 out of 144** logical scenarios for the ordered
+declaration states and those diagnostic classes. Keeping the stable client
+and the qualified lookup failure takes two scenarios per pair. Eight pairs
+need a third scenario to retain the ADL outcomes. Infix and direct ADL calls
+agree for this fixture, and the public and private placements preserve the
+observations. Both schedules compile all six headers and four client forms.
+Abicheck compares 36 reference or nine representative release pairs and
+checks both directions of the access-only edit separately.
+
+Clang and CastXML report `func_deleted` on the exact hidden friend and retain
+its owning class. Actual declaration removal reports `hidden_friend_removed`
+and `inline_function_removed`. Dropping an already-deleted unexported
+declaration emits neither loss finding. The saved-snapshot test keeps
+`BREAKING` when the hidden friend really was exported.
+
+The scoped certificate adds `equality-expression` in C++20, C++23 and C++26.
+That head was already registered for builtin constant expressions.
+The tested hidden-friend case is a directly declared, non-template equality
+in a named namespace-scope record on Linux x86-64. Hidden ordering friends,
+generated hidden equality and dependent overload sets remain open.
+
+```sh
+python -m abiforge.run.hidden_friend_equality hidden-friend-full.json --std c++20
+python -m abiforge.run.hidden_friend_equality hidden-friend-compact.json --std c++20 --reduced
 ```
 
 ### How many scenarios a rule needs

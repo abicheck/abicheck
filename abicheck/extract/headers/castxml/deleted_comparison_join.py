@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Read omitted CastXML methods only when Clang observed a deleted declaration."""
+"""Restore CastXML omissions backed by a Clang comparison declaration."""
 
 from __future__ import annotations
 
@@ -54,6 +54,7 @@ def restore_deleted_comparisons(
                 tuple(scope),
                 file,
                 "public",
+                in_friend=node["kind"] == "FunctionDecl",
                 scope_path=(*scope_path(ctx, owner), record_segment(scope[-1])),
             )
         )

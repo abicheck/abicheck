@@ -177,6 +177,8 @@ jobs:
           diff -u ../fixtures/three_way_comparison.csv "$RUNNER_TEMP/three-way-comparison.csv"
           lake env lean --run ComparisonFamiliesExport.lean > "$RUNNER_TEMP/comparison-families.csv"
           diff -u ../fixtures/comparison_families.csv "$RUNNER_TEMP/comparison-families.csv"
+          lake env lean --run HiddenFriendEqualityExport.lean > "$RUNNER_TEMP/hidden-friend-equality.csv"
+          diff -u ../fixtures/hidden_friend_equality.csv "$RUNNER_TEMP/hidden-friend-equality.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -492,6 +494,8 @@ jobs:
               --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
             python -m abiforge.run.comparison_families "$RUNNER_TEMP/language/comparison-families-$std.json" \
               --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            python -m abiforge.run.hidden_friend_equality "$RUNNER_TEMP/language/hidden-friend-equality-$std.json" \
+              --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
             python -m abiforge.run.aggregate_designators "$RUNNER_TEMP/language/aggregate-designators-$std.json" \
               --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
             python -m abiforge.run.conditional_explicit "$RUNNER_TEMP/language/conditional-explicit-$std.json" \
@@ -539,6 +543,8 @@ jobs:
             python -m abiforge.run.three_way_comparison "$RUNNER_TEMP/language/three-way-comparison-c++26-$backend.json" \
               --std c++26 --cc clang++ --backend "$backend" --reduced
             python -m abiforge.run.comparison_families "$RUNNER_TEMP/language/comparison-families-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.hidden_friend_equality "$RUNNER_TEMP/language/hidden-friend-equality-c++26-$backend.json" \
               --std c++26 --cc clang++ --backend "$backend" --reduced
             for std in c++20 c++23 c++26; do
               python -m abiforge.run.using_enum "$RUNNER_TEMP/language/using-enum-$std-$backend.json" \
@@ -608,6 +614,8 @@ jobs:
               python -m abiforge.run.three_way_comparison "$RUNNER_TEMP/three-way-comparison-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"
               python -m abiforge.run.comparison_families "$RUNNER_TEMP/comparison-families-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.hidden_friend_equality "$RUNNER_TEMP/hidden-friend-equality-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"
               python -m abiforge.run.aggregate_designators "$RUNNER_TEMP/aggregate-designators-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"

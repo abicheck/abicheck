@@ -565,8 +565,7 @@ def parse_functions(
         # boolean for its own extern-"C" bare-name normalization.
         is_const = bool(re.search(r"\bconst\b", quals))
         is_volatile = bool(re.search(r"\bvolatile\b", quals))
-        # Clang marks the declaration itself. Its type text also contains
-        # ellipses from nested callbacks and C++ parameter packs.
+        # Only this declaration's ellipsis makes the function variadic.
         is_variadic = bool(node.get("variadic"))
         vis, surface_facts = _visibility_and_surface_facts(
             exported_dynamic,
@@ -575,7 +574,9 @@ def parse_functions(
             name,
             no_binary_evidence=no_binary_evidence,
         )
-        defaulted_deleted = defaulted_comparison_deleted(node)
+        defaulted_deleted = defaulted_comparison_deleted(
+            node, in_friend=entry.in_friend
+        )
         if (
             defaulted_deleted
             and leaf_name == "operator=="
