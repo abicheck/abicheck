@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 361 / 407 | 361 | 117 | 46 |
+| C++26 | 363 / 407 | 363 | 119 | 44 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -61,7 +61,8 @@ enum parameter, preprocessing-operator, size-suffix, label, direct module
 export, module name, named and macro-expanded module import, interface partition,
 global module fragment, private module fragment, complete module files with
 conditional private fragments, namespaced module exports, primary module
-attributes, keywords, Unicode identifiers and embedded resources at that exact edition.
+attributes, module line directives, keywords, Unicode identifiers and embedded
+resources at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -75,7 +76,8 @@ size-suffix, label, direct module export, module name, named and macro-expanded
 module import and interface partition schedules below, plus the shared global module and
 conditional module preprocessor fragment schedule, the complete module file
 schedule and the private fragment, namespaced module export, primary module
-attribute, keyword, Unicode identifier and embedded-resource projections.
+attribute, module line directive, keyword, Unicode identifier and
+embedded-resource projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -99,6 +101,36 @@ statements, structured bindings, static assertion messages and the remaining
 pack-index forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Module line control
+
+The C++26 `line-directive` and `line-directives` witness crosses the
+independent exportability of two C-linkage functions with four preambles.
+The variants use no directive, a numeric `#line`, a file remap followed by
+a numeric directive, and a remap with line-local comments and a global
+module fragment. Compiler assertions check the presumed line and file.
+GCC and Clang compile the importers, check both functions through the
+stable ELF exports, and agree on the reports from saved snapshots.
+
+abicheck identifies the named module from the physical interface file.
+It recognizes literal decimal line directives with optional file names
+before the module and within its global fragment. Removing an export
+reports `func_removed` and `API_BREAK`. Changing only the line-control
+preamble preserves the direct import findings. Macro operands and spliced
+directives remain outside this source recognizer. Re-export targets stay
+unknown when Clang's remapped text coordinates cannot be matched to its
+physical JSON locations.
+
+The [Lean module export certificate](../../../formal/lean/AbiLean/ModuleExports.lean)
+needs 16 of 256 ordered comparisons for the two observed import visibility
+bits on each side. The compact replay still compiles all 16 releases and
+checks 12 equivalent-preamble comparisons. That reduction preserves direct
+import visibility, while the line and file assertions run for every release.
+
+```bash
+python -m formal.experiments.module_exports module-lines-full.json --std c++26 --line-directives
+python -m formal.experiments.module_exports module-lines-compact.json --std c++26 --line-directives --reduced
+```
 
 ### Embedded resources
 

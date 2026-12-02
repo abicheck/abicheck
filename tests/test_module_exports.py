@@ -11,8 +11,10 @@ import pytest
 
 from abicheck.serialization import load_snapshot
 from abicheck.storage.snapshot_codec import save_snapshot
+from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.module_exports import INITIALIZER, MODULE
 from abiforge.run.single_factors import run
+from abiforge.run.toolchains import std_flag_for_driver
 from formal.experiments.compiled_module import capture_interface, compile_interface
 from formal.experiments.module_exports import ModuleForm, build, check_pair
 from tests._abicheck_subprocess import abicheck_command
@@ -155,6 +157,44 @@ def test_namespaced_module_records_qualified_import_visibility(tmp_path):
                 "declaration_removed_export_kept",
             ),
         ],
+    }
+
+
+@pytest.mark.parametrize("form", [1, 2, 3], ids=["line", "sequence", "global-fragment"])
+def test_line_directives_preserve_physical_module_export_evidence(tmp_path, form):
+    standard = std_flag_for_driver("clang++", STANDARD_BY_NAME["c++26"])
+    if standard is None:
+        pytest.skip("requires a Clang C++26 mode")
+
+    def release(label, state):
+        return build(
+            tmp_path / label,
+            state,
+            standard,
+            "clang++",
+            form=ModuleForm.LINE_DIRECTIVES,
+        )
+
+    old, before = release("old", (True, True, form))
+    new, after = release("new", (False, True, form))
+    plain, unchanged = release("plain", (True, True, 0))
+    assert (before, after, unchanged) == ((True, True), (False, True), (True, True))
+    assert check_pair(old, new, before, after) == {
+        "verdict": "API_BREAK",
+        "findings": [
+            ("exported_not_public", INITIALIZER, None, INITIALIZER, None),
+            (
+                "func_removed",
+                "entry",
+                "exported",
+                "not exported",
+                "declaration_removed_export_kept",
+            ),
+        ],
+    }
+    assert check_pair(plain, old, unchanged, before) == {
+        "verdict": "NO_CHANGE",
+        "findings": [("exported_not_public", INITIALIZER, None, INITIALIZER, None)],
     }
 
 

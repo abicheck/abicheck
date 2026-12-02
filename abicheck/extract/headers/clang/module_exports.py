@@ -23,7 +23,11 @@ _LINE_BLOCK_COMMENT = r"/\*(?:[^*\n]|\*(?!/))*\*/"
 _INLINE_GAP = rf"(?:[ \t\f\v]|{_LINE_BLOCK_COMMENT})*"
 _LINE_TRIVIA = rf"{_INLINE_GAP}(?://[^\n]*)?"
 _COMMENT_ONLY = re.compile(_LINE_TRIVIA)
-_LEADING_TRIVIA = re.compile(rf"(?:{_LINE_TRIVIA}\n)+")
+_LINE_DIRECTIVE = re.compile(
+    rf"{_INLINE_GAP}#{_INLINE_GAP}line(?=[ \t\f\v]|/\*){_INLINE_GAP}[0-9]+"
+    rf'(?:{_INLINE_GAP}"[^"\\\r\n]*")?{_LINE_TRIVIA}'
+)
+_LEADING_PREAMBLE = re.compile(rf"(?:(?:{_LINE_TRIVIA}|{_LINE_DIRECTIVE.pattern})\n)+")
 _GLOBAL_FRAGMENT = re.compile(rf"{_INLINE_GAP}module{_INLINE_GAP};{_LINE_TRIVIA}\n")
 _DIRECTIVE = re.compile(r"[ \t]*#[ \t]*([a-z]+)(?=[ \t]|$)", re.ASCII)
 _LITERAL_INCLUDE = re.compile(
@@ -39,7 +43,11 @@ def _after_global_fragment(text: str, offset: int) -> int | None:
     """Skip a directive-only preamble before an unconditional declaration."""
     depth = 0
     for line in text[offset:].split("\n"):
-        if not line.strip() or _COMMENT_ONLY.fullmatch(line):
+        if (
+            not line.strip()
+            or _COMMENT_ONLY.fullmatch(line)
+            or _LINE_DIRECTIVE.fullmatch(line)
+        ):
             offset += len(line) + 1
             continue
         match = _DIRECTIVE.match(line)
@@ -62,6 +70,7 @@ def _after_global_fragment(text: str, offset: int) -> int | None:
 
 
 def primary_interface(file: Path) -> str | None:
+    """Recognize the primary declaration in the physical interface file."""
     if file.suffix not in _INTERFACE_SUFFIXES:
         return None
     try:
@@ -72,8 +81,8 @@ def primary_interface(file: Path) -> str | None:
     # Included files cannot open or close a conditional in this file. The AST
     # supplies visibility, and the literal module declaration must be outside
     # any conditional group in the source preamble.
-    trivia = _LEADING_TRIVIA.match(text)
-    offset = trivia.end() if trivia else 0
+    preamble = _LEADING_PREAMBLE.match(text)
+    offset = preamble.end() if preamble else 0
     fragment = _GLOBAL_FRAGMENT.match(text, offset)
     start = _after_global_fragment(text, fragment.end()) if fragment else offset
     match = None if start is None else _INTERFACE.match(text, start)

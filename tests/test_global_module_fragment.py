@@ -99,12 +99,29 @@ def test_global_fragment_keeps_export_and_value_independent(tmp_path, form):
     source = interface((False, True, 0)).replace(
         '#include "config.hpp"', '#line 20\n#include "config.hpp"'
     )
-    unknown, observed = build(
+    line_controlled, observed = build(
         tmp_path / "line-directive",
         (False, True, 0),
         "c++20",
         "clang++",
         source_text=source,
+    )
+    assert observed == (False, 5)
+    assert load_snapshot(line_controlled).declarations.functions[0].module_export == (
+        MODULE,
+        False,
+    )
+    assert _compare(tmp_path, old, line_controlled) == (2, "API_BREAK", removed)
+
+    macro_directive = source.replace(
+        "#line 20", "#define SOURCE_LINE 20\n#line SOURCE_LINE"
+    )
+    unknown, observed = build(
+        tmp_path / "macro-line-directive",
+        (False, True, 0),
+        "c++20",
+        "clang++",
+        source_text=macro_directive,
     )
     assert observed == (False, 5)
     assert load_snapshot(unknown).declarations.functions[0].module_export is None

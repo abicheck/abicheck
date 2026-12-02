@@ -26,6 +26,7 @@ from abiforge.model.module_exports import (
     importer,
     interface,
 )
+from abiforge.model.module_line_directives import interface as line_directive_interface
 from abiforge.model.namespaced_module_exports import (
     importer as namespaced_importer,
     interface as namespaced_interface,
@@ -45,6 +46,7 @@ class ModuleForm(StrEnum):
     PRIVATE_FRAGMENT = "private-fragment"
     ATTRIBUTED = "declaration-attributes"
     NAMESPACED = "namespaced"
+    LINE_DIRECTIVES = "line-directives"
 
 
 _INTERFACES = {
@@ -52,6 +54,7 @@ _INTERFACES = {
     ModuleForm.PRIVATE_FRAGMENT: private_interface,
     ModuleForm.ATTRIBUTED: attributed_interface,
     ModuleForm.NAMESPACED: namespaced_interface,
+    ModuleForm.LINE_DIRECTIVES: line_directive_interface,
 }
 
 
@@ -235,6 +238,7 @@ def main() -> None:
         ModuleForm.PRIVATE_FRAGMENT,
         ModuleForm.ATTRIBUTED,
         ModuleForm.NAMESPACED,
+        ModuleForm.LINE_DIRECTIVES,
     ):
         forms.add_argument(f"--{form}", dest="form", action="store_const", const=form)
     parser.set_defaults(form=ModuleForm.EXPORTS)
