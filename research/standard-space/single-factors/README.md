@@ -43,25 +43,28 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | — | 0 |
 | C++14 | 269 / 269 | 269 | 4 | 0 |
 | C++17 | 274 / 274 | 274 | 30 | 0 |
-| C++20 | 302 / 332 | 302 | 55 | 30 |
-| C++23 | 302 / 351 | 302 | 56 | 49 |
-| C++26 | 304 / 407 | 304 | 58 | 103 |
+| C++20 | 303 / 332 | 303 | 56 | 29 |
+| C++23 | 303 / 351 | 303 | 57 | 48 |
+| C++26 | 305 / 407 | 305 | 59 | 102 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
 The replay column takes the union of heads in the earlier
 [paired receipts](paired-client-results.csv) and the acceptance, coroutine,
-preprocessor, line-marker, pack-index and enum-import replays at that exact edition. It counts recorded compiler
+preprocessor, line-marker, conditional-explicit, pack-index and enum-import
+replays at that exact edition. It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
-certificate column covers the acceptance, coroutine, conditional, line-marker, pack-index and enum-import
+certificate column covers the acceptance, coroutine, conditional branches,
+line-marker, conditional-explicit, pack-index and enum-import
 schedules below. Annex A heads can have several alternatives with distinct
 semantic effects.
 
 C++26 is pinned to the [WG21 N5054 source](https://github.com/cplusplus/draft/tree/45b03900ecb77e8964ba0c8e5ae1063387c2b7de/source).
 The C++26 lane replays 330 registered edits across 299 heads using GCC 14.2
 and Clang 19.1.7 for the frozen clients. The independent pack-index type and
-expression lanes add two heads, the enum-import lane adds two and the
-GNU line-marker lane adds one. The C++26 `class-property-specifier` witness exercises
+expression lanes add two heads, the enum-import lane adds two, and the GNU
+line-marker and conditional-explicit lanes add one each. The C++26
+`class-property-specifier` witness exercises
 `final`, which used the `class-virt-specifier` head through C++23.
 Regenerate the C++26 column from the pinned source with
 `python research/standard-space/single-factors/import_grammar.py --cxx26-source PATH_TO_DRAFT/source`.
@@ -96,6 +99,40 @@ outside the reduction. Other conditionally supported directives remain open.
 ```sh
 python -m abiforge.run.line_markers line-full.json --std c++17
 python -m abiforge.run.line_markers line-compact.json --std c++17 --reduced
+```
+
+### Conditional `explicit`
+
+The C++20 `explicit-specifier` witness changes the condition on a
+constructor and a conversion operator while ELF exports stay fixed.
+GCC and Clang compile direct and implicit uses. Changing the result from
+false to true rejects the implicit client and yields `ctor_explicit_added`
+with `API_BREAK` on both header frontends. The reverse keeps the original
+clients and reports `ctor_explicit_removed` as an overload-resolution risk.
+Replacing a Boolean literal with a parenthesized negation that evaluates to
+the same value yields `NO_CHANGE`.
+
+Lean proves a minimum of **14 out of 64** scenarios for preserving the
+declaration form, ordered condition values, and both releases' client
+acceptance. Each of the two declaration forms needs seven observations.
+Each ordered condition pair needs a direct client. The three pairs
+containing a true condition also need the implicit client. The compact
+schedule uses the negated spelling. AbiForge compares the exact findings
+for all 16 ordered pairs of the four emitted header states in the full
+replay, and checks equivalent spellings in both schedules.
+
+Clang reads Boolean literals, parentheses and unary negation in the
+declaration range. CastXML exposes evaluated constructor explicitness in
+its XML. The converter fallback uses the same literal grammar at the
+operator's source line and leaves unsupported or ambiguous declarations
+unknown. A finding against an older CastXML conversion fact is kept at
+risk because the old representation recorded keyword presence. Dependent
+conditions, other constant expressions, and formula-producing macros in
+the source-range fallback remain open.
+
+```sh
+python -m abiforge.run.conditional_explicit explicit-full.json --std c++20
+python -m abiforge.run.conditional_explicit explicit-compact.json --std c++20 --reduced
 ```
 
 ### How many scenarios a rule needs

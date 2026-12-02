@@ -31,6 +31,9 @@ from ..policy.bitfield_generation_drift import (
     demote_gcc_byte_bitfield_drift,
     demote_legacy_bit_offset_drift,
 )
+from ..policy.conversion_specifier_generation_drift import (
+    qualify_conversion_specifier_drift,
+)
 from ..policy.generation_drift_demotion import (
     demote_erased_extent_drift,
     demote_generation_spelling_drift,
@@ -84,6 +87,9 @@ def demote_cross_generation_drift(
         return changes
     old_generation, new_generation = operand_extractor_generations(old, new)
     qualify_pe_export_reclassification(
+        changes, old, new, old_generation, new_generation
+    )
+    qualify_conversion_specifier_drift(
         changes, old, new, old_generation, new_generation
     )
     demote_old_callable_type_drift(changes, old, new, old_generation, new_generation)

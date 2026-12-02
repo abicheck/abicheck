@@ -53,6 +53,8 @@ from .surface_facts import (
     is_legacy_derived,
 )
 
+CASTXML_CONVERSION_SPECIFIER = "castxml-conversion-specifier"
+
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from .entities import EnumType, RecordType
 

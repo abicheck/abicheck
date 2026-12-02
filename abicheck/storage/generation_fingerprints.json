@@ -111,10 +111,10 @@
       "abicheck/extract/headers/castxml/enums.py": "e616c768543061d71812378dd92cbcb7b8d00afbb734bcb7b4b5334ee34042aa",
       "abicheck/extract/headers/castxml/explicit_instantiation.py": "02efd130ec0654aa7e4fb684b83c2be6c2273c85d58a6b6ca8fd1c90221e1616",
       "abicheck/extract/headers/castxml/function_type_cc.py": "629328f9a0e9c3842ef43c05e11ef3f781b9f5c351e3f14638ce54b91e36405a",
-      "abicheck/extract/headers/castxml/functions.py": "5a1469451bb00e237301cef93a3cb689582471eb2db91bb35f8122cf23f05529",
+      "abicheck/extract/headers/castxml/functions.py": "5ed3a2e29a1f008ac54f14ad12f6227d9f2bab4e61a8718953177463ce59ae7f",
       "abicheck/extract/headers/castxml/hidden_declarations.py": "500abf62faa042e1c33a3ef3897557e263f0c7b1060b60c323d8d34895f5b057",
       "abicheck/extract/headers/castxml/inline_variables.py": "60ee92e7a810d81f113a6f5fb4f218ea6287258948dc9a838fbdef37ef37ea32",
-      "abicheck/extract/headers/castxml/location.py": "a5469fedb2774dfdf1b87a49ddc713471c088ecee6ea5ccbfe4d9764012c97e6",
+      "abicheck/extract/headers/castxml/location.py": "c986049bdd15b4d3319991abac468eb7c34ef812a9b10495f72fb52fba6c1d8a",
       "abicheck/extract/headers/castxml/names.py": "038abc55f72f11185c0a5ec48d57bff95a1ab894380f7978b6187cd76b044796",
       "abicheck/extract/headers/castxml/out_of_line_inline.py": "79be984938819c77feb6ed867552f99e0245f0ff0fce78cf57b2cb7198730246",
       "abicheck/extract/headers/castxml/pack_index_parameters.py": "30380e5112b6956d2ba28a0a9f330815767d19c43755ab879fcb223d139449ad",
@@ -148,7 +148,7 @@
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "dc932604b7a001facb81c845cd182a63a206125119dd3fb0992d12d04e09b1fb",
       "abicheck/extract/headers/clang/explicit_specialization_records.py": "c321bbe6c6bd1bd60f91f8096b5a73269966609c6eec80b993aa1793f1a93c66",
-      "abicheck/extract/headers/clang/explicit_specifier.py": "fca63201aaf3d920e2bbb796114c93bd6edc89974083f9900ed26e98de7fc699",
+      "abicheck/extract/headers/clang/explicit_specifier.py": "f4046b43deadd4af7da2e13717039b84cfdb56685c5b871005d31cb625e8a8db",
       "abicheck/extract/headers/clang/expr.py": "da2554d914f005f8525e0a411b36e93e3dd3dc80957cc7597245c9257b875994",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
       "abicheck/extract/headers/clang/functions.py": "c80bc6d9d4104081c2dee171e4afd4564ddf09477f5766d16094d2543aeabbef",
@@ -255,9 +255,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "b2a0dfbdfed6d6ae43b2f64142ee45b00865a6b9fc0e16eb1c8db96b1f498f23",
+    "fingerprint": "1b9318b89431c71059e15d8336de913d12e46199977239c255900932354b29d0",
     "generation": 108,
-    "reason": "Observe direct class-scope C++ enumerator imports and their access in both Clang-derived header frontends."
+    "reason": "Resolve Boolean literal and negated conditional explicit specifiers in Clang declarations and CastXML conversion operators."
   },
   "resolver": {
     "files": {

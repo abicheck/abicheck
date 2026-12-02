@@ -25,6 +25,8 @@ from abicheck.model import AbiSnapshot, Function, Param, RecordType, Visibility
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.change_catalog.registry import Verdict
+from abicheck.model.fact import Fact
+from abicheck.model.source_contract_evidence import CASTXML_CONVERSION_SPECIFIER
 from abicheck.policy.generation_drift_demotion import (
     GENERATION_DRIFT_REASON,
     GENERATION_DRIFT_RULE,
@@ -59,6 +61,45 @@ def _loaded(snapshot: AbiSnapshot, extractor: int) -> AbiSnapshot:
     doc = snapshot_to_dict(snapshot)
     doc[FACT_GENERATIONS_KEY] = {"extractor": extractor, "resolver": 2, "source": 0}
     return snapshot_from_dict(doc)
+
+
+@pytest.mark.parametrize("reverse", (False, True))
+def test_old_castxml_conversion_explicitness_is_qualified(reverse: bool) -> None:
+    symbol = "_ZNK3api6SourcecviEv"
+    fresh = AbiSnapshot(
+        library="libx.so.1",
+        version="1",
+        functions=[
+            Function(
+                name="operator int",
+                mangled=symbol,
+                return_type="int",
+                is_explicit_fact=Fact.present(
+                    False, producer=CASTXML_CONVERSION_SPECIFIER
+                ),
+            )
+        ],
+        ast_producer="castxml",
+        fact_generations=(EXTRACTOR_GENERATION, 2, 0),
+    )
+    legacy = AbiSnapshot(
+        library="libx.so.1",
+        version="1",
+        ast_producer="castxml",
+        fact_generations=(107, 2, 0),
+    )
+    kind = (
+        ChangeKind.CTOR_EXPLICIT_ADDED if reverse else ChangeKind.CTOR_EXPLICIT_REMOVED
+    )
+    conversion = Change(kind=kind, symbol=symbol, description="changed conversion")
+    ctor = Change(
+        kind=kind, symbol="_ZN3api6TargetC1Ei", description="changed constructor"
+    )
+    old, new = (fresh, legacy) if reverse else (legacy, fresh)
+    demote_cross_generation_drift([conversion, ctor], old, new)
+    assert conversion.effective_verdict is Verdict.COMPATIBLE_WITH_RISK
+    assert conversion.modulation_rule == GENERATION_DRIFT_RULE
+    assert ctor.effective_verdict is None
 
 
 @pytest.mark.parametrize(
