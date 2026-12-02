@@ -108,7 +108,8 @@ _RESOLVER_HEAD = GenerationStep(
 _SOURCE_HEAD = GenerationStep(
     GenerationAxis.SOURCE,
     20,
-    "L4 inline body fingerprints normalize unused attributes on structured binding names.",
+    "L4 inline body fingerprints normalize unused attributes on structured bindings "
+    "and their decomposition declarations.",
 )
 
 #: Every declared generation step, all axes. Extractor steps come from the

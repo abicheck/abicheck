@@ -9,6 +9,7 @@ import tempfile
 from itertools import product
 from pathlib import Path
 
+from abiforge.model import condition_declarations
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.structured_bindings import STATES, State, header, observation
 from abiforge.run.single_factors import run
@@ -19,26 +20,63 @@ from .labels import build, check_pair
 TABLE = Path(__file__).resolve().parents[1] / "fixtures/module_exports.csv"
 
 
-def replay(root: Path, cc: str, *, reduced: bool) -> dict[str, object]:
+def condition_flags(root: Path, cc: str, std: str) -> tuple[str, ...]:
+    source = condition_declarations.header((0, 0, 0))
+    probe = [cc, f"-std={std}", "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"]
+    strict = run(probe, root, source, check=False)
+    if strict.returncode == 0:
+        return ()
+    if "-Wbinding-in-condition" not in strict.stderr:
+        raise ValueError((cc, strict.stderr))
+    # Clang 19 accepts this C++26 form as an extension.
+    flag = "-Wno-binding-in-condition"
+    run([*probe[:-1], flag, probe[-1]], root, source)
+    return (flag,)
+
+
+def replay(
+    root: Path, cc: str, *, reduced: bool, condition: bool = False
+) -> dict[str, object]:
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME["c++26"])
     if standard is None:
         raise ValueError(f"{cc} cannot select C++26")
+    spelling = condition_declarations.header if condition else header
+    flags = condition_flags(root, cc, standard) if condition else ()
     releases = {
         state: build(
             root / "-".join(map(str, state)),
-            header(state),
+            spelling(state),
             observation(state),
             standard,
             cc,
+            extra_flags=flags,
         )
         for state in STATES
     }
-    run(
-        [cc, f"-std={standard}", "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
-        root,
-        "struct Single { int x; };\n"
-        "int f(Single v) { auto& [x [[maybe_unused]]] = v; return x; }\n",
-    )
+    syntax = [
+        cc,
+        f"-std={standard}",
+        "-pedantic-errors",
+        *flags,
+        "-fsyntax-only",
+        "-x",
+        "c++",
+        "-",
+    ]
+    if condition:
+        invalid = spelling((0, 0, 0)).replace(
+            "constexpr explicit operator bool() const { return ready; }", ""
+        )
+        rejected = run(syntax, root, invalid, check=False)
+        if rejected.returncode != 1 or "bool" not in rejected.stderr:
+            raise ValueError((cc, rejected.stderr))
+    else:
+        run(
+            syntax,
+            root,
+            "struct Single { int x; };\n"
+            "int f(Single v) { auto& [x [[maybe_unused]]] = v; return x; }\n",
+        )
 
     canonical = {
         outcome: state for state, (_, outcome) in releases.items() if state[-1] == 0
@@ -64,6 +102,7 @@ def replay(root: Path, cc: str, *, reduced: bool) -> dict[str, object]:
     return dict(
         edition="c++26",
         compiler=run([cc, "--version"], root).stdout.splitlines()[0],
+        **(dict(condition=True, compiler_flags=flags) if condition else {}),
         backend="clang-source",
         reference_scenarios=len(reference),
         executed_scenarios=len(selection),
@@ -81,10 +120,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--cc", default="clang++")
+    parser.add_argument("--condition", action="store_true")
     parser.add_argument("--reduced", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="abiforge-bindings-") as work:
-        receipt = replay(Path(work), args.cc, reduced=args.reduced)
+        receipt = replay(
+            Path(work), args.cc, reduced=args.reduced, condition=args.condition
+        )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
 

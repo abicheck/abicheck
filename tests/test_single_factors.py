@@ -10,6 +10,7 @@ import sys
 import pytest
 
 from abiforge.model.class_property_sequences import HEAD as CLASS_PROPERTY_SEQUENCE_HEAD
+from abiforge.model.condition_declarations import HEAD as CONDITION_DECLARATION_HEAD
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.deleted_function_bodies import HEADS as DELETED_BODY_HEADS
 from abiforge.model.embed_resources import HEADS as EMBED_HEADS
@@ -69,13 +70,14 @@ def test_inventory_counts_registered_grammar_in_each_edition():
     assert inventory["c++17"]["registered"] == inventory["c++17"]["heads"] == 274
     assert inventory["c++17"]["missing"] == []
     cxx26 = inventory["c++26"]
-    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 382)
+    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 383)
     assert {
         *EMBED_HEADS,
         *MODULE_LINE_DIRECTIVE_HEADS,
         *DELETED_BODY_HEADS,
         STATIC_ASSERT_MESSAGE_HEAD,
         CLASS_PROPERTY_SEQUENCE_HEAD,
+        CONDITION_DECLARATION_HEAD,
         *STRUCTURED_BINDING_HEADS,
         *FRIEND_TYPE_LIST_HEADS,
         SIMPLE_TEMPLATE_NAME_HEAD,

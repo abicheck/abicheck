@@ -42,6 +42,10 @@ from abiforge.model.class_property_sequences import (
     MIN_EDITION as CLASS_PROPERTY_SEQUENCE_EDITION,
 )
 from abiforge.model.compiler_inventory import optimizer_toggles, option_inventory
+from abiforge.model.condition_declarations import (
+    HEAD as CONDITION_DECLARATION_HEAD,
+    MIN_EDITION as CONDITION_DECLARATION_EDITION,
+)
 from abiforge.model.conditional_explicit import (
     GRAMMAR_HEAD as CONDITIONAL_EXPLICIT_HEAD,
     MIN_EDITION as CONDITIONAL_EXPLICIT_EDITION,
@@ -268,6 +272,8 @@ def grammar_inventory():
             registered.add(CLASS_PROPERTY_SEQUENCE_HEAD)
         if edition.year >= STRUCTURED_BINDING_EDITION:
             registered.update(STRUCTURED_BINDING_HEADS)
+        if edition.year >= CONDITION_DECLARATION_EDITION:
+            registered.add(CONDITION_DECLARATION_HEAD)
         if edition.year >= FRIEND_TYPE_LIST_EDITION:
             registered.update(FRIEND_TYPE_LIST_HEADS)
         if edition.year >= SIMPLE_TEMPLATE_NAME_EDITION:

@@ -11,9 +11,13 @@ import pytest
 
 from abicheck.serialization import load_snapshot
 from abicheck.storage.snapshot_codec import save_snapshot
+from abiforge.model import condition_declarations
+from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.structured_bindings import State, header, observation
 from abiforge.run.single_factors import run
+from abiforge.run.toolchains import std_flag_for_driver
 from formal.experiments.labels import build
+from formal.experiments.structured_bindings import condition_flags
 from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = [
@@ -26,24 +30,36 @@ pytestmark = [
 ]
 
 
-def test_binding_attributes_preserve_source_body_evidence(tmp_path: Path) -> None:
+@pytest.mark.parametrize("condition", (False, True), ids=("binding", "condition"))
+def test_binding_attributes_preserve_source_body_evidence(
+    tmp_path: Path, condition: bool
+) -> None:
+    standard = std_flag_for_driver("clang++", STANDARD_BY_NAME["c++26"])
+    if standard is None:
+        pytest.skip("Clang has no C++26 mode")
+    spelling = condition_declarations.header if condition else header
+    flags = condition_flags(tmp_path, "clang++", standard) if condition else ()
+    annotated_form = 3 if condition else 2
+
     def release(label: str, state: State, attribute: str = "maybe_unused") -> Path:
         return build(
             tmp_path / label,
-            header(state, attribute=attribute),
+            spelling(state, attribute=attribute),
             observation(state),
-            "c++2c",
+            standard,
             "clang++",
+            extra_flags=flags,
         )[0]
 
     original = release("original", (0, 0, 0))
-    annotated = release("annotated", (0, 0, 2))
-    selection_changed = release("selection", (1, 0, 2))
+    annotated = release("annotated", (0, 0, annotated_form))
+    selection_changed = release("selection", (1, 0, annotated_form))
     deprecated = release("deprecated", (0, 0, 2), "deprecated")
     diagnostic = run(
         [
             "clang++",
-            "-std=c++2c",
+            f"-std={standard}",
+            *flags,
             "-Werror=deprecated-declarations",
             "-fsyntax-only",
             "-x",
@@ -54,7 +70,8 @@ def test_binding_attributes_preserve_source_body_evidence(tmp_path: Path) -> Non
         check=False,
     )
     assert diagnostic.returncode == 1
-    assert "'left' is deprecated" in diagnostic.stderr
+    name = "a" if condition else "left"
+    assert f"'{name}' is deprecated" in diagnostic.stderr
 
     def compare(*operands: str | Path) -> tuple[str, list[tuple[str, str]]]:
         report = tmp_path / "report.json"
@@ -103,7 +120,9 @@ def test_binding_attributes_preserve_source_body_evidence(tmp_path: Path) -> Non
 
     old = load_snapshot(original)
     assert old.build_source is not None and old.build_source.source_abi is not None
-    old.build_source.source_abi.coverage["fact_set"]["producer_version"] = "0.22"
+    old.build_source.source_abi.coverage["fact_set"]["producer_version"] = (
+        "0.23" if condition else "0.22"
+    )
     legacy = tmp_path / "legacy.json"
     save_snapshot(old, legacy)
     _, findings = compare(legacy, annotated)

@@ -37,13 +37,16 @@ def build(
     expected: tuple[int, int],
     standard: str,
     compiler: str,
+    *,
+    extra_flags: tuple[str, ...] = (),
 ) -> tuple[Path, tuple[int, int]]:
-    build_release(root, declaration, standard, compiler)
+    build_release(root, declaration, standard, compiler, extra_flags=extra_flags)
     run(
         [
             compiler,
             f"-std={standard}",
             "-pedantic-errors",
+            *extra_flags,
             "-x",
             "c++",
             "-",

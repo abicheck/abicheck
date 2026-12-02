@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 382 / 407 | 382 | 138 | 25 |
+| C++26 | 383 / 407 | 383 | 139 | 24 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -63,7 +63,7 @@ global module fragment, private module fragment, complete module files with
 conditional private fragments, namespaced module exports, primary module
 attributes, module line directives, keywords, Unicode identifiers, embedded
 resources, deleted function bodies, static assertion messages, class
-property sequences, structured bindings, friend type lists, simple
+property sequences, structured bindings, condition declarations, friend type lists, simple
 template names, template-argument names, nested nofun declarators and type
 template-template defaults at that exact edition.
 It counts recorded compiler
@@ -81,7 +81,7 @@ conditional module preprocessor fragment schedule, the complete module file
 schedule and the private fragment, namespaced module export, primary module
 attribute, module line directive, keyword, Unicode identifier,
 embedded-resource, deleted-body, static assertion message, class property
-sequence, structured binding, friend type list, deduced return and
+sequence, structured binding, condition declaration, friend type list, deduced return and
 template-argument name, nofun declarator and type template-template default
 projections.
 The explicit-object
@@ -260,7 +260,35 @@ The C++26 witness covers `structured-binding-declaration`,
 select one of two elements. Each release uses one of four spellings obtained
 by crossing local renaming with `[[maybe_unused]]` on individual names.
 The compiler also accepts a one-name reference binding with an attribute.
-Binding packs and structured bindings in conditions remain open.
+Binding packs remain open.
+
+The C++26 `condition-declaration` witness independently changes the
+result of the contextual Boolean conversion for each decomposition.
+Frozen clients observe which of two bound values each branch returns. Four forms cover
+the original names, a local rename, `[[maybe_unused]]` on a binding name
+and the same attribute on the whole decomposition. An independent probe
+removes the conversion and confirms that the compiler rejects the
+condition.
+
+The Clang source fingerprint keeps the initializer and other attributes
+while ignoring `UnusedAttr` on either binding representation. Renaming or
+adding the unused attribute yields `NO_CHANGE`. A changed branch yields
+`inline_body_changed` and `COMPATIBLE_WITH_RISK` with the same provider
+export. The replay uses strict GCC 15 and Clang 19 with its
+`-Wno-binding-in-condition` extension flag. Both use Clang source evidence.
+
+The shared [Lean certificate](../../../formal/lean/AbiLean/StructuredBindings.lean)
+proves that **16 of 256** pairs are necessary and sufficient to preserve
+the ordered branch outputs for the two clients. It also proves that
+**two pairs** are necessary and sufficient for this fixture's verdict and
+finding kind and symbol. One keeps both outputs and the other changes
+the second output. Both pairs occur in the 16-pair replay, which also
+checks 12 explicit spelling comparisons.
+
+```bash
+python -m formal.experiments.structured_bindings condition-full.json --cc g++-15 --condition
+python -m formal.experiments.structured_bindings condition-compact.json --cc clang++ --condition --reduced
+```
 
 The frozen client executes both branches of a public inline function.
 Clang source capture now ignores the binding's unused attribute in the

@@ -236,9 +236,11 @@ def _canonical(node: Any, amap: dict[str, str], labels: dict[str, Position]) -> 
         elif ref.get("name"):
             out["ref"] = checkout_stable_spelling(str(ref["name"]))
     inner = node.get("inner")
-    if out.get("kind") == "BindingDecl" and isinstance(inner, list):
-        # [[maybe_unused]] affects diagnostics, not the element selected by
-        # this binding. Keep the binding expression and other attributes.
+    if out.get("kind") in ("BindingDecl", "DecompositionDecl") and isinstance(
+        inner, list
+    ):
+        # Keep the initializer, binding expressions and other attributes.
+        # [[maybe_unused]] only affects diagnostics on these declarations.
         inner = [
             child
             for child in inner

@@ -26,12 +26,19 @@ STATES = tuple(itertools.product((1, 2), SPELLINGS))
 _INSTRUCTION = re.compile(r"^\s*[0-9a-f]+:\s+([0-9a-f ]+)\t", re.MULTILINE)
 
 
-def build_release(root: Path, declaration: str, standard: str, compiler: str) -> None:
+def build_release(
+    root: Path,
+    declaration: str,
+    standard: str,
+    compiler: str,
+    *,
+    extra_flags: tuple[str, ...] = (),
+) -> None:
     root.mkdir()
     (root / "api.hpp").write_text(declaration)
     provider = root / "provider.cpp"
     provider.write_text('#include "api.hpp"\nextern "C" int anchor() { return 0; }\n')
-    flags = [f"-std={standard}", "-pedantic-errors"]
+    flags = [f"-std={standard}", "-pedantic-errors", *extra_flags]
     compile_args = [compiler, *flags, "-fPIC", "-c", str(provider), "-o", "provider.o"]
     run(compile_args, root)
     run([compiler, "-shared", "provider.o", "-o", "libprobe.so"], root)

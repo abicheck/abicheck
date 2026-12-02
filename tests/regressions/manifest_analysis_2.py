@@ -28,9 +28,9 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
     BugClass(
         id="identity.inline_body_includes_diagnostic_only_binding_attributes",
         invariant=(
-            "A structured binding's unused attribute does not change the "
-            "element it selects or the inline body fingerprint. Changing the "
-            "selected element remains a body edit, and the deprecated "
+            "An unused attribute on a binding or its decomposition does not "
+            "change the selected element or the inline body fingerprint. "
+            "Changing the selected element or a condition remains a body edit, and the deprecated "
             "attribute remains evidence because using that binding can "
             "fail under -Werror=deprecated-declarations."
         ),
