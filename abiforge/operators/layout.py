@@ -23,6 +23,7 @@ from abiforge.model.opkit import (
     _FIELD_TYPE,
     _OFFSET,
     _SIZE,
+    BUILD_RECORD,
     Edit,
     EditOp,
     Roles,
@@ -138,9 +139,11 @@ _MEMBER_EDITS = (
         **_BREAKING,
         rules=(
             Rule(
-                _pack(1),
+                lambda c: (
+                    c.flags.pack == 1 and bool(BUILD_RECORD & c.evidence_set.atoms)
+                ),
                 {"any_of": (_FIELD_REMOVED, _SIZE)},
-                "-fpack-struct=1 leaves no tail padding: sizeof 6 -> 5",
+                "the recorded -fpack-struct=1 leaves no tail padding: sizeof 6 -> 5",
             ),
         ),
     ),
