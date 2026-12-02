@@ -161,8 +161,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "(only the separate -x c form was carried), so a dump whose compile "
         "flags spell the language joined now probes the emulated compiler in "
         "that language; a malformed clang AST 'inner' is refused instead of "
-        "read as no children. No type or name spelling changes, so no rewrite "
-        "is needed"
+        "read as no children. No type or name spelling changes, so no rewrite is needed"
     ),
     27: GenerationSpellingChange(
         "castxml compiler emulation keeps a separate --target <triple> and "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     107: GenerationSpellingChange("Re-dump headers for class-template arity."),
     108: GenerationSpellingChange("Re-dump C++ declarators, explicitness and <=>."),
     109: GenerationSpellingChange("Module exports, class finality, return evidence."),
+    110: GenerationSpellingChange("Re-dump for CastXML instantiation kinds."),
 }

@@ -19,9 +19,8 @@ to "was this function or variable named by an explicit instantiation or an
 explicit specialization" (``Function.explicit_instantiation_fact``,
 ``Variable.explicit_instantiation_fact``).
 
-Only a clang header AST reads it (``extract/headers/clang/explicit_instantiation.py``);
-castxml does not record the instantiation kind, so its side is ``NOT_CAPTURED``
-and every rule that consumes the fact keeps its implicit-instance path.
+The Clang backend and template-enabled CastXML report these kinds. Older
+CastXML output supports source-based detection of explicit specializations.
 """
 
 from __future__ import annotations

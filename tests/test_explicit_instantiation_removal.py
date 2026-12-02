@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from xml.etree.ElementTree import Element
 
 import pytest
 
@@ -337,15 +338,20 @@ class TestCase85ThroughTheCli:
         assert "func_visibility_changed" not in kinds
         assert "internal_template_leaks_via_public_api" in kinds
 
-    def test_castxml_lane_keeps_the_export_path_until_it_records_the_kind(
+    def test_castxml_lane_uses_the_producer_instantiation_evidence(
         self, tmp_path: Path
     ) -> None:
         if shutil.which("castxml") is None:
             pytest.skip("castxml is required for the castxml lane")
         report = _compare_case85(tmp_path, "castxml")
         kinds = {c["kind"] for c in report["changes"]}
-        assert "func_visibility_changed" in kinds
-        assert "func_removed" not in kinds
+        help_text = subprocess.check_output(["castxml", "--help"], text=True)
+        if "--castxml-templates=1" in help_text:
+            assert "func_removed" in kinds
+            assert "func_visibility_changed" not in kinds
+        else:
+            assert "func_visibility_changed" in kinds
+            assert "func_removed" not in kinds
 
 
 class TestSnapshotRoundTrip:
@@ -438,3 +444,69 @@ class TestEdgeShapes:
         }
         facts = explicit_instantiation_facts(root, parse_explicit_dump(_TEXT_DUMP))
         assert id(plain) not in facts
+
+
+@pytest.mark.parametrize(
+    ("marker", "expected"),
+    [
+        ("explicit-declaration", ExplicitInstantiation.DECLARATION),
+        ("explicit-definition", ExplicitInstantiation.DEFINITION),
+        ("explicit-specialization", ExplicitInstantiation.SPECIALIZATION),
+        ("implicit", ExplicitInstantiation.ABSENT),
+        ("future-kind", None),
+    ],
+)
+def test_castxml_instantiation_marker_without_source(marker, expected):
+    from abicheck.extract.headers.castxml.context import CastxmlParserContext
+    from abicheck.extract.headers.castxml.explicit_instantiation import (
+        castxml_explicit_instantiation_fact,
+    )
+
+    ctx = CastxmlParserContext(Element("CastXML"), set(), set())
+    fact = castxml_explicit_instantiation_fact(
+        ctx, Element("Function", instantiation=marker)
+    )
+    assert (fact.value if fact is not None else None) == expected
+
+
+@pytest.mark.parametrize("expired", [False, True])
+def test_castxml_template_probe_respects_deadline(monkeypatch, expired):
+    from abicheck.extract.headers import ast_config
+
+    def timeout(*args, **kwargs):
+        raise ast_config.deadline.DeadlineExceeded(0)
+
+    monkeypatch.setattr(ast_config.deadline, "run_bounded", timeout)
+    if expired:
+        monkeypatch.setattr(ast_config.deadline, "check", timeout)
+        with pytest.raises(ast_config.deadline.DeadlineExceeded):
+            ast_config._castxml_supports_templates("castxml")
+    else:
+        assert not ast_config._castxml_supports_templates("castxml")
+
+
+@pytest.mark.integration
+def test_castxml_acquisition_probes_template_support_once(tmp_path, monkeypatch):
+    from abicheck.extract.headers import ast_config
+    from abicheck.extract.headers.castxml.backend import castxml_dump
+    from abicheck.storage.header_ast_cache import ast_acquisition_scope
+
+    if not shutil.which("castxml"):
+        pytest.skip("CastXML is required")
+    header = tmp_path / "probe_once.hpp"
+    header.write_text("int probe_once();\n")
+    run = ast_config.deadline.run_bounded
+    probes = []
+
+    def alternating_probe(command, **kwargs):
+        if command[1:] == ["--help"]:
+            probes.append(command[0])
+            if len(probes) > 1:
+                raise subprocess.TimeoutExpired(command, 1)
+        return run(command, **kwargs)
+
+    monkeypatch.setattr(ast_config.deadline, "run_bounded", alternating_probe)
+    with ast_acquisition_scope():
+        root = castxml_dump([header], [], lang="c++")
+    assert root.find("Function[@name='probe_once']") is not None
+    assert len(probes) == 1

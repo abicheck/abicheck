@@ -15,14 +15,9 @@
 """The castxml header backend's explicit-specialization evidence
 (``Function.explicit_instantiation_fact``).
 
-castxml's XML carries no explicit-instantiation marker, but it does give an
-explicit specialization its own location: the line of its declarator, with the
-``template <>`` that introduces it in front of it. The fact is read from that
-source text. An explicit instantiation (``extern template``, ``template`` with
-no ``<``) and an implicit instance share the primary template's line in the
-XML, so they cannot be told apart here; the fact stays unset for them (no
-evidence), which every rule reads as "not proven explicit", never as absent.
-Joining the text's instantiation lines to the XML is a separate change.
+Template-enabled XML records the instantiation kind directly. With older
+producers only an explicit specialization can be proven from the location
+and the source text of its declarator.
 """
 
 from __future__ import annotations
@@ -45,8 +40,16 @@ _SPECIALIZATION_RE = re.compile(r"\btemplate\s*<\s*>")
 def castxml_explicit_instantiation_fact(
     ctx: CastxmlParserContext, el: Element
 ) -> Fact[ExplicitInstantiation] | None:
-    """The explicit-specialization fact for a castxml function element *el*,
-    or ``None`` (no evidence) when the source does not spell one."""
+    """Read the producer's kind, falling back to source for legacy XML."""
+    kind = el.get("instantiation")
+    if kind is not None:
+        value = {
+            "explicit-declaration": ExplicitInstantiation.DECLARATION,
+            "explicit-definition": ExplicitInstantiation.DEFINITION,
+            "explicit-specialization": ExplicitInstantiation.SPECIALIZATION,
+            "implicit": ExplicitInstantiation.ABSENT,
+        }.get(kind)
+        return Fact.present(value, producer="castxml") if value is not None else None
     name = el.get("name", "")
     decl = _raw_declaration_lines(ctx, el)
     if decl is None or not name:
