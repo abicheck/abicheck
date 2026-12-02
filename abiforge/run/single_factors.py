@@ -24,6 +24,10 @@ from abiforge.model.consumer_witnesses import (
     parameter_client,
     probe_manifest,
 )
+from abiforge.model.line_markers import (
+    GRAMMAR_HEAD as LINE_MARKER_HEAD,
+    MIN_EDITION as LINE_MARKER_EDITION,
+)
 from abiforge.model.pack_indexing import (
     EDITION as PACK_INDEX_EDITION,
     EXPRESSION_GRAMMAR_HEAD,
@@ -79,6 +83,8 @@ def grammar_inventory():
         }
         if edition.name == PACK_INDEX_EDITION:
             registered.update((PACK_INDEX_HEAD, EXPRESSION_GRAMMAR_HEAD))
+        if edition.year >= LINE_MARKER_EDITION:
+            registered.add(LINE_MARKER_HEAD)
         if edition.year >= MIN_EDITION:
             registered.add(DECLARATION)
         if edition.year >= 2023:

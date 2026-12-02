@@ -42,25 +42,26 @@ earlier campaign.
 | --- | ---: | ---: | ---: | ---: |
 | C++11 | 265 / 265 | 265 | — | 0 |
 | C++14 | 269 / 269 | 269 | 4 | 0 |
-| C++17 | 273 / 274 | 273 | 29 | 1 |
-| C++20 | 301 / 332 | 301 | 54 | 31 |
-| C++23 | 301 / 351 | 301 | 55 | 50 |
-| C++26 | 303 / 407 | 303 | 57 | 104 |
+| C++17 | 274 / 274 | 274 | 30 | 0 |
+| C++20 | 302 / 332 | 302 | 55 | 30 |
+| C++23 | 302 / 351 | 302 | 56 | 49 |
+| C++26 | 304 / 407 | 304 | 58 | 103 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
 The replay column takes the union of heads in the earlier
 [paired receipts](paired-client-results.csv) and the acceptance, coroutine,
-preprocessor, pack-index and enum-import replays at that exact edition. It counts recorded compiler
+preprocessor, line-marker, pack-index and enum-import replays at that exact edition. It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
-certificate column covers the acceptance, coroutine, conditional, pack-index and enum-import
+certificate column covers the acceptance, coroutine, conditional, line-marker, pack-index and enum-import
 schedules below. Annex A heads can have several alternatives with distinct
 semantic effects.
 
 C++26 is pinned to the [WG21 N5054 source](https://github.com/cplusplus/draft/tree/45b03900ecb77e8964ba0c8e5ae1063387c2b7de/source).
 The C++26 lane replays 330 registered edits across 299 heads using GCC 14.2
 and Clang 19.1.7 for the frozen clients. The independent pack-index type and
-expression lanes add two heads, and the enum-import lane adds two more. The C++26 `class-property-specifier` witness exercises
+expression lanes add two heads, the enum-import lane adds two and the
+GNU line-marker lane adds one. The C++26 `class-property-specifier` witness exercises
 `final`, which used the `class-virt-specifier` head through C++23.
 Regenerate the C++26 column from the pinned source with
 `python research/standard-space/single-factors/import_grammar.py --cxx26-source PATH_TO_DRAFT/source`.
@@ -68,10 +69,34 @@ The C++26 open list includes module interfaces and imports, reflection and
 splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 
-The remaining C++17 head is `conditionally-supported-directive`. GCC 14
-and Clang 19 rejected GNU line markers, `#ident` and C++17 `#warning`
-with the strict replay flags. Extension-mode witnesses require a named
-compiler profile.
+### Conditionally supported directive
+
+The C++17 `conditionally-supported-directive` head has a GNU line-marker
+witness on GCC and Clang. Both compilers accept `# 100 "published-a.hpp"`
+in GNU mode and report it as an extension with `-pedantic-errors` in the
+corresponding ISO mode. The standard `#line` spelling is accepted in both.
+Extension acceptance and rejection are verified separately for each edition
+from C++17 through C++26. See [N4659 cpp.pre](https://timsong-cpp.github.io/cppwp/n4659/cpp.pre).
+
+The client reads public constants initialized from `__LINE__` and
+`__FILE__`, and calls the stable ELF export. The full matrix changes the
+line number and filename separately and together. Both header frontends
+report `constant_changed` on exactly the affected names, with the old
+and new values. When the new directive spells the same location using
+`#line`, abicheck reports `NO_CHANGE`. Same-named constants in another
+namespace remain fixed.
+
+Lean proves that **16 of 64** ordered release pairs are necessary and
+sufficient to preserve the two releases' observed line number and filename.
+Each release has four reported locations and two spellings. The compact
+schedule represents each ordered location pair with GNU markers. Strict
+acceptance and the four cross-spelling checker controls are verified
+outside the reduction. Other conditionally supported directives remain open.
+
+```sh
+python -m abiforge.run.line_markers line-full.json --std c++17
+python -m abiforge.run.line_markers line-compact.json --std c++17 --reduced
+```
 
 ### How many scenarios a rule needs
 

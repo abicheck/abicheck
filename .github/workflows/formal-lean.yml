@@ -167,6 +167,8 @@ jobs:
           diff -u ../fixtures/using_enum_access.csv "$RUNNER_TEMP/using-enum-access.csv"
           lake env lean --run UsingEnumClassRetargetExport.lean > "$RUNNER_TEMP/using-enum-class-retarget.csv"
           diff -u ../fixtures/using_enum_class_retarget.csv "$RUNNER_TEMP/using-enum-class-retarget.csv"
+          lake env lean --run LineMarkersExport.lean > "$RUNNER_TEMP/line-markers.csv"
+          diff -u ../fixtures/line_markers.csv "$RUNNER_TEMP/line-markers.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -473,6 +475,10 @@ jobs:
           modern="$RUNNER_TEMP/language/modern-client-matrix"
           python -m formal.experiments.constraint_overload "$RUNNER_TEMP/language/constraint-overload.json" \
             --cc "$CXX" --backend "$modern_backend" ${selection[@]+"${selection[@]}"}
+          for std in c++17 c++20 c++23; do
+            python -m abiforge.run.line_markers "$RUNNER_TEMP/language/line-markers-$std.json" \
+              --std "$std" --cc "$CXX" --backend "$modern_backend" ${selection[@]+"${selection[@]}"}
+          done
           for std in c++20 c++23; do
             python -m formal.experiments.coroutine_bodies "$RUNNER_TEMP/language/coroutines-$std.json" \
               --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
@@ -508,6 +514,8 @@ jobs:
               --backend "$backend" --reduced
             python -m abiforge.run.pack_index_expression "$RUNNER_TEMP/language/pack-index-expression-$backend.json" \
               --backend "$backend" --reduced
+            python -m abiforge.run.line_markers "$RUNNER_TEMP/language/line-markers-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
             for std in c++20 c++23 c++26; do
               python -m abiforge.run.using_enum "$RUNNER_TEMP/language/using-enum-$std-$backend.json" \
                 --std "$std" --cc clang++ --backend "$backend" --reduced
@@ -568,6 +576,10 @@ jobs:
           for backend in castxml clang; do
             python -m abiforge.run.parameter_interactions "$RUNNER_TEMP/parameter-$backend.json" \
               --std "c++$EDITION" --backend "$backend" --reference
+            if (( EDITION >= 17 )); then
+              python -m abiforge.run.line_markers "$RUNNER_TEMP/line-markers-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+            fi
             if (( EDITION >= 20 )); then
               python -m abiforge.run.using_enum "$RUNNER_TEMP/using-enum-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"
