@@ -852,6 +852,7 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_clang_explicit_specifier.py",
             "tests/test_concept_constraint_direction.py",
             "tests/test_module_reexports.py",
+            "tests/test_global_module_fragment.py",
             # a failed optional header pass (castxml clang joins, clang text
             # and layout passes) recorded as an extraction limitation
             "tests/test_header_extraction_limitations.py",

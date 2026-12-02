@@ -163,7 +163,7 @@
       "abicheck/extract/headers/clang/literal_constant_probe.py": "dc4ac6ce1403df984b4d3b74c36e82d3073e90fdb8dda2f726e7fe9753a08c97",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
       "abicheck/extract/headers/clang/macro_qualifier.py": "f6b4d8d39639759ec555345358771937b77b7b490dae2a25ab99e077cd5d5728",
-      "abicheck/extract/headers/clang/module_exports.py": "9de8a7207019f9695bc3fadcee830c2c380e5709d788823d8a98cfd5c8e9631e",
+      "abicheck/extract/headers/clang/module_exports.py": "11c5aa7e91bb8aef973e140219824f49bc835bb7ac7f0bbb9173bd4e688fb114",
       "abicheck/extract/headers/clang/module_reexports.py": "461f1f472df794498fce591c36388ecf868439919dae6716a217c125dad5f13b",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_parameters.py": "7b5ce87d3f9f584b535c560fb8d4361017b5cbd4645ac690680239622dc02a5c",
@@ -266,9 +266,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "f3edf741ebcce6da4a494d9b00212d13d39b4d1f677eea564069a2debfc4f1ef",
+    "fingerprint": "ab24e9d7641a938ca972a02c39877cb29c6c28d94ef76ccbf19d1679f53078b0",
     "generation": 109,
-    "reason": "Record qualified interface partition re-exports in Clang module snapshots."
+    "reason": "Record qualified partition re-exports and include-only global module preambles from Clang header evidence."
   },
   "resolver": {
     "files": {

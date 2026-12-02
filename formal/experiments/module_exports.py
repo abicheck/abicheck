@@ -89,16 +89,22 @@ def build(
 
 
 def check_pair(
-    old: Path, new: Path, before: tuple[bool, bool], after: tuple[bool, bool]
+    old: Path,
+    new: Path,
+    before: tuple[bool, ...],
+    after: tuple[bool, ...],
+    *,
+    functions: tuple[str, ...] = FUNCTIONS,
+    initializer: str = INITIALIZER,
 ) -> dict:
     report = run_compare_request(
         CompareRequest(
             InputSpec(path=old), InputSpec(path=new), depth="headers", contract="all"
         )
     ).diff
-    expected = [("exported_not_public", INITIALIZER, None, INITIALIZER, None)]
+    expected = [("exported_not_public", initializer, None, initializer, None)]
     verdict = "NO_CHANGE"
-    for name, prior, current in zip(FUNCTIONS, before, after, strict=True):
+    for name, prior, current in zip(functions, before, after, strict=True):
         if prior and not current:
             verdict = "API_BREAK"
             expected.append(

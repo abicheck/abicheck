@@ -15,6 +15,10 @@ _INTERFACE_SUFFIXES = {".cppm", ".ixx", ".mpp", ".cxxm", ".ccm", ".c++m"}
 _INTERFACE = re.compile(
     r"\s*export\s+module\s+([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)\s*;", re.ASCII
 )
+_INCLUDE_ONLY_GLOBAL_FRAGMENT = re.compile(
+    r"\s*module[ \t]*;[ \t]*\r?\n"
+    r'(?:[ \t]*(?:#[ \t]*include[ \t]+(?:"[^"\\\r\n]+"|<[^>\\\r\n]+>)[ \t]*)?\r?\n)*'
+)
 
 
 def primary_interface(file: Path) -> str | None:
@@ -25,7 +29,10 @@ def primary_interface(file: Path) -> str | None:
             text = stream.read(4096)
     except (OSError, UnicodeError):
         return None
-    match = _INTERFACE.match(text)
+    # Literal includes cannot conditionally skip the module declaration in this
+    # file. Leave other preprocessing forms unobserved.
+    fragment = _INCLUDE_ONLY_GLOBAL_FRAGMENT.match(text)
+    match = _INTERFACE.match(text, fragment.end() if fragment else 0)
     return "".join(match[1].split()) if match else None
 
 
