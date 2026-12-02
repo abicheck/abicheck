@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 380 / 407 | 380 | 136 | 27 |
+| C++26 | 382 / 407 | 382 | 138 | 25 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -64,8 +64,8 @@ conditional private fragments, namespaced module exports, primary module
 attributes, module line directives, keywords, Unicode identifiers, embedded
 resources, deleted function bodies, static assertion messages, class
 property sequences, structured bindings, friend type lists, simple
-template names, template-argument names and nested nofun declarators at
-that exact edition.
+template names, template-argument names, nested nofun declarators and type
+template-template defaults at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -82,7 +82,8 @@ schedule and the private fragment, namespaced module export, primary module
 attribute, module line directive, keyword, Unicode identifier,
 embedded-resource, deleted-body, static assertion message, class property
 sequence, structured binding, friend type list, deduced return and
-template-argument name and nofun declarator projections.
+template-argument name, nofun declarator and type template-template default
+projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -101,11 +102,40 @@ static lambdas add two. The C++26
 `final`, which used the `class-virt-specifier` head through C++23.
 Regenerate the C++26 column from the pinned source with
 `python research/standard-space/single-factors/import_grammar.py --cxx26-source PATH_TO_DRAFT/source`.
-The C++26 open list includes reflection and splicing, contracts, expansion
-statements, structured bindings and the remaining pack-index forms. A
-registered head can also have open alternatives or checker gaps.
+The C++26 open list includes reflection and splicing, annotations,
+contracts, expansion statements, the pack-index template name, concept and
+variable template-template parameters, and remaining declaration and type
+forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Type template-template defaults
+
+The C++26 witness covers `type-tt-parameter` and
+`type-tt-parameter-default`. Each of two holders independently defaults
+to one of two class templates. The frozen clients instantiate each holder
+with its default and test the exact selected specialization.
+Four forms cross the parameter keyword, the optional `template`
+disambiguator, and spaces and comments within the qualified name. The
+compiler rejects a non-template in the same default position.
+
+Clang and the CastXML Clang join normalize the qualified name from the
+AST's source range. Both report an exact `template_param_default_changed`
+and `API_BREAK` when a default switches templates with the ELF export
+unchanged. Spelling-only pairs yield `NO_CHANGE` with the default recorded.
+Macro expansions and qualifiers that contain a template-id remain
+unrecorded when the AST gives only the source spelling.
+
+The [Lean certificate](../../../formal/lean/AbiLean/TypeTemplateDefaults.lean)
+requires 16 of the 256 ordered comparisons to preserve both selected
+defaults on both sides. This also preserves the direction and values of
+each finding. Both replays build all 16 releases and check 12 spelling
+controls. GCC and Clang each run with both header backends.
+
+```bash
+python -m formal.experiments.type_template_defaults type-template-defaults-full.json --cc g++ --backend castxml
+python -m formal.experiments.type_template_defaults type-template-defaults-compact.json --cc clang++ --reduced
+```
 
 ### Nested nofun declarators
 

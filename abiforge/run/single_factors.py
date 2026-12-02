@@ -197,6 +197,10 @@ from abiforge.model.three_way_comparison import (
     HEADS as THREE_WAY_HEADS,
     MIN_EDITION as THREE_WAY_EDITION,
 )
+from abiforge.model.type_template_defaults import (
+    HEADS as TYPE_TEMPLATE_DEFAULT_HEADS,
+    MIN_EDITION as TYPE_TEMPLATE_DEFAULT_EDITION,
+)
 from abiforge.model.unicode_identifiers import (
     HEADS as UNICODE_IDENTIFIER_HEADS,
     MIN_EDITION as UNICODE_IDENTIFIER_EDITION,
@@ -272,6 +276,8 @@ def grammar_inventory():
             registered.add(TEMPLATE_ARGUMENT_NAME_HEAD)
         if edition.year >= NOFUN_EDITION:
             registered.update(NOFUN_HEADS)
+        if edition.year >= TYPE_TEMPLATE_DEFAULT_EDITION:
+            registered.update(TYPE_TEMPLATE_DEFAULT_HEADS)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:

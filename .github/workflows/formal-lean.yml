@@ -759,6 +759,8 @@ jobs:
                 --cc "$cc" --backend "$backend" --reduced
               python -m formal.experiments.nofun_declarators "$RUNNER_TEMP/language/nofun-declarators-c++26-$cc-$backend.json" \
                 --cc "$cc" --backend "$backend" --reduced
+              python -m formal.experiments.type_template_defaults "$RUNNER_TEMP/language/type-template-defaults-c++26-$cc-$backend.json" \
+                --cc "$cc" --backend "$backend" --reduced
             done
             python -m formal.experiments.simple_template_names "$RUNNER_TEMP/language/template-argument-names-c++26-$cc.json" \
               --cc "$cc" --backend clang --template-arguments --reduced

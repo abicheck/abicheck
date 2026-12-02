@@ -1074,20 +1074,19 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
         ),
         fixed_by=(1553,),
         seed_tests=(
-            # Four C++ fixtures check L5 edges through whole-tree and streamed readers.
+            # L5 edges through whole-tree and streamed readers.
             "tests/test_header_graph_semantic_facts.py",
-            # compiler-free: a committed clang capture through the owner, the
-            # stream, the cache, and both routes (L5 dump replaced).
+            # A committed Clang capture through the owner, stream, cache and both routes.
             "tests/test_semantic_fact_folds.py",
             # F2 harness cell: one header through both routes, plus a mutant.
             "tests/test_family_f2_route_parity.py",
-            # every family x {stored old, stored new, both looked, degraded/
-            # narrowed, unflagged legacy} against the family's own flags.
+            # Recorded, narrowed and legacy operands against each family's flags.
             "tests/test_source_graph_diff_semantic_coverage.py",
             "tests/test_header_graph_ast_stream.py",
             "tests/test_deduced_return_templates.py",
             "tests/test_template_argument_names.py",
             "tests/test_nofun_declarators.py",
+            "tests/test_type_template_defaults.py",
         ),
         public_surfaces=("cli",),
         axes={

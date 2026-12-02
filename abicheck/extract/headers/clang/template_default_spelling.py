@@ -37,6 +37,7 @@ from collections.abc import Callable
 from typing import Any
 
 from ..source_identifiers import UNIVERSAL_CHARACTER, decode_universal_character
+from ..template_default_scan import strip_comments_and_strings
 from .ast_inner import ast_inner
 
 __all__ = ["_template_param_default_spellings"]
@@ -61,12 +62,18 @@ _REFERENCED_DECL_KINDS = frozenset(
 def _qualified_template_name(text: str) -> str | None:
     if _PLAIN_TEMPLATE_NAME.fullmatch(text):
         return text
+    text = strip_comments_and_strings(text).strip()
     # Split qualification before decoding. An escape cannot supply a separator.
     global_prefix = "::" if text.startswith("::") else ""
+    components = [part.strip() for part in text.removeprefix("::").split("::")]
+    if global_prefix or len(components) > 1:
+        # The disambiguator changes how the final name is parsed, not
+        # which template it names.
+        components[-1] = re.sub(r"^template\s+", "", components[-1])
     try:
         components = [
             UNIVERSAL_CHARACTER.sub(decode_universal_character, part)
-            for part in text.removeprefix("::").split("::")
+            for part in components
         ]
     except (KeyError, ValueError):
         return None
@@ -124,8 +131,9 @@ def _template_name_spelling(
     clang's JSON carries no name for a ``template`` argument, only its source
     range. The span runs from the first to the last token of the range, and is
     read through *source_span* (byte offsets into the file the range names).
-    It must be a plain name; anything else, including a span a macro expanded
-    into, is ``None``.
+    It must be a possibly qualified identifier with an optional final
+    ``template`` disambiguator. Macro expansions and template-id qualifiers
+    are unrecorded.
     """
     range_ = arg.get("range") or {}
     begin = range_.get("begin") or {}
