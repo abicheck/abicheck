@@ -39,6 +39,11 @@ deprecation-window note would need to reach.
 
 **Amendments:**
 
+- **2026-12-02 (Action interpreter).** The published composite Actions and
+  their reusable workflows default to free-threaded CPython `3.15t`. A caller
+  that sets the existing `python-version` input can keep its interpreter, for
+  example `3.13` to keep the previous default. See the
+  [Action reference](../../reference/github-action-inputs.md).
 - **2026-07-26:** The CLI commands this ADR describes as separate root verbs
   (`build-output validate`/`baseline-libraries`, `project-targets validate`,
   `run-plan generate`/`to-aggregate-manifest`) were consolidated by

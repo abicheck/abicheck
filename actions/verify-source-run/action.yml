@@ -136,7 +136,7 @@ inputs:
   python-version:
     description: 'Python version for setup-python.'
     required: false
-    default: '3.13'
+    default: '3.15t'
   abicheck-version:
     description: >
       PyPI version specifier to install instead of this Action's own

@@ -32,6 +32,7 @@ import hashlib
 import os
 import re
 import subprocess
+import sys
 import tarfile
 from pathlib import Path
 
@@ -269,8 +270,9 @@ class TestStageBaseline:
     @pytest.mark.skipif(
         os.name == "nt", reason="PATH-shadowing setup below is POSIX-specific"
     )
+    @pytest.mark.parametrize("explicit_python", [False, True], ids=["PATH", "action"])
     def test_falls_back_to_python_zstandard_when_zstd_binary_is_absent(
-        self, tmp_path: Path
+        self, tmp_path: Path, explicit_python: bool
     ) -> None:
         # Regression (Codex review, P2): `tar --zstd` shells out to a
         # separate `zstd` executable, and this composite Action -- unlike
@@ -286,11 +288,9 @@ class TestStageBaseline:
         baseline_dir = _make_baseline_dir(tmp_path)
         scratch_bin = tmp_path / "no-zstd-bin"
         scratch_bin.mkdir()
-        for tool in (
+        tools = (
             "bash",
             "tar",
-            "python3",
-            "pip",
             "sh",
             "env",
             "gzip",
@@ -299,21 +299,24 @@ class TestStageBaseline:
             "mv",
             "find",
             "realpath",
-        ):
+        )
+        if not explicit_python:
+            tools += ("python3", "pip")
+        for tool in tools:
             resolved = shutil.which(tool)
             if resolved is not None:
                 (scratch_bin / tool).symlink_to(resolved)
         assert (scratch_bin / "tar").exists(), "tar must be on the scratch PATH"
         assert not (scratch_bin / "zstd").exists()
 
-        result, outputs = _run_action(
-            {
-                "BASELINE_PATH": str(baseline_dir),
-                "PROFILE": "linux",
-                "PATH": str(scratch_bin),
-            },
-            tmp_path,
-        )
+        env = {
+            "BASELINE_PATH": str(baseline_dir),
+            "PROFILE": "linux",
+            "PATH": str(scratch_bin),
+        }
+        if explicit_python:
+            env["ABICHECK_STAGE_PYTHON"] = sys.executable
+        result, outputs = _run_action(env, tmp_path)
         assert result.returncode == 0, result.stdout + result.stderr
         assert "zstandard" in (result.stdout + result.stderr)
         archive_path = tmp_path / outputs["asset-name"]

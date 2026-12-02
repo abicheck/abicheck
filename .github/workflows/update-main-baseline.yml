@@ -111,7 +111,7 @@ on:
       python-version:
         description: 'Python version for setup-python, every job.'
         type: string
-        default: '3.13'
+        default: '3.15t'
       install-deps:
         description: 'Install system dependencies (castxml, gcc) before dumping. Set to false if pre-installed.'
         type: boolean
