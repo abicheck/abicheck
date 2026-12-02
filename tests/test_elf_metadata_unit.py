@@ -11,6 +11,8 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from abicheck.elf_metadata import (
     _BINDING_MAP,
     _HIDDEN_VISIBILITIES,
@@ -135,6 +137,14 @@ class TestParseDynamic:
         section.iter_tags.return_value = [self._val_tag("DT_FLAGS", 0x8)]  # DF_BIND_NOW
         _parse_dynamic(section, meta)
         assert meta.bind_now is True
+
+    @pytest.mark.parametrize("tag_name", ["DT_SYMBOLIC", "DT_FLAGS"])
+    def test_symbolic_binding_is_detected_in_both_tag_forms(self, tag_name):
+        meta = ElfMetadata()
+        section = MagicMock()
+        section.iter_tags.return_value = [self._val_tag(tag_name, 0x2)]
+        _parse_dynamic(section, meta)
+        assert meta.is_symbolic is True
 
     def test_df_1_now_and_pie_flags(self):
         meta = ElfMetadata()
