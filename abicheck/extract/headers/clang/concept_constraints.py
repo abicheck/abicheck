@@ -308,7 +308,8 @@ class _Collector:
             if isinstance(c, dict) and c.get("kind") in _TEMPLATE_PARAM_KINDS
         ]
         if not parameters or any(
-            param.get("kind") != "TemplateTypeParmDecl" or param.get("isParameterPack")
+            param.get("kind") not in {"TemplateTypeParmDecl", "NonTypeTemplateParmDecl"}
+            or param.get("isParameterPack")
             for param in parameters
         ):
             return

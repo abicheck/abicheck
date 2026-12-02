@@ -528,6 +528,9 @@ jobs:
           PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
             python -m abiforge.run.lambda_constraints "$RUNNER_TEMP/language/lambda-two-parameters-c++23.json" \
               --cc "$CXX" --backend "$modern_backend" --std c++23 --two-parameters ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_constraints "$RUNNER_TEMP/language/lambda-mixed-parameters-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 --mixed-parameters ${selection[@]+"${selection[@]}"}
           python -m formal.experiments.constraint_overload "$RUNNER_TEMP/language/constraint-overload.json" \
             --cc "$CXX" --backend "$modern_backend" ${selection[@]+"${selection[@]}"}
           for std in c++17 c++20 c++23; do
@@ -613,6 +616,8 @@ jobs:
               --std c++26 --cc clang++ --backend "$backend" --reduced
             python -m abiforge.run.lambda_constraints "$RUNNER_TEMP/language/lambda-two-parameters-c++26-$backend.json" \
               --std c++26 --cc clang++ --backend "$backend" --two-parameters --reduced
+            python -m abiforge.run.lambda_constraints "$RUNNER_TEMP/language/lambda-mixed-parameters-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --mixed-parameters --reduced
             for std in c++20 c++23 c++26; do
               python -m abiforge.run.using_enum "$RUNNER_TEMP/language/using-enum-$std-$backend.json" \
                 --std "$std" --cc clang++ --backend "$backend" --reduced
@@ -692,6 +697,8 @@ jobs:
                 --std "c++$EDITION" --backend "$backend"
               python -m abiforge.run.lambda_constraints "$RUNNER_TEMP/lambda-two-parameters-$backend.json" \
                 --std "c++$EDITION" --backend "$backend" --two-parameters
+              python -m abiforge.run.lambda_constraints "$RUNNER_TEMP/lambda-mixed-parameters-$backend.json" \
+                --std "c++$EDITION" --backend "$backend" --mixed-parameters
             fi
             if (( EDITION >= 17 )); then
               python -m abiforge.run.line_markers "$RUNNER_TEMP/line-markers-$backend.json" \

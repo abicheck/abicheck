@@ -23,6 +23,12 @@ theorem role_acceptance (needReceiver needArgument hasReceiver hasArgument : Boo
       ((!needReceiver || hasReceiver) && (!needArgument || hasArgument)) := by
   cases needReceiver <;> cases needArgument <;> cases hasReceiver <;> cases hasArgument <;> decide
 
+/-- In the mixed fixture the second fact is whether the integer argument is one. -/
+theorem mixed_acceptance (needReceiver needEnabled hasReceiver : Bool) (value : Fin 2) :
+    accepts (roleMask needReceiver needEnabled) (roleMask hasReceiver (value.val == 1)) =
+      ((!needReceiver || hasReceiver) && (!needEnabled || (value.val == 1))) :=
+  role_acceptance needReceiver needEnabled hasReceiver (value.val == 1)
+
 def outcome (old new client : Mask) : Bool × Bool :=
   (accepts old client, accepts new client)
 

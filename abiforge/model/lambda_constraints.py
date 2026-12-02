@@ -21,7 +21,7 @@ def header(state: State) -> str:
     predicates = " && ".join(f"{name}<{parameter}>" for name in requirements(mask))
     return _header(
         _requires_declarator(
-            (parameter,), f"this {parameter}&&, int n", predicates, trailing
+            (f"class {parameter}",), f"this {parameter}&&, int n", predicates, trailing
         )
     )
 
@@ -30,7 +30,7 @@ def _requires_declarator(
     parameters: tuple[str, ...], arguments: str, predicates: str, trailing: bool
 ) -> str:
     clause = f" requires ({predicates})" if predicates else ""
-    declarator = "<" + ", ".join(f"class {param}" for param in parameters) + ">"
+    declarator = "<" + ", ".join(parameters) + ">"
     if not trailing:
         declarator += clause
     declarator += f"({arguments}) -> int"
@@ -55,11 +55,13 @@ def _header(
     independent: str = "<class Self>(this Self&&, int n) -> int requires HasB<Self>",
     untouched: str = "<class Self>(this Self&&, int n) -> int",
     result: str = "n",
+    extra_concepts: str = "",
 ) -> str:
     return (
         "namespace api {\n"
         "template<class T> concept HasA = requires { typename T::A; };\n"
         "template<class T> concept HasB = requires { typename T::B; };\n"
+        f"{extra_concepts}"
         "struct Neither {};\n"
         "struct OnlyA { using A = int; };\n"
         "struct OnlyB { using B = int; };\n"
@@ -98,7 +100,7 @@ def two_parameter_header(state: State) -> str:
     predicates = " && ".join(f"HasA<{role}>" for role in roles)
     return _two_parameter_header(
         _requires_declarator(
-            (receiver, argument),
+            (f"class {receiver}", f"class {argument}"),
             f"this {receiver}&&, {argument}&&",
             predicates,
             trailing,
@@ -144,4 +146,58 @@ TWO_PARAMETER_CLIENTS = tuple(
         ("Neither", "OnlyA"),
         ("OnlyA", "OnlyA"),
     )
+)
+
+
+MIXED_CONCEPTS = ("HasA", "Enabled")
+
+
+def mixed_parameter_header(state: State) -> str:
+    mask, trailing = state
+    receiver, choice = ("Receiver", "Choice") if trailing else ("Self", "N")
+    predicates = " && ".join(
+        requirements(mask, (f"HasA<{receiver}>", f"Enabled<{choice}>"))
+    )
+    return _mixed_parameter_header(
+        _requires_declarator(
+            (f"class {receiver}", f"int {choice}"),
+            f"this {receiver}&&, int n",
+            predicates,
+            trailing,
+        )
+    )
+
+
+def mixed_type_constraint_header(value_required: bool) -> str:
+    clause = " requires Enabled<N>" if value_required else ""
+    return _mixed_parameter_header(
+        f"<HasA Self, int N>(this Self&&, int n) -> int{clause}"
+    )
+
+
+def mixed_literal_header(literal: int) -> str:
+    return _mixed_parameter_header(
+        f"<class Self, int N>(this Self&&, int n) -> int requires Enabled<N, {literal}>"
+    )
+
+
+def _mixed_parameter_header(declarator: str) -> str:
+    return _header(
+        declarator,
+        independent="<class Self, int N>(this Self&&, int n) -> int requires Enabled<N>",
+        untouched="<class Self, int N>(this Self&&, int n) -> int",
+        extra_concepts="template<int Value, int Expected = 1> concept Enabled = Value == Expected;\n",
+    )
+
+
+MIXED_PARAMETER_PREAMBLE = """\
+#include "api.hpp"
+#include <concepts>
+template<class C, class S, int N> concept HasAddress = requires {
+    { &C::template operator()<S, N> } -> std::same_as<int (*)(S&&, int)>;
+};
+"""
+MIXED_PARAMETER_CLIENTS = tuple(
+    f"static_assert(HasAddress<api::Callback, api::{receiver}, {value}>);"
+    for receiver, value in (("Neither", 0), ("OnlyA", 0), ("Neither", 1), ("OnlyA", 1))
 )

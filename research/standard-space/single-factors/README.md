@@ -516,8 +516,8 @@ with both frontends. The saved-snapshot CLI reports exact alias transitions,
 including for templates with an already-instantiated specialization.
 The next replay covers top-level cv qualifiers on a by-value receiver.
 The constraint replays below cover direct aliases with one or two
-ordinary template type parameters. Pack constraints, mixed parameter
-kinds and indirect aliases remain open.
+ordinary template type parameters and a type paired with an integer
+template parameter. Pack constraints and indirect aliases remain open.
 
 ```sh
 python -m abiforge.run.lambda_const_object value-full.json --std c++23 --value-and-rvalue-forms
@@ -617,12 +617,46 @@ from one position to the other reports a constraint change on the exact
 alias. Both frontends report the same constraints for equivalent
 spellings and preserve the two atoms when both positions are constrained.
 GCC 14.2 and Clang 19.1.7 verify these observations in C++23 and C++26.
-Pack constraints, mixed parameter kinds, dependent overload sets and
-indirect aliases remain open.
+The next replay covers a type and an integer template parameter.
+Pack constraints, dependent overload sets and indirect aliases remain open.
 
 ```sh
 python -m abiforge.run.lambda_constraints lambda-two-parameters-full.json --std c++23 --two-parameters
 python -m abiforge.run.lambda_constraints lambda-two-parameters-compact.json --std c++23 --two-parameters --reduced
+```
+
+### C++23 constraints on a type and an integer template parameter
+
+The mixed fixture independently requires `HasA<Self>` on the explicit
+object type and `Enabled<N>` on the integer template argument. Each
+frozen client supplies one of the four combinations of a qualifying
+or unqualified receiver and `N = 0` or `N = 1`. Each accepted client
+checks the exact specialized operator pointer type.
+
+Lean's `mixed_acceptance` theorem connects the integer argument's two
+tested values to the shared requirement schedule. The minimum remains
+**39 of 256** for ordered sets of requirements and compiler acceptance.
+Both schedules compile all four clients against both spellings of all
+four releases. A named constrained template parameter is checked
+separately with and without the integer requirement.
+
+Both frontends persist the associated constraints under the exact
+alias. Renaming the integer parameter or moving its requires-clause
+between the tested spellings preserves the recorded constraint.
+Independent literal controls switch between `Enabled<N, 0>` and
+`Enabled<N, 1>` in both directions. They accept complementary clients,
+and abicheck reports a constraint change. The defaulted spelling
+`Enabled<N>` matches `Enabled<N, 1>` in both the compiler observations
+and the stored constraint. The literal controls are outside the
+minimum schedule.
+
+GCC 14.2 and Clang 19.1.7 verify full and compact runs for C++23 and
+C++26 with both frontends. Other integer predicates and values,
+template-template parameters, packs and indirect aliases remain open.
+
+```sh
+python -m abiforge.run.lambda_constraints lambda-mixed-full.json --std c++23 --mixed-parameters
+python -m abiforge.run.lambda_constraints lambda-mixed-compact.json --std c++23 --mixed-parameters --reduced
 ```
 
 ### How many scenarios a rule needs

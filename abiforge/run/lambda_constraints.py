@@ -21,6 +21,9 @@ from abiforge.model.lambda_constraints import (
     CONCEPTS,
     HEADS,
     KEY,
+    MIXED_CONCEPTS,
+    MIXED_PARAMETER_CLIENTS,
+    MIXED_PARAMETER_PREAMBLE,
     OTHER_KEY,
     SIBLING_KEY,
     TWO_PARAMETER_CLIENTS,
@@ -29,6 +32,9 @@ from abiforge.model.lambda_constraints import (
     State,
     accepts,
     header,
+    mixed_literal_header,
+    mixed_parameter_header,
+    mixed_type_constraint_header,
     requirements,
     two_parameter_header,
     two_parameter_type_constraint_header,
@@ -83,6 +89,14 @@ TWO_PARAMETERS = Fixture(
         )
     ),
 )
+MIXED_PARAMETERS = Fixture(
+    mixed_parameter_header,
+    MIXED_PARAMETER_PREAMBLE,
+    MIXED_PARAMETER_CLIENTS,
+    MIXED_CONCEPTS,
+    "Enabled",
+    ((1, mixed_type_constraint_header(False)), (3, mixed_type_constraint_header(True))),
+)
 
 
 def build(
@@ -94,6 +108,7 @@ def build(
     mask: int,
     *,
     fixture: Fixture = SINGLE_PARAMETER,
+    acceptance: tuple[bool, ...] | None = None,
 ) -> tuple[AbiSnapshot, tuple[bool, ...]]:
     api, library = build_release(root, cc, flag, source)
     observed = compile_clients(
@@ -102,7 +117,9 @@ def build(
         flag,
         fixture.preamble,
         fixture.clients,
-        tuple(accepts(mask, client) for client in MASKS),
+        acceptance
+        if acceptance is not None
+        else tuple(accepts(mask, client) for client in MASKS),
     )
     snapshot = inspect(library, api, backend, [flag])
     table = snapshot.cxx_concept_constraints
@@ -128,25 +145,57 @@ def build(
 def check_transition(
     backend: str, old: AbiSnapshot, new: AbiSnapshot, before: int, after: int
 ) -> None:
+    kind = None
+    if before != after:
+        kind = (
+            "CONCEPT_TIGHTENED"
+            if accepts(before, after)
+            else "CONCEPT_CONSTRAINT_CHANGED"
+        )
+    _check_finding(backend, old, new, kind, f"{before} -> {after}")
+
+
+def _check_finding(
+    backend: str,
+    old: AbiSnapshot,
+    new: AbiSnapshot,
+    kind: str | None,
+    label: str,
+) -> None:
     verdict, _, _, findings = judged(old, new)
     exact = [
         (finding.kind, finding.symbol)
         for finding in findings
         if finding.kind in CONSTRAINT_KINDS
     ]
-    if before == after:
-        expected = []
-    elif accepts(before, after):
-        expected = [("CONCEPT_TIGHTENED", ALIAS)]
-    else:
-        expected = [("CONCEPT_CONSTRAINT_CHANGED", ALIAS)]
+    expected = [] if kind is None else [(kind, ALIAS)]
     if exact != expected or (
-        expected == [("CONCEPT_TIGHTENED", ALIAS)]
-        and verdict not in {"API_BREAK", "BREAKING"}
+        kind == "CONCEPT_TIGHTENED" and verdict not in {"API_BREAK", "BREAKING"}
     ):
-        raise ValueError(
-            f"{backend} {before} -> {after}: {verdict} {exact}; expected {expected}"
+        raise ValueError(f"{backend} {label}: {verdict} {exact}; expected {expected}")
+
+
+def _check_literal_arguments(
+    root: Path, cc: str, flag: str, backend: str, default: AbiSnapshot
+) -> None:
+    snapshots = []
+    for literal in (0, 1):
+        expected = tuple((client >> 1) == literal for client in MASKS)
+        snapshot, _ = build(
+            root / f"literal-{literal}",
+            cc,
+            flag,
+            backend,
+            mixed_literal_header(literal),
+            2,
+            fixture=MIXED_PARAMETERS,
+            acceptance=expected,
         )
+        snapshots.append(snapshot)
+    zero, one = snapshots
+    _check_finding(backend, zero, one, "CONCEPT_CONSTRAINT_CHANGED", "literal 0 -> 1")
+    _check_finding(backend, one, zero, "CONCEPT_CONSTRAINT_CHANGED", "literal 1 -> 0")
+    _check_finding(backend, default, one, None, "defaulted vs explicit literal 1")
 
 
 def replay(
@@ -214,6 +263,8 @@ def replay(
         check_transition(backend, releases[mask, False][0], constrained, mask, mask)
         check_transition(backend, constrained, releases[mask, False][0], mask, mask)
         check_transition(backend, releases[0, False][0], constrained, 0, mask)
+    if fixture is MIXED_PARAMETERS:
+        _check_literal_arguments(root, cc, flag, backend, releases[2, False][0])
 
     return {
         "compiler": run([cc, "--version"], root).stdout.splitlines()[0],
@@ -234,7 +285,17 @@ def main() -> None:
     parser.add_argument("--backend", choices=("clang", "castxml"), default="castxml")
     parser.add_argument("--std", choices=EDITIONS, default=EDITIONS[0])
     parser.add_argument("--reduced", action="store_true")
-    parser.add_argument("--two-parameters", action="store_true")
+    profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument(
+        "--two-parameters", dest="fixture", action="store_const", const=TWO_PARAMETERS
+    )
+    profiles.add_argument(
+        "--mixed-parameters",
+        dest="fixture",
+        action="store_const",
+        const=MIXED_PARAMETERS,
+    )
+    parser.set_defaults(fixture=SINGLE_PARAMETER)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
         receipt = replay(
@@ -243,7 +304,7 @@ def main() -> None:
             args.backend,
             args.std,
             reduced=args.reduced,
-            fixture=TWO_PARAMETERS if args.two_parameters else SINGLE_PARAMETER,
+            fixture=args.fixture,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
