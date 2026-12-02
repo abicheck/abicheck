@@ -68,6 +68,7 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_state_guards_phase5.py",
                 "tests/test_header_extraction_limitations.py",
                 "tests/test_l2_observations.py",
+                "tests/test_public_header_identifiers.py",
             ),
         ),
         Family(

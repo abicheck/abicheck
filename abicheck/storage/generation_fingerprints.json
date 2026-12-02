@@ -230,7 +230,7 @@
       "abicheck/extract/pdb_scope.py": "d5c551c9ceec500c76670cf9ecf4a76f844e4aad2c4ed37f91ab7fc630988753",
       "abicheck/extract/pe_image.py": "39dbb1e2b0ddd22b8bc160f1e6713286eef1e38b83fc1c6d975f1bdcff93e939",
       "abicheck/extract/progress.py": "69e7aed5482c82b2b2206ac0055631d2338c427c27064c64d6865041207bafc8",
-      "abicheck/extract/public_header_identifiers.py": "274a3587f65239a214aa57b5f782fc1d06ab61637af54f219fe713d2ade486af",
+      "abicheck/extract/public_header_identifiers.py": "2a98ba0883be2f4980ccd8fd49be295bacf9c8827dc7afb6a8251e4ad1e1beb1",
       "abicheck/extract/public_root_ownership.py": "c5c72f76093e4dedfcc6d6d838b0ca2df47ce44dcbb81d65469ccf8b1dc857f2",
       "abicheck/extract/quoted_include_expansion.py": "d26085d7fdde4ce88a5245e00af377d0431d24e651c9274ad70a457bf8bde762",
       "abicheck/extract/semantic_ir_merge.py": "250830d3bd6a06c18bcd79abb90011cceaabe875581172047c2b20688edbc203",
@@ -264,9 +264,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "83408985c0781a110eddf29835fb7d9d74874fbb8b5fbdb55ef62f282bee87ea",
+    "fingerprint": "91b573e2cc29539aa28efd829d3c73e295238c848dd6b5cec6e506aaf8be361c",
     "generation": 108,
-    "reason": "Resolve direct character and integer literal initializers from Clang's promoted value evidence."
+    "reason": "Detect digraph token pasting and identify header indexes computed with that check."
   },
   "resolver": {
     "files": {

@@ -227,6 +227,8 @@ jobs:
           diff -u ../fixtures/character_literal_values.csv "$RUNNER_TEMP/character-literal-values.csv"
           lake env lean --run ElaboratedEnumParametersExport.lean > "$RUNNER_TEMP/elaborated-enum-parameters.csv"
           diff -u ../fixtures/elaborated_enum_parameters.csv "$RUNNER_TEMP/elaborated-enum-parameters.csv"
+          lake env lean --run PreprocessingOperatorExport.lean > "$RUNNER_TEMP/preprocessing-operator.csv"
+          diff -u ../fixtures/preprocessing_operator.csv "$RUNNER_TEMP/preprocessing-operator.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -557,6 +559,9 @@ jobs:
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.elaborated_enum_parameters "$RUNNER_TEMP/language/elaborated-enum-parameters-$std.json" \
                 --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.preprocessing_operator "$RUNNER_TEMP/language/preprocessing-operator-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
           done
           PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
             python -m abiforge.run.named_unicode "$RUNNER_TEMP/language/named-unicode-c++23.json" \
@@ -681,6 +686,8 @@ jobs:
               python -m formal.experiments.character_literal_values "$RUNNER_TEMP/language/character-literal-values-c++26-$backend-$cc.json" \
                 --cc "$cc" --backend "$backend" --std c++26 --reduced
               python -m formal.experiments.elaborated_enum_parameters "$RUNNER_TEMP/language/elaborated-enum-parameters-c++26-$backend-$cc.json" \
+                --cc "$cc" --backend "$backend" --std c++26 --reduced
+              python -m formal.experiments.preprocessing_operator "$RUNNER_TEMP/language/preprocessing-operator-c++26-$backend-$cc.json" \
                 --cc "$cc" --backend "$backend" --std c++26 --reduced
             done
             python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-expanded-subsumption-c++26-$backend.json" \

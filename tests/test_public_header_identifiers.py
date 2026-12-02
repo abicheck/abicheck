@@ -30,7 +30,10 @@ leaves, and the closure rule is re-derived from the four facts it rests on.
 from __future__ import annotations
 
 import itertools
+import json
+import shutil
 import string
+import sys
 from pathlib import Path
 
 import pytest
@@ -52,8 +55,13 @@ from abicheck.model.fact import Fact, FactStatus
 from abicheck.model.symbol_leaf import symbol_leaf_identifier
 from abicheck.model.vocabulary import ScopeOrigin
 from abicheck.policy.public_surface_closure import resolve_public_surface
-from abicheck.serialization import snapshot_from_dict, snapshot_to_dict
+from abicheck.serialization import load_snapshot, snapshot_from_dict, snapshot_to_dict
+from abicheck.storage.snapshot_codec import save_snapshot
 from abicheck.workflows.dump.cache import key as dump_cache_key
+from abiforge.model.preprocessing_operator import BASE, SYMBOL, Declaration
+from abiforge.run.single_factors import run
+from formal.experiments.preprocessing_operator import build
+from tests._abicheck_subprocess import abicheck_command
 
 # ── scanner ──────────────────────────────────────────────────────────────────
 
@@ -73,10 +81,80 @@ def test_comments_and_literals_do_not_count():
     assert not {"old_api", "legacy_fn", "quoted_name"} & found
 
 
-def test_token_paste_makes_the_index_unknown():
-    assert identifiers_in_header_text("#define DECL(n) void lib_##n(void);\n") is None
-    # A '##' inside a comment is prose, not the operator.
-    assert identifiers_in_header_text("/* ## heading */ int f(void);\n") is not None
+@pytest.mark.parametrize(("directive", "operator"), [("#", "##"), ("%:", "%:%:")])
+def test_token_paste_makes_the_index_unknown(directive, operator):
+    assert (
+        identifiers_in_header_text(
+            f"{directive}define DECL(n) void lib_{operator}n(void);\n"
+        )
+        is None
+    )
+    safe = identifiers_in_header_text(
+        f'/* {operator} heading */ const char* s = "{operator}"; int f();\n'
+    )
+    assert safe is not None and "f" in safe
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ("clang", "castxml"))
+def test_pasted_export_keeps_saved_public_contract_unresolved(tmp_path, backend):
+    if sys.platform != "linux" or any(
+        shutil.which(tool) is None for tool in ("g++", "clang", "nm", backend)
+    ):
+        pytest.skip("requires Linux, GCC, Clang, binutils and the selected backend")
+
+    def capture(label, state):
+        return build(tmp_path / label, state, "c++20", "g++", backend)
+
+    new, _ = capture("new", (Declaration.ABSENT, False, 0))
+    normal, normal_observation = capture("normal", (Declaration.PASTED, True, 0))
+    digraph, digraph_observation = capture("digraph", (Declaration.PASTED, True, 3))
+    absent, absent_observation = capture("absent", (Declaration.ABSENT, True, 3))
+
+    def decision(old):
+        out = tmp_path / "report.json"
+        compared = run(
+            abicheck_command(
+                "compare",
+                old,
+                new,
+                "--depth",
+                "headers",
+                "--contract",
+                "public",
+                "-o",
+                f"json={out}",
+            ),
+            tmp_path,
+            check=False,
+        )
+        report = json.loads(out.read_text())
+        assert report["verdict"] == "NO_CHANGE"
+        (finding,) = report["changes"]
+        assert (finding["kind"], finding["symbol"]) == ("func_removed_elf_only", SYMBOL)
+        return (
+            finding["contract_relevance"],
+            finding["contract_reason_code"],
+            compared.returncode,
+        )
+
+    normal_decision = decision(normal)
+    assert normal_decision == ("UNKNOWN_UNRESOLVED", "required_evidence_incomplete", 1)
+    assert decision(digraph) == normal_decision
+    assert decision(absent) == ("UNKNOWN_UNPROVEN", "closed_domain_no_commitment", 0)
+    assert (
+        normal_observation == digraph_observation == (True, "unsupported", None, True)
+    )
+    assert absent_observation == (False, "present", False, True)
+
+    legacy = load_snapshot(digraph)
+    legacy.public_header_identifiers = frozenset((BASE, "api_", "extra", "FEATURE"))
+    legacy.public_header_identifiers_fact = Fact.present(
+        legacy.public_header_identifiers, producer="public_header_text"
+    )
+    legacy_path = tmp_path / "legacy.json"
+    save_snapshot(legacy, legacy_path)
+    assert decision(legacy_path) == normal_decision
 
 
 @given(

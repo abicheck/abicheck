@@ -43,9 +43,9 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | 2 | 0 |
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
-| C++20 | 317 / 332 | 317 | 71 | 15 |
-| C++23 | 326 / 351 | 326 | 82 | 25 |
-| C++26 | 329 / 407 | 329 | 85 | 78 |
+| C++20 | 318 / 332 | 318 | 72 | 14 |
+| C++23 | 327 / 351 | 327 | 83 | 24 |
+| C++26 | 330 / 407 | 330 | 86 | 77 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -55,8 +55,8 @@ preprocessor, line-marker, conditional-explicit, aggregate designator,
 three-way comparison, defaulted equality, hidden-friend equality,
 static and explicit-object lambdas, pack-index, enum-import, alternative
 operator, named Unicode, basic assembly, floating user-defined literal,
-built-in floating literal, narrow string array, character literal and elaborated
-enum parameter replays at that exact edition.
+built-in floating literal, narrow string array, character literal, elaborated
+enum parameter and preprocessing-operator replays at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -64,7 +64,7 @@ line-marker, conditional-explicit, aggregate designator, three-way comparison,
 defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index, enum-import, alternative operator, named Unicode, basic assembly,
 floating user-defined literal, built-in floating literal, narrow string array,
-character literal and elaborated enum parameter schedules below. The
+character literal, elaborated enum parameter and preprocessing-operator schedules below. The
 explicit-object lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
@@ -87,6 +87,38 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Preprocessing operators and conditional public names
+
+This witness registers `preprocessing-operator` from C++20. It varies
+the spelling of the directive introducer independently of the replacement
+operators. GCC and Clang confirm that `#` and `%:` stringize the same
+tokens and that `##` and `%:%:` produce the same declared name. The fixture
+crosses a missing, written or pasted conditional declaration with an
+independent ELF export. It checks lookup with and without the feature macro,
+then links a frozen client and runs it when the symbol is available.
+
+Lean proves that **36 of 576** ordered pairs are necessary and sufficient
+to preserve activated declaration availability, target-name membership in
+a complete raw index when known, and ELF export presence on each side.
+Both schedules compile all 24 releases and the compact schedule checks
+18 spelling-only comparisons. The certificate concerns the observed target
+name and index availability. Macros that expose argument spelling or change
+other declarations need their own witnesses.
+
+For Clang and CastXML headers, a direct token-paste operator in either
+spelling leaves the raw index unavailable. An ELF-only export change then
+stays `UNKNOWN_UNRESOLVED` under `--contract public`, as it does when the
+conditional name was written out in the header. A complete index that
+omits the name supports `UNKNOWN_UNPROVEN`. A saved index produced by
+the original scanner cannot support that last inference. The fixture
+uses direct operator tokens and leaves operators split across physical
+lines and more complex lexical contexts outside this observation.
+
+```sh
+python -m formal.experiments.preprocessing_operator pp-full.json --std c++20 --cc g++
+python -m formal.experiments.preprocessing_operator pp-compact.json --std c++20 --cc clang++ --reduced
+```
 
 ### Elaborated enum parameters at C exports
 

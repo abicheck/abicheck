@@ -74,6 +74,10 @@ from abiforge.model.pack_indexing import (
     EXPRESSION_GRAMMAR_HEAD,
     GRAMMAR_HEAD as PACK_INDEX_HEAD,
 )
+from abiforge.model.preprocessing_operator import (
+    HEAD as PREPROCESSING_OPERATOR_HEAD,
+    MIN_EDITION as PREPROCESSING_OPERATOR_EDITION,
+)
 from abiforge.model.single_factor_reduction import (
     COLOR_ALIASES,
     FORMATTING,
@@ -153,6 +157,8 @@ def grammar_inventory():
             registered.update(CHARACTER_ESCAPE_HEADS)
         if edition.year == ELABORATED_ENUM_EDITION:
             registered.add(ELABORATED_ENUM_HEAD)
+        if edition.year >= PREPROCESSING_OPERATOR_EDITION:
+            registered.add(PREPROCESSING_OPERATOR_HEAD)
         if edition.year >= FLOATING_USER_LITERAL_EDITION:
             registered.add(FLOATING_USER_LITERAL_HEAD)
         if edition.year >= THREE_WAY_EDITION:
