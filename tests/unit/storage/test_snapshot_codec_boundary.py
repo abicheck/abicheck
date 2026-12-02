@@ -30,7 +30,7 @@ from pathlib import Path
 from abicheck.storage import snapshot_codec
 
 _REPO = Path(__file__).resolve().parents[3]
-_SCAN_ROOTS = ("abicheck", "tests", "scripts")
+_SCAN_ROOTS = (_REPO / "abicheck", _REPO / "tests", _REPO / "scripts")
 
 _SLICE_NAMES = frozenset(
     {
@@ -99,7 +99,7 @@ def _slice_imports(path: Path) -> list[str]:
 def _offenders() -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for root in _SCAN_ROOTS:
-        for path in sorted((_REPO / root).rglob("*.py")):
+        for path in sorted(root.rglob("*.py")):
             rel = path.relative_to(_REPO).as_posix()
             if "/storage/snapshot_" in f"/{rel}" and not rel.endswith(
                 "snapshot_codec.py"
