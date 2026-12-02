@@ -84,6 +84,11 @@ RUNTIME_ONLY_SNAPSHOT_FIELDS: Final[Mapping[str, str]] = MappingProxyType(
             "restores it from there (storage/extension_facts.py)"
         ),
         "class_template_min_args": "persisted in the debug section extension fact abicheck.class_template_min_args",
+        "pack_index_constant_values": "persisted in the debug section extension fact abicheck.pack_index_constant_values",
+        "lambda_call_static": "persisted in the debug section extension fact abicheck.lambda_call_static",
+        "lambda_call_kinds": "persisted in the debug section extension fact abicheck.lambda_call_kinds",
+        "enum_using_bindings": "persisted in the debug section extension fact abicheck.enum_using_bindings",
+        "module_reexports": "persisted in the debug section extension fact abicheck.module_reexports",
         "cxx_template_defaults": (
             "never a document key: the writer stores it as the debug section's "
             "`abicheck.cxx_template_defaults` extension fact and the load "

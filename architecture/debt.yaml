@@ -145,17 +145,6 @@
       "review_by": "2026-11-30"
     },
     {
-      "path": "abicheck/buildsource/macro_graph.py",
-      "baseline_lines": 933,
-      "target": "extract/build-or-source",
-      "rule": "no_growth",
-      "disposition": "migrate",
-      "category": "legacy_extraction_monolith",
-      "owner": "extract",
-      "rationale": "Existing implementation predates ADR-061 and cannot move safely without a behavior-preserving vertical slice.",
-      "review_by": "2026-11-30"
-    },
-    {
       "path": "abicheck/buildsource/preprocessor_facts.py",
       "baseline_lines": 891,
       "target": "extract/build-or-source",

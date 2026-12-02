@@ -106,6 +106,7 @@ def canonical_cv_qualification(spellings: Iterable[str]) -> tuple[str, ...]:
 SIGNATURE_FIELDS = (
     "return_type_spelling",
     "parameter_type_spellings",
+    "resolved_pack_index_types",
     "parameter_kinds",
     "ref_qualifier",
     "is_variadic",
@@ -174,6 +175,7 @@ _INT_FACTS = frozenset(
         "vtable_index",
         "declared_alignment_bits",
         "return_pointer_depth",
+        "resolved_integer_value",
     }
 )
 #: The bool-valued ``CanonicalEntity`` facts.
@@ -236,6 +238,7 @@ class CanonicalEntity:
     #: establish that parameter's kind. See ``model/semantic_ir_function_signature.py``.
     return_type_spelling: Fact[str] = _NOT_COLLECTED
     parameter_type_spellings: Fact[tuple[str, ...]] = _NOT_COLLECTED
+    resolved_pack_index_types: Fact[tuple[str | None, ...]] = _NOT_COLLECTED
     parameter_kinds: Fact[tuple[str, ...]] = _NOT_COLLECTED
     ref_qualifier: Fact[str] = _NOT_COLLECTED
     is_variadic: Fact[bool] = _NOT_COLLECTED
@@ -274,6 +277,12 @@ class CanonicalEntity:
     deprecated: Fact[tuple[str, ...]] = _NOT_COLLECTED
     access: Fact[str] = _NOT_COLLECTED
     declared_alignment_bits: Fact[int] = _NOT_COLLECTED
+    #: Compiler-evaluated integer initializer of a constant.
+    resolved_integer_value: Fact[int] = field(default=_NOT_COLLECTED, kw_only=True)
+    #: Round-tripping decimal rendering of the exact, compiler-evaluated value.
+    resolved_floating_value: Fact[str] = field(default=_NOT_COLLECTED, kw_only=True)
+    #: The complete initialized byte vector of a direct narrow string array.
+    resolved_string_bytes: Fact[str] = field(default=_NOT_COLLECTED, kw_only=True)
     producer: str = ""
     #: Skip :meth:`__post_init__`'s shape validation. Only for an entity
     #: built by ``semantic_ir_function_signature.function_signature_entity``
@@ -329,6 +338,18 @@ class CanonicalEntity:
                     f"cv_qualification {tuple(cv.value)!r} is not canonical; "
                     f"expected {canonical!r} (see canonical_cv_qualification)"
                 )
+
+    def resolved_literal_value(self) -> tuple[str, str] | None:
+        """Return the observation category and its display value."""
+        if self.resolved_integer_value.is_present:
+            return "integer", str(self.resolved_integer_value.value)
+        floating = self.resolved_floating_value
+        if floating.is_present and floating.value is not None:
+            return "floating", floating.value
+        string = self.resolved_string_bytes
+        if string.is_present and string.value is not None:
+            return "string_array", "0x" + string.value
+        return None
 
     def fact_items(self) -> tuple[tuple[str, Fact[Any]], ...]:
         """This entity's ``Fact``-typed fields as ``(name, fact)`` pairs, in

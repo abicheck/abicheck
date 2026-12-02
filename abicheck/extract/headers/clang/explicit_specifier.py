@@ -32,7 +32,8 @@ Tri-state, never fabricated:
 * no ``explicit`` and every token is a recognized specifier/attribute ->
   ``False``;
 * ``explicit(false)`` -> ``False``;
-* ``explicit(<other expr>)`` (dependent or not a literal) -> UNSUPPORTED;
+* a Boolean literal with parentheses or unary negation -> its value;
+* other conditions, including dependent ones -> UNSUPPORTED;
 * an unrecognized identifier (a macro that may expand to ``explicit``), a
   qualified out-of-line definition, or unreadable source text ->
   NOT_COLLECTED. A macro whose *spelling* location is itself an
@@ -109,13 +110,28 @@ def _balanced(tokens: list[str], i: int, open_: str, close: str) -> int | None:
     return None
 
 
+def _literal_condition(tokens: list[str]) -> bool | None:
+    """A Boolean literal wrapped in parentheses and unary negations."""
+    opens = 0
+    negate = False
+    for i, tok in enumerate(tokens):
+        if tok == "(":
+            opens += 1
+        elif tok in {"!", "not"}:
+            negate = not negate
+        elif tok in {"true", "false"} and tokens[i + 1 :] == [")"] * opens:
+            return (tok == "true") != negate
+        else:
+            break
+    return None
+
+
 def classify_specifier_tokens(tokens: list[str]) -> bool | None | str:
     """Decide ``explicit`` from the decl-specifier tokens of one declaration.
 
     Returns ``True``/``False`` when decided, ``None`` when an unrecognized
     token (e.g. a macro) leaves it undecidable, and the string
-    ``"dependent"`` for an ``explicit(expr)`` that is neither ``true`` nor
-    ``false``. Public for the unit tests' independent token-level oracle.
+    ``"dependent"`` for an ``explicit(expr)`` outside the Boolean literal grammar.
     """
     result: bool | None | str = False
     i = 0
@@ -151,13 +167,10 @@ def classify_specifier_tokens(tokens: list[str]) -> bool | None | str:
                 end = _balanced(tokens, i + 1, "(", ")")
                 if end is None:
                     return None
-                inner = tokens[i + 2 : end - 1]
-                if inner == ["true"]:
-                    result = True
-                elif inner == ["false"]:
-                    result = result if result is True else False
-                else:
+                evaluated = _literal_condition(tokens[i + 2 : end - 1])
+                if evaluated is None:
                     return "dependent"
+                result = result is True or evaluated
                 i = end
                 continue
             result = True
@@ -167,6 +180,36 @@ def classify_specifier_tokens(tokens: list[str]) -> bool | None | str:
         # is not a decl-specifier we can see through.
         return None
     return result
+
+
+def converter_source_explicit(
+    prior_lines: list[str], operator_line: str, *, begins_file: bool
+) -> bool | None:
+    """Resolve the sole written operator at CastXML's line-only location."""
+    prior = "\n".join(prior_lines) + "\n"
+    matches = [
+        match
+        for match in _TOKEN_RE.finditer(prior + operator_line)
+        if match.start() >= len(prior) and match.group() == "operator"
+    ]
+    if len(matches) != 1:
+        return None
+    tokens = _tokens((prior + operator_line)[: matches[0].start()])
+    boundary = max(
+        (i for i, token in enumerate(tokens) if token in {";", "{", "}"}),
+        default=-1,
+    )
+    prefix = tokens[boundary + 1 :]
+    if (
+        len(prefix) >= 2
+        and prefix[0] in {"public", "protected", "private"}
+        and prefix[1] == ":"
+    ):
+        prefix = prefix[2:]
+    elif boundary == -1 and not begins_file:
+        return None
+    result = classify_specifier_tokens(prefix)
+    return result if isinstance(result, bool) else None
 
 
 def _read(path: str, cache: dict[str, bytes | None]) -> bytes | None:
@@ -239,7 +282,7 @@ def explicit_specifier_fact(
                 verdict = classify_specifier_tokens(["explicit", *tokens[1:]])
     if verdict == "dependent":
         return Fact.unsupported(
-            "explicit(expr) with a non-literal condition", producer=_PRODUCER
+            "explicit(expr) outside the Boolean literal grammar", producer=_PRODUCER
         )
     if verdict is None:
         return Fact.not_collected(

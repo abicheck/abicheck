@@ -388,54 +388,79 @@ def test_lines_starting_inside_block_comment_still_tracks_a_real_block_comment()
     assert starts == [False, True, True, True, True, False]
 
 
-def test_backslash_spliced_line_comment_containing_endif_is_a_known_false_positive() -> (
-    None
-):
-    """Codex review, fresh evidence: a real preprocessor removes every
-    backslash-newline pair before tokenizing, so a `//` comment ending in
-    `\\` carries onto the next physical line too -- including anything that
-    looks like a directive. This scanner has no notion of line splicing at
-    all, so the `#endif` on the spliced-continuation line is (wrongly) read
-    as live, popping the enclosing guard's frame early. Documented,
-    deliberately-unfixed limitation (module docstring's "third accepted
-    limitation") -- pinned here rather than silently regressed."""
-    text = "#ifdef OUTER\n// comment continues \\\n#endif\nvoid real_decl();\n#endif\n"
-    regions = scan_conditional_regions(text)
-    # The correct answer (a real preprocessor's view) would be a single
-    # OUTER region spanning lines 2-4; this pins the current, known-wrong
-    # behavior instead -- OUTER's frame is popped by the spliced-away
-    # #endif on line 3, and the real, trailing #endif on line 5 has nothing
-    # left to pop.
-    assert regions == [ConditionalRegion("OUTER", False, 2, 2)]
+def test_backslash_spliced_line_comment_does_not_close_the_guard():
+    text = (
+        "#ifdef OUTER\n// comment continues "
+        + chr(92)
+        + "\n#endif\nvoid real_decl();\n#endif\n"
+    )
+    assert scan_conditional_regions(text) == [ConditionalRegion("OUTER", False, 2, 4)]
 
 
-def test_scan_elifdef_and_elifndef_mark_the_chain_unmodeled() -> None:
-    """Codex review, fresh evidence: C++23's `#elifdef`/`#elifndef` share the
-    identical `\\b`-after-"elif" gap the `_IF_RE` fix already closed for
-    `#ifdef`/`#ifndef` ("d"/"n" are word characters too). Unrecognized,
-    `#elifdef B` matched no pattern at all, so the ORIGINAL `#if`'s frame
-    stayed open across it -- reproduced empirically: `#if defined(A) ...
-    #elifdef B ... #endif` incorrectly attributed the `#elifdef B` branch's
-    declarations to `A` with `negated=False`, a WRONG high-confidence
-    `MACRO_CONTROLS_DECL` edge, not merely a missing one."""
-    text = "#if defined(A)\nvoid a_decl();\n#elifdef B\nvoid b_decl();\n#endif\n"
-    assert scan_conditional_regions(text) == []
-    text2 = "#if defined(A)\nvoid a_decl();\n#elifndef B\nvoid b_decl();\n#endif\n"
-    assert scan_conditional_regions(text2) == []
+def test_raw_string_elif_does_not_change_the_real_arm():
+    text = '#ifdef OUTER\nauto s = R"(\n#elifdef INNER\n)";\nvoid f();\n#endif\n'
+    assert scan_conditional_regions(text) == [ConditionalRegion("OUTER", False, 2, 5)]
 
 
-def test_mid_directive_block_comment_is_a_known_false_negative() -> None:
-    """Codex review, fresh evidence: a real preprocessor treats `/* */` as
-    whitespace anywhere, including mid-directive (`#/**/ifdef X`,
-    `#if/**/defined(X)`) -- but every directive regex here only tolerates
-    plain whitespace at those positions, and `_strip_leading_inline_comment`
-    only strips a comment BEFORE the leading `#`, not one embedded after it.
-    Documented, deliberately-unfixed limitation (module docstring's "fourth
-    accepted limitation") -- pinned here rather than silently regressed."""
-    text = "#/**/ifdef FEATURE_X\nvoid f();\n#endif\n"
-    assert scan_conditional_regions(text) == []
-    text2 = "#if/**/defined(FEATURE_X)\nvoid f();\n#endif\n"
-    assert scan_conditional_regions(text2) == []
+@pytest.mark.parametrize("whitespace", ["", " \t"])
+def test_elifdef_splices_across_lines_and_keeps_physical_declaration_lines(whitespace):
+    text = (
+        "#ifdef OUTER\nvoid first();\n#el"
+        + chr(92)
+        + whitespace
+        + "\nifdef INNER\nvoid later();\n#endif\n"
+    )
+    assert scan_conditional_regions(text) == [
+        ConditionalRegion("OUTER", False, 2, 2),
+        ConditionalRegion("OUTER", True, 5, 5),
+        ConditionalRegion("INNER", False, 5, 5),
+    ]
+
+
+def test_directive_in_continued_macro_replacement_does_not_open_an_arm():
+    text = (
+        "#ifdef OUTER\n#define UNUSED "
+        + chr(92)
+        + "\n#elifdef INNER\nvoid f();\n#endif\n"
+    )
+    assert scan_conditional_regions(text) == [ConditionalRegion("OUTER", False, 2, 4)]
+
+
+@pytest.mark.parametrize(
+    ("directive", "negated"), [("elifdef", False), ("elifndef", True)]
+)
+def test_scan_elifdef_and_elifndef_keep_the_preceding_guard(directive, negated):
+    text = f"#if defined(A)\nvoid a();\n#{directive} B\nvoid b();\n#else\nvoid c();\n#endif\n"
+    assert scan_conditional_regions(text) == [
+        ConditionalRegion("A", False, 2, 2),
+        ConditionalRegion("A", True, 4, 4),
+        ConditionalRegion("B", negated, 4, 4),
+        ConditionalRegion("A", True, 6, 6),
+        ConditionalRegion("B", not negated, 6, 6),
+    ]
+
+
+def test_mid_directive_comments_leave_the_literal_guard():
+    for directive in ("#/**/ifdef FEATURE_X", "#if/**/defined(FEATURE_X)"):
+        text = f"{directive}\nvoid f();\n#endif\n"
+        assert scan_conditional_regions(text) == [
+            ConditionalRegion("FEATURE_X", False, 2, 2)
+        ]
+
+
+def test_scan_elif_chain_omits_impossible_arms_and_deduplicates_tests():
+    text = (
+        "#ifdef A\nvoid a();\n#elifdef A\nvoid impossible();\n"
+        "#elifndef B\nvoid b();\n#elif defined(C)\nvoid c();\n#endif\n"
+    )
+    assert scan_conditional_regions(text) == [
+        ConditionalRegion("A", False, 2, 2),
+        ConditionalRegion("A", True, 6, 6),
+        ConditionalRegion("B", True, 6, 6),
+        ConditionalRegion("A", True, 8, 8),
+        ConditionalRegion("B", False, 8, 8),
+        ConditionalRegion("C", False, 8, 8),
+    ]
 
 
 def test_macro_definition_lines_ignores_define_inside_block_comment() -> None:
@@ -463,11 +488,11 @@ def test_scan_compound_condition_else_branch_also_unmodeled() -> None:
     assert scan_conditional_regions(text) == []
 
 
-def test_scan_elif_chain_unmodeled_but_nesting_maintained() -> None:
+def test_scan_compound_elif_chain_unmodeled_but_nesting_maintained() -> None:
     text = (
         "#ifdef A\n"
         "void a();\n"
-        "#elif defined(B)\n"
+        "#elif defined(B) && defined(C)\n"
         "void b();\n"
         "#else\n"
         "void c();\n"

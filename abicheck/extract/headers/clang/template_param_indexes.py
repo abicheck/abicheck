@@ -36,10 +36,10 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
+from .source_spans import source_span_reader
 from .template_decl_walk import ClassTemplateDecls
 from .template_default_spelling import _template_param_default_spellings
 from .templates import (
@@ -51,6 +51,8 @@ from .templates import (
     _translate_dependent_defaults,
     class_template_decls,
 )
+
+_source_span_reader = source_span_reader
 
 #: One position's worth of template-parameter metadata, as the three indexes
 #: above spell it. Aliased so the widened consumer signatures below read as
@@ -106,31 +108,6 @@ class TemplateParamIndexes:
     # defaults are all spelled (a non-type or template-template default is
     # spelled too). A template with an unspelled default has no row.
     fact_defaults: TemplateParamIndex
-
-
-def _source_span_reader() -> Callable[[str, int, int], str | None]:
-    """A reader of byte spans from the headers an AST names, for one build.
-
-    clang's ``offset`` values are byte offsets into the file a location names,
-    and a template-template default is recorded as the source text of its span
-    (clang's JSON carries no name for it). The cache lives only for the reader's
-    own lifetime, so a header rewritten between two parses is re-read, never
-    served stale. A file that cannot be read yields ``None``, not an error.
-    """
-    cache: dict[str, bytes | None] = {}
-
-    def span(path: str, start: int, stop: int) -> str | None:
-        if path not in cache:
-            try:
-                cache[path] = Path(path).read_bytes()
-            except OSError:
-                cache[path] = None
-        data = cache[path]
-        if data is None or not 0 <= start < stop <= len(data):
-            return None
-        return data[start:stop].decode("utf-8", errors="replace")
-
-    return span
 
 
 def _freeze_template_param_index(

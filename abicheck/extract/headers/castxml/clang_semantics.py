@@ -17,10 +17,16 @@ from ....model import Fact
 from ....model.name_decoration.macho_underscore import is_darwin_target
 from ....model.template_default_table import TemplateDefaults
 from ..clang.concept_constraints import public_concept_constraints
+from ..clang.deleted_comparisons import (
+    DeletedComparisonRows,
+    decode_deleted_comparison_rows,
+)
+from ..clang.lambda_aliases import LambdaAliasRows, decode_lambda_alias_rows
 from ..clang.template_default_entries import (
     TemplateDefaultEntry,
     public_template_defaults,
 )
+from ..using_enum import EnumUsingRows
 from .preprocessed_text import PreprocessedText
 
 __all__ = [
@@ -41,10 +47,16 @@ class CastxmlClangSemantics:
 
     __slots__ = (
         "record_call_traits",
+        "designator_orders",
+        "deleted_comparisons",
+        "lambda_aliases",
         "concepts",
         "constexpr",
         "mention_files",
         "noexcept",
+        "pack_index_values",
+        "literal_values",
+        "enum_using_rows",
         "template_defaults",
         "class_template_arities",
         "variable_alignment",
@@ -60,15 +72,29 @@ class CastxmlClangSemantics:
         record_call_traits: dict[str, bool] | None = None,
         constexpr: dict[str, bool] | None = None,
         class_template_arities: list[tuple[str, int, str]] | None = None,
+        pack_index_values: dict[str, str] | None = None,
+        enum_using_rows: EnumUsingRows | None = None,
+        designator_orders: dict[str, list[str]] | None = None,
+        deleted_comparisons: DeletedComparisonRows | None = None,
+        lambda_aliases: LambdaAliasRows | None = None,
+        literal_values: dict[str, int | str | list[int]] | None = None,
     ) -> None:
         self.class_template_arities = class_template_arities
         self.constexpr = constexpr or {}
+        self.deleted_comparisons = deleted_comparisons or []
+        self.lambda_aliases = lambda_aliases
         self.record_call_traits = record_call_traits or {}
+        self.designator_orders = {
+            name: tuple(order) for name, order in (designator_orders or {}).items()
+        }
         self.noexcept = noexcept
         self.mention_files = mention_files
         self.concepts = concepts
         self.template_defaults = template_defaults
         self.variable_alignment = variable_alignment
+        self.pack_index_values = pack_index_values or {}
+        self.literal_values = literal_values or {}
+        self.enum_using_rows = enum_using_rows
 
     def function_constexpr(
         self,
@@ -150,6 +176,14 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
     alignment = loaded.get("variable_alignment")
     return CastxmlClangSemantics(
         constexpr=loaded.get("constexpr"),
+        designator_orders=loaded.get("designator_orders"),
+        deleted_comparisons=decode_deleted_comparison_rows(
+            loaded.get("deleted_comparisons")
+        ),
+        lambda_aliases=decode_lambda_alias_rows(loaded.get("lambda_aliases")),
+        pack_index_values=loaded.get("pack_index_values"),
+        literal_values=loaded.get("literal_values"),
+        enum_using_rows=loaded.get("enum_using_rows"),
         class_template_arities=loaded.get("class_template_arities"),
         record_call_traits=loaded.get("record_call_traits"),
         noexcept=None

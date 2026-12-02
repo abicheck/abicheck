@@ -19,11 +19,11 @@ second open graph family).
 Populates two of the five edge kinds the plan originally sketched for this
 family (:data:`~abicheck.model.graph_facts.MACRO_DEP_EDGE_KINDS`):
 
-- :data:`EDGE_MACRO_CONTROLS_DECL` (macro node -> source_decl node) — a
-  declaration is compiled only under a simple ``#ifdef X`` / ``#ifndef X`` /
-  ``#if defined(X)`` / ``#if !defined(X)`` conditional region. Structural,
-  ``CONF_HIGH``: this is a pure textual fact about the raw source (which
-  ``#if``/``#endif`` pair a line falls inside), not a guess. **A known,
+- :data:`EDGE_MACRO_CONTROLS_DECL` (macro node -> source_decl node) —
+  a tested macro polarity is necessary to select the declaration's arm.
+  Simple ``#ifdef``, ``#ifndef``, ``defined`` and ``!defined`` chains include
+  the failed tests of earlier arms and the current test. Each conjunct is
+  emitted as its own structural ``CONF_HIGH`` edge. **A known,
   accepted gap for the two negated forms** (``#ifndef X``/``#if !defined(X)``,
   and the ``#else`` branch of a plain ``#ifdef X``) (Codex review, PR #708):
   this edge only fires when the graph already carries a ``macro`` node for
@@ -119,15 +119,11 @@ following it, all resolving to their correct source lines end to end.
 **Two more accepted, documented limitations** (best-effort, same spirit as
 ``type_graph.py``'s own approximate-lookup tradeoffs):
 
-- :func:`scan_conditional_regions` only recognizes the two simple,
-  single-macro-name conditional forms named above. A compound condition
-  (``#if defined(X) && defined(Y)``, ``#if VALUE > 3``) or an ``#elif`` chain
-  is deliberately **not** attributed at all — neither its own ``#if``
-  branch nor (for a compound condition) its ``#else`` branch — while nesting
-  depth is still tracked correctly across it (its own ``#endif`` still pops
-  the stack), so a *sibling* or *enclosing* simple guard elsewhere in the
-  file is never desynchronized by an unmodeled block nested inside or beside
-  it.
+- :func:`scan_conditional_regions` attributes a chain only when every test
+  has the simple single-macro form. An expression such as
+  ``#if defined(X) && defined(Y)`` or ``#elif VALUE > 3`` stays unmodeled.
+  Its nesting still closes at the matching ``#endif``, keeping sibling and
+  enclosing guards aligned.
 - :func:`find_decl_macro_uses` is a textual, not semantic, scan: it cannot
   tell an identifier that happens to share a defined macro's name from a
   genuine macro reference (a local variable, field, or unrelated type also
@@ -139,54 +135,9 @@ following it, all resolving to their correct source lines end to end.
   declaration in a different file/TU is not modeled (cross-file macro-use
   tracking is a stretch goal deliberately left out of this slice).
 
-**A third accepted, documented limitation, investigated and deliberately
-NOT closed this pass (Codex review, fresh evidence): backslash-newline line
-splicing before a ``//`` line comment.** A real preprocessor removes every
-``\\<newline>`` pair *before* tokenizing, so ``// comment continues \\`` +
-a following physical line makes that WHOLE next physical line part of the
-same, still-open comment — including anything that looks like a directive.
-This scanner operates per *physical* line and has no concept of splicing at
-all, so a genuinely live directive commented out this way (`` // ... \\ ``
-followed by ``#endif``) is read as a real, live ``#endif`` on its own
-physical line — reproduced empirically: nested inside an enclosing guard,
-this pops that guard's frame early, the identical truncation shape every
-other comment-tracking fix in this module closes for a *different*
-mechanism (`` /* */ `` nesting, a leading same-line comment, a carried-over
-multi-line comment closing mid-line). Deliberately not attempted here: unlike
-those three, correctly handling splicing means tracking, per physical line,
-whether the immediately preceding physical line's own ``//`` comment (or
-any other spliced logical line) carries forward onto it — a genuinely
-different propagation mechanism from the existing ``in_block`` carry-over,
-and one that must be threaded through every line-number-keyed caller
-(``ConditionalRegion``'s ``start_line``/``end_line``, ``DeclRange``
-matching) without disturbing their existing physical-line-number contract,
-since clang's own AST ranges are physical-line-based too. A narrower,
-same-slice fix risks getting that line-number fidelity subtly wrong in a
-way worse than the current, honest gap. Pinned by a dedicated regression
-test documenting the current, known-incomplete behavior rather than
-silently accepted.
-
-**A fourth accepted, documented limitation, investigated and deliberately
-NOT closed this pass (Codex review, fresh evidence): a block comment
-appearing MID-directive (``#/**/ifdef X``, ``#if/**/defined(X)``).** A real
-preprocessor treats ``/* */`` as whitespace anywhere it appears, including
-between ``#`` and the directive keyword or between the keyword and its
-operand — but every directive-family regex here only tolerates plain
-whitespace (``\\s*``/``\\s+``) at those positions, and
-:func:`_strip_leading_inline_comment` only strips a comment BEFORE the
-leading ``#``, not one embedded after it. Reproduced empirically: neither
-shape above matches any pattern, including the unmodeled ``_IF_RE``
-fallback, so the directive is invisible to this scanner entirely (worse
-than "unmodeled" — its own ``#endif`` can also desync an enclosing guard's
-nesting the same way an unrecognized directive already does elsewhere in
-this module). Deliberately not attempted here: correctly handling it needs
-replacing every ``\\s*``/``\\s+`` gap in every directive-family regex with a
-comment-or-whitespace equivalent — a systematic rewrite across this whole
-pattern set, not a narrow addition — and mid-token block comments inside a
-preprocessor directive are exceedingly rare, deliberately obfuscated
-styling in practice (unlike the leading/multi-line comment placements
-already fixed above, which are realistic, commonly-seen shapes). Pinned by
-a dedicated regression test rather than silently accepted.
+The guard scanner masks comments and raw strings through the shared lexer.
+It folds continued directive lines. Continuations that form comment
+delimiters and arbitrary expressions remain outside this model.
 """
 
 from __future__ import annotations
@@ -199,7 +150,10 @@ from typing import TYPE_CHECKING, Any
 
 from ..model.graph_facts import CONF_HIGH, CONF_REDUCED, GraphEdge
 from ..model.name_decoration import macho_underscore as macho_decoration
-from .pattern_facts_lexer import lines_starting_in_block_comment
+from .pattern_facts_lexer import (
+    _blank_comments_and_strings,
+    lines_starting_in_block_comment,
+)
 from .preprocessor_facts import _DEFINE_RE
 from .type_graph_index import (
     _FUNCTION_DECL_KINDS,
@@ -398,10 +352,7 @@ def parse_clang_ast_decl_ranges(ast: dict[str, Any]) -> list[DeclRange]:
 
 @dataclass(frozen=True)
 class ConditionalRegion:
-    """One simple ``#ifdef``/``#ifndef``/``#if defined``/``#if !defined``
-    region's line span (Pass B) — ``[start_line, end_line]`` inclusive, the
-    lines *between* the opening directive and the matching ``#else``/
-    ``#endif`` (exclusive of the directive lines themselves)."""
+    """A necessary macro condition for an inclusive span of physical lines."""
 
     macro: str
     negated: bool
@@ -409,58 +360,26 @@ class ConditionalRegion:
     end_line: int
 
 
-# A trailing same-line comment (`// ...` or a single-line `/* ... */`) after
-# an otherwise-simple guard must not defeat the end-anchored match below —
-# `#ifdef FEATURE_X // enabled by build` is still a simple, single-macro
-# guard, not a compound condition (Codex review, PR #708: the original
-# end-anchored patterns had no allowance for one, so a real-world guard
-# carrying an explanatory comment silently produced zero regions/edges for
-# its whole body). Anchored to the true end of line either way — a `/* ...
-# */` that doesn't close on the same line is not matched by this suffix,
-# which correctly falls through to `_IF_RE` below (unmodeled) rather than
-# guessing where a multi-line comment ends.
-_TRAILING_COMMENT = r"(?:\s*(?://.*|/\*.*?\*/\s*))?"
-_IFDEF_RE = re.compile(rf"^\s*#\s*ifdef\s+(\w+)\s*{_TRAILING_COMMENT}$")
-_IFNDEF_RE = re.compile(rf"^\s*#\s*ifndef\s+(\w+)\s*{_TRAILING_COMMENT}$")
-#: `defined`'s operand may be parenthesized (`defined(X)`) or bare (`defined
-#: X`) -- both are valid, real-compiler-accepted preprocessor syntax (Codex
-#: review, fresh evidence: `#if defined FEATURE_X` fell through to the
-#: unmodeled `_IF_RE` fallback, silently omitting a real guard's
-#: `MACRO_CONTROLS_DECL` edge with no diagnostic to signal it). The
-#: alternation is written so a MISMATCHED form (`defined(X` with no closing
-#: paren, or `defined X)` with a stray one) still fails to match either
-#: branch, falling through to the unmodeled fallback rather than accepting
-#: malformed input as if it were one of the two valid forms.
-_IF_DEFINED_RE = re.compile(
-    rf"^\s*#\s*if\s+defined\s*(?:\(\s*(\w+)\s*\)|(\w+))\s*{_TRAILING_COMMENT}$"
+_DEFINED_DIRECTIVE = re.compile(r"^\s*#\s*(?:if|elif)(def|ndef)\s+(\w+)\s*$")
+_DEFINED_EXPRESSION = re.compile(
+    r"^\s*#\s*(?:if|elif)\s+(!\s*)?defined"
+    r"(?:\s*\(\s*(\w+)\s*\)|\s+(\w+))\s*$"
 )
-_IF_NOT_DEFINED_RE = re.compile(
-    rf"^\s*#\s*if\s+!\s*defined\s*(?:\(\s*(\w+)\s*\)|(\w+))\s*{_TRAILING_COMMENT}$"
-)
-#: The unmodeled-frame fallback -- also matches `#ifdef`/`#ifndef` (Codex
-#: review, fresh evidence), not just bare/compound `#if`: a malformed-but-
-#: compiler-accepted directive with trailing tokens (`#ifdef FEATURE_X
-#: extra`) or a line continuation fails all four simple-form patterns above,
-#: and the original `#\s*if\b` alone doesn't match `#ifdef`/`#ifndef` either
-#: (`\b` fails right after "if", since "d"/"n" are both word characters) --
-#: so no frame was pushed at all, and the matching `#endif` popped the
-#: *enclosing* guard's frame instead, truncating it early. This still
-#: correctly matches plain `#if`/`#ifdef`/`#ifndef` alike as an unmodeled
-#: frame push when the four simple patterns didn't already claim the line.
 _IF_RE = re.compile(r"^\s*#\s*if(?:def|ndef)?\b")
-#: Also matches C++23's `#elifdef`/`#elifndef` (Codex review, fresh
-#: evidence), not just bare/compound `#elif` -- the identical `\b`-after-
-#: "elif" gap the `_IF_RE` fix above already closed for `#ifdef`/`#ifndef`
-#: ("d"/"n" are word characters too, so `\b` fails right after "elif").
-#: Unrecognized, `#elifdef`/`#elifndef` matched no pattern at all (not even
-#: this fallback), so the ORIGINAL `#if`'s frame stayed open across it --
-#: reproduced empirically: `#if defined(A) ... #elifdef B ... #endif`
-#: incorrectly attributed the `#elifdef B` branch's declarations to `A`
-#: with `negated=False`, a wrong high-confidence `MACRO_CONTROLS_DECL` edge,
-#: not merely a missing one.
 _ELIF_RE = re.compile(r"^\s*#\s*elif(?:def|ndef)?\b")
 _ELSE_RE = re.compile(r"^\s*#\s*else\b")
 _ENDIF_RE = re.compile(r"^\s*#\s*endif\b")
+
+_Guard = tuple[str, bool]
+
+
+def _simple_guard(line: str) -> _Guard | None:
+    if match := _DEFINED_DIRECTIVE.match(line):
+        return match[2], match[1] == "ndef"
+    if match := _DEFINED_EXPRESSION.match(line):
+        return match[2] or match[3], match[1] is not None
+    return None
+
 
 #: A same-line-CLOSED leading block comment, greedy-minimal so
 #: ``/* a */ /* b */ #ifdef X`` strips both in one pass via repeated
@@ -473,22 +392,7 @@ _LEADING_INLINE_BLOCK_COMMENT_RE = re.compile(r"^\s*/\*.*?\*/")
 
 
 def _strip_leading_inline_comment(line: str) -> str:
-    """Strip every same-line-closed leading ``/* ... */`` block comment (and
-    the whitespace around it) from *line* (Codex review, fresh evidence): a
-    real compiler treats a comment as whitespace, so ``/* note */ #ifdef
-    X`` is a perfectly live directive -- but every directive-family regex
-    in this module is anchored ``^\\s*#``, which a leading, still-present
-    comment defeats outright. Reproduced empirically: this silently omitted
-    the guarded declaration's macro edge, and — worse — when nested, left
-    no stack frame for the un-recognized inner directive, so its own
-    ``#endif`` popped the *enclosing* guard's frame instead, truncating it
-    early (the same class of desync the ``#ifdef``/``#ifndef`` fallback fix
-    closed for a differently-shaped input). Only ever strips a comment that
-    both opens and closes on this one line — cross-line block-comment state
-    is :func:`lines_starting_in_block_comment`'s own, separate job,
-    already applied by every caller before this function ever runs, so a
-    comment left open past this line was already skipped upstream.
-    """
+    """Strip closed leading comments before matching a macro definition."""
     stripped = line
     while True:
         new = _LEADING_INLINE_BLOCK_COMMENT_RE.sub("", stripped, count=1)
@@ -528,113 +432,70 @@ def _line_after_carryover_comment_closes(raw_line: str) -> str | None:
 
 @dataclass
 class _GuardFrame:
-    """One open ``#if``-family directive on :func:`scan_conditional_regions`'s
-    nesting stack."""
+    """Buffer a chain until its closing directive confirms every test is modeled."""
 
-    #: True for a compound condition, a bare/expression #if, or once an
-    #: #elif/second #else is seen for this frame — no region is ever emitted
-    #: for an unmodeled frame, but its nesting is still tracked and popped.
-    unmodeled: bool
-    macro: str = ""
-    negated: bool = False
-    #: First line of the branch currently open (the line after the directive
-    #: that opened it — the initial #if*/#ifdef*, or the #else that flipped it).
-    branch_start: int = 0
-    seen_else: bool = False
+    modeled: bool
+    guard: _Guard | None
+    branch_start: int
+    prior: list[_Guard] = field(default_factory=list)
+    regions: list[ConditionalRegion] = field(default_factory=list)
+
+    def finish_arm(self, end: int) -> None:
+        if self.branch_start > end:
+            return
+        literals = [*self.prior, self.guard] if self.guard is not None else self.prior
+        guards = dict(literals)
+        if len(guards) == len(set(literals)):
+            self.regions.extend(
+                ConditionalRegion(name, negated, self.branch_start, end)
+                for name, negated in guards.items()
+            )
 
 
 def scan_conditional_regions(text: str) -> list[ConditionalRegion]:
-    """Line-based scan of raw preprocessor conditionals into
-    :class:`ConditionalRegion`\\ s (Pass B). See the module docstring for
-    exactly which forms are modeled vs. deliberately skipped.
-
-    Nesting is tracked with an explicit stack so a declaration nested inside
-    two stacked simple guards (``#ifdef A`` around ``#ifdef B`` around
-    ``void f();``) correctly yields **two** independent regions (one per
-    level) — both cover ``f``'s line, so a caller matching on line
-    containment naturally attributes both, rather than only the innermost.
-    An unmodeled frame (compound condition, bare/expression ``#if``, or one
-    that later sees ``#elif``/a second ``#else``) contributes no region for
-    either of its branches, but its ``#endif`` still pops the stack — an
-    unmodeled block nested inside or beside a simple guard never desyncs
-    that guard's own nesting depth.
-
-    A line that starts inside an unterminated ``/* ... */`` block comment
-    (:func:`lines_starting_in_block_comment`) is skipped entirely —
-    none of the directive-family regexes below are even attempted for it —
-    so a block-commented-out example directive never opens/closes a real
-    region or desyncs real nesting depth (Codex review, fresh evidence).
+    """Read the literal conjunction at each arm of a conditional chain.
+    Each new arm negates the immediately preceding test and keeps the earlier
+    exclusions. The else arm contains only exclusions. Compound chains stay
+    unmodeled, including their first arm, while nesting still tracks their
+    matching endif. The regions of enclosing guards apply independently.
     """
     stack: list[_GuardFrame] = []
     regions: list[ConditionalRegion] = []
-    in_comment = lines_starting_in_block_comment(text)
-    for lineno, line in enumerate(text.splitlines(), start=1):
-        if in_comment[lineno - 1]:
-            remainder = _line_after_carryover_comment_closes(line)
-            if remainder is None:
-                continue
-            line = remainder
-        line = _strip_leading_inline_comment(line)
-        m = _IFDEF_RE.match(line)
-        if m:
-            stack.append(_GuardFrame(False, m.group(1), False, lineno + 1))
+    pending = []
+    source = _blank_comments_and_strings(text, blank_strings=False)
+    for last, part in enumerate(source.split("\n"), start=1):
+        physical = part.rstrip(" \t\r\f\v")
+        if physical.endswith("\\"):
+            pending.append(physical[:-1])
             continue
-        m = _IFNDEF_RE.match(line)
-        if m:
-            stack.append(_GuardFrame(False, m.group(1), True, lineno + 1))
-            continue
-        m = _IF_DEFINED_RE.match(line)
-        if m:
-            stack.append(
-                _GuardFrame(False, m.group(1) or m.group(2), False, lineno + 1)
-            )
-            continue
-        m = _IF_NOT_DEFINED_RE.match(line)
-        if m:
-            stack.append(_GuardFrame(False, m.group(1) or m.group(2), True, lineno + 1))
-            continue
+        lineno = last - len(pending)
+        line = "".join((*pending, part))
+        pending.clear()
         if _IF_RE.match(line):
-            # A bare/compound #if (not one of the four simple forms above,
-            # which are each tried first) — deliberately unmodeled.
-            stack.append(_GuardFrame(True))
+            guard = _simple_guard(line)
+            stack.append(_GuardFrame(guard is not None, guard, last + 1))
+        elif not stack:
             continue
-        if _ELIF_RE.match(line):
-            if stack:
-                # #elif is unsupported outright (module docstring): retroactively
-                # unmodel the whole chain rather than guess which branch a
-                # not-yet-closed region belongs to.
-                stack[-1].unmodeled = True
-            continue
-        if _ELSE_RE.match(line):
-            if stack:
-                frame = stack[-1]
-                if frame.unmodeled:
-                    continue
-                if frame.seen_else:
-                    # A second #else is malformed input; give up on this frame
-                    # rather than guess.
-                    frame.unmodeled = True
-                    continue
-                if frame.branch_start <= lineno - 1:
-                    regions.append(
-                        ConditionalRegion(
-                            frame.macro, frame.negated, frame.branch_start, lineno - 1
-                        )
-                    )
-                frame.negated = not frame.negated
-                frame.branch_start = lineno + 1
-                frame.seen_else = True
-            continue
-        if _ENDIF_RE.match(line):
-            if stack:
-                frame = stack.pop()
-                if not frame.unmodeled and frame.branch_start <= lineno - 1:
-                    regions.append(
-                        ConditionalRegion(
-                            frame.macro, frame.negated, frame.branch_start, lineno - 1
-                        )
-                    )
-            continue
+        elif _ENDIF_RE.match(line):
+            frame = stack.pop()
+            if frame.modeled:
+                frame.finish_arm(lineno - 1)
+                regions.extend(frame.regions)
+        elif (else_arm := bool(_ELSE_RE.match(line))) or _ELIF_RE.match(line):
+            frame = stack[-1]
+            guard = None if else_arm else _simple_guard(line)
+            if (
+                not frame.modeled
+                or frame.guard is None
+                or (not else_arm and guard is None)
+            ):
+                frame.modeled = False
+                continue
+            frame.finish_arm(lineno - 1)
+            name, negated = frame.guard
+            frame.prior.append((name, not negated))
+            frame.guard = guard
+            frame.branch_start = last + 1
     return regions
 
 

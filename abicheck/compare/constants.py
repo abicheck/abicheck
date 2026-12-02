@@ -70,14 +70,7 @@ __all__ = ["constant_index_pair", "diff_constants"]
 
 
 class _ReliabilityPredicate(Protocol):
-    """``diff_default_value_reliability.
-    constant_value_fingerprint_comparison_unreliable``'s call shape, with
-    both snapshots already closed over by the caller. Injected rather than
-    imported so this module states no opinion about cross-generation
-    fingerprint reliability -- a comparison-level concern, not a per-constant
-    one -- and so a test can substitute one without constructing two full
-    ``AbiSnapshot``\\ s. Mirrors ``compare.typedefs._SurfacePredicate``'s own
-    injection reasoning."""
+    """The caller's cross-generation reliability check for fingerprint pairs."""
 
     def __call__(self, old_value: str, new_value: str) -> bool: ...
 
@@ -268,6 +261,7 @@ def diff_constants(
     is_fingerprint_comparison_unreliable: _ReliabilityPredicate,
     old_constants: dict[str, str],
     new_constants: dict[str, str],
+    pack_index_values: tuple[dict[str, str], dict[str, str]] | None = None,
 ) -> list[Change]:
     """Detect constant additions, removals, and value changes, reading only
     through the two indexes -- plus, for a value comparison specifically,
@@ -310,10 +304,8 @@ def diff_constants(
     the caller already makes, closed over both snapshots -- injected for
     the same reason ``diff_typedefs``'s own ``is_non_abi_surface_type`` is.
 
-    Behavior is identical to the pre-cutover ``diff_symbols._diff_constants``,
-    including which two spellings a ``CONSTANT_CHANGED`` finding carries
-    (``old``/``new`` as ``repr()`` text alongside ``old_value``/``new_value``
-    as the raw strings).
+    Paired compiler-evaluated results take precedence over the
+    initializer spelling. Otherwise the available pre-cutover evidence applies.
 
     **A colliding name is compared by its whole value multiset, not one
     representative** (Codex review, PR #1078, sixth round): ``_values``
@@ -451,10 +443,16 @@ def diff_constants(
                 )
             continue
         if len(old_ids) == 1 and len(new_ids) == 1:
-            # The common, non-colliding case: preserved exactly as before
-            # any collision handling existed.
             old_val = _value_or_legacy(old_index, old_ids[0], name, old_constants)
             new_val = _value_or_legacy(new_index, new_ids[0], name, new_constants)
+            old_result = old_index.ir.occurrences[old_ids[0]].resolved_literal_value()
+            new_result = new_index.ir.occurrences[new_ids[0]].resolved_literal_value()
+            if old_result and new_result and old_result[0] == new_result[0]:
+                old_val, new_val = old_result[1], new_result[1]
+            elif pack_index_values is not None:
+                prior, current = pack_index_values
+                if name in prior and name in current:
+                    old_val, new_val = prior[name], current[name]
             if old_val is None or new_val is None or new_val == old_val:
                 continue
             if is_fingerprint_comparison_unreliable(old_val, new_val):

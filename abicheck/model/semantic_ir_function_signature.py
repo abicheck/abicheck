@@ -157,6 +157,7 @@ def _signature_inputs(fn: Function) -> tuple[Any, ...]:
         int(fn.return_pointer_depth),
         fn.return_type,
         tuple(p.type for p in params),
+        tuple(p.resolved_pack_index_type for p in params),
         tuple(_param_kind(p) for p in params),
         fn.ref_qualifier or "",
         None if fn.is_variadic is None else bool(fn.is_variadic),
@@ -187,6 +188,7 @@ def _facts_from_inputs(inputs: tuple[Any, ...]) -> dict[str, Any]:
         return_depth,
         return_type,
         types,
+        pack_index_types,
         kinds,
         ref_qualifier,
         variadic,
@@ -216,6 +218,9 @@ def _facts_from_inputs(inputs: tuple[Any, ...]) -> dict[str, Any]:
         "return_pointer_depth": _present(return_depth),
         "return_type_spelling": _present(return_type),
         "parameter_type_spellings": _present(types),
+        "resolved_pack_index_types": _present(pack_index_types)
+        if any(pack_index_types)
+        else _NOT_COLLECTED,
         "parameter_kinds": _present(kinds),
         "ref_qualifier": _present(ref_qualifier),
         "is_variadic": _optional(variadic),

@@ -43,19 +43,22 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from ..model import EnumType, Function, RecordType, Variable
 from ..model.abi_fundamental import AbiFundamental
 from ..model.fact import Fact
 from ..model.identity import EntityId
+from ..model.lambda_call_kinds import legacy_static_flags
 from ..model.semantic_ir import SemanticIR
 from ..model.template_default_table import TemplateDefaults
+from ..model.vocabulary import ScopeOrigin
 from ..storage.header_ast_cache import (
     ast_acquisition_active,
     retain_ast_context_object,
     run_ast_acquisition,
 )
+from .declaration_provenance import classify_origin
 from .extraction_limitations import (
     parser_limitations,
     provenance_with_limitations,
@@ -66,6 +69,7 @@ from .headers.castxml.clang_semantics import (
     castxml_template_defaults,
 )
 from .headers.clang.concept_constraints import collect_cxx_concept_constraints
+from .headers.clang.module_exports import stamp_module_exports
 from .headers.clang.template_default_entries import (
     public_class_template_arities,
     public_template_defaults,
@@ -99,8 +103,50 @@ class _HeaderAstParser(Protocol):
     def parse_constant_entity_ids(self) -> dict[str, EntityId]: ...
 
 
+@dataclass(frozen=True, kw_only=True)
+class ClangAstTables:
+    """Supplemental evidence shared by single-TU and manifest results."""
+
+    pack_index_constant_values: dict[str, str] | None = None
+    lambda_call_static: dict[str, bool] | None = None
+    lambda_call_kinds: dict[str, str] | None = None
+    #: The clang parse's C++20 concept/template-constraint table; ``None`` for
+    #: castxml, a C parse, or no declared public set (not modelled).
+    cxx_concept_constraints: dict[str, str] | None = None
+    #: The public headers' template-parameter defaults (ADR-085 D1), read from
+    #: the clang AST by both backends; ``None`` when not modelled.
+    class_template_min_args: dict[str, int] | None = None
+    cxx_template_defaults: dict[str, TemplateDefaults] | None = None
+    #: The public headers' ``using std::X;`` re-exports
+    #: (``extract/headers/std_reexports.py``); ``None`` when not modelled.
+    std_reexports: dict[str, str] | None = None
+
+    extraction_provenance: dict[str, Any] | None = None
+    enum_using_bindings: dict[str, dict[str, str] | None] | None = None
+    module_reexports: dict[str, tuple[str, ...] | None] | None = None
+
+    def clang_ast_tables(self) -> dict[str, Any]:
+        """Project supplemental header evidence to snapshot constructor keywords."""
+        return {
+            **(
+                {"dump_provenance": self.extraction_provenance}
+                if self.extraction_provenance is not None
+                else {}
+            ),
+            "cxx_concept_constraints": self.cxx_concept_constraints,
+            "cxx_template_defaults": self.cxx_template_defaults,
+            "class_template_min_args": self.class_template_min_args,
+            "std_reexports": self.std_reexports,
+            "pack_index_constant_values": self.pack_index_constant_values,
+            "lambda_call_static": self.lambda_call_static,
+            "lambda_call_kinds": self.lambda_call_kinds,
+            "enum_using_bindings": self.enum_using_bindings,
+            "module_reexports": self.module_reexports,
+        }
+
+
 @dataclass(frozen=True)
-class HeaderAstFields:
+class HeaderAstFields(ClangAstTables):
     """The already-parsed-object fields one header-AST *parser* feeds into a
     single-TU ``AbiSnapshot`` construction, plus the ``SemanticIR``
     normalized from them.
@@ -113,6 +159,9 @@ class HeaderAstFields:
     typedefs: dict[str, str]
     typedefs_qualified: dict[str, str]
     constants: dict[str, str]
+    resolved_literal_constants: dict[str, int | str | list[int]] = field(
+        default_factory=dict, kw_only=True
+    )
     typedef_entity_ids: dict[str, EntityId]
     constant_entity_ids: dict[str, EntityId]
     semantic_ir: SemanticIR
@@ -120,36 +169,6 @@ class HeaderAstFields:
     typedef_abi_facts: dict[str, Fact[AbiFundamental]] = field(
         default_factory=dict, kw_only=True
     )
-    #: The clang parse's C++20 concept/template-constraint table; ``None`` for
-    #: castxml, a C parse, or no declared public set (not modelled).
-    cxx_concept_constraints: dict[str, str] | None = field(default=None, kw_only=True)
-    #: The public headers' template-parameter defaults (ADR-085 D1), read from
-    #: the clang AST by both backends; ``None`` when not modelled.
-    class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
-    cxx_template_defaults: dict[str, TemplateDefaults] | None = field(
-        default=None, kw_only=True
-    )
-    #: The public headers' ``using std::X;`` re-exports
-    #: (``extract/headers/std_reexports.py``); ``None`` when not modelled.
-    std_reexports: dict[str, str] | None = field(default=None, kw_only=True)
-
-    extraction_provenance: dict[str, Any] | None = field(default=None, kw_only=True)
-
-    def clang_ast_tables(self) -> dict[str, Any]:
-        """The snapshot fields read from a clang AST of the headers (the
-        clang backend's own, or castxml's clang join): the concept and
-        template-default tables."""
-        return {
-            **(
-                {"dump_provenance": self.extraction_provenance}
-                if self.extraction_provenance is not None
-                else {}
-            ),
-            "cxx_concept_constraints": self.cxx_concept_constraints,
-            "cxx_template_defaults": self.cxx_template_defaults,
-            "class_template_min_args": self.class_template_min_args,
-            "std_reexports": self.std_reexports,
-        }
 
 
 def _std_reexports(parser: object, producer: str) -> dict[str, str] | None:
@@ -165,6 +184,106 @@ def _std_reexports(parser: object, producer: str) -> dict[str, str] | None:
     if not getattr(parser, "_is_cxx", False):
         return None
     return clang_std_reexports(root, segs, dirs, have_public_set)
+
+
+def _pack_index_values(
+    parser: object, producer: str, constants: dict[str, str]
+) -> dict[str, str] | None:
+    from xml.etree.ElementTree import Element
+
+    from .headers.castxml.clang_semantics import load_clang_semantics
+    from .headers.clang.pack_index_values import pack_index_constant_values
+
+    root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
+    if not constants:
+        return None
+    if producer == "castxml" and isinstance(root, Element):
+        values = load_clang_semantics(root).pack_index_values
+    elif producer == "clang" and isinstance(root, dict):
+        values = pack_index_constant_values(root)
+    else:
+        return None
+    return {name: value for name, value in values.items() if name in constants} or None
+
+
+def _resolved_literal_constants(
+    parser: object, producer: str
+) -> dict[str, int | str | list[int]]:
+    from xml.etree.ElementTree import Element
+
+    from .headers.castxml.clang_semantics import load_clang_semantics
+    from .headers.clang.literal_constant_probe import VALUES_KEY
+
+    root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
+    if producer == "castxml" and isinstance(root, Element):
+        return load_clang_semantics(root).literal_values
+    if producer == "clang" and isinstance(root, dict):
+        return cast("dict[str, int | str | list[int]]", root.get(VALUES_KEY, {}))
+    return {}
+
+
+def _lambda_call_kinds(
+    parser: object, producer: str, aliases: dict[str, str]
+) -> dict[str, str] | None:
+    from xml.etree.ElementTree import Element
+
+    from .headers.castxml.clang_semantics import load_clang_semantics
+    from .headers.clang.lambda_aliases import lambda_alias_rows
+
+    if not getattr(parser, "_have_public_set", False):
+        return None
+    root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
+    if producer == "castxml" and isinstance(root, Element):
+        rows = load_clang_semantics(root).lambda_aliases
+    elif (
+        producer == "clang"
+        and isinstance(root, dict)
+        and getattr(parser, "_is_cxx", False)
+    ):
+        rows = lambda_alias_rows(root)
+    else:
+        return None
+    if rows is None:
+        return None
+    headers = getattr(parser, "_pub_header_segs", [])
+    directories = getattr(parser, "_pub_dir_segs", [])
+    return {
+        name: kind
+        for name, (file, kind) in rows.items()
+        if name in aliases
+        and classify_origin(file, headers, directories, have_public_set=True)
+        is ScopeOrigin.PUBLIC_HEADER
+    }
+
+
+def _enum_using_bindings(
+    parser: object, producer: str
+) -> dict[str, dict[str, str] | None] | None:
+    from xml.etree.ElementTree import Element
+
+    from .headers.castxml.clang_semantics import load_clang_semantics
+    from .headers.using_enum import enum_using_rows, public_enum_using_table
+
+    if not getattr(parser, "_have_public_set", False):
+        return None
+    root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
+    if producer == "castxml" and isinstance(root, Element):
+        rows = load_clang_semantics(root).enum_using_rows
+    elif (
+        producer == "clang"
+        and isinstance(root, dict)
+        and getattr(parser, "_is_cxx", False)
+    ):
+        rows = enum_using_rows(root)
+    else:
+        return None
+    if rows is None:
+        return None
+    return public_enum_using_table(
+        rows,
+        getattr(parser, "_pub_header_segs", []),
+        getattr(parser, "_pub_dir_segs", []),
+    )
 
 
 def _template_tables(
@@ -286,6 +405,8 @@ def _parse_header_ast_legacy(
     parser: _HeaderAstParser, producer: str
 ) -> HeaderAstFields:
     functions = tuple(parser.parse_functions())
+    if producer == "clang":
+        stamp_module_exports(getattr(parser, "_root", None), functions)
     variables = tuple(parser.parse_variables())
     types = tuple(parser.parse_types())
     enums = tuple(parser.parse_enums())
@@ -294,6 +415,7 @@ def _parse_header_ast_legacy(
     constants = parser.parse_constants()
     constant_entity_ids = parser.parse_constant_entity_ids()
     defaults, arities = _template_tables(parser, producer)
+    lambda_calls = _lambda_call_kinds(parser, producer, typedefs_qualified)
     return HeaderAstFields(
         functions=functions,
         variables=variables,
@@ -302,6 +424,12 @@ def _parse_header_ast_legacy(
         typedefs=parser.parse_typedefs(),
         typedefs_qualified=typedefs_qualified,
         constants=constants,
+        pack_index_constant_values=_pack_index_values(parser, producer, constants),
+        resolved_literal_constants=_resolved_literal_constants(parser, producer),
+        lambda_call_static=legacy_static_flags(lambda_calls),
+        lambda_call_kinds=lambda_calls,
+        enum_using_bindings=_enum_using_bindings(parser, producer),
+        module_reexports=getattr(parser, "_abicheck_module_reexports", None),
         typedef_entity_ids=typedef_entity_ids,
         typedef_abi_facts=parser.parse_typedef_abi_facts(),
         constant_entity_ids=constant_entity_ids,
@@ -339,4 +467,5 @@ def _normalize_header_ast_fields(
         variables=fields.variables,
         constants=fields.constants,
         constant_entity_ids=fields.constant_entity_ids,
+        resolved_literal_constants=fields.resolved_literal_constants,
     )

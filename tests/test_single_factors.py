@@ -50,6 +50,104 @@ def test_minimum_n3337_selection_covers_each_annex_head_once():
         assert registered[row["representative_edit"]].grammar == row["production"]
 
 
+def test_inventory_counts_registered_grammar_in_each_edition():
+    inventory = single_factors.grammar_inventory()
+    assert inventory["c++11"]["missing"] == []
+    assert inventory["c++14"]["registered"] == inventory["c++14"]["heads"] == 269
+    assert inventory["c++14"]["missing"] == []
+    assert inventory["c++17"]["registered"] == inventory["c++17"]["heads"] == 274
+    assert inventory["c++17"]["missing"] == []
+    assert "module-declaration" in inventory["c++23"]["missing"]
+    cxx26 = inventory["c++26"]
+    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 337)
+    assert inventory["c++20"]["registered"] == 322
+    assert "elaborated-enum-specifier" not in inventory["c++20"]["missing"]
+    assert inventory["c++23"]["registered"] == 334
+    assert all(
+        not {
+            "preprocessing-operator",
+            "export-declaration",
+            "module-name",
+            "module-name-qualifier",
+            "module-import-declaration",
+        }
+        & set(inventory[edition]["missing"])
+        for edition in ("c++20", "c++23", "c++26")
+    )
+    assert all(
+        not {"size-suffix", "label", "label-seq"} & set(inventory[edition]["missing"])
+        for edition in ("c++23", "c++26")
+    )
+    assert "c-char" not in inventory["c++20"]["missing"]
+    assert all(
+        not {
+            "c-char",
+            "basic-c-char",
+            "numeric-escape-sequence",
+            "simple-escape-sequence-char",
+            "simple-hexadecimal-digit-sequence",
+            "simple-octal-digit-sequence",
+        }
+        & set(inventory[std]["missing"])
+        for std in ("c++23", "c++26")
+    )
+    assert all(
+        not {"d-char", "r-char", "s-char"} & set(inventory[std]["missing"])
+        for std in ("c++20", "c++23", "c++26")
+    )
+    assert all(
+        "asm-declaration" not in inventory[std]["missing"]
+        for std in ("c++20", "c++23", "c++26")
+    )
+    assert all(
+        not {
+            "user-defined-floating-point-literal",
+            "floating-point-literal",
+            "floating-point-suffix",
+        }
+        & set(inventory[std]["missing"])
+        for std in ("c++20", "c++23", "c++26")
+    )
+    assert all(
+        not {"n-char", "n-char-sequence", "named-universal-character"}
+        & set(inventory[std]["missing"])
+        for std in ("c++23", "c++26")
+    )
+    assert all(
+        not {"compare-expression", "operator", "operator-or-punctuator"}
+        & set(inventory[std]["missing"])
+        for std in ("c++20", "c++23", "c++26")
+    )
+    assert all(
+        not {"designator", "designated-initializer-list"}
+        & set(inventory[std]["missing"])
+        for std in ("c++20", "c++23", "c++26")
+    )
+    assert "designated-only-initializer-list" not in cxx26["missing"]
+    assert all(
+        "explicit-specifier" not in inventory[std]["missing"]
+        for std in ("c++20", "c++23", "c++26")
+    )
+    assert all(
+        "conditionally-supported-directive" not in inventory[std]["missing"]
+        for std in ("c++17", "c++20", "c++23", "c++26")
+    )
+    assert all(
+        "using-enum-declaration" not in inventory[std]["missing"]
+        for std in ("c++20", "c++23", "c++26")
+    )
+    assert all(
+        "using-enum-declarator" not in inventory[std]["missing"]
+        for std in ("c++23", "c++26")
+    )
+    assert {"pack-index-specifier", "pack-index-expression"} <= {
+        row["production"]
+        for row in csv.DictReader(single_factors.MAP.read_text().splitlines())
+        if row["n5054"] == "1"
+    } - set(cxx26["missing"])
+    assert "pack-index-template-name" in cxx26["missing"]
+
+
 @pytest.mark.integration
 def test_single_factor_cpp20_receipt(tmp_path, monkeypatch):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):

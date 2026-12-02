@@ -107,10 +107,10 @@ _RESOLVER_HEAD = GenerationStep(
 
 _SOURCE_HEAD = GenerationStep(
     GenerationAxis.SOURCE,
-    18,
-    "source-tier semantics: what the L4 source extractors and L5 graph passes "
-    "record for the same build tree (per-step history not yet in the ledger; "
-    "current head only)",
+    19,
+    "L4 public inline coroutine, direct basic assembly and evaluated literal "
+    "evidence, plus direct jump targets. L5 guard polarities for ordered "
+    "conditional branches.",
 )
 
 #: Every declared generation step, all axes. Extractor steps come from the

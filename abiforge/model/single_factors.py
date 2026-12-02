@@ -1,9 +1,11 @@
 """C++ single-parameter replacements and GCC single-option layout witnesses."""
 
+from .coroutine_bodies import COROUTINE_HEADERS
 from .single_factor_constants import HEADERS as CONSTANTS_HEADERS
 from .single_factor_declarations import HEADERS as DECLARATIONS_HEADERS
 from .single_factor_edits import HeaderEdit, ParameterEdit, applies_in as applies_in
 from .single_factor_lexical import HEADERS as LEXICAL_HEADERS
+from .single_factor_modern import MODERN_HEADERS
 from .single_factor_preprocessing import HEADERS as PREPROCESSING_HEADERS
 from .single_factor_statements import HEADERS as STATEMENTS_HEADERS
 
@@ -157,6 +159,15 @@ HEADERS = (
         "struct B{};",
         "struct B final{};",
         "struct D:B{};",
+        through=2023,
+    ),
+    HeaderEdit(
+        "final-class-property",
+        "class-property-specifier",
+        "struct B{};",
+        "struct B final{};",
+        "struct D:B{};",
+        since=2026,
     ),
     HeaderEdit(
         "final-method",
@@ -338,3 +349,5 @@ HEADERS += (
     + PREPROCESSING_HEADERS
     + LEXICAL_HEADERS
 )
+
+HEADERS += MODERN_HEADERS + COROUTINE_HEADERS

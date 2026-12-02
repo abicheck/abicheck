@@ -220,6 +220,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "runtime_requirements": frozenset(["binary"]),
     "imported_symbols_unprovided": frozenset(["binary", "provenance"]),
     "concept_constraints": frozenset(["debug"]),
+    "module_reexports": frozenset(["debug"]),
     "template_inner_types": frozenset(
         ["binary", "declarations", "layout", "provenance", "types"]
     ),
@@ -251,7 +252,9 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "var_deprecated": frozenset(
         ["binary", "debug", "declarations", "layout", "provenance", "semantic_ir"]
     ),
-    "var_values": frozenset(["binary", "declarations", "layout", "provenance"]),
+    "var_values": frozenset(
+        ["binary", "debug", "declarations", "layout", "provenance", "semantic_ir"]
+    ),
     "variables": frozenset(
         [
             "binary",

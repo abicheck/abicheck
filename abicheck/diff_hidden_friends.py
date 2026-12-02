@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from .compare.export_transition import unexported_deleted_comparison
 from .compare.function_signature import (
     FunctionSignature,
     FunctionSignatureIndex,
@@ -45,14 +46,10 @@ def diff_inline_hidden_friends(
 ) -> list[Change]:
     """Pick up hidden-friend transitions that the public-symbol diff misses.
 
-    Inline-defined hidden friends never appear in the .so dynsym (the
-    compiler emits them as `linkonce_odr`, often inlined into callers).
-    They show up in the castxml snapshot with ``visibility=HIDDEN`` and
-    ``is_hidden_friend=True``, so the public-symbol diff (which only
-    matches on *old_public*/*new_public*, i.e. ``public_functions()``'s
-    PUBLIC/ELF_ONLY filter) never even considers them. This pass compares
-    across the full function map (*old_all*/*new_all*) instead, so it
-    covers three shapes:
+    An inline hidden friend can be absent from the shared library's dynamic
+    exports, yet have ``is_hidden_friend=True`` in a header snapshot. This
+    pass compares the full function maps (*old_all*/*new_all*) to cover
+    friends outside the public-symbol pairing:
 
     * present only in *old_all* — removed together with its symbol.
     * present only in *new_all* — added together with its symbol.
@@ -88,7 +85,7 @@ def diff_inline_hidden_friends(
         f_new = new_all.get(mangled)
         old_sig = facts(old_index, f_old)
         if f_new is None:
-            if old_sig.is_hidden_friend:
+            if old_sig.is_hidden_friend and not unexported_deleted_comparison(f_old):
                 changes.append(
                     make_change(
                         ChangeKind.HIDDEN_FRIEND_REMOVED,
@@ -114,7 +111,7 @@ def diff_inline_hidden_friends(
         if mangled in old_all:
             continue
         new_sig = facts(new_index, f_new)
-        if new_sig.is_hidden_friend:
+        if new_sig.is_hidden_friend and not unexported_deleted_comparison(f_new):
             changes.append(
                 make_change(
                     ChangeKind.HIDDEN_FRIEND_ADDED,

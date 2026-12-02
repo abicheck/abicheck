@@ -40,6 +40,10 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.edge_coverage import EdgeAnswer
 from ..model.fact import replace_with_fact_sync
+from ..model.source_contract_evidence import (
+    is_clang_deleted_defaulted_comparison,
+    is_recovered_deleted_comparison,
+)
 from ..model.surface_facts import (
     EXPORT_STUB_TYPE,
     has_observed_contract_evidence,
@@ -55,6 +59,7 @@ from ..model.surface_facts import (
 )
 from ..model.synthetic_key import is_synthetic_ctor_key, is_synthetic_dtor_key
 from .edge_query import ObservedExportTable
+from .module_exports import module_export_changes
 from .parameter_facts import ParameterView, pointer_level_changes
 
 __all__ = [
@@ -70,22 +75,31 @@ __all__ = [
 ]
 
 
-def carries_no_signature(f_old: Function, f_new: Function) -> bool:
-    """Whether either side of a matched pair is a signatureless export stub.
-
-    Such a record (no header, no DWARF declaration under its name) has no
-    return type, parameters or qualifiers: pairing it with a described
-    declaration proves the symbol still exists and nothing about the
-    signature either way, so no signature comparison runs.
-    """
+def requires_export_only_comparison(f_old: Function, f_new: Function) -> bool:
+    """Export stubs and recovered deleted declarations lack comparable signatures."""
     # Content first: a record whose producer parsed a signature (a header-AST
     # ``ELF_ONLY`` declaration, a legacy record with a real return type) is
     # not a stub even where the legacy enum alone would call it one.
     return any(
-        f.return_type == EXPORT_STUB_TYPE
-        and not f.params
-        and is_export_table_only_record(f)
+        is_recovered_deleted_comparison(f)
+        or (
+            f.return_type == EXPORT_STUB_TYPE
+            and not f.params
+            and is_export_table_only_record(f)
+        )
         for f in (f_old, f_new)
+    )
+
+
+def unexported_deleted_comparison(fn: Function) -> bool:
+    return is_export_confirmed_absent(fn) and (
+        is_recovered_deleted_comparison(fn)
+        or is_clang_deleted_defaulted_comparison(fn)
+        or (
+            fn.is_deleted
+            and fn.is_compiler_generated is True
+            and fn.name == "operator=="
+        )
     )
 
 
@@ -98,8 +112,10 @@ def check_function(mangled: str, f_old: Function, f_new: Function) -> list[Chang
     the directions itself has to be edited again the next time one is added,
     and has no way to enforce that they stay mutually exclusive.
     """
-    return check_export_lost(mangled, f_old, f_new) + check_export_gained(
-        mangled, f_old, f_new
+    return (
+        check_export_lost(mangled, f_old, f_new)
+        + check_export_gained(mangled, f_old, f_new)
+        + module_export_changes(mangled, f_old, f_new)
     )
 
 

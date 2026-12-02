@@ -6,6 +6,8 @@ captured from DW_AT_explicit and the diff logic in diff_symbols.py.
 
 from xml.etree.ElementTree import Element
 
+import pytest
+
 from abicheck.checker import compare
 from abicheck.checker_policy import API_BREAK_KINDS, RISK_KINDS, ChangeKind, Verdict
 from abicheck.dumper import _CastxmlParser
@@ -42,6 +44,36 @@ def _ctor(mangled: str, is_explicit: bool | None) -> Function:
 
 
 class TestExplicitCtor:
+    @pytest.mark.parametrize(
+        ("prior", "line", "expected"),
+        (
+            ("struct Token {", "explicit(false) operator int() const;", False),
+            ("struct Token {", "explicit(!(false)) operator int() const;", True),
+            ("struct Token {", "explicit(Policy) operator int() const;", None),
+            ("struct Token {", "/* explicit */ operator int() const;", False),
+            (
+                "struct Token {",
+                "operator int() const; explicit operator long() const;",
+                None,
+            ),
+            (
+                "struct Token { explicit operator long() const;",
+                "operator int() const;",
+                False,
+            ),
+        ),
+    )
+    def test_castxml_converter_fallback_resolves_its_own_specifier(
+        self, tmp_path, prior, line, expected
+    ) -> None:
+        source = tmp_path / "api.hpp"
+        source.write_text(f"{prior}\n{line}\n}};\n")
+        root = Element("GCC_XML")
+        root.append(Element("File", id="_1", name=str(source)))
+        parser = _CastxmlParser(root, exported_dynamic=set(), exported_static=set())
+        loc = Element("Location", file="_1", line="2")
+        assert source_line_has_explicit(parser._ctx, loc) is expected
+
     def test_implicit_to_explicit_is_api_break(self) -> None:
         old = _snap("1.0", [_ctor("_ZN3FooC1Ei", is_explicit=False)])
         new = _snap("2.0", [_ctor("_ZN3FooC1Ei", is_explicit=True)])

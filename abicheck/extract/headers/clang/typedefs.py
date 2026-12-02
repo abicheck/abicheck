@@ -29,7 +29,9 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from ....model.abi_fundamental import AbiFundamental
 from ....model.fact import Fact
+from ....model.fundamental_type import is_fundamental_type_spelling
 from ...builtin_abi import builtin_type_fact
+from .ast_inner import ast_inner
 from .context import _Decl, is_builtin_file
 from .qualifiers import desugared_qualtype
 
@@ -56,11 +58,38 @@ class TypedefSource(Protocol):
 
 
 def typedef_underlying(node: dict[str, Any]) -> str:
-    """The written underlying type of a typedef/alias (``qualType``, then sugar)."""
+    """The written target, or a concretely selected pack-index type."""
     type_obj = node.get("type")
     if not isinstance(type_obj, dict):
         return ""
-    return str(type_obj.get("qualType") or type_obj.get("desugaredQualType") or "")
+    return pack_index_alias_target(node) or str(
+        type_obj.get("qualType") or type_obj.get("desugaredQualType") or ""
+    )
+
+
+def pack_index_alias_target(node: dict[str, Any]) -> str | None:
+    """Read a named alias's concrete fundamental type from Clang's own AST.
+
+    Follow only transparent type wrappers. A pack index in an ordinary
+    template argument is a different type from that of the alias itself.
+    """
+    if node.get("kind") != "TypeAliasDecl":
+        return None
+    type_obj = node.get("type")
+    target = type_obj.get("desugaredQualType") if isinstance(type_obj, dict) else None
+    if not isinstance(target, str) or not is_fundamental_type_spelling(target):
+        return None
+    stack = list(ast_inner(node))
+    while stack:
+        child = stack.pop()
+        if not isinstance(child, dict):
+            continue
+        kind = child.get("kind")
+        if kind == "PackIndexingType":
+            return target
+        if kind in {"ElaboratedType", "TemplateSpecializationType", "TypedefType"}:
+            stack.extend(ast_inner(child))
+    return None
 
 
 def typedef_abi_facts(parser: TypedefSource) -> dict[str, Fact[AbiFundamental]]:

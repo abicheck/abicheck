@@ -481,6 +481,16 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
         observable_at=(_OBS_DH,),
     ),
     _E(
+        "aggregate_designator_order_changed",
+        _A,
+        impact="An initializer naming multiple aggregate members in their old declaration order can no longer compile.",
+        description_template="Aggregate designator order changed: {name} ({old} → {new})",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "field_renamed",
         _A,
         impact="Field name changed but offset is the same; source code using old name won't compile.",

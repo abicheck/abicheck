@@ -35,6 +35,8 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.IMPORTED_SYMBOL_UNPROVIDED,
     # tests/test_concept_constraint_direction.py
     ChangeKind.CONCEPT_CONSTRAINT_CHANGED,
+    # tests/test_concept_constraints_l2.py
+    ChangeKind.CONCEPT_REMOVED,
     # tests/test_header_only_params_regrade.py
     ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
     ChangeKind.ABI_EQUIVALENT_TYPE_CHANGED,
@@ -94,6 +96,9 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.FIELD_LOST_MUTABLE,
     ChangeKind.FIELD_LOST_VOLATILE,
     ChangeKind.FIELD_RENAMED,
+    ChangeKind.AGGREGATE_DESIGNATOR_ORDER_CHANGED,  # test_aggregate_designators.py
+    ChangeKind.MODULE_REEXPORT_ADDED,  # test_module_reexports.py
+    ChangeKind.MODULE_REEXPORT_REMOVED,
     ChangeKind.FUNC_ADDED,
     ChangeKind.FUNC_ADDED_ELF_ONLY,
     # tests/test_surface_fact_split.py::TestExportGainedIsRecordedNotDropped

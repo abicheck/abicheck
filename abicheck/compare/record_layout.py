@@ -57,6 +57,7 @@ from ..model.semantic_ir_legacy_adapter import (
     semantic_ir_covers_kind,
 )
 from ..model.semantic_ir_record_layout import entity_layout
+from .aggregate_designators import aggregate_designator_change
 from .declined_comparisons import record_declined
 from .record_packing import record_packing_changes
 from .record_return_convention import (
@@ -200,3 +201,5 @@ def record_layout_changes(
         )
     record_return_convention_changes(changes, name, t_old, t_new, old_index, new_index)
     record_packing_changes(changes, name, t_old, t_new, old_index, new_index)
+    if (designators := aggregate_designator_change(t_old, t_new)) is not None:
+        changes.append(designators)
