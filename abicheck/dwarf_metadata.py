@@ -81,7 +81,11 @@ from .extract import debug_section_presence as _sections
 # parses into them and re-exports them so the historical
 # ``from abicheck.dwarf_metadata import DwarfMetadata`` spelling keeps resolving.
 from .extract.dwarf_abi_fact import dwarf_type_abi_fact
-from .extract.dwarf_records import bitfield_offset_bits, legacy_bitfield_unit_override
+from .extract.dwarf_records import (
+    bitfield_offset_bits,
+    is_instance_data_member,
+    legacy_bitfield_unit_override,
+)
 from .extract.dwarf_subtree_index import open_indexed_dwarf_info
 from .extract.parse_failures import note_debug_info_read_failure
 from .model.abi_fundamental import AbiFundamental
@@ -311,7 +315,7 @@ def _process_struct_named(
     )
 
     for child in die.iter_children():
-        if child.tag != "DW_TAG_member":
+        if not is_instance_data_member(child):
             continue
         child_name = _attr_str(child, "DW_AT_name")
         if not child_name:
@@ -408,7 +412,7 @@ def _expand_anonymous_member(
 
     fields: list[FieldInfo] = []
     for child in target.iter_children():
-        if child.tag != "DW_TAG_member":
+        if not is_instance_data_member(child):
             continue
         try:
             fi = _process_member(child, CU, type_cache)

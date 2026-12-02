@@ -19,7 +19,6 @@ from collections.abc import Mapping
 from .generation_spelling_types import GenerationSpellingChange
 
 __all__ = ["SPELLING_MIGRATIONS"]
-
 SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     1: GenerationSpellingChange(
         "85d745b9a (#1538): first stamped generation; the baseline every "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     106: GenerationSpellingChange("Re-dump for GCC friend evidence on concrete types."),
     107: GenerationSpellingChange("Re-dump headers for class-template arity."),
     108: GenerationSpellingChange("Re-dump C++ declarators, explicitness and <=>."),
+    109: GenerationSpellingChange("Re-dump DWARF without static record fields."),
 }

@@ -295,22 +295,27 @@ def _existing_field_changes(
 
         # Fires only when both offsets are known and differ (Lean rule,
         # formal/lean/AbiLean/FieldOffset.lean): unknown is never a change.
-        if (
-            old_f.byte_offset is not None
-            and new_f.byte_offset is not None
-            and old_f.byte_offset != new_f.byte_offset
-        ):
-            changes.append(
-                make_change(
-                    ChangeKind.STRUCT_FIELD_OFFSET_CHANGED,
-                    symbol=f"{name}::{fname}",
-                    name=name,
-                    detail=fname,
-                    old=str(old_f.byte_offset),
-                    new=str(new_f.byte_offset),
-                    field_name=fname,
+        old_offset, new_offset = old_f.byte_offset, new_f.byte_offset
+        if old_offset is not None and new_offset is not None:
+            unit = ""
+            if old_f.bit_size or new_f.bit_size:
+                # DWARF may give a storage-unit base plus a relative bit
+                # offset, or an absolute bit offset with a zero base.
+                old_offset = old_offset * 8 + old_f.bit_offset
+                new_offset = new_offset * 8 + new_f.bit_offset
+                unit = "bit"
+            if old_offset != new_offset:
+                changes.append(
+                    make_change(
+                        ChangeKind.STRUCT_FIELD_OFFSET_CHANGED,
+                        symbol=f"{name}::{fname}",
+                        name=name,
+                        detail=fname,
+                        old=f"{old_offset}{unit}",
+                        new=f"{new_offset}{unit}",
+                        field_name=fname,
+                    )
                 )
-            )
 
         # Field type drift:
         # - catches same-size type substitutions (int→float, Foo*→Bar*)

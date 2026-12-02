@@ -69,6 +69,7 @@ from .extract.dwarf_records import (
     bitfield_offset_bits,
     default_member_access_for_tag as _default_member_access_for_tag,
     format_qualified_type_name as _format_qualified_type_name,
+    is_instance_data_member,
     local_vptr_member_offset_bits as _local_vptr_member_offset_bits,
     record_kind_from_tag as _record_kind_from_tag,
     variable_is_const as _variable_is_const,
@@ -1009,7 +1010,7 @@ class _DwarfSnapshotBuilder:
 
         kids = children if children is not None else die.iter_children()
         for child in kids:
-            if child.tag == "DW_TAG_member":
+            if is_instance_data_member(child):
                 if own_vptr_offset_bits is None:
                     own_vptr_offset_bits = _local_vptr_member_offset_bits(child)
                 fields.extend(self._process_field(child, CU, default_access))
@@ -1134,7 +1135,6 @@ class _DwarfSnapshotBuilder:
         if "DW_AT_type" in die.attributes:
             type_name, type_bytes = self._resolve_type(die, CU)
 
-        # Byte offset
         byte_offset: int | None = 0
         if "DW_AT_data_member_location" in die.attributes:
             byte_offset = _decode_member_location(
@@ -1250,8 +1250,8 @@ class _DwarfSnapshotBuilder:
         )
         flattened: list[TypeField] = []
         for child in type_die.iter_children():
-            if child.tag != "DW_TAG_member":
-                continue  # e.g. a nested type declaration, not a data member
+            if not is_instance_data_member(child):
+                continue
             for inner in self._process_field(child, CU):
                 flattened.append(
                     replace(

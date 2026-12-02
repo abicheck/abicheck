@@ -6,9 +6,9 @@
       "abicheck/dumper.py": "6ba471234af35fd3f3c76902d8899d3ed3228b5db2718e7f1f4d52823773e584",
       "abicheck/dumper_clang.py": "a0f1ff2696db98d287f6bf5a2ee019c8b9c3972dc48b1d5b8f0b84a3bd3a8bc2",
       "abicheck/dwarf_advanced.py": "ec368b180c2e1920e068323563eb8c52b5316b6ff8cfa7f82af28136ec55e621",
-      "abicheck/dwarf_metadata.py": "0a2b2e0b1922eea0f9da1584c748402c89708be64c5c87bd375f0cbad9e3932b",
+      "abicheck/dwarf_metadata.py": "98a3a7ff48cd51c63c66290450e6aff39781077a71aaa7299182d716e0dde935",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
-      "abicheck/dwarf_snapshot.py": "52b7b2e961cc5a5f6f9f2c623804965517f321cfdc7d9d4110d07827a87697af",
+      "abicheck/dwarf_snapshot.py": "ee67be811c80f94f19c71d493dbe910baf0850425256cf949c306916a03287f4",
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
       "abicheck/dwarf_unified.py": "4cef17c9d4ed06c753e792e3b9d448b2412dd76d505bf3607902f0f5ee869fc8",
       "abicheck/dwarf_utils.py": "7d94088db18ebd8e734e6259c5fa784709fd19417ad02c3e243c8b41a18212eb",
@@ -50,10 +50,10 @@
       "abicheck/extract/dwarf_layout_backfill.py": "b8b51921415365a6f3695aa7183c45e27ae83fde35b3c915999e302157624f6f",
       "abicheck/extract/dwarf_member_functions.py": "a7a0b00a5583fc35322efcbe18ef1ba95f11b970651006edb291b7efefff3213",
       "abicheck/extract/dwarf_producer.py": "4b85d88dd77f7dca39669cceb2f494e58c81063ebd35bf59674bbee8504cac5f",
-      "abicheck/extract/dwarf_records.py": "4ade65a1320527f00f7e9d27689d8f385cdfc6bc860a791cc527d83d1346ae14",
+      "abicheck/extract/dwarf_records.py": "41914a4085dfd02ab982e5774690caa02a1bf0f1bb4e05418b76f36687c15429",
       "abicheck/extract/dwarf_scope.py": "1800757661a850338d8cb96d715995ffa8f79354047f68b1ce5e248a72819b20",
       "abicheck/extract/dwarf_signature_limits.py": "429fde3a9c478b63fcec161e48bd168d4a86e61316792101f56e93e4ada15600",
-      "abicheck/extract/dwarf_standard_layout.py": "233bf5002e0ec8b8155d1b5822371fbcb04e0d1bc8b4032147c11cc5c0443283",
+      "abicheck/extract/dwarf_standard_layout.py": "26cf2fc5cad367c0923f5e9c1874c3a16850c647d0fec4cb9bd639c632a0edfc",
       "abicheck/extract/dwarf_subtree_index.py": "8b7f4ac18be79326c91f6dac62781753e25d949ec688dd4c29d4a1236407d68d",
       "abicheck/extract/dwarf_type_alignment.py": "26897230d2b88662cd61e3e64180f6ca57a6ff361baebe33e61b046ebee68951",
       "abicheck/extract/dwarf_type_names.py": "dab8b4167a3c69e3e8d92b4e1cb08ba58df4e9c59fd5f8d064e83c84405c016a",
@@ -266,9 +266,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "1f406c5fb3aec6b67bf2b33132612b610b72c40c18cb128d729184ca3b5e97bc",
-    "generation": 108,
-    "reason": "Clang emits isParameterPack only with the boolean value true. The helper reads that marker explicitly and preserves extraction for the present and omitted cases."
+    "fingerprint": "0a07b91f1a74cfed5204c44ece40ac3934d194db8069943bbd4144787ba11475",
+    "generation": 109,
+    "reason": "Read DWARF instance layouts without static data declarations. Older snapshots need a fresh dump to apply the producer tags."
   },
   "resolver": {
     "files": {

@@ -44,6 +44,7 @@ __all__ = [
     "bitfield_offset_bits",
     "default_member_access_for_tag",
     "format_qualified_type_name",
+    "is_instance_data_member",
     "local_vptr_member_offset_bits",
     "record_kind_from_tag",
     "variable_is_const",
@@ -54,6 +55,17 @@ _DECLARATOR_TAGS = (
     "DW_TAG_reference_type",
     "DW_TAG_rvalue_reference_type",
 )
+
+
+def is_instance_data_member(die: Any) -> bool:
+    """Whether *die* represents a field stored inside a record instance."""
+    # DWARF 4 can encode static data declarations as DW_TAG_member. They
+    # have declaration or external flags and no instance storage location.
+    return (
+        die.tag == "DW_TAG_member"
+        and not _attr_bool(die, "DW_AT_external")
+        and not _attr_bool(die, "DW_AT_declaration")
+    )
 
 
 def format_qualified_type_name(
