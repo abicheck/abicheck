@@ -1,4 +1,4 @@
-"""Persist the independent ordering and generated equality transitions."""
+"""Persist independent comparison transitions across equality declaration origins."""
 
 from __future__ import annotations
 
@@ -19,9 +19,7 @@ from tests._abicheck_subprocess import abicheck_command
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ("clang", "castxml"))
-def test_generated_equality_deletion_is_independent_after_saved_compare(
-    tmp_path: Path, backend: str
-) -> None:
+def test_comparison_origins_survive_saved_compare(tmp_path: Path, backend: str) -> None:
     tools = ("clang++", "nm", "castxml") if backend == "castxml" else ("clang++", "nm")
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
         shutil.which(tool) for tool in tools
@@ -29,11 +27,14 @@ def test_generated_equality_deletion_is_independent_after_saved_compare(
         pytest.skip("requires the Linux x86-64 compiler and header frontend")
 
     paths = {}
-    for label, state, explicit in (
-        ("both", (True, True), False),
-        ("ordering", (True, False), False),
-        ("equality", (False, True), False),
-        ("explicit", (True, True), True),
+    for label, state, explicit, manual_ordering in (
+        ("both", (True, True), False, False),
+        ("ordering", (True, False), False, False),
+        ("equality", (False, True), False, False),
+        ("explicit", (True, True), True, False),
+        ("explicit-deleted", (True, False), True, False),
+        ("manual-with", (True, True), True, True),
+        ("manual-without", (True, True), False, True),
     ):
         snapshot, _ = build(
             tmp_path / label,
@@ -42,6 +43,7 @@ def test_generated_equality_deletion_is_independent_after_saved_compare(
             backend,
             state,
             explicit_equality=explicit,
+            manual_ordering=manual_ordering,
         )
         paths[label] = tmp_path / f"{label}.json"
         save_snapshot(snapshot, paths[label])
@@ -75,21 +77,30 @@ def test_generated_equality_deletion_is_independent_after_saved_compare(
 
     report = tmp_path / "report.json"
     source_break = 2 if backend == "castxml" else 4
-    for before, after, lost, exit_code in (
-        ("ordering", "equality", 0, source_break),
-        ("equality", "ordering", 1, source_break),
-        ("both", "explicit", None, 0),
-        ("explicit", "both", None, 0),
-        ("exported", "ordering", 1, 4),
+    lost_order = {
+        ("func_deleted", symbol) for symbol in (MEMBER_SYMBOLS[0], SUBOBJECT_SYMBOLS[0])
+    }
+    lost_equality = {
+        ("func_deleted", symbol) for symbol in (MEMBER_SYMBOLS[1], SUBOBJECT_SYMBOLS[1])
+    }
+    for before, after, expected, exit_code in (
+        ("ordering", "equality", lost_order, source_break),
+        ("equality", "ordering", lost_equality, source_break),
+        ("both", "explicit", set(), 0),
+        ("explicit", "both", set(), 0),
+        ("explicit", "explicit-deleted", lost_equality, source_break),
+        ("both", "explicit-deleted", lost_equality, source_break),
+        ("explicit", "ordering", lost_equality, source_break),
+        ("explicit-deleted", "ordering", set(), 0),
+        (
+            "manual-with",
+            "manual-without",
+            {("inline_function_removed", MEMBER_SYMBOLS[1])},
+            2,
+        ),
+        ("exported", "ordering", lost_equality, 4),
+        ("exported", "explicit-deleted", lost_equality, 4),
     ):
-        expected = (
-            set()
-            if lost is None
-            else {
-                ("func_deleted", MEMBER_SYMBOLS[lost]),
-                ("func_deleted", SUBOBJECT_SYMBOLS[lost]),
-            }
-        )
         result = subprocess.run(
             abicheck_command(
                 "compare", paths[before], paths[after], "-o", f"json={report}"

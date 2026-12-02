@@ -7,6 +7,8 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.snapshot import AbiSnapshot
+from ..model.source_contract_evidence import is_clang_deleted_defaulted_equality
+from ..model.surface_facts import is_export_confirmed_absent
 from .generation_drift_demotion import GENERATION_DRIFT_REASON, GENERATION_DRIFT_RULE
 
 _FIX_GENERATION = 108
@@ -33,16 +35,23 @@ def qualify_comparison_deletion_drift(
         ):
             continue
         current = functions.get(change.symbol)
-        if (
-            current is None
-            or current.name != "operator<=>"
-            or not current.is_inline
-            or not current.is_deleted
-        ):
+        if current is None or not current.is_inline or not current.is_deleted:
+            continue
+        if is_clang_deleted_defaulted_equality(current):
+            previous = old.function_map.get(change.symbol)
+            if (
+                previous is None
+                or not is_export_confirmed_absent(previous)
+                or not is_export_confirmed_absent(current)
+            ):
+                continue
+            detail = "implicit deletion of user-defaulted equality"
+        elif current.name == "operator<=>":
+            detail = "implicit deletion of defaulted three-way comparisons"
+        else:
             continue
         change.effective_verdict = Verdict.COMPATIBLE_WITH_RISK
         change.modulation_rule = GENERATION_DRIFT_RULE
         change.modulation_reason = (
-            f"{GENERATION_DRIFT_REASON} (older Clang snapshots did not record "
-            "implicit deletion of defaulted three-way comparisons)"
+            f"{GENERATION_DRIFT_REASON} (older Clang snapshots did not record {detail})"
         )

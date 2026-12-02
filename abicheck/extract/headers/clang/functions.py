@@ -34,6 +34,7 @@ from ....model.name_decoration.macho_underscore import (
     is_c_linkage_mangling as _is_c_linkage_mangling,
     strip_darwin_itanium_decoration as _strip_darwin_itanium_decoration,
 )
+from ....model.source_contract_evidence import CLANG_DELETED_DEFAULTED_EQUALITY
 from ...builtin_abi import BuiltinAbi, builtin_type_fact
 from ..member_kind import clang_member_kind
 from ..scope_segments import strip_record_scopes
@@ -574,6 +575,15 @@ def parse_functions(
             name,
             no_binary_evidence=no_binary_evidence,
         )
+        defaulted_deleted = defaulted_comparison_deleted(node)
+        if (
+            defaulted_deleted
+            and leaf_name == "operator=="
+            and not node.get("isImplicit")
+        ):
+            surface_facts["declared_in_headers_fact"] = Fact.present(
+                True, producer=CLANG_DELETED_DEFAULTED_EQUALITY
+            )
         rt = return_type_facts(
             entry.node,
             ret_type,
@@ -626,9 +636,6 @@ def parse_functions(
                 is_virtual=bool(node.get("virtual"))
                 or (kind != "FunctionDecl" and mangled in virtual_mangled_names),
                 is_noexcept=_is_noexcept_qualifier(quals),
-                # An ``extern "C"`` linkage spec is authoritative; fall back
-                # to the mangled==name heuristic for a plain C-mode parse
-                # (no LinkageSpecDecl, but C-linkage names equal their symbol).
                 is_extern_c=is_extern_c,
                 vtable_index=None,
                 source_location=_source_location(entry),
@@ -636,8 +643,7 @@ def parse_functions(
                 is_const=is_const,
                 is_volatile=is_volatile,
                 is_pure_virtual=bool(node.get("pure")),
-                is_deleted=bool(node.get("explicitlyDeleted"))
-                or defaulted_comparison_deleted(node),
+                is_deleted=bool(node.get("explicitlyDeleted")) or defaulted_deleted,
                 # NOT `bool(node.get("inline"))`: clang emits that key only for
                 # the explicit keyword. See `inline_semantics`.
                 constexpr_function_fact=Fact.present(

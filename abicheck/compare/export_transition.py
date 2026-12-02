@@ -40,7 +40,10 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.edge_coverage import EdgeAnswer
 from ..model.fact import replace_with_fact_sync
-from ..model.source_contract_evidence import is_recovered_deleted_comparison
+from ..model.source_contract_evidence import (
+    is_clang_deleted_defaulted_equality,
+    is_recovered_deleted_comparison,
+)
 from ..model.surface_facts import (
     EXPORT_STUB_TYPE,
     has_observed_contract_evidence,
@@ -90,6 +93,7 @@ def requires_export_only_comparison(f_old: Function, f_new: Function) -> bool:
 def unexported_deleted_comparison(fn: Function) -> bool:
     return is_export_confirmed_absent(fn) and (
         is_recovered_deleted_comparison(fn)
+        or is_clang_deleted_defaulted_equality(fn)
         or (
             fn.is_deleted
             and fn.is_compiler_generated is True

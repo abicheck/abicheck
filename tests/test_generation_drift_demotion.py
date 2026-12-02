@@ -26,7 +26,10 @@ from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.change_catalog.registry import Verdict
 from abicheck.model.fact import Fact
-from abicheck.model.source_contract_evidence import CASTXML_CONVERSION_SPECIFIER
+from abicheck.model.source_contract_evidence import (
+    CASTXML_CONVERSION_SPECIFIER,
+    CLANG_DELETED_DEFAULTED_EQUALITY,
+)
 from abicheck.policy.generation_drift_demotion import (
     GENERATION_DRIFT_REASON,
     GENERATION_DRIFT_RULE,
@@ -135,6 +138,61 @@ def test_old_clang_defaulted_comparison_deletion_is_qualified() -> None:
     assert change.effective_verdict is Verdict.COMPATIBLE_WITH_RISK
     assert change.modulation_rule == GENERATION_DRIFT_RULE
     assert other.effective_verdict is None
+
+
+@pytest.mark.parametrize(
+    ("producer", "binary_exported", "expected"),
+    [
+        (CLANG_DELETED_DEFAULTED_EQUALITY, False, Verdict.COMPATIBLE_WITH_RISK),
+        (CLANG_DELETED_DEFAULTED_EQUALITY, True, None),
+        (CLANG_DELETED_DEFAULTED_EQUALITY, None, None),
+        ("clang", False, None),
+    ],
+)
+def test_defaulted_equality_drift_only_qualifies_observed_source_only_deletion(
+    producer: str, binary_exported: bool | None, expected: Verdict | None
+) -> None:
+    symbol = "_ZNK3api1PeqERKS0_"
+    old = AbiSnapshot(
+        library="libx.so",
+        version="1",
+        ast_producer="clang",
+        fact_generations=(107, 2, 0),
+        functions=[
+            Function(
+                name="operator==",
+                mangled=symbol,
+                return_type="bool",
+                binary_exported_fact=(
+                    Fact.not_collected()
+                    if binary_exported is None
+                    else Fact.present(binary_exported)
+                ),
+            )
+        ],
+    )
+    new = AbiSnapshot(
+        library="libx.so",
+        version="2",
+        ast_producer="clang",
+        fact_generations=(EXTRACTOR_GENERATION, 2, 0),
+        functions=[
+            Function(
+                name="operator==",
+                mangled=symbol,
+                return_type="bool",
+                is_inline=True,
+                is_deleted=True,
+                declared_in_headers_fact=Fact.present(True, producer=producer),
+                binary_exported_fact=Fact.present(False),
+            )
+        ],
+    )
+    change = Change(
+        kind=ChangeKind.FUNC_DELETED, symbol=symbol, description="deleted equality"
+    )
+    demote_cross_generation_drift([change], old, new)
+    assert change.effective_verdict is expected
 
 
 @pytest.mark.parametrize(

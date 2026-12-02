@@ -15,7 +15,7 @@ _COMPARISONS = {"operator<=>", "operator=="}
 def defaulted_comparison_deleted(node: dict[str, Any]) -> bool:
     return (
         node.get("kind") == "CXXMethodDecl"
-        and (node.get("name") == "operator<=>" or generated_equality(node))
+        and node.get("name") in _COMPARISONS
         and node.get("explicitlyDefaulted") == "deleted"
     )
 
