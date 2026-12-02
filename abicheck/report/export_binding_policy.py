@@ -5,13 +5,21 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import date
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..policy.classification import policy_kind_sets
+from ..policy.gate_contribution import gate_contribution_for_change
+from ..policy.reclassify import effective_verdict_for_change
 from ..policy.reclassify_outcome import binding_reclassify_explanation
+from ..report_model import VERDICT_TO_SEVERITY_LABEL
 from .markdown_text import md_text
+from .policy_facts import kind_sets_for
+
+if TYPE_CHECKING:
+    from ..checker_types import DiffResult
+    from ..policy.severity import SeverityConfig
 
 
 def kind_to_severity(kind: ChangeKind, policy: str) -> str:
@@ -35,6 +43,37 @@ def export_binding_policy(
     if facts is None:
         return None
     return {"original_category": kind_to_severity(change.kind, "strict_abi"), **facts}
+
+
+def export_binding_report_fields(
+    change: Change,
+    result: DiffResult,
+    severity_config: SeverityConfig | None,
+    today: date | None,
+) -> dict[str, object]:
+    audit = export_binding_policy(change, result.policy_file, today)
+    if audit is None:
+        return {}
+    kind_sets = kind_sets_for(result)
+    verdict = effective_verdict_for_change(
+        change,
+        policy=result.policy,
+        kind_sets=kind_sets,
+        policy_file=result.policy_file,
+        today=today,
+    )
+    return {
+        "export_binding_policy": audit,
+        "severity": VERDICT_TO_SEVERITY_LABEL.get(verdict, "unknown"),
+        "gate_contribution": gate_contribution_for_change(
+            change,
+            severity_config,
+            policy=result.policy,
+            kind_sets=kind_sets,
+            policy_file=result.policy_file,
+            today=today,
+        ),
+    }
 
 
 def export_binding_policy_line(entry: Mapping[str, Any]) -> str | None:

@@ -4,11 +4,17 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
+from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
 import yaml
+from _workflow_exec import run_step
+from click.testing import CliRunner
 
+from abicheck.frontends.cli.commands.compare_clients import compare_clients
+from abicheck.workflows import client_matrix
 from tests._abicheck_subprocess import abicheck_command
 
 
@@ -99,10 +105,6 @@ def test_two_clients_share_capture_and_both_report_a_break(tmp_path):
 
 
 def test_report_cannot_overwrite_another_clients_baseline(tmp_path):
-    from click.testing import CliRunner
-
-    from abicheck.frontends.cli.commands.compare_clients import compare_clients
-
     baseline = tmp_path / "first.json"
     baseline.write_text("baseline")
     matrix = tmp_path / "clients.yml"
@@ -122,22 +124,167 @@ def test_report_cannot_overwrite_another_clients_baseline(tmp_path):
     assert baseline.read_text() == "baseline"
 
 
-def test_composite_action_forwards_job_value_as_one_argument(tmp_path):
-    from pathlib import Path
+@pytest.mark.parametrize(
+    ("client_overrides", "message"),
+    [
+        ({"config": "sdk.yml"}, "expected baseline"),
+        ({"baseline": "missing.zip"}, "baseline file"),
+        ({"baseline-member": "../outside"}, "archive filename"),
+        ({"profile-map": {"native-clang": None}}, "nonempty profile names"),
+    ],
+)
+def test_shared_matrix_rejects_invalid_client(tmp_path, client_overrides, message):
+    (tmp_path / "sdk.yml").touch()
+    (tmp_path / "base.zip").touch()
+    matrix = tmp_path / "clients.yml"
+    matrix.write_text(
+        yaml.safe_dump(
+            {
+                "config": "sdk.yml",
+                "clients": {"gcc": {"baseline": "base.zip", **client_overrides}},
+            }
+        )
+    )
+    result = CliRunner().invoke(
+        compare_clients, [str(tmp_path), str(matrix), "--reports", str(tmp_path)]
+    )
+    assert result.exit_code == 2
+    assert message in result.output
 
-    if not shutil.which("bash"):
-        pytest.skip("requires bash")
+
+def test_matrix_reports_other_clients_when_archive_member_is_missing(
+    tmp_path, monkeypatch
+):
+    config = tmp_path / "sdk.yml"
+    config.touch()
+    baseline = tmp_path / "base.zip"
+    with ZipFile(baseline, "w") as archive:
+        archive.writestr("gcc.bundlefacts.zip", b"stored baseline")
+    matrix = tmp_path / "clients.yml"
+    matrix.write_text(
+        yaml.safe_dump(
+            {
+                "config": config.name,
+                "clients": {
+                    "clang": {
+                        "baseline": baseline.name,
+                        "baseline-member": "absent.bundlefacts.zip",
+                    },
+                    "gcc": {
+                        "baseline": baseline.name,
+                        "baseline-member": "gcc.bundlefacts.zip",
+                        "profile-map": {"native-clang": "castxml-gcc"},
+                    },
+                },
+            }
+        )
+    )
+    summary = tmp_path / "summary.md"
+    stale = tmp_path / "clang.json"
+    stale.write_text("{}")
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.setattr(client_matrix, "mem_cap", lambda memory: 1)
+
+    def compare(args, *, env, timeout):
+        assert Path(args[5]).read_bytes() == b"stored baseline"
+        assert args[args.index("--config") + 1] == str(config)
+        assert args[-4:] == ["--policy", "strict", "--label", "new=revision"]
+        selection = Path(args[args.index("--bundle-facts-library-manifest") + 1])
+        assert json.loads(selection.read_text()) == {
+            "schema": "abicheck.release-profile-selection/v1",
+            "profile-map": {"native-clang": "castxml-gcc"},
+        }
+        assert env["ABICHECK_SNAPSHOT_CACHE_WRITE"] == "1"
+        assert timeout > 0
+        (tmp_path / "gcc.json").write_text(
+            json.dumps(
+                {
+                    "verdict": "BREAKING",
+                    "libraries": [{"verdict": "BREAKING"}],
+                    "exit_decision": {"reasons": ["abi_break"]},
+                }
+            )
+        )
+        return subprocess.CompletedProcess(args, 4)
+
+    monkeypatch.setattr(client_matrix, "run_bounded", compare)
+    result = CliRunner().invoke(
+        compare_clients,
+        [
+            str(tmp_path),
+            str(matrix),
+            "--reports",
+            str(tmp_path),
+            "--jobs",
+            "2",
+            "--policy",
+            "strict",
+            "--new-label",
+            "revision",
+        ],
+    )
+    assert result.exit_code == 125, result.exception
+    assert "with 1 worker(s)" in result.output
+    assert "Expected a single file named 'absent.bundlefacts.zip'" in result.output
+    assert not stale.exists()
+    rendered = summary.read_text()
+    assert "| gcc | 1/1 | complete | BREAKING | 4 (abi_break) |" in rendered
+    assert (
+        "| clang | — | unavailable | — | 125 (comparison did not produce JSON) |"
+        in rendered
+    )
+
+
+def test_reference_mode_preserves_client_order_and_exit_codes(tmp_path, monkeypatch):
+    clients = [
+        client_matrix.ClientProfile(name, tmp_path / "base.zip", tmp_path / "sdk.yml")
+        for name in ("gcc", "clang")
+    ]
+    exit_codes = {"gcc": 16, "clang": 4}
+    threads = set()
+    submitting_thread = threading.get_ident()
+
+    def compare(client, **kwargs):
+        threads.add(threading.get_ident())
+        return exit_codes[client.name]
+
+    monkeypatch.setattr(client_matrix, "_compare_client", compare)
+    monkeypatch.setattr(client_matrix, "mem_cap", lambda memory: 2)
+    monkeypatch.setenv("ABICHECK_MAX_THREADS", "2")
+
+    def run():
+        return client_matrix.run_client_matrix(
+            clients,
+            sdk=tmp_path,
+            reports=tmp_path,
+            policy=None,
+            new_label=None,
+            jobs=2,
+            job_memory_gib=0.25,
+            notify=lambda message: None,
+        )
+
+    monkeypatch.setenv("ABICHECK_REFERENCE_MODE", "0")
+    assert run() == [16, 4]
+    assert threads and submitting_thread not in threads
+    threads.clear()
+    monkeypatch.setenv("ABICHECK_REFERENCE_MODE", "1")
+    assert run() == [16, 4]
+    assert threads == {submitting_thread}
+
+
+def test_composite_action_forwards_job_value_as_one_argument(tmp_path):
     source = Path(__file__).resolve().parents[1] / "actions/compare-clients/action.yml"
-    step = yaml.safe_load(source.read_text(encoding="utf-8"))["runs"]["steps"][0]["run"]
+    step = yaml.safe_load(source.read_text(encoding="utf-8"))["runs"]["steps"][0]
     root = tmp_path / "repo"
     (root / "action").mkdir(parents=True)
-    (root / "action/install-abicheck.sh").write_text("exit 0\n")
+    (root / "action/install-abicheck.sh").write_bytes(b"exit 0\n")
     action = root / "actions/compare-clients"
     action.mkdir(parents=True)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     abicheck = bin_dir / "abicheck"
-    abicheck.write_text('#!/bin/bash\nprintf "%s\\n" "$@" > "$CAPTURE"\n')
+    abicheck.write_bytes(b'#!/bin/bash\nprintf "%s\\n" "$@" > "$CAPTURE"\n')
     abicheck.chmod(0o755)
     capture = tmp_path / "argv"
     hostile = "2; touch injected"
@@ -154,7 +301,8 @@ def test_composite_action_forwards_job_value_as_one_argument(tmp_path):
         JOBS=hostile,
         JOB_MEMORY_GIB="6",
     )
-    subprocess.run(["bash", "-ec", step], cwd=tmp_path, env=env, check=True)
+    result = run_step(step, workspace=tmp_path, env=env)
+    assert result.returncode == 0, result.stderr
     args = capture.read_text().splitlines()
     assert args[args.index("--jobs") + 1] == hostile
     assert not (tmp_path / "injected").exists()

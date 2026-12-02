@@ -505,3 +505,40 @@ def test_main_config_compiler_binding_requires_explicit_config(tmp_path: Path) -
     assert parsed.to_dict()["release"]["libraries"]["libcpu.so"] == {
         "profiles": ["cpu"]
     }
+
+
+@pytest.mark.parametrize(
+    ("mapping", "explicit", "message"),
+    [
+        ("[cpu, gcc]", True, "expected profile-map"),
+        ("{cpu: gcc}", False, "requires explicit --config"),
+        ("{typo: gcc}", True, "source profiles not assigned"),
+        ("{cpu: typo}", True, "typo"),
+    ],
+)
+def test_invalid_profile_selection_is_refused(tmp_path, mapping, explicit, message):
+    from abicheck.buildsource.build_config import load_build_config
+    from abicheck.workflows.bundle_facts_library_overrides import (
+        resolve_release_interfaces,
+    )
+
+    config = tmp_path / "sdk.yml"
+    config.write_text(
+        "profiles: {cpu: {compile: {frontend: clang}}, "
+        "gcc: {compile: {frontend: castxml}}}\n"
+        "release: {libraries: {libcpu.so: {profiles: [cpu]}}}\n"
+    )
+    manifest = tmp_path / "selection.yml"
+    manifest.write_text(
+        f"schema: abicheck.release-profile-selection/v1\nprofile-map: {mapping}\n"
+    )
+    with pytest.raises(BundleFactsLibraryOverridesError, match=message):
+        resolve_release_interfaces(
+            manifest,
+            load_build_config(config),
+            config,
+            explicit=explicit,
+            release_dir=tmp_path,
+            members={"libcpu.so": tmp_path / "libcpu.so"},
+            base_compile=None,
+        )

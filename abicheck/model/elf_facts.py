@@ -40,6 +40,7 @@ class SymbolBinding(StrEnum):
     LOCAL = "local"
     UNIQUE = "unique"  # STB_GNU_UNIQUE — process-wide uniqueness, inhibits dlclose
     OTHER = "other"
+    UNKNOWN = "unknown"  # Legacy snapshot export with no recorded st_bind
 
 
 class SymbolType(StrEnum):
@@ -96,8 +97,6 @@ class ElfSymbol:
     code_hash: str = ""
     # What ``version == ""`` cannot say on its own (``ElfVersionBinding``).
     version_binding: ElfVersionBinding = ElfVersionBinding.UNKNOWN
-    # Old carriers can identify an export without recording st_bind.
-    binding_observed: bool = field(default=True, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -345,7 +344,9 @@ class ElfMetadata:
         absent name.
         """
         aliases = self.symbol_aliases.get(name)
-        if not aliases or not all(alias.binding_observed for alias in aliases):
+        if not aliases or any(
+            alias.binding is SymbolBinding.UNKNOWN for alias in aliases
+        ):
             return None
         first = aliases[0]
         for alias in aliases[1:]:

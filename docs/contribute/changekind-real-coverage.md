@@ -16,13 +16,13 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 ## Headline
 
 - Total kinds: **441**
-- Kinds with at least one real source: **227**
+- Kinds with at least one real source: **228**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **313**
-- Kinds per source: catalog 159, field_shapes 9, integration 123
+- Kinds per source: catalog 159, field_shapes 9, integration 124
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
-| L0 | 133 | 64 |
+| L0 | 133 | 63 |
 | L1 | 67 | 7 |
 | L2 | 80 | 37 |
 | L3 | 16 | 5 |
@@ -73,7 +73,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `bundle_manifest_instantiation_removed` | BREAKING | 1 | 0 | 2 |
 | `bundle_provider_changed` | RISK | 1 | 0 | 1 |
 | `bundle_soname_skew` | BREAKING | 1 | 0 | 3 |
-| `bundle_unresolved_intra_dependency` | RISK | 0 | 0 | 0 |
+| `bundle_unresolved_intra_dependency` | RISK | 0 | 0 | 1 |
 | `cet_protection_improved` | COMPATIBLE | 0 | 0 | 0 |
 | `cet_protection_weakened` | RISK | 1 | 0 | 0 |
 | `consumer_required_symbol_removed` | BREAKING | 0 | 0 | 0 |

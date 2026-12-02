@@ -308,10 +308,11 @@ class TestSuppressionBindingSelector:
             symbol_binding=binding,
         )
 
-    @pytest.mark.parametrize("binding", [item.value for item in SymbolBinding])
+    @pytest.mark.parametrize(
+        "binding",
+        [item.value for item in SymbolBinding if item is not SymbolBinding.UNKNOWN],
+    )
     def test_binding_selector_matches_known_binding(self, binding: str) -> None:
-        # Parametrized over every SymbolBinding value, not just "weak"
-        # (CodeRabbit nit).
         sup = Suppression(symbol="_Z1fv", binding=binding, reason="binding-specific")
         assert sup.matches(self._make_change(binding))
 
@@ -327,9 +328,10 @@ class TestSuppressionBindingSelector:
         )
         assert not sup.matches(self._make_change(None))
 
-    def test_invalid_binding_value_rejected(self) -> None:
+    @pytest.mark.parametrize("binding", ["bogus", "unknown"])
+    def test_invalid_binding_value_rejected(self, binding: str) -> None:
         with pytest.raises(ValueError, match="Invalid binding"):
-            Suppression(symbol="_Z1fv", binding="bogus", reason="x")
+            Suppression(symbol="_Z1fv", binding=binding, reason="x")
 
     def test_non_string_binding_raises_value_error_not_type_error(self) -> None:
         # Regression (Codex review, fresh evidence): a YAML value the

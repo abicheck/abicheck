@@ -736,9 +736,6 @@ class BundleDiffResult:
     #: completed comparison survives; a consumer exits 16 on it, ranked
     #: above ``ERROR``, exactly as the fan-out does. Empty otherwise.
     not_comparable_members: dict[str, tuple[str, str]] = field(default_factory=dict)
-    refused_input_provenance: dict[str, dict[str, object]] = field(
-        default_factory=dict, kw_only=True
-    )
     #: Codex review, P2 (Finding 5, round 7): the ``sha256:<hex>`` content
     #: digest of the resolved declared-deployment-floor contract (mirrors
     #: ``DiffResult.env_matrix_source_sha256``/the release fan-out's own
@@ -768,6 +765,9 @@ class BundleDiffResult:
     #: (snapshot build, ``compare_bundle`` or the signature check raised).
     #: Only these floor the release exit (ADR-071); at the tail for positional callers.
     analysis_failures: list[str] = field(default_factory=list)
+    refused_input_provenance: dict[str, dict[str, object]] = field(
+        default_factory=dict, kw_only=True
+    )
 
     @property
     def bundle_verdict(self) -> Verdict:

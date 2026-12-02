@@ -329,33 +329,13 @@ def build_markdown_document(
             compatible=len(hc_),
         )
 
-    from ..policy.gate_contribution import gate_contribution_for_change
-    from ..policy.reclassify import effective_verdict_for_change
-    from ..report_model import VERDICT_TO_SEVERITY_LABEL
-    from .export_binding_policy import export_binding_policy
-
-    kind_sets = kind_sets_for(result)
+    from .export_binding_policy import export_binding_report_fields
 
     def change_row(c: Change) -> dict[str, Any]:
         row = _change_row(c, result.evidence_tiers, use_cases)
-        if audit := export_binding_policy(c, result.policy_file, resolved_today):
-            verdict = effective_verdict_for_change(
-                c,
-                policy=result.policy,
-                kind_sets=kind_sets,
-                policy_file=result.policy_file,
-                today=resolved_today,
-            )
-            row["export_binding_policy"] = audit
-            row["severity"] = VERDICT_TO_SEVERITY_LABEL.get(verdict, "unknown")
-            row["gate_contribution"] = gate_contribution_for_change(
-                c,
-                severity_config,
-                policy=result.policy,
-                kind_sets=kind_sets,
-                policy_file=result.policy_file,
-                today=resolved_today,
-            )
+        row.update(
+            export_binding_report_fields(c, result, severity_config, resolved_today)
+        )
         return row
 
     d: dict[str, object] = {

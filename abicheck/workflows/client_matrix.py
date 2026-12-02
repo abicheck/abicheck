@@ -10,7 +10,6 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -18,7 +17,7 @@ from zipfile import BadZipFile, ZipFile
 
 from ..deadline import run_bounded
 from ..errors import SnapshotError
-from ..process_resources import mem_cap
+from ..process_resources import BudgetedExecutor, mem_cap
 from ..storage.bundle_archive import DEFAULT_MAX_BLOB_BYTES, MAX_ARCHIVE_MEMBERS
 from ..storage.bundle_archive_cd_guard import reject_absurd_central_directory
 from .bundle_facts_library_overrides import RELEASE_PROFILE_SELECTION_SCHEMA
@@ -45,9 +44,13 @@ def run_client_matrix(
     notify: Callable[[str], None],
 ) -> list[int]:
     cap = mem_cap(job_memory_gib)
-    workers = min(len(clients), jobs, os.cpu_count() or 1, cap or jobs)
-    notify(f"Comparing {len(clients)} clients with {workers} worker(s)")
-    with tempfile.TemporaryDirectory(prefix="abicheck-clients-") as cache:
+    requested = min(len(clients), jobs, os.cpu_count() or 1, cap or jobs)
+    with (
+        tempfile.TemporaryDirectory(prefix="abicheck-clients-") as cache,
+        BudgetedExecutor(requested) as pool,
+    ):
+        workers = pool.granted_threads or 1
+        notify(f"Comparing {len(clients)} clients with {workers} worker(s)")
         env = dict(os.environ, ABICHECK_SNAPSHOT_CACHE_WRITE="1")
         env.setdefault("ABICHECK_TEMPORARY_SNAPSHOT_DIR", cache)
         if workers > 1:
@@ -63,8 +66,7 @@ def run_client_matrix(
             env=env,
             notify=notify,
         )
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            return list(pool.map(compare, clients))
+        return list(pool.map(compare, clients))
 
 
 def _baseline_file(client: ClientProfile, cache: Path) -> Path:

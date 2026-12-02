@@ -15,7 +15,6 @@
     "bundle_library_added",
     "bundle_library_removed",
     "bundle_manifest_entry_unsatisfied",
-    "bundle_unresolved_intra_dependency",
     "call_graph_public_entry_reachability_changed",
     "cet_protection_improved",
     "common_symbol_risk",

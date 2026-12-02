@@ -30,6 +30,7 @@ import subprocess
 from typing import TYPE_CHECKING
 
 from ..deadline import PROBE_HANG_TIMEOUT_S
+from ..storage.versioning import this_build_generations
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -91,7 +92,7 @@ def comparison_input_provenance(snapshot: AbiSnapshot) -> dict[str, object]:
         "binary_sha256": snapshot.binary_sha256,
         "snapshot_git_commit": snapshot.git_commit,
         "frontend": snapshot.ast_producer,
-        "toolchain": dict(snapshot.ast_toolchain),
+        "toolchain": dict(sorted(snapshot.ast_toolchain.items())),
         "standard": snapshot.ast_resolved_standard,
         "compiler_arguments": list(snapshot.ast_compile_args),
         "sysroot": snapshot.ast_sysroot,
@@ -101,17 +102,18 @@ def comparison_input_provenance(snapshot: AbiSnapshot) -> dict[str, object]:
         contract = snapshot.contract
         provenance.update(
             profile_fingerprint=contract.profile_fingerprint,
-            profile_fields=dict(contract.profile_fields),
+            profile_fields=dict(sorted(contract.profile_fields.items())),
             scope_fingerprint=contract.scope_fingerprint,
-            scope_fields=dict(contract.scope_fields),
+            scope_fields=dict(sorted(contract.scope_fields.items())),
         )
-    if snapshot.fact_generations:
-        extractor, resolver, source = snapshot.fact_generations
-        provenance["fact_generations"] = {
-            "extractor": extractor,
-            "resolver": resolver,
-            "source": source,
-        }
+    extractor, resolver, source = snapshot.fact_generations or this_build_generations(
+        carries_source_facts=snapshot.build_source is not None
+    )
+    provenance["fact_generations"] = {
+        "extractor": extractor,
+        "resolver": resolver,
+        "source": source,
+    }
     if snapshot.dump_provenance:
         provenance["dump"] = dict(snapshot.dump_provenance)
     if snapshot.ast_fallback_reason:

@@ -38,4 +38,4 @@ runs:
         args=()
         if [[ -n "$POLICY" ]]; then args+=(--policy "$POLICY"); fi
         if [[ -n "$LABEL" ]]; then args+=(--new-label "$LABEL"); fi
-        abicheck compare-clients "$SDK" "$MATRIX" --reports "$REPORTS" --jobs "$JOBS" --job-memory-gib "$JOB_MEMORY_GIB" "${args[@]}"
+        abicheck compare-clients "$SDK" "$MATRIX" --reports "$REPORTS" --jobs "$JOBS" --job-memory-gib "$JOB_MEMORY_GIB" ${args[@]+"${args[@]}"}

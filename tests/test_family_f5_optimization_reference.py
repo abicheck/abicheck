@@ -215,6 +215,7 @@ COVERAGE: dict[str, str] = {
     # ---- pools (reference = ABICHECK_REFERENCE_MODE=1: every pool runs inline) ----
     "abicheck.process_resources::pool::BudgetedExecutor.__init__->ThreadPoolExecutor": "release.threads",
     "abicheck.workflows.keyed_thread_pool::pool::run_keyed_in_threads->BudgetedExecutor": "release.threads",
+    "abicheck.workflows.client_matrix::pool::run_client_matrix->BudgetedExecutor": "UNCOVERED: H5 runs the single-comparison CLI; the separate client matrix test checks serial and parallel exit ordering and reference-mode bypass",
     "abicheck.workflows.compare.resolve::pool::_resolve_compare_request_once->BudgetedExecutor": "binary.sides",
     "abicheck.buildsource.include_graph_workers::pool::_shared_pool->BudgetedExecutor": _NEEDS_L5,
     "abicheck.buildsource.include_graph_workers::pool::_shared_pool->BudgetedExecutor#2": _NEEDS_L5,
