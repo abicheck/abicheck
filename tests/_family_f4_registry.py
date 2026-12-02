@@ -169,10 +169,6 @@ EXEMPTION_REASONS: dict[str, str] = {
 #: exemption category (maintained by hand -- the completeness test says what
 #: to add or drop).
 HEURISTICS: dict[str, str] = {
-    # Generation 107's opaque CastXML tags and the C++ declarators that restore them.
-    "abicheck.policy.generation_drift_demotion::<module>::re:'(?:[\\\\w:]+(?:<[^()]*>)?)::\\\\*'": "spelling",
-    "abicheck.policy.generation_drift_demotion::<module>::re:f'((?:const\\\\s+|volatile\\\\s+)*)(OffsetType|MethodType)({_MEMBER_WRAPP...": "own_format",
-    "abicheck.policy.generation_drift_demotion::_member_spelling_restored::re:'(?:\\\\[\\\\d*\\\\]\\\\s*)+'": "spelling",
     "abicheck.diff_build_config::detect_consumer_probe_rejected::affix.startswith:'compilation failed (rc=1):'": "own_format",
     "abicheck.diff_build_config::detect_consumer_probe_rejected::re:':\\\\d+(?::\\\\d+)?: error:'": "platform",
     # A member function's Itanium scope, naming the record whose members

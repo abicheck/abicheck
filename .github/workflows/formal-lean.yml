@@ -444,6 +444,7 @@ jobs:
               > "$RUNNER_TEMP/language/header-lookup.csv"
           fi
           python -m formal.experiments.client_type_checker "$RUNNER_TEMP/language/client-types.json" --cc "$CC" --cxx "$CXX"
+          python -m formal.experiments.modern_client_matrix "$RUNNER_TEMP/language/modern-client-matrix.json" --cc "$CXX" ${selection[@]+"${selection[@]}"}
           for backend in castxml clang; do
             python -m abiforge.run.parameter_interactions "$RUNNER_TEMP/language/parameter-$backend.json" \
               --cc "$CXX" --backend "$backend"

@@ -117,6 +117,39 @@ def test_typedef_name_stops_the_walk() -> None:
     assert _spell(root, "pp") == "cb_t*"
 
 
+@pytest.mark.parametrize(
+    ("slot", "expected"),
+    (
+        ("data", "int api::Owner::*"),
+        ("data_ref", "int api::Owner::*&&"),
+        ("array", "int (api::Owner::*)[3]"),
+        ("method", "int (api::Owner::*)(long, ...) const volatile"),
+    ),
+)
+def test_castxml_spells_member_pointer_types_from_xml(slot: str, expected: str) -> None:
+    method = Element(
+        "MethodType",
+        id="inner",
+        basetype="owner",
+        returns="f_int",
+        const="1",
+        volatile="1",
+    )
+    SubElement(method, "Argument", type="f_long")
+    SubElement(method, "Ellipsis")
+    root = _root(
+        Element("Namespace", id="ns", name="api"),
+        Element("Struct", id="owner", name="Owner", context="ns"),
+        Element("OffsetType", id="data", basetype="owner", type="f_int"),
+        Element("RValueReferenceType", id="data_ref", type="data"),
+        Element("ArrayType", id="arr", type="f_int", max="2"),
+        Element("OffsetType", id="array", basetype="owner", type="arr"),
+        method,
+        Element("PointerType", id="method", type="inner"),
+    )
+    assert _spell(root, slot) == expected
+
+
 _SIGNATURES = [
     (ret, args, variadic)
     for ret in ("void", "int")

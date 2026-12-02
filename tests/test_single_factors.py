@@ -50,6 +50,16 @@ def test_minimum_n3337_selection_covers_each_annex_head_once():
         assert registered[row["representative_edit"]].grammar == row["production"]
 
 
+def test_inventory_distinguishes_missing_and_unindexed_grammar():
+    inventory = single_factors.grammar_inventory()
+    assert inventory["c++11"]["missing"] == []
+    assert inventory["c++14"]["registered"] == inventory["c++14"]["heads"] == 269
+    assert inventory["c++14"]["missing"] == []
+    assert inventory["c++17"]["missing"] == ["conditionally-supported-directive"]
+    assert "module-declaration" in inventory["c++23"]["missing"]
+    assert inventory["c++26"] == {"draft": None, "status": "unindexed"}
+
+
 @pytest.mark.integration
 def test_single_factor_cpp20_receipt(tmp_path, monkeypatch):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):

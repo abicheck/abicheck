@@ -39,4 +39,36 @@ set_option maxHeartbeats 5000000 in
 theorem minimum : ∀ (a : Rule) (m : Fin 256),
     coverage a m.val = coverage a 255 → 5 ≤ (rows m.val).length := by intro a; cases a <;> decide
 
+/-- For exact acceptance and a valid baseline client, distinguish preservation
+    and the two directed regressions. An invalid baseline contributes no event. -/
+def validClientEvent (row : Nat) : Nat :=
+  let o := row.testBit 2
+  let n := row.testBit 1
+  let c := row.testBit 0
+  if o != c then 0 else if n == c then 1 else if o then 4 else 2
+
+def validClientCoverage (mask : Nat) :=
+  (rows mask).foldl (fun acc r => acc ||| validClientEvent r) 0
+
+theorem three_valid_clients_suffice :
+    (rows 37).length = 3 ∧ validClientCoverage 37 = validClientCoverage 255 := by decide
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 5000000 in
+theorem three_valid_clients_minimum : ∀ m : Fin 256,
+    validClientCoverage m.val = validClientCoverage 255 → 3 ≤ (rows m.val).length := by decide
+
+/-- A single fixed client accepts both spellings in an equivalence fixture.
+    The compiler replay establishes this premise for each spelling pair. -/
+def preservingObservation (_pair : Bool × Bool) : Bool × Bool := (true, true)
+
+theorem one_preserving_client_suffices (p : Bool × Bool) :
+    preservingObservation (false, true) = preservingObservation p := rfl
+
+theorem one_preserving_client_minimum (sample : List (Bool × Bool))
+    (covers : (true, true) ∈ sample.map preservingObservation) : 1 ≤ sample.length := by
+  cases sample with
+  | nil => simp at covers
+  | cons => simp
+
 end AbiLean.ClientTypeMatrix

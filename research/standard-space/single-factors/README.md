@@ -36,6 +36,76 @@ The full generator retains additional controls and other uses of the same
 head. The multi-edition inventories and profile counts below record the
 earlier campaign.
 
+## Current grammar inventory
+
+| Edition | Heads with a registered witness | Missing heads |
+| --- | ---: | ---: |
+| C++11 | 265 / 265 | 0 |
+| C++14 | 269 / 269 | 0 |
+| C++17 | 273 / 274 | 1 |
+| C++20 | 271 / 332 | 61 |
+| C++23 | 270 / 351 | 81 |
+| C++26 | Annex A inventory pending | — |
+
+Regenerate the per-edition lists with
+`python -m abiforge.run.single_factors inventory.json --inventory`.
+These are registration counts for this campaign. Annex A heads can have
+several alternatives with distinct semantic effects. The inventory lists
+C++26 separately because the general Forge configuration recognizes the
+edition and this campaign still needs a pinned grammar and compiler replay.
+The remaining C++17 head is `conditionally-supported-directive`. GCC 14
+and Clang 19 rejected GNU line markers, `#ident` and C++17 `#warning`
+with the strict replay flags. Extension-mode witnesses require a named
+compiler profile.
+
+### How many scenarios a rule needs
+
+The minimum depends on which observations the schedule preserves. This
+campaign supplies explicit contracts for 31 rules. The four C++14
+rules cover binary digits, binary literals and both capture forms.
+The C++17 fixtures also cover folds, initializer scope, lookup, type
+specifiers, floating literals and preprocessing. The renamed
+floating-literal productions carry separate C++20 witnesses.
+
+The 28 changing fixtures each define two concrete header states and two
+unchanged clients. GCC and Clang check that each client accepts exactly its
+matching state. The three preserving fixtures check equivalent attribute
+namespace spellings, hexadecimal-prefix case and template-template
+parameter keywords. Lean proves the following minima within those models.
+
+| Observation | Minimum per rule |
+| --- | ---: |
+| Preservation for one fixed client that accepts both states | 1 |
+| Preservation of an initially valid client and regression in each direction | 3 |
+| Pairwise coverage of releases and clients, all acceptance transitions, and each directed regression | 5 |
+
+The three-row theorem in `AbiLean/ClientTypeMatrix.lean` covers the three
+events individually. The five-row theorem preserves the full pairwise
+projection and exhaustively rules out a smaller schedule. Across these
+rules, the detailed schedule reduces 236 logical transitions to 143.
+The checked-in Lean export supplies the exact-acceptance expectations.
+Both schedules still compile each used header/client combination per
+compiler. The reduction counts logical comparisons and checker observations.
+
+```sh
+python -m formal.experiments.modern_client_matrix full.json
+python -m formal.experiments.modern_client_matrix compact.json --reduced
+```
+
+The replay asks the checker to attribute each valid-to-rejected client
+with both compilers. It also records the static header verdict. Changes to
+binary enumerators already produce `enum_member_value_changed`. For the
+two lambda-capture fixtures, the static header verdict is `NO_CHANGE`
+on the measured CastXML lane. The paired client probe produces
+`consumer_probe_rejected` and `API_BREAK` in both directions.
+The three named equivalence fixtures require `NO_CHANGE` from both frontends.
+
+The certificate covers these two-state fixtures. Additional alternatives,
+parameters, expression environments, module graphs, runtime behavior and
+ABI targets each need a corresponding observation and a new proof or a
+reference replay. The open inventory includes modules, coroutines,
+constraints, newer literal forms and preprocessing.
+
 | Inventory | Denominator | Meaning of a populated row |
 |---|---|---|
 | [Grammar](grammar.csv) | Unique production heads extracted from each draft's informative Annex A | A 1 means the draft lists the production. [Observations](observations.csv) link an executed edit to its primary production. |
@@ -51,7 +121,10 @@ The same production can have many alternatives, semantic constraints and
 relevant contexts. The index covers five draft snapshots. C++26, library clauses,
 implementation extensions, other targets and other toolchain versions remain open.
 
-## Two coverage metrics
+## Two coverage metrics from the initial pilot
+
+The figures here describe the earlier measured profiles in `profiles.csv`.
+The current registration inventory is above.
 
 | Question | Unit and denominator | C++23 result on each measured x86-64 profile |
 |---|---|---|

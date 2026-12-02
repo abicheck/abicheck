@@ -194,6 +194,23 @@ def test_clang_parenthesized_specifier_depth_drift(replacement, risk):
     assert found.effective_verdict is (Verdict.COMPATIBLE_WITH_RISK if risk else None)
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+def test_clang_parenthesized_return_depth_drift(reverse):
+    spelling = "decltype(nullptr) (*)[2]"
+    before, after = _snapshot(spelling), _snapshot(spelling)
+    before.ast_producer = after.ast_producer = "clang"
+    before.fact_generations = (107, 2, 0)
+    after.declarations.functions[0].return_pointer_depth = 1
+    change = Change(
+        kind=ChangeKind.RETURN_POINTER_LEVEL_CHANGED,
+        symbol="_Z1fi",
+        description="return pointer depth changed",
+    )
+    sides = (after, before) if reverse else (before, after)
+    [found] = demote_cross_generation_drift([change], *sides)
+    assert found.effective_verdict is Verdict.COMPATIBLE_WITH_RISK
+
+
 # ── --require-same-generation (CLI, exit 64) ────────────────────────────────
 
 

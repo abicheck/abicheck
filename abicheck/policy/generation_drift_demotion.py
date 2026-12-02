@@ -226,7 +226,8 @@ _OPAQUE_CV_PREFIX = re.compile(r"^(?:(?:const|volatile)\s+)*")
 _WRAPPER_TOKEN = re.compile(r"[*&]|\[\d*\]|\bconst\b|\bvolatile\b")
 _MEMBER_WRAPPERS = r"(?:[\s*&]|\[\d*\]|\bconst\b|\bvolatile\b)*"
 _OPAQUE_MEMBER = re.compile(
-    rf"((?:const\s+|volatile\s+)*)(OffsetType|MethodType)({_MEMBER_WRAPPERS})"
+    r"((?:const\s+|volatile\s+)*)(OffsetType|MethodType)"
+    r"((?:[\s*&]|\[\d*\]|\bconst\b|\bvolatile\b)*)"
 )
 _MEMBER_OWNER = re.compile(r"(?:[\w:]+(?:<[^()]*>)?)::\*")
 _CALLABLE_TYPE_GENERATION = 108
@@ -259,9 +260,11 @@ def _type_operand_depth_drift(
     )
 
 
-def _member_spelling_restored(old: str, new: str, declared: frozenset[str]) -> bool:
+def _member_spelling_restored(
+    pair: tuple[str, str], *, declared: frozenset[str]
+) -> bool:
     """Match opaque CastXML slots only where the outer declarator agrees."""
-    before, after = _split_top_level_commas(old), _split_top_level_commas(new)
+    before, after = map(_split_top_level_commas, pair)
     if len(before) != len(after):
         return False
     restored = False
@@ -292,6 +295,34 @@ def _member_spelling_restored(old: str, new: str, declared: frozenset[str]) -> b
     return restored
 
 
+def _old_castxml_member_types(operand: tuple[int, int, str | None]) -> bool:
+    stale, current, producer = operand
+    return stale < _CALLABLE_TYPE_GENERATION <= current and producer == "castxml"
+
+
+_MEMBER_POINTER_SPELLING_DRIFT = register_name_heuristic(
+    "castxml_member_pointer_spelling_drift",
+    owner=__name__,
+    effect=NameHeuristicEffect.LOWER_CONFIDENCE,
+    lowers_from=tuple(sorted(k.name for k in _SPELLING_KINDS)),
+    description="an older CastXML snapshot reports an opaque member-pointer type",
+    matcher=_member_spelling_restored,
+    confirmed_by=StructuralFact(
+        "policy.generation_drift_demotion.old_castxml_member_types",
+        _old_castxml_member_types,
+    ),
+    patterns=(_MEMBER_OWNER, _OPAQUE_MEMBER),
+)
+
+
+def _confirmed_member_spelling_drift(
+    pair: tuple[str, str],
+    declared: frozenset[str],
+    provenance: tuple[int, int, str | None],
+) -> bool:
+    return _MEMBER_POINTER_SPELLING_DRIFT.confirmed(pair, provenance, declared=declared)
+
+
 def demote_old_callable_type_drift(
     changes: list[Change],
     old: AbiSnapshot,
@@ -300,16 +331,14 @@ def demote_old_callable_type_drift(
     new_generation: int,
 ) -> None:
     """Keep findings from opaque member types and ambiguous varargs at risk."""
-    if (
-        not min(old_generation, new_generation)
-        < _CALLABLE_TYPE_GENERATION
-        <= max(old_generation, new_generation)
-    ):
+    stale, current = sorted((old_generation, new_generation))
+    if not stale < _CALLABLE_TYPE_GENERATION <= current:
         return
     legacy_is_old = old_generation < new_generation
     legacy = old if legacy_is_old else new
     if legacy.ast_producer not in {"castxml", "clang"}:
         return
+    provenance = stale, current, legacy.ast_producer
     variadic_kind = (
         ChangeKind.FUNC_VARIADIC_REMOVED
         if legacy_is_old
@@ -357,7 +386,9 @@ def demote_old_callable_type_drift(
                 before, after = after, before
             if declared is None:
                 declared = _declared_names(legacy)
-            if not _member_spelling_restored(before, after, declared):
+            if not _confirmed_member_spelling_drift(
+                (before, after), declared, provenance
+            ):
                 continue
             cause = "the older CastXML snapshot used opaque pointer-to-member types"
         else:

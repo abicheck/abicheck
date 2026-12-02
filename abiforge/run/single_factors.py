@@ -18,7 +18,7 @@ from abiforge.checkers.abicheck import (
     try_profile_snapshot,
 )
 from abiforge.model.compiler_inventory import optimizer_toggles, option_inventory
-from abiforge.model.config import STANDARD_BY_NAME
+from abiforge.model.config import STANDARD_BY_NAME, STANDARDS
 from abiforge.model.consumer_witnesses import (
     PROJECT_CONTROLS,
     parameter_client,
@@ -50,6 +50,38 @@ DRAFT = {
     "c++20": "n4861",
     "c++23": "n4950",
 }
+
+
+def grammar_inventory():
+    """Inventory registered single-factor witnesses against each Annex A."""
+    with MAP.open() as file:
+        productions = tuple(csv.DictReader(file))
+    editions = {}
+    for edition in STANDARDS:
+        if edition.lang != "c++":
+            continue
+        draft = DRAFT.get(edition.name)
+        if draft is None:
+            editions[edition.name] = {"draft": None, "status": "unindexed"}
+            continue
+        heads = {row["production"] for row in productions if row[draft] == "1"}
+        registered = {
+            edit.grammar
+            for edit in (*PARAMETERS, *HEADERS)
+            if applies_in(edit, edition.year)
+        }
+        if unexpected := registered - heads:
+            raise ValueError(
+                f"{edition.name}: unknown grammar heads {sorted(unexpected)}"
+            )
+        editions[edition.name] = dict(
+            draft=draft,
+            status="indexed",
+            heads=len(heads),
+            registered=len(registered),
+            missing=sorted(heads - registered),
+        )
+    return editions
 
 
 def run(args, cwd, source=None, *, check=True):
@@ -447,6 +479,11 @@ def main():
     parser.add_argument("--std", choices=DRAFT, default="c++20")
     parser.add_argument("--backend", choices=("castxml", "clang"), default="castxml")
     parser.add_argument(
+        "--inventory",
+        action="store_true",
+        help="write the registered and missing Annex A heads across editions without compiling",
+    )
+    parser.add_argument(
         "--sweep-optimizers",
         action="store_true",
         help="also toggle each advertised GCC boolean optimizer option",
@@ -462,6 +499,9 @@ def main():
         help="record complete public snapshot digests for option comparisons",
     )
     args = parser.parse_args()
+    if args.inventory:
+        args.output.write_text(json.dumps(grammar_inventory(), indent=2) + "\n")
+        return
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         parser.error("the option witness requires Linux x86-64 LP64")
     inventory = option_inventory(args.cc)

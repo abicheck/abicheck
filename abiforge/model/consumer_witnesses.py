@@ -21,6 +21,10 @@ PROJECT_CONTROLS = {
     "constraint": "void use(){f(1);}",
     "concept": "static_assert(C<int>);",
     "designated-init": "S s{.x=1};",
+    "lambda-init-capture-type": "void sibling(){ (void)factory()(); }",
+    "lambda-simple-capture-mode": "void sibling(int& value){ (void)factory(value)(); }",
+    "using-declarator-target": "int* sibling = &a::value;",
+    "using-declarator-list-shortened": "void sibling(D& d) { d.f(); }",
 }
 
 
