@@ -165,6 +165,8 @@ jobs:
           diff -u ../fixtures/using_enum.csv "$RUNNER_TEMP/using-enum.csv"
           lake env lean --run UsingEnumAccessExport.lean > "$RUNNER_TEMP/using-enum-access.csv"
           diff -u ../fixtures/using_enum_access.csv "$RUNNER_TEMP/using-enum-access.csv"
+          lake env lean --run UsingEnumClassRetargetExport.lean > "$RUNNER_TEMP/using-enum-class-retarget.csv"
+          diff -u ../fixtures/using_enum_class_retarget.csv "$RUNNER_TEMP/using-enum-class-retarget.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -511,6 +513,8 @@ jobs:
                 --std "$std" --cc clang++ --backend "$backend" --reduced
               python -m abiforge.run.using_enum_access "$RUNNER_TEMP/language/using-enum-access-$std-$backend.json" \
                 --std "$std" --cc clang++ --backend "$backend" --reduced
+              python -m abiforge.run.using_enum_class_retarget "$RUNNER_TEMP/language/using-enum-class-retarget-$std-$backend.json" \
+                --std "$std" --cc clang++ --backend "$backend" --reduced
               python -m abiforge.run.using_enum_retarget "$RUNNER_TEMP/language/using-enum-retarget-$std-$backend.json" \
                 --std "$std" --cc clang++ --backend "$backend" --reduced
             done
@@ -568,6 +572,8 @@ jobs:
               python -m abiforge.run.using_enum "$RUNNER_TEMP/using-enum-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"
               python -m abiforge.run.using_enum_access "$RUNNER_TEMP/using-enum-access-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.using_enum_class_retarget "$RUNNER_TEMP/using-enum-class-retarget-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"
               python -m abiforge.run.using_enum_retarget "$RUNNER_TEMP/using-enum-retarget-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"

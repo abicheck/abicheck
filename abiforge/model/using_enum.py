@@ -1,4 +1,4 @@
-"""Finite client lookup model for namespace-scope enum imports."""
+"""Finite client lookup models for enum imports."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ CONTROLS = ("qualified", "explicit", "ordinary", "directive")
 TARGETS = ("first", "second")
 RECORD_STATES = ("public", "protected", "private", "absent")
 RECORD_CLIENTS = ("external", "derived")
+RETARGET_ACCESS = ("public", "protected")
 RECORD_CONTROLS = {
     "default-public": "struct Port { using enum status; int stable; };",
     "default-private": "class Port { using enum status; public: int stable; };",
@@ -65,7 +66,9 @@ def accepts(state: str, member: str) -> bool:
     return state in {"all", *CONTROLS} or (state == "one" and member == "ready")
 
 
-def retarget_header(target: int, spelling: int, *, mixed: bool = False) -> str:
+def retarget_header(
+    target: int, spelling: int, *, mixed: bool = False, access: str | None = None
+) -> str:
     first, second = TARGETS
     if mixed:
         imports = f"using {first}::ready; using {second}::busy;"
@@ -73,6 +76,8 @@ def retarget_header(target: int, spelling: int, *, mixed: bool = False) -> str:
         owner = TARGETS[target]
         name = f"::api::{owner}" if spelling else owner
         imports = f"using enum {name};"
+    if access is not None:
+        imports = f"struct Port {{ int stable; {access}: {imports} }};"
     return (
         f"namespace api {{ enum class {first} : int {{ ready = 7, busy = 11 }}; "
         f"enum class {second} : int {{ ready = 7, busy = 11 }}; {imports} }}\n"

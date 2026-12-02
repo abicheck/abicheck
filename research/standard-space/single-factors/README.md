@@ -355,16 +355,40 @@ are required. AbiForge independently checks the exact abicheck findings
 for all sixteen pairs. Each compiler run checks both clients for each
 header once and reuses those observations across release pairs.
 
-This extends the already registered enum-import heads for C++20 through
-C++26. The checker uses direct members of public, non-final classes and
-structs without bases in single-translation-unit header captures. Class
-templates, nested classes, alternative inherited bindings, retargeting
-within a class, block scope and module imports remain open.
-
 ```sh
 python -m abiforge.run.using_enum_access enum-access-full.json --std c++23
 python -m abiforge.run.using_enum_access enum-access-compact.json --std c++23 --reduced
 ```
+
+The class retargeting witness changes the enum owner while keeping the
+enumerator name and numeric value fixed. It crosses the two original
+and replacement enum types with all ordered public and protected access
+pairs. A change of type can reject a previously valid client even when
+the import is promoted from protected to public. Abicheck emits one
+`constant_changed` per affected name with its old and new access and
+qualified target. Both enum declarations must appear in both releases
+for a type change to be attributed to the import.
+
+Lean proves a minimum of **32 out of 128** logical scenarios for the
+projection that retains the name, ordered access pair and ordered enum
+type pair. There are two names, four ordered access pairs and four
+ordered type pairs. The relative and absolute spellings preserve those
+observations. The reference checker run compares 64 release pairs and
+the compact run compares 16. GCC and Clang confirm the resolved type with
+both external and derived clients, and both header frontends check the
+exact findings. Additional controls change one name, rename an enum
+declaration, or change a private import.
+
+```sh
+python -m abiforge.run.using_enum_class_retarget class-retarget-full.json --std c++23
+python -m abiforge.run.using_enum_class_retarget class-retarget-compact.json --std c++23 --reduced
+```
+
+These class lanes extend the already registered enum-import heads for
+C++20 through C++26. The checker uses direct members of public, non-final
+classes and structs without bases in single-translation-unit header
+captures. Class templates, nested classes, alternative inherited
+bindings, block scope and module imports remain open.
 
 | Inventory | Denominator | Meaning of a populated row |
 |---|---|---|

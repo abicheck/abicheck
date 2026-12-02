@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from abiforge.model.config import STANDARD_BY_NAME
-from abiforge.model.using_enum import MEMBERS, TARGETS, retarget_header
+from abiforge.model.using_enum import MEMBERS, RECORD_CLIENTS, TARGETS, retarget_header
 from abiforge.run.single_factors import answer, inspect, run
 from abiforge.run.toolchains import std_flag_for_driver
 from abiforge.run.using_enum import EDITIONS, build_release
@@ -23,6 +23,10 @@ if TYPE_CHECKING:
 TABLE = Path(__file__).resolve().parents[2] / "formal/fixtures/using_enum_retarget.csv"
 
 
+def _derived(body: str) -> str:
+    return f"struct Client : api::Port {{\n{body}}};\n"
+
+
 def build(
     root: Path,
     cc: str,
@@ -32,50 +36,69 @@ def build(
     spelling: int,
     *,
     mixed: bool = False,
+    access: str | None = None,
 ) -> tuple[AbiSnapshot, dict[str, int]]:
+    scope = "api" if access is None else "api::Port"
     # These untyped clients continue to see exactly the same numeric values.
     checks = "".join(
-        f"static_assert(static_cast<int>(api::{name}) == {value});\n"
+        f"static_assert(static_cast<int>({scope}::{name}) == {value});\n"
         for name, value in MEMBERS.items()
     )
+    if access is not None:
+        checks = _derived(checks) + "static_assert(sizeof(api::Port) == sizeof(int));\n"
     checks += "".join(
         f"static_assert(static_cast<int>(api::{owner}::ready) == {MEMBERS['ready']});\n"
         for owner in TARGETS
     )
     checks += "static_assert(static_cast<int>(control::ready) == 42);\n"
     api, library = build_release(
-        root, cc, flag, retarget_header(target, spelling, mixed=mixed), checks
+        root,
+        cc,
+        flag,
+        retarget_header(target, spelling, mixed=mixed, access=access),
+        checks,
     )
     owners = {}
-    for name in MEMBERS:
+    for name, client in product(
+        MEMBERS, RECORD_CLIENTS if access is not None else ("external",)
+    ):
+        inaccessible = client == "external" and access == "protected"
         accepted = []
         for candidate, owner in enumerate(TARGETS):
-            client = (
-                '#include "api.hpp"\n'
-                f'static_assert(__is_same(decltype(api::{name}), api::{owner}), "enum target contract");\n'
+            assertion = f'static_assert(__is_same(decltype({scope}::{name}), api::{owner}), "enum target contract");\n'
+            source = '#include "api.hpp"\n' + (
+                _derived(assertion) if client == "derived" else assertion
             )
             result = run(
                 [cc, flag, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
                 root,
-                client,
+                source,
                 check=False,
             )
             if result.returncode == 0:
                 accepted.append(candidate)
-            elif result.returncode != 1 or not any(
-                "error: static assertion failed" in line
-                and "enum target contract" in line
-                for line in result.stderr.splitlines()
-            ):
+                continue
+            expected_diagnostic = (
+                "protected" in result.stderr
+                if inaccessible
+                else any(
+                    "error: static assertion failed" in line
+                    and "enum target contract" in line
+                    for line in result.stderr.splitlines()
+                )
+            )
+            if result.returncode != 1 or not expected_diagnostic:
                 raise ValueError(
-                    f"{name}: compiler failed without a type diagnostic: {result.stderr}"
+                    f"{client} {name}: unexpected diagnostic: {result.stderr}"
                 )
         expected = int(name == "busy") if mixed else target
-        if accepted != [expected]:
+        if accepted != ([] if inaccessible else [expected]):
             raise ValueError(
-                f"{name} resolves to {accepted}, expected {TARGETS[expected]}"
+                f"{client} {name} resolves to {accepted}, expected "
+                f"{'inaccessible' if inaccessible else TARGETS[expected]}"
             )
-        owners[name] = accepted[0]
+        if accepted:
+            owners[name] = accepted[0]
     return inspect(library, api, backend, [flag]), owners
 
 

@@ -22,4 +22,5 @@ import AbiLean.PackIndexing
 import AbiLean.PackIndexExpression
 import AbiLean.UsingEnum
 import AbiLean.UsingEnumAccess
+import AbiLean.UsingEnumClassRetarget
 import AbiLean.UsingEnumRetarget
