@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import tempfile
+from collections.abc import Callable, Sequence
 from itertools import product
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from abicheck.workflows.compare.execute import run_compare_request
 from abicheck.workflows.request_inputs import InputSpec
 from abicheck.workflows.service_requests import CompareRequest
 from abiforge.checkers.abicheck import snapshot
+from abiforge.model import template_argument_names
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.simple_template_names import (
     FACTORIES,
@@ -31,11 +33,18 @@ ReturnTypes = tuple[int, int]
 
 
 def build(
-    root: Path, state: State, cc: str, flag: str, backend: str
+    root: Path,
+    state: State,
+    cc: str,
+    flag: str,
+    backend: str,
+    *,
+    make_header: Callable[[State], str] = header,
+    types: Sequence[str] = TYPES,
 ) -> tuple[Path, ReturnTypes]:
     root.mkdir()
     api, library = root / "api.hpp", root / "libboxes.so"
-    api.write_text(header(state), encoding="utf-8")
+    api.write_text(make_header(state), encoding="utf-8")
     flags = [cc, flag, "-pedantic-errors", "-x", "c++"]
     run(
         [*flags, "-shared", "-fPIC", "-fvisibility-inlines-hidden", "-", "-o", library],
@@ -48,7 +57,7 @@ def build(
     observed = []
     for factory, expected in zip(FACTORIES, state[:2], strict=True):
         accepted = []
-        for index, typ in enumerate(TYPES):
+        for index, typ in enumerate(types):
             result = run(
                 [*flags, "-fsyntax-only", "-"],
                 root,
@@ -81,10 +90,13 @@ def build(
 
 
 def compare(
-    old: tuple[Path, ReturnTypes], new: tuple[Path, ReturnTypes]
+    old: tuple[Path, ReturnTypes],
+    new: tuple[Path, ReturnTypes],
+    *,
+    types: Sequence[str] = TYPES,
 ) -> dict[str, object]:
     expected = sorted(
-        (kind, symbol, TYPES[before], TYPES[after])
+        (kind, symbol, types[before], types[after])
         for symbol, before, after in zip(SYMBOLS, old[1], new[1], strict=True)
         if before != after
         for kind in ("func_return_changed", "template_return_type_changed")
@@ -101,12 +113,32 @@ def compare(
     return dict(verdict=verdict, findings=findings)
 
 
-def replay(root: Path, cc: str, backend: str, *, reduced: bool) -> dict[str, object]:
+def replay(
+    root: Path,
+    cc: str,
+    backend: str,
+    *,
+    reduced: bool,
+    template_arguments: bool = False,
+) -> dict[str, object]:
     std = std_flag_for_driver(cc, STANDARD_BY_NAME["c++26"])
     if std is None:
         raise ValueError(f"{cc} cannot select C++26")
+    make_header, names = (
+        (template_argument_names.header, template_argument_names.TYPES)
+        if template_arguments
+        else (header, TYPES)
+    )
     releases = {
-        state: build(root / f"release-{i}", state, cc, f"-std={std}", backend)
+        state: build(
+            root / f"release-{i}",
+            state,
+            cc,
+            f"-std={std}",
+            backend,
+            make_header=make_header,
+            types=names,
+        )
         for i, state in enumerate(STATES)
     }
     canonical = {
@@ -126,7 +158,7 @@ def replay(root: Path, cc: str, backend: str, *, reduced: bool) -> dict[str, obj
     selection = compact if reduced else reference
 
     def row(a: State, b: State) -> dict[str, object]:
-        return dict(old=a, new=b, **compare(releases[a], releases[b]))
+        return dict(old=a, new=b, **compare(releases[a], releases[b], types=names))
 
     return dict(
         edition="c++26",
@@ -150,9 +182,16 @@ def main() -> None:
     parser.add_argument("--cc", default="g++")
     parser.add_argument("--backend", choices=("castxml", "clang"), default="castxml")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--template-arguments", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="abiforge-template-names-") as work:
-        receipt = replay(Path(work), args.cc, args.backend, reduced=args.reduced)
+        receipt = replay(
+            Path(work),
+            args.cc,
+            args.backend,
+            reduced=args.reduced,
+            template_arguments=args.template_arguments,
+        )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
 

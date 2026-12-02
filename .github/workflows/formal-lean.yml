@@ -758,6 +758,8 @@ jobs:
               python -m formal.experiments.simple_template_names "$RUNNER_TEMP/language/simple-template-names-c++26-$cc-$backend.json" \
                 --cc "$cc" --backend "$backend" --reduced
             done
+            python -m formal.experiments.simple_template_names "$RUNNER_TEMP/language/template-argument-names-c++26-$cc.json" \
+              --cc "$cc" --backend clang --template-arguments --reduced
             keyword_backend=clang
             if [[ "$cc" == g++ ]]; then
               keyword_backend=castxml

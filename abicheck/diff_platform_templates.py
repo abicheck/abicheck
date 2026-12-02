@@ -27,6 +27,7 @@ from .diff_helpers import make_change
 from .model import AbiSnapshot
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.return_evidence import contextual_return_spelling
 
 
 def _split_top_level_args(inner: str) -> list[str]:
@@ -138,21 +139,27 @@ def _diff_template_inner_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Chang
         f_new = new_map[mangled]
 
         # --- Return type template inner change ---
-        old_ret_args = _extract_template_args(f_old.return_type)
-        new_ret_args = _extract_template_args(f_new.return_type)
+        before, after = (
+            contextual_return_spelling(f_old),
+            contextual_return_spelling(f_new),
+        )
+        if before is None or after is None:
+            before, after = f_old.return_type, f_new.return_type
+        old_ret_args = _extract_template_args(before)
+        new_ret_args = _extract_template_args(after)
         if (
             old_ret_args is not None
             and new_ret_args is not None
             and old_ret_args != new_ret_args
-            and _template_outer(f_old.return_type) == _template_outer(f_new.return_type)
+            and _template_outer(before) == _template_outer(after)
         ):
             changes.append(
                 make_change(
                     ChangeKind.TEMPLATE_RETURN_TYPE_CHANGED,
                     symbol=mangled,
                     name=f_old.name,
-                    old=f_old.return_type,
-                    new=f_new.return_type,
+                    old=before,
+                    new=after,
                 )
             )
 

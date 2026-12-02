@@ -185,6 +185,10 @@ from abiforge.model.structured_bindings import (
     HEADS as STRUCTURED_BINDING_HEADS,
     MIN_EDITION as STRUCTURED_BINDING_EDITION,
 )
+from abiforge.model.template_argument_names import (
+    HEAD as TEMPLATE_ARGUMENT_NAME_HEAD,
+    MIN_EDITION as TEMPLATE_ARGUMENT_NAME_EDITION,
+)
 from abiforge.model.three_way_comparison import (
     HEADS as THREE_WAY_HEADS,
     MIN_EDITION as THREE_WAY_EDITION,
@@ -260,6 +264,8 @@ def grammar_inventory():
             registered.update(FRIEND_TYPE_LIST_HEADS)
         if edition.year >= SIMPLE_TEMPLATE_NAME_EDITION:
             registered.add(SIMPLE_TEMPLATE_NAME_HEAD)
+        if edition.year >= TEMPLATE_ARGUMENT_NAME_EDITION:
+            registered.add(TEMPLATE_ARGUMENT_NAME_HEAD)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:

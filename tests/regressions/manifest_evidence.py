@@ -1075,7 +1075,6 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
         fixed_by=(1553,),
         seed_tests=(
             # Four C++ fixtures check L5 edges through whole-tree and streamed readers.
-            # a real v1 graph with the families stripped is a gap.
             "tests/test_header_graph_semantic_facts.py",
             # compiler-free: a committed clang capture through the owner, the
             # stream, the cache, and both routes (L5 dump replaced).
@@ -1088,6 +1087,7 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             # the streamed reader equals the materialized whole-tree one.
             "tests/test_header_graph_ast_stream.py",
             "tests/test_deduced_return_templates.py",
+            "tests/test_template_argument_names.py",
         ),
         public_surfaces=("cli",),
         axes={

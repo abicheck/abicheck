@@ -177,7 +177,7 @@
       "abicheck/extract/headers/clang/records.py": "9cd2358ca0965ad798262dc03d4d0c0678de44521967ba30734d3378b600bb5f",
       "abicheck/extract/headers/clang/redeclarations.py": "a721440b183b81c24d1faad4c75dbb2241d28bc29c64792d79f99863b56029c8",
       "abicheck/extract/headers/clang/restrict_spelling.py": "309efe53d934303354ef102e0b223363a099c164b2000727e4f591998afa2ec7",
-      "abicheck/extract/headers/clang/return_type.py": "40e53585fb537acbad76708d77137764625e2c3ee381529bb57aeb12629b389a",
+      "abicheck/extract/headers/clang/return_type.py": "162060e94c6c7b7e7290531ba1bc78fdfcf52fbd9b93ee46293994bd5d651283",
       "abicheck/extract/headers/clang/scope.py": "5b7bf471b1e95184c97da44aed88c8f4b29b36f77699a44255c33a889ea3a4b3",
       "abicheck/extract/headers/clang/source_spans.py": "8615f8dd9cd3be5e1abe906b2996efea16829966030b53eadd163a9bdd94c643",
       "abicheck/extract/headers/clang/streaming.py": "21db95a9e99e3dd51bef00492f9b4eb046d0d3e9d32f3b511391dfdf704dbfff",
@@ -269,9 +269,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "1d01de6c300ea5fc67d6c29719773707f5c0dccfd6abe8369b6a003fb2881ce9",
+    "fingerprint": "a4796f20adf33c08b22ad4efdafe72de00c262a03b61612a2b987d1dfc0aef4e",
     "generation": 109,
-    "reason": "Retain module exports and CastXML finality and resolve deduced template return records"
+    "reason": "Resolve CastXML deduced return records and read contextual Clang template return identities"
   },
   "resolver": {
     "files": {

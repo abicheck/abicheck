@@ -60,6 +60,7 @@ from ..model.cc_attributes import is_cc_attribute
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.fact import Fact
 from ..model.identity import EntityKind
+from ..model.return_evidence import contextual_return_spelling
 from ..model.semantic_ir import CanonicalEntity, SemanticIR
 from ..model.semantic_ir_function_signature import with_declaration_signature
 from ..model.semantic_ir_index import SemanticIRIndex
@@ -118,6 +119,7 @@ class FunctionSignature:
     vtable_index: int | None = None
     resolved_pack_index_types: tuple[str | None, ...] | None = None
     resolved_enum_types: tuple[str | None, ...] | None = None
+    resolved_return_spelling: str | None = None
 
 
 def signature_of(entity: CanonicalEntity | None) -> FunctionSignature:
@@ -180,7 +182,10 @@ class FunctionSignatureIndex:
             entry[1] = signature_of(entry[0])
         sig: FunctionSignature = entry[1]
         resolved = enum_parameter_spellings(fn, self.enum_names)
-        return replace(sig, resolved_enum_types=resolved) if resolved else sig
+        ret = contextual_return_spelling(fn)
+        if not resolved and ret is None:
+            return sig
+        return replace(sig, resolved_enum_types=resolved, resolved_return_spelling=ret)
 
     def parameters_for(self, fn: Function) -> ParameterView:
         """``parameter_view(self.entity_for(fn))``, built once per entity."""
@@ -311,8 +316,7 @@ def _format_params(types: tuple[str, ...]) -> str:
 
 
 def _return_spellings_differ(r_old: str, r_new: str, is_llp64: bool) -> bool:
-    """Whether two fully-resolved return spellings differ in an ABI-relevant
-    way."""
+    """Whether two resolved type spellings differ in an ABI-relevant way."""
     if canonicalize_type_name(r_old) == canonicalize_type_name(r_new):
         return False
     # A pointee/by-value cv change (``char *`` -> ``const char *``) keeps the
@@ -336,6 +340,8 @@ def _return_changes(
     is_llp64: bool,
 ) -> list[Change]:
     r_old, r_new = old.return_spelling, new.return_spelling
+    if old.resolved_return_spelling and new.resolved_return_spelling:
+        r_old, r_new = old.resolved_return_spelling, new.resolved_return_spelling
     if r_old is None or r_new is None:
         # Not established on a side: declined, not a confirmed "unchanged".
         _decline(mangled, "return type", r_old is None and r_new is None)
@@ -372,13 +378,7 @@ def _param_differs(
         return verdict
     if k_old and k_new and k_old != k_new:
         return True
-    if canonicalize_type_name(t_old) == canonicalize_type_name(t_new):
-        return False
-    if cv_qualifiers_only_differ(t_old, t_new):
-        return False
-    if func_signature_cv_only_differ(t_old, t_new):
-        return False
-    return not _abi_equivalent_scalar(t_old, t_new, is_llp64)
+    return _return_spellings_differ(t_old, t_new, is_llp64)
 
 
 def _params_changes(

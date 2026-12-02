@@ -31,8 +31,10 @@ from typing import Any, TypedDict
 from abicheck.model import Fact
 from abicheck.model.abi_fundamental import AbiFundamental
 from abicheck.model.identity_literals import quoted_literal_spans
+from abicheck.model.return_evidence import CLANG_CONTEXTUAL_RETURN
 
 from ...builtin_abi import BuiltinAbi, builtin_type_fact
+from .ast_inner import ast_inner
 from .context import qualtype_desugared
 from .type_identity import TypeIdentityIndex
 
@@ -486,6 +488,41 @@ class ReturnTypeFacts(TypedDict):
     return_by_value_fact: Fact[bool] | None
 
 
+def _contextual_template_return(node: dict[str, Any], spelling: str) -> str | None:
+    """Use the compiler's type of a direct, contextually typed `return {...}`."""
+    if (
+        node.get("kind") != "FunctionDecl"
+        or "<" not in spelling
+        or not spelling.endswith(">")
+    ):
+        return None
+    for body in ast_inner(node):
+        if not isinstance(body, dict) or body.get("kind") != "CompoundStmt":
+            continue
+        statements = ast_inner(body)
+        if (
+            len(statements) != 1
+            or not isinstance(statements[0], dict)
+            or statements[0].get("kind") != "ReturnStmt"
+        ):
+            return None
+        expressions = ast_inner(statements[0])
+        if (
+            len(expressions) != 1
+            or not isinstance(expressions[0], dict)
+            or expressions[0].get("kind") != "InitListExpr"
+        ):
+            return None
+        observed = expressions[0].get("type", {})
+        # A braced list has no type of its own. Clang assigns the declared
+        # return type to this InitListExpr and can desugar its template names.
+        if isinstance(observed, dict) and observed.get("qualType") == spelling:
+            desugared = observed.get("desugaredQualType", spelling)
+            if isinstance(desugared, str) and desugared.endswith(">"):
+                return desugared
+    return None
+
+
 def return_type_facts(
     node: dict[str, Any],
     ret_type: str,
@@ -501,9 +538,14 @@ def return_type_facts(
     facts. Each fact is ``None`` (not collected) when there is no type
     identity index to answer it.
     """
-    desugared = return_type(qualtype_desugared(node))
+    contextual = _contextual_template_return(node, ret_type)
+    desugared = contextual or return_type(qualtype_desugared(node))
     return ReturnTypeFacts(
-        return_type_identities_fact=type_identities.resolve(ret_type, scope)
+        return_type_identities_fact=Fact.present(
+            (contextual,), producer=CLANG_CONTEXTUAL_RETURN
+        )
+        if contextual
+        else type_identities.resolve(ret_type, scope)
         if type_identities
         else None,
         return_type_abi_fact=typedef_return_fact(

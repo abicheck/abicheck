@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 375 / 407 | 375 | 131 | 32 |
+| C++26 | 376 / 407 | 376 | 132 | 31 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -63,8 +63,8 @@ global module fragment, private module fragment, complete module files with
 conditional private fragments, namespaced module exports, primary module
 attributes, module line directives, keywords, Unicode identifiers, embedded
 resources, deleted function bodies, static assertion messages, class
-property sequences, structured bindings, friend type lists and simple
-template names at that exact edition.
+property sequences, structured bindings, friend type lists, simple
+template names and template-argument names at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -80,7 +80,8 @@ conditional module preprocessor fragment schedule, the complete module file
 schedule and the private fragment, namespaced module export, primary module
 attribute, module line directive, keyword, Unicode identifier,
 embedded-resource, deleted-body, static assertion message, class property
-sequence, structured binding, friend type list and deduced return projections.
+sequence, structured binding, friend type list, deduced return and
+template-argument name projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -104,6 +105,35 @@ statements, structured bindings and the remaining pack-index forms. A
 registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Template-argument names
+
+Two factories independently select a class template as the argument to
+`Choice`. Each selection crosses four spellings. The typed client checks a
+qualified name, a namespace alias, a using-declaration and the `template`
+disambiguator. It validates both candidate return types for each exported
+function with unchanged ELF export names. A separate control selects an
+alias template whose resulting `Choice` specialization has a distinct
+identity and the same size as the original.
+
+Clang records the return type of a direct `return {};` in its contextual
+initializer. abicheck uses this exact specialization on both sides when
+available and keeps the declared spelling for comparisons that lack the
+new observation. Equivalent names yield `NO_CHANGE`. Changing the
+selected template yields both return-type findings with the complete
+types and a `BREAKING` verdict.
+
+The [Lean certificate](../../../formal/lean/AbiLean/TemplateArgumentNames.lean)
+retains 16 of the 256 ordered comparisons. It preserves both selected types
+on each side, so it also preserves the directional return findings. GCC and
+Clang build every release and the Clang header backend checks each exact
+report, including 12 spelling controls. This witness covers by-value
+free-function returns with a direct contextual list initializer.
+
+```bash
+python -m formal.experiments.simple_template_names template-arguments-full.json --cc g++ --backend clang --template-arguments
+python -m formal.experiments.simple_template_names template-arguments-compact.json --cc clang++ --backend clang --template-arguments --reduced
+```
 
 ### Simple template names in deduction guides
 
