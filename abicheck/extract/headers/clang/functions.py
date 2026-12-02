@@ -34,7 +34,6 @@ from ....model.name_decoration.macho_underscore import (
     is_c_linkage_mangling as _is_c_linkage_mangling,
     strip_darwin_itanium_decoration as _strip_darwin_itanium_decoration,
 )
-from ....model.source_contract_evidence import CLANG_DELETED_DEFAULTED_EQUALITY
 from ...builtin_abi import BuiltinAbi, builtin_type_fact
 from ..member_kind import clang_member_kind
 from ..scope_segments import strip_record_scopes
@@ -52,7 +51,7 @@ from .context import (
     source_location as _source_location,
     visibility_and_surface_facts as _visibility_and_surface_facts,
 )
-from .deleted_comparisons import defaulted_comparison_deleted, generated_equality
+from .deleted_comparisons import generated_equality, record_defaulted_deletion
 from .explicit_instantiation import spelled_function_specialization
 from .explicit_specifier import explicit_specifier_fact
 from .function_template_defaults import function_template_defaults_fact
@@ -574,17 +573,9 @@ def parse_functions(
             name,
             no_binary_evidence=no_binary_evidence,
         )
-        defaulted_deleted = defaulted_comparison_deleted(
-            node, in_friend=entry.in_friend
+        defaulted_deleted = record_defaulted_deletion(
+            node, entry.in_friend, surface_facts
         )
-        if (
-            defaulted_deleted
-            and leaf_name == "operator=="
-            and not node.get("isImplicit")
-        ):
-            surface_facts["declared_in_headers_fact"] = Fact.present(
-                True, producer=CLANG_DELETED_DEFAULTED_EQUALITY
-            )
         rt = return_type_facts(
             entry.node,
             ret_type,
@@ -723,7 +714,9 @@ def parse_functions(
                     or (kind != "FunctionDecl" and mangled in virtual_mangled_names)
                     else None
                 ),
-                is_compiler_generated=generated_equality(node),
+                is_compiler_generated=generated_equality(
+                    node, in_friend=entry.in_friend
+                ),
                 # ADR-085 D1 (function template): the pattern's spelled defaults.
                 template_param_defaults_fact=function_template_defaults_fact(
                     entry.node, function_template_defaults

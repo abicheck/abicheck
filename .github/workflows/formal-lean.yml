@@ -494,6 +494,8 @@ jobs:
               --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
             python -m abiforge.run.comparison_families "$RUNNER_TEMP/language/comparison-families-$std.json" \
               --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            python -m abiforge.run.comparison_families "$RUNNER_TEMP/language/hidden-comparison-families-$std.json" \
+              --cc "$CXX" --backend "$modern_backend" --std "$std" --hidden-friends ${selection[@]+"${selection[@]}"}
             python -m abiforge.run.hidden_friend_equality "$RUNNER_TEMP/language/hidden-friend-equality-$std.json" \
               --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
             python -m abiforge.run.aggregate_designators "$RUNNER_TEMP/language/aggregate-designators-$std.json" \
@@ -544,6 +546,8 @@ jobs:
               --std c++26 --cc clang++ --backend "$backend" --reduced
             python -m abiforge.run.comparison_families "$RUNNER_TEMP/language/comparison-families-c++26-$backend.json" \
               --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.comparison_families "$RUNNER_TEMP/language/hidden-comparison-families-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --hidden-friends --reduced
             python -m abiforge.run.hidden_friend_equality "$RUNNER_TEMP/language/hidden-friend-equality-c++26-$backend.json" \
               --std c++26 --cc clang++ --backend "$backend" --reduced
             for std in c++20 c++23 c++26; do
@@ -615,6 +619,8 @@ jobs:
                 --std "c++$EDITION" --backend "$backend"
               python -m abiforge.run.comparison_families "$RUNNER_TEMP/comparison-families-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.comparison_families "$RUNNER_TEMP/hidden-comparison-families-$backend.json" \
+                --std "c++$EDITION" --backend "$backend" --hidden-friends
               python -m abiforge.run.hidden_friend_equality "$RUNNER_TEMP/hidden-friend-equality-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"
               python -m abiforge.run.aggregate_designators "$RUNNER_TEMP/aggregate-designators-$backend.json" \

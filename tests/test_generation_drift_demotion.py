@@ -29,6 +29,7 @@ from abicheck.model.fact import Fact
 from abicheck.model.source_contract_evidence import (
     CASTXML_CONVERSION_SPECIFIER,
     CLANG_DELETED_DEFAULTED_EQUALITY,
+    CLANG_DELETED_DEFAULTED_HIDDEN_ORDERING,
 )
 from abicheck.policy.generation_drift_demotion import (
     GENERATION_DRIFT_REASON,
@@ -141,18 +142,36 @@ def test_old_clang_defaulted_comparison_deletion_is_qualified() -> None:
 
 
 @pytest.mark.parametrize(
-    ("producer", "binary_exported", "expected"),
+    ("name", "symbol", "provenance", "hidden_friend"),
     [
-        (CLANG_DELETED_DEFAULTED_EQUALITY, False, Verdict.COMPATIBLE_WITH_RISK),
-        (CLANG_DELETED_DEFAULTED_EQUALITY, True, None),
-        (CLANG_DELETED_DEFAULTED_EQUALITY, None, None),
-        ("clang", False, None),
+        ("operator==", "_ZNK3api1PeqERKS0_", CLANG_DELETED_DEFAULTED_EQUALITY, False),
+        (
+            "operator<=>",
+            "_ZN3apissERKNS_1PES2_",
+            CLANG_DELETED_DEFAULTED_HIDDEN_ORDERING,
+            True,
+        ),
     ],
 )
-def test_defaulted_equality_drift_only_qualifies_observed_source_only_deletion(
-    producer: str, binary_exported: bool | None, expected: Verdict | None
+@pytest.mark.parametrize(
+    ("marked", "binary_exported", "expected"),
+    [
+        (True, False, Verdict.COMPATIBLE_WITH_RISK),
+        (True, True, None),
+        (True, None, None),
+        (False, False, None),
+    ],
+)
+def test_defaulted_comparison_drift_only_qualifies_observed_source_only_deletion(
+    name: str,
+    symbol: str,
+    provenance: str,
+    hidden_friend: bool,
+    marked: bool,
+    binary_exported: bool | None,
+    expected: Verdict | None,
 ) -> None:
-    symbol = "_ZNK3api1PeqERKS0_"
+    return_type = "std::strong_ordering" if hidden_friend else "bool"
     old = AbiSnapshot(
         library="libx.so",
         version="1",
@@ -160,9 +179,10 @@ def test_defaulted_equality_drift_only_qualifies_observed_source_only_deletion(
         fact_generations=(107, 2, 0),
         functions=[
             Function(
-                name="operator==",
+                name=name,
                 mangled=symbol,
-                return_type="bool",
+                return_type=return_type,
+                is_hidden_friend=hidden_friend,
                 binary_exported_fact=(
                     Fact.not_collected()
                     if binary_exported is None
@@ -178,12 +198,15 @@ def test_defaulted_equality_drift_only_qualifies_observed_source_only_deletion(
         fact_generations=(EXTRACTOR_GENERATION, 2, 0),
         functions=[
             Function(
-                name="operator==",
+                name=name,
                 mangled=symbol,
-                return_type="bool",
+                return_type=return_type,
+                is_hidden_friend=hidden_friend,
                 is_inline=True,
                 is_deleted=True,
-                declared_in_headers_fact=Fact.present(True, producer=producer),
+                declared_in_headers_fact=Fact.present(
+                    True, producer=provenance if marked else "clang"
+                ),
                 binary_exported_fact=Fact.present(False),
             )
         ],

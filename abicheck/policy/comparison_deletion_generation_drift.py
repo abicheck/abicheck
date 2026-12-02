@@ -7,7 +7,7 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.snapshot import AbiSnapshot
-from ..model.source_contract_evidence import is_clang_deleted_defaulted_equality
+from ..model.source_contract_evidence import is_clang_deleted_defaulted_comparison
 from ..model.surface_facts import is_export_confirmed_absent
 from .generation_drift_demotion import GENERATION_DRIFT_REASON, GENERATION_DRIFT_RULE
 
@@ -37,7 +37,7 @@ def qualify_comparison_deletion_drift(
         current = functions.get(change.symbol)
         if current is None or not current.is_inline or not current.is_deleted:
             continue
-        if is_clang_deleted_defaulted_equality(current):
+        if is_clang_deleted_defaulted_comparison(current):
             previous = old.function_map.get(change.symbol)
             if (
                 previous is None
@@ -45,8 +45,12 @@ def qualify_comparison_deletion_drift(
                 or not is_export_confirmed_absent(current)
             ):
                 continue
-            detail = "implicit deletion of user-defaulted equality"
-        elif current.name == "operator<=>":
+            detail = (
+                "implicit deletion of user-defaulted equality"
+                if current.name == "operator=="
+                else "implicit deletion of defaulted hidden three-way comparisons"
+            )
+        elif current.name == "operator<=>" and current.is_hidden_friend is not True:
             detail = "implicit deletion of defaulted three-way comparisons"
         else:
             continue

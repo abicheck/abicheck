@@ -283,11 +283,41 @@ The scoped certificate adds `equality-expression` in C++20, C++23 and C++26.
 That head was already registered for builtin constant expressions.
 The tested hidden-friend case is a directly declared, non-template equality
 in a named namespace-scope record on Linux x86-64. Hidden ordering friends,
-generated hidden equality and dependent overload sets remain open.
+generated hidden equality and their interactions have a separate replay below.
+Dependent overload sets remain open.
 
 ```sh
 python -m abiforge.run.hidden_friend_equality hidden-friend-full.json --std c++20
 python -m abiforge.run.hidden_friend_equality hidden-friend-compact.json --std c++20 --reduced
+```
+
+### Hidden ordering and generated hidden equality
+
+A defaulted `friend operator<=>` generates a hidden `operator==` when the
+class does not declare one. The fixture independently toggles the
+subobject's ordering and equality and crosses each state with both ways
+of declaring the enclosing equality. Direct ADL calls and rewritten
+`<` and `!=` exercise the two families. The checker keeps the exact
+namespace symbols and their associated class in both declaration origins.
+If only one operation becomes uncallable, the other reports no deletion.
+
+For this fixture the existing comparison-family theorem applies to the
+same ordered release pair, declaration origins, operation family and client
+acceptance. Lean proves **128 of 256** logical scenarios. GCC and Clang
+confirm the proof's acceptance projection in C++20, C++23 and C++26.
+Both schedules compare all 64 release pairs. An independent removal
+control keeps a hand-written ordering operator while removing equality.
+Saved snapshots also preserve the binary-breaking verdict when a
+previously exported hidden equality or ordering symbol disappears.
+
+This extends the verified `compare-expression`, `operator` and
+`equality-expression` obligations for named namespace-scope records on
+Linux x86-64. Dependent overload sets and interactions with ordinary
+namespace declarations remain open.
+
+```sh
+python -m abiforge.run.comparison_families hidden-comparisons-full.json --std c++20 --hidden-friends
+python -m abiforge.run.comparison_families hidden-comparisons-compact.json --std c++20 --hidden-friends --reduced
 ```
 
 ### How many scenarios a rule needs

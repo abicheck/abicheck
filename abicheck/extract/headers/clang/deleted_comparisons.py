@@ -6,7 +6,12 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any
 
+from ....model.fact import Fact
 from ....model.identity import InlineNamespace, Namespace, Record, ScopePath
+from ....model.source_contract_evidence import (
+    CLANG_DELETED_DEFAULTED_EQUALITY,
+    CLANG_DELETED_DEFAULTED_HIDDEN_ORDERING,
+)
 from .ast_inner import ast_inner
 
 DeletedComparisonRows = list[tuple[list[str], str, dict[str, Any]]]
@@ -23,9 +28,29 @@ def defaulted_comparison_deleted(
     return (
         in_friend
         and node.get("kind") == "FunctionDecl"
-        and node.get("name") == "operator=="
-        and not node.get("isImplicit")
+        and node.get("name") in _COMPARISONS
+        and (not node.get("isImplicit") or generated_equality(node, in_friend=True))
     )
+
+
+def record_defaulted_deletion(
+    node: dict[str, Any], in_friend: bool, surface_facts: dict[str, Any]
+) -> bool:
+    deleted = defaulted_comparison_deleted(node, in_friend=in_friend)
+    if (
+        deleted
+        and not node.get("isImplicit")
+        and (in_friend or node["name"] == "operator==")
+    ):
+        producer = (
+            CLANG_DELETED_DEFAULTED_EQUALITY
+            if node["name"] == "operator=="
+            else CLANG_DELETED_DEFAULTED_HIDDEN_ORDERING
+        )
+        surface_facts["declared_in_headers_fact"] = Fact.present(
+            True, producer=producer
+        )
+    return deleted
 
 
 def _has_itanium_symbol(node: dict[str, Any]) -> bool:
@@ -33,10 +58,10 @@ def _has_itanium_symbol(node: dict[str, Any]) -> bool:
     return isinstance(symbol, str) and symbol.startswith("_Z")
 
 
-def generated_equality(node: dict[str, Any]) -> bool:
-    """Clang's implicit member equality from an in-class defaulted comparison."""
+def generated_equality(node: dict[str, Any], *, in_friend: bool = False) -> bool:
+    """Clang's implicit equality from an in-class defaulted comparison."""
     return (
-        node.get("kind") == "CXXMethodDecl"
+        node.get("kind") == ("FunctionDecl" if in_friend else "CXXMethodDecl")
         and node.get("name") == "operator=="
         and node.get("isImplicit") is True
         and node.get("explicitlyDefaulted") in {"default", "deleted"}
@@ -46,11 +71,16 @@ def generated_equality(node: dict[str, Any]) -> bool:
 
 
 def collect_generated_equality(
-    node: dict[str, Any], access: str, in_template: bool, scope: ScopePath
+    node: dict[str, Any],
+    access: str,
+    in_template: bool,
+    scope: ScopePath,
+    *,
+    in_friend: bool,
 ) -> bool:
     return (
-        generated_equality(node)
-        and access == "public"
+        generated_equality(node, in_friend=in_friend)
+        and (in_friend or access == "public")
         and not in_template
         and bool(scope)
         and isinstance(scope[-1], Record)

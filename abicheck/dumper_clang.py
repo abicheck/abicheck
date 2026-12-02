@@ -463,7 +463,7 @@ class _ClangAstParser:
         name = node.get("name") or ""
 
         if not node.get("isImplicit") or collect_generated_equality(
-            node, access, in_template, scope_path
+            node, access, in_template, scope_path, in_friend=in_friend
         ):
             self._categorize(
                 node,

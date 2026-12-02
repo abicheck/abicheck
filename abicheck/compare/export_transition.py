@@ -41,7 +41,7 @@ from ..model.change_catalog.registry import Verdict
 from ..model.edge_coverage import EdgeAnswer
 from ..model.fact import replace_with_fact_sync
 from ..model.source_contract_evidence import (
-    is_clang_deleted_defaulted_equality,
+    is_clang_deleted_defaulted_comparison,
     is_recovered_deleted_comparison,
 )
 from ..model.surface_facts import (
@@ -93,7 +93,7 @@ def requires_export_only_comparison(f_old: Function, f_new: Function) -> bool:
 def unexported_deleted_comparison(fn: Function) -> bool:
     return is_export_confirmed_absent(fn) and (
         is_recovered_deleted_comparison(fn)
-        or is_clang_deleted_defaulted_equality(fn)
+        or is_clang_deleted_defaulted_comparison(fn)
         or (
             fn.is_deleted
             and fn.is_compiler_generated is True

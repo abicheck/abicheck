@@ -97,8 +97,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: Version 10 carries omitted defaulted hidden equality friends.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v10"
+#: Version 11 also carries deleted hidden ordering and generated hidden equality.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v11"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,

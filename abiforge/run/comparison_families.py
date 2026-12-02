@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING
 from abiforge.checkers.abicheck import judged
 from abiforge.model.comparison_families import (
     CLIENTS,
+    HIDDEN_FRIEND_CLIENTS,
+    HIDDEN_FRIEND_SYMBOLS,
     MEMBER_SYMBOLS,
     SUBOBJECT_SYMBOLS,
     VARIANTS,
@@ -43,12 +45,16 @@ def build(
     *,
     explicit_equality: bool = False,
     manual_ordering: bool = False,
+    hidden_friends: bool = False,
 ) -> tuple[AbiSnapshot, Acceptance]:
     root.mkdir()
     api, library = root / "api.hpp", root / "libprobe.so"
     api.write_text(
         header(
-            state, explicit_equality=explicit_equality, manual_ordering=manual_ordering
+            state,
+            explicit_equality=explicit_equality,
+            manual_ordering=manual_ordering,
+            hidden_friends=hidden_friends,
         )
     )
     invoke = [cc, flag, "-pedantic-errors"]
@@ -63,7 +69,8 @@ def build(
 
     equality_declared = explicit_equality or not manual_ordering
     observed = {}
-    for client, expression in CLIENTS.items():
+    clients = HIDDEN_FRIEND_CLIENTS if hidden_friends else CLIENTS
+    for client, expression in clients.items():
         result = run(
             [*invoke, "-fsyntax-only", "-x", "c++", "-"],
             root,
@@ -76,7 +83,14 @@ def build(
         diagnostics = ("deleted",)
         if client[0] and not equality_declared:
             expected = False
-            diagnostics = ("no member named", "no match", "invalid operands")
+            diagnostics = (
+                "no member named",
+                "no match",
+                "invalid operands",
+                "not declared",
+                "undeclared",
+                "not defined",
+            )
         if observed[client] != expected or (
             result.returncode
             and (
@@ -92,7 +106,10 @@ def build(
             )
 
     snapshot = inspect(library, api, backend, [flag])
-    equality = snapshot.function_map.get(MEMBER_SYMBOLS[1])
+    symbols = HIDDEN_FRIEND_SYMBOLS if hidden_friends else MEMBER_SYMBOLS
+    ordering, equality = (snapshot.function_map.get(symbol) for symbol in symbols)
+    if ordering is None or ordering.is_deleted == state[0]:
+        raise ValueError(f"{state} {backend}: missing exact ordering declaration state")
     if equality_declared != (equality is not None) or (
         equality is not None
         and (
@@ -101,21 +118,32 @@ def build(
         )
     ):
         raise ValueError(f"{state} {backend}: missing exact equality declaration state")
+    if hidden_friends and any(
+        fn.is_hidden_friend is not True or fn.hidden_friend_owner != "api::P"
+        for fn in (ordering, equality)
+        if fn is not None
+    ):
+        raise ValueError(f"{state} {backend}: wrong hidden-friend owner")
     return snapshot, observed
 
 
 def _check(
-    backend: str, old: AbiSnapshot, new: AbiSnapshot, before: Release, after: Release
+    backend: str,
+    old: AbiSnapshot,
+    new: AbiSnapshot,
+    before: Release,
+    after: Release,
+    symbols: tuple[str, str],
 ) -> None:
     expected = {
         ("FUNC_DELETED", symbol)
         for index in (0, 1)
         if before[index] and not after[index]
-        for symbol in (MEMBER_SYMBOLS[index], SUBOBJECT_SYMBOLS[index])
+        for symbol in (symbols[index], SUBOBJECT_SYMBOLS[index])
     }
     verdict, _, _, findings = judged(old, new)
-    symbols = frozenset((*MEMBER_SYMBOLS, *SUBOBJECT_SYMBOLS))
-    exact = [(f.kind, f.symbol) for f in findings if f.symbol in symbols]
+    targets = frozenset((*symbols, *SUBOBJECT_SYMBOLS))
+    exact = [(f.kind, f.symbol) for f in findings if f.symbol in targets]
     expected_verdict = (
         ("API_BREAK" if backend == "castxml" else "BREAKING")
         if expected
@@ -128,7 +156,13 @@ def _check(
 
 
 def replay(
-    root: Path, cc: str, backend: str, edition: str, *, reduced: bool = False
+    root: Path,
+    cc: str,
+    backend: str,
+    edition: str,
+    *,
+    reduced: bool = False,
+    hidden_friends: bool = False,
 ) -> dict[str, object]:
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME[edition])
     if standard is None:
@@ -142,6 +176,7 @@ def replay(
             backend,
             state,
             explicit_equality=declared,
+            hidden_friends=hidden_friends,
         )
         for index, (state, declared) in enumerate(VARIANTS)
     }
@@ -169,8 +204,9 @@ def replay(
     ) != len(projected):
         raise ValueError("compiler observations differ from the Lean projection")
     pairs = sorted({(old, new) for old, new, _, _ in selected})
+    symbols = HIDDEN_FRIEND_SYMBOLS if hidden_friends else MEMBER_SYMBOLS
     for old, new in pairs:
-        _check(backend, releases[old][0], releases[new][0], old[0], new[0])
+        _check(backend, releases[old][0], releases[new][0], old[0], new[0], symbols)
     available = (True, True)
     explicit, _ = build(
         root / "manual-with-equality",
@@ -180,6 +216,7 @@ def replay(
         available,
         explicit_equality=True,
         manual_ordering=True,
+        hidden_friends=hidden_friends,
     )
     absent, _ = build(
         root / "manual-without-equality",
@@ -188,16 +225,18 @@ def replay(
         backend,
         available,
         manual_ordering=True,
+        hidden_friends=hidden_friends,
     )
     verdict, _, _, findings = judged(explicit, absent)
     exact = [
         (f.kind, f.symbol)
         for f in findings
-        if f.symbol in (*MEMBER_SYMBOLS, *SUBOBJECT_SYMBOLS)
+        if f.symbol in (*symbols, *SUBOBJECT_SYMBOLS)
     ]
-    if verdict != "API_BREAK" or exact != [
-        ("INLINE_FUNCTION_REMOVED", MEMBER_SYMBOLS[1])
-    ]:
+    expected_removals = [("INLINE_FUNCTION_REMOVED", symbols[1])]
+    if hidden_friends:
+        expected_removals.append(("HIDDEN_FRIEND_REMOVED", symbols[1]))
+    if verdict != "API_BREAK" or sorted(exact) != sorted(expected_removals):
         raise ValueError(
             f"{backend}: removing only equality returned {verdict} {exact}"
         )
@@ -205,6 +244,7 @@ def replay(
         "compiler": run([cc, "--version"], root).stdout.splitlines()[0],
         "backend": backend,
         "standard": edition,
+        "hidden_friends": hidden_friends,
         "reference_scenarios": len(reference),
         "executed_scenarios": len(selected),
         "checker_release_pairs": len(pairs),
@@ -220,10 +260,16 @@ def main() -> None:
     parser.add_argument("--backend", choices=("clang", "castxml"), default="castxml")
     parser.add_argument("--std", choices=EDITIONS, default=EDITIONS[0])
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--hidden-friends", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
         receipt = replay(
-            Path(work), args.cc, args.backend, args.std, reduced=args.reduced
+            Path(work),
+            args.cc,
+            args.backend,
+            args.std,
+            reduced=args.reduced,
+            hidden_friends=args.hidden_friends,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
