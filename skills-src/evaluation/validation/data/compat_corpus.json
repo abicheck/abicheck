@@ -14,7 +14,15 @@
       "expected_break_kinds": [],
       "ground_truth_source": "data/manifest.json[pair=T1_tbb_minor].expectation",
       "ground_truth_note": "minor within oneTBB 2021 series (libtbb.so.12)",
-      "prior_observation": "data/results.json: 3 libraries, 351 breaking findings in the recorded run_matrix.v2 run"
+      "prior_observation": "data/results.json: 3 libraries, 351 breaking findings in the recorded run_matrix.v2 run",
+      "suppressions": [
+        {
+          "symbol": "tbb::detail::r1::market",
+          "change_kind": "type_vtable_changed",
+          "reason": "The scheduler's internal market vtable has identical target order in both ELF files. The destructor moved in DWARF declaration order alone.",
+          "source": "oneTBB internal scheduler definition in 2021.5 https://github.com/uxlfoundation/oneTBB/blob/3df08fe234f23e732a122809b40eb129ae22733f/src/tbb/market.h#L55 and 2021.9 https://github.com/uxlfoundation/oneTBB/blob/a00cc3b8b5fb4d8115e9de56bf713157073ed68c/src/tbb/market.h#L53"
+        }
+      ]
     },
     {
       "pair": "T2_tbb_series",
