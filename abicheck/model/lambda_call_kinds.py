@@ -14,6 +14,7 @@ class LambdaCallKind(StrEnum):
     MEMBER = "member"
     STATIC = "static"
     EXPLICIT_OBJECT = "explicit_object"
+    DEDUCED_EXPLICIT_OBJECT = "deduced_explicit_object"
 
 
 def legacy_static_flags(kinds: dict[str, str] | None) -> dict[str, bool] | None:

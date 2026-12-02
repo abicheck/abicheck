@@ -93,16 +93,11 @@ def _check(
         )
 
 
-def replay(
-    root: Path, cc: str, backend: str, edition: str, *, reduced: bool = False
-) -> dict[str, object]:
-    standard = std_flag_for_driver(cc, STANDARD_BY_NAME[edition])
-    if standard is None:
-        raise ValueError(f"{cc} cannot select {edition}")
+def check_cxx20_rejects_explicit_object(root: Path, cc: str, source: str) -> None:
     older = run(
         [cc, "-std=c++20", "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
         root,
-        header(Form.EXPLICIT_OBJECT, False),
+        source,
         check=False,
     )
     if older.returncode != 1 or not any(
@@ -114,6 +109,15 @@ def replay(
         raise ValueError(
             f"expected strict C++20 rejection of an explicit object: {older.stderr}"
         )
+
+
+def replay(
+    root: Path, cc: str, backend: str, edition: str, *, reduced: bool = False
+) -> dict[str, object]:
+    standard = std_flag_for_driver(cc, STANDARD_BY_NAME[edition])
+    if standard is None:
+        raise ValueError(f"{cc} cannot select {edition}")
+    check_cxx20_rejects_explicit_object(root, cc, header(Form.EXPLICIT_OBJECT, False))
     variants = tuple(product(Form, (False, True)))
     releases = {
         state: build(root / f"release-{i}", cc, f"-std={standard}", backend, state)

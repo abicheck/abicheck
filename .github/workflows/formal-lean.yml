@@ -183,6 +183,8 @@ jobs:
           diff -u ../fixtures/lambda_static.csv "$RUNNER_TEMP/lambda-static.csv"
           lake env lean --run LambdaExplicitObjectExport.lean > "$RUNNER_TEMP/lambda-explicit-object.csv"
           diff -u ../fixtures/lambda_explicit_object.csv "$RUNNER_TEMP/lambda-explicit-object.csv"
+          lake env lean --run LambdaDeducedObjectExport.lean > "$RUNNER_TEMP/lambda-deduced-object.csv"
+          diff -u ../fixtures/lambda_deduced_object.csv "$RUNNER_TEMP/lambda-deduced-object.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -495,6 +497,9 @@ jobs:
           PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
             python -m abiforge.run.lambda_explicit_object "$RUNNER_TEMP/language/lambda-explicit-object-c++23.json" \
               --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_deduced_object "$RUNNER_TEMP/language/lambda-deduced-object-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
           python -m formal.experiments.constraint_overload "$RUNNER_TEMP/language/constraint-overload.json" \
             --cc "$CXX" --backend "$modern_backend" ${selection[@]+"${selection[@]}"}
           for std in c++17 c++20 c++23; do
@@ -566,6 +571,8 @@ jobs:
               --std c++26 --cc clang++ --backend "$backend" --reduced
             python -m abiforge.run.lambda_explicit_object "$RUNNER_TEMP/language/lambda-explicit-object-c++26-$backend.json" \
               --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.lambda_deduced_object "$RUNNER_TEMP/language/lambda-deduced-object-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
             for std in c++20 c++23 c++26; do
               python -m abiforge.run.using_enum "$RUNNER_TEMP/language/using-enum-$std-$backend.json" \
                 --std "$std" --cc clang++ --backend "$backend" --reduced
@@ -630,6 +637,8 @@ jobs:
               python -m abiforge.run.lambda_static "$RUNNER_TEMP/lambda-static-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"
               python -m abiforge.run.lambda_explicit_object "$RUNNER_TEMP/lambda-explicit-object-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.lambda_deduced_object "$RUNNER_TEMP/lambda-deduced-object-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"
             fi
             if (( EDITION >= 17 )); then

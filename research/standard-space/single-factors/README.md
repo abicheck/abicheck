@@ -52,13 +52,13 @@ Regenerate the per-edition lists with
 The replay column takes the union of heads in the earlier
 [paired receipts](paired-client-results.csv) and the acceptance, coroutine,
 preprocessor, line-marker, conditional-explicit, aggregate designator,
-three-way comparison, defaulted equality, hidden-friend equality, static lambdas,
+three-way comparison, defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index and enum-import
 replays at that exact edition. It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
 line-marker, conditional-explicit, aggregate designator, three-way comparison,
-defaulted equality, hidden-friend equality, static lambdas,
+defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index and enum-import
 schedules below. Annex A heads can have several alternatives with distinct
 semantic effects.
@@ -382,13 +382,47 @@ Both frontends attribute the declaration-form change to the public
 alias through saved snapshots. The earlier staticness table still
 provides evidence for ordinary and static operators. It leaves an
 explicit-object operator unobserved. This extends existing
-`lambda-declarator` and `parameter-declaration` obligations. Deduced
-explicit objects, templates, receiver-type changes within the same
-form, and indirect closure aliases remain open.
+`lambda-declarator` and `parameter-declaration` obligations. The next
+replay covers forwarding object templates. Other templates, receiver-type
+changes within the same form, and indirect closure aliases remain open.
 
 ```sh
 python -m abiforge.run.lambda_explicit_object explicit-object-full.json --std c++23
 python -m abiforge.run.lambda_explicit_object explicit-object-compact.json --std c++23 --reduced
+```
+
+### C++23 forwarding explicit-object lambda templates
+
+The fixture switches a named direct lambda alias between
+`this const Receiver&` and a forwarding object parameter. The forwarding
+form uses either `this auto&&` or `<class Self>(this Self&&, int)`. The
+compiler clients take the address of the concrete operator and check the
+exact `Receiver&` and `Receiver&&` function pointer specializations.
+A fourth client calls the same stable export in every release.
+
+Lean proves a minimum of **10 out of 64** logical scenarios for the ordered
+forms and both release-acceptance results. Within this fixture, the lvalue
+and rvalue specialization clients have the same acceptance pair, so one
+represents both. The compiler still checks every client. Abicheck compares
+16 reference or four representative release pairs and checks the spelling
+controls separately. GCC and Clang confirm the projection in C++23 and
+C++26. Strict C++20 rejects the forwarding declaration.
+
+Both header frontends retain the compiler's primary call template and
+attribute `typedef_base_changed` to the exact alias when the form changes.
+Saved snapshots carry the form even when the header instantiates the
+template. Plain and named template spellings have the same recorded form.
+Clang's separate comparison of printed typedef spellings can still report
+a generic typedef change for that edit.
+
+An independent `this const auto&` control accepts the lvalue client and
+rejects the rvalue client. Abicheck leaves that form unobserved in the new
+classification. General receiver changes, constraints, additional deduced
+parameters, and indirect aliases remain outside this certificate.
+
+```sh
+python -m abiforge.run.lambda_deduced_object deduced-object-full.json --std c++23
+python -m abiforge.run.lambda_deduced_object deduced-object-compact.json --std c++23 --reduced
 ```
 
 ### How many scenarios a rule needs
