@@ -57,6 +57,12 @@ rationale and the `binaries/` staging this depends on.
 
 ## When to move past this scenario
 
+- **You ship an installed SDK and need header-aware comparisons for several
+  client compilers.** Use `compare-clients` with a stored bundle-facts
+  baseline for each client. It writes a full bundle report per client and
+  can reuse captures across clients. The [SDK matrix example][sdk-matrix]
+  assigns four CPU libraries to GCC/CastXML or native Clang and two SYCL
+  libraries to a shared `icpx -fsycl` profile.
 - **Your libraries don't actually depend on one another** — you just build
   them together — → [S15: Multiple Independent Targets](multi-dso-project.md).
 - **You want deeper (header/build/source) evidence for one specific member**
@@ -69,3 +75,5 @@ rationale and the `binaries/` staging this depends on.
 - [Which Scenario Am I?](../index.md) — the full scenario index.
 - [Multi-Binary Releases](../../use/multi-binary.md) — the canonical bundle-analysis reference.
 - [`publish-baseline`/`update-main-baseline` Reference](../../reference/publish-baseline.md) — how a bundle baseline is staged.
+
+[sdk-matrix]: ../../use/scanner-setup-by-toolchain.md#comparing-an-installed-sdk-across-release-clients

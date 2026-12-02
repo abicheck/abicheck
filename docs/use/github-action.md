@@ -623,18 +623,20 @@ castxml-gcc:
 
 Paths in this map are relative to the matrix file. Each config uses the
 ordinary `profiles`, `release.bindings` and `release.libraries` settings.
-Select the same SYCL profile for the device libraries in both configs. The
-command compares the original SDK inventory for each baseline and writes
-`<client>.md` and `<client>.json`. It runs clients sequentially and returns
-the maximum of their compare exit codes.
+The command compares the complete SDK inventory for each client and writes
+`<client>.md` and `<client>.json`. It returns the largest client exit code.
+In GitHub Actions, the job summary lists each client's coverage, verdict,
+exit reason and report path, including clients that finish with different
+outcomes.
 
-A run shares a temporary snapshot directory across its clients. Reusable
-captures use the existing finished-snapshot cache, including its compiler,
-flags and header dependency checks, with compact JSON and zstd level 3.
-An incomplete cache key triggers a fresh extraction. The directory is removed
-after the run. To use this storage mode across separate CI commands, set
-`ABICHECK_TEMPORARY_SNAPSHOT_DIR` to a fresh job-owned directory and clean it
-up at job end. Temporary directories have no persistent-cache eviction quota.
+The default is one client worker. Set `jobs` to request more workers and
+`job-memory-gib` to estimate peak GiB per client. Available CPU and memory
+bound the worker count. Clients share cached captures when the binary and
+extraction inputs match, including the compiler, flags, macros and header
+dependencies. See the [shared SDK configuration and baseline archive
+example](scanner-setup-by-toolchain.md#comparing-an-installed-sdk-across-release-clients)
+for GCC and Clang clients sharing two SYCL libraries and a separate check
+against main.
 
 For Linux capture diagnostics, check out the abicheck source at the installed version, then run the following command from its root. Invoke `python scripts/profile_capture_walks.py
 dump ...` with the usual dump arguments. Its final stderr line gives the

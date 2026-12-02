@@ -458,6 +458,24 @@ project — a stable, reviewed-in-a-PR property of the release, not a
 per-invocation flag (CLI cleanup phase two, PR J; formerly
 `--bundle-system-providers libfoo,libbar`, one run at a time).
 
+#### External ELF providers
+
+A plain SONAME declares an expected external provider. To verify a specific
+staged ELF runtime, add its path with the `file:` prefix.
+
+```yaml
+bundle:
+  system_providers: ["file:/path/to/libsycl.so.8"]
+```
+
+When a consumer names that SONAME in `DT_NEEDED`, abicheck checks the
+runtime's dynamic export table for the imported symbol and its required
+version. In an unresolved import finding, the consumer library, symbol,
+`DT_NEEDED` list and evidence reason show whether a supplied runtime lacks
+the export or provider evidence is incomplete. A provider inside the old
+SDK that disappears from the new SDK is reported separately as a provider
+loss.
+
 ### `--bundle-facts-out PATH`
 
 Persist the OLD side's bundle facts (per-library snapshots plus the

@@ -217,6 +217,8 @@ release:
       includes: [include]
 scope:
   on_incomplete: block
+resource_limits:
+  max_bundle_facts_decode_nodes: 25000000
 ```
 
 `profile-map` replaces the named profile on the candidate side for every
@@ -227,6 +229,9 @@ inputs match. Each comparison checks its stored baseline's extraction provenance
 against the candidate's. Match the compiler versions, options, and header roots
 used to publish each snapshot. The matrix also accepts the flat form with
 `baseline` and `config` on each client entry.
+
+The example raises the stored snapshot decode limit for the large oneDAL SYCL
+umbrella header. For smaller SDKs, omit `resource_limits` to use the default.
 
 ```yaml
 - uses: abicheck/abicheck/actions/compare-clients@main
@@ -260,11 +265,9 @@ Use a second Action invocation with `reports: abi-reports/main` and a
 and the binary's SHA-256 separately. The label follows the workflow's choice
 of input. The hash identifies its contents.
 
-For an external ELF runtime you have staged on disk, add an explicit
-`file:` entry to `bundle.system_providers`, for example
-`"file:/path/to/libsycl.so.8"`. abicheck checks the SONAME, the exported
-symbol and its required version when the consumer names that runtime in
-`DT_NEEDED`. Plain SONAME entries represent expected external providers.
+If the SYCL runtime is staged outside the SDK, see [external ELF provider
+configuration](multi-binary.md#external-elf-providers) for verifying its
+versioned exports.
 
 The matrix uses a temporary snapshot cache by default. For repeated runs in
 the same job, set `ABICHECK_TEMPORARY_SNAPSHOT_DIR` to the same private
