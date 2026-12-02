@@ -60,7 +60,7 @@ certificate column covers the acceptance, coroutine, conditional branches,
 line-marker, conditional-explicit, aggregate designator, three-way comparison,
 defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index and enum-import
-schedules below. The forwarding and const lvalue lambda certificates cover
+schedules below. The forwarding and lvalue qualifier certificates cover
 additional alternatives of the already counted `lambda-declarator` and
 `parameter-declaration` heads in C++23 and C++26. Annex A heads can have
 several alternatives with distinct semantic effects.
@@ -452,13 +452,45 @@ const lvalue template has been instantiated. A same-named template whose
 object type is the unrelated identifier `constSelf` remains unclassified.
 The certificate covers client acceptance, with each compiler separately
 checking the exact pointer type required by each client. Mutable lvalue
-and volatile receivers, constrained or additional template parameters,
-and indirect aliases remain open. Clang can still report a separate
-change in the printed typedef spelling between equivalent declarations.
+and volatile lvalue receivers are covered by the expanded replay below.
+Clang can still report a separate change in the printed typedef spelling
+between equivalent declarations.
 
 ```sh
 python -m abiforge.run.lambda_const_object const-object-full.json --std c++23
 python -m abiforge.run.lambda_const_object const-object-compact.json --std c++23 --reduced
+```
+
+### C++23 lvalue qualifiers on explicit-object lambda templates
+
+The expanded replay adds `this auto&`, `this volatile auto&` and
+`this const volatile auto&` and their named template spellings. Combined
+with the earlier concrete, forwarding and const lvalue forms, this gives
+six forms and two spellings each. One frozen client calls the stable
+export. Six clients each recognize a single form by the exact operator
+pointer type. The four remaining clients use explicit lvalue reference
+template arguments with every cv combination. Reference collapsing
+makes each of those four clients compile against all five templates.
+
+Lean proves **132 of 1584** logical scenarios are necessary and sufficient
+to preserve the ordered forms and compiler acceptance against each
+release. The six same-form pairs have two possible acceptance pairs each.
+The 30 changed-form pairs have four each. The four clients with a
+reference template argument can share an acceptance representative for
+each ordered pair. AbiForge compiles all 11 clients against each of the
+12 headers and checks the exact pointer types. It compares 144 reference
+release pairs or 36 representative pairs, with additional spelling
+controls in both modes.
+
+GCC 14.2 and Clang 19.1.7 confirm full and compact results in C++23 and
+C++26 with both header frontends. Saved snapshots retain qualifier
+changes and the CLI reports them on the exact alias. Deduced by-value
+receivers, cv-qualified rvalue receivers, constrained templates,
+additional template parameters, and indirect aliases remain open.
+
+```sh
+python -m abiforge.run.lambda_const_object lvalue-full.json --std c++23 --all-lvalue-qualifiers
+python -m abiforge.run.lambda_const_object lvalue-compact.json --std c++23 --all-lvalue-qualifiers --reduced
 ```
 
 ### How many scenarios a rule needs

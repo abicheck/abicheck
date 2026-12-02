@@ -187,6 +187,15 @@ _LAMBDA_POINTER_FORMS: dict[str, str] = {
     LambdaCallKind.CONST_LVALUE_EXPLICIT_OBJECT: (
         "function template with const lvalue explicit object parameter"
     ),
+    LambdaCallKind.LVALUE_EXPLICIT_OBJECT: (
+        "function template with unqualified lvalue explicit object parameter"
+    ),
+    LambdaCallKind.VOLATILE_LVALUE_EXPLICIT_OBJECT: (
+        "function template with volatile lvalue explicit object parameter"
+    ),
+    LambdaCallKind.CONST_VOLATILE_LVALUE_EXPLICIT_OBJECT: (
+        "function template with const volatile lvalue explicit object parameter"
+    ),
 }
 
 

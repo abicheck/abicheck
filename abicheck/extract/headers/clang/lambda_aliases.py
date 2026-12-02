@@ -65,11 +65,24 @@ def _deduced_object_kind(record: dict[str, Any]) -> LambdaCallKind | None:
     spelling = spelling.strip()
     if spelling.endswith("&&") and spelling[:-2].strip() == receiver:
         return LambdaCallKind.DEDUCED_EXPLICIT_OBJECT
-    if spelling.endswith("&") and spelling[:-1].split() in (
-        ["const", receiver],
-        [receiver, "const"],
-    ):
-        return LambdaCallKind.CONST_LVALUE_EXPLICIT_OBJECT
+    if not spelling.endswith("&"):
+        return None
+    parts = spelling[:-1].split()
+    if parts and parts[-1] == receiver:
+        qualifiers = parts[:-1]
+    elif parts and parts[0] == receiver:
+        qualifiers = parts[1:]
+    else:
+        return None
+    match qualifiers:
+        case []:
+            return LambdaCallKind.LVALUE_EXPLICIT_OBJECT
+        case ["const"]:
+            return LambdaCallKind.CONST_LVALUE_EXPLICIT_OBJECT
+        case ["volatile"]:
+            return LambdaCallKind.VOLATILE_LVALUE_EXPLICIT_OBJECT
+        case ["const", "volatile"] | ["volatile", "const"]:
+            return LambdaCallKind.CONST_VOLATILE_LVALUE_EXPLICIT_OBJECT
     return None
 
 

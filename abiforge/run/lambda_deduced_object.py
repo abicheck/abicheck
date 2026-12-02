@@ -102,10 +102,15 @@ def build(
 
 
 def check_transition(
-    backend: str, old: AbiSnapshot, new: AbiSnapshot, before: str, after: str
+    backend: str,
+    old: AbiSnapshot,
+    new: AbiSnapshot,
+    before: str,
+    after: str,
+    *,
+    forms: tuple[str, ...] = (*DECLARATION_FORMS, CONST_LVALUE_FORM),
 ) -> None:
     verdict, _, _, findings = judged(old, new)
-    forms = (*DECLARATION_FORMS, CONST_LVALUE_FORM)
     exact = [
         (f.symbol, f.old_value, f.new_value)
         for f in findings

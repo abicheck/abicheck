@@ -1,4 +1,4 @@
-"""Replay the Lean schedule for const lvalue explicit-object lambda templates."""
+"""Replay Lean schedules for lvalue explicit-object lambda templates."""
 
 from __future__ import annotations
 
@@ -12,10 +12,13 @@ from typing import TYPE_CHECKING
 
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.lambda_const_object import (
+    BASE_FORMS,
     CLIENT_PREAMBLE,
     CLIENTS,
     DECLARATION_FORMS,
     KINDS,
+    QUALIFIERS_CLIENTS,
+    QUALIFIERS_PREAMBLE,
     Form,
     State,
     accepts,
@@ -32,15 +35,30 @@ if TYPE_CHECKING:
     from abiforge.checkers.abicheck import AbiSnapshot
 
 TABLE = Path(__file__).resolve().parents[2] / "formal/fixtures/lambda_const_object.csv"
+QUALIFIERS_TABLE = TABLE.with_name("lambda_lvalue_qualifiers.csv")
 
 
 def build(
-    root: Path, cc: str, flag: str, backend: str, state: State
+    root: Path,
+    cc: str,
+    flag: str,
+    backend: str,
+    state: State,
+    *,
+    all_lvalue_qualifiers: bool = False,
 ) -> tuple[AbiSnapshot, tuple[bool, ...]]:
     form, _ = state
     api, library = build_release(root, cc, flag, header(state))
-    expected = tuple(accepts(form, index) for index in range(len(CLIENTS)))
-    observed = compile_clients(root, cc, flag, CLIENT_PREAMBLE, CLIENTS, expected)
+    preamble, clients = (
+        (QUALIFIERS_PREAMBLE, QUALIFIERS_CLIENTS)
+        if all_lvalue_qualifiers
+        else (CLIENT_PREAMBLE, CLIENTS)
+    )
+    expected = tuple(
+        accepts(form, index, all_lvalue_qualifiers=all_lvalue_qualifiers)
+        for index in range(len(clients))
+    )
+    observed = compile_clients(root, cc, flag, preamble, clients, expected)
     snapshot = inspect(library, api, backend, [flag])
     if snapshot.lambda_call_kinds != {
         ALIAS: KINDS[form],
@@ -53,24 +71,40 @@ def build(
 
 
 def replay(
-    root: Path, cc: str, backend: str, edition: str, *, reduced: bool = False
+    root: Path,
+    cc: str,
+    backend: str,
+    edition: str,
+    *,
+    reduced: bool = False,
+    all_lvalue_qualifiers: bool = False,
 ) -> dict[str, object]:
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME[edition])
     if standard is None:
         raise ValueError(f"{cc} cannot select {edition}")
     flag = f"-std={standard}"
-    check_cxx20_rejects_explicit_object(root, cc, header((Form.CONST_LVALUE, False)))
-    states = tuple(product(Form, (False, True)))
+    forms = tuple(Form) if all_lvalue_qualifiers else BASE_FORMS
+    table = QUALIFIERS_TABLE if all_lvalue_qualifiers else TABLE
+    clients = QUALIFIERS_CLIENTS if all_lvalue_qualifiers else CLIENTS
+    check_cxx20_rejects_explicit_object(root, cc, header((forms[-1], False)))
+    states = tuple(product(forms, (False, True)))
     releases = {
-        state: build(root / f"release-{i}", cc, flag, backend, state)
+        state: build(
+            root / f"release-{i}",
+            cc,
+            flag,
+            backend,
+            state,
+            all_lvalue_qualifiers=all_lvalue_qualifiers,
+        )
         for i, state in enumerate(states)
     }
-    with TABLE.open() as source:
+    with table.open() as source:
         canonical = [
             ((Form(old), False), (Form(new), False), client)
             for old, new, client in (map(int, row) for row in csv.reader(source))
         ]
-    reference = list(product(states, states, range(len(CLIENTS))))
+    reference = list(product(states, states, range(len(clients))))
     selected = canonical if reduced else reference
 
     def observe(row: tuple[State, State, int]) -> tuple[Form, Form, bool, bool]:
@@ -91,12 +125,13 @@ def replay(
             releases[new][0],
             DECLARATION_FORMS[old[0]],
             DECLARATION_FORMS[new[0]],
+            forms=DECLARATION_FORMS,
         )
-    for kind in Form:
+    for kind in forms:
         plain, alternate = releases[kind, False][0], releases[kind, True][0]
         form = DECLARATION_FORMS[kind]
-        check_transition(backend, plain, alternate, form, form)
-        check_transition(backend, alternate, plain, form, form)
+        check_transition(backend, plain, alternate, form, form, forms=DECLARATION_FORMS)
+        check_transition(backend, alternate, plain, form, form, forms=DECLARATION_FORMS)
     return {
         "compiler": run([cc, "--version"], root).stdout.splitlines()[0],
         "backend": backend,
@@ -116,10 +151,16 @@ def main() -> None:
     parser.add_argument("--backend", choices=("clang", "castxml"), default="castxml")
     parser.add_argument("--std", choices=EDITIONS, default=EDITIONS[0])
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--all-lvalue-qualifiers", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
         receipt = replay(
-            Path(work), args.cc, args.backend, args.std, reduced=args.reduced
+            Path(work),
+            args.cc,
+            args.backend,
+            args.std,
+            reduced=args.reduced,
+            all_lvalue_qualifiers=args.all_lvalue_qualifiers,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

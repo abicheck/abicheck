@@ -16,6 +16,9 @@ class LambdaCallKind(StrEnum):
     EXPLICIT_OBJECT = "explicit_object"
     DEDUCED_EXPLICIT_OBJECT = "deduced_explicit_object"
     CONST_LVALUE_EXPLICIT_OBJECT = "const_lvalue_explicit_object"
+    LVALUE_EXPLICIT_OBJECT = "lvalue_explicit_object"
+    VOLATILE_LVALUE_EXPLICIT_OBJECT = "volatile_lvalue_explicit_object"
+    CONST_VOLATILE_LVALUE_EXPLICIT_OBJECT = "const_volatile_lvalue_explicit_object"
 
 
 def legacy_static_flags(kinds: dict[str, str] | None) -> dict[str, bool] | None:

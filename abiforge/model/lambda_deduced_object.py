@@ -47,6 +47,10 @@ def header(state: State, *, const_receiver: bool = False) -> str:
         if const_receiver
         else _DECLARATORS[deduced][alternate]
     )
+    return header_with_declarator(declarator)
+
+
+def header_with_declarator(declarator: str) -> str:
     return (
         "namespace api {\n"
         "struct Receiver {};\n"

@@ -1,4 +1,4 @@
-"""Persist const lvalue lambda receivers through the public saved-snapshot comparison."""
+"""Persist lvalue lambda receiver qualifiers through the public saved-snapshot comparison."""
 
 from __future__ import annotations
 
@@ -48,18 +48,24 @@ def test_const_object_lambda_form_survives_saved_compare(
         pytest.skip("requires Clang with C++23 explicit object parameters")
 
     paths = {}
+    forms = {}
     for label, form, alternate in (
         ("concrete", Form.CONCRETE, False),
         ("forwarding", Form.FORWARDING, False),
         ("const", Form.CONST_LVALUE, False),
         ("const-named", Form.CONST_LVALUE, True),
+        ("lvalue", Form.LVALUE, False),
+        ("volatile", Form.VOLATILE_LVALUE, False),
+        ("const-volatile", Form.CONST_VOLATILE_LVALUE, False),
+        ("const-volatile-named", Form.CONST_VOLATILE_LVALUE, True),
     ):
         source = header((form, alternate))
-        if label == "const-named":
+        if alternate:
             source += "\nusing Address = decltype(&api::Callback::operator()<api::Receiver>);\n"
         api, library = build_release(tmp_path / label, "clang++", "-std=c++23", source)
         snapshot = inspect(library, api, backend, ["-std=c++23"])
         paths[label] = tmp_path / f"{label}.json"
+        forms[label] = DECLARATION_FORMS[form]
         save_snapshot(snapshot, paths[label])
         restored = load_snapshot(paths[label])
         assert restored.lambda_call_kinds == {
@@ -72,15 +78,22 @@ def test_const_object_lambda_form_survives_saved_compare(
             old = replace(snapshot, lambda_call_kinds={"unchanged::Callback": "member"})
             save_snapshot(old, paths["older"])
 
-    concrete, forwarding, const = DECLARATION_FORMS
-    for before, after, expected in (
-        ("concrete", "const", [(concrete, const)]),
-        ("const", "concrete", [(const, concrete)]),
-        ("forwarding", "const", [(forwarding, const)]),
-        ("const-named", "forwarding", [(const, forwarding)]),
-        ("const", "const-named", []),
-        ("older", "forwarding", []),
+    for before, after, changed in (
+        ("concrete", "const", True),
+        ("const", "concrete", True),
+        ("forwarding", "const", True),
+        ("const-named", "forwarding", True),
+        ("const", "lvalue", True),
+        ("lvalue", "const", True),
+        ("lvalue", "volatile", True),
+        ("volatile", "lvalue", True),
+        ("volatile", "const-volatile", True),
+        ("const-volatile-named", "volatile", True),
+        ("const", "const-named", False),
+        ("const-volatile", "const-volatile-named", False),
+        ("older", "forwarding", False),
     ):
+        expected = [(forms[before], forms[after])] if changed else []
         report = tmp_path / f"{before}-to-{after}.json"
         result = subprocess.run(
             abicheck_command(

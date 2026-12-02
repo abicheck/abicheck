@@ -32,5 +32,6 @@ import AbiLean.LambdaStatic
 import AbiLean.LambdaExplicitObject
 import AbiLean.LambdaDeducedObject
 import AbiLean.LambdaConstObject
+import AbiLean.LambdaLvalueQualifiers
 import AbiLean.UsingEnumClassRetarget
 import AbiLean.UsingEnumRetarget
