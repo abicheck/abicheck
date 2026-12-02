@@ -14,6 +14,13 @@ theorem pack_acceptance (needAll needAny : Bool) (pack : List Bool) :
       ((!needAll || pack.all id) && (!needAny || pack.any id)) :=
   role_acceptance needAll needAny (pack.all id) (pack.any id)
 
+/-- Compare every value with the same target before applying the logical folds. -/
+theorem value_pack_acceptance (needAll needAny : Bool) (pack : List Int) (target : Int) :
+    LambdaConstraints.accepts (roleMask needAll needAny)
+      (summarize (pack.map (· == target))) =
+      ((!needAll || pack.all (· == target)) && (!needAny || pack.any (· == target))) := by
+  simpa [Function.comp_def] using pack_acceptance needAll needAny (pack.map (· == target))
+
 def arguments (client : Fin 8) : List Bool :=
   match client.val with
   | 0 => [false]
@@ -68,5 +75,36 @@ theorem canonical_size : canonical.length = 39 := rfl
 
 set_option maxRecDepth 8192 in
 theorem reference_size : reference.length = 512 := rfl
+
+/-- Compare the same fold with target zero and target one, in release order. -/
+def literalOutcome (requireAll reverse : Bool) (client : Fin 8) : Bool × Bool :=
+  let values := arguments client
+  let evaluate := fun target =>
+    if requireAll then values.all (· == target) else values.any (· == target)
+  (evaluate reverse, evaluate (!reverse))
+
+def literalCanonical : List (Fin 8) := [0, 1, 2, 3]
+
+theorem literal_covers (requireAll reverse : Bool) (client : Fin 8) :
+    literalOutcome requireAll reverse client ∈
+      literalCanonical.map (literalOutcome requireAll reverse) := by
+  have split : client = 0 ∨ client = 1 ∨ client = 2 ∨ client = 3 ∨
+      client = 4 ∨ client = 5 ∨ client = 6 ∨ client = 7 := by omega
+  rcases split with h | h | h | h | h | h | h | h <;> subst client <;>
+    cases requireAll <;> cases reverse <;> decide
+
+theorem literal_minimum_rows (requireAll reverse : Bool) (schedule : List (Fin 8))
+    (covered : ∀ client, literalOutcome requireAll reverse client ∈
+      schedule.map (literalOutcome requireAll reverse)) : 4 ≤ schedule.length := by
+  have unique : (literalCanonical.map (literalOutcome requireAll reverse)).Nodup := by
+    cases requireAll <;> cases reverse <;> decide
+  have subset : literalCanonical.map (literalOutcome requireAll reverse) ⊆
+      schedule.map (literalOutcome requireAll reverse) := by
+    intro key member
+    obtain ⟨client, _, equal⟩ := List.mem_map.mp member
+    exact equal ▸ covered client
+  simpa [literalCanonical] using PackIndexing.required_length
+    (literalCanonical.map (literalOutcome requireAll reverse))
+    (schedule.map (literalOutcome requireAll reverse)) unique subset
 
 end AbiLean.LambdaPackConstraints

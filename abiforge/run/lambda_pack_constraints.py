@@ -6,6 +6,8 @@ import argparse
 import csv
 import json
 import tempfile
+from collections.abc import Callable
+from dataclasses import dataclass
 from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -19,10 +21,13 @@ from abiforge.model.lambda_pack_constraints import (
     HEADS,
     MACRO_FOLD,
     NAMED_TYPE_CONSTRAINT,
+    VALUE_CLIENTS,
+    VALUE_PREAMBLE,
     expected_acceptance,
     header,
+    value_header,
 )
-from abiforge.run.lambda_constraints import check_transition
+from abiforge.run.lambda_constraints import check_constraint_finding, check_transition
 from abiforge.run.lambda_deduced_object import compile_clients
 from abiforge.run.lambda_explicit_object import check_cxx20_rejects_explicit_object
 from abiforge.run.lambda_static import EDITIONS, build_release
@@ -36,6 +41,38 @@ TABLE = (
     Path(__file__).resolve().parents[2] / "formal/fixtures/lambda_pack_constraints.csv"
 )
 MASKS = range(4)
+LITERAL_TABLE = TABLE.with_name("lambda_value_pack_literals.csv")
+
+
+@dataclass(frozen=True)
+class Fixture:
+    header: Callable[[State], str]
+    preamble: str
+    clients: tuple[str, ...]
+    controls: tuple[tuple[str, str, int, bool], ...]
+
+
+TYPE_PACK = Fixture(
+    header,
+    CLIENT_PREAMBLE,
+    CLIENTS,
+    (
+        ("named", NAMED_TYPE_CONSTRAINT, 1, True),
+        ("left-and", header((1, False), left=True), 1, True),
+        ("left-or", header((2, False), left=True), 2, True),
+        ("macro", MACRO_FOLD, 1, False),
+        ("binary", BINARY_FOLD, 1, False),
+    ),
+)
+VALUE_PACK = Fixture(
+    value_header,
+    VALUE_PREAMBLE,
+    VALUE_CLIENTS,
+    (
+        ("left-and", value_header((1, False), left=True), 1, True),
+        ("left-or", value_header((2, False), left=True), 2, True),
+    ),
+)
 
 
 def build(
@@ -47,10 +84,17 @@ def build(
     mask: int,
     *,
     observed: bool = True,
+    fixture: Fixture = TYPE_PACK,
+    literal: bool = True,
 ) -> tuple[AbiSnapshot, tuple[bool, ...], frozenset[str]]:
     api, library = build_release(root, cc, flag, source)
     results = compile_clients(
-        root, cc, flag, CLIENT_PREAMBLE, CLIENTS, expected_acceptance(mask)
+        root,
+        cc,
+        flag,
+        fixture.preamble,
+        fixture.clients,
+        expected_acceptance(mask, literal=literal),
     )
     snapshot = inspect(library, api, backend, [flag])
     table = snapshot.cxx_concept_constraints
@@ -73,22 +117,90 @@ def build(
         raise ValueError(
             f"{backend}: wrong pack constraint for {root.name}: {table[KEY]}"
         )
-    if mask == 2 and table[KEY] != table[SIBLING_KEY]:
+    if mask == 2 and literal and table[KEY] != table[SIBLING_KEY]:
         raise ValueError(f"{backend}: the same disjunction has different atoms")
     return snapshot, results, atoms
 
 
+def _literal_controls(
+    root: Path,
+    cc: str,
+    flag: str,
+    backend: str,
+    defaults: dict[int, AbiSnapshot],
+    *,
+    reduced: bool,
+) -> dict[str, int]:
+    with LITERAL_TABLE.open() as table:
+        canonical = [int(line) for line in table]
+    clients = range(len(VALUE_CLIENTS))
+    selected = canonical if reduced else clients
+    reference_count, selected_count = 0, 0
+    for mask, baseline in defaults.items():
+        releases = [
+            build(
+                root / f"literal-{mask}-{target}",
+                cc,
+                flag,
+                backend,
+                value_header((mask, False), literal=target),
+                mask,
+                fixture=VALUE_PACK,
+                literal=bool(target),
+            )
+            for target in (0, 1)
+        ]
+        check_constraint_finding(
+            backend, baseline, releases[1][0], None, "default vs literal 1"
+        )
+        for before, after in ((0, 1), (1, 0)):
+            old, new = releases[before], releases[after]
+            outcomes = list(zip(old[1], new[1], strict=True))
+            compact = [outcomes[client] for client in canonical]
+            if len(compact) != len(set(compact)) or set(compact) != set(outcomes):
+                raise ValueError(
+                    f"{backend}: fold {mask} literal outcomes differ from Lean"
+                )
+            check_constraint_finding(
+                backend,
+                old[0],
+                new[0],
+                "CONCEPT_CONSTRAINT_CHANGED",
+                f"fold {mask} literal {before} -> {after}",
+            )
+            reference_count += len(clients)
+            selected_count += len(selected)
+    return {
+        "literal_reference_scenarios": reference_count,
+        "literal_executed_scenarios": selected_count,
+    }
+
+
 def replay(
-    root: Path, cc: str, backend: str, edition: str, *, reduced: bool
+    root: Path,
+    cc: str,
+    backend: str,
+    edition: str,
+    *,
+    reduced: bool,
+    fixture: Fixture = TYPE_PACK,
 ) -> dict[str, object]:
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME[edition])
     if standard is None:
         raise ValueError(f"{cc} cannot select {edition}")
     flag = f"-std={standard}"
-    check_cxx20_rejects_explicit_object(root, cc, header((3, False)))
+    check_cxx20_rejects_explicit_object(root, cc, fixture.header((3, False)))
     states = tuple(product(MASKS, (False, True)))
     releases = {
-        state: build(root / f"release-{i}", cc, flag, backend, header(state), state[0])
+        state: build(
+            root / f"release-{i}",
+            cc,
+            flag,
+            backend,
+            fixture.header(state),
+            state[0],
+            fixture=fixture,
+        )
         for i, state in enumerate(states)
     }
     conjunction, disjunction, both = (releases[mask, False][2] for mask in (1, 2, 3))
@@ -100,7 +212,7 @@ def replay(
             ((old, False), (new, False), client)
             for old, new, client in (map(int, row) for row in csv.reader(schedule))
         ]
-    reference = list(product(states, states, range(len(CLIENTS))))
+    reference = list(product(states, states, range(len(fixture.clients))))
 
     def observe(row: tuple[State, State, int]) -> tuple[int, int, bool, bool]:
         old, new, client = row
@@ -120,15 +232,16 @@ def replay(
         plain, alternate = releases[mask, False][0], releases[mask, True][0]
         check_transition(backend, plain, alternate, mask, mask)
         check_transition(backend, alternate, plain, mask, mask)
-    for label, source, mask, recorded in (
-        ("named", NAMED_TYPE_CONSTRAINT, 1, True),
-        ("left-and", header((1, False), left=True), 1, True),
-        ("left-or", header((2, False), left=True), 2, True),
-        ("macro", MACRO_FOLD, 1, False),
-        ("binary", BINARY_FOLD, 1, False),
-    ):
+    for label, source, mask, recorded in fixture.controls:
         control, _, atoms = build(
-            root / label, cc, flag, backend, source, mask, observed=recorded
+            root / label,
+            cc,
+            flag,
+            backend,
+            source,
+            mask,
+            observed=recorded,
+            fixture=fixture,
         )
         baseline, _, expected_atoms = releases[mask, False]
         if recorded and atoms != expected_atoms:
@@ -138,7 +251,7 @@ def replay(
         check_transition(backend, baseline, control, mask, mask)
         check_transition(backend, control, baseline, mask, mask)
 
-    return {
+    receipt: dict[str, object] = {
         "compiler": run([cc, "--version"], root).stdout.splitlines()[0],
         "backend": backend,
         "standard": edition,
@@ -148,6 +261,12 @@ def replay(
         "checker_release_pairs": len(pairs),
         "compact_rows": projection,
     }
+    if fixture is VALUE_PACK:
+        defaults = {mask: releases[mask, False][0] for mask in (1, 2)}
+        receipt.update(
+            _literal_controls(root, cc, flag, backend, defaults, reduced=reduced)
+        )
+    return receipt
 
 
 def main() -> None:
@@ -157,10 +276,16 @@ def main() -> None:
     parser.add_argument("--backend", choices=("clang", "castxml"), default="castxml")
     parser.add_argument("--std", choices=EDITIONS, default=EDITIONS[0])
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--value-pack", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
         receipt = replay(
-            Path(work), args.cc, args.backend, args.std, reduced=args.reduced
+            Path(work),
+            args.cc,
+            args.backend,
+            args.std,
+            reduced=args.reduced,
+            fixture=VALUE_PACK if args.value_pack else TYPE_PACK,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

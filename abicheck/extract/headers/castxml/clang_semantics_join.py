@@ -102,8 +102,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: Version 22 preserves unary logical folds on direct closure aliases.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v22"
+#: Version 23 includes non-type packs and requires a resolved fold concept.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v23"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,

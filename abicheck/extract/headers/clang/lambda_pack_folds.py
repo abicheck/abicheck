@@ -61,6 +61,7 @@ def normalize_pack_folds(
     node: dict[str, Any],
     header: str,
     read: Callable[[str, int, int], str | None],
+    concept_name: Callable[[dict[str, Any]], str],
     *,
     implicit: bool = False,
 ) -> dict[str, Any] | None:
@@ -79,7 +80,15 @@ def normalize_pack_folds(
         ]
         if len(operands) != 1 or operands[0].get("kind") != "ConceptSpecializationExpr":
             return None
-        operand = normalize_pack_folds(operands[0], header, read)
+        concepts = [
+            child
+            for child in ast_inner(operands[0])
+            if isinstance(child, dict)
+            and child.get("kind") == "ImplicitConceptSpecializationDecl"
+        ]
+        if len(concepts) != 1 or concept_name(concepts[0]) == "?":
+            return None
+        operand = normalize_pack_folds(operands[0], header, read, concept_name)
         if operand is None:
             return None
         operator = (
@@ -92,7 +101,7 @@ def normalize_pack_folds(
     children = []
     for child in ast_inner(node):
         if isinstance(child, dict):
-            child = normalize_pack_folds(child, header, read)
+            child = normalize_pack_folds(child, header, read, concept_name)
             if child is None:
                 return None
         children.append(child)

@@ -152,10 +152,10 @@ def check_transition(
             if accepts(before, after)
             else "CONCEPT_CONSTRAINT_CHANGED"
         )
-    _check_finding(backend, old, new, kind, f"{before} -> {after}")
+    check_constraint_finding(backend, old, new, kind, f"{before} -> {after}")
 
 
-def _check_finding(
+def check_constraint_finding(
     backend: str,
     old: AbiSnapshot,
     new: AbiSnapshot,
@@ -193,9 +193,15 @@ def _check_literal_arguments(
         )
         snapshots.append(snapshot)
     zero, one = snapshots
-    _check_finding(backend, zero, one, "CONCEPT_CONSTRAINT_CHANGED", "literal 0 -> 1")
-    _check_finding(backend, one, zero, "CONCEPT_CONSTRAINT_CHANGED", "literal 1 -> 0")
-    _check_finding(backend, default, one, None, "defaulted vs explicit literal 1")
+    check_constraint_finding(
+        backend, zero, one, "CONCEPT_CONSTRAINT_CHANGED", "literal 0 -> 1"
+    )
+    check_constraint_finding(
+        backend, one, zero, "CONCEPT_CONSTRAINT_CHANGED", "literal 1 -> 0"
+    )
+    check_constraint_finding(
+        backend, default, one, None, "defaulted vs explicit literal 1"
+    )
 
 
 def replay(

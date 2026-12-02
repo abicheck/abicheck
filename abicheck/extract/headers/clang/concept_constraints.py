@@ -316,10 +316,7 @@ class _Collector:
         packs = [
             i for i, param in enumerate(parameters) if param.get("isParameterPack")
         ]
-        if packs and (
-            packs != [len(parameters) - 1]
-            or parameters[-1].get("kind") != "TemplateTypeParmDecl"
-        ):
+        if packs and packs != [len(parameters) - 1]:
             return
         key = LAMBDA_KEY_PREFIX + "::".join((*scope, name))
         value = self._associated_constraints(
@@ -374,7 +371,11 @@ class _Collector:
         for expr, implicit in constraints:
             if pack_header is not None:
                 normalized = normalize_pack_folds(
-                    expr, pack_header, self._read_span, implicit=implicit
+                    expr,
+                    pack_header,
+                    self._read_span,
+                    self._index.concept_name,
+                    implicit=implicit,
                 )
                 if normalized is None:
                     return None

@@ -517,7 +517,8 @@ including for templates with an already-instantiated specialization.
 The next replay covers top-level cv qualifiers on a by-value receiver.
 The constraint replays below cover direct aliases with one or two
 ordinary template type parameters, a type paired with an integer
-template parameter, and unary logical constraints on a trailing type pack.
+template parameter, and unary logical constraints on trailing type and
+integer packs.
 Indirect aliases remain open.
 
 ```sh
@@ -686,12 +687,47 @@ and binary folds lack a confirmed atom in this model and do not produce
 an alias constraint finding. These controls are verified separately.
 
 GCC 14.2 and Clang 19.1.7 confirm both schedules in C++23 and C++26
-with both frontends. Non-type packs, other fold operands and operators,
-and C++26 fold-expanded constraint subsumption remain open.
+with both frontends. The following replay covers integer packs.
+Other fold operands and operators and C++26 fold-expanded constraint
+subsumption remain open.
 
 ```sh
 python -m abiforge.run.lambda_pack_constraints lambda-pack-full.json --std c++23
 python -m abiforge.run.lambda_pack_constraints lambda-pack-compact.json --std c++23 --reduced
+```
+
+### C++23 unary logical constraints on an integer pack
+
+The fixture applies `Enabled<Values>` to an `int...` pack and varies
+whether all, any, both or neither of the folds are required. Each
+client takes the address of the exact specialization with a pack
+containing only zeroes, only ones, a mix or no elements. Lean's
+`value_pack_acceptance` theorem maps integer equality to the Boolean
+fold model. The required minimum remains **39 of 512** logical scenarios
+for the ordered constraints and client acceptance on the two releases.
+
+A separate schedule holds the operator fixed and replaces the comparison
+target between zero and one. Lean proves **4 of 8** clients are necessary
+and sufficient for each operator and direction. The empty pack, a
+zero-only pack, a one-only pack and a mixed pack distinguish the four
+acceptance pairs. Both schedules compile every client, including packs
+with repeated elements and both orders of the mixed pair.
+
+Clang and CastXML preserve the operator, resolved concept name and
+literal argument in the recorded constraint atom. The saved comparison
+reports changing either the operator or literal on the exact lambda alias.
+`Enabled<Values>` and `Enabled<Values, 1>` retain the same atom and
+compiler observations. An unresolved concept identity is treated as
+unavailable constraint evidence. GCC 14.2 and Clang 19.1.7 verify both
+schedules in C++23 and C++26 with both frontends.
+
+The compiler witness covers equality to zero or one. Other value
+predicates, template-template packs, binary folds, macro operators
+and fold-expanded subsumption remain open.
+
+```sh
+python -m abiforge.run.lambda_pack_constraints lambda-value-pack-full.json --std c++23 --value-pack
+python -m abiforge.run.lambda_pack_constraints lambda-value-pack-compact.json --std c++23 --value-pack --reduced
 ```
 
 ### How many scenarios a rule needs

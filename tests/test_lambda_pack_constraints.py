@@ -17,6 +17,7 @@ from abiforge.model.lambda_pack_constraints import (
     MACRO_FOLD,
     NAMED_TYPE_CONSTRAINT,
     header,
+    value_header,
 )
 from abiforge.run.lambda_static import build_release
 from abiforge.run.single_factors import inspect
@@ -25,8 +26,9 @@ from tests._abicheck_subprocess import abicheck_command
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ("clang", "castxml"))
+@pytest.mark.parametrize("value_pack", (False, True), ids=("type-pack", "value-pack"))
 def test_explicit_object_lambda_pack_constraints_survive_saved_compare(
-    tmp_path: Path, backend: str
+    tmp_path: Path, backend: str, value_pack: bool
 ) -> None:
     tools = ("clang++", "nm", "castxml") if backend == "castxml" else ("clang++", "nm")
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
@@ -53,19 +55,32 @@ def test_explicit_object_lambda_pack_constraints_survive_saved_compare(
 
     paths = {}
     encoded = {}
+    render = value_header if value_pack else header
+    arguments = "api::Neither, 1" if value_pack else "api::Neither, api::OnlyA"
+    controls = (
+        (
+            ("equivalent-and", value_header((1, False), literal=1)),
+            ("zero-and", value_header((1, False), literal=0)),
+            ("zero-or", value_header((2, True), literal=0)),
+        )
+        if value_pack
+        else (
+            ("equivalent-and", NAMED_TYPE_CONSTRAINT),
+            ("macro", MACRO_FOLD),
+            ("binary", BINARY_FOLD),
+        )
+    )
     for label, source in (
-        ("none", header((0, False))),
-        ("and", "// Élément\n" + header((1, False))),
-        ("or", header((2, True))),
+        ("none", render((0, False))),
+        ("and", "// Élément\n" + render((1, False))),
+        ("or", render((2, True))),
         (
             "both",
-            header((3, True))
-            + "\nusing Address = decltype(&api::Callback::operator()<api::Neither, api::OnlyA>);\n",
+            render((3, True))
+            + f"\nusing Address = decltype(&api::Callback::operator()<{arguments}>);\n",
         ),
-        ("named", NAMED_TYPE_CONSTRAINT),
-        ("left", header((2, False), left=True)),
-        ("macro", MACRO_FOLD),
-        ("binary", BINARY_FOLD),
+        ("left", render((2, False), left=True)),
+        *controls,
     ):
         api, library = build_release(tmp_path / label, "clang++", "-std=c++23", source)
         snapshot = inspect(library, api, backend, ["-std=c++23"])
@@ -84,21 +99,30 @@ def test_explicit_object_lambda_pack_constraints_survive_saved_compare(
 
     assert encoded["none"] == "conj:"
     assert encoded["and"] != encoded["or"]
-    assert encoded["and"] == encoded["named"]
+    assert encoded["and"] == encoded["equivalent-and"]
     assert encoded["or"] == encoded["left"]
     assert set(encoded["both"].removeprefix("conj:").split(",")) == {
         encoded["and"].removeprefix("conj:"),
         encoded["or"].removeprefix("conj:"),
     }
+    control_transitions = (
+        (
+            ("and", "zero-and", "concept_constraint_changed"),
+            ("zero-and", "and", "concept_constraint_changed"),
+            ("or", "zero-or", "concept_constraint_changed"),
+            ("zero-or", "or", "concept_constraint_changed"),
+        )
+        if value_pack
+        else (("macro", "and", None), ("or", "binary", None))
+    )
     for before, after, expected in (
         ("none", "and", "concept_tightened"),
         ("and", "both", "concept_tightened"),
         ("and", "or", "concept_constraint_changed"),
         ("or", "and", "concept_constraint_changed"),
-        ("and", "named", None),
+        ("and", "equivalent-and", None),
         ("or", "left", None),
-        ("macro", "and", None),
-        ("or", "binary", None),
+        *control_transitions,
     ):
         report = tmp_path / f"{before}-to-{after}.json"
         proc = subprocess.run(
