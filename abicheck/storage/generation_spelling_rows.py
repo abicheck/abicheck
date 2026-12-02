@@ -22,8 +22,7 @@ __all__ = ["SPELLING_MIGRATIONS"]
 
 SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     1: GenerationSpellingChange(
-        "85d745b9a (#1538): first stamped generation; the baseline every "
-        "later row is measured from, so it has nothing to migrate"
+        "85d745b9a (#1538): first stamped generation. Nothing to migrate."
     ),
     2: GenerationSpellingChange(
         "9d291e8df (#1589): header declaration-order witness, ELF "
@@ -797,7 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     106: GenerationSpellingChange("Re-dump for GCC friend evidence on concrete types."),
     107: GenerationSpellingChange("Re-dump headers for class-template arity."),
     108: GenerationSpellingChange("Re-dump C++ declarators, explicitness and <=>."),
-    109: GenerationSpellingChange(
-        "Re-dump primary C++ module interfaces to record qualified re-exported partitions."
-    ),
+    109: GenerationSpellingChange("Record C++ interface partition re-exports."),
 }
