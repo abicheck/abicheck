@@ -40,12 +40,12 @@ earlier campaign.
 
 | Edition | Registered heads / Annex A | Heads with compiler and checker replay | Heads with a scoped schedule certificate | Open registration gaps |
 | --- | ---: | ---: | ---: | ---: |
-| C++11 | 265 / 265 | 265 | — | 0 |
-| C++14 | 269 / 269 | 269 | 4 | 0 |
-| C++17 | 274 / 274 | 274 | 30 | 0 |
-| C++20 | 308 / 332 | 308 | 62 | 24 |
-| C++23 | 313 / 351 | 313 | 68 | 38 |
-| C++26 | 316 / 407 | 316 | 71 | 91 |
+| C++11 | 265 / 265 | 265 | 1 | 0 |
+| C++14 | 269 / 269 | 269 | 5 | 0 |
+| C++17 | 274 / 274 | 274 | 31 | 0 |
+| C++20 | 309 / 332 | 309 | 63 | 23 |
+| C++23 | 314 / 351 | 314 | 69 | 37 |
+| C++26 | 317 / 407 | 317 | 72 | 90 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -53,13 +53,13 @@ The replay column takes the union of heads in the earlier
 [paired receipts](paired-client-results.csv) and the acceptance, coroutine,
 preprocessor, line-marker, conditional-explicit, aggregate designator,
 three-way comparison, defaulted equality, hidden-friend equality,
-static and explicit-object lambdas, pack-index, enum-import, alternative operator and named Unicode
+static and explicit-object lambdas, pack-index, enum-import, alternative operator, named Unicode and basic assembly
 replays at that exact edition. It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
 line-marker, conditional-explicit, aggregate designator, three-way comparison,
 defaulted equality, hidden-friend equality, static and explicit-object lambdas,
-pack-index, enum-import, alternative operator and named Unicode
+pack-index, enum-import, alternative operator, named Unicode and basic assembly
 schedules below. The explicit-object lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
@@ -80,6 +80,43 @@ Regenerate the C++26 column from the pinned source with
 The C++26 open list includes module interfaces and imports, reflection and
 splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
+
+### How many scenarios suffice
+
+Each certificate names the rule's observations, covers all distinct
+observations in its reference matrix and proves a lower bound on the
+number of rows required. When a row has one observation key, a minimum
+schedule needs one representative per key. For keys that retain the exact
+release pair, count the distinct outcomes for that pair. Some certificates
+require a row to cover several obligations, such as both a compile
+outcome and a directed regression. Those bounds use the joint obligations.
+Compiler and checker replays test that the chosen keys preserve the stated
+observations on their named toolchain profiles.
+
+### Direct basic assembly in an inline function
+
+The witness exercises `asm-definition` in C++11 through C++17 and
+registers `asm-declaration` in C++20 through C++26. Each of six releases
+contains one or two no-ops written as an ordinary, adjacent or raw string
+literal. The reference matrix compares all **36** ordered release pairs.
+Lean proves that **4** rows are necessary and sufficient to preserve the
+ordered pair of emitted no-op counts, one row per ordered count pair.
+The compact run also checks four same-count spelling controls.
+
+GCC and Clang compile the client and GNU objdump confirms the exact x86-64
+instruction bytes in its exported function. Separate Clang and CastXML
+header comparisons return `NO_CHANGE`. With Clang source replay, the
+normal saved-snapshot comparison reports `inline_body_changed` on
+`fixture::produce` when the count changes in either direction.
+Different supported spellings of the same payload preserve the finding
+set. The extractor compares decoded direct basic strings when both sides
+retain payload evidence. CastXML source replay, macro expansion, extended
+assembly, other escape forms and general assembler equivalence remain open.
+
+```sh
+python -m formal.experiments.asm_declaration asm-full.json --std c++23 --cc g++
+python -m formal.experiments.asm_declaration asm-compact.json --std c++23 --cc clang++ --reduced
+```
 
 ### C++23 named universal character escapes
 

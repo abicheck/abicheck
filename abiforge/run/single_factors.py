@@ -26,6 +26,7 @@ from abiforge.model.aggregate_designators import (
     HEADS as DESIGNATOR_HEADS,
     MIN_EDITION as DESIGNATOR_EDITION,
 )
+from abiforge.model.asm_declaration import HEAD as ASM_HEAD, MIN_EDITION as ASM_EDITION
 from abiforge.model.compiler_inventory import optimizer_toggles, option_inventory
 from abiforge.model.conditional_explicit import (
     GRAMMAR_HEAD as CONDITIONAL_EXPLICIT_HEAD,
@@ -118,6 +119,8 @@ def grammar_inventory():
             registered.add(CONDITIONAL_EXPLICIT_HEAD)
         if edition.year >= DESIGNATOR_EDITION:
             registered.update(DESIGNATOR_HEADS)
+        if edition.year >= ASM_EDITION:
+            registered.add(ASM_HEAD)
         if edition.year >= THREE_WAY_EDITION:
             registered.update(THREE_WAY_HEADS)
         if edition.year >= 2020:

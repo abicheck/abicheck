@@ -215,6 +215,8 @@ jobs:
           diff -u ../fixtures/fold_disjunctive_base.csv "$RUNNER_TEMP/fold-disjunctive-base.csv"
           lake env lean --run NamedUnicodeExport.lean > "$RUNNER_TEMP/named-unicode.csv"
           diff -u ../fixtures/named_unicode.csv "$RUNNER_TEMP/named-unicode.csv"
+          lake env lean --run AsmDeclarationExport.lean > "$RUNNER_TEMP/asm-declaration.csv"
+          diff -u ../fixtures/asm_declaration.csv "$RUNNER_TEMP/asm-declaration.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -524,6 +526,11 @@ jobs:
           ln -s "$(command -v g++-14)" "$RUNNER_TEMP/lambda-compilers/g++"
           ln -s "$(command -v clang-19)" "$RUNNER_TEMP/lambda-compilers/clang"
           ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/lambda-compilers/clang++"
+          for std in c++11 c++14 c++17 c++20 c++23; do
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.asm_declaration "$RUNNER_TEMP/language/asm-declaration-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+          done
           PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
             python -m abiforge.run.named_unicode "$RUNNER_TEMP/language/named-unicode-c++23.json" \
               --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
@@ -635,6 +642,10 @@ jobs:
               --backend "$backend" --reduced
             python -m abiforge.run.named_unicode "$RUNNER_TEMP/language/named-unicode-c++26-$backend.json" \
               --cc clang++ --backend "$backend" --std c++26 --reduced
+            for cc in g++ clang++; do
+              python -m formal.experiments.asm_declaration "$RUNNER_TEMP/language/asm-declaration-c++26-$backend-$cc.json" \
+                --cc "$cc" --backend "$backend" --std c++26 --reduced
+            done
             python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-expanded-subsumption-c++26-$backend.json" \
               --cc clang++ --backend "$backend" --std c++26 --reduced
             python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-expanded-legacy-c++26-$backend.json" \

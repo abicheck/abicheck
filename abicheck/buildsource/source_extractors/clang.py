@@ -81,6 +81,7 @@ from .clang_command import (
     compile_unit_invocation,
 )
 from .clang_dump_errors import _missing_generated_header_hint, ast_or_raise
+from .clang_inline_asm import inline_asm_relation
 from .clang_macros import macros_from_preprocessor
 from .clang_node_predicates import (
     _SCOPE_NODE_KINDS,
@@ -179,7 +180,7 @@ from .launcher_env import effective_directory
 #: abicheck upgrade would otherwise silently keep serving the old label
 #: forever, since ``compute_tu_cache_key`` doesn't fold ``compiler_family``
 #: in on its own -- only the extractor version invalidates it).
-CLANG_EXTRACTOR_VERSION = "0.18"
+CLANG_EXTRACTOR_VERSION = "0.19"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -534,10 +535,9 @@ def _emit_function(
                 mangled_name=mangled,
                 signature_hash=_hash("sig", sig),
                 names=ctx.entity_names(name, mangled, node),
-                relations=relations,
+                relations=relations | inline_asm_relation(body, file),
                 ownership=_entity_ownership(visibility, origin),
-                # Alpha-rename the function's parameters together with the body so
-                # a parameter rename does not flip the fingerprint (ADR-030 #6).
+                # Normalize parameters together with the body (ADR-030 #6).
                 body_hash=_subtree_hash(body, _param_ids(node)),
                 source_location=loc,
                 visibility=visibility,

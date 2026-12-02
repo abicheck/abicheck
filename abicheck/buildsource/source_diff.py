@@ -731,15 +731,15 @@ def _diff_inline_bodies(
     old_i = _by_identity(old.reachable_inline_bodies)
     new_i = _by_identity(new.reachable_inline_bodies)
     changes: list[Change] = []
-    # Existence (removal) is not hash-derived, so it is gated separately below
-    # (structured_facts_comparable), not by opaque_hashes_comparable which only
-    # covers this loop's body-hash comparison.
+    # Removal is gated separately by structured_facts_comparable.
+    # Payload comparisons also require both sides to have recorded the payload.
     for key in (
         sorted(set(old_i) & set(new_i)) if compat.opaque_hashes_comparable else ()
     ):
         ov, nv = old_i[key], new_i[key]
         name = nv.qualified_name
-        if ov.body_hash != nv.body_hash:
+        before, after = ov.comparable_inline_bodies(nv)
+        if before != after:
             changes.append(
                 Change(
                     kind=ChangeKind.INLINE_BODY_CHANGED,
@@ -749,8 +749,8 @@ def _diff_inline_bodies(
                         "exported symbol change. Callers that inlined the old "
                         "body keep it until recompiled — a mixed-build/ODR risk."
                     ),
-                    old_value=ov.body_hash,
-                    new_value=nv.body_hash,
+                    old_value=before,
+                    new_value=after,
                     source_location=_loc(nv),
                 )
             )
