@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 383 / 407 | 383 | 139 | 24 |
+| C++26 | 385 / 407 | 385 | 141 | 22 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -64,8 +64,8 @@ conditional private fragments, namespaced module exports, primary module
 attributes, module line directives, keywords, Unicode identifiers, embedded
 resources, deleted function bodies, static assertion messages, class
 property sequences, structured bindings, condition declarations, friend type lists, simple
-template names, template-argument names, nested nofun declarators and type
-template-template defaults at that exact edition.
+template names, template-argument names, nested nofun declarators and type,
+variable and concept template-template defaults at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -82,7 +82,7 @@ schedule and the private fragment, namespaced module export, primary module
 attribute, module line directive, keyword, Unicode identifier,
 embedded-resource, deleted-body, static assertion message, class property
 sequence, structured binding, condition declaration, friend type list, deduced return and
-template-argument name, nofun declarator and type template-template default
+template-argument name, nofun declarator and type, variable and concept template-template default
 projections.
 The explicit-object
 lambda certificates cover
@@ -103,9 +103,9 @@ static lambdas add two. The C++26
 Regenerate the C++26 column from the pinned source with
 `python research/standard-space/single-factors/import_grammar.py --cxx26-source PATH_TO_DRAFT/source`.
 The C++26 open list includes reflection and splicing, annotations,
-contracts, expansion statements, the pack-index template name, concept and
-variable template-template parameters, and remaining declaration and type
-forms. A registered head can also have open alternatives or checker gaps.
+contracts, expansion statements, the pack-index template name, and remaining
+declaration and type forms. A registered head can also have open alternatives
+or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
 
@@ -123,8 +123,8 @@ Clang and the CastXML Clang join normalize the qualified name from the
 AST's source range. Both report an exact `template_param_default_changed`
 and `API_BREAK` when a default switches templates with the ELF export
 unchanged. Spelling-only pairs yield `NO_CHANGE` with the default recorded.
-Macro expansions and qualifiers that contain a template-id remain
-unrecorded when the AST gives only the source spelling.
+Multi-token macro expansions and qualifiers that contain a template-id
+remain unrecorded when the AST gives only the source spelling.
 
 The [Lean certificate](../../../formal/lean/AbiLean/TypeTemplateDefaults.lean)
 requires 16 of the 256 ordered comparisons to preserve both selected
@@ -135,6 +135,42 @@ controls. GCC and Clang each run with both header backends.
 ```bash
 python -m formal.experiments.type_template_defaults type-template-defaults-full.json --cc g++ --backend castxml
 python -m formal.experiments.type_template_defaults type-template-defaults-compact.json --cc clang++ --reduced
+```
+
+### Variable and concept template-template defaults
+
+The C++26 witness covers `variable-tt-parameter` and
+`concept-tt-parameter`. Each of two holders independently selects a default
+and a frozen client checks its variable value or concept truth value.
+Four forms use a literal name, an object-like macro, an argument to a
+function-like macro and an object-like alias chain. Clang 22 compiles
+the releases and rejects using a concept as the variable template
+default or a variable template as the concept default.
+
+The Clang default reader uses the original spelling only when both ends
+of the AST range identify the same expansion and the same source token.
+Changing a default through any of the four forms reports the exact
+`template_param_default_changed` and `API_BREAK` with the ELF export
+unchanged. Spelling controls yield `NO_CHANGE` with both defaults
+recorded. The CastXML join shares the reader. A separate C++20 witness
+tests type defaults through both backends. The variable and concept
+witness uses the Clang header backend. Multi-token or synthesized
+macro spellings and overload identity between otherwise identical
+function templates of the three parameter categories remain open.
+
+The shared [Lean certificate](../../../formal/lean/AbiLean/TypeTemplateDefaults.lean)
+proves a minimum of **16 of 256** pairs for both ordered selections.
+There are **nine** distinct exact report outcomes. Each holder is
+unchanged, changes to its first template, or changes to its second,
+and the two holders are independent. The nine representatives are
+included in the 16-pair replay and have the same reports as the full
+run. Each replay also checks 12 spelling pairs.
+
+Select Clang 22 as `clang` and `clang++` to replay both schedules.
+
+```bash
+python -m formal.experiments.type_template_defaults variable-concept-full.json --cc clang++ --variable-and-concept
+python -m formal.experiments.type_template_defaults variable-concept-compact.json --cc clang++ --variable-and-concept --reduced
 ```
 
 ### Nested nofun declarators

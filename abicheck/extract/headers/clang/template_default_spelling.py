@@ -123,6 +123,24 @@ def _expression_spelling(node: dict[str, Any]) -> str | None:
     return None
 
 
+def _token_location(location: Any) -> tuple[str, int, int] | None:
+    if not isinstance(location, dict):
+        return None
+    path, offset, length = (
+        location.get("file"),
+        location.get("offset"),
+        location.get("tokLen"),
+    )
+    if (
+        isinstance(path, str)
+        and not path.startswith("<")
+        and isinstance(offset, int)
+        and isinstance(length, int)
+    ):
+        return path, offset, length
+    return None
+
+
 def _template_name_spelling(
     arg: dict[str, Any], source_span: Callable[[str, int, int], str | None]
 ) -> str | None:
@@ -132,8 +150,8 @@ def _template_name_spelling(
     range. The span runs from the first to the last token of the range, and is
     read through *source_span* (byte offsets into the file the range names).
     It must be a possibly qualified identifier with an optional final
-    ``template`` disambiguator. Macro expansions and template-id qualifiers
-    are unrecorded.
+    ``template`` disambiguator. A macro is readable only if both ends name
+    the same expansion and the same single spelling token.
     """
     range_ = arg.get("range") or {}
     begin = range_.get("begin") or {}
@@ -142,6 +160,20 @@ def _template_name_spelling(
     start = begin.get("offset")
     stop = end.get("offset")
     tok_len = end.get("tokLen")
+    if "expansionLoc" in begin or "expansionLoc" in end:
+        spelling = _token_location(begin.get("spellingLoc"))
+        expansion = _token_location(begin.get("expansionLoc"))
+        if (
+            spelling is None
+            or expansion is None
+            or spelling != _token_location(end.get("spellingLoc"))
+            or expansion != _token_location(end.get("expansionLoc"))
+        ):
+            return None
+        path, start, tok_len = spelling
+        stop = start
+    elif end.get("file", path) != path:
+        return None
     if not (
         isinstance(path, str)
         and isinstance(start, int)

@@ -37,8 +37,32 @@ already in ``_resolve_force_cpp`` found nothing.
 
 from __future__ import annotations
 
+import pytest
+
 from abicheck.dumper import _resolve_force_cpp
 from abicheck.extract.headers.ast_config import _header_declared_identifiers
+
+
+@pytest.mark.parametrize(
+    ("qualifiers", "return_type", "specifier"),
+    (
+        ("", "", "override"),
+        (" const &", "", "final"),
+        (" volatile &&", "", "override final"),
+        (" const volatile &&", " -> int", "final override"),
+        ("&&", "->int", "override"),
+    ),
+)
+def test_member_virtual_specifiers_indicate_cpp(
+    tmp_path, qualifiers: str, return_type: str, specifier: str
+) -> None:
+    header = tmp_path / "api.h"
+    result = "auto" if return_type else "int"
+    header.write_text(
+        f"struct Derived : Base {{ {result} f(){qualifiers}{return_type} {specifier}; }};\n",
+        encoding="utf-8",
+    )
+    assert _resolve_force_cpp(None, [header], None, ())
 
 
 class TestResolveForceCppExportedSymbolEvidence:

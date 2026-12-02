@@ -1,4 +1,4 @@
-"""Replay qualified type template-template defaults against typed clients."""
+"""Replay template-template defaults against typed clients."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from abicheck.workflows.compare.execute import run_compare_request
 from abicheck.workflows.request_inputs import InputSpec
 from abicheck.workflows.service_requests import CompareRequest
 from abiforge.checkers.abicheck import snapshot
+from abiforge.model import variable_concept_template_defaults as variable_concept
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.simple_template_names import STATES, State
 from abiforge.model.type_template_defaults import DEFAULTS, HOLDERS, header
@@ -26,17 +27,32 @@ Selection = tuple[int, int]
 
 
 def build(
-    root: Path, cc: str, flag: str, backend: str, state: State
+    root: Path,
+    cc: str,
+    flag: str,
+    backend: str,
+    state: State,
+    *,
+    variable_and_concept: bool = False,
 ) -> tuple[Path, Selection]:
-    api, library = build_release(root, cc, flag, header(state))
+    make_header = variable_concept.header if variable_and_concept else header
+    probes = (
+        variable_concept.PROBES
+        if variable_and_concept
+        else tuple(
+            tuple(f"__is_same({holder}<>::result, {name}<int>)" for name in DEFAULTS)
+            for holder in HOLDERS
+        )
+    )
+    api, library = build_release(root, cc, flag, make_header(state))
     observed = []
-    for holder, expected in zip(HOLDERS, state[:2], strict=True):
+    for expressions, expected in zip(probes, state[:2], strict=True):
         accepted = []
-        for index, template in enumerate(DEFAULTS):
+        for index, expression in enumerate(expressions):
             result = run(
                 [cc, flag, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
                 root,
-                f'#include "api.hpp"\nstatic_assert(__is_same({holder}<>::result, {template}<int>));\n',
+                f'#include "api.hpp"\nstatic_assert({expression});\n',
                 check=False,
             )
             if result.returncode == 0:
@@ -44,9 +60,9 @@ def build(
             elif (
                 result.returncode != 1 or "static assertion failed" not in result.stderr
             ):
-                raise ValueError((state, holder, result.stderr))
+                raise ValueError((state, expression, result.stderr))
         if accepted != [expected]:
-            raise ValueError((state, holder, accepted))
+            raise ValueError((state, expressions, accepted))
         observed.append(accepted[0])
     first, second = observed
     snap = snapshot(
@@ -64,21 +80,28 @@ def build(
     return stored, (first, second)
 
 
-def expected_changes(old: Selection, new: Selection) -> list[tuple[str, str, str, str]]:
+def expected_changes(
+    old: Selection, new: Selection, *, variable_and_concept: bool = False
+) -> list[tuple[str, str, str, str]]:
+    holders = variable_concept.HOLDERS if variable_and_concept else HOLDERS
+    names = variable_concept.DEFAULTS if variable_and_concept else (DEFAULTS, DEFAULTS)
     return sorted(
         (
             "template_param_default_changed",
             holder,
-            repr((DEFAULTS[before],)),
-            repr((DEFAULTS[after],)),
+            repr((choices[before],)),
+            repr((choices[after],)),
         )
-        for holder, before, after in zip(HOLDERS, old, new, strict=True)
+        for holder, choices, before, after in zip(holders, names, old, new, strict=True)
         if before != after
     )
 
 
 def compare(
-    old: tuple[Path, Selection], new: tuple[Path, Selection]
+    old: tuple[Path, Selection],
+    new: tuple[Path, Selection],
+    *,
+    variable_and_concept: bool = False,
 ) -> dict[str, object]:
     diff = run_compare_request(
         CompareRequest(InputSpec(path=old[0]), InputSpec(path=new[0]), depth="headers")
@@ -86,7 +109,9 @@ def compare(
     findings = sorted(
         (c.kind.value, c.symbol, c.old_value, c.new_value) for c in diff.changes
     )
-    expected = expected_changes(old[1], new[1])
+    expected = expected_changes(
+        old[1], new[1], variable_and_concept=variable_and_concept
+    )
     verdict = "API_BREAK" if expected else "NO_CHANGE"
     gaps = [
         note
@@ -100,28 +125,66 @@ def compare(
     return dict(verdict=verdict, findings=findings)
 
 
-def replay(root: Path, cc: str, backend: str, *, reduced: bool) -> dict[str, object]:
+def replay(
+    root: Path,
+    cc: str,
+    backend: str,
+    *,
+    reduced: bool,
+    variable_and_concept: bool = False,
+) -> dict[str, object]:
     std = std_flag_for_driver(cc, STANDARD_BY_NAME["c++26"])
     if std is None:
         raise ValueError(f"{cc} cannot select C++26")
     flag = f"-std={std}"
-    invalid = run(
-        [cc, flag, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
-        root,
-        header((0, 0, 1)).replace(
-            "choices::template First", "choices::template NotATemplate"
-        ),
-        check=False,
+    invalid_inputs = (
+        (
+            (
+                variable_concept.header((0, 0, 0)).replace(
+                    "auto V = Small", "auto V = Accepts"
+                ),
+                "variable template",
+            ),
+            (
+                variable_concept.header((0, 0, 0)).replace(
+                    "concept C = Accepts", "concept C = Small"
+                ),
+                "template argument does not refer to a concept",
+            ),
+        )
+        if variable_and_concept
+        else (
+            (
+                header((0, 0, 1)).replace(
+                    "choices::template First", "choices::template NotATemplate"
+                ),
+                "NotATemplate",
+            ),
+        )
     )
-    if (
-        invalid.returncode != 1
-        or "NotATemplate" not in invalid.stderr
-        or "error:" not in invalid.stderr
-    ):
-        raise ValueError((cc, invalid.stderr))
+    for source, diagnostic in invalid_inputs:
+        invalid = run(
+            [cc, flag, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
+            root,
+            source,
+            check=False,
+        )
+        if (
+            invalid.returncode != 1
+            or diagnostic not in invalid.stderr
+            or "error:" not in invalid.stderr
+        ):
+            raise ValueError((cc, invalid.stderr))
 
     releases = {
-        state: build(root / f"release-{index}", cc, flag, backend, state)
+        state: build(
+            root / f"release-{index}",
+            cc,
+            flag,
+            backend,
+            state,
+            variable_and_concept=variable_and_concept,
+        )
         for index, state in enumerate(STATES)
     }
     canonical = {
@@ -142,7 +205,13 @@ def replay(root: Path, cc: str, backend: str, *, reduced: bool) -> dict[str, obj
         raise ValueError("Lean schedule differs from the ordered compiler selections")
 
     def row(old: State, new: State) -> dict[str, object]:
-        return dict(old=old, new=new, **compare(releases[old], releases[new]))
+        return dict(
+            old=old,
+            new=new,
+            **compare(
+                releases[old], releases[new], variable_and_concept=variable_and_concept
+            ),
+        )
 
     selection = compact if reduced else reference
     return dict(
@@ -167,9 +236,20 @@ def main() -> None:
     parser.add_argument("--cc", default="g++")
     parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument(
+        "--variable-and-concept",
+        action="store_true",
+        help="use variable and concept template parameters",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="abiforge-type-template-defaults-") as work:
-        receipt = replay(Path(work), args.cc, args.backend, reduced=args.reduced)
+        receipt = replay(
+            Path(work),
+            args.cc,
+            args.backend,
+            reduced=args.reduced,
+            variable_and_concept=args.variable_and_concept,
+        )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
 

@@ -25,15 +25,43 @@ pytestmark = [
 ]
 
 
-@pytest.mark.parametrize("backend", ("clang", "castxml"))
+@pytest.mark.parametrize(
+    ("backend", "variable_and_concept"),
+    (("clang", False), ("castxml", False), ("clang", True)),
+    ids=("clang-type", "castxml-type", "clang-variable-and-concept"),
+)
 def test_reports_qualified_default_changes_from_live_and_stored_headers(
-    tmp_path: Path, backend: str
+    tmp_path: Path, backend: str, variable_and_concept: bool
 ) -> None:
     std = std_flag_for_driver("clang++", STANDARD_BY_NAME["c++26"])
     if std is None:
         pytest.skip("Clang has no C++26 mode")
+    if variable_and_concept:
+        feature = run(
+            [
+                "clang++",
+                f"-std={std}",
+                "-pedantic-errors",
+                "-fsyntax-only",
+                "-x",
+                "c++",
+                "-",
+            ],
+            tmp_path,
+            "template<template<class> auto V, template<class> concept C> struct S;",
+            check=False,
+        )
+        if feature.returncode:
+            pytest.skip("Clang lacks variable and concept template-template parameters")
     original, changed, equivalent = (
-        build(tmp_path / side, "clang++", f"-std={std}", backend, state)
+        build(
+            tmp_path / side,
+            "clang++",
+            f"-std={std}",
+            backend,
+            state,
+            variable_and_concept=variable_and_concept,
+        )
         for side, state in (
             ("original", (0, 1, 0)),
             ("changed", (1, 0, 3)),
@@ -60,7 +88,9 @@ def test_reports_qualified_default_changes_from_live_and_stored_headers(
         return result.returncode, data["verdict"], data["run_outcome"]["gate"], findings
 
     for new in (changed, equivalent):
-        findings = expected_changes(original[1], new[1])
+        findings = expected_changes(
+            original[1], new[1], variable_and_concept=variable_and_concept
+        )
         expected = (
             (2, "API_BREAK", "potential_breaking", findings)
             if new == changed

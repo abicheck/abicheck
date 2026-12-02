@@ -414,8 +414,9 @@ _CPP_ONLY_PATTERNS = (
     re.compile(rb"\bconstexpr\b"),  # C++ constexpr
     re.compile(rb"\bnullptr\b"),  # C++ nullptr
     re.compile(rb"\bnoexcept\b"),  # C++ noexcept
+    # Consume qualifiers once. A run of ampersands has no competing tokenizations.
     re.compile(
-        rb"\)\s*(?:(?:const|volatile)\b\s*|&&?\s*)*(?:->[^;{}=]*?)?"
+        rb"\)\s*+(?:(?:const|volatile)\b\s*+|&\s*+)*+(?:->[^;{}=]*?)?"
         rb"\b(?:override|final)\b(?=\s*(?:[;{=\[]|override\b|final\b))"
     ),  # member virt-specifier
     re.compile(rb"\b(?:class|struct|union)\s+\w+\s+final\s*[:{]"),

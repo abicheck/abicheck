@@ -427,6 +427,35 @@ def test_template_template_default_is_spelled_from_its_source_name() -> None:
     assert spelled == ["Box2"]
 
 
+def test_template_template_default_replays_only_one_expanded_spelling_token() -> None:
+    from abicheck.extract.headers.clang.template_default_spelling import (
+        _template_param_default_spellings,
+    )
+
+    name = dict(file="h.hpp", offset=10, tokLen=4)
+    argument = dict(file="h.hpp", offset=30, tokLen=6)
+    begin = dict(spellingLoc=name, expansionLoc=argument)
+
+    def read(end: dict) -> list[str | None] | None:
+        param = {
+            "kind": "TemplateTemplateParmDecl",
+            "defaultArg": {"kind": "TemplateArgument"},
+            "inner": [
+                {"kind": "TemplateArgument", "range": {"begin": begin, "end": end}}
+            ],
+        }
+        spans = {(10, 14): "Box2", (10, 20): "Box2::Name"}
+        return _template_param_default_spellings(
+            _tpl_node(param), lambda _path, a, b: spans.get((a, b))
+        )
+
+    assert read(begin) == ["Box2"]
+    assert read(dict(begin, spellingLoc=dict(name, offset=16))) is None
+    assert read(dict(begin, expansionLoc=dict(argument, offset=45))) is None
+    assert read(dict(begin, spellingLoc=dict(name, file="<scratch space>"))) is None
+    assert read(dict(file="h.hpp", offset=16, tokLen=4)) is None
+
+
 def test_default_with_no_spelling_makes_the_whole_pattern_unrecorded() -> None:
     from abicheck.extract.headers.clang.template_default_spelling import (
         _template_param_default_spellings,

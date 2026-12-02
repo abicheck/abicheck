@@ -1087,6 +1087,7 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_template_argument_names.py",
             "tests/test_nofun_declarators.py",
             "tests/test_type_template_defaults.py",
+            "tests/test_template_default_header_backends.py",
         ),
         public_surfaces=("cli",),
         axes={

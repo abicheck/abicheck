@@ -210,6 +210,10 @@ from abiforge.model.unicode_identifiers import (
     MIN_EDITION as UNICODE_IDENTIFIER_EDITION,
 )
 from abiforge.model.using_enum import DECLARATION, DECLARATOR, MIN_EDITION
+from abiforge.model.variable_concept_template_defaults import (
+    HEADS as VARIABLE_CONCEPT_TEMPLATE_HEADS,
+    MIN_EDITION as VARIABLE_CONCEPT_TEMPLATE_EDITION,
+)
 
 if TYPE_CHECKING:
     from abiforge.checkers.abicheck import AbiSnapshot
@@ -284,6 +288,8 @@ def grammar_inventory():
             registered.update(NOFUN_HEADS)
         if edition.year >= TYPE_TEMPLATE_DEFAULT_EDITION:
             registered.update(TYPE_TEMPLATE_DEFAULT_HEADS)
+        if edition.year >= VARIABLE_CONCEPT_TEMPLATE_EDITION:
+            registered.update(VARIABLE_CONCEPT_TEMPLATE_HEADS)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:
