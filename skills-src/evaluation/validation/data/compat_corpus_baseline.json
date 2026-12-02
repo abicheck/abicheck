@@ -23,16 +23,24 @@
       "visibility_leak": 1
     },
     "O1_openssl_patch": {
-      "visibility_leak": 2
+      "declaration_coordinates_shifted (not evaluated)": 34,
+      "exported_not_public": 26,
+      "public_not_exported": 6472
     },
     "O2_openssl_minor": {
-      "func_added": 23,
+      "declaration_coordinates_shifted (not evaluated)": 34,
+      "exported_not_public": 26,
+      "func_added": 280,
+      "func_deprecated_added": 52,
       "imported_symbol_added": 17,
-      "public_surface_grew": 1,
+      "param_renamed": 4,
+      "public_dependency_role_changed": 2,
+      "public_not_exported": 6495,
+      "public_surface_grew": 2,
       "runtime_floor_raised": 1,
       "symbol_version_defined_added": 1,
       "symbol_version_required_added": 1,
-      "visibility_leak": 2
+      "type_added": 2
     },
     "P1_protobuf_patch": {
       "exported_object_alignment_reduced": 8,
