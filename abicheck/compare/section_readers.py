@@ -252,7 +252,9 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "var_deprecated": frozenset(
         ["binary", "debug", "declarations", "layout", "provenance", "semantic_ir"]
     ),
-    "var_values": frozenset(["binary", "declarations", "layout", "provenance"]),
+    "var_values": frozenset(
+        ["binary", "debug", "declarations", "layout", "provenance", "semantic_ir"]
+    ),
     "variables": frozenset(
         [
             "binary",

@@ -238,6 +238,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         tolerates={
             "canonical_ir": _CANONICAL,
             "declarations.constant_entity_ids": _LOOKUP,
+            "declarations.enums": _LOOKUP,
             "from_headers": _FROM_HEADERS,
         },
     ),
@@ -322,7 +323,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.types": _LOOKUP,
         },
     ),
-    "var_values": _NONE,
+    "var_values": DetectorInputs(tolerates={"from_headers": _FROM_HEADERS}),
     "type_kind_changes": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={

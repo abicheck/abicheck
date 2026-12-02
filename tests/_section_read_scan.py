@@ -20,6 +20,7 @@ the storage layer's own section partition (`legacy_sections._SECTION_FIELDS`).
 
 from __future__ import annotations
 
+from abicheck.storage.extension_facts import _HEADER_TABLES
 from abicheck.storage.legacy_sections import _SECTION_FIELDS
 from tests._snapshot_read_scan import snapshot_reads
 
@@ -27,12 +28,12 @@ from tests._snapshot_read_scan import snapshot_reads
 #: to the section their value is derived from (``None``: runtime-only, or the
 #: ``declarations`` container read, whose fields are listed separately).
 DERIVED_ATTRS: dict[str, str | None] = {
+    **{field: descriptor.section for field, descriptor in _HEADER_TABLES},
     "declarations": None,
     "function_map": "declarations",
     "variable_map": "declarations",
     "canonical_ir": "semantic_ir",
     "stale_fact_families": "debug",
-    "cxx_concept_constraints": "debug",
     "cu_stack_protector": "debug",
     "from_headers_inferred": "debug",
     "header_declaration_ids": None,
