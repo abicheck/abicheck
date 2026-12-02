@@ -180,7 +180,7 @@
       "abicheck/extract/headers/clang/scope.py": "5b7bf471b1e95184c97da44aed88c8f4b29b36f77699a44255c33a889ea3a4b3",
       "abicheck/extract/headers/clang/source_spans.py": "8615f8dd9cd3be5e1abe906b2996efea16829966030b53eadd163a9bdd94c643",
       "abicheck/extract/headers/clang/streaming.py": "21db95a9e99e3dd51bef00492f9b4eb046d0d3e9d32f3b511391dfdf704dbfff",
-      "abicheck/extract/headers/clang/string_literal_bytes.py": "9e5890e2bf942d9f2b6718fe0a4046f2533f4c6ef3ee43e46a5ed24fa0e0cf61",
+      "abicheck/extract/headers/clang/string_literal_bytes.py": "2b49f622c6efb0545c42e41bc96ff455e56c3a8ef404292614055ae51ac69ee4",
       "abicheck/extract/headers/clang/template_decl_walk.py": "ea3d022f01c86057a69229a5ecaba9d5a7b8a476445678c438dc6662bedfada0",
       "abicheck/extract/headers/clang/template_default_entries.py": "e41ae7fa73450560058c1cdd242837a6ba120597fdb224235a10efd50e8dbffd",
       "abicheck/extract/headers/clang/template_default_spelling.py": "f625de69128b82e554215edd876c592a77aefc4f7d72651e618fb459f7639185",
@@ -268,9 +268,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "6ff41c6bf880c8d8329b1c0b96858d26f42bfbbbc41a5a0accb5f05f76a0e110",
+    "fingerprint": "8959865bf27f16bd58ba1a341cd700261f40d0bdf424aae294590a387f4b5e7c",
     "generation": 109,
-    "reason": "Record C++ module imports and exports, contextual identifiers and UTF-8 export correlation."
+    "reason": "Record C++ module evidence, UTF-8 export correlation and wrapped narrow string initializer bytes."
   },
   "resolver": {
     "files": {

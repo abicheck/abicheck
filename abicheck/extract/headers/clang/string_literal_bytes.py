@@ -37,6 +37,13 @@ def initialized_string_bytes(node: dict[str, Any]) -> bytes | None:
         return None
     extent = int(shape[1])
     child = children[0]
+    # Braces and parentheses can wrap a single string literal initializer.
+    # A list of separate initializers has no single cooked string to decode.
+    while child.get("kind") in {"InitListExpr", "ParenExpr"}:
+        operands = ast_inner(child)
+        if len(operands) != 1 or not isinstance(operands[0], dict):
+            return None
+        child = operands[0]
     value = child.get("value")
     if (
         extent > _MAX_EXTENT

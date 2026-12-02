@@ -14,6 +14,10 @@ from abiforge.checkers.abicheck import snapshot
 from abiforge.model.string_literal_arrays import SUBJECT
 from abiforge.run.single_factors import run
 from formal.experiments.asm_declaration import build_release
+from formal.experiments.string_literal_arrays import (
+    build as build_string_release,
+    check_pair,
+)
 from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = [
@@ -117,3 +121,21 @@ def test_saved_string_array_comparison_uses_initialized_bytes(tmp_path, backend,
     left = capture("left", 17, r'"a\0BCDEFG\377"', before)
     right = capture("right", 17, r'"a\0BCDEFG\376"', after)
     check(left, right, (f"0x{before.hex()}", f"0x{after.hex()}"))
+
+
+def test_wrapped_conditional_escapes_keep_compiler_cooked_bytes(tmp_path):
+    plain, wrapped, changed = (0, 0, 0), (0, 0, 3), (1, 1, 3)
+    snapshots = {
+        state: build_string_release(
+            tmp_path / label, state, "c++23", "g++", "clang", conditional=True
+        )
+        for label, state in (
+            ("plain", plain),
+            ("wrapped", wrapped),
+            ("changed", changed),
+        )
+    }
+    assert check_pair(snapshots, plain, wrapped, conditional=True)["findings"] == []
+    assert check_pair(snapshots, wrapped, changed, conditional=True)["findings"] == [
+        ("constant_changed", SUBJECT, "0xc3a91b00000000", "0xc3b87100000000")
+    ]

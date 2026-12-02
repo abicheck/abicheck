@@ -14,13 +14,12 @@ from abicheck.workflows.compare.execute import run_compare_request
 from abicheck.workflows.request_inputs import InputSpec
 from abicheck.workflows.service_requests import CompareRequest
 from abiforge.checkers.abicheck import snapshot
+from abiforge.model import conditional_string_escape, string_literal_arrays
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.string_literal_arrays import (
     STATES,
     SUBJECT,
     State,
-    client,
-    header,
     initialized_bytes,
     semantics,
 )
@@ -32,13 +31,27 @@ TABLE = Path(__file__).resolve().parents[1] / "fixtures/string_literal_arrays.cs
 EDITIONS = ("c++20", "c++23", "c++26")
 
 
-def build(root: Path, state: State, standard: str, compiler: str, backend: str) -> Path:
+def build(
+    root: Path,
+    state: State,
+    standard: str,
+    compiler: str,
+    backend: str,
+    *,
+    conditional: bool = False,
+) -> Path:
+    model = conditional_string_escape if conditional else string_literal_arrays
+    if conditional:
+        standard = "gnu++" + standard.removeprefix("c++")
     flag = f"-std={standard}"
-    api, library = build_release(root, compiler, flag, header(state))
+    api, library = build_release(
+        root, compiler, flag, model.header(state), pedantic=not conditional
+    )
+    diagnostics = [] if conditional else ["-pedantic-errors"]
     run(
-        [compiler, flag, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
+        [compiler, flag, *diagnostics, "-fsyntax-only", "-x", "c++", "-"],
         root,
-        client(state),
+        model.client(state),
     )
     snap = snapshot(
         library, [api], version="1", is_cxx=True, backend=backend, gcc_options=flag
@@ -51,7 +64,7 @@ def build(root: Path, state: State, standard: str, compiler: str, backend: str) 
 
 
 def check_pair(
-    snapshots: dict[State, Path], old: State, new: State
+    snapshots: dict[State, Path], old: State, new: State, *, conditional: bool = False
 ) -> dict[str, object]:
     diff = run_compare_request(
         CompareRequest(
@@ -61,7 +74,12 @@ def check_pair(
             contract="all",
         )
     ).diff
-    before, after = initialized_bytes(old), initialized_bytes(new)
+    values = (
+        conditional_string_escape.initialized_bytes
+        if conditional
+        else initialized_bytes
+    )
+    before, after = values(old), values(new)
     expected = (
         [("constant_changed", SUBJECT, f"0x{before.hex()}", f"0x{after.hex()}")]
         if before != after
@@ -78,14 +96,51 @@ def check_pair(
 
 
 def replay(
-    root: Path, edition: str, compiler: str, backend: str, *, reduced: bool
+    root: Path,
+    edition: str,
+    compiler: str,
+    backend: str,
+    *,
+    reduced: bool,
+    conditional: bool = False,
 ) -> dict:
+    if conditional and edition == "c++20":
+        raise ValueError("the conditional escape witness starts at C++23")
     standard = std_flag_for_driver(compiler, STANDARD_BY_NAME[edition])
     if standard is None:
         raise ValueError(f"{compiler} does not support {edition}")
+    values = (
+        conditional_string_escape.initialized_bytes
+        if conditional
+        else initialized_bytes
+    )
+    profile = {}
+    if conditional:
+        strict = run(
+            [
+                compiler,
+                f"-std={standard}",
+                "-pedantic-errors",
+                "-fsyntax-only",
+                "-x",
+                "c++",
+                "-",
+            ],
+            root,
+            conditional_string_escape.header((0, 0, 0)),
+            check=False,
+        )
+        if strict.returncode not in (0, 1) or (strict.returncode and not strict.stderr):
+            raise ValueError((compiler, standard, strict.stderr))
+        profile["strict_accepts_conditional_escape"] = strict.returncode == 0
     snapshots = {
         state: build(
-            root / "-".join(map(str, state)), state, standard, compiler, backend
+            root / "-".join(map(str, state)),
+            state,
+            standard,
+            compiler,
+            backend,
+            conditional=conditional,
         )
         for state in STATES
     }
@@ -96,23 +151,24 @@ def replay(
             for left, right in (map(int, row) for row in csv.reader(file))
         ]
     reference = list(itertools.product(STATES, repeat=2))
-    reference_values = {
-        (initialized_bytes(a), initialized_bytes(b)) for a, b in reference
-    }
-    if reference_values != {
-        (initialized_bytes(a), initialized_bytes(b)) for a, b in compact
-    }:
+    reference_values = {(values(a), values(b)) for a, b in reference}
+    if reference_values != {(values(a), values(b)) for a, b in compact}:
         raise ValueError("Lean schedule differs from the compiler-checked byte arrays")
     selected = compact if reduced else reference
     return dict(
         edition=edition,
         compiler=compiler,
         backend=backend,
+        **profile,
         reference_scenarios=len(reference),
         executed_scenarios=len(selected),
-        rows=[check_pair(snapshots, a, b) for a, b in selected],
+        rows=[
+            check_pair(snapshots, a, b, conditional=conditional) for a, b in selected
+        ],
         spelling_controls=[
-            check_pair(snapshots, canonical[semantics(state)], state)
+            check_pair(
+                snapshots, canonical[semantics(state)], state, conditional=conditional
+            )
             for state in STATES
             if state[-1]
         ],
@@ -126,10 +182,16 @@ def main() -> None:
     parser.add_argument("--cc", default="g++")
     parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--conditional-escapes", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="abiforge-string-literal-") as work:
         receipt = replay(
-            Path(work), args.std, args.cc, args.backend, reduced=args.reduced
+            Path(work),
+            args.std,
+            args.cc,
+            args.backend,
+            reduced=args.reduced,
+            conditional=args.conditional_escapes,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

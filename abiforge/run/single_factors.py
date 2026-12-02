@@ -42,6 +42,10 @@ from abiforge.model.conditional_explicit import (
     GRAMMAR_HEAD as CONDITIONAL_EXPLICIT_HEAD,
     MIN_EDITION as CONDITIONAL_EXPLICIT_EDITION,
 )
+from abiforge.model.conditional_string_escape import (
+    HEADS as CONDITIONAL_STRING_HEADS,
+    MIN_EDITION as CONDITIONAL_STRING_EDITION,
+)
 from abiforge.model.config import STANDARD_BY_NAME, STANDARDS
 from abiforge.model.consumer_witnesses import (
     PROJECT_CONTROLS,
@@ -204,6 +208,8 @@ def grammar_inventory():
             registered.update(BUILTIN_FLOATING_HEADS)
         if edition.year >= STRING_LITERAL_EDITION:
             registered.update(STRING_LITERAL_HEADS)
+        if edition.year >= CONDITIONAL_STRING_EDITION:
+            registered.update(CONDITIONAL_STRING_HEADS)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:

@@ -33,15 +33,17 @@ State = tuple[bool, bool]
 Outcome = tuple[bool, ...]
 
 
-def build_release(root: Path, cc: str, flag: str, contents: str) -> tuple[Path, Path]:
+def build_release(
+    root: Path, cc: str, flag: str, contents: str, *, pedantic: bool = True
+) -> tuple[Path, Path]:
     root.mkdir()
     api, library = root / "api.hpp", root / "libprobe.so"
-    api.write_text(contents)
+    api.write_text(contents, encoding="utf-8")
     run(
         [
             cc,
             flag,
-            "-pedantic-errors",
+            *(["-pedantic-errors"] if pedantic else []),
             "-shared",
             "-fPIC",
             "-s",

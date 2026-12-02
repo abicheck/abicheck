@@ -44,8 +44,8 @@ earlier campaign.
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
-| C++23 | 346 / 351 | 346 | 102 | 5 |
-| C++26 | 349 / 407 | 349 | 105 | 58 |
+| C++23 | 349 / 351 | 349 | 105 | 2 |
+| C++26 | 352 / 407 | 352 | 108 | 55 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -55,7 +55,8 @@ preprocessor, line-marker, conditional-explicit, aggregate designator,
 three-way comparison, defaulted equality, hidden-friend equality,
 static and explicit-object lambdas, pack-index, enum-import, alternative
 operator, named Unicode, basic assembly, floating user-defined literal,
-built-in floating literal, narrow string array, character literal, elaborated
+built-in floating literal, narrow string array, conditional string escape,
+character literal, elaborated
 enum parameter, preprocessing-operator, size-suffix, label, direct module
 export, module name, named and macro-expanded module import, interface partition,
 global module fragment, private module fragment, complete module files with
@@ -68,6 +69,7 @@ line-marker, conditional-explicit, aggregate designator, three-way comparison,
 defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index, enum-import, alternative operator, named Unicode, basic assembly,
 floating user-defined literal, built-in floating literal, narrow string array,
+conditional string escape,
 character literal, elaborated enum parameter, preprocessing-operator,
 size-suffix, label, direct module export, module name, named and macro-expanded
 module import and interface partition schedules below, plus the shared global module and
@@ -97,6 +99,31 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Basic string characters and conditional escapes
+
+The `basic-s-char`, `conditional-escape-sequence` and
+`conditional-escape-sequence-char` witness independently edits a UTF-8
+payload character and an implementation-defined escape. GCC and Clang in
+GNU C++23 and GNU C++26 compile the array and verify all seven initialized
+bytes, including the terminator and padding. The receipt also records
+whether the same compiler accepts the escape with strict diagnostics.
+
+Direct UTF-8 and universal character names are crossed with a direct
+initializer and an initializer wrapped in braces and parentheses. abicheck
+reads the cooked Clang string through those wrappers. An edit to the bytes
+produces `constant_changed`. Wrapping or respelling the same payload
+preserves the report.
+
+The narrow string array Lean schedule needs 16 of 256 ordered pairs to
+retain the exact byte arrays on each side. All 16 releases and 12 spelling
+controls still run. The result applies to narrow UTF-8 strings and the
+tested GNU meaning of `\e` and `\q`.
+
+```bash
+python -m formal.experiments.string_literal_arrays conditional-full.json --std c++23 --conditional-escapes
+python -m formal.experiments.string_literal_arrays conditional-compact.json --std c++23 --conditional-escapes --reduced
+```
 
 ### Unicode start and continuation characters
 

@@ -567,6 +567,11 @@ jobs:
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.string_literal_arrays "$RUNNER_TEMP/language/string-literal-arrays-$std.json" \
                 --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            if [[ "$std" == c++23 ]]; then
+              PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+                python -m formal.experiments.string_literal_arrays "$RUNNER_TEMP/language/conditional-string-escape-$std.json" \
+                  --cc "$CXX" --backend "$modern_backend" --std "$std" --conditional-escapes ${selection[@]+"${selection[@]}"}
+            fi
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.character_literal_values "$RUNNER_TEMP/language/character-literal-values-$std.json" \
                 --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
@@ -777,6 +782,8 @@ jobs:
                 --cc "$cc" --backend "$backend" --std c++26 --reduced
               python -m formal.experiments.string_literal_arrays "$RUNNER_TEMP/language/string-literal-arrays-c++26-$backend-$cc.json" \
                 --cc "$cc" --backend "$backend" --std c++26 --reduced
+              python -m formal.experiments.string_literal_arrays "$RUNNER_TEMP/language/conditional-string-escape-c++26-$backend-$cc.json" \
+                --cc "$cc" --backend "$backend" --std c++26 --conditional-escapes --reduced
               python -m formal.experiments.character_literal_values "$RUNNER_TEMP/language/character-literal-values-c++26-$backend-$cc.json" \
                 --cc "$cc" --backend "$backend" --std c++26 --reduced
               python -m formal.experiments.elaborated_enum_parameters "$RUNNER_TEMP/language/elaborated-enum-parameters-c++26-$backend-$cc.json" \
