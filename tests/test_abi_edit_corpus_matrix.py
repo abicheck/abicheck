@@ -339,6 +339,21 @@ def test_union_member_edit_with_unrecorded_packing_keeps_the_member_claim() -> N
     assert unpacked.verdict_min == "BREAKING"
 
 
+def test_mixed_compilers_keep_separate_bitfield_layout_assertions() -> None:
+    edit = OP_BY_NAME["bitfield_barrier_removed_after_6"]
+    config = _cfg(producer=CLANG, flags=Flags(pack=1), header_backend="gcc")
+    header, debug = edit.expect(config).assertions
+    assert {row.key() for row in header.rows} == {
+        ("TYPE_FIELD_OFFSET_CHANGED", "Bits_brem6_after", "c", "24bit", "22bit"),
+    }
+    assert {row.key() for row in debug.rows} == {
+        ("STRUCT_FIELD_OFFSET_CHANGED", "Bits_brem6_after::c", "c", "32bit", "22bit"),
+        ("STRUCT_FIELD_OFFSET_CHANGED", "Bits_brem6_after::tail", "tail", "5", "4"),
+        ("STRUCT_SIZE_CHANGED", "Bits_brem6_after", None, "6", "5"),
+    }
+    assert len(edit.expect(config.with_(header_backend="clang")).assertions) == 1
+
+
 def test_32bit_stripped_packing_requires_both_layout_changes() -> None:
     op = OP_BY_NAME["record_became_packed"]
     stripped = _cfg(flags=Flags(bits=32), stripped=True)

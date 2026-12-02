@@ -203,6 +203,45 @@ def _ceiling(verdict: str, has_rows: bool) -> str | None:
     return "COMPATIBLE_WITH_RISK"
 
 
+def _debug_layout_rows(
+    runtime_rows: tuple[ExactRow, ...],
+    header_rows: tuple[ExactRow, ...],
+    records: tuple[Record, ...],
+) -> tuple[ExactRow, ...]:
+    """Express the compiler's distinct physical size and offset rows in DWARF units."""
+    bitfields = {
+        (record.name, member.name)
+        for record in records
+        for member in record.members
+        if member.width
+    }
+    shared_rows = set(header_rows)
+    out = []
+    for row in runtime_rows:
+        if row in shared_rows or row.kind not in {SIZE, OFFSET}:
+            continue
+        assert isinstance(row.old, Bits) and isinstance(row.new, Bits)
+        in_bits = (row.entity, row.member) in bitfields
+        old, new = (
+            (row.old.canonical, row.new.canonical)
+            if in_bits
+            else (str(row.old.n // 8), str(row.new.n // 8))
+        )
+        if row.kind == SIZE:
+            out.append(ExactRow("STRUCT_SIZE_CHANGED", row.entity, old=old, new=new))
+        else:
+            out.append(
+                ExactRow(
+                    "STRUCT_FIELD_OFFSET_CHANGED",
+                    f"{row.entity}::{row.member}",
+                    row.member,
+                    old,
+                    new,
+                )
+            )
+    return tuple(out)
+
+
 @dataclass(frozen=True)
 class _Plan:
     """One operator's old/new records and the new side's flags."""
@@ -222,11 +261,52 @@ class _Plan:
             producer=config.producer.family,
         )
         atoms = config.evidence_set.atoms
-        seen = {r.kind for r in rows if _KIND_NEEDS.get(r.kind, frozenset()) <= atoms}
-        verdict = _max_verdict(seen)
+        header_rows = rows
+        assertions: tuple[FindingAssertion, ...] = ()
+        if (
+            "H" in atoms
+            and "D" in atoms
+            and config.header_backend == "gcc"
+            and config.producer.family == "clang"
+        ):
+            # The native GCC header view can lay out packed bit-fields
+            # differently from the Clang-built artifact. Judge each view
+            # against the layout of the compiler that supplied it.
+            header_rows = expected_rows(
+                self.fixture.records,
+                self.new_records,
+                old_pack=config.flags.pack,
+                new_pack=new_flags.pack,
+                producer="gcc",
+            )
+            debug_rows = _debug_layout_rows(
+                rows, header_rows, (*self.fixture.records, *self.new_records)
+            )
+            if debug_rows:
+                assertions = (
+                    FindingAssertion(
+                        FindingScope(
+                            frozenset(r.kind for r in debug_rows),
+                            frozenset(r.entity for r in debug_rows),
+                        ),
+                        debug_rows,
+                        needs=frozenset({"D"}),
+                        why="physical layout recorded by the binary's compiler",
+                    ),
+                )
+        runtime_kinds = {
+            r.kind for r in rows if _KIND_NEEDS.get(r.kind, frozenset()) <= atoms
+        }
+        verdict = _max_verdict(runtime_kinds)
+        seen = {
+            r.kind for r in header_rows if _KIND_NEEDS.get(r.kind, frozenset()) <= atoms
+        }
+        seen.update(
+            row.kind for debug_assertion in assertions for row in debug_assertion.rows
+        )
         assertion = FindingAssertion(
             FindingScope(SCOPE_KINDS, frozenset(r.name for r in self.fixture.records)),
-            rows,
+            header_rows,
             why=f"{self.fixture.id} layout and declared members",
             kind_needs=_KIND_NEEDS,
         )
@@ -280,7 +360,7 @@ class _Plan:
             "verdict_min": verdict,
             "verdict_max": None if unknown_layout else _ceiling(verdict, bool(rows)),
             "undecided": unknown_layout,
-            "assertions": (assertion,),
+            "assertions": (assertion, *assertions),
         }
 
     def precondition(self, config: Config) -> str | None:
