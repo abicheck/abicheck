@@ -865,10 +865,14 @@ def test_the_generator_refuses_what_the_space_calls_a_conflict() -> None:
 
     for seed in SEEDS:
         has_string = "std_string" in space.seed_constructs(seed)
-        op = next(o for o in OPERATORS if o.applies_to(seed) and not o.features)
+        std = STANDARD_BY_NAME["c++17" if seed.lang == "c++" else "c17"]
+        op = next(
+            edit
+            for edit in OPERATORS
+            if edit.applies_to(seed) and not edit.features and edit.standard_ok(std)
+        )
         for flags in (Flags(), Flags(pack=1), Flags(short_enums=True), Flags(opt="O2")):
             bad = flags.pack is not None or flags.short_enums
-            std = STANDARD_BY_NAME["c++17" if seed.lang == "c++" else "c17"]
             build = Config(std=std, producer=GCC, flags=flags)
             assert (seed_conflict(seed, build) is not None) is (has_string and bad), (
                 seed.name,

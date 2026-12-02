@@ -105,7 +105,7 @@ def test_each_operator_only_changes_the_standard() -> None:
     for op, flag in (
         (_NOEXCEPT, "-std=c++17"),
         (_CHAR8, "-std=c++20"),
-        (_CONTROL, "-std=c++23"),
+        (_CONTROL, "-std=c++2b"),
     ):
         changed = op.edit(dict(seed.roles))
         assert changed == {"build.cflags": (flag, "")}
