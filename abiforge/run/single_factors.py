@@ -52,6 +52,10 @@ from abiforge.model.consumer_witnesses import (
     parameter_client,
     probe_manifest,
 )
+from abiforge.model.deleted_function_bodies import (
+    HEADS as DELETED_BODY_HEADS,
+    MIN_EDITION as DELETED_BODY_EDITION,
+)
 from abiforge.model.elaborated_enum_parameters import (
     EDITION as ELABORATED_ENUM_EDITION,
     HEAD as ELABORATED_ENUM_HEAD,
@@ -224,6 +228,8 @@ def grammar_inventory():
             registered.update(CONDITIONAL_STRING_HEADS)
         if edition.year >= EMBED_EDITION:
             registered.update(EMBED_HEADS)
+        if edition.year >= DELETED_BODY_EDITION:
+            registered.update(DELETED_BODY_HEADS)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:

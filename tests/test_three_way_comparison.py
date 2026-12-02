@@ -83,7 +83,7 @@ def test_defaulted_three_way_deletion_survives_saved_compare(
             "callable",
             "deleted",
             {("func_deleted", symbol) for symbol in SYMBOLS},
-            4 if backend == "clang" else 2,
+            2,
         ),
         ("deleted", "callable", set(), 0),
         ("callable", "spelled", set(), 0),

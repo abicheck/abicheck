@@ -595,6 +595,7 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
         ),
         fixed_by=(1519,),
         seed_tests=(
+            "tests/test_deleted_function_bodies.py",
             "tests/test_source_contract_direction.py",
             "tests/test_family_f4_heuristics.py",
         ),

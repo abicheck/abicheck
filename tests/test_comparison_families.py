@@ -90,7 +90,7 @@ def test_comparison_origins_survive_saved_compare(
         )
 
     report = tmp_path / "report.json"
-    source_break = 2 if backend == "castxml" else 4
+    source_break = 2
     lost_order = {
         ("func_deleted", symbol) for symbol in (symbols[0], SUBOBJECT_SYMBOLS[0])
     }

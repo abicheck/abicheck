@@ -69,7 +69,7 @@ def test_hidden_equality_deletion_survives_saved_compare(
     report = tmp_path / "report.json"
     for before, after, expected, exit_code in (
         ("callable", "private", [], 0),
-        ("callable", "deleted", ["func_deleted"], 2 if backend == "castxml" else 4),
+        ("callable", "deleted", ["func_deleted"], 2),
         ("private", "absent", ["hidden_friend_removed", "inline_function_removed"], 2),
         ("deleted", "absent", [], 0),
         ("exported", "deleted", ["func_deleted"], 4),

@@ -327,7 +327,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "func_deleted",
         _B,
-        impact="Function marked = delete; old binaries still call it, getting link error or UB.",
+        impact="Deletion prevents source calls. Old binaries lose compatibility when a required export disappears.",
         description_template="Function explicitly deleted (= delete): {name}",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,

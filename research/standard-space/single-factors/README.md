@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 363 / 407 | 363 | 119 | 44 |
+| C++26 | 366 / 407 | 366 | 122 | 41 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -61,8 +61,8 @@ enum parameter, preprocessing-operator, size-suffix, label, direct module
 export, module name, named and macro-expanded module import, interface partition,
 global module fragment, private module fragment, complete module files with
 conditional private fragments, namespaced module exports, primary module
-attributes, module line directives, keywords, Unicode identifiers and embedded
-resources at that exact edition.
+attributes, module line directives, keywords, Unicode identifiers, embedded
+resources and deleted function bodies at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -76,8 +76,8 @@ size-suffix, label, direct module export, module name, named and macro-expanded
 module import and interface partition schedules below, plus the shared global module and
 conditional module preprocessor fragment schedule, the complete module file
 schedule and the private fragment, namespaced module export, primary module
-attribute, module line directive, keyword, Unicode identifier and
-embedded-resource projections.
+attribute, module line directive, keyword, Unicode identifier,
+embedded-resource and deleted-body projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -101,6 +101,36 @@ statements, structured bindings, static assertion messages and the remaining
 pack-index forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Deleted function bodies
+
+The C++26 witness registers `deleted-function-body`, `plain-string-literal`
+and `unevaluated-string`. Calls to one inline free function and one inline
+member function vary independently. Deletions use a bare `= delete`, a
+plain reason, a raw reason or a reason with a universal character name and
+a simple escape. GCC 15 and Clang 19 in strict C++26 mode compile both
+callers independently and check the reported reasons. Separate declaration
+probes reject encoding prefixes, numeric escapes and conditional escapes
+in these unevaluated strings.
+
+The Clang header lane compares saved abicheck snapshots with the same ELF
+exports. Removing callability emits `func_deleted` with `API_BREAK` when both
+complete tables and the declarations establish the absence of an export.
+Changing only the reason preserves the findings. A compiled client that
+carries its old inline definitions still runs against the new library.
+A second compiled client relies on a formerly exported inline definition
+and fails to link after deletion. That comparison yields `BREAKING`.
+CastXML may omit the deleted declaration and report an inline removal.
+
+The [Lean two-bit certificate](../../../formal/lean/AbiLean/ModuleExports.lean)
+requires 16 of 256 ordered comparisons for the two callabilities on each
+side. Both schedules build all 16 releases and execute 12 spelling
+controls. Diagnostic checks run outside the projection for every release.
+
+```bash
+python -m formal.experiments.deleted_function_bodies deleted-full.json --cc g++-15
+python -m formal.experiments.deleted_function_bodies deleted-compact.json --cc clang++ --reduced
+```
 
 ### Module line control
 
