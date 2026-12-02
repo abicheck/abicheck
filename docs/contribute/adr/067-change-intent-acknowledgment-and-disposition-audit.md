@@ -626,10 +626,13 @@ newly raise a clean `0` to `1`, which is the gate's documented meaning.
 1. **A declaration is a weaker source than the derivation.** The derived set
    is an over-approximation: a kind reached through any first-party helper is
    credited to the detector. A hand-written set can omit a kind a helper emits.
-   An omission makes a rule read `unused` when a detector that could have
-   checked it did run, which is the unsound direction this ADR exists to
-   prevent. The soundness test against the mutation catalogue would still be
-   needed, and it would not catch a kind added through an unresolved helper.
+   An omitted kind has no candidate detector, so a rule scoped to it reads
+   `not_evaluated` with the note "no registered detector produces it", even
+   though the detector ran. Under `unused_rules: block`, `not_evaluated` does
+   not gate, so an unused rule for that kind passes silently. This is the
+   unsound direction this ADR exists to prevent. The soundness test against
+   the mutation catalogue would still be needed, and it would not catch a kind
+   added through an unresolved helper.
 2. **Import-time computation from `policy/` creates a cycle.** It needs
    `registry.ensure_loaded()`, which imports the detector modules. Those modules
    import the policy package at module level (for example
@@ -638,8 +641,10 @@ newly raise a clean `0` to `1`, which is the gate's documented meaning.
 3. **A runtime AST walk of package source is the wrong cost.** Every import
    would parse the detector sources, and the result would depend on source
    files being present beside the installed package.
-4. **The checked-in file is the review surface.** A diff to it shows which
-   detector gained or lost a kind, which a registry edit does not show.
+4. **The checked-in file is the review surface.** A diff to it shows mapping
+   changes inferred from source, including helper edits that leave a detector's
+   declarations unchanged. A declared kind shows in a registry diff, but an
+   inferred one does not.
 
 The cost is one regeneration step per new detector or kind. The drift test
 fails with the exact command to run, so the step is visible rather than silent.
