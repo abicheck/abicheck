@@ -37,6 +37,7 @@ from ..dwarf_utils import (
 )
 from ..model import AccessLevel, Visibility
 from ..model.fact import Fact
+from .dwarf_member_pointer import qualify_member_pointer
 
 __all__ = [
     "access_from_dwarf",
@@ -79,6 +80,8 @@ def format_qualified_type_name(
     :func:`variable_is_const`) still carry it correctly.
     """
     name, size = inner_info
+    if member := qualify_member_pointer(die, CU, name, qualifier):
+        return (member, size)
     if _qualifier_wraps_declarator(die, CU):
         return (f"{name} {qualifier}", size)
     return (f"{qualifier} {name}", size)

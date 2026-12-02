@@ -1076,7 +1076,6 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
         seed_tests=(
             # L5 edges through whole-tree and streamed readers.
             "tests/test_header_graph_semantic_facts.py",
-            # A committed Clang capture through the owner, stream, cache and both routes.
             "tests/test_semantic_fact_folds.py",
             # F2 harness cell: one header through both routes, plus a mutant.
             "tests/test_family_f2_route_parity.py",
@@ -1088,6 +1087,7 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_nofun_declarators.py",
             "tests/test_type_template_defaults.py",
             "tests/test_template_default_header_backends.py",
+            "tests/test_dwarf_data_member_pointers.py",
         ),
         public_surfaces=("cli",),
         axes={

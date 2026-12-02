@@ -71,11 +71,12 @@ from .dwarf_utils import (
     decode_member_location as _decode_member_location,
     has_real_dwarf_info,
     has_unevaluable_bound,
-    pointee_subroutine,
     resolve_die_ref as _resolve_ref,
-    subroutine_spelling,
 )
-from .extract import debug_section_presence as _sections
+from .extract import (
+    debug_section_presence as _sections,
+    dwarf_member_pointer as _member_pointer,
+)
 
 # Fact dataclasses live in the model package (ADR-061 Phase 5): this module
 # parses into them and re-exports them so the historical
@@ -622,18 +623,11 @@ def _compute_type_info(
         name = _attr_str(die, "DW_AT_name") or "<enum>"
         return (f"enum {name}", _attr_size(die))
 
-    if tag == "DW_TAG_pointer_type":
-        target = pointee_subroutine(die, CU)
-        if target is not None:
-            spelled = subroutine_spelling(
-                target,
-                lambda d: _resolve_inner_type_name(d, CU, depth, cache),
-                pointer=True,
-            )
-            return (spelled, _attr_size(die))
-        return _compute_pointer_like_info(
-            die, CU, depth, cache, suffix=" *", fallback="void *"
+    if tag in _member_pointer.INDIRECT_TYPE_TAGS:
+        spelled = _member_pointer.indirect_type_name(
+            die, CU, lambda d: _resolve_inner_type_name(d, CU, depth, cache)
         )
+        return (spelled, _attr_size(die))
 
     if tag in ("DW_TAG_reference_type", "DW_TAG_rvalue_reference_type"):
         suffix = " &&" if tag == "DW_TAG_rvalue_reference_type" else " &"
@@ -655,12 +649,6 @@ def _compute_type_info(
 
     if tag == "DW_TAG_array_type":
         return _compute_array_type_info(die, CU, depth, cache)
-
-    if tag == "DW_TAG_subroutine_type":
-        spelled = subroutine_spelling(
-            die, lambda d: _resolve_inner_type_name(d, CU, depth, cache), pointer=False
-        )
-        return (spelled, _attr_size(die))
 
     return _compute_fallback_type_info(die, tag)
 
@@ -699,6 +687,8 @@ def _compute_qualified_type_info(
     if inner is None:
         return (qualifier, None)
     inner_name, size = inner
+    if member := _member_pointer.qualify_member_pointer(die, CU, inner_name, qualifier):
+        return (member, size)
     return (f"{qualifier} {inner_name}", size)
 
 
@@ -712,8 +702,7 @@ def _compute_typedef_info(
     inner = _resolve_inner_type_info(die, CU, depth, cache)
     if inner is None:
         return (name or "typedef", None)
-    inner_name, size = inner
-    return (name or inner_name, size)
+    return _member_pointer.typedef_info(die, CU, name, inner)
 
 
 def _compute_array_type_info(

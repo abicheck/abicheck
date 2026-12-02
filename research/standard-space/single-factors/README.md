@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 385 / 407 | 385 | 141 | 22 |
+| C++26 | 393 / 407 | 393 | 149 | 14 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -64,8 +64,9 @@ conditional private fragments, namespaced module exports, primary module
 attributes, module line directives, keywords, Unicode identifiers, embedded
 resources, deleted function bodies, static assertion messages, class
 property sequences, structured bindings, condition declarations, friend type lists, simple
-template names, template-argument names, nested nofun declarators and type,
-variable and concept template-template defaults at that exact edition.
+template names, template-argument names, nested nofun declarators, type,
+variable and concept template-template defaults, and reflected member
+pointers at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -82,8 +83,8 @@ schedule and the private fragment, namespaced module export, primary module
 attribute, module line directive, keyword, Unicode identifier,
 embedded-resource, deleted-body, static assertion message, class property
 sequence, structured binding, condition declaration, friend type list, deduced return and
-template-argument name, nofun declarator and type, variable and concept template-template default
-projections.
+template-argument name, nofun declarator, type, variable and concept
+template-template default, and reflected member pointer projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -102,12 +103,45 @@ static lambdas add two. The C++26
 `final`, which used the `class-virt-specifier` head through C++23.
 Regenerate the C++26 column from the pinned source with
 `python research/standard-space/single-factors/import_grammar.py --cxx26-source PATH_TO_DRAFT/source`.
-The C++26 open list includes reflection and splicing, annotations,
-contracts, expansion statements, the pack-index template name, and remaining
-declaration and type forms. A registered head can also have open alternatives
-or checker gaps.
+The C++26 open list includes annotations, immediate blocks, contracts,
+expansion statements and the pack-index template name. A registered head
+can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Reflected data-member pointers
+
+The C++26 witness covers `computed-type-specifier`, `reflect-expression`,
+`reflection-name`, `splice-expression`, `splice-scope-specifier`,
+`splice-specialization-specifier`, `splice-specifier` and
+`splice-type-specifier`. The first exported factory independently
+selects an `int` or `long` member. The second selects an `int` member
+in either of two namespaces whose owning classes have the same leaf
+name. GCC 16 in strict C++26 mode with `-freflection` accepts exactly one
+candidate type per factory. It rejects a namespace reflection used
+as a type.
+
+The checker reads the member and its qualified owning class from the
+DWARF pointer-to-member entry. A typedef spelling or specialization
+that selects the same member pointer compares equally. The exact
+`func_return_changed` and `BREAKING` verdict survive a change to either
+component with unchanged ELF exports. Both live binary comparisons and
+saved snapshots use this evidence. Old snapshots that only contain the
+DWARF tag cannot establish a change. The witness measures the binary and
+DWARF path. Reflection syntax in header backends, pointers to member
+functions and older snapshots that only retain typedef names remain
+outside this observation.
+
+The [Lean certificate](../../../formal/lean/AbiLean/ReflectedMemberPointers.lean)
+proves a minimum of **16 of 256** pairs to preserve both types on both
+sides and **nine** to preserve the exact return-type findings. GCC 16
+replays all 256 pairs and the 16 ordered representatives, including
+the nine report representatives. Both runs check 12 spelling pairs.
+
+```bash
+python -m formal.experiments.reflected_member_pointers reflected-full.json --cc g++-16
+python -m formal.experiments.reflected_member_pointers reflected-compact.json --cc g++-16 --reduced
+```
 
 ### Type template-template defaults
 

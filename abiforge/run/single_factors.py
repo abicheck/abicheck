@@ -159,6 +159,10 @@ from abiforge.model.private_module_fragment import (
     HEAD as PRIVATE_MODULE_FRAGMENT_HEAD,
     MIN_EDITION as PRIVATE_MODULE_FRAGMENT_EDITION,
 )
+from abiforge.model.reflected_member_pointers import (
+    HEADS as REFLECTED_MEMBER_POINTER_HEADS,
+    MIN_EDITION as REFLECTED_MEMBER_POINTER_EDITION,
+)
 from abiforge.model.simple_template_names import (
     HEAD as SIMPLE_TEMPLATE_NAME_HEAD,
     MIN_EDITION as SIMPLE_TEMPLATE_NAME_EDITION,
@@ -290,6 +294,8 @@ def grammar_inventory():
             registered.update(TYPE_TEMPLATE_DEFAULT_HEADS)
         if edition.year >= VARIABLE_CONCEPT_TEMPLATE_EDITION:
             registered.update(VARIABLE_CONCEPT_TEMPLATE_HEADS)
+        if edition.year >= REFLECTED_MEMBER_POINTER_EDITION:
+            registered.update(REFLECTED_MEMBER_POINTER_HEADS)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:

@@ -49,7 +49,6 @@ from .dwarf_utils import (
     free_cu_die_cache,
     has_real_dwarf_info,
     member_offset_bits as _member_offset_bits,
-    pointer_or_subroutine_spelling,
     resolve_die_ref as _resolve_ref,
     resolve_type_die as _resolve_type_die,
     unwrap_cv_typedef as _unwrap_cv_typedef,
@@ -57,6 +56,7 @@ from .dwarf_utils import (
 from .elf_symbol_filter import is_abi_relevant_elf_symbol
 from .extract import (
     dwarf_member_functions as _members,
+    dwarf_member_pointer as _member_pointer,
     dwarf_standard_layout as _sl,
     dwarf_vtable_completeness as _dvc,
 )
@@ -1584,8 +1584,8 @@ class _DwarfSnapshotBuilder:
             name = _attr_str(die, "DW_AT_name") or "<enum>"
             return (f"enum {name}", _attr_int(die, "DW_AT_byte_size"))
 
-        if tag in ("DW_TAG_pointer_type", "DW_TAG_subroutine_type"):
-            spelled = pointer_or_subroutine_spelling(
+        if tag in _member_pointer.INDIRECT_TYPE_TAGS:
+            spelled = _member_pointer.indirect_type_name(
                 die, CU, lambda d: self._resolve_inner_name(d, CU, depth)
             )
             return (spelled, _attr_int(die, "DW_AT_byte_size") or 0)
@@ -1620,7 +1620,7 @@ class _DwarfSnapshotBuilder:
             inner_info = self._resolve_inner_info(die, CU, depth)
             if inner_info is None:
                 return (name or "typedef", 0)
-            return (name or inner_info[0], inner_info[1])
+            return _member_pointer.typedef_info(die, CU, name, inner_info)
 
         if tag == "DW_TAG_array_type":
             return array_type_info(die, self._resolve_inner_info(die, CU, depth))

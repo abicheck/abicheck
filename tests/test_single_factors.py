@@ -17,6 +17,9 @@ from abiforge.model.embed_resources import HEADS as EMBED_HEADS
 from abiforge.model.friend_type_lists import HEADS as FRIEND_TYPE_LIST_HEADS
 from abiforge.model.module_line_directives import HEADS as MODULE_LINE_DIRECTIVE_HEADS
 from abiforge.model.nofun_declarators import HEADS as NOFUN_HEADS
+from abiforge.model.reflected_member_pointers import (
+    HEADS as REFLECTED_MEMBER_POINTER_HEADS,
+)
 from abiforge.model.simple_template_names import HEAD as SIMPLE_TEMPLATE_NAME_HEAD
 from abiforge.model.single_factors import (
     FUNDAMENTALS,
@@ -73,7 +76,7 @@ def test_inventory_counts_registered_grammar_in_each_edition():
     assert inventory["c++17"]["registered"] == inventory["c++17"]["heads"] == 274
     assert inventory["c++17"]["missing"] == []
     cxx26 = inventory["c++26"]
-    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 385)
+    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 393)
     assert {
         *EMBED_HEADS,
         *MODULE_LINE_DIRECTIVE_HEADS,
@@ -88,6 +91,7 @@ def test_inventory_counts_registered_grammar_in_each_edition():
         *NOFUN_HEADS,
         *TYPE_TEMPLATE_DEFAULT_HEADS,
         *VARIABLE_CONCEPT_TEMPLATE_HEADS,
+        *REFLECTED_MEMBER_POINTER_HEADS,
     }.isdisjoint(cxx26["missing"])
     assert inventory["c++20"]["registered"] == inventory["c++20"]["heads"] == 332
     assert inventory["c++20"]["missing"] == []

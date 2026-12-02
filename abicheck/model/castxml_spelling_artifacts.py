@@ -50,6 +50,10 @@ __all__ = [
 #: verified directly) -- never a real, structurally-fixed type spelling. See
 #: its use in :func:`has_unresolved_component` below.
 _UNRESOLVED_TYPE_SENTINEL = "?"
+_DWARF_MEMBER_POINTER_FALLBACK = re.compile(
+    r"(?:const |volatile |restrict |_Atomic )*DW_TAG_ptr_to_member_type"
+    r"(?:\s*[&*]|\[\d*\]| (?:const|volatile|restrict))*"
+)
 
 #: castxml's own literal wrapper prefix for an ``_Atomic`` type
 #: (``extract/headers/castxml/type_resolution.py``'s ``AtomicType`` branch)
@@ -323,6 +327,11 @@ def has_unresolved_component(raw_type: str) -> bool:
     two do not spuriously push a bracket level that a later, real ``)``
     would then incorrectly pop instead of the paren it actually closes.
     """
+    if (
+        "DW_TAG_ptr_to_member_type" in raw_type
+        and _DWARF_MEMBER_POINTER_FALLBACK.fullmatch(raw_type)
+    ):
+        return True
     if _UNRESOLVED_TYPE_SENTINEL not in raw_type:
         # Only a sentinel character can make the walk below answer True.
         return False
