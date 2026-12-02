@@ -31,6 +31,7 @@ from __future__ import annotations
 import re
 import shutil
 import tempfile
+from functools import partial
 from pathlib import Path
 from xml.etree.ElementTree import Element, ParseError
 
@@ -40,6 +41,7 @@ from ... import deadline
 from ...extract.castxml_compiler_emulation import (
     castxml_parser_arguments,
     emulated_compiler_command,
+    libstdcxx_explicit_object_retry,
 )
 from ...model.execution_cache import memoized
 from ...storage.castxml_xml import parse_castxml_xml
@@ -81,7 +83,8 @@ from .launcher_env import effective_directory
 #: ``SourceAbiTu``/linked surface than before, so a warm cache entry from
 #: before this fix would keep replaying the old, phantom-member-inclusive
 #: surface instead of picking up the fix.
-CASTXML_EXTRACTOR_VERSION = "0.4"
+#: 0.5 retries the GNU extension in libstdc++ with the Clang implementation.
+CASTXML_EXTRACTOR_VERSION = "0.5"
 
 #: Backwards-compatible aliases — the compile-context → argv helpers now live in
 #: the shared ``_argv`` module (reused by the clang backend, phase 5) but are
@@ -437,8 +440,8 @@ class CastxmlSourceExtractor:
             # SourceExtractionError contract as an ordinary failure — this
             # extractor's errors already degrade to partial per-TU
             # coverage rather than aborting the scan.
-            result = run_bounded_for_extraction(
-                cmd,
+            run = partial(
+                run_bounded_for_extraction,
                 timeout=self.timeout,
                 tool_label="castxml",
                 unit_label=compile_unit.source,
@@ -446,6 +449,12 @@ class CastxmlSourceExtractor:
                 text=True,
                 cwd=effective_directory(compile_unit.argv, directory) or None,
             )
+            result = run(cmd)
+            if result.returncode and (
+                retry := libstdcxx_explicit_object_retry(cmd, result.stderr)
+            ):
+                out_xml.unlink(missing_ok=True)
+                result = run(retry)
             if (
                 result.returncode != 0
                 or not out_xml.exists()

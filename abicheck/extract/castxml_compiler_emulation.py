@@ -56,12 +56,35 @@ that the emulated compiler family is known to accept, are copied.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 
 __all__ = [
     "emulated_compiler_command",
     "emulation_arguments",
+    "libstdcxx_explicit_object_retry",
 ]
+
+_LIBSTDCXX_EXPLICIT_OBJECT_ERROR = re.compile(
+    r"(?m)^.*[/\\]include[/\\]c\+\+[/\\](?:[\d.]+[/\\])?"
+    r"(?:functional|bits[/\\]binders\.h):\d+:\d+: error: "
+    r"explicit object parameters are incompatible with C\+\+ standards before C\+\+2b"
+)
+
+
+def libstdcxx_explicit_object_retry(argv: list[str], stderr: str) -> list[str] | None:
+    """Ask libstdc++ for its Clang implementation after the GCC branch fails.
+
+    GNU emulation hides ``__clang__``. GCC 16's library consequently exposes
+    explicit object parameters as a pre-C++23 GCC extension, which CastXML's
+    Clang parser rejects. Keep the actual standard and compiler query flags.
+    """
+    if "--castxml-cc-gnu" not in argv or any("_GLIBCXX_CLANG" in arg for arg in argv):
+        return None
+    if not _LIBSTDCXX_EXPLICIT_OBJECT_ERROR.search(stderr):
+        return None
+    return [*argv[:-1], "-D_GLIBCXX_CLANG=__castxml_clang_major__", argv[-1]]
+
 
 #: ``-f`` flags GCC and Clang both accept that change a predefined macro.
 #: Each name is also accepted with a ``no-`` prefix.
