@@ -99,15 +99,12 @@ from .storage.package_publish import (
     ref_record,
     versioned_ref_relpath,
 )
+from .storage.reader_compatibility import reader_generation_compatibility
 from .storage.ref_ids import (
     reject_filesystem_collisions as _reject_filesystem_collisions,
     safe_ref_id as _safe_ref_id,
 )
-from .storage.versioning import (
-    PACKAGE_FORMAT_VERSION,
-    StorageVersions,
-    reader_generation_compatibility,
-)
+from .storage.storage_versions import PACKAGE_FORMAT_VERSION, StorageVersions
 from .storage.wire_extensions import check_must_understand
 
 __all__ = [

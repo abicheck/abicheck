@@ -67,12 +67,14 @@ from ..model.name_heuristics import (
 )
 from ..model.restrict_qualifier import strip_restrict
 from ..model.semantic_ir_variable_payload import DWARF_PRODUCER
+from ..model.signature_token_scan import _split_top_level_commas
 from ..model.snapshot import AbiSnapshot
 
 __all__ = [
     "GENERATION_DRIFT_REASON",
     "GENERATION_DRIFT_RULE",
     "demote_erased_extent_drift",
+    "demote_old_callable_type_drift",
     "demote_generation_spelling_drift",
     "is_erased_extent_drift",
     "is_extent_shift_drift",
@@ -222,6 +224,178 @@ def _is_opaque_callback_respelled(old: str, new: str, declared: frozenset[str]) 
 _FUNCTION_DECLARATOR = re.compile(r"^[^()]*\(([^()]*)\)\s*\(")
 _OPAQUE_CV_PREFIX = re.compile(r"^(?:(?:const|volatile)\s+)*")
 _WRAPPER_TOKEN = re.compile(r"[*&]|\[\d*\]|\bconst\b|\bvolatile\b")
+_MEMBER_WRAPPERS = r"(?:[\s*&]|\[\d*\]|\bconst\b|\bvolatile\b)*"
+_OPAQUE_MEMBER = re.compile(
+    r"((?:const\s+|volatile\s+)*)(OffsetType|MethodType)"
+    r"((?:[\s*&]|\[\d*\]|\bconst\b|\bvolatile\b)*)"
+)
+_MEMBER_OWNER = re.compile(r"(?:[\w:]+(?:<[^()]*>)?)::\*")
+_CALLABLE_TYPE_GENERATION = 108
+
+
+def _type_operand_depth_drift(
+    change: Change, old: AbiSnapshot, new: AbiSnapshot
+) -> bool:
+    """A Clang depth changed while the qualifying type spelling stayed equal."""
+    before = old.function_map.get(change.symbol)
+    after = new.function_map.get(change.symbol)
+    if before is None or after is None:
+        return False
+    if change.kind is ChangeKind.RETURN_POINTER_LEVEL_CHANGED:
+        return (
+            before.return_type == after.return_type
+            and "(" in before.return_type
+            and before.return_pointer_depth != after.return_pointer_depth
+        )
+    if len(before.params) != len(after.params):
+        return False
+    pairs = tuple(zip(before.params, after.params, strict=True))
+    return all(
+        a.type == b.type and (a.pointer_depth == b.pointer_depth or "(" in a.type)
+        for a, b in pairs
+    ) and any(
+        (str(a.pointer_depth), str(b.pointer_depth))
+        == (change.old_value, change.new_value)
+        for a, b in pairs
+    )
+
+
+def _member_spelling_restored(
+    pair: tuple[str, str], *, declared: frozenset[str]
+) -> bool:
+    """Match opaque CastXML slots only where the outer declarator agrees."""
+    before, after = map(_split_top_level_commas, pair)
+    if len(before) != len(after):
+        return False
+    restored = False
+    for a, b in zip(before, after, strict=True):
+        if a == b:
+            continue
+        opaque = _OPAQUE_MEMBER.fullmatch(a.strip())
+        if opaque is None or opaque[2] in declared:
+            return False
+        if opaque[2] == "MethodType":
+            function = _FUNCTION_DECLARATOR.match(b)
+            if function is None or (owner := _MEMBER_OWNER.match(function[1])) is None:
+                return False
+            wrappers = "*" + function[1][owner.end() :]
+        else:
+            owner = _MEMBER_OWNER.search(b)
+            if owner is None or _FUNCTION_DECLARATOR.match(b) is not None:
+                return False
+            wrappers, group_end, remainder = b[owner.end() :].partition(")")
+            if re.fullmatch(_MEMBER_WRAPPERS, wrappers) is None or (
+                group_end and re.fullmatch(r"(?:\[\d*\]\s*)+", remainder) is None
+            ):
+                return False
+        # The old renderer wrote cv of a member pointer as a prefix.
+        if _wrapper_shape(opaque[1] + opaque[3]) != _wrapper_shape(wrappers):
+            return False
+        restored = True
+    return restored
+
+
+def _old_castxml_member_types(operand: tuple[int, int, str | None]) -> bool:
+    stale, current, producer = operand
+    return stale < _CALLABLE_TYPE_GENERATION <= current and producer == "castxml"
+
+
+_MEMBER_POINTER_SPELLING_DRIFT = register_name_heuristic(
+    "castxml_member_pointer_spelling_drift",
+    owner=__name__,
+    effect=NameHeuristicEffect.LOWER_CONFIDENCE,
+    lowers_from=tuple(sorted(k.name for k in _SPELLING_KINDS)),
+    description="an older CastXML snapshot reports an opaque member-pointer type",
+    matcher=_member_spelling_restored,
+    confirmed_by=StructuralFact(
+        "policy.generation_drift_demotion.old_castxml_member_types",
+        _old_castxml_member_types,
+    ),
+    patterns=(_MEMBER_OWNER, _OPAQUE_MEMBER),
+)
+
+
+def _confirmed_member_spelling_drift(
+    pair: tuple[str, str],
+    declared: frozenset[str],
+    provenance: tuple[int, int, str | None],
+) -> bool:
+    return _MEMBER_POINTER_SPELLING_DRIFT.confirmed(pair, provenance, declared=declared)
+
+
+def demote_old_callable_type_drift(
+    changes: list[Change],
+    old: AbiSnapshot,
+    new: AbiSnapshot,
+    old_generation: int,
+    new_generation: int,
+) -> None:
+    """Keep findings from opaque member types and ambiguous varargs at risk."""
+    stale, current = sorted((old_generation, new_generation))
+    if not stale < _CALLABLE_TYPE_GENERATION <= current:
+        return
+    legacy_is_old = old_generation < new_generation
+    legacy = old if legacy_is_old else new
+    if legacy.ast_producer not in {"castxml", "clang"}:
+        return
+    provenance = stale, current, legacy.ast_producer
+    variadic_kind = (
+        ChangeKind.FUNC_VARIADIC_REMOVED
+        if legacy_is_old
+        else ChangeKind.FUNC_VARIADIC_ADDED
+    )
+    ellipsis_symbols: set[str] | None = None
+    declared: frozenset[str] | None = None
+    for change in changes:
+        if change.effective_verdict is not None:
+            continue
+        if legacy.ast_producer == "clang" and change.kind == variadic_kind:
+            if ellipsis_symbols is None:
+                ellipsis_symbols = {
+                    fn.mangled
+                    for fn in legacy.declarations.functions
+                    if fn.is_variadic
+                    and (
+                        "..." in fn.return_type
+                        or any("..." in p.type for p in fn.params)
+                    )
+                }
+            if change.symbol not in ellipsis_symbols:
+                continue
+            cause = "the older Clang snapshot can infer varargs from a nested ellipsis"
+        elif (
+            legacy.ast_producer == old.ast_producer == new.ast_producer == "clang"
+            and change.kind
+            in {
+                ChangeKind.PARAM_POINTER_LEVEL_CHANGED,
+                ChangeKind.RETURN_POINTER_LEVEL_CHANGED,
+            }
+            and _type_operand_depth_drift(change, old, new)
+        ):
+            cause = (
+                "the older Clang snapshot could misread parentheses in a type specifier"
+            )
+        elif (
+            legacy.ast_producer == "castxml"
+            and change.kind in _SPELLING_KINDS
+            and isinstance(change.old_value, str)
+            and isinstance(change.new_value, str)
+        ):
+            before, after = change.old_value, change.new_value
+            if not legacy_is_old:
+                before, after = after, before
+            if declared is None:
+                declared = _declared_names(legacy)
+            if not _confirmed_member_spelling_drift(
+                (before, after), declared, provenance
+            ):
+                continue
+            cause = "the older CastXML snapshot used opaque pointer-to-member types"
+        else:
+            continue
+        change.effective_verdict = Verdict.COMPATIBLE_WITH_RISK
+        change.modulation_rule = GENERATION_DRIFT_RULE
+        change.modulation_reason = f"{GENERATION_DRIFT_REASON} ({cause})"
 
 
 #: The DWARF spelling of a subroutine type before generation 29.

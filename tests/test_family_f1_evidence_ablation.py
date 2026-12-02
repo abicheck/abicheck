@@ -279,9 +279,25 @@ UNCOVERED: dict[str, str] = {
     "CanonicalEntity.parameter_type_spellings": _DECLARATION_PROJECTION,
     "CanonicalEntity.parameter_va_list": _DECLARATION_PROJECTION,
     "CanonicalEntity.ref_qualifier": _DECLARATION_PROJECTION,
+    "CanonicalEntity.resolved_pack_index_types": _DECLARATION_PROJECTION,
     "CanonicalEntity.return_pointer_depth": _DECLARATION_PROJECTION,
     "CanonicalEntity.return_type_spelling": _DECLARATION_PROJECTION,
     "CanonicalEntity.vtable_index": _DECLARATION_PROJECTION,
+    "CanonicalEntity.resolved_integer_value": (
+        "the H1 corpus has no compiler-evaluated integer initializer; "
+        "test_floating_user_literal.py removes this fact from a saved operand, "
+        "and test_character_literal_values.py checks the promoted character values"
+    ),
+    "CanonicalEntity.resolved_floating_value": (
+        "the H1 corpus has no directly initialized floating constant with recorded "
+        "value bits; test_builtin_floating_literal.py covers its value comparisons "
+        "through saved operands"
+    ),
+    "CanonicalEntity.resolved_string_bytes": (
+        "the H1 corpus has no narrow string array with recorded initialized bytes; "
+        "test_string_literal_arrays.py covers its padded and embedded-zero value "
+        "comparisons through saved operands"
+    ),
 }
 
 #: The real current violations this harness found (see module docstring).

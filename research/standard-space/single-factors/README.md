@@ -36,6 +36,1697 @@ The full generator retains additional controls and other uses of the same
 head. The multi-edition inventories and profile counts below record the
 earlier campaign.
 
+## Current grammar inventory
+
+| Edition | Registered heads / Annex A | Heads with compiler and checker replay | Heads with a scoped schedule certificate | Open registration gaps |
+| --- | ---: | ---: | ---: | ---: |
+| C++11 | 265 / 265 | 265 | 2 | 0 |
+| C++14 | 269 / 269 | 269 | 6 | 0 |
+| C++17 | 274 / 274 | 274 | 32 | 0 |
+| C++20 | 322 / 332 | 322 | 76 | 10 |
+| C++23 | 334 / 351 | 334 | 90 | 17 |
+| C++26 | 337 / 407 | 337 | 93 | 70 |
+
+Regenerate the per-edition lists with
+`python -m abiforge.run.single_factors inventory.json --inventory`.
+The replay column takes the union of heads in the earlier
+[paired receipts](paired-client-results.csv) and the acceptance, coroutine,
+preprocessor, line-marker, conditional-explicit, aggregate designator,
+three-way comparison, defaulted equality, hidden-friend equality,
+static and explicit-object lambdas, pack-index, enum-import, alternative
+operator, named Unicode, basic assembly, floating user-defined literal,
+built-in floating literal, narrow string array, character literal, elaborated
+enum parameter, preprocessing-operator, size-suffix, label, direct module
+export, module name and named module import replays at that exact edition.
+It counts recorded compiler
+outcomes and checker observations, including missed static findings. The
+certificate column covers the acceptance, coroutine, conditional branches,
+line-marker, conditional-explicit, aggregate designator, three-way comparison,
+defaulted equality, hidden-friend equality, static and explicit-object lambdas,
+pack-index, enum-import, alternative operator, named Unicode, basic assembly,
+floating user-defined literal, built-in floating literal, narrow string array,
+character literal, elaborated enum parameter, preprocessing-operator,
+size-suffix, label, direct module export, module name and named module import
+schedules below. The explicit-object
+lambda certificates cover
+additional alternatives of the already counted `lambda-declarator`,
+`parameter-declaration`, `requires-clause`, `type-constraint` and
+`fold-expression` heads in C++23 and C++26. Annex A heads can have
+several alternatives with distinct semantic effects.
+
+C++26 is pinned to the [WG21 N5054 source](https://github.com/cplusplus/draft/tree/45b03900ecb77e8964ba0c8e5ae1063387c2b7de/source).
+The C++26 lane replays 330 registered edits across 299 heads using GCC 14.2
+and Clang 19.1.7 for the frozen clients. The independent pack-index type and
+expression lanes add two heads, the enum-import lane adds two, and the GNU
+line-marker and conditional-explicit lanes add one each. The aggregate
+designator lane adds three in C++26, three-way comparison adds two, and
+static lambdas add two. The C++26
+`class-property-specifier` witness exercises
+`final`, which used the `class-virt-specifier` head through C++23.
+Regenerate the C++26 column from the pinned source with
+`python research/standard-space/single-factors/import_grammar.py --cxx26-source PATH_TO_DRAFT/source`.
+The C++26 open list includes module interfaces, preprocessor imports, reflection and
+splicing, contracts, expansion statements, and the remaining pack-index
+forms. A registered head can also have open alternatives or checker gaps.
+See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
+for the counting method and the shared two-state models.
+
+### Direct named module re-exports
+
+The `module-import-declaration` witness toggles `import` and `export import`
+for two independent named modules, including a dotted name. Each facade form
+links the same ELF exports. GCC and Clang separately try two frozen clients
+that import the facade and call one of the dependency functions. Both build
+and run every accepted client.
+
+Each side has four visibility states and four whitespace spellings. The
+full schedule compares 256 ordered pairs. Lean proves that 16 pairs are
+necessary and sufficient to preserve the two compiler-probed bits on each
+side. That observation also determines the two directed edge edits in this
+fixture. The compact replay builds all 16 interface spellings, compares the
+16 representatives and checks 12 spelling controls. A separate compiler
+control retains visibility through a second module after losing a direct
+edge. The certificate covers the two independent names in the fixture.
+
+abicheck records plain direct named edges in explicitly selected primary
+module interfaces with a simple module preamble. The Clang checker path
+reports `module_reexport_removed` and `module_reexport_added` as source
+compatibility risks. A direct edge alone leaves downstream lookup and
+alternate routes unresolved. Missing or unsupported input records an
+unavailable comparison for that module. Module partitions, header units,
+imports with attributes and preprocessor forms still need evidence.
+
+```bash
+python -m formal.experiments.module_reexports module-reexports-full.json --std c++20 --cc g++
+python -m formal.experiments.module_reexports module-reexports-compact.json --std c++20 --cc clang++ --reduced
+```
+
+### Qualified module names and initializer dependencies
+
+The `module-name` and `module-name-qualifier` witness varies the two
+components of a dotted name and the need for dynamic initialization
+independently. GCC and Clang compile an importer for the current name
+and reject each of the other three names. The original importer object
+always references the stable C-linkage function. It also references the
+module initializer in releases with dynamic initialization.
+
+Lean proves that **64 of 1024** ordered pairs are necessary and sufficient
+to preserve the name and initializer dependency of each release. Both
+schedules compile all 32 releases, compare 24 spelling controls, and
+check all 64 ordered name-and-dependency combinations with the linker.
+The original importer still links after a rename if its object only
+references the C function. A reference to the old initializer causes a
+link failure when that name disappears.
+
+Clang snapshots retain the previous and new module names in a source
+API finding for the function. They also report the changed ELF
+initializer symbols independently. The checker keeps its existing ELF
+removal grade without frozen-client evidence. Whitespace around the
+qualifier dot preserves the stored name. The experiment uses direct
+global C-linkage functions in primary interfaces on Linux ELF. General
+module partitions and the CastXML path remain open.
+
+```sh
+python -m formal.experiments.module_names module-names-full.json --std c++20 --cc g++
+python -m formal.experiments.module_names module-names-compact.json --std c++20 --cc clang++ --reduced
+```
+
+### Direct function exports of a named module
+
+The `export-declaration` witness covers C++20, C++23 and C++26. It
+varies the importer visibility of two C-linkage functions independently.
+GCC and Clang build the interface and run each accepted importer against
+the library. A separate client links and calls both functions without
+importing the module. The two ELF symbols and the module initializer
+stay fixed. Four forms exercise export blocks, linkage blocks, and
+definitions in the interface or a separate translation unit.
+
+Lean proves that **16 of 256** ordered pairs are necessary and sufficient
+to preserve the two importer outcomes for each release. Both schedules
+compile all 16 releases and compare 12 spelling controls. This preserves
+which declaration each importer can use, including a simultaneous loss
+of one declaration and gain of the other.
+
+Clang header snapshots retain the module name and export state. With
+both ELF symbols still present, losing an importable function produces
+`func_removed` graded as `API_BREAK`. Binary-only comparison reports no
+module finding and leaves compatibility unconfirmed for these stripped objects.
+A saved operand without module evidence skips the import-visibility check.
+This slice reads direct global C-linkage functions in a named primary
+interface. Module partitions, indirect re-exports, other declaration kinds,
+and CastXML remain open.
+
+```sh
+python -m formal.experiments.module_exports module-full.json --std c++20 --cc g++
+python -m formal.experiments.module_exports module-compact.json --std c++20 --cc clang++ --reduced
+```
+
+### Direct jumps and terminal label sequences
+
+The `label` and `label-seq` witness covers C++23 and C++26. It varies a
+direct `goto` destination independently of the value returned by one
+labeled statement. GCC and Clang compile and run the same client with
+the conditional jump disabled and enabled. Each meaning has four
+spellings covering renamed labels, aliases for one statement, and a
+sequence of unused labels at the end of a compound statement. The ELF
+export stays fixed.
+
+Lean proves that **16 of 256** ordered pairs are necessary and sufficient
+to preserve both client results for each release. Both schedules compile
+all 16 releases and run 12 spelling controls. A separate control jumps
+to the end of a nested block and compares a terminal label sequence with
+and without an explicit null statement.
+
+At source depth, Clang hashes the statement position identified by a
+direct `goto`. Changes to that position or to the returned value report
+`inline_body_changed`. The equivalent spellings above keep the body
+fingerprint. Old and new fingerprint recipes use the existing source
+coverage diagnostic when compared together. Indirect jumps, label
+addresses, bodies outside the modeled compound form, and equivalence of
+arbitrary control-flow graphs remain open.
+
+```sh
+python -m formal.experiments.labels labels-full.json --std c++23 --cc g++
+python -m formal.experiments.labels labels-compact.json --std c++23 --cc clang++ --reduced
+```
+
+### Direct size-suffixed integer initializers
+
+The `size-suffix` witness covers C++23 and C++26 on Linux x86-64. It
+crosses `long` and `unsigned long` with exact values 17 and 18. Each
+type and value has four spellings using decimal, hexadecimal, binary and
+octal digits with lower- and upper-case suffixes. GCC and Clang check the
+precise declared type and integer value. The ELF export stays fixed.
+
+Lean proves that **16 of 256** ordered pairs are necessary and sufficient
+to retain the two exact types and values. The schedule preserves type-only,
+value-only and combined edits. Both schedules compile all 16 releases and
+run 12 spelling controls. Separate controls exercise `-(1z)` and the
+maximum unsigned 64-bit value with an explicit `uz` suffix, in both
+comparison directions.
+
+Clang and CastXML preserve evaluated integer values in saved snapshots.
+An edit from `17uz` to `17z` keeps the type finding and no longer produces
+an additional CastXML value finding. A snapshot without an evaluated value
+still uses its captured spelling. The modeled domain covers direct
+unconverted initializers. Wrapped unsigned negation and compound expressions
+remain open. For the maximum-width hexadecimal literal with `z` alone,
+GCC 14.2 observed `long` with value `-1`, and Clang 19.1 observed
+`unsigned long` with value `18446744073709551615`. The common schedule
+uses the explicit unsigned suffix at that boundary.
+
+```sh
+python -m formal.experiments.size_suffix size-full.json --std c++23 --cc g++
+python -m formal.experiments.size_suffix size-compact.json --std c++23 --cc clang++ --reduced
+```
+
+### Preprocessing operators and conditional public names
+
+This witness registers `preprocessing-operator` from C++20. It varies
+the spelling of the directive introducer independently of the replacement
+operators. GCC and Clang confirm that `#` and `%:` stringize the same
+tokens and that `##` and `%:%:` produce the same declared name. The fixture
+crosses a missing, written or pasted conditional declaration with an
+independent ELF export. It checks lookup with and without the feature macro,
+then links a frozen client and runs it when the symbol is available.
+
+Lean proves that **36 of 576** ordered pairs are necessary and sufficient
+to preserve activated declaration availability, target-name membership in
+a complete raw index when known, and ELF export presence on each side.
+Both schedules compile all 24 releases and the compact schedule checks
+18 spelling-only comparisons. The certificate concerns the observed target
+name and index availability. Macros that expose argument spelling or change
+other declarations need their own witnesses.
+
+For Clang and CastXML headers, a direct token-paste operator in either
+spelling leaves the raw index unavailable. An ELF-only export change then
+stays `UNKNOWN_UNRESOLVED` under `--contract public`, as it does when the
+conditional name was written out in the header. A complete index that
+omits the name supports `UNKNOWN_UNPROVEN`. A saved index produced by
+the original scanner cannot support that last inference. The fixture
+uses direct operator tokens and leaves operators split across physical
+lines and more complex lexical contexts outside this observation.
+
+```sh
+python -m formal.experiments.preprocessing_operator pp-full.json --std c++20 --cc g++
+python -m formal.experiments.preprocessing_operator pp-compact.json --std c++20 --cc clang++ --reduced
+```
+
+### Elaborated enum parameters at C exports
+
+This witness registers `elaborated-enum-specifier` in C++20. C++23 and
+C++26 use the same syntax through the registered `elaborated-type-specifier`.
+The generator crosses two same-named enums in different namespaces with
+by-value, pointer and lvalue-reference parameters. Each type has four
+spellings using optional `enum` and `::`. GCC and Clang check the precise
+function type and confirm that each release exports the same C symbol.
+
+Lean proves that **36 of 576** ordered pairs are necessary and sufficient
+to preserve both resolved enum identities and both parameter forms. Both
+schedules compile all 24 spellings. The compact schedule adds 18
+spelling-only comparisons and a separate name-lookup control in which an
+ordinary declaration hides the enum unless the `enum` specifier is used.
+
+Clang and CastXML header snapshots use paired resolution evidence to
+distinguish `west::Code` from `east::Code` and treat `enum west::Code` and
+`enum ::west::Code` as equivalent. The saved comparison also checks the
+parameter type and pointer-depth findings independently. If either snapshot
+lacks resolution evidence, the checker uses the captured parameter spelling.
+The schedule covers the stated direct parameter forms. Arrays, nested
+declarators, and lookup through templates remain open for this certificate.
+
+```sh
+python -m formal.experiments.elaborated_enum_parameters enum-full.json --std c++20 --cc g++
+python -m formal.experiments.elaborated_enum_parameters enum-compact.json --std c++20 --cc clang++ --reduced
+```
+
+### Direct character initializers
+
+The witness registers `c-char` from C++20. From C++23 it also registers
+`basic-c-char`, `numeric-escape-sequence`, `simple-escape-sequence-char`,
+`simple-hexadecimal-digit-sequence` and `simple-octal-digit-sequence`.
+Ordinary characters, escapes, Unicode and integer spellings initialize
+the same named `constexpr int`. GCC and Clang check the values
+`-1`, `10`, `65` and `255` with signed plain `char`. The C++23 and
+C++26 fixture also exercises delimited hexadecimal and octal escapes.
+
+Lean proves that **16 of 256** ordered pairs are necessary and sufficient
+to preserve the two promoted values. The compact replay also checks
+12 spelling controls. Both schedules compile each of the 16 headers.
+
+Clang and CastXML headers and Clang source replay use the exact value
+in saved comparisons. For example `'\xff'` under `-fsigned-char` and
+`-1` both initialize `-1`. The control under `-funsigned-char` observes
+`255` from the same plain character spelling. Older snapshots without
+structured evidence retain their captured spelling. Multicharacter
+literals, conditional escapes, and compound initializers remain open.
+
+```sh
+python -m formal.experiments.character_literal_values character-full.json --std c++23 --cc g++
+python -m formal.experiments.character_literal_values character-compact.json --std c++23 --cc clang++ --reduced
+```
+
+### Direct narrow string arrays
+
+This witness registers `d-char`, `r-char` and `s-char` from C++20.
+Two independent edits change the first byte and a byte after an
+embedded zero. Each of the four byte arrays has four spellings using
+ordinary literals, escapes with explicit padding, and two raw delimiters.
+GCC and Clang independently check all five initialized bytes and the
+declared extent.
+
+Lean proves that **16 of 256** ordered pairs are necessary and sufficient
+to preserve the two complete byte arrays. The compact replay also makes
+12 spelling-only comparisons. Clang and CastXML header snapshots
+preserve the exact bytes, and Clang source replay keeps equivalent
+initializers unchanged at source depth. The saved CLI checks confirm
+that `"a"` and `"a\0"` initialize identical `char[4]` arrays and that an edit
+after the embedded zero still changes the value. A 17-byte control
+preserves a high byte and the final padding.
+
+This slice supports direct narrow string initializers of named
+`constexpr char[N]` arrays with at most 1024 elements and a recognized
+Clang byte representation. Wide strings, pointers, and larger arrays
+remain open. Older snapshots keep their captured initializer spelling.
+
+```sh
+python -m formal.experiments.string_literal_arrays string-arrays-full.json --std c++23 --cc g++
+python -m formal.experiments.string_literal_arrays string-arrays-compact.json --std c++23 --cc clang++ --reduced
+```
+
+### Built-in floating literals and suffixes
+
+The witness registers `floating-point-literal` and `floating-point-suffix`
+from C++20. It crosses `float` and `double` with exact and rounded input
+values. C++23 and C++26 add `_Float16` with the `f16` and `F16` suffixes.
+Each type and value has four spellings across decimal and hexadecimal
+forms, using suffix case or alternate unsuffixed spellings. GCC and
+Clang check each declaration's exact type and bits after value-preserving
+promotion to binary64 on Linux x86-64.
+
+Lean proves **16 of 256** ordered release pairs suffice in C++20
+and **36 of 576** in C++23 and C++26. The minimum keeps one row per
+ordered pair of observed types and exact promoted values. The reduced
+schedule also compares 12 or 18 spelling controls, respectively. Each
+compiler builds every spelling on both schedules.
+
+Both header frontends retain the compiler-confirmed floating value in
+saved snapshots. Abicheck reports the type transition in `0.5f → 0.5f16`
+and reports both type and value changes in `0.1f → 0.1f16`. Equivalent
+decimal and hexadecimal spellings yield `NO_CHANGE`. A signed-zero control
+confirms that the check retains the sign bit even when numeric equality
+holds. Alignment findings and object-byte comparisons have their own
+evidence. The certificate covers these three types and the selected
+finite values. Wider `long double`, other extended standard suffixes,
+nonfinite values and compound initializers remain open.
+
+```sh
+python -m formal.experiments.builtin_floating_literal builtin-float-full.json --std c++23 --cc g++
+python -m formal.experiments.builtin_floating_literal builtin-float-compact.json --std c++23 --cc clang++ --reduced
+```
+
+### Floating user-defined literals
+
+The witness exercises `user-defined-floating-literal` in C++11 through C++17
+and registers `user-defined-floating-point-literal` in C++20 through C++26.
+It varies the floating argument and the chosen operator's multiplier
+independently. Each of the four resulting integers has two spellings of
+the input literal, using alternate decimal forms through C++14 and decimal
+and hexadecimal forms from C++17.
+
+The reference uses eight releases, 64 ordered pairs and four frozen
+clients that require integer values of 2, 3, 4 or 6. Lean proves **44 of 256**
+scenarios are necessary and sufficient to preserve the ordered integer
+results and both acceptance outcomes. Each unchanged result pair requires
+two clients. Each changed result pair requires three. Both schedules
+compile all eight releases against all four clients with the selected
+compiler. The reduced schedule compares 16 pairs of snapshots and checks
+four spelling controls separately.
+
+Abicheck obtains the integer from a Clang JSON AST probe compiled with
+the same target and header flags, and carries it into saved evidence on
+both header frontends. A multiplier edit with the same initializer text
+reports `constant_changed` on `fixture::amount` with the two integer
+values. When a snapshot lacks the evaluated integer, the comparison uses
+its existing initializer evidence. This slice covers direct cooked
+`long double` literal calls returning `int` to a named namespace-scope
+`constexpr int`. Raw, templated and other return-type forms remain open.
+
+```sh
+python -m formal.experiments.floating_user_literal literal-full.json --std c++23 --cc g++
+python -m formal.experiments.floating_user_literal literal-compact.json --std c++23 --cc clang++ --reduced
+```
+
+### Direct basic assembly in an inline function
+
+The witness exercises `asm-definition` in C++11 through C++17 and
+registers `asm-declaration` in C++20 through C++26. Each of six releases
+contains one or two no-ops written as an ordinary, adjacent or raw string
+literal. The reference matrix compares all **36** ordered release pairs.
+Lean proves that **4** rows are necessary and sufficient to preserve the
+ordered pair of emitted no-op counts, one row per ordered count pair.
+The compact run also checks four same-count spelling controls.
+
+GCC and Clang compile the client and GNU objdump confirms the exact x86-64
+instruction bytes in its exported function after an optional compiler-emitted
+`endbr64` entry marker. Separate Clang and CastXML
+header comparisons return `NO_CHANGE`. With Clang source replay, the
+normal saved-snapshot comparison reports `inline_body_changed` on
+`fixture::produce` when the count changes in either direction.
+Different supported spellings of the same payload preserve the finding
+set. The extractor compares decoded direct basic strings when both sides
+retain payload evidence. CastXML source replay, macro expansion, extended
+assembly, other escape forms and general assembler equivalence remain open.
+
+```sh
+python -m formal.experiments.asm_declaration asm-full.json --std c++23 --cc g++
+python -m formal.experiments.asm_declaration asm-compact.json --std c++23 --cc clang++ --reduced
+```
+
+### C++23 named universal character escapes
+
+The witness registers `named-universal-character`, `n-char` and
+`n-char-sequence` in C++23 and C++26. Its two independent edits
+change a `char32_t` constant and a template-template default
+target between Greek alpha and beta. Each edit has three spellings
+that vary independently. They use a named escape, a numeric UCN or
+the direct UTF-8 character.
+
+Each of the four semantic combinations has one typed client that
+asserts both the constant value and the selected template. The
+reference has 36 headers, 1296 ordered header pairs and **5184**
+logical scenarios. Lean proves **44** necessary and sufficient
+for the ordered semantic combinations and the two acceptance
+results. For each unchanged semantic pair two clients suffice.
+For each changed pair three suffice, one that accepts each side
+and one that rejects both.
+
+Both schedules compile all 36 headers against all four clients.
+The reduced schedule keeps 16 release pairs and additional
+spelling-only comparisons. Clang 19.1.7 and GCC 14.2 compile these
+witnesses in C++23 and C++26. The C++20 controls accept the numeric
+form and reject the named escape under strict compilation.
+
+For direct qualified template defaults, both header frontends
+record the decoded name. The saved comparison reports
+`template_param_default_changed` for the new target and
+`constant_changed` for the independent character change.
+Spelling changes preserve both observations. Macro-expanded
+template defaults and Unicode names absent from Python's
+character database remain unavailable to this source reader.
+
+```sh
+python -m abiforge.run.named_unicode named-unicode-full.json --std c++23
+python -m abiforge.run.named_unicode named-unicode-compact.json --std c++23 --reduced
+```
+
+### Conditionally supported directive
+
+The C++17 `conditionally-supported-directive` head has a GNU line-marker
+witness on GCC and Clang. Both compilers accept `# 100 "published-a.hpp"`
+in GNU mode and report it as an extension with `-pedantic-errors` in the
+corresponding ISO mode. The standard `#line` spelling is accepted in both.
+Extension acceptance and rejection are verified separately for each edition
+from C++17 through C++26. See [N4659 cpp.pre](https://timsong-cpp.github.io/cppwp/n4659/cpp.pre).
+
+The client reads public constants initialized from `__LINE__` and
+`__FILE__`, and calls the stable ELF export. The full matrix changes the
+line number and filename separately and together. Both header frontends
+report `constant_changed` on exactly the affected names, with the old
+and new values. When the new directive spells the same location using
+`#line`, abicheck reports `NO_CHANGE`. Same-named constants in another
+namespace remain fixed.
+
+Lean proves that **16 of 64** ordered release pairs are necessary and
+sufficient to preserve the two releases' observed line number and filename.
+Each release has four reported locations and two spellings. The compact
+schedule represents each ordered location pair with GNU markers. Strict
+acceptance and the four cross-spelling checker controls are verified
+outside the reduction. Other conditionally supported directives remain open.
+
+```sh
+python -m abiforge.run.line_markers line-full.json --std c++17
+python -m abiforge.run.line_markers line-compact.json --std c++17 --reduced
+```
+
+### Conditional `explicit`
+
+The C++20 `explicit-specifier` witness changes the condition on a
+constructor and a conversion operator while ELF exports stay fixed.
+GCC and Clang compile direct and implicit uses. Changing the result from
+false to true rejects the implicit client and yields `ctor_explicit_added`
+with `API_BREAK` on both header frontends. The reverse keeps the original
+clients and reports `ctor_explicit_removed` as an overload-resolution risk.
+Replacing a Boolean literal with a parenthesized negation that evaluates to
+the same value yields `NO_CHANGE`.
+
+Lean proves a minimum of **14 out of 64** scenarios for preserving the
+declaration form, ordered condition values, and both releases' client
+acceptance. Each of the two declaration forms needs seven observations.
+Each ordered condition pair needs a direct client. The three pairs
+containing a true condition also need the implicit client. The compact
+schedule uses the negated spelling. AbiForge compares the exact findings
+for all 16 ordered pairs of the four emitted header states in the full
+replay, and checks equivalent spellings in both schedules.
+
+Clang reads Boolean literals, parentheses and unary negation in the
+declaration range. CastXML exposes evaluated constructor explicitness in
+its XML. The converter fallback uses the same literal grammar at the
+operator's source line and leaves unsupported or ambiguous declarations
+unknown. A finding against an older CastXML conversion fact is kept at
+risk because the old representation recorded keyword presence. Dependent
+conditions, other constant expressions, and formula-producing macros in
+the source-range fallback remain open.
+
+```sh
+python -m abiforge.run.conditional_explicit explicit-full.json --std c++20
+python -m abiforge.run.conditional_explicit explicit-compact.json --std c++20 --reduced
+```
+
+### Aggregate designators
+
+The C++20 witness varies the name and declaration order of two distinct
+empty members marked `[[no_unique_address]]`. The compiler checks that all
+field offsets, size, alignment, and the ELF export remain fixed. A client
+that names both members in their old declaration order is rejected when
+that order reverses. A client that names one unchanged member still
+compiles. The strict compiler profiles use `-pedantic-errors` because
+Clang otherwise accepts out-of-order designators as an extension.
+
+Both header frontends attach compiler-confirmed declaration order for
+public namespace-scope aggregates with named direct members. Abicheck
+reports `aggregate_designator_order_changed` on a pure permutation with
+confirmed equal layout. A renamed member uses `field_renamed`.
+Stored snapshots without the optional order fact leave a reorder
+unconfirmed. Bases, dependent aggregates, anonymous members and bit-fields
+are outside this detector's initial scope.
+
+Lean proves a minimum of **28 out of 48** logical scenarios for
+preserving the ordered pair of release states and client acceptance.
+Every release pair needs a successful client. The twelve nonidentity
+pairs also need one rejected client. AbiForge checks all 16 release
+pairs independently for exact checker findings. This covers
+`designator` and `designated-initializer-list` from C++20 onward,
+and the pure `designated-only-initializer-list` alternative in the
+C++26 draft's grammar. C++26 mixed positional and designated forms
+remain open.
+
+```sh
+python -m abiforge.run.aggregate_designators designators-full.json --std c++20
+python -m abiforge.run.aggregate_designators designators-compact.json --std c++20 --reduced
+```
+
+### Defaulted three-way comparison
+
+The C++20 witness exercises `compare-expression` and the `operator`
+spelling `<=>`. Deleting a member's comparison makes the enclosing
+defaulted comparison implicitly deleted. The declaration of the
+enclosing operator and the ELF export set stay fixed. GCC and Clang
+reject both `(a <=> b) < 0` and the rewritten `a < b`, and still
+compile the client that only calls the stable export.
+
+Lean proves a minimum of **7 of 48** logical scenarios for the ordered
+pair of release states and the two client-acceptance outcomes. Each
+pair needs one accepting client. The three pairs containing an
+unavailable comparison need a second observation. Direct and
+rewritten comparisons have identical acceptance in this model, and
+the two spellings of the member's inline declaration preserve those
+outcomes. The full checker replay checks all 16 ordered header pairs.
+
+Both header frontends report `func_deleted` on the exact operators,
+including through saved snapshots. CastXML restores the declarations
+its XML omits from Clang's compiler-confirmed deletion markers and uses
+`API_BREAK` when both observed ELF tables confirm there is no export.
+This recovery covers public nonvirtual methods of named namespace-scope
+classes and structs on the tested Itanium ABI. Comparisons against
+older Clang snapshots qualify potential extractor drift.
+
+A separate control removes only the enclosing operator declaration.
+The compilers reject the same clients with a missing-operator diagnostic,
+and both frontends report `inline_function_removed` only on that operator.
+The saved-snapshot test also confirms that deletion of both formerly
+exported operators produces a binary-breaking verdict.
+The **7 of 48** bound covers acceptance in the two-state model, while
+both controls check distinctions beyond that observation.
+Other overload sets remain open.
+
+```sh
+python -m abiforge.run.three_way_comparison comparison-full.json --std c++20
+python -m abiforge.run.three_way_comparison comparison-compact.json --std c++20 --reduced
+```
+
+### Defaulted equality and its interaction with ordering
+
+An in-class defaulted `operator<=>` also declares a member `operator==`.
+The two overloads can become deleted independently. The four availability
+states toggle the subobject's ordering and equality separately. Each state
+has two variants, with generated equality or a user-declared
+`operator== = default`. GCC and Clang compile direct member calls and
+rewritten expressions for both operations. All eight stripped releases
+export only the stable anchor.
+
+The certificate retains the ordered release pair, including both declaration
+origins, the operation family and each client's acceptance on both releases.
+Lean proves a minimum of **128 out of 256** logical scenarios. Direct calls
+and the rewritten `<` or `!=` share acceptance within their family on this
+fixture. Every release pair still needs one ordering observation and one
+equality observation. Both schedules compile all client forms and check
+all 64 release pairs with abicheck. For the generated-only subspace, the
+original lower bound is **16 per family**, or **32 of 64**.
+
+Clang retains the generated or user-defaulted declaration and its compiler
+deletion state. CastXML retains the callable record and uses Clang's
+deletion evidence to restore omitted records. Both report `func_deleted`
+on the exact enclosing and subobject operators that became uncallable.
+Switching between generated and user-defaulted equality with the same
+callability preserves compatibility. A separate control removes only the
+equality declaration while keeping a hand-written ordering member. It
+gets a missing-operator compiler diagnostic and `inline_function_removed`
+on the enclosing equality symbol. The saved-snapshot test checks the
+binary-breaking verdict when both equality operators were previously exported.
+
+This covers the existing `compare-expression` and `operator` heads in
+C++20, C++23 and C++26. The result adds an interaction to the same
+registered heads. The tested scope is public nonvirtual members of named
+namespace-scope classes and structs on Linux x86-64. Dependent comparisons
+and other overload sets remain open. Older Clang
+snapshots that omitted the generated declaration need a fresh dump to
+establish its callability. A cross-generation finding for a user-defaulted
+equality is qualified when both snapshots confirm no export for that symbol.
+
+```sh
+python -m abiforge.run.comparison_families comparison-families-full.json --std c++20
+python -m abiforge.run.comparison_families comparison-families-compact.json --std c++20 --reduced
+```
+
+### Defaulted hidden-friend equality and ADL
+
+A hidden `friend operator==` is a namespace function that argument-dependent
+lookup can find through its associated class. The fixture has callable,
+implicitly deleted and absent declarations in a named namespace-scope class.
+It places each declaration in a public or private section. The four clients
+call the stable export, call `operator==` by ADL, use `a == b` or try
+qualified namespace lookup. The compiler distinguishes success, selecting a
+deleted function, an absent equality candidate and missing qualified lookup.
+
+Lean proves a minimum of **26 out of 144** logical scenarios for the ordered
+declaration states and those diagnostic classes. Keeping the stable client
+and the qualified lookup failure takes two scenarios per pair. Eight pairs
+need a third scenario to retain the ADL outcomes. Infix and direct ADL calls
+agree for this fixture, and the public and private placements preserve the
+observations. Both schedules compile all six headers and four client forms.
+Abicheck compares 36 reference or nine representative release pairs and
+checks both directions of the access-only edit separately.
+
+Clang and CastXML report `func_deleted` on the exact hidden friend and retain
+its owning class. Actual declaration removal reports `hidden_friend_removed`
+and `inline_function_removed`. Dropping an already-deleted unexported
+declaration emits neither loss finding. The saved-snapshot test keeps
+`BREAKING` when the hidden friend really was exported.
+
+The scoped certificate adds `equality-expression` in C++20, C++23 and C++26.
+That head was already registered for builtin constant expressions.
+The tested hidden-friend case is a directly declared, non-template equality
+in a named namespace-scope record on Linux x86-64. Hidden ordering friends,
+generated hidden equality and their interactions have a separate replay below.
+Dependent overload sets remain open.
+
+```sh
+python -m abiforge.run.hidden_friend_equality hidden-friend-full.json --std c++20
+python -m abiforge.run.hidden_friend_equality hidden-friend-compact.json --std c++20 --reduced
+```
+
+### Hidden ordering and generated hidden equality
+
+A defaulted `friend operator<=>` generates a hidden `operator==` when the
+class does not declare one. The fixture independently toggles the
+subobject's ordering and equality and crosses each state with both ways
+of declaring the enclosing equality. Direct ADL calls and rewritten
+`<` and `!=` exercise the two families. The checker keeps the exact
+namespace symbols and their associated class in both declaration origins.
+If only one operation becomes uncallable, the other reports no deletion.
+
+For this fixture the existing comparison-family theorem applies to the
+same ordered release pair, declaration origins, operation family and client
+acceptance. Lean proves **128 of 256** logical scenarios. GCC and Clang
+confirm the proof's acceptance projection in C++20, C++23 and C++26.
+Both schedules compare all 64 release pairs. An independent removal
+control keeps a hand-written ordering operator while removing equality.
+Saved snapshots also preserve the binary-breaking verdict when a
+previously exported hidden equality or ordering symbol disappears.
+
+This extends the verified `compare-expression`, `operator` and
+`equality-expression` obligations for named namespace-scope records on
+Linux x86-64. Dependent overload sets and interactions with ordinary
+namespace declarations remain open.
+
+```sh
+python -m abiforge.run.comparison_families hidden-comparisons-full.json --std c++20 --hidden-friends
+python -m abiforge.run.comparison_families hidden-comparisons-compact.json --std c++20 --hidden-friends --reduced
+```
+
+### C++23 static lambda call operators
+
+For a public alias of a direct lambda expression, taking the address of
+`operator()` yields a member function pointer or a function pointer
+depending on whether the operator is static. CastXML's unnamed closure
+type has the same spelling in both variants. Clang's compiler AST
+records staticness on the operator itself. The checker takes this fact
+from that node and attributes `typedef_base_changed` to the stable alias,
+including after snapshot reload. A second namespace's same-named alias
+stays fixed, and the binary exports only the stable anchor.
+
+Lean proves a minimum of **10 of 48** logical scenarios preserving the
+ordered pointer categories and the acceptance of frozen clients. For
+each identity pair, one client succeeds and one fails. Each changing
+pair needs three scenarios covering both rejection directions and the
+client that succeeds on both releases. The static variants permute
+`static constexpr` and `constexpr static`. The member variants use an
+ordinary and a mutable lambda. GCC and Clang check the four headers
+against every client, and abicheck compares 16 reference or four
+representative pairs, with spelling controls checked separately.
+
+An independent client calls `callback.operator()(1)` on a const
+closure. It distinguishes the two nonstatic variants even though both
+yield a member function pointer. That observation stays outside the
+10-scenario reduction. Strict C++20 rejects the static lambda. This
+adds `lambda-specifier` and `lambda-specifier-seq` in C++23 and C++26.
+Generic lambdas and indirect closure aliases remain open. The next
+replay covers a directly declared explicit object parameter.
+
+```sh
+python -m abiforge.run.lambda_static lambda-static-full.json --std c++23
+python -m abiforge.run.lambda_static lambda-static-compact.json --std c++23 --reduced
+```
+
+### C++23 explicit-object lambda call operators
+
+The three forms in this fixture are an implicit-object member, a static
+operator, and a nonstatic operator with `this const Receiver&`. The last
+two yield ordinary function pointers. Their tested signatures are
+`int (*)(int)` and `int (*)(const Receiver&, int)`, respectively. The
+member yields `int (Callback::*)(int) const`. An unchanged client can
+call the stable anchor in every release. A separate namespace supplies
+a same-named alias that remains unchanged.
+
+Lean proves a minimum of **30 out of 144** logical scenarios for the
+ordered forms and the old and new results of the four frozen clients.
+Each of the three identity pairs needs one accepted and one rejected
+client. Each of the six changing pairs needs both regression directions,
+a client accepted by both and one rejected by both. The tested cv
+spellings and static specifier permutations preserve these observations.
+GCC and Clang verify every source variant in C++23 and C++26. Abicheck
+compares 36 reference or nine representative pairs and checks the
+spelling controls separately. Both compilers reject the explicit object
+parameter in strict C++20 mode.
+
+Both frontends attribute the declaration-form change to the public
+alias through saved snapshots. The earlier staticness table still
+provides evidence for ordinary and static operators. It leaves an
+explicit-object operator unobserved. This extends existing
+`lambda-declarator` and `parameter-declaration` obligations. The next
+replay covers forwarding object templates. Other templates, receiver-type
+changes within the same form, and indirect closure aliases remain open.
+
+```sh
+python -m abiforge.run.lambda_explicit_object explicit-object-full.json --std c++23
+python -m abiforge.run.lambda_explicit_object explicit-object-compact.json --std c++23 --reduced
+```
+
+### C++23 forwarding explicit-object lambda templates
+
+The fixture switches a named direct lambda alias between
+`this const Receiver&` and a forwarding object parameter. The forwarding
+form uses either `this auto&&` or `<class Self>(this Self&&, int)`. The
+compiler clients take the address of the concrete operator and check the
+exact `Receiver&` and `Receiver&&` function pointer specializations.
+A fourth client calls the same stable export in every release.
+
+Lean proves a minimum of **10 out of 64** logical scenarios for the ordered
+forms and both release-acceptance results. Within this fixture, the lvalue
+and rvalue specialization clients have the same acceptance pair, so one
+represents both. The compiler still checks every client. Abicheck compares
+16 reference or four representative release pairs and checks the spelling
+controls separately. GCC and Clang confirm the projection in C++23 and
+C++26. Strict C++20 rejects the forwarding declaration.
+
+Both header frontends retain the compiler's primary call template and
+attribute `typedef_base_changed` to the exact alias when the form changes.
+Saved snapshots carry the form even when the header instantiates the
+template. Plain and named template spellings have the same recorded form.
+Clang's separate comparison of printed typedef spellings can still report
+a generic typedef change for that edit.
+
+An independent `this const auto&` control accepts the lvalue client and
+rejects the rvalue client. The next replay covers that form and its
+interactions with the concrete and forwarding forms.
+
+```sh
+python -m abiforge.run.lambda_deduced_object deduced-object-full.json --std c++23
+python -m abiforge.run.lambda_deduced_object deduced-object-compact.json --std c++23 --reduced
+```
+
+### C++23 const lvalue explicit-object lambda templates
+
+The fixture adds `this auto const&` and `<class Self>(this Self const&, int)`
+to the concrete and forwarding forms above. With the explicit template
+argument `Receiver`, the forwarding form yields a `Receiver&&` function
+pointer and the const lvalue form yields a `const Receiver&` function
+pointer. Clients using `Receiver&` or `const Receiver&` as the explicit
+template argument compile against both templates.
+
+Lean proves that **30 of 216** scenarios are necessary and sufficient
+for the ordered receiver forms and the two compiler acceptance results.
+Each of the three same-form release pairs has two distinct outcomes.
+Each of the six changed-form pairs has four. The two shared lvalue
+clients reproduce outcomes already represented for each pair. AbiForge
+still compiles all six clients against both spellings of every form. The
+full and compact schedules compare 36 and nine release pairs respectively,
+and both check the spelling controls. GCC 14.2 and Clang 19.1.7 confirm full
+and compact results in C++23 and C++26 using both header frontends.
+Strict C++20 rejects the syntax.
+
+Both frontends persist the newly observed form. The saved-snapshot CLI
+reports the exact alias transition between each form, including after the
+const lvalue template has been instantiated. A same-named template whose
+object type is the unrelated identifier `constSelf` remains unclassified.
+The certificate covers client acceptance, with each compiler separately
+checking the exact pointer type required by each client. Mutable lvalue
+and volatile lvalue receivers are covered by the expanded replay below.
+Clang can still report a separate change in the printed typedef spelling
+between equivalent declarations.
+
+```sh
+python -m abiforge.run.lambda_const_object const-object-full.json --std c++23
+python -m abiforge.run.lambda_const_object const-object-compact.json --std c++23 --reduced
+```
+
+### C++23 lvalue qualifiers on explicit-object lambda templates
+
+The expanded replay adds `this auto&`, `this volatile auto&` and
+`this const volatile auto&` and their named template spellings. Combined
+with the earlier concrete, forwarding and const lvalue forms, this gives
+six forms and two spellings each. One frozen client calls the stable
+export. Six clients each recognize a single form by the exact operator
+pointer type. The four remaining clients use explicit lvalue reference
+template arguments with every cv combination. Reference collapsing
+makes each of those four clients compile against all five templates.
+
+Lean proves **132 of 1584** logical scenarios are necessary and sufficient
+to preserve the ordered forms and compiler acceptance against each
+release. The six same-form pairs have two possible acceptance pairs each.
+The 30 changed-form pairs have four each. The four clients with a
+reference template argument can share an acceptance representative for
+each ordered pair. AbiForge compiles all 11 clients against each of the
+12 headers and checks the exact pointer types. It compares 144 reference
+release pairs or 36 representative pairs, with additional spelling
+controls in both modes.
+
+GCC 14.2 and Clang 19.1.7 confirm full and compact results in C++23 and
+C++26 with both header frontends. Saved snapshots retain qualifier
+changes and the CLI reports them on the exact alias. The next replay
+also covers by-value and cv-qualified rvalue receivers.
+
+```sh
+python -m abiforge.run.lambda_const_object lvalue-full.json --std c++23 --all-lvalue-qualifiers
+python -m abiforge.run.lambda_const_object lvalue-compact.json --std c++23 --all-lvalue-qualifiers --reduced
+```
+
+### C++23 by-value and cv-qualified rvalue explicit-object lambda templates
+
+The replay adds `this auto`, `this const auto&&`, `this volatile auto&&`
+and `this const volatile auto&&` and their named template spellings.
+Clients using the explicit template argument `Receiver` distinguish
+each form by the exact operator pointer signature. Clients using
+`Receiver&` or a cv-qualified lvalue reference as the template argument
+still obtain the reference pointer parameter from all nine template forms.
+
+Lean proves **380 of 6000** logical scenarios are necessary and
+sufficient for ordered forms and frozen-client acceptance. Every
+same-form pair has two distinct observations and every changed-form pair
+has four. The shared Lean schedule establishes coverage and verifies
+distinct observations within each ordered form pair. Different ordered
+pairs are already distinguished by their keys. AbiForge checks all 15
+clients on all 20 headers, including exact pointer types, and compares
+400 full or 100 representative release pairs plus spelling controls.
+
+GCC 14.2 and Clang 19.1.7 confirm the projection in C++23 and C++26
+with both frontends. The saved-snapshot CLI reports exact alias transitions,
+including for templates with an already-instantiated specialization.
+The next replay covers top-level cv qualifiers on a by-value receiver.
+The constraint replays below cover direct aliases with one or two
+ordinary template type parameters, a type paired with an integer
+template parameter, and unary logical constraints on trailing type and
+integer packs.
+Indirect aliases remain open.
+
+```sh
+python -m abiforge.run.lambda_const_object value-full.json --std c++23 --value-and-rvalue-forms
+python -m abiforge.run.lambda_const_object value-compact.json --std c++23 --value-and-rvalue-forms --reduced
+```
+
+### C++23 top-level cv on by-value explicit-object lambda templates
+
+The fixture varies the four cv combinations and two spellings of a
+deduced value receiver. The client checks five exact operator pointer
+types with a fixed `int` return type. It calls each specialization and
+records the overload selected by the named `self` inside the body. With
+the `Receiver` template argument, the result identifies the declaration's
+cv qualifiers. With an explicit lvalue reference template argument,
+the result identifies the qualifiers of that reference's referent.
+
+Lean proves two minima over the same 64 ordered release pairs.
+
+| Preserved observation | Minimum |
+| --- | ---: |
+| The five exact pointer types when the rest of the signature is fixed | 1 |
+| The overload selected by the by-value `self` in both releases | 16 |
+
+AbiForge compiles and runs the client against all eight headers in both
+modes. It compares the 64 or 16 release pairs for the body schedule and
+checks each declaration against a forwarding receiver. Abicheck persists
+every top-level cv combination as the same by-value receiver category
+and reports that category's transitions to and from forwarding.
+The category records the receiver component of the signature. The
+replay measures body overload selection with the compiler, and a separate
+control shows that a cv-dependent return type can change the full
+operator pointer type. Clang may still emit a generic finding for
+different printed typedef spellings.
+
+GCC 14.2 and Clang 19.1.7 confirm both projections in C++23 and C++26
+with both header frontends.
+
+```sh
+python -m abiforge.run.lambda_value_cv value-cv-full.json --std c++23
+python -m abiforge.run.lambda_value_cv value-cv-compact.json --std c++23 --reduced
+```
+
+### C++23 constraints on explicit-object lambda aliases
+
+The fixture varies the requirements of one forwarding explicit-object
+call template among no constraint, `HasA`, `HasB` and `HasA && HasB`.
+Each form has two spellings. The constrained forms place the clause
+before the parameter list or after it. Each frozen client presents a
+receiver with neither fact, only A, only B or both and tests that the
+operator's address has the exact pointer type.
+
+Lean proves **39 of 256** logical scenarios are necessary and sufficient
+for the ordered requirement sets and compiler acceptance on both
+releases. Replacing `HasA` with `HasB` yields all four acceptance pairs.
+Adding `HasB` to `HasA` yields three. AbiForge still compiles all four
+clients against all eight headers. It compares 64 full or 16 representative
+release pairs. Independent spelling controls also check a named
+type-constraint and a constrained `auto` placeholder.
+
+Abicheck records the primary template's associated constraints under the
+qualified closure alias. Both frontends report tightening on the alias,
+and report relaxation or an incomparable edit as a constraint change.
+Equivalent clauses and an older snapshot without alias constraint evidence
+produce no alias constraint finding. Independent aliases with identical
+operator signatures remain distinct. CastXML reads these entries through
+its existing Clang sidecar.
+
+GCC 14.2 and Clang 19.1.7 confirm the projection for C++23 and C++26
+with both frontends. The certificate covers the two independent named
+requirements and the frozen receiver set. The next replay applies the
+same schedule to a requirement on each of two different parameters.
+
+```sh
+python -m abiforge.run.lambda_constraints lambda-constraints-full.json --std c++23
+python -m abiforge.run.lambda_constraints lambda-constraints-compact.json --std c++23 --reduced
+```
+
+### C++23 constraints on both receiver and ordinary argument
+
+The two-parameter fixture applies the same concept `HasA` to either the
+receiver, the ordinary argument, both or neither. Four clients supply a
+qualifying type in the corresponding positions and check the exact
+specialized operator pointer type. A release that constrains only the
+receiver accepts a different pair of clients from a release that
+constrains only the argument.
+
+Lean's `role_acceptance` theorem connects the two positions to the
+independent requirement bits in the existing certificate. The resulting
+minimum stays **39 of 256** for ordered requirement positions and
+compiler acceptance. Both full and compact runs compile all clients
+with both declaration spellings. Additional controls compile constrained
+named parameters and constrained `auto` in each position and in both.
+
+Abicheck keeps the concept's argument position in the stored atom. Adding
+the other requirement is a tightening. Moving the existing requirement
+from one position to the other reports a constraint change on the exact
+alias. Both frontends report the same constraints for equivalent
+spellings and preserve the two atoms when both positions are constrained.
+GCC 14.2 and Clang 19.1.7 verify these observations in C++23 and C++26.
+The next replay covers a type and an integer template parameter.
+Pack constraints, dependent overload sets and indirect aliases remain open.
+
+```sh
+python -m abiforge.run.lambda_constraints lambda-two-parameters-full.json --std c++23 --two-parameters
+python -m abiforge.run.lambda_constraints lambda-two-parameters-compact.json --std c++23 --two-parameters --reduced
+```
+
+### C++23 constraints on a type and an integer template parameter
+
+The mixed fixture independently requires `HasA<Self>` on the explicit
+object type and `Enabled<N>` on the integer template argument. Each
+frozen client supplies one of the four combinations of a qualifying
+or unqualified receiver and `N = 0` or `N = 1`. Each accepted client
+checks the exact specialized operator pointer type.
+
+Lean's `mixed_acceptance` theorem connects the integer argument's two
+tested values to the shared requirement schedule. The minimum remains
+**39 of 256** for ordered sets of requirements and compiler acceptance.
+Both schedules compile all four clients against both spellings of all
+four releases. A named constrained template parameter is checked
+separately with and without the integer requirement.
+
+Both frontends persist the associated constraints under the exact
+alias. Renaming the integer parameter or moving its requires-clause
+between the tested spellings preserves the recorded constraint.
+Independent literal controls switch between `Enabled<N, 0>` and
+`Enabled<N, 1>` in both directions. They accept complementary clients,
+and abicheck reports a constraint change. The defaulted spelling
+`Enabled<N>` matches `Enabled<N, 1>` in both the compiler observations
+and the stored constraint. The literal controls are outside the
+minimum schedule.
+
+GCC 14.2 and Clang 19.1.7 verify full and compact runs for C++23 and
+C++26 with both frontends. Other integer predicates and values,
+template-template parameters and indirect aliases remain open.
+
+```sh
+python -m abiforge.run.lambda_constraints lambda-mixed-full.json --std c++23 --mixed-parameters
+python -m abiforge.run.lambda_constraints lambda-mixed-compact.json --std c++23 --mixed-parameters --reduced
+```
+
+### C++23 unary logical constraints on a type pack
+
+The fixture compares no constraint, `(HasA<Args> && ...)`,
+`(HasA<Args> || ...)` and their conjunction. Eight clients exercise
+the empty pack and packs with only marked, only unmarked or mixed
+elements. Each accepted client checks the exact operator pointer type.
+The empty pack satisfies the conjunction over all elements and fails
+the disjunction over at least one. A mixed pack does the reverse.
+
+Lean proves the two Boolean folds depend only on whether all or any
+elements satisfy the predicate. Their four observations all have a
+representative, including the empty pack. For the eight frozen packs
+and two declaration spellings, **39 of 512** logical scenarios are
+necessary and sufficient for the ordered constraints and per-release
+client acceptance. AbiForge compiles all eight clients against eight
+headers and compares 64 full or 16 representative release pairs.
+
+Abicheck recovers the fold operator from the source range when Clang's
+JSON omits it, then stores independent atoms for conjunction and
+disjunction under the exact alias. The named constrained type pack
+matches the explicit conjunction. Left and right unary spellings of
+the tested concept fold preserve their atom. Macro-spelled operators
+and binary folds with unsupported initializer expressions lack a
+confirmed atom. These controls are verified separately.
+
+GCC 14.2 and Clang 19.1.7 confirm both schedules in C++23 and C++26
+with both frontends. The following replay covers integer packs.
+Other lambda fold operands and operators remain open.
+
+```sh
+python -m abiforge.run.lambda_pack_constraints lambda-pack-full.json --std c++23
+python -m abiforge.run.lambda_pack_constraints lambda-pack-compact.json --std c++23 --reduced
+```
+
+### C++23 unary logical constraints on an integer pack
+
+The fixture applies `Enabled<Values>` to an `int...` pack and varies
+whether all, any, both or neither of the folds are required. Each
+client takes the address of the exact specialization with a pack
+containing only zeroes, only ones, a mix or no elements. Lean's
+`value_pack_acceptance` theorem maps integer equality to the Boolean
+fold model. The required minimum remains **39 of 512** logical scenarios
+for the ordered constraints and client acceptance on the two releases.
+
+A separate schedule holds the operator fixed and replaces the comparison
+target between zero and one. Lean proves **4 of 8** clients are necessary
+and sufficient for each operator and direction. The empty pack, a
+zero-only pack, a one-only pack and a mixed pack distinguish the four
+acceptance pairs. Both schedules compile every client, including packs
+with repeated elements and both orders of the mixed pair.
+
+Clang and CastXML preserve the operator, resolved concept name and
+literal argument in the recorded constraint atom. The saved comparison
+reports changing either the operator or literal on the exact lambda alias.
+`Enabled<Values>` and `Enabled<Values, 1>` retain the same atom and
+compiler observations. An unresolved concept identity is treated as
+unavailable constraint evidence. GCC 14.2 and Clang 19.1.7 verify both
+schedules in C++23 and C++26 with both frontends.
+
+The compiler witness covers equality to zero or one. Other value
+predicates, template-template packs and macro operators remain open.
+
+```sh
+python -m abiforge.run.lambda_pack_constraints lambda-value-pack-full.json --std c++23 --value-pack
+python -m abiforge.run.lambda_pack_constraints lambda-value-pack-compact.json --std c++23 --value-pack --reduced
+```
+
+### C++23 binary logical folds with a Boolean initializer
+
+The fixture combines `&&` or `||` with a `bool` template initializer
+`Seed` or `!Seed`. Each client supplies one of eight type packs and
+a Boolean seed, then checks the exact pointer type of its specialization.
+The two declaration spellings put the same binary fold in a leading
+or trailing requires-clause.
+
+Lean proves **48 of 1024** logical scenarios are necessary and
+sufficient for the ordered fold forms and the two client acceptance
+results. The compiler checks all 16 clients against all eight headers.
+AbiForge compares 64 full or 16 representative release pairs.
+For lists of Booleans, Lean also proves the left and right conjunctions
+have the same truth result and the left and right disjunctions have
+the same truth result.
+
+Abicheck stores the binary operator, initializer and operand order.
+The saved comparison detects changes to any of those components on
+the exact alias. Independent controls change a literal `true` to
+`false` and back, and compile unary and binary forms with a neutral
+initializer. An independent receiver alternative keeps the absorbing
+false conjunction satisfiable. The compiler controls verify acceptance
+for that receiver and for the frozen pack clients. The checker retains
+distinct binary and unary atoms, including when their acceptance
+results agree.
+
+GCC 14.2 and Clang 19.1.7 confirm both schedules in C++23 and C++26
+with both frontends. More complex initializers and macro operators
+remain open.
+
+```sh
+python -m abiforge.run.lambda_binary_pack lambda-binary-pack-full.json --std c++23
+python -m abiforge.run.lambda_binary_pack lambda-binary-pack-compact.json --std c++23 --reduced
+```
+
+### C++23 single edits to binary logical folds over integer packs
+
+The reference combines `&&` or `||`, `Seed` or `!Seed`, and
+`Enabled<Values, 0>` or `Enabled<Values, 1>`. It admits identity
+and changing one component at a time. Each of the eight forms has
+a leading requires-clause and a trailing version with extra parentheses
+around the Boolean initializer. The 16 clients combine eight integer
+packs over zero and one with each seed value.
+
+For each directed old/new form pair, Lean proves the minimum client
+count needed to retain all possible pairs of acceptance results.
+
+| Edit | Directed form pairs | Minimum per pair | Total |
+| --- | ---: | ---: | ---: |
+| Same form | 8 | 2 | 16 |
+| `&&` ↔ `||` | 8 | 3 | 24 |
+| `Seed` ↔ `!Seed` | 8 | 3 | 24 |
+| Literal `0` ↔ `1` | 8 | 4 | 32 |
+| All admitted pairs | 32 | | **96** |
+
+The full schedule has 2048 rows. Both schedules compile all 16
+header spellings against all 16 clients and verify the callable's
+exact pointer type. AbiForge compares 128 full or 32 representative
+release pairs, with separate clause spelling controls. Abicheck preserves
+the constraint across the equivalent spellings and attributes each
+single-component change to the exact alias. The saved comparison covers
+the literal edit in both directions and keeps a sibling with the same
+signature as a control.
+
+The Lean certificate preserves the ordered forms and whether each client
+accepts the old and new declarations. The next replay extends this
+observation to simultaneous edits and arbitrary integer packs.
+
+```sh
+python -m abiforge.run.lambda_binary_pack lambda-binary-value-pack-full.json --std c++23 --value-pack
+python -m abiforge.run.lambda_binary_pack lambda-binary-value-pack-compact.json --std c++23 --value-pack --reduced
+```
+
+### C++23 simultaneous edits to binary logical folds over integer packs
+
+With the same eight forms, Lean proves that an integer pack's acceptance
+depends only on which of three classes occur: zero, one and other
+integers. This applies to any pack length and either initial seed value.
+The reference compiles one pack for each subset of classes with each
+seed, including the empty pack. It uses `2` to represent the third
+class. Separate compiler controls exercise a negative integer, repeats
+and reordering.
+
+The ordered pairs of 16 header spellings and the 16 representative
+clients give 4096 reference rows. The following minima apply to each
+fixed directed form pair. Each row in the table describes eight pairs.
+
+| Components changed | Minimum per directed pair | Total |
+| --- | ---: | ---: |
+| None | 2 | 16 |
+| Literal | 4 | 32 |
+| Seed polarity | 3 | 24 |
+| Operator | 3 | 24 |
+| Literal and seed polarity | 3 | 24 |
+| Literal and operator | 3 | 24 |
+| Seed polarity and operator | 4 | 32 |
+| Literal, seed polarity and operator | 3 | 24 |
+| All pairs | | **200** |
+
+The certificate covers the ordered forms and both acceptance outcomes.
+Clients drawn only from zero and one cover 192 of the 200 outcomes.
+In each of the eight pairs that change all three components, an integer
+outside zero and one is necessary to observe rejection on both releases.
+For example, with `Seed = true` and pack `[2]`, both
+`(Enabled<Values, 0> && ... && Seed)` and
+`(Enabled<Values, 1> || ... || !Seed)` reject.
+
+AbiForge checks the Lean-exported acceptance results against GCC 14.2
+and Clang 19.1.7 in C++23 and C++26. The full and compact schedules
+compare 256 and 64 release pairs, respectively, on Clang and CastXML.
+The saved snapshot comparison verifies exact alias attribution for the
+three-component edit in both directions. The certificate covers equality
+with the two fixed literals. Other predicates, arbitrary initializer
+expressions and constraint subsumption are open.
+
+```sh
+python -m abiforge.run.lambda_binary_pack lambda-binary-value-edits-full.json --std c++23 --all-edits
+python -m abiforge.run.lambda_binary_pack lambda-binary-value-edits-compact.json --std c++23 --all-edits --reduced
+```
+
+### C++23 plain and negated Boolean literal initializers
+
+AbiForge crosses `&&` and `||` with `false`, `true`, `!false` and
+`!true`. Each form has a leading requires-clause and a trailing
+spelling with parentheses around the literal. The clients use eight
+type packs and two receiver types. One receiver satisfies an
+independent alternative so even a conjunction with a false
+initializer can have valid specializations.
+
+Lean proves that the receiver alternative and the pack's `all` and
+`any` results determine acceptance at any pack length. The exact
+minimum is **156 of 4096** rows for the ordered forms and the before
+and after acceptance results.
+
+| Minimum per directed form pair | Directed pairs |
+| ---: | ---: |
+| 1 | 4 |
+| 2 | 36 |
+| 3 | 16 |
+| 4 | 8 |
+
+For example, both `|| true` and `|| !false` accept every modeled
+client, so one client covers their directed comparison. Changing
+`&& false` to `&& true` requires three clients. Comparing
+`&& true` with `|| false` requires four.
+
+Lean proves that negating the opposite literal preserves acceptance
+for every pack and receiver in this model. Abicheck keeps the authored
+literal and its unary operator in the constraint fingerprint. Thus
+`false` and `!true` have the same acceptance and distinct constraint
+atoms. The saved comparison attributes this difference to the alias
+and verifies that equivalent parenthesized spellings keep the same
+atom. GCC 14.2 and Clang 19.1.7 check the exported acceptance results in
+C++23 and C++26. Both schedules compile all 256 header and client
+combinations. The full schedule compares 256 release pairs, and the
+compact schedule compares 64, with both header frontends. Longer initializer
+expressions, macro operators and overload ordering have separate open
+coverage obligations.
+
+```sh
+python -m abiforge.run.lambda_binary_pack lambda-binary-literal-seeds-full.json --std c++23 --literal-seeds
+python -m abiforge.run.lambda_binary_pack lambda-binary-literal-seeds-compact.json --std c++23 --literal-seeds --reduced
+```
+
+### How many scenarios a rule needs
+
+Each certificate names the observations it preserves and proves a lower
+bound on the required number of rows. When a row has one observation
+key, a minimum schedule needs one representative per key. For keys that
+retain the exact release pair, count its distinct outcomes. For a row
+that covers several obligations, such as a compile outcome and a directed
+regression, the proof uses the joint obligations. Compiler and checker
+replays verify the selected observations on the stated toolchain profiles.
+
+The shared two-state models supply explicit contracts for 51 rules. The four C++14
+rules cover binary digits, binary literals and both capture forms.
+The C++17 fixtures also cover folds, initializer scope, lookup, type
+specifiers, floating literals and preprocessing. The renamed
+`hexadecimal-floating-point-literal` production has a separate C++20 witness. Seventeen C++20
+rules cover forms of `requires`, concepts, constrained placeholders and
+template constraints. Three more witnesses exercise macro-expanded header names,
+attribute queries and `__VA_OPT__`.
+
+The 43 exact fixtures each define two concrete header states and two
+unchanged clients. GCC and Clang check that each client accepts exactly its
+matching state. The five monotone fixtures each have a common client accepted
+by both states and a stricter client accepted only by the permissive state.
+The three preserving fixtures check equivalent attribute
+namespace spellings, hexadecimal-prefix case and template-template
+parameter keywords. Lean proves the following minima within those models.
+
+| Observation | Minimum per rule |
+| --- | ---: |
+| Preservation for one fixed client that accepts both states | 1 |
+| Valid-client preservation and one regression direction in a monotone rule | 2 |
+| Valid-client preservation and both regression directions in an exact rule | 3 |
+| Pairwise coverage of releases and clients, all acceptance transitions, and each directed regression, for either rule | 5 |
+
+The two- and three-row theorems in `AbiLean/ClientTypeMatrix.lean` preserve
+the stated valid-client events. The five-row theorem preserves the full
+pairwise projection and exhaustively rules out a smaller schedule. With
+each rule run at its introduction edition, the detailed schedule reduces
+396 logical comparisons to 243. The C++20, C++23 and C++26 schedules each reduce
+380 to 233. The checked-in Lean export supplies the acceptance expectations.
+Both schedules still compile each used header/client combination per
+compiler. The reduction counts logical comparisons and checker observations.
+
+```sh
+python -m formal.experiments.modern_client_matrix full.json
+python -m formal.experiments.modern_client_matrix compact.json --reduced
+python -m formal.experiments.modern_client_matrix audit.json --audit-schedules full.json compact.json
+```
+
+Use the same `--std` on all three invocations to select one edition. Use the
+same `--cc` and `--backend` when generating both schedules. The audit checks
+the expected reference and compact row sets and compares retained observations.
+It records the verified and reduced heads for that replay alongside the
+registration inventory.
+
+The replay asks the checker to attribute each valid-to-rejected client
+with both compilers. It also records the static header verdict. Changes to
+binary enumerators already produce `enum_member_value_changed`. For the
+two lambda-capture fixtures, the static header verdict is `NO_CHANGE`
+on the measured CastXML lane. The paired client probe produces
+`consumer_probe_rejected` and `API_BREAK` in both directions.
+The three named equivalence fixtures require `NO_CHANGE` from both frontends.
+Clang and the CastXML Clang join report `concept_tightened` for the constrained
+alias and variable templates and `concept_constraint_changed` for the reverse
+edits. A concept-name replacement reports `concept_removed` for the old
+public name. The finding remains distinct from any change to a surviving
+template's constraint. The CastXML join collects an empty concept table
+after a successful explicit C++20 or newer parse, including when the only
+concept was removed. An unavailable concept table is inconclusive.
+
+The certificate covers these two-state fixtures. Additional alternatives,
+parameters, expression environments, module graphs, runtime behavior and
+ABI targets each need a corresponding observation and a new proof or a
+reference replay. The open registration inventory includes modules, newer
+literal forms and preprocessing.
+
+### Constraint subsumption and overload selection
+
+The separate overload replay fixes the baseline and varies the preferred
+overload's constraints over two edits and an identity control. A replacement
+concept with the same truth value can make the call ambiguous, because its
+atomic constraint has a different identity. Raising the size threshold can
+instead make a still-valid call select the ordinary overload. GCC and Clang
+observe the selected declaration through its return type and distinguish an
+ambiguous call from a call with no viable overload. A paired abicheck probe
+checks the old return-type contract even when an untyped call still compiles.
+
+Lean proves that 10 of the 12 scenarios are necessary and sufficient to
+observe each edit's old and new resolution outcomes. The count omits one
+duplicate preferred-overload outcome and one duplicate ambiguity. Argument
+size coverage per edit, other overload sets and changes that preserve the
+return type are separate observations.
+
+```sh
+python -m formal.experiments.constraint_overload overload-full.json
+python -m formal.experiments.constraint_overload overload-compact.json --reduced
+```
+
+### C++26 fold-expanded constraint subsumption
+
+This overload set fixes the short-returning candidate to a conjunction
+over a base concept. The long-returning candidate varies two components
+independently. Its fold uses conjunction or disjunction, and its concept
+either includes the same base atom or an independently declared atom
+with identical satisfaction. The preferred clause has equivalent leading
+and trailing spellings with different template parameter names.
+
+The C++26 ordering selects the `long` overload when conjunctions share
+the base atom and both candidates are viable. With a different atom or
+operator, both viable candidates make the call ambiguous. Clang 19.1.7
+replays that ordering in C++26. GCC 14.2 and Clang 19.1.7 replay the
+earlier rule under C++20 and C++23. The GCC 14.2 C++26 profile is an
+explicit control for the earlier behavior.
+
+Lean proves that three presence bits determine the result for a pack of
+any length. They record whether a pack contains a type satisfying both
+concepts, only the base concept, or neither concept. The exact minimum
+per ordering profile is **76 of 512** rows for the ordered forms and
+the two resolution results. Each result distinguishes the selected
+return type, ambiguity and the absence of a viable candidate.
+
+| Old and new preferred fold operators | Minimum per directed pair |
+| --- | ---: |
+| Both `&&` | 3 |
+| Both `\|\|` | 4 |
+| One `&&` and one `\|\|` | 6 |
+
+AbiForge compiles typed consumers for both return types and checks the
+failure diagnostics directly. Abicheck attributes the header constraint
+edit to the long-returning overload. It also attributes loss of a
+previously compiling client through `consumer_probe_rejected`, including
+when the untyped call still resolves to the other overload. The operator
+comes from the source span around Clang's concept operand. Older
+snapshots still compare on the recorded atom when they lack operator
+evidence. Both header frontends check the exact finding on saved
+snapshots. The fixture fixes the fallback operator to `&&`. Other
+fallback clauses, macro operators and ambiguous
+snapshot identities for overloads with the same return type remain open.
+
+```sh
+python -m formal.experiments.fold_expanded_subsumption fold-full.json --cc clang++ --std c++26
+python -m formal.experiments.fold_expanded_subsumption fold-compact.json --cc clang++ --std c++26 --reduced
+python -m formal.experiments.fold_expanded_subsumption fold-legacy.json --cc g++ --std c++26 --legacy-ordering
+```
+
+### Compound operands in fold-expanded overload ordering
+
+The compound fixture keeps the short-returning base conjunction and
+crosses three components of the long-returning candidate. The outer
+fold and the inner Boolean comparison can each use conjunction or
+disjunction. The inner expression can refer to the same base atom or
+to an independently declared atom with the same type satisfaction.
+
+With the shared base atom and an outer conjunction, Clang's C++26
+ordering selects `long` for the inner conjunction and `short` for
+the inner disjunction when both candidates are viable. The selected
+overload changes even though both calls compile.
+The typed consumer probe observes this as loss of the original
+return type. Replacing the shared base atom with its independent
+counterpart can instead make the call ambiguous.
+
+The Lean certificate covers the same three type classes and both
+ordering profiles. For the eight forms, **276 of 2048** scenarios are
+necessary and sufficient per profile for the ordered forms and both
+overload-resolution results. Four directed pairs need two clients,
+12 need three, 24 need four, eight need five and 16 need six.
+
+Both header frontends record the inner Boolean operators from the AST
+and recover the outer operator from source spans. The saved comparison
+checks distinct atoms for all eight forms, equivalent requires-clause
+placement, exact attribution and legacy snapshots that lack the outer
+operator. The example uses resolved concept leaves joined by logical
+operators. Other expression leaves and outer operators expanded by
+macros need separate evidence.
+
+```sh
+python -m formal.experiments.fold_expanded_subsumption compound-full.json --cc clang++ --std c++26 --compound-operands
+python -m formal.experiments.fold_expanded_subsumption compound-compact.json --cc clang++ --std c++26 --compound-operands --reduced
+```
+
+### Disjunctive base folds and alternative operator tokens
+
+The disjunctive base needs at least one element that satisfies the base
+concept. With a matching preferred disjunction and the shared base
+atom, Clang C++26 selects `long` for the stricter inner conjunction and
+`short` for the broader inner disjunction. Under the earlier ordering,
+two viable candidates remain ambiguous in those cases.
+
+Lean proves **68 of 512** scenarios for named operands and **268 of
+2048** for compound operands, per ordering profile. For named
+operands with a disjunctive base, two preferred disjunctions need
+three clients, two conjunctions need four, and changing the operator
+needs five. For compound operands, the 64 directed pairs need two,
+three, four, five or six clients in 4, 12, 24, 16 and 8 cases,
+respectively. The observations are the ordered forms and both
+overload-resolution results.
+
+The reference compiles symbolic and word operator spellings. Abicheck
+recognizes `and` and `or` as whole tokens and normalizes them to `&&`
+and `||`. The first witness for the `operator-or-punctuator` head
+covers these two alternatives in C++20, C++23 and C++26. A saved
+lambda comparison also checks a binary fold that mixes word and
+symbol spellings. Other alternative tokens and outer operators
+produced by macros have separate coverage obligations.
+
+```sh
+python -m formal.experiments.fold_expanded_subsumption base-or-named.json --cc clang++ --std c++26 --base-disjunction --reduced
+python -m formal.experiments.fold_expanded_subsumption base-or-compound.json --cc clang++ --std c++26 --base-disjunction --compound-operands
+```
+
+### Inline coroutine bodies
+
+AbiForge registers separate edits for `co_await`, `co_yield` and `co_return`
+from C++20 through C++26. Each changes an expression in a public inline coroutine.
+The fixture ABI has no dynamic exports, and both header frontends report
+`NO_CHANGE`. Clang source replay reads the authored coroutine body and
+reports `inline_body_changed` for `fixture::produce` in both directions.
+For each rule, a renamed local keeps the L4 body fingerprint and runtime
+values. The receipt records any separate declaration rename from the source graph.
+
+The reference runs three input values across four ordered release pairs per
+rule. GCC and Clang independently compile and run each client. Lean proves a
+minimum of six scenarios per rule to retain every reachable result-equality
+outcome for each ordered pair. The compact schedule retains one input for
+each identity pair and two for each changing pair. Across the three rules,
+36 logical comparisons reduce to 18, with the rename controls run separately.
+The proof concerns equality of the old and new results on the named inputs.
+Each retained numeric result is checked by execution. Asynchronous suspension,
+frame lifetime changes and other awaiters require separate witnesses.
+
+```sh
+python -m formal.experiments.coroutine_bodies coroutine-full.json --std c++23
+python -m formal.experiments.coroutine_bodies coroutine-compact.json --std c++23 --reduced
+```
+
+### Ordered preprocessor branches
+
+The C++20 fixture changes an `#elif defined` test to `#elif !defined`. The
+C++23 fixture makes the same edit with `#elifdef` and `#elifndef`. The two
+selectors are independently set and cleared. Both compilers confirm the
+selected arm and execute the ordinary paired-probe comparison with the same
+frozen source contract. The first arm takes precedence over the alternate
+test, so either setting of the alternate selector gives the same observation
+when the first arm wins.
+
+Lean proves that three scenarios per ordered release pair are necessary and
+sufficient to retain each reachable old/new arm pair. Across the four release
+pairs, 16 comparisons reduce to 12. The reference also checks the graph
+conditions against declarations from a real Clang AST. Each condition on a
+later arm includes the failed tests of the preceding arms. Both selector nodes
+are supplied to this graph check. The production graph attaches edges to
+existing nodes. A `dump --depth source` regression also checks both guard
+polarities in a saved graph. The scanner folds continued lines and ignores
+directive-like text in comments and raw strings. Compound expressions and
+continuations that form comment delimiters remain open.
+
+Five directive examples also replay the production heads reintroduced in
+C++20. These have one fixed-client observation per edition. Macro-expanded
+include names and attribute queries use the exact acceptance model above.
+The `__VA_OPT__` witness uses an empty tail accepted by both bodies and a
+nonempty tail whose value changes.
+
+```sh
+python -m formal.experiments.conditional_branches branches-full.json --std c++23
+python -m formal.experiments.conditional_branches branches-compact.json --std c++23 --reduced
+```
+
+Both commands also replay the `#elifdef` and `#elifndef` forms in C++26.
+
+### C++26 pack-index types
+
+The `pack-index-specifier` rule instantiates a public alias from
+`T...[index]`. Two index values select `int` and `long`. Each value has a
+literal spelling and an equivalent additive spelling. Fixed compiler clients
+assert the exact function type independently for a value, a pointer, an
+array reference and a callback. The shared ELF export set stays stable.
+Clang and CastXML recover the selected type for the concrete named alias and
+report `typedef_base_changed` for changes to that alias. They also report
+`func_params_changed` on each affected stable C export. The saved comparison
+checks the exact old and new types for all four exports. An unchanged callback
+in the same binary uses a same-named alias from another namespace.
+
+Lean proves that **four scenarios per parameter shape** suffice and are
+necessary to retain every ordered type pair. The four shapes give
+**16 of 64 logical scenarios**. Both spellings are compiled in the reference
+replay. The projection retains the exact selected types, the alias finding
+and each per-export parameter finding. Pack-index template names and other
+selected types require separate witnesses. For
+wrapped uses, the Clang replay uses qualified aliases in file-scope C-linkage
+declarations. Clang 19.1.7 and GCC 15.3.0 both replayed the compiler assertions
+and checker findings on both frontends. GCC 14.2 lacks `__cpp_pack_indexing`.
+
+```sh
+python -m abiforge.run.pack_indexing pack-clang.json --backend clang
+python -m abiforge.run.pack_indexing pack-castxml.json --backend castxml
+python -m abiforge.run.pack_indexing pack-compact.json --backend castxml --reduced
+```
+
+The compact replay compiles all four spelling states to check their type
+equivalence and compares only the pairs using the literal spellings.
+Pass `--cc g++-15` to replay with an installed GCC 15 producer.
+The resolved parameter types are optional declarations evidence, stored
+alongside the written types. Comparison uses them where both snapshots
+recorded them. Fresh snapshots on both sides also capture the resolved alias
+targets. Older dumps can carry the opaque CastXML type or the original Clang
+spelling.
+
+### C++26 pack-index expressions
+
+The `pack-index-expression` fixture changes the index in a direct
+`consteval` pack projection. The caller still spells `pick(7, 11)`. GCC
+15.3.0 and Clang 19.1.7 check the exact selected value with
+`static_assert`. Abicheck reports `constant_changed` with `7` and `11`
+on `fixture::distinct` in both header frontends, including on saved
+snapshots. The selected value is stored as optional evidence. Comparisons
+use it when both releases recorded it.
+
+Lean proves a minimum of **five of 32 logical scenarios** to preserve
+the ordered pair of selected values. The distinct pack needs four pairs
+`(7,7)`, `(7,11)`, `(11,7)` and `(11,11)`. The repeated pack
+`(17,17)` needs one. Both index spellings compile in each producer
+profile. The checker replay confirms the corresponding value-change
+finding. The fixture also keeps a same-named constant in another namespace
+and checks that a computed return and a fixed leading argument do not
+qualify for direct-selection evidence.
+
+The implemented check covers namespace-scope `constexpr int` initializers
+that call a direct selector of an `int` literal pack. Other initializer
+shapes and pack-index template names remain open.
+
+```sh
+python -m abiforge.run.pack_index_expression expression-full.json --backend castxml
+python -m abiforge.run.pack_index_expression expression-compact.json --backend castxml --reduced
+```
+
+### Namespace-scope `using enum`
+
+The C++20 `using-enum-declaration` witness switches between importing both
+enumerators, importing only `ready` with an ordinary using-declaration,
+and importing neither. Both compilers verify qualified client lookup.
+Abicheck reports the exact lost names as `constant_removed` on both
+header frontends. The ELF exports and the original qualified enumerators
+stay available. Saved snapshots carry the import table as optional
+evidence.
+
+For C++23 and C++26, a `using-enum-declarator` control checks the qualified
+and unqualified spelling of the same enumeration. Both spellings yield the
+same client outcomes and checker findings. Individual using-declarations
+and ordinary constants also keep both names available to these clients.
+A using-directive control exercises the checker's conservative fallback.
+
+Lean proves that **14 of 18 logical scenarios** are sufficient and
+necessary to preserve the pair of client-acceptance results for every
+ordered release pair. All nine release pairs need one client. Five pairs
+involve the selective-import state and need both clients. The replay also
+checks the exact surviving and removed names for each release pair
+independently of the reduction.
+
+The retargeting replay keeps both enum declarations, both imported
+names and their numeric values fixed. A change from `api::first` to
+`api::second` rejects clients that require the original enum type.
+Abicheck reports `constant_changed` with the two qualified targets on
+each changed import. A mixed control redirects only `busy` and checks
+that `ready` stays unaffected. Both namespace-level enum declarations
+must be present in both snapshots for the checker to attribute the change.
+
+Lean proves that **8 of 32 logical retargeting scenarios** suffice to
+preserve each imported name and the ordered pair of enum types. Each of
+the two names needs all four ordered type pairs. The compilers confirm
+the same type identities with relative and absolute qualification.
+
+These lanes cover namespace-scope imports in single-translation-unit
+header captures. An unresolved alternative lookup path leaves the
+import change unconfirmed.
+
+```sh
+python -m abiforge.run.using_enum using-enum-full.json --std c++23
+python -m abiforge.run.using_enum using-enum-compact.json --std c++23 --reduced
+python -m abiforge.run.using_enum_retarget retarget-full.json --std c++23
+python -m abiforge.run.using_enum_retarget retarget-compact.json --std c++23 --reduced
+```
+
+### Class-scope `using enum` access
+
+The class witness follows two directly imported names through four states:
+`public`, `protected`, `private` and absent. GCC and Clang compile the same
+qualified use from an unrelated client and from a subclass, and verify
+that the record size, original enum and ELF export stay available. On both
+header frontends abicheck reports access narrowing as `constant_changed`
+and loss of an accessible import as `constant_removed`. A promotion keeps
+both previously valid clients. Separate controls cover default struct
+and class access, ordinary constants and individual using-declarations.
+
+Lean proves a minimum of **23 out of 32** logical scenarios for preserving
+client acceptance on both sides of each ordered release pair. Sixteen
+pairs require one client each. In the seven pairs involving `protected`,
+an unrelated client and a subclass have distinct results, so both
+are required. AbiForge independently checks the exact abicheck findings
+for all sixteen pairs. Each compiler run checks both clients for each
+header once and reuses those observations across release pairs.
+
+```sh
+python -m abiforge.run.using_enum_access enum-access-full.json --std c++23
+python -m abiforge.run.using_enum_access enum-access-compact.json --std c++23 --reduced
+```
+
+The class retargeting witness changes the enum owner while keeping the
+enumerator name and numeric value fixed. It crosses the two original
+and replacement enum types with all ordered public and protected access
+pairs. A change of type can reject a previously valid client even when
+the import is promoted from protected to public. Abicheck emits one
+`constant_changed` per affected name with its old and new access and
+qualified target. Both enum declarations must appear in both releases
+for a type change to be attributed to the import.
+
+Lean proves a minimum of **32 out of 128** logical scenarios for the
+projection that retains the name, ordered access pair and ordered enum
+type pair. There are two names, four ordered access pairs and four
+ordered type pairs. The relative and absolute spellings preserve those
+observations. The reference checker run compares 64 release pairs and
+the compact run compares 16. GCC and Clang confirm the resolved type with
+both external and derived clients, and both header frontends check the
+exact findings. Additional controls change one name, rename an enum
+declaration, or change a private import.
+
+```sh
+python -m abiforge.run.using_enum_class_retarget class-retarget-full.json --std c++23
+python -m abiforge.run.using_enum_class_retarget class-retarget-compact.json --std c++23 --reduced
+```
+
+These class lanes extend the already registered enum-import heads for
+C++20 through C++26. The checker uses direct members of public, non-final
+classes and structs without bases in single-translation-unit header
+captures. Class templates, nested classes, alternative inherited
+bindings, block scope and module imports remain open.
+
 | Inventory | Denominator | Meaning of a populated row |
 |---|---|---|
 | [Grammar](grammar.csv) | Unique production heads extracted from each draft's informative Annex A | A 1 means the draft lists the production. [Observations](observations.csv) link an executed edit to its primary production. |
@@ -48,10 +1739,13 @@ matrix contains 421 distinct operators. That measures generator registration.
 The grammar index provides a separate external denominator. Mapping one example
 to a production gives a lower bound on direct representation in this campaign.
 The same production can have many alternatives, semantic constraints and
-relevant contexts. The index covers five draft snapshots. C++26, library clauses,
+relevant contexts. The index covers six draft snapshots. Library clauses,
 implementation extensions, other targets and other toolchain versions remain open.
 
-## Two coverage metrics
+## Two coverage metrics from the initial pilot
+
+The figures here describe the earlier measured profiles in `profiles.csv`.
+The current registration inventory is above.
 
 | Question | Unit and denominator | C++23 result on each measured x86-64 profile |
 |---|---|---|

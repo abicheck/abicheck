@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Direct enumerator imports observed by Clang."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from ...model.enum_using_bindings import MEMBER_ACCESS, RECORD_KEY, RECORD_VALUE
+from ...model.vocabulary import ScopeOrigin
+from ..declaration_provenance import classify_origin
+from .clang.ast_inner import ast_inner
+from .std_reexports import _loc_file
+
+EnumUsingRows = dict[str, list[tuple[str, str, str]] | None]
+EnumUsingTable = dict[str, dict[str, str] | None]
+
+
+def enum_using_rows(root: dict[str, Any]) -> EnumUsingRows:
+    """Keep imports and alternate direct bindings under their lexical scope.
+
+    None marks a scope where another qualified lookup path could exist.
+    """
+    rows: EnumUsingRows = {}
+
+    def mark(scope: str, node: dict[str, Any], access: str = "") -> None:
+        existing = rows.setdefault(scope, [])
+        if existing is None:
+            return
+        name, target = node.get("name"), ""
+        ref = node.get("target")
+        if node.get("kind") == "UsingShadowDecl" and isinstance(ref, dict):
+            name = ref.get("name")
+            if ref.get("kind") == "EnumConstantDecl":
+                qual = ref.get("type")
+                owner = qual.get("qualType") if isinstance(qual, dict) else None
+                if isinstance(owner, str) and owner and isinstance(name, str):
+                    target = f"{owner.removeprefix('::')}::{name}"
+                    if access:
+                        target = f"{access}:{target}"
+        if isinstance(name, str) and name:
+            existing.append((name, target, _loc_file(node, "")))
+
+    def unscoped_enumerators(scope: str, node: dict[str, Any]) -> None:
+        if node.get("kind") == "EnumDecl" and not node.get("scopedEnumTag"):
+            for member in ast_inner(node):
+                if (
+                    isinstance(member, dict)
+                    and member.get("kind") == "EnumConstantDecl"
+                ):
+                    mark(scope, member)
+
+    def record(scope: str, node: dict[str, Any]) -> None:
+        if not node.get("completeDefinition"):
+            rows.setdefault(scope, None)
+            return
+        tag = node.get("tagUsed")
+        members = [child for child in ast_inner(node) if isinstance(child, dict)]
+        if (
+            tag not in {"class", "struct"}
+            or node.get("bases")
+            or any(
+                child.get("kind") in {"FinalAttr", "IndirectFieldDecl"}
+                for child in members
+            )
+        ):
+            rows[scope] = None
+            return
+        rows[scope] = [(RECORD_KEY, RECORD_VALUE, _loc_file(node, ""))]
+        access = "private" if tag == "class" else "public"
+        for child in members:
+            if child.get("kind") == "AccessSpecDecl":
+                written_access = child.get("access")
+                if (
+                    not isinstance(written_access, str)
+                    or written_access not in MEMBER_ACCESS
+                ):
+                    rows[scope] = None
+                    return
+                access = written_access
+            elif not child.get("isImplicit") or child.get("kind") == "UsingShadowDecl":
+                mark(scope, child, access)
+                unscoped_enumerators(scope, child)
+
+    def walk(node: dict[str, Any], scope: str = "") -> None:
+        for child in ast_inner(node):
+            if not isinstance(child, dict):
+                continue
+            kind, name = child.get("kind"), child.get("name")
+            if kind == "NamespaceDecl":
+                if child.get("isInline") or not name:
+                    rows[scope] = None
+                if isinstance(name, str) and name:
+                    nested = f"{scope}::{name}" if scope else name
+                    if not scope and (name == "std" or name.startswith("_")):
+                        rows[nested] = None
+                    else:
+                        walk(child, nested)
+            elif kind in {"LinkageSpecDecl", "ExportDecl"}:
+                walk(child, scope)
+            elif kind in {"UsingDirectiveDecl", "ImportDecl"}:
+                rows[scope] = None
+            elif kind == "NamespaceAliasDecl" and isinstance(name, str):
+                rows[f"{scope}::{name}" if scope else name] = None
+            elif kind in {
+                "UsingShadowDecl",
+                "VarDecl",
+                "FunctionDecl",
+                "TypedefDecl",
+                "TypeAliasDecl",
+                "CXXRecordDecl",
+                "EnumDecl",
+            }:
+                mark(scope, child)
+                if isinstance(name, str) and name:
+                    qualified = f"{scope}::{name}" if scope else name
+                    if kind == "CXXRecordDecl":
+                        record(qualified, child)
+                    elif kind in {"TypeAliasDecl", "TypedefDecl"}:
+                        rows[qualified] = None
+                unscoped_enumerators(scope, child)
+
+    walk(root)
+    return rows
+
+
+def public_enum_using_table(
+    rows: EnumUsingRows,
+    headers: list[tuple[str, ...]],
+    directories: list[tuple[str, ...]],
+) -> EnumUsingTable:
+    """Keep public import targets. Other declarations establish name presence."""
+    result: EnumUsingTable = {}
+    for scope, entries in rows.items():
+        if entries is None:
+            result[scope] = None
+            continue
+        bindings: dict[str, str] = {}
+        for name, target, header in entries:
+            public = (
+                target
+                and header
+                and classify_origin(header, headers, directories, have_public_set=True)
+                is ScopeOrigin.PUBLIC_HEADER
+            )
+            if public:
+                bindings[name] = target
+            else:
+                bindings.setdefault(name, "")
+        result[scope] = None if bindings.get(RECORD_KEY) == "" else bindings
+    return result
+
+
+def valid_enum_using_rows(raw: Any) -> bool:
+    return isinstance(raw, dict) and all(
+        isinstance(scope, str)
+        and (
+            rows is None
+            or (
+                isinstance(rows, list)
+                and all(
+                    isinstance(row, list)
+                    and len(row) == 3
+                    and all(isinstance(part, str) for part in row)
+                    for row in rows
+                )
+            )
+        )
+        for scope, rows in raw.items()
+    )

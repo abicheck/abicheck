@@ -38,6 +38,7 @@ from ..model.change import Change
 from ..model.snapshot import AbiSnapshot
 from ..policy.address_alignment_bound import bound_address_alignment_reductions
 from ..policy.partial_export_read import demote_unestablished_export_removals
+from ..policy.recovered_comparison_deletion import qualify_recovered_comparison_deletion
 from ..policy.stack_canary_provenance import qualify_stack_canary_removal
 from ..policy.toolchain_rebuild_drift import demote_toolchain_rebuild_drift
 from .generation_drift import demote_cross_generation_drift
@@ -51,6 +52,7 @@ def demote_operand_evidence_gaps(
     """Apply every operand-evidence demotion to *changes*; mutates and
     returns it."""
     demote_cross_generation_drift(changes, old, new)
+    qualify_recovered_comparison_deletion(changes, old, new)
     demote_unestablished_export_removals(changes, new)
     qualify_stack_canary_removal(changes, old, new)
     bound_address_alignment_reductions(changes, old)

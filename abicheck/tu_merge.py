@@ -42,10 +42,8 @@ the same manifest (Codex review, PR #635). ``merge_fragments`` checks every
 contributing fragment's ``ast_producer`` for exactly this before merging
 any entities.
 
-**Determinism**: merge is deterministic regardless of the order fragments
-are passed in — a required property (shuffled TU-processing order must
-produce byte-identical merged output). This module never folds fragments
-in the caller-supplied order: every per-``entity_key`` candidate list is
+**Determinism**: shuffled TU-processing order produces byte-identical
+output: every per-``entity_key`` candidate list is
 built by iterating fragments sorted by their (unique) ``tu_name`` first, so
 both which candidate "wins" a union (e.g. which side's default argument is
 kept) and the final entity ordering depend only on fragment *content*
@@ -78,11 +76,13 @@ from .model import (
 from .model.cc_attributes import is_cc_attribute as _is_cc_attribute
 from .model.declaration_headers import HeaderAttributedMap, declaring_header_set
 from .model.evidence_merge import merged_capture_fact
+from .model.lambda_call_kinds import legacy_static_flags
 from .tu_fragment import (
     MergedTuFragments,
     TuFragment,
     entity_key,
     merge_public_tables,
+    merged_module_reexports,
     merged_std_reexports,
 )
 from .tu_merge_provenance import (
@@ -727,19 +727,11 @@ def merge_fragments(
     # Any contributing fragment's AST provenance is representative: ADR-050
     # D3 rejects a manifest declaring different compilers/target triples
     # across TUs at parse time (dump_manifest.py -- compiler/target are
-    # base-profile-only fields), so every fragment here was produced by the
-    # same toolchain by construction. `ordered[0]` (not `fragments[0]`) so
-    # the choice is itself order-independent.
+    # base-profile-only fields), so each fragment uses the same toolchain.
+    # Use ordered[0] to keep the choice independent of input order.
     representative = ordered[0]
-    # resolved_lang_mode (Codex review, fresh evidence) is NOT one of the
-    # toolchain-identity facts the comment above guarantees uniform -- a
-    # perfectly ordinary mixed-language manifest (some .c TUs, some .cpp
-    # TUs, one shared compiler) legitimately resolves it differently per
-    # TU, unlike ast_producer/frontend_context_kind above, which really
-    # should never diverge and are rejected outright when they do. Blindly
-    # copying one representative TU's resolved_lang_mode would silently
-    # mislabel the whole merged snapshot's language_standard for every
-    # other TU.
+    # A shared toolchain can resolve language mode separately for C and C++
+    # TUs. A representative TU would mislabel the rest of a mixed manifest.
     #
     # Merely *dropping* the key when it's not unanimous (an earlier version
     # of this fix) is not safe either: dropping it makes
@@ -768,6 +760,11 @@ def merge_fragments(
             **representative.ast_toolchain,
             "resolved_lang_mode": _HETEROGENEOUS_LANG_MODE,
         }
+    # Merge the complete form before projecting staticness. Two TUs could
+    # disagree between an implicit-object member and an explicit-object one.
+    # The legacy projection omits the explicit-object branch, so merging the
+    # projected booleans separately could hide that conflict.
+    lambda_calls = merge_public_tables(t.lambda_call_kinds for t in ordered)
     return MergedTuFragments(
         functions=functions,
         variables=variables,
@@ -788,6 +785,15 @@ def merge_fragments(
         class_template_min_args=merge_public_tables(
             t.class_template_min_args for t in ordered
         ),
+        pack_index_constant_values=merge_public_tables(
+            t.pack_index_constant_values for t in ordered
+        ),
+        lambda_call_static=legacy_static_flags(lambda_calls),
+        lambda_call_kinds=lambda_calls,
+        enum_using_bindings=representative.enum_using_bindings
+        if len(ordered) == 1
+        else None,
+        module_reexports=merged_module_reexports(ordered),
     )
 
 
@@ -797,16 +803,10 @@ def _merge_group(
     key_fn: Callable[[str, _T], tuple[str, str]],
     merge_fn: Callable[[_T, _T], _T | None],
 ) -> dict[tuple[str, str], tuple[_T, ...]]:
-    """Group *items* (``(tu_name, entity)`` pairs) by ``key_fn(tu_name,
-    entity)`` and fold each group's candidates through *merge_fn*, raising
-    :class:`~abicheck.errors.TuMergeError` the moment two candidates from
-    *different* TUs for the same key don't merge.
+    """Group items by *key_fn* and merge matching cross-TU declarations.
+    Conflicts between different translation units raise ``TuMergeError``.
 
-    *key_fn* receives ``tu_name`` alongside the entity so a caller can fold
-    TU identity into the key itself when an entity's identity is inherently
-    TU-scoped (e.g. a ``static``-linkage function's mangled name -- see the
-    ``functions`` call site in :func:`merge_fragments`).
-
+    *key_fn* receives ``tu_name`` for declarations with TU-local identity.
     A single TU's own parser output may legitimately repeat a key (e.g. two
     destructors both falling back to castxml's synthesized no-mangled-name
     marker within the same TU, already tolerated by the flat single-TU

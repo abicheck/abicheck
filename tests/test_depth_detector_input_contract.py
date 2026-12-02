@@ -93,6 +93,7 @@ def _full_snapshot(version: str, *, pack: bool) -> AbiSnapshot:
     snap.class_template_min_args = {"Box": 1}
     snap.cxx_template_defaults = {"class Box": (None, "int")}
     snap.std_reexports = {"lib::abs": "std::abs"}
+    snap.module_reexports = {"facade": ("base",)}
     decls = snap.declarations
     decls.typedefs_qualified = {"t": "int"}
     decls.typedef_entity_ids = {"t": entity_id_for_typedef((), "t")}

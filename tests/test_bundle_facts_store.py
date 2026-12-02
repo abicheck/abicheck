@@ -189,7 +189,7 @@ class TestReadBundleFactsPackage:
         refused here at this public reader boundary."""
         import dataclasses
 
-        from abicheck.storage.versioning import StorageVersions
+        from abicheck.storage.storage_versions import StorageVersions
 
         facts = capture_bundle_facts({"liba.so": _snapshot("liba.so")})
         store = InMemoryObjectStore()

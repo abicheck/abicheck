@@ -95,6 +95,7 @@ def test_scope_classifies_every_changekind_once() -> None:
         ("TLS_VAR_SIZE_CHANGED", True),
         # Source-taxonomy kinds a public header alone shows.
         ("CONCEPT_TIGHTENED", True),
+        ("CONCEPT_REMOVED", True),
         ("INLINE_FUNCTION_REMOVED", True),
         # Values abicheck reads only from L4 sources.
         ("PUBLIC_MACRO_VALUE_CHANGED", True),

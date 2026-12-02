@@ -31,8 +31,8 @@ non-present status saying why the scan cannot vouch for completeness:
 
 - no public header set was given;
 - a header file could not be read;
-- a header uses the ``##`` token-paste operator, so a declared name may be
-  assembled by the preprocessor and never appear as one token.
+- a header uses token pasting (``##`` or ``%:%:``), so a declared name may
+  be assembled by the preprocessor and never appear as one token.
 """
 
 from __future__ import annotations
@@ -59,8 +59,8 @@ _COMMENT_OR_LITERAL = re.compile(
     re.DOTALL | re.VERBOSE,
 )
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-_TOKEN_PASTE = "##"
-_PRODUCER = "public_header_text"
+_TOKEN_PASTE = ("##", "%:%:")
+_PRODUCER = "public_header_text_v2"
 
 
 def _strip_comments_and_literals(text: str) -> str:
@@ -114,7 +114,7 @@ def _dir_headers(root: Path) -> list[Path]:
 def identifiers_in_header_text(text: str) -> frozenset[str] | None:
     """Identifier tokens of one header's text; ``None`` if it token-pastes."""
     code = _strip_comments_and_literals(text)
-    if _TOKEN_PASTE in code:
+    if any(operator in code for operator in _TOKEN_PASTE):
         return None
     return frozenset(_IDENTIFIER.findall(code))
 
@@ -145,7 +145,9 @@ def scan_public_header_identifiers(
             return Fact.failed(f"unreadable: {path}: {exc}", producer=_PRODUCER)
         found = identifiers_in_header_text(text)
         if found is None:
-            return Fact.unsupported(f"token paste (##) in {path}", producer=_PRODUCER)
+            return Fact.unsupported(
+                f"token paste (## or %:%:) in {path}", producer=_PRODUCER
+            )
         out |= found
     return Fact.present(frozenset(out), producer=_PRODUCER)
 

@@ -58,7 +58,7 @@ classified at the time because `BundleFacts` itself had no settled layer.
 Now that `BundleFacts` is `model` and its (de)serialization is
 `storage.bundle_facts_codec`, every dependency this module actually has --
 `model.bundle_facts`, `storage.bundle_facts_codec`, `storage.
-import_bundle_facts`, `storage.package`, `storage.versioning`,
+import_bundle_facts`, `storage.package`, `storage.storage_versions`,
 `storage.bundle_archive_json_guard`, `storage.json_budget`, and
 `abicheck.serialization.SCHEMA_VERSION` (a `public_root_surfaces`
 exemption) -- is `storage`-legal, so the historical reason to keep this at
@@ -95,11 +95,12 @@ from .bundle_facts_archive import (
 )
 from .bundle_facts_codec import bundle_facts_from_dict, bundle_facts_to_dict
 from .bundle_member_carriers import carriers_by_member
+from .generation_ledger import FactGenerations
 from .generation_migrations import without_snapshot_generation_notices
 from .import_bundle_facts import export_bundle_facts, import_bundle_facts
 from .json_budget import DEFAULT_MAX_JSON_CONTAINER_NODES
 from .package import ObjectStore, PackageManifest
-from .versioning import FactGenerations, reader_generation_compatibility
+from .reader_compatibility import reader_generation_compatibility
 
 __all__ = [
     "read_bundle_facts_package",

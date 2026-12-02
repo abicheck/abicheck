@@ -66,6 +66,29 @@ _OBS_BHS = observable(
 
 SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
+        "module_reexport_removed",
+        _R,
+        impact="A public C++ module lost a direct re-export of another named "
+        "module. Importers may lose visibility of its declarations if there is "
+        "no other path to them.",
+        description_template="Module '{name}' no longer directly re-exports '{detail}'.",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.DEPENDENCY_EDGE,
+        operation=_OP.REMOVED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "module_reexport_added",
+        _R,
+        impact="A public C++ module gained a direct re-export of another named "
+        "module. Newly visible declarations may affect name lookup in importers.",
+        description_template="Module '{name}' now directly re-exports '{detail}'.",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.DEPENDENCY_EDGE,
+        operation=_OP.ADDED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "call_graph_public_entry_reachability_changed",
         _C,
         impact="The set of implementation declarations statically reachable from "
@@ -98,6 +121,17 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "concept_removed",
+        _A,
+        impact="A public C++20 concept name disappeared from the compared headers. "
+        "Consumers that name it can no longer compile, even when another concept has the same definition.",
+        description_template="Public concept removed: {name}",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.REMOVED,
         observable_at=(_OBS_H,),
     ),
     _E(

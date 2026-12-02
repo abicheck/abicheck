@@ -251,9 +251,12 @@ def encode_fact_fields(d: dict[str, Any]) -> None:
         func_dict.pop("is_noexcept_fact", None)
         # Side-table fact (extension_facts._sync_final_member_functions).
         func_dict.pop("is_final", None)
+        func_dict.pop("module_export", None)
         for fact_key in _FUNCTION_FACT_KEYS:
             _encode_one(func_dict.get(fact_key))
         for param_dict in func_dict.get("params", []):
+            # Stored in the optional declarations-section extension table.
+            param_dict.pop("resolved_pack_index_type", None)
             if param_dict.get("trivial_for_calls_fact") is None:
                 param_dict.pop("trivial_for_calls_fact", None)
             for fact_key in _PARAM_FACT_KEYS:

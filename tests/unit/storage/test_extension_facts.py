@@ -156,6 +156,7 @@ def test_an_older_reader_loses_only_an_optional_fact(section: str, value: Any) -
 def test_an_optional_fact_changes_no_detector_result() -> None:
     from abicheck.detector_registry import registry
 
+    registry.ensure_loaded()
     old = _plain()
     with_fact = _older_load(_newer_dump(_fact("types"), {"x": 1}))
     plain_changes, plain_results = registry.run_all(old, _plain())

@@ -5,9 +5,14 @@ The only sanctioned way to change ``abicheck/storage/generation_fingerprints.jso
 Run it after you edit a scoped module, in one of two ways:
 
 ``--bump``
-    The semantics changed. First raise ``{AXIS}_GENERATION`` in
-    ``abicheck/storage/versioning.py`` by exactly one; this refuses unless the
-    constant is one above the recorded generation.
+    The semantics changed. First raise the generation by exactly one, in the
+    declaration that owns the axis: for ``--axis extractor``, add the audited
+    spelling row ``{generation}: GenerationSpellingChange(...)`` to
+    ``SPELLING_MIGRATIONS`` in ``abicheck/storage/generation_spelling_rows.py``;
+    for ``--axis resolver`` or ``--axis source``, edit that axis's head step in
+    ``abicheck/storage/generation_ledger.py``. The constant is derived from
+    those declarations, so it is never edited directly. This refuses unless the
+    derived constant is one above the recorded generation.
 
 ``--rerecord-unshipped --reason TEXT``
     Re-record the current generation in place as a semantic change, for a
@@ -34,7 +39,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 
-from abicheck.storage import generation_scope as scope, versioning
+from abicheck.storage import generation_ledger, generation_scope as scope
 
 
 def _entry(axis: str, generation: int, reason: str) -> dict[str, object]:
@@ -98,7 +103,7 @@ def main(
     args = parser.parse_args(argv)
 
     constant_name = f"{args.axis.upper()}_GENERATION"
-    constant = int(getattr(versioning, constant_name))
+    constant = int(getattr(generation_ledger, constant_name))
     record = scope.load_record()
     previous = record.get(args.axis)
     recorded = int(previous["generation"]) if isinstance(previous, dict) else None
@@ -106,7 +111,7 @@ def main(
     if args.bump:
         if recorded is None or constant != recorded + 1:
             print(
-                f"refusing: versioning.{constant_name} is {constant} but the record is "
+                f"refusing: generation_ledger.{constant_name} is {constant} but the record is "
                 f"at {recorded}; raise the constant by exactly one first",
                 file=sys.stderr,
             )
@@ -123,7 +128,7 @@ def main(
         if recorded is None or constant != recorded:
             print(
                 "refusing: --rerecord-unshipped re-records the recorded generation; "
-                f"versioning.{constant_name} is {constant} but the record is at {recorded}",
+                f"generation_ledger.{constant_name} is {constant} but the record is at {recorded}",
                 file=sys.stderr,
             )
             return 2
@@ -149,7 +154,7 @@ def main(
             return 2
         if recorded is not None and constant != recorded:
             print(
-                f"refusing: versioning.{constant_name} is {constant} but the record is at "
+                f"refusing: generation_ledger.{constant_name} is {constant} but the record is at "
                 f"{recorded}; use --bump for a generation change",
                 file=sys.stderr,
             )

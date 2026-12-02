@@ -408,7 +408,7 @@ def _package_manifest_strategy(draw: Callable[[st.SearchStrategy[Any]], Any]) ->
         PackageManifest,
         VariantRef,
     )
-    from abicheck.storage.versioning import StorageVersions
+    from abicheck.storage.storage_versions import StorageVersions
 
     unique_ids = st.lists(_REF_ID, max_size=_MAX_CONTAINER, unique=True)
     variant_ids = draw(unique_ids)
@@ -738,7 +738,7 @@ class TestDiscoveryAndSkipList:
             "abicheck.storage.availability_ledger.AvailabilityLedger",
             "abicheck.storage.occurrence_identity.IdentityConflict",
             "abicheck.storage.occurrence_identity.OccurrenceSet",
-            "abicheck.storage.versioning.StorageVersions",
+            "abicheck.storage.storage_versions.StorageVersions",
             "abicheck.storage.package.PackageManifest",
             "abicheck.model.source_graph.SourceGraphSummary",
         ):

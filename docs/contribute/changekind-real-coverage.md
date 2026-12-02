@@ -15,16 +15,16 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **441**
-- Kinds with at least one real source: **228**
+- Total kinds: **442**
+- Kinds with at least one real source: **229**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **313**
-- Kinds per source: catalog 159, field_shapes 9, integration 124
+- Kinds per source: catalog 159, field_shapes 9, integration 125
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 133 | 63 |
 | L1 | 67 | 7 |
-| L2 | 80 | 37 |
+| L2 | 81 | 37 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
@@ -219,7 +219,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_renamed` | API_BREAK | 1 | 0 | 0 |
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 0 |
-| `func_params_changed` | BREAKING | 5 | 1 | 16 |
+| `func_params_changed` | BREAKING | 5 | 1 | 17 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 0 |
 | `func_return_changed` | BREAKING | 5 | 0 | 6 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
@@ -270,6 +270,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | Kind | Verdict | Catalog | Field shapes | Integration |
 |---|---|---:|---:|---:|
 | `base_class_access_narrowed` | API_BREAK | 0 | 0 | 2 |
+| `concept_removed` | API_BREAK | 0 | 0 | 2 |
 | `constant_changed` | API_BREAK | 1 | 0 | 2 |
 | `cpo_kind_changed` | BREAKING | 1 | 0 | 1 |
 | `cpu_dispatch_isa_dropped` | RISK | 1 | 0 | 1 |
@@ -454,7 +455,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `hidden_friend_added` | COMPATIBLE | 0 | 1 | 1 |
 | `ifunc_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `include_graph_public_header_drift` | RISK | 0 | 0 | 0 |
-| `inline_body_changed` | RISK | 0 | 0 | 1 |
+| `inline_body_changed` | RISK | 0 | 0 | 2 |
 | `layer_coverage_asymmetric` | RISK | 0 | 0 | 0 |
 | `layout_unverifiable` | RISK | 0 | 0 | 0 |
 | `libcpp_abi_version_changed` | RISK | 0 | 0 | 0 |

@@ -22,16 +22,24 @@ from click.testing import CliRunner
 from abicheck.checker import compare
 from abicheck.cli import main
 from abicheck.model import AbiSnapshot, Function, Param, RecordType, Visibility
+from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.change_catalog.registry import Verdict
+from abicheck.model.fact import Fact
+from abicheck.model.source_contract_evidence import (
+    CASTXML_CONVERSION_SPECIFIER,
+    CLANG_DELETED_DEFAULTED_EQUALITY,
+    CLANG_DELETED_DEFAULTED_HIDDEN_ORDERING,
+)
 from abicheck.policy.generation_drift_demotion import (
     GENERATION_DRIFT_REASON,
     GENERATION_DRIFT_RULE,
     is_spelling_only_drift,
 )
 from abicheck.serialization import snapshot_from_dict, snapshot_to_dict
+from abicheck.storage.generation_ledger import EXTRACTOR_GENERATION
 from abicheck.storage.generation_migrations import FACT_GENERATIONS_KEY
-from abicheck.storage.versioning import EXTRACTOR_GENERATION
+from abicheck.workflows.generation_drift import demote_cross_generation_drift
 
 
 def _snapshot(
@@ -57,6 +65,157 @@ def _loaded(snapshot: AbiSnapshot, extractor: int) -> AbiSnapshot:
     doc = snapshot_to_dict(snapshot)
     doc[FACT_GENERATIONS_KEY] = {"extractor": extractor, "resolver": 2, "source": 0}
     return snapshot_from_dict(doc)
+
+
+@pytest.mark.parametrize("reverse", (False, True))
+def test_old_castxml_conversion_explicitness_is_qualified(reverse: bool) -> None:
+    symbol = "_ZNK3api6SourcecviEv"
+    fresh = AbiSnapshot(
+        library="libx.so.1",
+        version="1",
+        functions=[
+            Function(
+                name="operator int",
+                mangled=symbol,
+                return_type="int",
+                is_explicit_fact=Fact.present(
+                    False, producer=CASTXML_CONVERSION_SPECIFIER
+                ),
+            )
+        ],
+        ast_producer="castxml",
+        fact_generations=(EXTRACTOR_GENERATION, 2, 0),
+    )
+    legacy = AbiSnapshot(
+        library="libx.so.1",
+        version="1",
+        ast_producer="castxml",
+        fact_generations=(107, 2, 0),
+    )
+    kind = (
+        ChangeKind.CTOR_EXPLICIT_ADDED if reverse else ChangeKind.CTOR_EXPLICIT_REMOVED
+    )
+    conversion = Change(kind=kind, symbol=symbol, description="changed conversion")
+    ctor = Change(
+        kind=kind, symbol="_ZN3api6TargetC1Ei", description="changed constructor"
+    )
+    old, new = (fresh, legacy) if reverse else (legacy, fresh)
+    demote_cross_generation_drift([conversion, ctor], old, new)
+    assert conversion.effective_verdict is Verdict.COMPATIBLE_WITH_RISK
+    assert conversion.modulation_rule == GENERATION_DRIFT_RULE
+    assert ctor.effective_verdict is None
+
+
+def test_old_clang_defaulted_comparison_deletion_is_qualified() -> None:
+    symbol = "_ZNK3api1PssERKS0_"
+    legacy = AbiSnapshot(
+        library="libx.so.1",
+        version="1",
+        ast_producer="clang",
+        fact_generations=(107, 2, 0),
+    )
+    fresh = AbiSnapshot(
+        library="libx.so.1",
+        version="1",
+        ast_producer="clang",
+        fact_generations=(EXTRACTOR_GENERATION, 2, 0),
+        functions=[
+            Function(
+                name="operator<=>",
+                mangled=symbol,
+                return_type="std::strong_ordering",
+                is_inline=True,
+                is_deleted=True,
+            )
+        ],
+    )
+    change = Change(
+        kind=ChangeKind.FUNC_DELETED, symbol=symbol, description="deleted comparison"
+    )
+    other = Change(
+        kind=ChangeKind.FUNC_DELETED, symbol="_Z4testv", description="deleted function"
+    )
+    demote_cross_generation_drift([change, other], legacy, fresh)
+    assert change.effective_verdict is Verdict.COMPATIBLE_WITH_RISK
+    assert change.modulation_rule == GENERATION_DRIFT_RULE
+    assert other.effective_verdict is None
+
+
+@pytest.mark.parametrize(
+    ("name", "symbol", "provenance", "hidden_friend"),
+    [
+        ("operator==", "_ZNK3api1PeqERKS0_", CLANG_DELETED_DEFAULTED_EQUALITY, False),
+        (
+            "operator<=>",
+            "_ZN3apissERKNS_1PES2_",
+            CLANG_DELETED_DEFAULTED_HIDDEN_ORDERING,
+            True,
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    ("marked", "binary_exported", "expected"),
+    [
+        (True, False, Verdict.COMPATIBLE_WITH_RISK),
+        (True, True, None),
+        (True, None, None),
+        (False, False, None),
+    ],
+)
+def test_defaulted_comparison_drift_only_qualifies_observed_source_only_deletion(
+    name: str,
+    symbol: str,
+    provenance: str,
+    hidden_friend: bool,
+    marked: bool,
+    binary_exported: bool | None,
+    expected: Verdict | None,
+) -> None:
+    return_type = "std::strong_ordering" if hidden_friend else "bool"
+    old = AbiSnapshot(
+        library="libx.so",
+        version="1",
+        ast_producer="clang",
+        fact_generations=(107, 2, 0),
+        functions=[
+            Function(
+                name=name,
+                mangled=symbol,
+                return_type=return_type,
+                is_hidden_friend=hidden_friend,
+                binary_exported_fact=(
+                    Fact.not_collected()
+                    if binary_exported is None
+                    else Fact.present(binary_exported)
+                ),
+            )
+        ],
+    )
+    new = AbiSnapshot(
+        library="libx.so",
+        version="2",
+        ast_producer="clang",
+        fact_generations=(EXTRACTOR_GENERATION, 2, 0),
+        functions=[
+            Function(
+                name=name,
+                mangled=symbol,
+                return_type=return_type,
+                is_hidden_friend=hidden_friend,
+                is_inline=True,
+                is_deleted=True,
+                declared_in_headers_fact=Fact.present(
+                    True, producer=provenance if marked else "clang"
+                ),
+                binary_exported_fact=Fact.present(False),
+            )
+        ],
+    )
+    change = Change(
+        kind=ChangeKind.FUNC_DELETED, symbol=symbol, description="deleted equality"
+    )
+    demote_cross_generation_drift([change], old, new)
+    assert change.effective_verdict is expected
 
 
 @pytest.mark.parametrize(
@@ -118,6 +277,95 @@ def test_cross_generation_real_type_change_stays_breaking(
     finding = _return_finding(result)
     assert finding.modulation_rule != GENERATION_DRIFT_RULE
     assert result.verdict is Verdict.BREAKING
+
+
+@pytest.mark.parametrize(
+    ("legacy", "fresh", "risk"),
+    [
+        ("OffsetType", "int (api::A::*)[2]", True),
+        ("const OffsetType&", "int api::A::*const &", True),
+        ("MethodType**", "int (api::A::* *)(int) const", True),
+        ("OffsetType, int", "int api::A::*, long", False),
+        ("OffsetType", "Box<int api::A::*>", False),
+        ("MethodType*", "int (api::A::* *)(int) const", False),
+    ],
+)
+@pytest.mark.parametrize("reverse", [False, True])
+def test_pointer_to_member_generation_drift(legacy, fresh, risk, reverse):
+    before, after = _snapshot("int"), _snapshot("int")
+    before.ast_producer = after.ast_producer = "castxml"
+    before.fact_generations = (107, 2, 0)
+    old_value, new_value = (fresh, legacy) if reverse else (legacy, fresh)
+    change = Change(
+        kind=ChangeKind.FUNC_PARAMS_CHANGED,
+        symbol="_Z1fi",
+        description="parameter change",
+        old_value=old_value,
+        new_value=new_value,
+    )
+    sides = (after, before) if reverse else (before, after)
+    [found] = demote_cross_generation_drift([change], *sides)
+    assert (found.effective_verdict, found.modulation_rule) == (
+        (Verdict.COMPATIBLE_WITH_RISK, GENERATION_DRIFT_RULE) if risk else (None, None)
+    )
+
+
+@pytest.mark.parametrize("param", ["int (*)(int, ...)", "int"])
+def test_only_ambiguous_legacy_clang_varargs_are_demoted(param):
+    before, after = _snapshot("int", param), _snapshot("int", param)
+    before.ast_producer = after.ast_producer = "clang"
+    before.fact_generations = (107, 2, 0)
+    before.declarations.functions[0].is_variadic = True
+    change = Change(
+        kind=ChangeKind.FUNC_VARIADIC_REMOVED,
+        symbol="_Z1fi",
+        description="variadic flag changed",
+    )
+    [found] = demote_cross_generation_drift([change], before, after)
+    assert found.effective_verdict is (
+        Verdict.COMPATIBLE_WITH_RISK if param.endswith("...)") else None
+    )
+
+
+@pytest.mark.parametrize(
+    ("replacement", "risk"),
+    [
+        ("decltype(nullptr) (*)[2]", True),
+        ("int (*)[2]", False),
+    ],
+)
+def test_clang_parenthesized_specifier_depth_drift(replacement, risk):
+    before = _snapshot("int", "decltype(nullptr) (*)[2]")
+    after = _snapshot("int", replacement)
+    before.ast_producer = after.ast_producer = "clang"
+    before.fact_generations = (107, 2, 0)
+    after.declarations.functions[0].params[0].pointer_depth = 1
+    change = Change(
+        kind=ChangeKind.PARAM_POINTER_LEVEL_CHANGED,
+        symbol="_Z1fi",
+        old_value="0",
+        new_value="1",
+        description="parameter pointer depth changed",
+    )
+    [found] = demote_cross_generation_drift([change], before, after)
+    assert found.effective_verdict is (Verdict.COMPATIBLE_WITH_RISK if risk else None)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_clang_parenthesized_return_depth_drift(reverse):
+    spelling = "decltype(nullptr) (*)[2]"
+    before, after = _snapshot(spelling), _snapshot(spelling)
+    before.ast_producer = after.ast_producer = "clang"
+    before.fact_generations = (107, 2, 0)
+    after.declarations.functions[0].return_pointer_depth = 1
+    change = Change(
+        kind=ChangeKind.RETURN_POINTER_LEVEL_CHANGED,
+        symbol="_Z1fi",
+        description="return pointer depth changed",
+    )
+    sides = (after, before) if reverse else (before, after)
+    [found] = demote_cross_generation_drift([change], *sides)
+    assert found.effective_verdict is Verdict.COMPATIBLE_WITH_RISK
 
 
 # ── --require-same-generation (CLI, exit 64) ────────────────────────────────

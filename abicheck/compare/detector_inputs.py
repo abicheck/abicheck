@@ -238,6 +238,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         tolerates={
             "canonical_ir": _CANONICAL,
             "declarations.constant_entity_ids": _LOOKUP,
+            "declarations.enums": _LOOKUP,
             "from_headers": _FROM_HEADERS,
         },
     ),
@@ -322,7 +323,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.types": _LOOKUP,
         },
     ),
-    "var_values": _NONE,
+    "var_values": DetectorInputs(tolerates={"from_headers": _FROM_HEADERS}),
     "type_kind_changes": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
@@ -460,6 +461,11 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     # The clang header backend's concept table is the detector's subject.
     "concept_constraints": DetectorInputs(
         requires=frozenset({"cxx_concept_constraints"})
+    ),
+    "module_reexports": DetectorInputs(
+        tolerates={
+            "module_reexports": "only compare interfaces with observations on both sides"
+        },
     ),
     "function_presence": _NONE,
     # The ELF export table decides; a declared record only vetoes (lost vtable).

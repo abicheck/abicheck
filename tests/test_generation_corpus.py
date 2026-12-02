@@ -50,13 +50,10 @@ from abicheck.storage.extension_fact_catalog import (
     EXPORT_READ,
 )
 from abicheck.storage.extension_facts import write_extension_fact
+from abicheck.storage.generation_ledger import EXTRACTOR_GENERATION, RESOLVER_GENERATION
 from abicheck.storage.generation_spelling_rows import SPELLING_MIGRATIONS
+from abicheck.storage.reader_compatibility import GENERATION_DRIFT_NOTICE_MARKER
 from abicheck.storage.snapshot_schema_versions import SCHEMA_VERSION
-from abicheck.storage.versioning import (
-    EXTRACTOR_GENERATION,
-    GENERATION_DRIFT_NOTICE_MARKER,
-    RESOLVER_GENERATION,
-)
 from abicheck.storage.wire_extensions import WIRE_EXTENSIONS_KEY
 from tests._abicheck_subprocess import abicheck_command
 

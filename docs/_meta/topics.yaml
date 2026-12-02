@@ -926,7 +926,9 @@ topics:
       - abicheck/storage/occurrence_identity.py
       - abicheck/storage/entity_ids.py
       - abicheck/storage/canonical.py
-      - abicheck/storage/versioning.py
+      - abicheck/storage/generation_ledger.py
+      - abicheck/storage/storage_versions.py
+      - abicheck/storage/reader_compatibility.py
       - abicheck/storage/package.py
       - abicheck/storage/dto.py
       - abicheck/storage/legacy_sections.py

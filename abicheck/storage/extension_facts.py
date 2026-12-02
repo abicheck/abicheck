@@ -15,19 +15,9 @@
 
 """ADR-062 D19: write and read a declared extension fact on a snapshot.
 
-The value lives on the snapshot's D14 carriers (`wire_extensions`), in the
-``extensions`` map of its section's header, never on a domain-model field
-(ADR-063 D8). So it is written back on every re-save -- by this build and by
-an older one that does not know it -- is inside the evidence digest, and
-travels with ``dataclasses.replace``/copy/pickle like every other carrier.
-
-:func:`read_extension_fact` returns a `Fact`:
-
-* ``PRESENT`` -- the stored value, decoded;
-* ``NOT_COLLECTED`` -- the section header holds no value for it (a writer
-  that predates the fact, or one that did not produce it);
-* ``FAILED`` -- the fact's section is blocked for this reader, or the stored
-  value does not decode; the diagnostic says which.
+Extension values persist in D14 section headers and survive old-reader
+round trips, copies and replacement. The evidence digest includes them.
+Reads distinguish a decoded value, absence, and a blocked or invalid value.
 """
 
 from __future__ import annotations
@@ -48,24 +38,37 @@ from .extension_fact_catalog import (
     CU_STACK_PROTECTOR,
     CXX_CONCEPT_CONSTRAINTS,
     CXX_CONCEPT_HEADER_SCAN,
+    CXX_DESIGNATOR_ORDERS,
     CXX_TEMPLATE_DEFAULTS,
     ELF_RTTI_ACCESS,
     ELF_SYCL_IMAGES,
     ELF_VTT_ENTRIES,
+    ENUM_USING_BINDINGS,
     EXPORT_READ,
     EXTENSION_FACTS,
     FINAL_MEMBER_FUNCTIONS,
     LEGACY_BITFIELD_UNITS,
     MACHO_OBJECT_SIZES,
     NOEXCEPT_UNOBSERVED,
+    PACK_INDEX_CONSTANT_VALUES,
     PLAIN_CHAR_ENCODINGS,
     RECORD_CALL_TRAITS,
+    RESOLVED_PACK_INDEX_PARAMETERS,
     STD_REEXPORTS,
     TYPEDEF_ORIGINS,
     ExtensionFact,
     ExtensionFactRegistry,
     ReaderSemantics,
 )
+from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
+from .module_function_exports import (
+    MODULE_FUNCTION_EXPORTS,
+    capture_module_exports,
+    restore_module_exports,
+)
+from .module_reexports import MODULE_REEXPORTS
+from .pack_index_parameters import capture_pack_index_types, restore_pack_index_types
+from .record_extension_values import capture_record_values
 from .wire_extensions import (
     EXTENSIONS_KEY,
     MUST_UNDERSTAND_KEY,
@@ -102,16 +105,7 @@ def write_extension_fact(
     *,
     registry: ExtensionFactRegistry = EXTENSION_FACTS,
 ) -> None:
-    """Record *value* for *fact* on *snap*, to be written in its section's
-    header ``extensions`` map, naming the fact in the section's (or the
-    document's) ``must_understand`` list when its semantics require it for
-    this value. Overwrites an earlier value, including its
-    ``must_understand`` entry.
-
-    *fact* must be declared in *registry* (this build's catalog unless a
-    caller states a newer one): an undeclared name has no stated reader
-    semantics, which is the decision this API exists to force.
-    """
+    """Store a registered fact and update its section or document requirements."""
     if fact not in registry:
         raise ValueError(
             f"extension fact {getattr(fact, 'name', fact)!r} is not declared in "
@@ -380,8 +374,7 @@ def sync_model_extension_facts(snap: Any) -> None:
                 write_extension_fact(snap, fact, value)
     sync_vtt_entries_fact(snap)
     _sync_binary_sha256(snap)
-    # Before the early return below: its section is not this fact's, and a
-    # blocked one must not leave a stale or missing typedef_origins fact.
+    # Typedef origins belong to a different section than the early return.
     _sync_typedef_origins(snap)
     _sync_std_reexports(snap)
     _sync_binary_purity(snap)
@@ -410,25 +403,30 @@ def sync_model_extension_facts(snap: Any) -> None:
     if isinstance(census, dict) and census:
         write_extension_fact(snap, CU_STACK_PROTECTOR, census)
     elif not census:
-        # None or {}: no unit is claimed, so a stale stored census must go.
         _drop_extension_fact(snap, CU_STACK_PROTECTOR)
     _sync_bitfield_units(snap)
     encode_noexcept_unobserved(snap)
     _sync_final_member_functions(snap)
-    if _blocked_reason(snap, RECORD_CALL_TRAITS.section) is None:
-        traits: dict[str, bool] = {}
-        seen = set()
-        for record in snap.declarations.types:
-            key = record.qualified_name or record.name
-            if key in seen:
-                traits.pop(key, None)
-            elif record.trivial_for_calls is not None:
-                traits[key] = record.trivial_for_calls
-            seen.add(key)
-        if traits:
-            write_extension_fact(snap, RECORD_CALL_TRAITS, traits)
+    if _blocked_reason(snap, MODULE_FUNCTION_EXPORTS.section) is None:
+        module_exports = capture_module_exports(snap.declarations.functions)
+        if module_exports:
+            write_extension_fact(snap, MODULE_FUNCTION_EXPORTS, module_exports)
         else:
-            _drop_extension_fact(snap, RECORD_CALL_TRAITS)
+            _drop_extension_fact(snap, MODULE_FUNCTION_EXPORTS)
+    if _blocked_reason(snap, RESOLVED_PACK_INDEX_PARAMETERS.section) is None:
+        rows = capture_pack_index_types(snap.declarations.functions)
+        if rows:
+            write_extension_fact(snap, RESOLVED_PACK_INDEX_PARAMETERS, rows)
+        else:
+            _drop_extension_fact(snap, RESOLVED_PACK_INDEX_PARAMETERS)
+    for attr, descriptor in _RECORD_FACTS:
+        if _blocked_reason(snap, descriptor.section) is not None:
+            continue
+        traits = capture_record_values(snap.declarations.types, attr)
+        if traits:
+            write_extension_fact(snap, descriptor, traits)
+        else:
+            _drop_extension_fact(snap, descriptor)
 
 
 def _sync_typedef_origins(snap: Any) -> None:
@@ -527,10 +525,7 @@ def _unobserved_noexcept(snap: Any) -> list[str]:
 
 
 def encode_noexcept_unobserved(snap: Any) -> None:
-    """The side table of ``Function.is_noexcept_fact``: the functions whose
-    specification was not observed, as :data:`NOEXCEPT_UNOBSERVED` (the
-    per-function key is not written; ``fact_codec.encode_fact_fields`` drops
-    it). Dropped when there is none."""
+    """Write or drop the side table of unobserved function specifications."""
     if _blocked_reason(snap, NOEXCEPT_UNOBSERVED.section) is not None:
         return
     names = _unobserved_noexcept(snap)
@@ -710,17 +705,33 @@ def apply_model_extension_facts(snap: Any) -> None:
     _apply_stack_protector_census(snap)
     decode_noexcept_unobserved(snap)
     _apply_final_member_functions(snap)
-    traits = read_extension_fact(snap, RECORD_CALL_TRAITS)
-    if traits.is_present and traits.value is not None:
-        for record in snap.declarations.types:
-            record.trivial_for_calls = traits.value.get(
-                record.qualified_name or record.name
-            )
+    module_exports = read_extension_fact(snap, MODULE_FUNCTION_EXPORTS)
+    if module_exports.is_present and module_exports.value is not None:
+        restore_module_exports(snap.declarations.functions, module_exports.value)
     elif (
-        traits.status == FactStatus.FAILED
-        and _blocked_reason(snap, RECORD_CALL_TRAITS.section) is None
+        module_exports.status is FactStatus.FAILED
+        and _blocked_reason(snap, MODULE_FUNCTION_EXPORTS.section) is None
     ):
-        raise SnapshotError("unreadable record call traits: " + str(traits.diagnostics))
+        raise SnapshotError("unreadable module function exports")
+    pack_parameters = read_extension_fact(snap, RESOLVED_PACK_INDEX_PARAMETERS)
+    if pack_parameters.is_present and pack_parameters.value is not None:
+        restore_pack_index_types(snap.declarations.functions, pack_parameters.value)
+    elif pack_parameters.status == FactStatus.FAILED:
+        if _blocked_reason(snap, RESOLVED_PACK_INDEX_PARAMETERS.section) is None:
+            raise SnapshotError("unreadable pack-index parameter types")
+    for attr, descriptor in _RECORD_FACTS:
+        traits = read_extension_fact(snap, descriptor)
+        if traits.is_present and traits.value is not None:
+            for record in snap.declarations.types:
+                setattr(
+                    record, attr, traits.value.get(record.qualified_name or record.name)
+                )
+        elif (
+            traits.status == FactStatus.FAILED
+            and _blocked_reason(snap, descriptor.section) is None
+        ):
+            label = descriptor.name.removeprefix("abicheck.").replace("_", " ")
+            raise SnapshotError(f"unreadable {label}: {traits.diagnostics}")
     _apply_binary_purity(snap)
     _apply_typedef_origins(snap)
     _apply_std_reexports(snap)
@@ -732,15 +743,22 @@ def apply_model_extension_facts(snap: Any) -> None:
         return
     if _blocked_reason(snap, CXX_CONCEPT_HEADER_SCAN.section) is not None:
         return
-    # A stored value that does not decode would read as "no scan" -- the
-    # same no-gap answer as a clean run. Refuse it, as for export_read.
     raise SnapshotError(
         "snapshot's cxx_concept_header_scan extension fact is unreadable: "
         + "; ".join(str(d) for d in scan.diagnostics)
     )
 
 
+_RECORD_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
+    ("trivial_for_calls", RECORD_CALL_TRAITS),
+    ("cxx_designator_order", CXX_DESIGNATOR_ORDERS),
+)
 _HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
+    ("enum_using_bindings", ENUM_USING_BINDINGS),
+    ("module_reexports", MODULE_REEXPORTS),
+    ("pack_index_constant_values", PACK_INDEX_CONSTANT_VALUES),
+    ("lambda_call_static", LAMBDA_CALL_STATIC),
+    ("lambda_call_kinds", LAMBDA_CALL_KINDS),
     ("cxx_concept_constraints", CXX_CONCEPT_CONSTRAINTS),
     ("class_template_min_args", CLASS_TEMPLATE_MIN_ARGS),
     ("cxx_template_defaults", CXX_TEMPLATE_DEFAULTS),
@@ -768,9 +786,6 @@ def _apply_header_tables(snap: Any) -> None:
 
 
 def _apply_stack_protector_census(snap: Any) -> None:
-    """Restore ``cu_stack_protector``. Missing or blocked leaves it ``None``
-    (no unit read: a lost canary's cause stays unknown); a stored value that
-    does not decode is refused rather than read as that unknown."""
     census = read_extension_fact(snap, CU_STACK_PROTECTOR)
     if census.status is FactStatus.PRESENT and isinstance(census.value, dict):
         snap.cu_stack_protector = census.value

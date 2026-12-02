@@ -16,8 +16,9 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from abicheck.storage import versioning
-from abicheck.storage.versioning import StorageVersions
+from abicheck.storage import generation_ledger, reader_compatibility
+from abicheck.storage.storage_versions import StorageVersions
+from tests._generation_axis_patch import patch_generation_axis
 
 READER = 5
 
@@ -40,8 +41,8 @@ def _expected_reason(axis: str, stated: int) -> str:
 
 @pytest.fixture
 def reader_at_five(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(versioning, "EXTRACTOR_GENERATION", READER)
-    monkeypatch.setattr(versioning, "RESOLVER_GENERATION", READER)
+    patch_generation_axis(monkeypatch, "EXTRACTOR_GENERATION", READER)
+    patch_generation_axis(monkeypatch, "RESOLVER_GENERATION", READER)
 
 
 @pytest.mark.parametrize("axis", ["extractor", "resolver"])
@@ -55,7 +56,7 @@ def test_reader_reports_drift_per_axis_and_state(
         **{f"{axis}_generation": stated, f"{other}_generation": READER}
     )
 
-    result = versioning.reader_generation_compatibility(versions)
+    result = reader_compatibility.reader_generation_compatibility(versions)
 
     assert result.readable
     assert result.semantics_differ is drifts
@@ -85,7 +86,7 @@ def _write_package(root: Path, *, ret: str) -> Path:
         artifact_id="libone.so",
         max_known_schema_version=SCHEMA_VERSION,
         # Stands in for a fresh dump: these facts were extracted now.
-        generations=versioning.this_build_generations(),
+        generations=generation_ledger.this_build_generations(),
     )
     return root
 
@@ -113,8 +114,8 @@ def _compare(old: Path, new: Path) -> tuple[int, dict]:
 def test_writer_stamps_this_builds_generations(tmp_path: Path) -> None:
     root = _write_package(tmp_path / "pkg", ret="int")
     stored = json.loads((root / "manifest.json").read_text())["versions"]
-    assert stored["extractor_generation"] == versioning.EXTRACTOR_GENERATION >= 1
-    assert stored["resolver_generation"] == versioning.RESOLVER_GENERATION >= 1
+    assert stored["extractor_generation"] == generation_ledger.EXTRACTOR_GENERATION >= 1
+    assert stored["resolver_generation"] == generation_ledger.RESOLVER_GENERATION >= 1
 
 
 @pytest.mark.parametrize("axis", ["extractor", "resolver"])
@@ -123,7 +124,7 @@ def test_writer_stamps_this_builds_generations(tmp_path: Path) -> None:
 def test_compare_report_carries_the_notice_without_moving_the_exit_code(
     tmp_path: Path, axis: str, state: str, ret: str
 ) -> None:
-    current = getattr(versioning, f"{axis.upper()}_GENERATION")
+    current = getattr(generation_ledger, f"{axis.upper()}_GENERATION")
     old = _write_package(tmp_path / "old", ret="int")
     new = _write_package(tmp_path / "new", ret=ret)
     baseline_exit, baseline = _compare(old, new)
@@ -133,7 +134,7 @@ def test_compare_report_carries_the_notice_without_moving_the_exit_code(
             # The current generation may be 1, so "older" raises the reader
             # rather than lowering the package to the unstated 0.
             reader = current + 1
-            mp.setattr(versioning, f"{axis.upper()}_GENERATION", reader)
+            patch_generation_axis(mp, f"{axis.upper()}_GENERATION", reader)
             _set_generation(new, axis, reader)  # only the old side drifts
         elif state == "newer":
             stated = current + 1
@@ -213,7 +214,7 @@ def test_importers_stamp_the_producers_generations_not_this_builds(
     reader_at_five: None, importer, source
 ) -> None:  # type: ignore[no-untyped-def]
     generations = (
-        versioning.this_build_generations() if source == "this_build" else source
+        generation_ledger.this_build_generations() if source == "this_build" else source
     )
     versions = importer(generations).versions
     expected = {
@@ -223,5 +224,7 @@ def test_importers_stamp_the_producers_generations_not_this_builds(
     }[source if source is None or source == "this_build" else (3, 7, 0)]
     assert (versions.extractor_generation, versions.resolver_generation) == expected
     # Unknown provenance is never reported as drift against this build.
-    drift = versioning.reader_generation_compatibility(versions).semantics_differ
+    drift = reader_compatibility.reader_generation_compatibility(
+        versions
+    ).semantics_differ
     assert drift is (source == (3, 7, 0))

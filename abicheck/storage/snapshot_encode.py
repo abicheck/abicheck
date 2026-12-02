@@ -41,6 +41,7 @@ from .entity_id_codec import encode_entity_ids, encode_sidecar_entity_ids
 from .enum_codec import encode_platform_enums
 from .extraction_scope_codec import encode_extraction_scope
 from .fact_codec import encode_fact_fields
+from .generation_ledger import this_build_generations
 from .generation_migrations import FACT_GENERATIONS_KEY, encode_fact_generations
 from .json_stream import OMIT, LazyItems
 from .semantic_ir_codec import encode_semantic_ir
@@ -49,7 +50,6 @@ from .snapshot_runtime_only import RUNTIME_ONLY_SNAPSHOT_FIELDS
 from .snapshot_schema_versions import SCHEMA_VERSION
 from .snapshot_section_stream import sectioned_document_stream
 from .surface_graph_codec import drop_shared_source_graph, encode_surface_graph
-from .versioning import this_build_generations
 from .wire_extensions import (
     WireExtensions,
     extensions_of,

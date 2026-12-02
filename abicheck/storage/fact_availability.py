@@ -262,7 +262,7 @@ class FactAvailability:
         ``NOT_COLLECTED``: a reader that silently downgrades a status it does
         not understand would report "no evidence" for a package that
         genuinely carries evidence, which is a wrong answer dressed as a
-        conservative one. ``check_reader_compatibility`` in ``versioning.py``
+        conservative one. ``check_reader_compatibility`` in ``reader_compatibility.py``
         is where a too-new package is supposed to be refused, with a message
         that says so.
 

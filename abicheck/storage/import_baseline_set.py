@@ -94,11 +94,12 @@ from .dto import (
     baseline_set_metadata_from_dto,
     baseline_set_metadata_to_dto,
 )
+from .generation_ledger import FactGenerations
 from .guards import mapping as _mapping
 from .import_v1 import export_legacy_snapshot, import_legacy_snapshot
 from .package import ArtifactRef, ObjectRef, ObjectStore, PackageManifest, VariantRef
 from .ref_ids import resolve_ref_ids
-from .versioning import FactGenerations, StorageVersions
+from .storage_versions import StorageVersions
 
 #: `native_identity` key this module stamps onto each per-library
 #: `ArtifactRef`, recording the library's own real name -- needed because

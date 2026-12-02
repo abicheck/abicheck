@@ -75,11 +75,12 @@ from .dto import (
     bundle_composition_from_dto,
     bundle_composition_to_dto,
 )
+from .generation_ledger import FactGenerations
 from .guards import mapping as _mapping
 from .import_v1 import export_legacy_snapshot, import_legacy_snapshot
 from .package import ObjectRef, ObjectStore, PackageManifest, VariantRef
 from .ref_ids import resolve_ref_ids
-from .versioning import FactGenerations, StorageVersions
+from .storage_versions import StorageVersions
 from .wire_extensions import WireExtensions, attach_package_carriers
 
 #: `native_identity` key `import_bundle_facts` stamps onto each per-library

@@ -42,6 +42,7 @@ from ...declaration_provenance import (
     is_system_header,
 )
 from ...path_aliases import source_header_alias_segments
+from ..clang.explicit_specifier import converter_source_explicit
 from .context import CastxmlParserContext
 
 
@@ -204,23 +205,12 @@ def source_line_has_explicit(
             ctx.source_lines_cache[fname] = lines
     except (OSError, UnicodeDecodeError, ValueError, IndexError):
         return None
-    # CastXML can point a split conversion operator at the ``operator``
-    # line, while the ``explicit`` keyword is on the preceding line.
+    if not 1 <= line_no <= len(lines):
+        return None
     start = max(0, line_no - 4)
-    window_parts: list[str] = []
-    for line in lines[start : min(len(lines), line_no + 5)]:
-        window_parts.append(line.strip())
-        if line_no - 1 <= start + len(window_parts) - 1 and (
-            ";" in line or "{" in line
-        ):
-            break
-    window = " ".join(window_parts)
-    operator_match = re.search(r"\boperator\b", window)
-    if operator_match is None:
-        return False
-    prefix = window[: operator_match.start()]
-    declaration_start = max(prefix.rfind(";"), prefix.rfind("{"), prefix.rfind("}"))
-    return bool(re.search(r"\bexplicit\b", prefix[declaration_start + 1 :]))
+    return converter_source_explicit(
+        lines[start : line_no - 1], lines[line_no - 1], begins_file=start == 0
+    )
 
 
 def qualified_name(ctx: CastxmlParserContext, el: Any) -> str:

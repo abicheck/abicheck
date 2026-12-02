@@ -54,6 +54,8 @@ _F = TypeVar("_F", bound="Function")
 
 def implicit_member_owner(key: str, f: Function) -> str | None:
     """The record an implicit special member belongs to, or ``None``."""
+    if f.is_hidden_friend:
+        return f.hidden_friend_owner
     owner = synthetic_ctor_owner(key)
     if owner:
         return owner
