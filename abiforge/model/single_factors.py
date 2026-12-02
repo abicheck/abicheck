@@ -159,6 +159,15 @@ HEADERS = (
         "struct B{};",
         "struct B final{};",
         "struct D:B{};",
+        through=2023,
+    ),
+    HeaderEdit(
+        "final-class-property",
+        "class-property-specifier",
+        "struct B{};",
+        "struct B final{};",
+        "struct D:B{};",
+        since=2026,
     ),
     HeaderEdit(
         "final-method",

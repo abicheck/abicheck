@@ -187,7 +187,7 @@ def replay(root: Path, standard: str, *, reduced: bool):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--std", choices=("c++20", "c++23"), required=True)
+    parser.add_argument("--std", choices=("c++20", "c++23", "c++26"), required=True)
     parser.add_argument("--reduced", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:

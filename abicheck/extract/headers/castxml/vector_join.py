@@ -39,15 +39,12 @@ from .vector_spellings import (
 log = logging.getLogger(__name__)
 
 #: The AST-cache namespace of the sidecar, distinct from the castxml XML entry.
-VECTOR_SIDECAR_BACKEND = "castxml-vectors"
+VECTOR_SIDECAR_BACKEND = "castxml-vectors-v2"
 
-#: The limitation a failed join leaves on the castxml root: the vector,
-#: complex and ``_BitInt`` spellings and the function-type calling conventions
-#: this join supplies stay as castxml wrote them (unspelled or dropped).
+#: The limitation a failed join leaves on the castxml root.
 VECTOR_JOIN_GAP = (
-    "vector, complex and _BitInt type spellings and function-type calling "
-    "conventions: castxml cannot record them and its clang join failed, so a "
-    "change to one is not assessed"
+    "vector, complex, _BitInt and pack-index type spellings and function-type "
+    "calling conventions: castxml could not record them and its clang join failed"
 )
 
 
@@ -94,11 +91,11 @@ def join_vector_spellings(
     extra_hash_dirs: tuple[Path, ...],
     exported_symbols: frozenset[str],
 ) -> Element:
-    """Return *root* carrying the clang-derived vector spellings and function-type
+    """Return *root* carrying the clang-derived type spellings and function-type
     calling conventions, using the sidecar.
 
-    A root with neither a vector node nor a function-type declaration whose
-    files spell some calling convention is returned untouched and costs nothing. A clang failure leaves those nodes
+    A root without relevant unimplemented nodes or function-type conventions
+    is returned untouched. A clang failure leaves those nodes
     as castxml wrote them, is logged, and is recorded on the returned root
     (:data:`VECTOR_JOIN_GAP`) so the snapshot names the gap; nothing is
     published for it, so the next run tries again.

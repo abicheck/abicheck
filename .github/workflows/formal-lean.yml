@@ -157,6 +157,8 @@ jobs:
           diff -u ../fixtures/coroutine_bodies.csv "$RUNNER_TEMP/coroutine-bodies.csv"
           lake env lean --run ConditionalBranchesExport.lean > "$RUNNER_TEMP/conditional-branches.csv"
           diff -u ../fixtures/conditional_branches.csv "$RUNNER_TEMP/conditional-branches.csv"
+          lake env lean --run PackIndexingExport.lean > "$RUNNER_TEMP/pack-indexing.csv"
+          diff -u ../fixtures/pack_indexing.csv "$RUNNER_TEMP/pack-indexing.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
           diff -u ../fixtures/language_scenarios.csv "$RUNNER_TEMP/language.csv"
 
@@ -423,6 +425,10 @@ jobs:
       - uses: ./.github/actions/install-system-deps
         with:
           packages: gcc g++ clang binutils
+      - uses: ./.github/actions/install-system-deps
+        if: github.event_name == 'pull_request' && matrix.cc == 'clang'
+        with:
+          packages: clang-19
       - uses: ./.github/actions/setup-castxml
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with:
@@ -478,6 +484,18 @@ jobs:
           python -m formal.experiments.mixed_upgrade --cc "$CC" > "$RUNNER_TEMP/language/upgrades.json"
           python -m formal.experiments.language_evidence "$RUNNER_TEMP/language/evidence.json" --cc "$CC" --cxx "$CXX" --family "$CC" --operator-records "$RUNNER_TEMP/language/records" ${selection[@]+"${selection[@]}"}
           python -m abiforge.coverage report "$RUNNER_TEMP/language/records" --check-floor language-scenarios
+      - name: Replay C++26 pack-index aliases
+        if: github.event_name == 'pull_request' && matrix.cc == 'clang'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/clang-19"
+          ln -s "$(command -v clang-19)" "$RUNNER_TEMP/clang-19/clang"
+          ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/clang-19/clang++"
+          export PATH="$RUNNER_TEMP/clang-19:$PATH"
+          for backend in castxml clang; do
+            python -m abiforge.run.pack_indexing "$RUNNER_TEMP/language/pack-indexing-$backend.json" \
+              --backend "$backend" --reduced
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
         with:
@@ -492,7 +510,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        edition: [11, 14, 17, 20, 23]
+        edition: [11, 14, 17, 20, 23, 26]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
@@ -512,6 +530,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/compilers"
           ln -s "$(command -v g++-14)" "$RUNNER_TEMP/compilers/g++"
+          ln -s "$(command -v clang-19)" "$RUNNER_TEMP/compilers/clang"
           ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/compilers/clang++"
           export PATH="$RUNNER_TEMP/compilers:$PATH"
           PYTHONPATH=. python research/standard-space/single-factors/audit_paired_clients.py \
@@ -526,7 +545,16 @@ jobs:
           for backend in castxml clang; do
             python -m abiforge.run.parameter_interactions "$RUNNER_TEMP/parameter-$backend.json" \
               --std "c++$EDITION" --backend "$backend" --reference
+            if (( EDITION == 26 )); then
+              python -m abiforge.run.pack_indexing "$RUNNER_TEMP/pack-indexing-$backend.json" --backend "$backend"
+            fi
           done
+          if (( EDITION == 26 )); then
+            python -m formal.experiments.conditional_branches "$RUNNER_TEMP/conditional-branches.json" --std c++26
+            python -m formal.experiments.coroutine_bodies "$RUNNER_TEMP/coroutines-castxml.json" --std c++26
+            python -m formal.experiments.coroutine_bodies "$RUNNER_TEMP/coroutines-clang.json" \
+              --std c++26 --cc clang++ --backend clang
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
         with:
@@ -535,6 +563,9 @@ jobs:
             ${{ runner.temp }}/paired-clients.csv
             ${{ runner.temp }}/modern-client-matrix-*.json
             ${{ runner.temp }}/parameter-*.json
+            ${{ runner.temp }}/pack-indexing-*.json
+            ${{ runner.temp }}/conditional-branches.json
+            ${{ runner.temp }}/coroutines-*.json
 
   linux-coverage-map:
     name: Linux x86-64 ABI map (${{ matrix.backend }})

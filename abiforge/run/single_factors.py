@@ -24,6 +24,10 @@ from abiforge.model.consumer_witnesses import (
     parameter_client,
     probe_manifest,
 )
+from abiforge.model.pack_indexing import (
+    EDITION as PACK_INDEX_EDITION,
+    GRAMMAR_HEAD as PACK_INDEX_HEAD,
+)
 from abiforge.model.single_factor_reduction import (
     COLOR_ALIASES,
     FORMATTING,
@@ -49,6 +53,7 @@ DRAFT = {
     "c++17": "n4659",
     "c++20": "n4861",
     "c++23": "n4950",
+    "c++26": "n5054",
 }
 
 
@@ -70,6 +75,8 @@ def grammar_inventory():
             for edit in (*PARAMETERS, *HEADERS)
             if applies_in(edit, edition.year)
         }
+        if edition.name == PACK_INDEX_EDITION:
+            registered.add(PACK_INDEX_HEAD)
         if unexpected := registered - heads:
             raise ValueError(
                 f"{edition.name}: unknown grammar heads {sorted(unexpected)}"

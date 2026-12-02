@@ -224,7 +224,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--cc", default="g++")
     parser.add_argument("--backend", choices=("castxml", "clang"), default="castxml")
-    parser.add_argument("--std", choices=("c++20", "c++23"), default="c++20")
+    parser.add_argument("--std", choices=("c++20", "c++23", "c++26"), default="c++20")
     parser.add_argument("--reduced", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:

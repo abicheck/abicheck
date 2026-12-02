@@ -45,19 +45,29 @@ earlier campaign.
 | C++17 | 273 / 274 | 273 | 29 | 1 |
 | C++20 | 300 / 332 | 300 | 53 | 32 |
 | C++23 | 299 / 351 | 299 | 53 | 52 |
-| C++26 | Annex A inventory pending | — | — | — |
+| C++26 | 300 / 407 | 300 | 54 | 107 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
 The replay column takes the union of heads in the earlier
-[paired receipts](paired-client-results.csv) and the later acceptance, coroutine
-and preprocessor replays at that exact edition. It counts recorded compiler
+[paired receipts](paired-client-results.csv) and the acceptance, coroutine,
+preprocessor and pack-index replays at that exact edition. It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
-certificate column covers the acceptance, coroutine and conditional schedules below.
-Annex A heads can have
-several alternatives with distinct semantic effects. The inventory lists
-C++26 separately because the general Forge configuration recognizes the
-edition and this campaign still needs a pinned grammar and compiler replay.
+certificate column covers the acceptance, coroutine, conditional and pack-index
+schedules below. Annex A heads can have several alternatives with distinct
+semantic effects.
+
+C++26 is pinned to the [WG21 N5054 source](https://github.com/cplusplus/draft/tree/45b03900ecb77e8964ba0c8e5ae1063387c2b7de/source).
+The C++26 lane replays 330 registered edits across 299 heads using GCC 14.2
+and Clang 19.1.7 for the frozen clients. The independent pack-index lane
+adds the 300th head. The C++26 `class-property-specifier` witness exercises
+`final`, which used the `class-virt-specifier` head through C++23.
+Regenerate the C++26 column from the pinned source with
+`python research/standard-space/single-factors/import_grammar.py --cxx26-source PATH_TO_DRAFT/source`.
+The C++26 open list includes module interfaces and imports, reflection and
+splicing, contracts, expansion statements, and the remaining pack-index
+forms. A registered head can also have open alternatives or checker gaps.
+
 The remaining C++17 head is `conditionally-supported-directive`. GCC 14
 and Clang 19 rejected GNU line markers, `#ident` and C++17 `#warning`
 with the strict replay flags. Extension-mode witnesses require a named
@@ -94,7 +104,7 @@ The two- and three-row theorems in `AbiLean/ClientTypeMatrix.lean` preserve
 the stated valid-client events. The five-row theorem preserves the full
 pairwise projection and exhaustively rules out a smaller schedule. With
 each rule run at its introduction edition, the detailed schedule reduces
-396 logical comparisons to 243. The C++20 and C++23 schedules each reduce
+396 logical comparisons to 243. The C++20, C++23 and C++26 schedules each reduce
 380 to 233. The checked-in Lean export supplies the acceptance expectations.
 Both schedules still compile each used header/client combination per
 compiler. The reduction counts logical comparisons and checker observations.
@@ -157,7 +167,7 @@ python -m formal.experiments.constraint_overload overload-compact.json --reduced
 ### Inline coroutine bodies
 
 AbiForge registers separate edits for `co_await`, `co_yield` and `co_return`
-in C++20 and C++23. Each changes an expression in a public inline coroutine.
+from C++20 through C++26. Each changes an expression in a public inline coroutine.
 The fixture ABI has no dynamic exports, and both header frontends report
 `NO_CHANGE`. Clang source replay reads the authored coroutine body and
 reports `inline_body_changed` for `fixture::produce` in both directions.
@@ -211,6 +221,42 @@ python -m formal.experiments.conditional_branches branches-full.json --std c++23
 python -m formal.experiments.conditional_branches branches-compact.json --std c++23 --reduced
 ```
 
+Both commands also replay the `#elifdef` and `#elifndef` forms in C++26.
+
+### C++26 pack-index types
+
+The `pack-index-specifier` rule instantiates a public alias from
+`T...[index]`. Two index values select `int` and `long`. Each value has a
+literal spelling and an equivalent additive spelling. Fixed compiler clients
+assert the exact function type independently for a value, a pointer, an
+array reference and a callback. The shared ELF export set stays stable.
+Clang and CastXML recover the selected type for the concrete named alias and
+report `typedef_base_changed` exactly for changes to that alias. The saved
+comparison checks the old and new targets. A second namespace declares
+the same alias name with a fixed target as a control for the CastXML join.
+
+Lean proves that **four scenarios per parameter shape** suffice and are
+necessary to retain every ordered type pair. The four shapes give
+**16 of 64 logical scenarios**. Both spellings are compiled in the reference
+replay. The projection retains the exact selected types and the finding on
+the alias they share. It leaves separate findings on the unchanged C export
+names open. Pack-index expressions, pack-index template names and other
+selected types require separate witnesses. Clang 19.1.7 and GCC 15.3.0 both
+replayed the compiler assertions and alias findings on both checker
+frontends. GCC 14.2 lacks `__cpp_pack_indexing`.
+
+```sh
+python -m abiforge.run.pack_indexing pack-clang.json --backend clang
+python -m abiforge.run.pack_indexing pack-castxml.json --backend castxml
+python -m abiforge.run.pack_indexing pack-compact.json --backend castxml --reduced
+```
+
+The compact replay compiles all four spelling states to check their type
+equivalence and compares only the pairs using the literal spellings.
+Pass `--cc g++-15` to replay with an installed GCC 15 producer.
+Compare fresh snapshots on both sides to use the resolved alias targets.
+Older dumps can carry the opaque CastXML type or the original Clang spelling.
+
 | Inventory | Denominator | Meaning of a populated row |
 |---|---|---|
 | [Grammar](grammar.csv) | Unique production heads extracted from each draft's informative Annex A | A 1 means the draft lists the production. [Observations](observations.csv) link an executed edit to its primary production. |
@@ -223,7 +269,7 @@ matrix contains 421 distinct operators. That measures generator registration.
 The grammar index provides a separate external denominator. Mapping one example
 to a production gives a lower bound on direct representation in this campaign.
 The same production can have many alternatives, semantic constraints and
-relevant contexts. The index covers five draft snapshots. C++26, library clauses,
+relevant contexts. The index covers six draft snapshots. Library clauses,
 implementation extensions, other targets and other toolchain versions remain open.
 
 ## Two coverage metrics from the initial pilot

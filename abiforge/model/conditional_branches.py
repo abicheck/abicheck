@@ -8,7 +8,7 @@ CLIENT = 'static_assert(arm != 2, "public branch contract");'
 
 
 def header(standard: str, *, inverted: bool) -> str:
-    if standard == "c++23":
+    if standard in {"c++23", "c++26"}:
         condition = f"#{'elifndef' if inverted else 'elifdef'} {ALTERNATE}"
     else:
         condition = f"#elif {'!' if inverted else ''}defined({ALTERNATE})"

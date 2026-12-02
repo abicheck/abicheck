@@ -50,14 +50,21 @@ def test_minimum_n3337_selection_covers_each_annex_head_once():
         assert registered[row["representative_edit"]].grammar == row["production"]
 
 
-def test_inventory_distinguishes_missing_and_unindexed_grammar():
+def test_inventory_counts_registered_grammar_in_each_edition():
     inventory = single_factors.grammar_inventory()
     assert inventory["c++11"]["missing"] == []
     assert inventory["c++14"]["registered"] == inventory["c++14"]["heads"] == 269
     assert inventory["c++14"]["missing"] == []
     assert inventory["c++17"]["missing"] == ["conditionally-supported-directive"]
     assert "module-declaration" in inventory["c++23"]["missing"]
-    assert inventory["c++26"] == {"draft": None, "status": "unindexed"}
+    cxx26 = inventory["c++26"]
+    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 300)
+    assert "pack-index-specifier" in {
+        row["production"]
+        for row in csv.DictReader(single_factors.MAP.read_text().splitlines())
+        if row["n5054"] == "1"
+    } - set(cxx26["missing"])
+    assert "pack-index-expression" in cxx26["missing"]
 
 
 @pytest.mark.integration
