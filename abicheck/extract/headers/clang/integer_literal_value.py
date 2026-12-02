@@ -8,6 +8,8 @@ from typing import Any
 from .ast_inner import ast_inner
 
 Node = dict[str, Any]
+_SIGNED_TYPES = {"int", "long", "long long"}
+_INTEGER_TYPES = _SIGNED_TYPES | {"unsigned " + name for name in _SIGNED_TYPES}
 
 
 def _type(node: Node) -> str:
@@ -15,8 +17,14 @@ def _type(node: Node) -> str:
 
 
 def initialized_int_value(node: Node) -> int | None:
-    """Resolve a direct literal for a constexpr int, including character promotion."""
-    if node.get("constexpr") is not True or _type(node) != "const int":
+    """Read an unconverted integer literal or a character promoted to int."""
+    declared = _type(node)
+    target = declared.removeprefix("const ")
+    if (
+        node.get("constexpr") is not True
+        or target == declared
+        or target not in _INTEGER_TYPES
+    ):
         return None
     sign = 1
     while True:
@@ -29,25 +37,26 @@ def initialized_int_value(node: Node) -> int | None:
         if kind in {"ConstantExpr", "ParenExpr"}:
             continue
         if kind == "ImplicitCastExpr" and node.get("castKind") == "IntegralCast":
-            if node_type in {"int", "const int"}:
+            if target == "int" and node_type in {"int", "const int"}:
                 continue
             return None
-        if kind == "UnaryOperator" and node_type == "int":
+        if kind == "UnaryOperator" and node_type == target:
             op = node.get("opcode")
-            if op in {"+", "-"}:
-                if op == "-":
-                    sign = -sign
+            if op == "+":
+                continue
+            if op == "-" and target in _SIGNED_TYPES:
+                sign = -sign
                 continue
         value = node.get("value")
-        if kind == "IntegerLiteral" and node_type == "int":
+        if kind == "IntegerLiteral" and node_type == target:
             if (
                 isinstance(value, str)
                 and value.isascii()
                 and value.isdecimal()
-                and len(value) <= 10
+                and len(value) <= 20
             ):
                 return sign * int(value)
-        if kind == "CharacterLiteral" and type(value) is int:
+        if target == "int" and kind == "CharacterLiteral" and type(value) is int:
             # Clang stores a sign-extended plain char in the unsigned 32-bit
             # CharacterLiteral field. With unsigned char the value is 0..255.
             if node_type == "char" and 0xFFFFFF80 <= value <= 0xFFFFFFFF:

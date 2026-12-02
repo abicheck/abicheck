@@ -50,5 +50,6 @@ import AbiLean.StringLiteralArrays
 import AbiLean.CharacterLiteralValues
 import AbiLean.ElaboratedEnumParameters
 import AbiLean.PreprocessingOperator
+import AbiLean.SizeSuffix
 import AbiLean.UsingEnumClassRetarget
 import AbiLean.UsingEnumRetarget

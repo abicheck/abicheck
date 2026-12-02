@@ -92,6 +92,10 @@ from abiforge.model.single_factors import (
     TYPES,
     applies_in,
 )
+from abiforge.model.size_suffix import (
+    HEAD as SIZE_SUFFIX_HEAD,
+    MIN_EDITION as SIZE_SUFFIX_EDITION,
+)
 from abiforge.model.string_literal_arrays import (
     HEADS as STRING_LITERAL_HEADS,
     MIN_EDITION as STRING_LITERAL_EDITION,
@@ -159,6 +163,8 @@ def grammar_inventory():
             registered.add(ELABORATED_ENUM_HEAD)
         if edition.year >= PREPROCESSING_OPERATOR_EDITION:
             registered.add(PREPROCESSING_OPERATOR_HEAD)
+        if edition.year >= SIZE_SUFFIX_EDITION:
+            registered.add(SIZE_SUFFIX_HEAD)
         if edition.year >= FLOATING_USER_LITERAL_EDITION:
             registered.add(FLOATING_USER_LITERAL_HEAD)
         if edition.year >= THREE_WAY_EDITION:

@@ -44,8 +44,8 @@ earlier campaign.
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 318 / 332 | 318 | 72 | 14 |
-| C++23 | 327 / 351 | 327 | 83 | 24 |
-| C++26 | 330 / 407 | 330 | 86 | 77 |
+| C++23 | 328 / 351 | 328 | 84 | 23 |
+| C++26 | 331 / 407 | 331 | 87 | 76 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -56,7 +56,7 @@ three-way comparison, defaulted equality, hidden-friend equality,
 static and explicit-object lambdas, pack-index, enum-import, alternative
 operator, named Unicode, basic assembly, floating user-defined literal,
 built-in floating literal, narrow string array, character literal, elaborated
-enum parameter and preprocessing-operator replays at that exact edition.
+enum parameter, preprocessing-operator and size-suffix replays at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -64,8 +64,8 @@ line-marker, conditional-explicit, aggregate designator, three-way comparison,
 defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index, enum-import, alternative operator, named Unicode, basic assembly,
 floating user-defined literal, built-in floating literal, narrow string array,
-character literal, elaborated enum parameter and preprocessing-operator schedules below. The
-explicit-object lambda certificates cover
+character literal, elaborated enum parameter, preprocessing-operator and
+size-suffix schedules below. The explicit-object lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
 `fold-expression` heads in C++23 and C++26. Annex A heads can have
@@ -87,6 +87,36 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Direct size-suffixed integer initializers
+
+The `size-suffix` witness covers C++23 and C++26 on Linux x86-64. It
+crosses `long` and `unsigned long` with exact values 17 and 18. Each
+type and value has four spellings using decimal, hexadecimal, binary and
+octal digits with lower- and upper-case suffixes. GCC and Clang check the
+precise declared type and integer value. The ELF export stays fixed.
+
+Lean proves that **16 of 256** ordered pairs are necessary and sufficient
+to retain the two exact types and values. The schedule preserves type-only,
+value-only and combined edits. Both schedules compile all 16 releases and
+run 12 spelling controls. Separate controls exercise `-(1z)` and the
+maximum unsigned 64-bit value with an explicit `uz` suffix, in both
+comparison directions.
+
+Clang and CastXML preserve evaluated integer values in saved snapshots.
+An edit from `17uz` to `17z` keeps the type finding and no longer produces
+an additional CastXML value finding. A snapshot without an evaluated value
+still uses its captured spelling. The modeled domain covers direct
+unconverted initializers. Wrapped unsigned negation and compound expressions
+remain open. For the maximum-width hexadecimal literal with `z` alone,
+GCC 14.2 observed `long` with value `-1`, and Clang 19.1 observed
+`unsigned long` with value `18446744073709551615`. The common schedule
+uses the explicit unsigned suffix at that boundary.
+
+```sh
+python -m formal.experiments.size_suffix size-full.json --std c++23 --cc g++
+python -m formal.experiments.size_suffix size-compact.json --std c++23 --cc clang++ --reduced
+```
 
 ### Preprocessing operators and conditional public names
 

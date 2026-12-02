@@ -156,7 +156,7 @@
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
       "abicheck/extract/headers/clang/functions.py": "2739a96558900e8b7315507cb7f991e5e65a9e0822f133d4b504decd95e06dc7",
       "abicheck/extract/headers/clang/inline_semantics.py": "8284b543b4fa45da23c50fee0f16fd11dab8c43cf43f1cf07334572a822ad04d",
-      "abicheck/extract/headers/clang/integer_literal_value.py": "228347c27262009c505a4216ca2377ddcec0380bb8cd2ec59a7798b26a9d765f",
+      "abicheck/extract/headers/clang/integer_literal_value.py": "182acfb8c638ca34708ceea2e2c7c45f3019a03c573d93e299c9ee4eec612729",
       "abicheck/extract/headers/clang/lambda_aliases.py": "cf5e277c87f013e70324553cc79efd5f386f281762981c703f8a742333a427d5",
       "abicheck/extract/headers/clang/lambda_pack_folds.py": "0adf081158baa2d296fb7a8b29fc1ac55ff6e2e58be0456661cddcbd9373ddd8",
       "abicheck/extract/headers/clang/layout_tool.py": "03490daf8db2a1d1711c9b8a67f8a78b3479dfef54cce9baffbb98ba8f49420c",
@@ -264,9 +264,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "91b573e2cc29539aa28efd829d3c73e295238c848dd6b5cec6e506aaf8be361c",
+    "fingerprint": "f93fb828bebb5d549c7feedb528168dc73535f02cea974cb1cc9bddb6464c9fe",
     "generation": 108,
-    "reason": "Detect digraph token pasting and identify header indexes computed with that check."
+    "reason": "Read direct built-in integer initializer values with their compiler-confirmed types, including size suffixes."
   },
   "resolver": {
     "files": {
