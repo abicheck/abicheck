@@ -38,7 +38,7 @@ from .ast_inner import ast_inner
 from .context import qualtype_desugared
 from .type_identity import TypeIdentityIndex
 
-__all__ = ["return_type", "typedef_return_fact"]
+__all__ = ["return_type", "trailing_return_arrow_end", "typedef_return_fact"]
 
 
 def _literal_end_at(literal_spans: list[tuple[int, int]], i: int) -> int | None:
@@ -134,14 +134,12 @@ _LEADING_EXCEPTION_SPEC_RE = re.compile(r"^\s*\b(?:noexcept|throw)\b")
 _DECLTYPE_OPERAND_RE = re.compile(r"\bdecltype\s*$")
 
 
-def _find_top_level_arrow(s: str) -> int | None:
+def trailing_return_arrow_end(s: str) -> int | None:
     """Index just past a top-level ``->`` in *s* (paren depth 0 AND
-    bracket depth 0), or ``None``. A TRAILING return type's own arrow is
-    always at this depth -- never inside ``(...)``/``[...]``, or inside a
-    quoted string/char literal -- so this cannot be confused with an
-    unrelated ``->`` a nested type alias might spell (there is no
-    realistic construct where a *second*, nested trailing-return arrow
-    could appear at this same depth).
+    bracket depth 0), or ``None``. The first arrow at this depth belongs
+    to the function being parsed. A returned callable can spell another
+    arrow at the same depth, as in ``auto () -> auto (*)(int) -> int``.
+    Parenthesized expressions and quoted literals may also contain arrows.
 
     Bracket depth is only ever tracked while paren depth is ALSO zero, for
     the identical reason :func:`_top_level_paren_spans` tracks the two
@@ -343,7 +341,7 @@ def return_type(qualtype: str) -> str:
 
     1. **A TRAILING return type** (``auto f(T) -> typename T::x``) is
        checked FIRST, via a top-level ``->`` (see
-       :func:`_find_top_level_arrow`): everything after it is the return
+       :func:`trailing_return_arrow_end`): everything after it is the return
        type, taken verbatim, with no further group-parsing -- clang spells
        the leading part as the bare placeholder ``auto``, which is not the
        actual return type (confirmed by direct compilation: two overloads
@@ -422,7 +420,7 @@ def return_type(qualtype: str) -> str:
        (``int () noexcept(cond())``, whose own trailing group must not be
        mistaken for a second parameter list).
     """
-    arrow_idx = _find_top_level_arrow(qualtype)
+    arrow_idx = trailing_return_arrow_end(qualtype)
     if arrow_idx is not None:
         return qualtype[arrow_idx:].strip()
 

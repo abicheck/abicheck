@@ -1084,10 +1084,10 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             # every family x {stored old, stored new, both looked, degraded/
             # narrowed, unflagged legacy} against the family's own flags.
             "tests/test_source_graph_diff_semantic_coverage.py",
-            # the streamed reader equals the materialized whole-tree one.
             "tests/test_header_graph_ast_stream.py",
             "tests/test_deduced_return_templates.py",
             "tests/test_template_argument_names.py",
+            "tests/test_nofun_declarators.py",
         ),
         public_surfaces=("cli",),
         axes={

@@ -105,7 +105,7 @@ __all__ = [
 ]
 
 #: Version 25 also observes parenthesized Boolean initializers of binary folds.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v35"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v36"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,

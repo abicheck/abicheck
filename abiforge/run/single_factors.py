@@ -126,6 +126,10 @@ from abiforge.model.namespaced_module_exports import (
     HEADS as NAMESPACED_MODULE_HEADS,
     MIN_EDITION as NAMESPACED_MODULE_EDITION,
 )
+from abiforge.model.nofun_declarators import (
+    HEADS as NOFUN_HEADS,
+    MIN_EDITION as NOFUN_EDITION,
+)
 from abiforge.model.pack_indexing import (
     EDITION as PACK_INDEX_EDITION,
     EXPRESSION_GRAMMAR_HEAD,
@@ -266,6 +270,8 @@ def grammar_inventory():
             registered.add(SIMPLE_TEMPLATE_NAME_HEAD)
         if edition.year >= TEMPLATE_ARGUMENT_NAME_EDITION:
             registered.add(TEMPLATE_ARGUMENT_NAME_HEAD)
+        if edition.year >= NOFUN_EDITION:
+            registered.update(NOFUN_HEADS)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:

@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 376 / 407 | 376 | 132 | 31 |
+| C++26 | 380 / 407 | 380 | 136 | 27 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -64,7 +64,8 @@ conditional private fragments, namespaced module exports, primary module
 attributes, module line directives, keywords, Unicode identifiers, embedded
 resources, deleted function bodies, static assertion messages, class
 property sequences, structured bindings, friend type lists, simple
-template names and template-argument names at that exact edition.
+template names, template-argument names and nested nofun declarators at
+that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -81,7 +82,7 @@ schedule and the private fragment, namespaced module export, primary module
 attribute, module line directive, keyword, Unicode identifier,
 embedded-resource, deleted-body, static assertion message, class property
 sequence, structured binding, friend type list, deduced return and
-template-argument name projections.
+template-argument name and nofun declarator projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -105,6 +106,37 @@ statements, structured bindings and the remaining pack-index forms. A
 registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Nested nofun declarators
+
+The C++26 witness covers `nofun-type-id`, `nofun-declarator`,
+`ptr-nofun-declarator` and `noptr-nofun-declarator`. Each of two exported
+factories independently returns a pointer or a reference to a function.
+That function uses its own trailing return to name a pointer to an
+array. Four spellings vary the inner parameter names and how they spell
+the array bound, including macro expansion. The compiler rejects a bare
+function as the factory's return type.
+
+abicheck reads the outer function's qualifiers before its first
+trailing-return arrow. A nested reference produces
+`func_return_changed` and `return_pointer_level_changed`. The factory's
+own ref-qualifier stays empty. Stored declarations with confirmed free
+function kind also exclude a ref-qualifier from the comparison. Separate
+compiler checks cross outer and callback `noexcept` for the Clang and
+CastXML outer-function observation. CastXML still omits the returned
+callback's own exception specification from its type spelling.
+
+The [Lean certificate](../../../formal/lean/AbiLean/NofunDeclarators.lean)
+requires 16 of 256 ordered comparisons to preserve the two return kinds
+and pointer depths on each side. GCC and Clang build all 16 releases
+and each header backend checks the exact report. The compact replay checks
+12 spelling controls. This certificate covers those type and depth
+observations.
+
+```bash
+python -m formal.experiments.nofun_declarators nofun-full.json --cc g++ --backend castxml
+python -m formal.experiments.nofun_declarators nofun-compact.json --cc clang++ --reduced
+```
 
 ### Template-argument names
 
