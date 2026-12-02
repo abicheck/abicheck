@@ -71,6 +71,7 @@ def snapshot(
     is_cxx: bool,
     backend: str,
     gcc_options: str | None,
+    gcc_path: str | None = None,
     build_info: Path | None = None,
     sources: Path | None = None,
     follow_deps: bool = False,
@@ -85,9 +86,18 @@ def snapshot(
     --sources`` runs, which embeds the source facts. *follow_deps* resolves
     the library's DT_NEEDED closure as ``abicheck dump --follow-deps`` does,
     searching the library's own directory (where the harness puts it).
+    *gcc_path* selects the driver CastXML queries for the build's flags.
     """
     snap = _snapshot(
-        so, headers, version, is_cxx, backend, gcc_options, build_info, sources
+        so,
+        headers,
+        version,
+        is_cxx,
+        backend,
+        gcc_options,
+        build_info,
+        sources,
+        gcc_path,
     )
     if follow_deps:
         from abicheck.dependency_info import populate_dependency_info
@@ -122,12 +132,18 @@ def _snapshot(
     gcc_options: str | None,
     build_info: Path | None,
     sources: Path | None,
+    gcc_path: str | None,
 ) -> AbiSnapshot:
     from abicheck.compile_context import CompileContext
     from abicheck.dumper import dump
 
     headers = list(headers)
     lang = "c++" if is_cxx else "c"
+    compile_context = CompileContext(
+        gcc_options=gcc_options if headers else None,
+        gcc_path=gcc_path if headers else None,
+        frontend=backend,
+    )
     if build_info is not None or sources is not None:
         from abicheck.workflows.dump.request import run_dump_request
         from abicheck.workflows.request_inputs import InputSpec
@@ -141,10 +157,7 @@ def _snapshot(
                     version=version,
                     build_info=build_info,
                     sources=sources,
-                    compile=CompileContext(
-                        gcc_options=gcc_options if headers else None,
-                        frontend=backend,
-                    ),
+                    compile=compile_context,
                 ),
                 lang=lang,
                 frontend=backend,
@@ -163,9 +176,7 @@ def _snapshot(
             lang=lang,
             lang_explicit=True,
             frontend=backend,
-            compile=CompileContext(
-                gcc_options=gcc_options if headers else None, frontend=backend
-            ),
+            compile=compile_context,
         )
     else:
         snap = dump(
@@ -175,7 +186,8 @@ def _snapshot(
             compiler="c++" if is_cxx else "cc",
             lang=lang,
             header_backend=backend,
-            gcc_options=gcc_options if headers else None,
+            gcc_path=compile_context.gcc_path,
+            gcc_options=compile_context.gcc_options,
             # ``abicheck dump -H`` tags each header it is given public
             # (ADR-015 provenance); the bare ``dump()`` only does when told,
             # and without it the cross-source checks (public-not-exported,

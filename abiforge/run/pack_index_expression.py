@@ -63,7 +63,7 @@ def build(
     exported = run(["nm", "-D", "--defined-only", library], root).stdout.splitlines()
     if {line.split()[-1] for line in exported} != {"anchor"}:
         raise ValueError(f"unexpected exports in {library}")
-    snap = inspect(library, api, backend, [flag])
+    snap = inspect(library, api, backend, [flag], compiler=cc)
     expected = {
         f"fixture::{name}": str(values[index])
         for name, values in EXPRESSION_VALUES.items()
