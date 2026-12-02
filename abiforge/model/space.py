@@ -386,7 +386,9 @@ GATE_ROLES = frozenset(
 
 # Language feature an operator needs -> the construct it exercises.
 FEATURE_CONSTRUCT: dict[str, str] = {
-    c.feature: c.name for c in CONSTRUCTS if c.feature is not None
+    # ISO inline edits map here even though GNU __inline__ widens coverage.
+    "inline": "inline_function",
+    **{c.feature: c.name for c in CONSTRUCTS if c.feature is not None},
 }
 
 
