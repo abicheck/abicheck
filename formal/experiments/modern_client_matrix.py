@@ -17,9 +17,9 @@ from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.consumer_witnesses import probe_manifest
 from abiforge.model.single_factor_modern import (
     MODERN_HEADERS,
+    MONOTONE_CLIENT_EDITS,
     REPLACEMENT_CLIENTS,
 )
-from abiforge.model.single_factor_requirements import MONOTONE_CLIENT_EDITS
 from abiforge.model.single_factors import applies_in
 from abiforge.run.single_factors import DRAFT, grammar_inventory, inspect, run
 

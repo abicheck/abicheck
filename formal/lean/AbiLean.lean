@@ -12,6 +12,7 @@ import AbiLean.PointerCall
 import AbiLean.LanguageScenarios
 import AbiLean.ReplayCoverage
 import AbiLean.ClientTypeMatrix
+import AbiLean.ConditionalBranches
 import AbiLean.CoroutineBodies
 import AbiLean.OverloadUpgrade
 import AbiLean.CallSiteUpgrade

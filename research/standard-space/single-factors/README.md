@@ -43,17 +43,17 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | — | 0 |
 | C++14 | 269 / 269 | 269 | 4 | 0 |
 | C++17 | 273 / 274 | 273 | 29 | 1 |
-| C++20 | 291 / 332 | 291 | 49 | 41 |
-| C++23 | 290 / 351 | 290 | 49 | 61 |
+| C++20 | 300 / 332 | 300 | 53 | 32 |
+| C++23 | 299 / 351 | 299 | 53 | 52 |
 | C++26 | Annex A inventory pending | — | — | — |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
 The replay column takes the union of heads in the earlier
-[paired receipts](paired-client-results.csv), the modern acceptance replays
-and the coroutine replays at that exact edition. It counts recorded compiler
+[paired receipts](paired-client-results.csv) and the later acceptance, coroutine
+and preprocessor replays at that exact edition. It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
-certificate column covers the scoped acceptance and coroutine schedules below.
+certificate column covers the acceptance, coroutine and conditional schedules below.
 Annex A heads can have
 several alternatives with distinct semantic effects. The inventory lists
 C++26 separately because the general Forge configuration recognizes the
@@ -66,17 +66,18 @@ compiler profile.
 ### How many scenarios a rule needs
 
 The minimum depends on which observations the schedule preserves. This
-campaign supplies explicit contracts for 48 rules. The four C++14
+campaign supplies explicit contracts for 51 rules. The four C++14
 rules cover binary digits, binary literals and both capture forms.
 The C++17 fixtures also cover folds, initializer scope, lookup, type
 specifiers, floating literals and preprocessing. The renamed
 floating-literal productions carry separate C++20 witnesses. Seventeen C++20
 rules cover forms of `requires`, concepts, constrained placeholders and
-template constraints.
+template constraints. Three more witnesses exercise macro-expanded header names,
+attribute queries and `__VA_OPT__`.
 
-The 41 exact fixtures each define two concrete header states and two
+The 43 exact fixtures each define two concrete header states and two
 unchanged clients. GCC and Clang check that each client accepts exactly its
-matching state. The four monotone fixtures each have a common client accepted
+matching state. The five monotone fixtures each have a common client accepted
 by both states and a stricter client accepted only by the permissive state.
 The three preserving fixtures check equivalent attribute
 namespace spellings, hexadecimal-prefix case and template-template
@@ -93,8 +94,8 @@ The two- and three-row theorems in `AbiLean/ClientTypeMatrix.lean` preserve
 the stated valid-client events. The five-row theorem preserves the full
 pairwise projection and exhaustively rules out a smaller schedule. With
 each rule run at its introduction edition, the detailed schedule reduces
-372 logical comparisons to 228. The C++20 and C++23 schedules each reduce
-356 to 218. The checked-in Lean export supplies the acceptance expectations.
+396 logical comparisons to 243. The C++20 and C++23 schedules each reduce
+380 to 233. The checked-in Lean export supplies the acceptance expectations.
 Both schedules still compile each used header/client combination per
 compiler. The reduction counts logical comparisons and checker observations.
 
@@ -176,6 +177,38 @@ frame lifetime changes and other awaiters require separate witnesses.
 ```sh
 python -m formal.experiments.coroutine_bodies coroutine-full.json --std c++23
 python -m formal.experiments.coroutine_bodies coroutine-compact.json --std c++23 --reduced
+```
+
+### Ordered preprocessor branches
+
+The C++20 fixture changes an `#elif defined` test to `#elif !defined`. The
+C++23 fixture makes the same edit with `#elifdef` and `#elifndef`. The two
+selectors are independently set and cleared. Both compilers confirm the
+selected arm and execute the ordinary paired-probe comparison with the same
+frozen source contract. The first arm takes precedence over the alternate
+test, so either setting of the alternate selector gives the same observation
+when the first arm wins.
+
+Lean proves that three scenarios per ordered release pair are necessary and
+sufficient to retain each reachable old/new arm pair. Across the four release
+pairs, 16 comparisons reduce to 12. The reference also checks the graph
+conditions against declarations from a real Clang AST. Each condition on a
+later arm includes the failed tests of the preceding arms. Both selector nodes
+are supplied to this graph check. The production graph attaches edges to
+existing nodes. A `dump --depth source` regression also checks both guard
+polarities in a saved graph. The scanner folds continued lines and ignores
+directive-like text in comments and raw strings. Compound expressions and
+continuations that form comment delimiters remain open.
+
+Five directive examples also replay the production heads reintroduced in
+C++20. These have one fixed-client observation per edition. Macro-expanded
+include names and attribute queries use the exact acceptance model above.
+The `__VA_OPT__` witness uses an empty tail accepted by both bodies and a
+nonempty tail whose value changes.
+
+```sh
+python -m formal.experiments.conditional_branches branches-full.json --std c++23
+python -m formal.experiments.conditional_branches branches-compact.json --std c++23 --reduced
 ```
 
 | Inventory | Denominator | Meaning of a populated row |

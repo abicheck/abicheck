@@ -288,7 +288,7 @@
       "abicheck/buildsource/inline_graph_fold.py": "adb7db738f350679e27b2e3c79f9da4e127bb0963dd309767144cc15df34057a",
       "abicheck/buildsource/l5_ast_pass.py": "a0617b5baca2532c9838d866ce5776565ba58041550e60554ffa6c73930c6b54",
       "abicheck/buildsource/l5_ast_run.py": "819d2e615617945d0bdb2319765a757a5edbb18fc5b5373e949e83ee2e113e12",
-      "abicheck/buildsource/macro_graph.py": "4f7ec08b99b3fc40c2a4fc4122572598f8593b33ea31be856001e96b262cae77",
+      "abicheck/buildsource/macro_graph.py": "fe1354d339531ca1c5d826d911b92dd9f2fca8659bde479d5d68414a28b10c71",
       "abicheck/buildsource/override_graph.py": "0503453212b0604119db1ecf845b629a4e9f790566258855eeddf417f8cb21a7",
       "abicheck/buildsource/pattern_facts_lexer.py": "6f253b43e77ccf3e0678d8a6d00559785d41dfd569893b3784f9d2a733669a6c",
       "abicheck/buildsource/semantic_fact_folds.py": "38f3a5be0b70d62ab840a4bfcd8352abaeeabdfe7553e400c1dca8cdee71c070",
@@ -327,8 +327,8 @@
       "abicheck/buildsource/type_graph.py": "7f9b20e7762f67eeedd598989d0cfd7abce20763526cf2246b5d9068083985d9",
       "abicheck/buildsource/type_graph_index.py": "20142a0ef7bcae6c923406c6ee41b933f20e1d1dda851ec5704d8d2d4119ae7c"
     },
-    "fingerprint": "be4d26f8d11781c4fb3d19acc8c6430f89adc43e84c0faf2ad5abf4491ec9d82",
+    "fingerprint": "e64b1d6a80b47b9ae1ea0aedb839cbb730114e75ec3df2aa1c0b9326c34b7224",
     "generation": 19,
-    "reason": "Record authored inline coroutine bodies for C++20 and newer L4 source replay"
+    "reason": "Record authored inline coroutine bodies and comment-aware ordered simple preprocessor guards"
   }
 }

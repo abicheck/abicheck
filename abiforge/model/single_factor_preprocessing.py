@@ -1,5 +1,8 @@
 """Preprocessor, attribute and assembly witnesses."""
 
+from dataclasses import replace
+
+from .conditional_branches import CONDITIONAL_HEADERS
 from .single_factor_edits import HeaderEdit
 
 # The client is compiled after including the public header. Keep macro uses
@@ -153,6 +156,17 @@ HEADERS += tuple(
     ),
 )
 
+# These production names return in N4861. Replay the existing examples at the
+# later editions too. The elif example has its own matrix and C++23 spelling.
+HEADERS += (
+    tuple(
+        replace(edit, name=f"{edit.name}-modern", since=2020, through=None)
+        for edit in HEADERS
+        if edit.through == 2014 and edit.grammar not in {"elif-group", "non-directive"}
+    )
+    + CONDITIONAL_HEADERS
+)
+
 
 # Both releases see exactly the same include tree. Only the header-name
 # spelling changes, including single-character edits for h-char and q-char.
@@ -176,3 +190,47 @@ HEADERS += tuple(
     )
     for head, old, new in _INCLUDE_EDITS
 )
+
+_MODERN_EDITS = (
+    (
+        HeaderEdit(
+            "preprocessor-header-name-tokens",
+            "header-name-tokens",
+            '#define TARGET "one.hpp"\n#include TARGET',
+            '#define TARGET "two.hpp"\n#include TARGET',
+            'static_assert(value == 1, "first header");',
+            since=2020,
+            include_files=(
+                ("one.hpp", "inline constexpr int value = 1;"),
+                ("two.hpp", "inline constexpr int value = 2;"),
+            ),
+        ),
+        'static_assert(value == 2, "second header");',
+    ),
+    (
+        HeaderEdit(
+            "preprocessor-has-attribute",
+            "has-attribute-expression",
+            "#if __has_cpp_attribute(nodiscard)\nusing Selected = int;\n#else\nusing Selected = long;\n#endif",
+            "#if __has_cpp_attribute(abiforge::unregistered_spelling)\nusing Selected = int;\n#else\nusing Selected = long;\n#endif",
+            'static_assert(__is_same(Selected, int), "supported attribute");',
+            since=2020,
+        ),
+        'static_assert(__is_same(Selected, long), "unknown attribute");',
+    ),
+    (
+        HeaderEdit(
+            "preprocessor-va-opt",
+            "va-opt-replacement",
+            "#define API(...) (0 __VA_OPT__(+ (__VA_ARGS__)))",
+            "#define API(...) (0 __VA_OPT__(- (__VA_ARGS__)))",
+            'static_assert(API(3) == 3, "nonempty tail");',
+            since=2020,
+        ),
+        'static_assert(API() == 0, "empty tail");',
+    ),
+)
+
+MODERN_PREPROCESSOR_HEADERS = tuple(edit for edit, _ in _MODERN_EDITS)
+MODERN_PREPROCESSOR_CLIENTS = {edit.name: client for edit, client in _MODERN_EDITS}
+MONOTONE_PREPROCESSOR_EDITS = frozenset({"preprocessor-va-opt"})

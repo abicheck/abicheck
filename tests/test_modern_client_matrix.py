@@ -6,8 +6,7 @@ from collections import Counter
 
 import pytest
 
-from abiforge.model.single_factor_modern import MODERN_HEADERS
-from abiforge.model.single_factor_requirements import MONOTONE_CLIENT_EDITS
+from abiforge.model.single_factor_modern import MODERN_HEADERS, MONOTONE_CLIENT_EDITS
 from formal.experiments.modern_client_matrix import audit_schedules, replay, scenarios
 
 
