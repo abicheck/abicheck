@@ -12,6 +12,7 @@ import pytest
 from abicheck.serialization import load_snapshot
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.model.module_reexports import interface
+from abiforge.model.pp_import import interface as pp_interface
 from abiforge.run.single_factors import run
 from formal.experiments.module_partitions import build as build_partition
 from formal.experiments.module_reexports import build
@@ -149,6 +150,50 @@ def test_reexport_diff_preserves_alternate_route_and_unknown_evidence(tmp_path):
     )
     assert client == (False, False)
     assert load_snapshot(empty).module_reexports == {"facade": ()}
+
+
+def test_macro_imports_use_expanded_targets_in_saved_comparison(tmp_path):
+    def release(name, state):
+        return build(
+            tmp_path / name,
+            state,
+            "c++20",
+            "clang++",
+            facade_source=pp_interface(state),
+        )
+
+    plain, before = release("plain", (True, False, 0))
+    whole, aliased = release("whole", (True, False, 1))
+    suffix, component = release("suffix", (True, False, 2))
+    retargeted, after = release("retargeted", (False, True, 3))
+    assert before == aliased == component == (True, False)
+    assert after == (False, True)
+    for equivalent in (whole, suffix):
+        report, changes = _compare(tmp_path, plain, equivalent)
+        assert report["verdict"] == "NO_CHANGE" and not changes
+    report, changes = _compare(tmp_path, whole, retargeted)
+    assert report["verdict"] == "COMPATIBLE_WITH_RISK"
+    assert changes == {
+        ("module_reexport_removed", "facade -> base.core", "base.core", None),
+        ("module_reexport_added", "facade -> other", None, "other"),
+    }
+
+
+@pytest.mark.parametrize("remapped", [False, True], ids=["same-line", "remapped"])
+def test_import_target_probe_matches_compiler_source_locations(tmp_path, remapped):
+    state = (True, True, 0)
+    text = interface(state).replace("base.core;\nexport", "base.core; export")
+    if remapped:
+        text = text.replace(
+            "export import base", '#line 300 "different.cppm"\nexport import base'
+        )
+    snapshot, observed = build(
+        tmp_path / "location", state, "c++20", "clang++", facade_source=text
+    )
+    assert observed == (True, True)
+    assert load_snapshot(snapshot).module_reexports == {
+        "facade": None if remapped else ("base.core", "other")
+    }
 
 
 def test_saved_partition_retarget_reports_changed_edges(tmp_path):

@@ -29,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any, cast
 
@@ -91,6 +92,7 @@ from .explicit_instantiation import (
 )
 from .literal_constant_probe import record_literal_values
 from .locations import materialize_locations
+from .module_import_targets import record_import_targets
 from .module_reexports import collect_module_reexports
 
 # The orchestrator's logger name, kept from before the move so callers and
@@ -382,7 +384,7 @@ def clang_header_dump(
             dpcpp_host_context=dpcpp_host_context,
         )
 
-    def _read_literals(
+    def _read_probes(
         root: dict[str, Any],
         active: list[Path],
         fcpp: bool,
@@ -391,13 +393,9 @@ def clang_header_dump(
         manifest: cache_dep_manifest.DepManifest | None,
     ) -> None:
         if fcpp and resolved_kind is None and manifest is not None:
-            record_literal_values(
-                root,
-                active,
-                lambda path: _command(path, fcpp, fcpp20, sysinc),
-                run_ast,
-                manifest,
-            )
+            command = partial(_command, fcpp=fcpp, fcpp20=fcpp20, sysinc=sysinc)
+            record_literal_values(root, active, command, run_ast, manifest)
+            record_import_targets(root, active, command, run_ast, manifest)
 
     _memoize = resolve_request_memoization(memoize)
     _cached_result = load_cached_ast(
@@ -412,7 +410,7 @@ def clang_header_dump(
         manifest = cache_dep_manifest.recall(str(cached), cached)
         cache_dep_manifest.note(manifest)
         root = cast("dict[str, Any]", _cached_result)
-        _read_literals(root, headers, force_cpp, force_cpp20, system_includes, manifest)
+        _read_probes(root, headers, force_cpp, force_cpp20, system_includes, manifest)
         return root, resolved_kind, force_cpp
 
     agg_ext = ".hpp" if force_cpp else ".h"
@@ -531,7 +529,7 @@ def clang_header_dump(
             if pruning_header_roots is not None
             else tuple(str(h) for h in headers),
         )
-        _read_literals(root, active_headers, cur_fcpp, cur_fcpp20, cur_sysinc, manifest)
+        _read_probes(root, active_headers, cur_fcpp, cur_fcpp20, cur_sysinc, manifest)
         if identities_stable and _memoize:
             # The graph handoff looks up the original pre-retry key.
             store_cached_ast(key, "clang", root)

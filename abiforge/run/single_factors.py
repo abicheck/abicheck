@@ -103,6 +103,10 @@ from abiforge.model.pp_global_module_fragment import (
     HEAD as PP_GLOBAL_MODULE_FRAGMENT_HEAD,
     MIN_EDITION as PP_GLOBAL_MODULE_FRAGMENT_EDITION,
 )
+from abiforge.model.pp_import import (
+    HEAD as PP_IMPORT_HEAD,
+    MIN_EDITION as PP_IMPORT_EDITION,
+)
 from abiforge.model.preprocessing_operator import (
     HEAD as PREPROCESSING_OPERATOR_HEAD,
     MIN_EDITION as PREPROCESSING_OPERATOR_EDITION,
@@ -206,6 +210,8 @@ def grammar_inventory():
             registered.update(MODULE_NAME_HEADS)
         if edition.year >= MODULE_REEXPORT_EDITION:
             registered.add(MODULE_REEXPORT_HEAD)
+        if edition.year >= PP_IMPORT_EDITION:
+            registered.add(PP_IMPORT_HEAD)
         if edition.year >= MODULE_PARTITION_EDITION:
             registered.add(MODULE_PARTITION_HEAD)
         if edition.year >= GLOBAL_MODULE_FRAGMENT_EDITION:

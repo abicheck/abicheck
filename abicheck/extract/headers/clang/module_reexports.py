@@ -10,31 +10,25 @@ from typing import Any
 from ....model.vocabulary import ScopeOrigin
 from ...declaration_provenance import build_public_set, classify_origin
 from ..backend_protocol import HeaderParseRequest
-from .ast_inner import ast_inner
 from .module_exports import primary_interface
+from .module_import_targets import IMPORT_TARGETS, direct_imports
 
 _IMPORT = re.compile(
-    rb"(export\s+)?import(?=\s|:)\s*((?::\s*)?([A-Za-z_]\w*)(?:\s*\.\s*[A-Za-z_]\w*)*)\s*;"
+    rb"(export\s+)?import(?=\s|:)\s*(?::\s*)?[A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*\s*;"
 )
 
 
-def _edge(node: dict[str, Any], source: bytes) -> tuple[str, bool] | None:
-    span = node.get("range", {})
-    begin, end = span.get("begin", {}), span.get("end", {})
-    if any("spellingLoc" in loc or "expansionLoc" in loc for loc in (begin, end)):
+def _spelled_export(node: dict[str, Any], source: bytes) -> bool | None:
+    begin = node.get("range", {}).get("begin", {})
+    if "spellingLoc" in begin or "expansionLoc" in begin:
         return None
-    start, stop, size = begin.get("offset"), end.get("offset"), end.get("tokLen")
-    if not all(type(value) is int for value in (start, stop, size)):
+    start = begin.get("offset")
+    if type(start) is not int or not 0 <= start < len(source):
         return None
-    limit = stop + size
-    if not (0 <= start <= stop < limit <= len(source)):
-        return None
-    # Clang's ImportDecl can end at the first component of a dotted name.
-    # Require a complete literal directive beginning at the compiler's token.
+    # The literal directive supplies the export token. Clang supplies the
+    # destination, including names with expansion beyond the JSON range.
     match = _IMPORT.match(source, start)
-    if match is None or limit not in (match.end(3), match.end(2), match.end()):
-        return None
-    return b"".join(match[2].split()).decode("ascii"), match[1] is not None
+    return None if match is None else match[1] is not None
 
 
 def collect_module_reexports(
@@ -73,36 +67,28 @@ def collect_module_reexports(
         for module, source in interfaces.values()
     }
 
-    def visit(node: dict[str, Any], exported: bool = False) -> None:
-        kind = node.get("kind")
-        if kind in {"TranslationUnitDecl", "ExportDecl"}:
-            for child in ast_inner(node):
-                if isinstance(child, dict):
-                    visit(child, exported or kind == "ExportDecl")
-        if kind != "ImportDecl" or node.get("isImplicit"):
-            return
+    resolved = root.get(IMPORT_TARGETS, {})
+    for node, exported in direct_imports(root):
         loc = node.get("loc", {})
         file = loc.get("expansionLoc", loc).get("file")
         if not isinstance(file, str):
             # Without the source location we cannot assign this import.
             for module in rows:
                 rows[module] = None
-            return
+            break
         observed = interfaces.get(Path(file).resolve())
         if observed is None:
-            return
+            continue
         module, source = observed
         targets = rows[module]
         if source is None or targets is None:
-            return
-        edge = _edge(node, source)
-        if edge is None:
+            continue
+        spelled = _spelled_export(node, source)
+        target = resolved.get(node.get("id"))
+        if spelled is None or target is None:
             rows[module] = None
-        elif exported or edge[1]:
-            target = edge[0]
-            targets.add(f"{module}{target}" if target.startswith(":") else target)
-
-    visit(root)
+        elif exported or spelled:
+            targets.add(target)
     return {
         module: None if targets is None else tuple(sorted(targets))
         for module, targets in rows.items()

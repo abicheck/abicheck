@@ -24,6 +24,7 @@ from abiforge.model.module_reexports import (
     importer,
     interface,
 )
+from abiforge.model.pp_import import interface as pp_interface
 from abiforge.run.single_factors import run
 from abiforge.run.toolchains import std_flag_for_driver
 
@@ -167,14 +168,25 @@ def check_module_edges(
     return dict(verdict=verdict, findings=findings)
 
 
-def replay(root: Path, edition: str, compiler: str, *, reduced: bool) -> dict:
+def replay(
+    root: Path,
+    edition: str,
+    compiler: str,
+    *,
+    reduced: bool,
+    preprocessed: bool = False,
+) -> dict:
     standard = std_flag_for_driver(compiler, STANDARD_BY_NAME[edition])
     if standard is None:
         raise ValueError(f"{compiler} does not support {edition}")
     snapshots, outcomes = {}, {}
     for state in STATES:
         snapshots[state], outcomes[state] = build(
-            root / "-".join(str(int(x)) for x in state), state, standard, compiler
+            root / "-".join(str(int(x)) for x in state),
+            state,
+            standard,
+            compiler,
+            facade_source=pp_interface(state) if preprocessed else None,
         )
     canonical = {outcomes[state]: state for state in STATES if state[-1] == 0}
     with TABLE.open() as file:
@@ -218,9 +230,16 @@ def main() -> None:
     parser.add_argument("--std", choices=EDITIONS, default="c++20")
     parser.add_argument("--cc", default="g++")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--pp-import", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="abiforge-module-reexports-") as work:
-        receipt = replay(Path(work), args.std, args.cc, reduced=args.reduced)
+        receipt = replay(
+            Path(work),
+            args.std,
+            args.cc,
+            reduced=args.reduced,
+            preprocessed=args.pp_import,
+        )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
 

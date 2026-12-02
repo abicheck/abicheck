@@ -594,6 +594,9 @@ jobs:
               python -m formal.experiments.module_reexports "$RUNNER_TEMP/language/module-reexports-$std.json" \
                 --cc "$CXX" --std "$std" ${selection[@]+"${selection[@]}"}
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.module_reexports "$RUNNER_TEMP/language/pp-import-$std.json" \
+                --cc "$CXX" --std "$std" --pp-import ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.module_partitions "$RUNNER_TEMP/language/module-partitions-$std.json" \
                 --cc "$CXX" --std "$std" ${selection[@]+"${selection[@]}"}
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
@@ -716,6 +719,8 @@ jobs:
           python -m formal.experiments.module_exports "$RUNNER_TEMP/language/private-module-fragment-c++26.json" \
             --cc clang++ --std c++26 --private-fragment --reduced
           for cc in g++ clang++; do
+            python -m formal.experiments.module_reexports "$RUNNER_TEMP/language/pp-import-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --pp-import --reduced
             python -m formal.experiments.module_exports "$RUNNER_TEMP/language/module-declaration-c++26-$cc.json" \
               --cc "$cc" --std c++26 --declaration-attributes --reduced
             python -m formal.experiments.labels "$RUNNER_TEMP/language/labels-c++26-$cc.json" \

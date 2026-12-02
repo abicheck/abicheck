@@ -43,9 +43,9 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | 2 | 0 |
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
-| C++20 | 328 / 332 | 328 | 82 | 4 |
-| C++23 | 340 / 351 | 340 | 96 | 11 |
-| C++26 | 343 / 407 | 343 | 99 | 64 |
+| C++20 | 329 / 332 | 329 | 83 | 3 |
+| C++23 | 341 / 351 | 341 | 97 | 10 |
+| C++26 | 344 / 407 | 344 | 100 | 63 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -57,9 +57,9 @@ static and explicit-object lambdas, pack-index, enum-import, alternative
 operator, named Unicode, basic assembly, floating user-defined literal,
 built-in floating literal, narrow string array, character literal, elaborated
 enum parameter, preprocessing-operator, size-suffix, label, direct module
-export, module name, named module import, interface partition, global
-module fragment, private module fragment, conditional module preprocessor and
-primary module attribute replays at that exact edition.
+export, module name, named and macro-expanded module import, interface partition,
+global module fragment, private module fragment, conditional module preprocessor
+and primary module attribute replays at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -68,8 +68,8 @@ defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index, enum-import, alternative operator, named Unicode, basic assembly,
 floating user-defined literal, built-in floating literal, narrow string array,
 character literal, elaborated enum parameter, preprocessing-operator,
-size-suffix, label, direct module export, module name, named module import
-and interface partition schedules below, plus the shared global module and
+size-suffix, label, direct module export, module name, named and macro-expanded
+module import and interface partition schedules below, plus the shared global module and
 conditional module preprocessor fragment schedule and the private fragment and
 primary module attribute projections. The explicit-object
 lambda certificates cover
@@ -94,6 +94,28 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Macro-expanded named imports
+
+The `pp-import` witness independently toggles the re-export of two named
+modules, using literal names, a whole-name macro, a final-component macro
+and a nested alias. The compilers check both importers independently and
+verify the ELF exports. abicheck joins the resolved targets from Clang's
+text AST to the import locations in its JSON AST. A saved header comparison
+reports the direct edge delta using the resolved name. A change to the
+macro spelling alone preserves the edges.
+
+The Lean module re-export schedule needs 16 of 256 ordered comparisons to
+preserve the explicit re-export of the two dependencies on each side.
+The compact replay compiles all 16 releases and checks 12 spelling controls.
+The correspondence with importer visibility applies to these independent
+direct paths. Header-unit imports, function-like import macros and alternate
+or transitive visibility paths lie outside the projection.
+
+```bash
+python -m formal.experiments.module_reexports pp-import-full.json --std c++20 --pp-import
+python -m formal.experiments.module_reexports pp-import-compact.json --std c++20 --pp-import --reduced
+```
 
 ### Attributes on primary module declarations
 
