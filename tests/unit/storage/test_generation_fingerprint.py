@@ -40,8 +40,10 @@ def _live(axis: str) -> dict[str, str]:
 def _fix_hint(axis: str) -> str:
     """The two re-record commands a failing author needs."""
     return (
-        f"\n  If extraction/resolution semantics changed: bump the {axis.upper()}_"
-        f"GENERATION constant in abicheck/storage/generation_ledger.py, then run\n"
+        f"\n  If extraction/resolution semantics changed: declare the next "
+        f"{axis.upper()}_GENERATION step (extractor: an audited row in "
+        f"abicheck/storage/generation_spelling_rows.py; resolver/source: the head "
+        f"step in abicheck/storage/generation_ledger.py), then run\n"
         f"    python scripts/record_generation_fingerprints.py --axis {axis} --bump\n"
         "  If the edit does NOT change what is recorded or derived, re-record "
         "without a bump and say why:\n"

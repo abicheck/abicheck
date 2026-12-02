@@ -5,10 +5,14 @@ The only sanctioned way to change ``abicheck/storage/generation_fingerprints.jso
 Run it after you edit a scoped module, in one of two ways:
 
 ``--bump``
-    The semantics changed. First add the step that raises ``{AXIS}_GENERATION``
-    in ``abicheck/storage/generation_ledger.py`` by exactly one (the head is
-    derived from the ledger's steps, so there is no literal to edit); this
-    refuses unless the derived constant is one above the recorded generation.
+    The semantics changed. First raise the generation by exactly one, in the
+    declaration that owns the axis: for ``--axis extractor``, add the audited
+    spelling row ``{generation}: GenerationSpellingChange(...)`` to
+    ``SPELLING_MIGRATIONS`` in ``abicheck/storage/generation_spelling_rows.py``;
+    for ``--axis resolver`` or ``--axis source``, edit that axis's head step in
+    ``abicheck/storage/generation_ledger.py``. The constant is derived from
+    those declarations, so it is never edited directly. This refuses unless the
+    derived constant is one above the recorded generation.
 
 ``--rerecord-unshipped --reason TEXT``
     Re-record the current generation in place as a semantic change, for a
