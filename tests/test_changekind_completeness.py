@@ -35,6 +35,8 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.IMPORTED_SYMBOL_UNPROVIDED,
     # tests/test_concept_constraint_direction.py
     ChangeKind.CONCEPT_CONSTRAINT_CHANGED,
+    # tests/test_concept_constraints_l2.py
+    ChangeKind.CONCEPT_REMOVED,
     # tests/test_header_only_params_regrade.py
     ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
     ChangeKind.ABI_EQUIVALENT_TYPE_CHANGED,

@@ -6,8 +6,8 @@ Invariant: two versions of a public header compare, through the clang
 backend's concept table and the ``concept_constraints`` detector, exactly as
 a C++ reader judges the constraint edit -- a requirement only added is a
 tightening (``concept_tightened``), a requirement only removed or a rewrite
-is ``concept_constraint_changed``, and a pure rename (of a concept, or of a
-template parameter) or no edit at all is no finding. The oracle is the
+is ``concept_constraint_changed``, and losing a public concept name is
+``concept_removed``. Changing a template parameter's spelling is no finding. The oracle is the
 hand-written ``_CASES`` table, not the implementation's atom helpers.
 A side that did not model constraints (castxml) yields no finding and keeps
 the coverage gap named.
@@ -28,6 +28,9 @@ from abicheck.extract.headers.clang.concept_constraints import (
     collect_cxx_concept_constraints,
 )
 from abicheck.model import AbiSnapshot
+from abicheck.serialization import save_snapshot
+from abiforge.run.single_factors import inspect, run
+from tests._abicheck_subprocess import abicheck_command
 from tests._assurance_gap_views import concept_constraint_gap
 
 _ADDABLE = "template <class T> concept Addable = requires(T a, T b) { a + b; };\n"
@@ -104,6 +107,18 @@ _CASES = [
         _ADDABLE + "template <Addable T> T sum(T, T);\n",
         "template <class T> concept Summable = requires(T a, T b) { a + b; };\n"
         "template <Summable T> T sum(T, T);\n",
+        {("concept_removed", "lib::Addable")},
+    ),
+    (
+        "concept_deleted_without_a_replacement",
+        _ADDABLE,
+        "",
+        {("concept_removed", "lib::Addable")},
+    ),
+    (
+        "concept_kept_under_both_names",
+        _ADDABLE,
+        _ADDABLE + "template <class T> concept Summable = Addable<T>;\n",
         set(),
     ),
     (
@@ -159,6 +174,53 @@ def test_constraint_edit_reads_as_a_cxx_reader_judges_it(
     assert got == expected
 
 
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_saved_public_concept_removal_gates_compare(tmp_path: Path, backend: str):
+    if any(shutil.which(tool) is None for tool in ("g++", "clang++", backend)):
+        pytest.skip(f"requires GCC, Clang and the {backend} backend")
+    files = []
+    for side, declaration in (("old", _ADDABLE), ("new", "")):
+        root = tmp_path / side
+        root.mkdir()
+        api = root / "api.hpp"
+        lib = root / "libprobe.so"
+        api.write_text(declaration + 'extern "C" int anchor();\n')
+        run(
+            [
+                "g++",
+                "-std=c++20",
+                "-shared",
+                "-fPIC",
+                "-s",
+                "-x",
+                "c++",
+                "-",
+                "-o",
+                lib,
+            ],
+            root,
+            '#include "api.hpp"\nint anchor() { return 0; }\n',
+        )
+        snapshot = inspect(lib, api, backend, ["-std=c++20"])
+        path = root / "snapshot.json"
+        save_snapshot(snapshot, path)
+        files.append(path)
+    report = tmp_path / "changes.json"
+    compared = subprocess.run(
+        abicheck_command("compare", *files, "-o", f"json={report}"),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert compared.returncode == 2, compared.stderr
+    data = json.loads(report.read_text())
+    assert data["verdict"] == "API_BREAK"
+    assert [(change["kind"], change["symbol"]) for change in data["changes"]] == [
+        ("concept_removed", "Addable")
+    ]
+
+
 def test_alias_and_variable_templates_are_retained_in_concept_table(tmp_path: Path):
     header = tmp_path / "api.hpp"
     header.touch()
@@ -198,9 +260,9 @@ def test_an_unmodelled_side_yields_no_finding(
     assert diff_concept_constraint_tables(old, new) == []
 
 
-def test_symbol_present_on_one_side_only_is_not_reported() -> None:
-    old = {"concept lib::A": "conj:x"}
-    new = {"concept lib::B": "conj:x,y"}
+def test_unmatched_templates_and_added_concepts_are_outside_the_removal_rule() -> None:
+    old = {"template lib::A": "conj:x"}
+    new = {"template lib::B": "conj:x,y", "concept lib::C": "conj:z"}
     assert diff_concept_constraint_tables(old, new) == []
 
 

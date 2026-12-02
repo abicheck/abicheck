@@ -23,6 +23,21 @@ def _concept_edit(
 
 
 _EXACT = (
+    (
+        HeaderEdit(
+            "constrained-placeholder-replaced",
+            "placeholder-type-specifier",
+            "template<class T> concept Single = (sizeof(T) == 1); "
+            "template<class T> concept Pair = (sizeof(T) == 2); "
+            "void accept(Single auto const&);",
+            "template<class T> concept Single = (sizeof(T) == 1); "
+            "template<class T> concept Pair = (sizeof(T) == 2); "
+            "void accept(Pair auto const&);",
+            "void client(char& value) { accept(value); }",
+            since=2020,
+        ),
+        "void client(char (&value)[2]) { accept(value); }",
+    ),
     _concept_edit(
         "requires-expression",
         "struct First { void read(); }; struct Second { void write(); };",

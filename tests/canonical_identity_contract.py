@@ -174,6 +174,7 @@ UNVERIFIED = frozenset(
         "compat_version_changed",
         "compile_context_conflict",
         "concept_constraint_changed",
+        "concept_removed",
         "concept_tightened",
         "constant_added",
         "constant_changed",

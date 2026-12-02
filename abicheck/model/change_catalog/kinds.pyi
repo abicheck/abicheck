@@ -266,6 +266,7 @@ class ChangeKind(StrEnum):
     API_DEPENDS_ON_CONSUMER_ENV = 'api_depends_on_consumer_env'
     CONSUMER_PROBE_REJECTED = 'consumer_probe_rejected'
     CONCEPT_TIGHTENED = 'concept_tightened'
+    CONCEPT_REMOVED = 'concept_removed'
     CONCEPT_CONSTRAINT_CHANGED = 'concept_constraint_changed'
     CXX_STANDARD_FLOOR_RAISED = 'cxx_standard_floor_raised'
     BEHAVIOURAL_DEFAULT_CHANGED = 'behavioural_default_changed'

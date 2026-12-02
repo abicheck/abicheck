@@ -43,8 +43,8 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | — | 0 |
 | C++14 | 269 / 269 | 269 | 4 | 0 |
 | C++17 | 273 / 274 | 273 | 29 | 1 |
-| C++20 | 287 / 332 | 287 | 45 | 45 |
-| C++23 | 286 / 351 | 286 | 45 | 65 |
+| C++20 | 288 / 332 | 288 | 46 | 44 |
+| C++23 | 287 / 351 | 287 | 46 | 64 |
 | C++26 | Annex A inventory pending | — | — | — |
 
 Regenerate the per-edition lists with
@@ -65,14 +65,15 @@ compiler profile.
 ### How many scenarios a rule needs
 
 The minimum depends on which observations the schedule preserves. This
-campaign supplies explicit contracts for 47 rules. The four C++14
+campaign supplies explicit contracts for 48 rules. The four C++14
 rules cover binary digits, binary literals and both capture forms.
 The C++17 fixtures also cover folds, initializer scope, lookup, type
 specifiers, floating literals and preprocessing. The renamed
-floating-literal productions carry separate C++20 witnesses. Sixteen C++20
-rules cover forms of `requires`, concepts, and template constraints.
+floating-literal productions carry separate C++20 witnesses. Seventeen C++20
+rules cover forms of `requires`, concepts, constrained placeholders and
+template constraints.
 
-The 40 exact fixtures each define two concrete header states and two
+The 41 exact fixtures each define two concrete header states and two
 unchanged clients. GCC and Clang check that each client accepts exactly its
 matching state. The four monotone fixtures each have a common client accepted
 by both states and a stricter client accepted only by the permissive state.
@@ -91,8 +92,8 @@ The two- and three-row theorems in `AbiLean/ClientTypeMatrix.lean` preserve
 the stated valid-client events. The five-row theorem preserves the full
 pairwise projection and exhaustively rules out a smaller schedule. With
 each rule run at its introduction edition, the detailed schedule reduces
-364 logical comparisons to 223. The C++20 and C++23 schedules each reduce
-348 to 213. The checked-in Lean export supplies the acceptance expectations.
+372 logical comparisons to 228. The C++20 and C++23 schedules each reduce
+356 to 218. The checked-in Lean export supplies the acceptance expectations.
 Both schedules still compile each used header/client combination per
 compiler. The reduction counts logical comparisons and checker observations.
 
@@ -117,16 +118,39 @@ on the measured CastXML lane. The paired client probe produces
 The three named equivalence fixtures require `NO_CHANGE` from both frontends.
 Clang and the CastXML Clang join report `concept_tightened` for the constrained
 alias and variable templates and `concept_constraint_changed` for the reverse
-edits. A concept-name replacement currently appears as a client regression
-when probes are supplied. The static header comparison produces `NO_CHANGE`
-for that witness.
+edits. A concept-name replacement reports `concept_removed` for the old
+public name. The finding remains distinct from any change to a surviving
+template's constraint. The CastXML join collects an empty concept table
+after a successful explicit C++20 or newer parse, including when the only
+concept was removed. An unavailable concept table is inconclusive.
 
 The certificate covers these two-state fixtures. Additional alternatives,
 parameters, expression environments, module graphs, runtime behavior and
 ABI targets each need a corresponding observation and a new proof or a
 reference replay. The open inventory includes modules, coroutines, newer
-literal forms and preprocessing. Constraint subsumption and overload
-selection still need dedicated observations beyond this matrix.
+literal forms and preprocessing.
+
+### Constraint subsumption and overload selection
+
+The separate overload replay fixes the baseline and varies the preferred
+overload's constraints over two edits and an identity control. A replacement
+concept with the same truth value can make the call ambiguous, because its
+atomic constraint has a different identity. Raising the size threshold can
+instead make a still-valid call select the ordinary overload. GCC and Clang
+observe the selected declaration through its return type and distinguish an
+ambiguous call from a call with no viable overload. A paired abicheck probe
+checks the old return-type contract even when an untyped call still compiles.
+
+Lean proves that 10 of the 12 scenarios are necessary and sufficient to
+observe each edit's old and new resolution outcomes. The count omits one
+duplicate preferred-overload outcome and one duplicate ambiguity. Argument
+size coverage per edit, other overload sets and changes that preserve the
+return type are separate observations.
+
+```sh
+python -m formal.experiments.constraint_overload overload-full.json
+python -m formal.experiments.constraint_overload overload-compact.json --reduced
+```
 
 | Inventory | Denominator | Meaning of a populated row |
 |---|---|---|

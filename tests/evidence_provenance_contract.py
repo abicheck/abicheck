@@ -147,6 +147,7 @@ PROVENANCE_UNVERIFIED = frozenset(
         "compile_context_conflict",
         "concept_constraint_changed",
         "concept_tightened",
+        "concept_removed",
         "constant_added",
         "constant_changed",
         "constant_removed",

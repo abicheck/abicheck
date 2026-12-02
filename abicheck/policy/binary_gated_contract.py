@@ -130,6 +130,7 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.CONCEPT_TIGHTENED: (
         "header constraint tables (compare/concept_constraints) or L4 source replay"
     ),
+    ChangeKind.CONCEPT_REMOVED: "public header concept tables (compare/concept_constraints)",
     ChangeKind.FUNC_VIRTUAL_NOEXCEPT_ADDED: (
         "header exception specifications (compare/noexcept_change)"
     ),

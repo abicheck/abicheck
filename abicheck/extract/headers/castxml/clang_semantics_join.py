@@ -58,11 +58,12 @@ from xml.etree.ElementTree import Element
 from ....errors import SnapshotError
 from ....model.execution_cache import memoized
 from ....model.file_revision import content_witness
+from ....model.language_standard import language_standard_year, last_language_standard
 from ....storage.ast_cache_location import ast_cache_store
 from ... import cache_dep_manifest
 from ..clang.abi_target import compile_binary_abi_tokens
 from ..clang.ast_inner import ast_inner
-from ..clang.backend import clang_header_dump
+from ..clang.backend import clang_header_dump, parse_option_tokens
 from ..clang.concept_constraints import concept_constraint_entries
 from ..clang.context import has_explicit_asm_label
 from ..clang.functions import _function_qualifiers
@@ -475,9 +476,9 @@ def join_clang_semantics(
     """Return *root* carrying clang's ``noexcept``, concept and
     template-parameter default facts.
 
-    A C parse, or a C++ parse none of whose local headers spells an exception
-    specification, a concept or a ``requires``-clause, is returned untouched
-    and costs nothing: castxml's values stand.
+    An explicit C++20 or newer parse also needs the concept table when no
+    concept is spelled. A successfully parsed empty table can establish that
+    a name present in the preceding release left the public headers.
     """
     mode = resolved_lang_mode or lang
     cxx = mode == "c++" or (mode is None and _is_cxx_root(root))
@@ -491,7 +492,14 @@ def join_clang_semantics(
     # A template with no constraint is recorded too (the empty set), so the
     # baseline of a requires-clause added later is modelled: any template
     # (abbreviated ones included) counts, not only a constrained one.
-    wants_concepts = cxx and (concept_header_scan(headers) or _spells_template(headers))
+    edition = last_language_standard(
+        parse_option_tokens(gcc_options, gcc_option_tokens)
+    )
+    wants_concepts = cxx and (
+        (language_standard_year(edition) or 0) >= 2020
+        or concept_header_scan(headers)
+        or _spells_template(headers)
+    )
     # Exported record returns, parameters and typed callback arguments need
     # Clang's call-triviality facts even without a template or noexcept clause.
     from .return_by_value import has_exported_record_argument

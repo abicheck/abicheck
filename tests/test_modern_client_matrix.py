@@ -68,6 +68,11 @@ def test_certified_modern_client_selection_matches_checker(tmp_path, backend):
     assert not any(
         row["accepts_old"] and row["accepts_new"] and row["attributed"] for row in rows
     )
+    for row in rows:
+        if row["rule"] == "concept-name" and row["old"] != row["new"]:
+            name = ("Public", "Replacement")[row["old"]]
+            assert row["header_findings"] == [["concept_removed", name]]
+            assert row["header_verdict"] == "API_BREAK"
     for rule, symbol in (
         ("template-head", "Public"),
         ("type-constraint", "public_value"),
