@@ -31,7 +31,9 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import shlex
 import subprocess
+import sys
 import tarfile
 from pathlib import Path
 
@@ -289,7 +291,6 @@ class TestStageBaseline:
         for tool in (
             "bash",
             "tar",
-            "python3",
             "pip",
             "sh",
             "env",
@@ -303,6 +304,12 @@ class TestStageBaseline:
             resolved = shutil.which(tool)
             if resolved is not None:
                 (scratch_bin / tool).symlink_to(resolved)
+        # Invoking the original interpreter path preserves virtualenv lookup.
+        python3 = scratch_bin / "python3"
+        python3.write_text(
+            f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n', encoding="utf-8"
+        )
+        python3.chmod(0o755)
         assert (scratch_bin / "tar").exists(), "tar must be on the scratch PATH"
         assert not (scratch_bin / "zstd").exists()
 
