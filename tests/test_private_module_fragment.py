@@ -12,7 +12,7 @@ import pytest
 from abicheck.serialization import load_snapshot
 from abicheck.surface_graph import compute_surface_metrics
 from abiforge.run.single_factors import run
-from formal.experiments.module_exports import build
+from formal.experiments.module_exports import ModuleForm, build
 from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = [
@@ -28,14 +28,18 @@ pytestmark = [
 def test_private_definitions_preserve_public_symbol_counts(tmp_path):
     old, before = build(tmp_path / "old", (True, True, 0), "c++20", "clang++")
     moved, placed = build(
-        tmp_path / "moved", (True, True, 3), "c++20", "clang++", private_fragment=True
+        tmp_path / "moved",
+        (True, True, 3),
+        "c++20",
+        "clang++",
+        form=ModuleForm.PRIVATE_FRAGMENT,
     )
     removed, after = build(
         tmp_path / "removed",
         (False, True, 1),
         "c++20",
         "clang++",
-        private_fragment=True,
+        form=ModuleForm.PRIVATE_FRAGMENT,
     )
     assert before == placed == (True, True)
     assert after == (False, True)

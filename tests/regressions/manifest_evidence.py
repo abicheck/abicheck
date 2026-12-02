@@ -844,7 +844,6 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_header_parse_coverage.py",
             "tests/test_release_member_export_read.py",
             "tests/test_l5_producer_coverage.py",
-            # header-origin seeding of the public surface
             "tests/test_surface_header_origin_unknown.py",
             "tests/test_family_f1_evidence_ablation.py",
             # a never-serialized AST key read as a confirmed False/value
@@ -852,6 +851,7 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_clang_explicit_specifier.py",
             "tests/test_concept_constraint_direction.py",
             "tests/test_module_reexports.py",
+            "tests/test_module_exports.py",
             "tests/test_global_module_fragment.py",
             # a failed optional header pass (castxml clang joins, clang text
             # and layout passes) recorded as an extraction limitation

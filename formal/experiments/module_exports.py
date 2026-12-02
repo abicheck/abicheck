@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import tempfile
+from enum import StrEnum
 from itertools import product
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from abicheck.workflows.compare.execute import run_compare_request
 from abicheck.workflows.request_inputs import InputSpec
 from abicheck.workflows.service_requests import CompareRequest
 from abiforge.model.config import STANDARD_BY_NAME
+from abiforge.model.module_declaration import interface as attributed_interface
 from abiforge.model.module_exports import (
     FUNCTIONS,
     INITIALIZER,
@@ -34,23 +36,34 @@ TABLE = Path(__file__).resolve().parents[1] / "fixtures/module_exports.csv"
 EDITIONS = ("c++20", "c++23", "c++26")
 
 
+class ModuleForm(StrEnum):
+    EXPORTS = "exports"
+    PRIVATE_FRAGMENT = "private-fragment"
+    ATTRIBUTED = "declaration-attributes"
+
+
+_INTERFACES = {
+    ModuleForm.EXPORTS: interface,
+    ModuleForm.PRIVATE_FRAGMENT: private_interface,
+    ModuleForm.ATTRIBUTED: attributed_interface,
+}
+
+
 def build(
     root: Path,
     state: State,
     standard: str,
     compiler: str,
     *,
-    private_fragment: bool = False,
+    form: ModuleForm = ModuleForm.EXPORTS,
 ) -> tuple[Path, tuple[bool, bool]]:
     root.mkdir()
     source, library = root / "api.cppm", root / "libprobe.so"
-    source.write_text(
-        private_interface(state) if private_fragment else interface(state)
-    )
+    source.write_text(_INTERFACES[form](state))
     flag = f"-std={standard}"
     flags = compile_interface(root, source, MODULE, standard, compiler)
     objects = ["provider.o"]
-    if state[2] == 2 and not private_fragment:
+    if state[2] == 2 and form == ModuleForm.EXPORTS:
         source_impl = root / "implementation.cpp"
         source_impl.write_text(implementation())
         run(
@@ -150,7 +163,7 @@ def replay(
     compiler: str,
     *,
     reduced: bool,
-    private_fragment: bool = False,
+    form: ModuleForm = ModuleForm.EXPORTS,
 ) -> dict:
     standard = std_flag_for_driver(compiler, STANDARD_BY_NAME[edition])
     if standard is None:
@@ -162,7 +175,7 @@ def replay(
             state,
             standard,
             compiler,
-            private_fragment=private_fragment,
+            form=form,
         )
         snapshots[state], outcomes[state] = path, observed
     canonical = {outcomes[state]: state for state in STATES if state[-1] == 0}
@@ -196,7 +209,11 @@ def replay(
         executed_scenarios=len(selected),
         outcomes=[(state, outcomes[state]) for state in STATES],
         rows=[compare(a, b) for a, b in selected],
-        **{"placement_controls" if private_fragment else "spelling_controls": controls},
+        **{
+            "placement_controls"
+            if form == ModuleForm.PRIVATE_FRAGMENT
+            else "spelling_controls": controls
+        },
     )
 
 
@@ -206,16 +223,21 @@ def main() -> None:
     parser.add_argument("--std", choices=EDITIONS, default="c++20")
     parser.add_argument("--cc")
     parser.add_argument("--reduced", action="store_true")
-    parser.add_argument("--private-fragment", action="store_true")
+    forms = parser.add_mutually_exclusive_group()
+    for form in (ModuleForm.PRIVATE_FRAGMENT, ModuleForm.ATTRIBUTED):
+        forms.add_argument(f"--{form}", dest="form", action="store_const", const=form)
+    parser.set_defaults(form=ModuleForm.EXPORTS)
     args = parser.parse_args()
-    compiler = args.cc or ("clang++" if args.private_fragment else "g++")
+    compiler = args.cc or (
+        "clang++" if args.form == ModuleForm.PRIVATE_FRAGMENT else "g++"
+    )
     with tempfile.TemporaryDirectory(prefix="abiforge-module-exports-") as work:
         receipt = replay(
             Path(work),
             args.std,
             compiler,
             reduced=args.reduced,
-            private_fragment=args.private_fragment,
+            form=args.form,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

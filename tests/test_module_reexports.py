@@ -53,9 +53,20 @@ def _compare(tmp_path, before, after, *, depth="headers", contract="public"):
     }
 
 
-def test_saved_reexport_diff_keeps_elf_and_rejects_spelling_noise(tmp_path):
-    old, old_client = build(tmp_path / "old", (True, False, 2), "c++20", "clang++")
-    new, new_client = build(tmp_path / "new", (False, True, 3), "c++20", "clang++")
+@pytest.mark.parametrize("attribute", ["", " [[forge_vendor::marker]]"])
+def test_saved_reexport_diff_keeps_elf_and_rejects_spelling_noise(tmp_path, attribute):
+    def facade(state):
+        return interface(state).replace(
+            "export module facade;", f"export module facade{attribute};"
+        )
+
+    old_state, new_state = (True, False, 2), (False, True, 3)
+    old, old_client = build(
+        tmp_path / "old", old_state, "c++20", "clang++", facade_source=facade(old_state)
+    )
+    new, new_client = build(
+        tmp_path / "new", new_state, "c++20", "clang++", facade_source=facade(new_state)
+    )
     equivalent, _ = build(tmp_path / "equivalent", (True, False, 1), "c++20", "clang++")
     assert old_client == (True, False) and new_client == (False, True)
 

@@ -12,8 +12,12 @@ from ....model.declarations import Function
 from .ast_inner import ast_inner
 
 _INTERFACE_SUFFIXES = {".cppm", ".ixx", ".mpp", ".cxxm", ".ccm", ".c++m"}
+# Recognize literal attribute brackets with an argument-free token list.
+# Clang supplies declaration evidence and handles expansion inside the list.
 _INTERFACE = re.compile(
-    r"\s*export\s+module\s+([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)\s*;", re.ASCII
+    r"\s*export\s+module\s+([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)\s*"
+    r"(?:\[\s*\[[\w\s,:]*\]\s*\]\s*)*;",
+    re.ASCII,
 )
 _GLOBAL_FRAGMENT = re.compile(r"\s*module[ \t]*;[ \t]*\n")
 _DIRECTIVE = re.compile(r"[ \t]*#[ \t]*([a-z]+)(?=[ \t]|$)", re.ASCII)

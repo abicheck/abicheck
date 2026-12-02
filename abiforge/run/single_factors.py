@@ -70,6 +70,10 @@ from abiforge.model.line_markers import (
     GRAMMAR_HEAD as LINE_MARKER_HEAD,
     MIN_EDITION as LINE_MARKER_EDITION,
 )
+from abiforge.model.module_declaration import (
+    HEADS as MODULE_DECLARATION_HEADS,
+    MIN_EDITION as MODULE_DECLARATION_EDITION,
+)
 from abiforge.model.module_exports import (
     HEAD as MODULE_EXPORT_HEAD,
     MIN_EDITION as MODULE_EXPORT_EDITION,
@@ -210,6 +214,8 @@ def grammar_inventory():
             registered.add(PP_GLOBAL_MODULE_FRAGMENT_HEAD)
         if edition.year >= PRIVATE_MODULE_FRAGMENT_EDITION:
             registered.add(PRIVATE_MODULE_FRAGMENT_HEAD)
+        if edition.year >= MODULE_DECLARATION_EDITION:
+            registered.update(MODULE_DECLARATION_HEADS)
         if edition.year >= FLOATING_USER_LITERAL_EDITION:
             registered.add(FLOATING_USER_LITERAL_HEAD)
         if edition.year >= THREE_WAY_EDITION:
