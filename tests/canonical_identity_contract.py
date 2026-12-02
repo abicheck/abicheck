@@ -137,6 +137,7 @@ UNVERIFIED = frozenset(
         "abi_relevant_build_flag_changed",
         "abi_surface_explosion",
         "abi_tag_changed",
+        "aggregate_designator_order_changed",
         "allocator_replacement_added",
         "allocator_replacement_removed",
         "anon_field_changed",
