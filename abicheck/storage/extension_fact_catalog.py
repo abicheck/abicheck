@@ -354,7 +354,7 @@ PACK_INDEX_CONSTANT_VALUES: ExtensionFact[dict[str, str]] = ExtensionFact(
 
 def _enum_using_bindings(value: Any) -> dict[str, dict[str, str] | None]:
     if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
-        raise TypeError("expected a map from namespace name to enumerator bindings")
+        raise TypeError("expected a map from scope name to enumerator bindings")
     return {
         scope: None if row is None else _str_map(row)
         for scope, row in sorted(value.items())
@@ -365,7 +365,7 @@ ENUM_USING_BINDINGS: ExtensionFact[dict[str, dict[str, str] | None]] = Extension
     name="abicheck.enum_using_bindings",
     section="debug",
     semantics=ReaderSemantics.OPTIONAL,
-    absent_reads_as="namespace-scope enumerator imports were not observed",
+    absent_reads_as="enumerator imports were not observed",
     owner="ADR-062",
     encode=_enum_using_bindings,
     decode=_enum_using_bindings,

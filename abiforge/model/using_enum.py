@@ -18,6 +18,37 @@ IMPORTS = {
 STATES = ("all", "one", "none")
 CONTROLS = ("qualified", "explicit", "ordinary", "directive")
 TARGETS = ("first", "second")
+RECORD_STATES = ("public", "protected", "private", "absent")
+RECORD_CLIENTS = ("external", "derived")
+RECORD_CONTROLS = {
+    "default-public": "struct Port { using enum status; int stable; };",
+    "default-private": "class Port { using enum status; public: int stable; };",
+    "individual": "struct Port { using status::ready; using status::busy; int stable; };",
+    "ordinary": """struct Port {
+        static constexpr auto ready = status::ready;
+        static constexpr auto busy = status::busy;
+        int stable;
+    };""",
+}
+
+
+def record_header(state: str) -> str:
+    declaration = RECORD_CONTROLS.get(state)
+    if declaration is None:
+        imports = "" if state == "absent" else f"{state}: using enum status;"
+        declaration = f"class Port {{ {imports} public: int stable; }};"
+    return (
+        "namespace api { enum class status { ready = 7, busy = 11 }; "
+        f"{declaration} }}\n"
+        "namespace control { enum class status { ready = 42 }; using enum status; }\n"
+        'extern "C" int anchor();\n'
+    )
+
+
+def record_accepts(state: str, client: str) -> bool:
+    return state in {"public", "default-public", "individual", "ordinary"} or (
+        state == "protected" and client == "derived"
+    )
 
 
 def header(state: str) -> str:

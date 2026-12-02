@@ -326,15 +326,44 @@ the two names needs all four ordered type pairs. The compilers confirm
 the same type identities with relative and absolute qualification.
 
 These lanes cover namespace-scope imports in single-translation-unit
-header captures. Class and block scopes and alternate lookup through
-modules need separate witnesses. An unresolved alternative lookup path
-leaves the import change unconfirmed.
+header captures. An unresolved alternative lookup path leaves the
+import change unconfirmed.
 
 ```sh
 python -m abiforge.run.using_enum using-enum-full.json --std c++23
 python -m abiforge.run.using_enum using-enum-compact.json --std c++23 --reduced
 python -m abiforge.run.using_enum_retarget retarget-full.json --std c++23
 python -m abiforge.run.using_enum_retarget retarget-compact.json --std c++23 --reduced
+```
+
+### Class-scope `using enum` access
+
+The class witness follows two directly imported names through four states:
+`public`, `protected`, `private` and absent. GCC and Clang compile the same
+qualified use from an unrelated client and from a subclass, and verify
+that the record size, original enum and ELF export stay available. On both
+header frontends abicheck reports access narrowing as `constant_changed`
+and loss of an accessible import as `constant_removed`. A promotion keeps
+both previously valid clients. Separate controls cover default struct
+and class access, ordinary constants and individual using-declarations.
+
+Lean proves a minimum of **23 out of 32** logical scenarios for preserving
+client acceptance on both sides of each ordered release pair. Sixteen
+pairs require one client each. In the seven pairs involving `protected`,
+an unrelated client and a subclass have distinct results, so both
+are required. AbiForge independently checks the exact abicheck findings
+for all sixteen pairs. Each compiler run checks both clients for each
+header once and reuses those observations across release pairs.
+
+This extends the already registered enum-import heads for C++20 through
+C++26. The checker uses direct members of public, non-final classes and
+structs without bases in single-translation-unit header captures. Class
+templates, nested classes, alternative inherited bindings, retargeting
+within a class, block scope and module imports remain open.
+
+```sh
+python -m abiforge.run.using_enum_access enum-access-full.json --std c++23
+python -m abiforge.run.using_enum_access enum-access-compact.json --std c++23 --reduced
 ```
 
 | Inventory | Denominator | Meaning of a populated row |

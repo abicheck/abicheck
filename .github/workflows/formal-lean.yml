@@ -163,6 +163,8 @@ jobs:
           diff -u ../fixtures/pack_index_expression.csv "$RUNNER_TEMP/pack-index-expression.csv"
           lake env lean --run UsingEnumExport.lean > "$RUNNER_TEMP/using-enum.csv"
           diff -u ../fixtures/using_enum.csv "$RUNNER_TEMP/using-enum.csv"
+          lake env lean --run UsingEnumAccessExport.lean > "$RUNNER_TEMP/using-enum-access.csv"
+          diff -u ../fixtures/using_enum_access.csv "$RUNNER_TEMP/using-enum-access.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -507,6 +509,8 @@ jobs:
             for std in c++20 c++23 c++26; do
               python -m abiforge.run.using_enum "$RUNNER_TEMP/language/using-enum-$std-$backend.json" \
                 --std "$std" --cc clang++ --backend "$backend" --reduced
+              python -m abiforge.run.using_enum_access "$RUNNER_TEMP/language/using-enum-access-$std-$backend.json" \
+                --std "$std" --cc clang++ --backend "$backend" --reduced
               python -m abiforge.run.using_enum_retarget "$RUNNER_TEMP/language/using-enum-retarget-$std-$backend.json" \
                 --std "$std" --cc clang++ --backend "$backend" --reduced
             done
@@ -562,6 +566,8 @@ jobs:
               --std "c++$EDITION" --backend "$backend" --reference
             if (( EDITION >= 20 )); then
               python -m abiforge.run.using_enum "$RUNNER_TEMP/using-enum-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.using_enum_access "$RUNNER_TEMP/using-enum-access-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"
               python -m abiforge.run.using_enum_retarget "$RUNNER_TEMP/using-enum-retarget-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"

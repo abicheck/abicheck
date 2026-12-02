@@ -102,7 +102,7 @@
       "abicheck/extract/headers/castxml/backend.py": "461580793e6905c311940021a79c2569cc7a77bd1ce6a4a9153b04d3d0a0f784",
       "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
       "abicheck/extract/headers/castxml/clang_semantics.py": "c66d6a9db116063a40a7ed7fcd1a658808868c1b048e8631b0f790c65fb26a5c",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "d7bf2f5d3c48aafe2ad86e882f36149fa50bc6fe7f2d014a2d020ccde4bf1ee9",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "111bb70344c9472a948d667fa3e53461845f14d6467db20b35c42911f7d26064",
       "abicheck/extract/headers/castxml/context.py": "9825e80628d568a0ed79a67046aba2b4ecc1ec79c27f32d63ba724c57249e9f2",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "1480218726fc8db4dd5aa7bb925920f1427b6571f74dcc8b43a5657d87eedc9c",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -197,7 +197,7 @@
       "abicheck/extract/headers/sysinc.py": "dc49cdc90e7bbb731bc502e9bcc3ab5825707a775ddedddbe4dcb89efb301915",
       "abicheck/extract/headers/template_default_scan.py": "ce339dc8dbb5ad58c29e0b09dbbaa2fb6aed40af50bd015b28849cbf7c02b7d2",
       "abicheck/extract/headers/toolchain.py": "9dfc6f0e091a65d53b62a37c59a68394331f7901b469a30253ae6c0be37ebe3a",
-      "abicheck/extract/headers/using_enum.py": "9ff7490820c3238920a2a908d6ac09703b380d142085147b584b2a0a7dd87c20",
+      "abicheck/extract/headers/using_enum.py": "9513d59d00cb288a4c980e3e522d145bab2594f47fff8cddaa425dcb2103d6eb",
       "abicheck/extract/library_export_facts.py": "02f4f9bdc8ed4ec7215c3f40e4d4183e695d304c44f0ccaa44ec4cd18b72a927",
       "abicheck/extract/macho_build_signals.py": "c277bfdd55f26aae61af66c8fa6c5cdc5fa45acc49a3ae513af5899417db88bb",
       "abicheck/extract/macho_debug.py": "b0dd120827d3a8f7e4b4add6a197a06df8efcecfa3b92d482c892954cd0b6256",
@@ -255,9 +255,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "7664a5d396101ef6602b37562c41982eff3255d7f348950224ad9c0007f49d51",
+    "fingerprint": "b2a0dfbdfed6d6ae43b2f64142ee45b00865a6b9fc0e16eb1c8db96b1f498f23",
     "generation": 108,
-    "reason": "Capture parameter, constraint, pack-index and namespace-scope enum import evidence"
+    "reason": "Observe direct class-scope C++ enumerator imports and their access in both Clang-derived header frontends."
   },
   "resolver": {
     "files": {

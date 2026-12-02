@@ -8,9 +8,8 @@ import json
 import tempfile
 from itertools import product
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from abicheck.model import AbiSnapshot
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.pack_indexing import (
     EDITION,
@@ -20,6 +19,10 @@ from abiforge.model.pack_indexing import (
 )
 from abiforge.run.single_factors import answer, inspect, run
 from abiforge.run.toolchains import std_flag_for_driver
+
+if TYPE_CHECKING:
+    from abiforge.checkers.abicheck import AbiSnapshot
+
 
 TABLE = (
     Path(__file__).resolve().parents[2] / "formal/fixtures/pack_index_expression.csv"

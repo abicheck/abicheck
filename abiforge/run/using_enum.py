@@ -8,12 +8,16 @@ import json
 import tempfile
 from itertools import product
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from abicheck.model import AbiSnapshot
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.using_enum import CONTROLS, MEMBERS, STATES, accepts, header
 from abiforge.run.single_factors import answer, inspect, run
 from abiforge.run.toolchains import std_flag_for_driver
+
+if TYPE_CHECKING:
+    from abiforge.checkers.abicheck import AbiSnapshot
+
 
 TABLE = Path(__file__).resolve().parents[2] / "formal/fixtures/using_enum.csv"
 EDITIONS = ("c++20", "c++23", "c++26")

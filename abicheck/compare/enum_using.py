@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Changes to namespace-scope names introduced by an enum using declaration."""
+"""Changes to names introduced by an enum using declaration."""
 
 from __future__ import annotations
 
 from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.enum_using_bindings import MEMBER_ACCESS, RECORD_KEY, RECORD_VALUE
 from ..model.snapshot import AbiSnapshot
 from ..model.source_contract_evidence import public_reachability
 
@@ -17,6 +18,46 @@ def _scope_observed(scopes: dict[str, dict[str, str] | None], scope: str) -> boo
         if not scope:
             return True
         scope = scope.rpartition("::")[0]
+
+
+def _record_access_changes(
+    scope: str, original: dict[str, str], current: dict[str, str]
+) -> list[Change]:
+    changes = []
+    for name, binding in sorted(original.items()):
+        old_access, _, target = binding.partition(":")
+        if old_access not in {"protected", "public"}:
+            continue
+        declared = f"{scope}::{name}"
+        if name not in current:
+            changes.append(
+                make_change(
+                    ChangeKind.CONSTANT_REMOVED,
+                    symbol=declared,
+                    name=declared,
+                    old_value=f"{old_access} {target}",
+                    description=f"{old_access.capitalize()} enumerator import removed: {declared}",
+                    **public_reachability(True),
+                )
+            )
+            continue
+        new_access, _, new_target = current[name].partition(":")
+        if (
+            new_access in MEMBER_ACCESS
+            and MEMBER_ACCESS[new_access] < MEMBER_ACCESS[old_access]
+        ):
+            changes.append(
+                make_change(
+                    ChangeKind.CONSTANT_CHANGED,
+                    symbol=declared,
+                    name=declared,
+                    old_value=f"{old_access} {target}",
+                    new_value=f"{new_access} {new_target}",
+                    description=f"Enumerator import access narrowed: {declared} ({old_access} → {new_access})",
+                    **public_reachability(True),
+                )
+            )
+    return changes
 
 
 def enum_import_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
@@ -33,6 +74,14 @@ def enum_import_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         ):
             continue
         current = after.get(scope) or {}
+        if original.get(RECORD_KEY) == RECORD_VALUE:
+            if current.get(RECORD_KEY) == RECORD_VALUE and _scope_observed(
+                before, scope
+            ):
+                changes.extend(_record_access_changes(scope, original, current))
+            continue
+        if current.get(RECORD_KEY) == RECORD_VALUE:
+            continue
         for name, target in sorted(original.items()):
             if not target:
                 continue

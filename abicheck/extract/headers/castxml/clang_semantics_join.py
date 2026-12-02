@@ -92,7 +92,7 @@ __all__ = [
 ]
 
 #: Version 4 carries namespace-scope enumerator bindings.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v4"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v5"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,

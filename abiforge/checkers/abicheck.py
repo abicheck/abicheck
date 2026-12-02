@@ -32,7 +32,7 @@ from abiforge.model.finding import Finding
 if TYPE_CHECKING:
     from abicheck.checker_types import DiffResult
     from abicheck.model.change import Change
-    from abicheck.model.snapshot import AbiSnapshot
+    from abicheck.model.snapshot import AbiSnapshot as AbiSnapshot
 
 #: The verdict an adapter returns when the checker refuses to compare.
 REFUSED = "REFUSED"
