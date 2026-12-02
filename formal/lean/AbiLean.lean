@@ -44,5 +44,6 @@ import AbiLean.LambdaBinaryLiteralSeeds
 import AbiLean.FoldExpandedSubsumption
 import AbiLean.NamedUnicode
 import AbiLean.AsmDeclaration
+import AbiLean.FloatingUserLiteral
 import AbiLean.UsingEnumClassRetarget
 import AbiLean.UsingEnumRetarget

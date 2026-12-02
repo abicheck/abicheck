@@ -40,12 +40,12 @@ earlier campaign.
 
 | Edition | Registered heads / Annex A | Heads with compiler and checker replay | Heads with a scoped schedule certificate | Open registration gaps |
 | --- | ---: | ---: | ---: | ---: |
-| C++11 | 265 / 265 | 265 | 1 | 0 |
-| C++14 | 269 / 269 | 269 | 5 | 0 |
-| C++17 | 274 / 274 | 274 | 31 | 0 |
-| C++20 | 309 / 332 | 309 | 63 | 23 |
-| C++23 | 314 / 351 | 314 | 69 | 37 |
-| C++26 | 317 / 407 | 317 | 72 | 90 |
+| C++11 | 265 / 265 | 265 | 2 | 0 |
+| C++14 | 269 / 269 | 269 | 6 | 0 |
+| C++17 | 274 / 274 | 274 | 32 | 0 |
+| C++20 | 310 / 332 | 310 | 64 | 22 |
+| C++23 | 315 / 351 | 315 | 70 | 36 |
+| C++26 | 318 / 407 | 318 | 73 | 89 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -53,13 +53,15 @@ The replay column takes the union of heads in the earlier
 [paired receipts](paired-client-results.csv) and the acceptance, coroutine,
 preprocessor, line-marker, conditional-explicit, aggregate designator,
 three-way comparison, defaulted equality, hidden-friend equality,
-static and explicit-object lambdas, pack-index, enum-import, alternative operator, named Unicode and basic assembly
+static and explicit-object lambdas, pack-index, enum-import, alternative
+operator, named Unicode, basic assembly and floating user-defined literal
 replays at that exact edition. It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
 line-marker, conditional-explicit, aggregate designator, three-way comparison,
 defaulted equality, hidden-friend equality, static and explicit-object lambdas,
-pack-index, enum-import, alternative operator, named Unicode and basic assembly
+pack-index, enum-import, alternative operator, named Unicode, basic assembly
+and floating user-defined literal
 schedules below. The explicit-object lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
@@ -82,6 +84,38 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Floating user-defined literals
+
+The witness exercises `user-defined-floating-literal` in C++11 through C++17
+and registers `user-defined-floating-point-literal` in C++20 through C++26.
+It varies the floating argument and the chosen operator's multiplier
+independently. Each of the four resulting integers has two spellings of
+the input literal, using alternate decimal forms through C++14 and decimal
+and hexadecimal forms from C++17.
+
+The reference uses eight releases, 64 ordered pairs and four frozen
+clients that require integer values of 2, 3, 4 or 6. Lean proves **44 of 256**
+scenarios are necessary and sufficient to preserve the ordered integer
+results and both acceptance outcomes. Each unchanged result pair requires
+two clients. Each changed result pair requires three. Both schedules
+compile all eight releases against all four clients with the selected
+compiler. The reduced schedule compares 16 pairs of snapshots and checks
+four spelling controls separately.
+
+Abicheck obtains the integer from a Clang JSON AST probe compiled with
+the same target and header flags, and carries it into saved evidence on
+both header frontends. A multiplier edit with the same initializer text
+reports `constant_changed` on `fixture::amount` with the two integer
+values. When a snapshot lacks the evaluated integer, the comparison uses
+its existing initializer evidence. This slice covers direct cooked
+`long double` literal calls returning `int` to a named namespace-scope
+`constexpr int`. Raw, templated and other return-type forms remain open.
+
+```sh
+python -m formal.experiments.floating_user_literal literal-full.json --std c++23 --cc g++
+python -m formal.experiments.floating_user_literal literal-compact.json --std c++23 --cc clang++ --reduced
+```
 
 ### Direct basic assembly in an inline function
 

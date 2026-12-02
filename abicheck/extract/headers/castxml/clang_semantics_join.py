@@ -78,6 +78,7 @@ from ..clang.lambda_aliases import (
     decode_lambda_alias_rows,
     lambda_alias_rows,
 )
+from ..clang.literal_constant_probe import VALUES_KEY
 from ..clang.pack_index_values import pack_index_constant_values
 from ..clang.qualifiers import is_noexcept_qualifier
 from ..clang.template_default_entries import (
@@ -103,7 +104,7 @@ __all__ = [
 ]
 
 #: Version 25 also observes parenthesized Boolean initializers of binary folds.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v30"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v31"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -352,11 +353,18 @@ _Sidecar = tuple[
     dict[str, list[str]],
     DeletedComparisonRows,
     LambdaAliasRows,
+    dict[str, int],
 ]
 
 
 def _valid_sidecar(payload: Any) -> _Sidecar | None:
     if not isinstance(payload, dict):
+        return None
+    literal_values = payload.get("literal_values")
+    if not isinstance(literal_values, dict) or not all(
+        isinstance(name, str) and type(value) is int
+        for name, value in literal_values.items()
+    ):
         return None
     orders = payload.get("designator_orders")
     deleted = decode_deleted_comparison_rows(payload.get("deleted_comparisons"))
@@ -433,6 +441,7 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
         orders,
         deleted,
         lambdas,
+        literal_values,
     )
 
 
@@ -451,6 +460,7 @@ def _with_semantics(
     orders: dict[str, list[str]] | None = None,
     deleted: DeletedComparisonRows | None = None,
     lambdas: LambdaAliasRows | None = None,
+    literal_values: dict[str, int] | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -470,6 +480,7 @@ def _with_semantics(
                 "designator_orders": orders,
                 "deleted_comparisons": deleted,
                 "lambda_aliases": lambdas,
+                "literal_values": literal_values,
             },
             sort_keys=True,
         ),
@@ -481,6 +492,7 @@ def _with_semantics(
 
 
 _TEMPLATE_TEXT = re.compile(rb"\b(?:template|auto)\b")
+_NUMERIC_LITERAL_INIT = re.compile(r"(?:[0-9]|\.[0-9])\S*_[A-Za-z_][A-Za-z_0-9]*")
 
 
 def _spells_template(headers: Iterable[Path]) -> bool:
@@ -584,6 +596,14 @@ def join_clang_semantics(
         and not wants_alignment
         and not wants_traits
         and not wants_constexpr
+        and not (
+            cxx
+            and any(
+                el.get("file") in local_ids
+                and _NUMERIC_LITERAL_INIT.fullmatch(el.get("init") or "")
+                for el in root.iter("Variable")
+            )
+        )
     ):
         return root
     store = ast_cache_store(key, SEMANTICS_SIDECAR_BACKEND)
@@ -608,6 +628,7 @@ def join_clang_semantics(
             orders,
             deleted,
             lambdas,
+            literal_values,
         ) = cached
         return _with_semantics(
             root,
@@ -624,6 +645,7 @@ def join_clang_semantics(
             orders,
             deleted,
             lambdas,
+            literal_values,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -669,6 +691,7 @@ def join_clang_semantics(
     alignment = clang_variable_alignment_map(clang_root)
     traits = record_call_traits(clang_root)
     pack_values = pack_index_constant_values(clang_root)
+    literal_values = clang_root.get(VALUES_KEY, {})
     enum_using = enum_using_rows(clang_root) if cxx else None
     orders = designator_orders(clang_root) if cxx else {}
     deleted = deleted_comparison_rows(clang_root) if cxx else []
@@ -690,6 +713,7 @@ def join_clang_semantics(
                 "designator_orders": orders,
                 "deleted_comparisons": deleted,
                 "lambda_aliases": lambdas,
+                "literal_values": literal_values,
             },
             (),
         )
@@ -708,4 +732,5 @@ def join_clang_semantics(
         orders,
         deleted,
         lambdas,
+        literal_values,
     )

@@ -43,7 +43,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from ..model import EnumType, Function, RecordType, Variable
 from ..model.abi_fundamental import AbiFundamental
@@ -118,6 +118,9 @@ class HeaderAstFields:
     constants: dict[str, str]
     pack_index_constant_values: dict[str, str] | None = field(
         default=None, kw_only=True
+    )
+    resolved_integer_constants: dict[str, int] = field(
+        default_factory=dict, kw_only=True
     )
     lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
     lambda_call_kinds: dict[str, str] | None = field(default=None, kw_only=True)
@@ -200,6 +203,20 @@ def _pack_index_values(
     else:
         return None
     return {name: value for name, value in values.items() if name in constants} or None
+
+
+def _resolved_integer_constants(parser: object, producer: str) -> dict[str, int]:
+    from xml.etree.ElementTree import Element
+
+    from .headers.castxml.clang_semantics import load_clang_semantics
+    from .headers.clang.literal_constant_probe import VALUES_KEY
+
+    root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
+    if producer == "castxml" and isinstance(root, Element):
+        return load_clang_semantics(root).literal_values
+    if producer == "clang" and isinstance(root, dict):
+        return cast("dict[str, int]", root.get(VALUES_KEY, {}))
+    return {}
 
 
 def _lambda_call_kinds(
@@ -403,6 +420,7 @@ def _parse_header_ast_legacy(
         typedefs_qualified=typedefs_qualified,
         constants=constants,
         pack_index_constant_values=_pack_index_values(parser, producer, constants),
+        resolved_integer_constants=_resolved_integer_constants(parser, producer),
         lambda_call_static=legacy_static_flags(lambda_calls),
         lambda_call_kinds=lambda_calls,
         enum_using_bindings=_enum_using_bindings(parser, producer),
@@ -443,4 +461,5 @@ def _normalize_header_ast_fields(
         variables=fields.variables,
         constants=fields.constants,
         constant_entity_ids=fields.constant_entity_ids,
+        resolved_integer_constants=fields.resolved_integer_constants,
     )

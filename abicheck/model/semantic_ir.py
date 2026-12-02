@@ -175,6 +175,7 @@ _INT_FACTS = frozenset(
         "vtable_index",
         "declared_alignment_bits",
         "return_pointer_depth",
+        "resolved_integer_value",
     }
 )
 #: The bool-valued ``CanonicalEntity`` facts.
@@ -276,6 +277,8 @@ class CanonicalEntity:
     deprecated: Fact[tuple[str, ...]] = _NOT_COLLECTED
     access: Fact[str] = _NOT_COLLECTED
     declared_alignment_bits: Fact[int] = _NOT_COLLECTED
+    #: Compiler-evaluated integer initializer of a constant.
+    resolved_integer_value: Fact[int] = field(default=_NOT_COLLECTED, kw_only=True)
     producer: str = ""
     #: Skip :meth:`__post_init__`'s shape validation. Only for an entity
     #: built by ``semantic_ir_function_signature.function_signature_entity``

@@ -217,6 +217,8 @@ jobs:
           diff -u ../fixtures/named_unicode.csv "$RUNNER_TEMP/named-unicode.csv"
           lake env lean --run AsmDeclarationExport.lean > "$RUNNER_TEMP/asm-declaration.csv"
           diff -u ../fixtures/asm_declaration.csv "$RUNNER_TEMP/asm-declaration.csv"
+          lake env lean --run FloatingUserLiteralExport.lean > "$RUNNER_TEMP/floating-user-literal.csv"
+          diff -u ../fixtures/floating_user_literal.csv "$RUNNER_TEMP/floating-user-literal.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -530,6 +532,9 @@ jobs:
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.asm_declaration "$RUNNER_TEMP/language/asm-declaration-$std.json" \
                 --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.floating_user_literal "$RUNNER_TEMP/language/floating-user-literal-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
           done
           PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
             python -m abiforge.run.named_unicode "$RUNNER_TEMP/language/named-unicode-c++23.json" \
@@ -644,6 +649,8 @@ jobs:
               --cc clang++ --backend "$backend" --std c++26 --reduced
             for cc in g++ clang++; do
               python -m formal.experiments.asm_declaration "$RUNNER_TEMP/language/asm-declaration-c++26-$backend-$cc.json" \
+                --cc "$cc" --backend "$backend" --std c++26 --reduced
+              python -m formal.experiments.floating_user_literal "$RUNNER_TEMP/language/floating-user-literal-c++26-$backend-$cc.json" \
                 --cc "$cc" --backend "$backend" --std c++26 --reduced
             done
             python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-expanded-subsumption-c++26-$backend.json" \

@@ -304,10 +304,8 @@ def diff_constants(
     the caller already makes, closed over both snapshots -- injected for
     the same reason ``diff_typedefs``'s own ``is_non_abi_surface_type`` is.
 
-    Behavior is identical to the pre-cutover ``diff_symbols._diff_constants``,
-    including which two spellings a ``CONSTANT_CHANGED`` finding carries
-    (``old``/``new`` as ``repr()`` text alongside ``old_value``/``new_value``
-    as the raw strings).
+    A paired compiler-evaluated integer result takes precedence over the
+    initializer spelling. Otherwise the available pre-cutover evidence applies.
 
     **A colliding name is compared by its whole value multiset, not one
     representative** (Codex review, PR #1078, sixth round): ``_values``
@@ -445,11 +443,13 @@ def diff_constants(
                 )
             continue
         if len(old_ids) == 1 and len(new_ids) == 1:
-            # The common, non-colliding case: preserved exactly as before
-            # any collision handling existed.
             old_val = _value_or_legacy(old_index, old_ids[0], name, old_constants)
             new_val = _value_or_legacy(new_index, new_ids[0], name, new_constants)
-            if pack_index_values is not None:
+            old_result = old_index.ir.occurrences[old_ids[0]].resolved_integer_value
+            new_result = new_index.ir.occurrences[new_ids[0]].resolved_integer_value
+            if old_result.is_present and new_result.is_present:
+                old_val, new_val = str(old_result.value), str(new_result.value)
+            elif pack_index_values is not None:
                 prior, current = pack_index_values
                 if name in prior and name in current:
                     old_val, new_val = prior[name], current[name]

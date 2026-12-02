@@ -55,6 +55,7 @@ class CastxmlClangSemantics:
         "mention_files",
         "noexcept",
         "pack_index_values",
+        "literal_values",
         "enum_using_rows",
         "template_defaults",
         "class_template_arities",
@@ -76,6 +77,7 @@ class CastxmlClangSemantics:
         designator_orders: dict[str, list[str]] | None = None,
         deleted_comparisons: DeletedComparisonRows | None = None,
         lambda_aliases: LambdaAliasRows | None = None,
+        literal_values: dict[str, int] | None = None,
     ) -> None:
         self.class_template_arities = class_template_arities
         self.constexpr = constexpr or {}
@@ -91,6 +93,7 @@ class CastxmlClangSemantics:
         self.template_defaults = template_defaults
         self.variable_alignment = variable_alignment
         self.pack_index_values = pack_index_values or {}
+        self.literal_values = literal_values or {}
         self.enum_using_rows = enum_using_rows
 
     def function_constexpr(
@@ -179,6 +182,7 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
         ),
         lambda_aliases=decode_lambda_alias_rows(loaded.get("lambda_aliases")),
         pack_index_values=loaded.get("pack_index_values"),
+        literal_values=loaded.get("literal_values"),
         enum_using_rows=loaded.get("enum_using_rows"),
         class_template_arities=loaded.get("class_template_arities"),
         record_call_traits=loaded.get("record_call_traits"),
