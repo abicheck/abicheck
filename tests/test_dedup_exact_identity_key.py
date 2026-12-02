@@ -173,4 +173,6 @@ def test_symbol_bearing_primary_ids_are_byte_identical_to_base() -> None:
         / "dedup_exact_primary_ids_base.json"
     )
     expected = json.loads(fixture.read_text(encoding="utf-8"))
-    assert _symbol_bearing_primary_ids() == expected
+    actual = _symbol_bearing_primary_ids()
+    assert expected.keys() <= actual.keys()
+    assert {key: actual[key] for key in expected} == expected

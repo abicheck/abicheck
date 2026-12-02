@@ -42,7 +42,7 @@ Phase 5 section for the design this page's data comes from.
 | `Function.explicit_instantiation` | `ExplicitInstantiation` | clang | consumed | ✅ | — | ✅ | — | — |
 | `Function.hidden_friend_owner` | `str \| None` | castxml, clang | persisted | ✅ | — | ✅ | — | ✅ |
 | `Function.in_public_contract` | `bool` | castxml, clang | persisted | ✅ | — | ✅ | — | ✅ |
-| `Function.is_compiler_generated` | `bool \| None` | castxml | persisted | ✅ | — | ✅ | — | ✅ |
+| `Function.is_compiler_generated` | `bool \| None` | castxml, clang | persisted | ✅ | — | ✅ | — | ✅ |
 | `Function.is_explicit` | `bool \| None` | castxml, clang, dwarf | persisted | ✅ | — | ✅ | — | ✅ |
 | `Function.is_hidden_friend` | `bool \| None` | castxml, clang | persisted | ✅ | — | ✅ | — | ✅ |
 | `Function.is_inline` | `bool` | castxml, clang | consumed | ✅ | — | ✅ | — | ✅ |

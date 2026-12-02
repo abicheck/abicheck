@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.serialization import save_snapshot
 from abiforge.run.aggregate_designators import build, replay
 from tests._abicheck_subprocess import abicheck_command
@@ -47,21 +48,7 @@ def test_aggregate_designator_order_survives_saved_compare(
             paths["legacy"] = tmp_path / "legacy.json"
             save_snapshot(snapshot, paths["legacy"])
 
-    for target, expected in (
-        (
-            "reordered",
-            [
-                (
-                    "aggregate_designator_order_changed",
-                    "api::Packet",
-                    "a, b, value",
-                    "b, a, value",
-                )
-            ],
-        ),
-        ("renamed", [("field_renamed", "Packet", "a", "alpha")]),
-        ("legacy", []),
-    ):
+    for target in ("reordered", "renamed", "legacy"):
         report = tmp_path / "report.json"
         result = subprocess.run(
             abicheck_command(
@@ -71,13 +58,26 @@ def test_aggregate_designator_order_survives_saved_compare(
             text=True,
             timeout=60,
         )
-        assert result.returncode == (2 if expected else 0), result.stderr
-        assert [
+        assert result.returncode == (0 if target == "legacy" else 2), result.stderr
+        findings = [
             (
                 finding["kind"],
                 finding["symbol"],
                 finding["old_value"],
                 finding["new_value"],
             )
-            for finding in json.loads(report.read_text())["changes"]
-        ] == expected
+            for finding in json.loads(report.read_text(encoding="utf-8"))["changes"]
+        ]
+        if target == "reordered":
+            assert findings == [
+                (
+                    ChangeKind.AGGREGATE_DESIGNATOR_ORDER_CHANGED,
+                    "api::Packet",
+                    "a, b, value",
+                    "b, a, value",
+                )
+            ]
+        elif target == "renamed":
+            assert findings == [("field_renamed", "Packet", "a", "alpha")]
+        else:
+            assert findings == []

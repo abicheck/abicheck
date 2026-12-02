@@ -43,10 +43,6 @@ ALLOWLISTED_FILES: dict[str, str] = {
     # The same table for aggregate/project/deps, split out of rulings.py for
     # file size; registered through rulings.RULINGS_BY_COMMAND, never rendered.
     "frontends/cli/options/rulings_integration.py": "internal option-ruling rationale, test-only",
-    # ADR-062 D19's extension-fact catalog: each declaration's ``owner`` must
-    # name its deciding ADR (``ExtensionFact`` refuses one that does not). It
-    # is review metadata, never written to a document or rendered to a user.
-    "storage/extension_fact_catalog.py": "extension-fact owner ADRs, review metadata only",
 }
 
 
@@ -65,6 +61,23 @@ def _is_kind_names_comment(
         isinstance(parent, ast.Tuple)
         and len(parent.elts) == 3
         and parent.elts[2] is node
+    )
+
+
+def _is_extension_fact_owner(
+    path: Path, node: ast.Constant, parents: dict[int, ast.AST]
+) -> bool:
+    """The validated owner of a storage extension is review metadata."""
+    keyword = parents.get(id(node))
+    call = parents.get(id(keyword))
+    return (
+        path.parent == PACKAGE_ROOT / "storage"
+        and isinstance(keyword, ast.keyword)
+        and keyword.arg == "owner"
+        and isinstance(call, ast.Call)
+        and isinstance(call.func, ast.Name)
+        and call.func.id == "ExtensionFact"
+        and ADR_RE.fullmatch(node.value) is not None
     )
 
 
@@ -90,6 +103,7 @@ def _user_visible_adr_literals() -> list[str]:
                 and id(node) not in docstrings
                 and ADR_RE.search(node.value)
                 and not _is_kind_names_comment(path, node, parents)
+                and not _is_extension_fact_owner(path, node, parents)
             ):
                 hits.append(f"abicheck/{rel}:{node.lineno}: {node.value[:100]!r}")
     return hits

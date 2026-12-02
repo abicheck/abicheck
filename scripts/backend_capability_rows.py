@@ -126,7 +126,20 @@ LEADING_ROWS: tuple[FactRow, ...] = (
     FactRow("Function", "return_pointer_depth", _FULL, _FULL),
     FactRow("Function", "elf_visibility", _OTHER, _OTHER, note=_DYNSYM),
     FactRow("Function", "ref_qualifier", _FULL, _FULL),
-    FactRow("Function", "is_explicit", _FULL, _FULL),
+    FactRow(
+        "Function",
+        "is_explicit",
+        _FULL,
+        _FULL,
+        note="CastXML bridges from the observed is_explicit_fact in Function.__post_init__.",
+    ),
+    FactRow(
+        "Function",
+        "module_export",
+        _OTHER,
+        _OTHER,
+        note="Clang's primary module interface pass stamps direct C-linkage import visibility after parsing declarations.",
+    ),
     FactRow(
         "Function",
         "is_explicit_fact",
@@ -370,15 +383,10 @@ LEADING_ROWS: tuple[FactRow, ...] = (
         "Function",
         "is_compiler_generated",
         _FULL,
-        _NONE,
+        _PARTIAL,
         note=(
-            'castxml reads its own `artificial="1"` XML attribute (any '
-            "function-like element, not just Constructor/Destructor). clang "
-            "never derives this per-declaration -- it hardcodes False for "
-            "every Function it emits, which is still a correct answer, not "
-            "a gap: its own AST walk skips a node entirely whenever it is "
-            "`isImplicit`, so a node reaching `parse_functions()` is "
-            "structurally guaranteed to have been written by the user."
+            'CastXML reads its `artificial="1"` XML attribute. Clang recognizes '
+            "generated equality declarations and omits other implicit declarations."
         ),
     ),
     FactRow(
@@ -755,6 +763,16 @@ _ABI_SLOT_NOTE = (
     "builtins only; a non-fundamental type stays NOT_COLLECTED."
 )
 _ABI_SLOT_ROWS = (
+    FactRow(
+        "Param",
+        "resolved_pack_index_type",
+        _NONE,
+        _PARTIAL,
+        note=(
+            "Clang resolves supported pack-index aliases at construction. CastXML "
+            "restores equivalent evidence in a separate pass over C-linkage parameters."
+        ),
+    ),
     FactRow("Param", "type_abi_fact", _PARTIAL, _PARTIAL, note=_ABI_SLOT_NOTE),
     FactRow(
         "Function", "return_type_abi_fact", _PARTIAL, _PARTIAL, note=_ABI_SLOT_NOTE
