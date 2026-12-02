@@ -635,7 +635,12 @@ def parse_functions(
                 is_const=is_const,
                 is_volatile=is_volatile,
                 is_pure_virtual=bool(node.get("pure")),
-                is_deleted=bool(node.get("explicitlyDeleted")),
+                is_deleted=bool(node.get("explicitlyDeleted"))
+                or (
+                    kind == "CXXMethodDecl"
+                    and leaf_name == "operator<=>"
+                    and node.get("explicitlyDefaulted") == "deleted"
+                ),
                 # NOT `bool(node.get("inline"))`: clang emits that key only for
                 # the explicit keyword. See `inline_semantics`.
                 constexpr_function_fact=Fact.present(

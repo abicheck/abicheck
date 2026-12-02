@@ -152,7 +152,7 @@
       "abicheck/extract/headers/clang/explicit_specifier.py": "f4046b43deadd4af7da2e13717039b84cfdb56685c5b871005d31cb625e8a8db",
       "abicheck/extract/headers/clang/expr.py": "da2554d914f005f8525e0a411b36e93e3dd3dc80957cc7597245c9257b875994",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
-      "abicheck/extract/headers/clang/functions.py": "c80bc6d9d4104081c2dee171e4afd4564ddf09477f5766d16094d2543aeabbef",
+      "abicheck/extract/headers/clang/functions.py": "ca573ae5c7f93d4da9ee8e6d67d3651069c49460edfe390581827c3b0fe2bc42",
       "abicheck/extract/headers/clang/inline_semantics.py": "8284b543b4fa45da23c50fee0f16fd11dab8c43cf43f1cf07334572a822ad04d",
       "abicheck/extract/headers/clang/layout_tool.py": "03490daf8db2a1d1711c9b8a67f8a78b3479dfef54cce9baffbb98ba8f49420c",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
@@ -256,9 +256,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "a2db0fe98c26605c449e608375c8e3807103b2696fe5ac7c80f0ff1c4ef17080",
+    "fingerprint": "51f129e7c78524f2846054e0c86e4d208c07849efd33ca1e8c6680ad09c9c86f",
     "generation": 108,
-    "reason": "Record compiler-confirmed aggregate designator order in header evidence."
+    "reason": "Recognize compiler-confirmed implicit deletion of explicitly defaulted three-way member comparisons."
   },
   "resolver": {
     "files": {

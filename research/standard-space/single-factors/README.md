@@ -43,19 +43,21 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | — | 0 |
 | C++14 | 269 / 269 | 269 | 4 | 0 |
 | C++17 | 274 / 274 | 274 | 30 | 0 |
-| C++20 | 305 / 332 | 305 | 58 | 27 |
-| C++23 | 305 / 351 | 305 | 59 | 46 |
-| C++26 | 308 / 407 | 308 | 62 | 99 |
+| C++20 | 307 / 332 | 307 | 60 | 25 |
+| C++23 | 307 / 351 | 307 | 61 | 44 |
+| C++26 | 310 / 407 | 310 | 64 | 97 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
 The replay column takes the union of heads in the earlier
 [paired receipts](paired-client-results.csv) and the acceptance, coroutine,
-preprocessor, line-marker, conditional-explicit, aggregate designator, pack-index and enum-import
+preprocessor, line-marker, conditional-explicit, aggregate designator,
+three-way comparison, pack-index and enum-import
 replays at that exact edition. It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
-line-marker, conditional-explicit, aggregate designator, pack-index and enum-import
+line-marker, conditional-explicit, aggregate designator, three-way comparison,
+pack-index and enum-import
 schedules below. Annex A heads can have several alternatives with distinct
 semantic effects.
 
@@ -64,7 +66,7 @@ The C++26 lane replays 330 registered edits across 299 heads using GCC 14.2
 and Clang 19.1.7 for the frozen clients. The independent pack-index type and
 expression lanes add two heads, the enum-import lane adds two, and the GNU
 line-marker and conditional-explicit lanes add one each. The aggregate
-designator lane adds three in C++26. The C++26
+designator lane adds three in C++26 and three-way comparison adds two. The C++26
 `class-property-specifier` witness exercises
 `final`, which used the `class-virt-specifier` head through C++23.
 Regenerate the C++26 column from the pinned source with
@@ -167,6 +169,36 @@ remain open.
 ```sh
 python -m abiforge.run.aggregate_designators designators-full.json --std c++20
 python -m abiforge.run.aggregate_designators designators-compact.json --std c++20 --reduced
+```
+
+### Defaulted three-way comparison
+
+The C++20 witness exercises `compare-expression` and the `operator`
+spelling `<=>`. Deleting a member's comparison makes the enclosing
+defaulted comparison implicitly deleted. The declaration of the
+enclosing operator and the ELF export set stay fixed. GCC and Clang
+reject both `(a <=> b) < 0` and the rewritten `a < b`, and still
+compile the client that only calls the stable export.
+
+Lean proves a minimum of **7 of 48** logical scenarios for the ordered
+pair of release states and the two client-acceptance outcomes. Each
+pair needs one accepting client. The three pairs containing an
+unavailable comparison need a second observation. Direct and
+rewritten comparisons have identical acceptance in this model, and
+the two spellings of the member's inline declaration preserve those
+outcomes. The full checker replay checks all 16 ordered header pairs.
+
+Abicheck's Clang frontend uses the AST's implicit-deletion marker and
+reports `func_deleted` on both exact operators, including through
+saved snapshots. Comparisons against older Clang snapshots qualify
+potential extractor drift. CastXML's current XML omits these deleted
+operators, so the replay observes `inline_function_removed` and an
+`API_BREAK` on that frontend. Precise CastXML deletion attribution,
+other overload sets and generated equality remain open.
+
+```sh
+python -m abiforge.run.three_way_comparison comparison-full.json --std c++20
+python -m abiforge.run.three_way_comparison comparison-compact.json --std c++20 --reduced
 ```
 
 ### How many scenarios a rule needs

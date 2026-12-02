@@ -102,6 +102,41 @@ def test_old_castxml_conversion_explicitness_is_qualified(reverse: bool) -> None
     assert ctor.effective_verdict is None
 
 
+def test_old_clang_defaulted_comparison_deletion_is_qualified() -> None:
+    symbol = "_ZNK3api1PssERKS0_"
+    legacy = AbiSnapshot(
+        library="libx.so.1",
+        version="1",
+        ast_producer="clang",
+        fact_generations=(107, 2, 0),
+    )
+    fresh = AbiSnapshot(
+        library="libx.so.1",
+        version="1",
+        ast_producer="clang",
+        fact_generations=(EXTRACTOR_GENERATION, 2, 0),
+        functions=[
+            Function(
+                name="operator<=>",
+                mangled=symbol,
+                return_type="std::strong_ordering",
+                is_inline=True,
+                is_deleted=True,
+            )
+        ],
+    )
+    change = Change(
+        kind=ChangeKind.FUNC_DELETED, symbol=symbol, description="deleted comparison"
+    )
+    other = Change(
+        kind=ChangeKind.FUNC_DELETED, symbol="_Z4testv", description="deleted function"
+    )
+    demote_cross_generation_drift([change, other], legacy, fresh)
+    assert change.effective_verdict is Verdict.COMPATIBLE_WITH_RISK
+    assert change.modulation_rule == GENERATION_DRIFT_RULE
+    assert other.effective_verdict is None
+
+
 @pytest.mark.parametrize(
     ("old", "new", "declared", "expected"),
     [

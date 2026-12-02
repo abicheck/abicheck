@@ -31,6 +31,9 @@ from ..policy.bitfield_generation_drift import (
     demote_gcc_byte_bitfield_drift,
     demote_legacy_bit_offset_drift,
 )
+from ..policy.comparison_deletion_generation_drift import (
+    qualify_comparison_deletion_drift,
+)
 from ..policy.conversion_specifier_generation_drift import (
     qualify_conversion_specifier_drift,
 )
@@ -89,6 +92,7 @@ def demote_cross_generation_drift(
     qualify_pe_export_reclassification(
         changes, old, new, old_generation, new_generation
     )
+    qualify_comparison_deletion_drift(changes, old, new, old_generation, new_generation)
     qualify_conversion_specifier_drift(
         changes, old, new, old_generation, new_generation
     )

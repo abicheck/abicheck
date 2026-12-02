@@ -56,6 +56,10 @@ from abiforge.model.single_factors import (
     TYPES,
     applies_in,
 )
+from abiforge.model.three_way_comparison import (
+    HEADS as THREE_WAY_HEADS,
+    MIN_EDITION as THREE_WAY_EDITION,
+)
 from abiforge.model.using_enum import DECLARATION, DECLARATOR, MIN_EDITION
 
 MAP = (
@@ -98,6 +102,8 @@ def grammar_inventory():
             registered.add(CONDITIONAL_EXPLICIT_HEAD)
         if edition.year >= DESIGNATOR_EDITION:
             registered.update(DESIGNATOR_HEADS)
+        if edition.year >= THREE_WAY_EDITION:
+            registered.update(THREE_WAY_HEADS)
         if edition.year >= 2026:
             registered.add(CXX26_DESIGNATOR_HEAD)
         if edition.year >= MIN_EDITION:
