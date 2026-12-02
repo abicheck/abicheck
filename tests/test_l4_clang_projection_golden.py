@@ -108,7 +108,7 @@ def test_golden_header_pins_the_pre_change_producer() -> None:
     header, rows = golden_header_and_rows()
     # Keep the captured pre-change side pinned independently of the live producer.
     assert header["producer_version"] == "0.13"
-    assert CLANG_EXTRACTOR_VERSION == "0.16"
+    assert CLANG_EXTRACTOR_VERSION == "0.17"
     assert header["tu_count"] == len(rows) == 288
 
 

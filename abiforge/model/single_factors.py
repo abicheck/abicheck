@@ -1,5 +1,6 @@
 """C++ single-parameter replacements and GCC single-option layout witnesses."""
 
+from .coroutine_bodies import COROUTINE_HEADERS
 from .single_factor_constants import HEADERS as CONSTANTS_HEADERS
 from .single_factor_declarations import HEADERS as DECLARATIONS_HEADERS
 from .single_factor_edits import HeaderEdit, ParameterEdit, applies_in as applies_in
@@ -340,4 +341,4 @@ HEADERS += (
     + LEXICAL_HEADERS
 )
 
-HEADERS += MODERN_HEADERS
+HEADERS += MODERN_HEADERS + COROUTINE_HEADERS

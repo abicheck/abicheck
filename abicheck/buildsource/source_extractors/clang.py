@@ -179,7 +179,7 @@ from .launcher_env import effective_directory
 #: abicheck upgrade would otherwise silently keep serving the old label
 #: forever, since ``compute_tu_cache_key`` doesn't fold ``compiler_family``
 #: in on its own -- only the extractor version invalidates it).
-CLANG_EXTRACTOR_VERSION = "0.16"
+CLANG_EXTRACTOR_VERSION = "0.17"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -518,8 +518,8 @@ def _emit_function(
             confidence=LayerConfidence.HIGH,
         )
     )
-    # Any function/method *defined* in a public header (it has a CompoundStmt
-    # body) ships that body to consumers — whether explicitly inline/constexpr,
+    # A function/method *defined* in a public header ships its body to
+    # consumers — whether explicitly inline/constexpr,
     # an in-class member (implicitly inline, no `inline` key in clang's JSON), or
     # a header out-of-line definition. Fingerprint the body whenever one is
     # present, so an implicitly-inline method body change fires inline_body_changed

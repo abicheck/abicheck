@@ -153,6 +153,8 @@ jobs:
           diff -u ../fixtures/constraint_overload.csv "$RUNNER_TEMP/constraint-overload.csv"
           lake env lean --run ClientTypeExport.lean > "$RUNNER_TEMP/client-types.csv"
           diff -u ../fixtures/client_type_matrix.csv "$RUNNER_TEMP/client-types.csv"
+          lake env lean --run CoroutineBodiesExport.lean > "$RUNNER_TEMP/coroutine-bodies.csv"
+          diff -u ../fixtures/coroutine_bodies.csv "$RUNNER_TEMP/coroutine-bodies.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
           diff -u ../fixtures/language_scenarios.csv "$RUNNER_TEMP/language.csv"
 
@@ -453,6 +455,10 @@ jobs:
           modern="$RUNNER_TEMP/language/modern-client-matrix"
           python -m formal.experiments.constraint_overload "$RUNNER_TEMP/language/constraint-overload.json" \
             --cc "$CXX" --backend "$modern_backend" ${selection[@]+"${selection[@]}"}
+          for std in c++20 c++23; do
+            python -m formal.experiments.coroutine_bodies "$RUNNER_TEMP/language/coroutines-$std.json" \
+              --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+          done
           python -m formal.experiments.modern_client_matrix "$modern-compact.json" --cc "$CXX" --backend "$modern_backend" --reduced
           if (( ${#selection[@]} == 0 )); then
             python -m formal.experiments.modern_client_matrix "$modern-reference.json" --cc "$CXX" --backend "$modern_backend"

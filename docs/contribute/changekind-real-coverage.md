@@ -455,7 +455,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `hidden_friend_added` | COMPATIBLE | 0 | 1 | 1 |
 | `ifunc_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `include_graph_public_header_drift` | RISK | 0 | 0 | 0 |
-| `inline_body_changed` | RISK | 0 | 0 | 1 |
+| `inline_body_changed` | RISK | 0 | 0 | 2 |
 | `layer_coverage_asymmetric` | RISK | 0 | 0 | 0 |
 | `layout_unverifiable` | RISK | 0 | 0 | 0 |
 | `libcpp_abi_version_changed` | RISK | 0 | 0 | 0 |

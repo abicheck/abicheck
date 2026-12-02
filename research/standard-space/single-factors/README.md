@@ -38,22 +38,23 @@ earlier campaign.
 
 ## Current grammar inventory
 
-| Edition | Registered heads / Annex A | Heads with compiler and checker replay | Heads with a modern schedule certificate | Open registration gaps |
+| Edition | Registered heads / Annex A | Heads with compiler and checker replay | Heads with a scoped schedule certificate | Open registration gaps |
 | --- | ---: | ---: | ---: | ---: |
 | C++11 | 265 / 265 | 265 | — | 0 |
 | C++14 | 269 / 269 | 269 | 4 | 0 |
 | C++17 | 273 / 274 | 273 | 29 | 1 |
-| C++20 | 288 / 332 | 288 | 46 | 44 |
-| C++23 | 287 / 351 | 287 | 46 | 64 |
+| C++20 | 291 / 332 | 291 | 49 | 41 |
+| C++23 | 290 / 351 | 290 | 49 | 61 |
 | C++26 | Annex A inventory pending | — | — | — |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
 The replay column takes the union of heads in the earlier
-[paired receipts](paired-client-results.csv) and the modern schedule replays
-at that exact edition. It counts recorded compiler outcomes and checker
-observations, including missed static findings. The certificate column
-covers the modern client acceptance matrix below. Annex A heads can have
+[paired receipts](paired-client-results.csv), the modern acceptance replays
+and the coroutine replays at that exact edition. It counts recorded compiler
+outcomes and checker observations, including missed static findings. The
+certificate column covers the scoped acceptance and coroutine schedules below.
+Annex A heads can have
 several alternatives with distinct semantic effects. The inventory lists
 C++26 separately because the general Forge configuration recognizes the
 edition and this campaign still needs a pinned grammar and compiler replay.
@@ -127,7 +128,7 @@ concept was removed. An unavailable concept table is inconclusive.
 The certificate covers these two-state fixtures. Additional alternatives,
 parameters, expression environments, module graphs, runtime behavior and
 ABI targets each need a corresponding observation and a new proof or a
-reference replay. The open inventory includes modules, coroutines, newer
+reference replay. The open registration inventory includes modules, newer
 literal forms and preprocessing.
 
 ### Constraint subsumption and overload selection
@@ -150,6 +151,31 @@ return type are separate observations.
 ```sh
 python -m formal.experiments.constraint_overload overload-full.json
 python -m formal.experiments.constraint_overload overload-compact.json --reduced
+```
+
+### Inline coroutine bodies
+
+AbiForge registers separate edits for `co_await`, `co_yield` and `co_return`
+in C++20 and C++23. Each changes an expression in a public inline coroutine.
+The fixture ABI has no dynamic exports, and both header frontends report
+`NO_CHANGE`. Clang source replay reads the authored coroutine body and
+reports `inline_body_changed` for `fixture::produce` in both directions.
+For each rule, a renamed local keeps the L4 body fingerprint and runtime
+values. The receipt records any separate declaration rename from the source graph.
+
+The reference runs three input values across four ordered release pairs per
+rule. GCC and Clang independently compile and run each client. Lean proves a
+minimum of six scenarios per rule to retain every reachable result-equality
+outcome for each ordered pair. The compact schedule retains one input for
+each identity pair and two for each changing pair. Across the three rules,
+36 logical comparisons reduce to 18, with the rename controls run separately.
+The proof concerns equality of the old and new results on the named inputs.
+Each retained numeric result is checked by execution. Asynchronous suspension,
+frame lifetime changes and other awaiters require separate witnesses.
+
+```sh
+python -m formal.experiments.coroutine_bodies coroutine-full.json --std c++23
+python -m formal.experiments.coroutine_bodies coroutine-compact.json --std c++23 --reduced
 ```
 
 | Inventory | Denominator | Meaning of a populated row |

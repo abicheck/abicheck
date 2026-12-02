@@ -349,13 +349,21 @@ _WRAPPER_EXPR_KINDS = frozenset(
 
 
 def _function_body(node: dict[str, Any]) -> dict[str, Any] | None:
-    """Include the constructor's initialization steps in execution order."""
+    """Read the authored body and include constructor initializers in order."""
     initializers = []
     for child in node.get("inner", []):
         if not isinstance(child, dict):
             continue
         if child.get("kind") == "CXXCtorInitializer":
             initializers.append(child)
+        elif child.get("kind") == "CoroutineBodyStmt":
+            # Clang stores the authored statement first. Other children are
+            # synthesized promise setup, suspension, allocation and cleanup.
+            inner = child.get("inner")
+            if isinstance(inner, list) and inner and isinstance(inner[0], dict):
+                body = inner[0]
+                if body.get("kind") in {"CompoundStmt", "CXXTryStmt"}:
+                    return body
         elif child.get("kind") in {"CompoundStmt", "CXXTryStmt"}:
             if initializers:
                 return {"kind": "ConstructorBody", "inner": [*initializers, child]}
