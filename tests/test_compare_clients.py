@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -13,6 +14,7 @@ import yaml
 from _workflow_exec import run_step
 from click.testing import CliRunner
 
+from abicheck import process_resources
 from abicheck.frontends.cli.commands.compare_clients import compare_clients
 from abicheck.workflows import client_matrix
 from tests._abicheck_subprocess import abicheck_command
@@ -250,6 +252,11 @@ def test_reference_mode_preserves_client_order_and_exit_codes(tmp_path, monkeypa
 
     monkeypatch.setattr(client_matrix, "_compare_client", compare)
     monkeypatch.setattr(client_matrix, "mem_cap", lambda memory: 2)
+    monkeypatch.setattr(client_matrix.os, "cpu_count", lambda: 2)
+    # The suite can also have live pools. Give this test its own thread budget.
+    monkeypatch.setattr(
+        process_resources, "THREAD_BUDGET", process_resources._ThreadBudget()
+    )
     monkeypatch.setenv("ABICHECK_MAX_THREADS", "2")
 
     def run():
@@ -273,7 +280,7 @@ def test_reference_mode_preserves_client_order_and_exit_codes(tmp_path, monkeypa
     assert threads == {submitting_thread}
 
 
-def test_composite_action_forwards_job_value_as_one_argument(tmp_path):
+def _compare_clients_action(tmp_path, cli_script):
     source = Path(__file__).resolve().parents[1] / "actions/compare-clients/action.yml"
     step = yaml.safe_load(source.read_text(encoding="utf-8"))["runs"]["steps"][0]
     root = tmp_path / "repo"
@@ -284,14 +291,22 @@ def test_composite_action_forwards_job_value_as_one_argument(tmp_path):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     abicheck = bin_dir / "abicheck"
-    abicheck.write_bytes(b'#!/bin/bash\nprintf "%s\\n" "$@" > "$CAPTURE"\n')
+    abicheck.write_bytes(f"#!/bin/bash\n{cli_script}\n".encode())
     abicheck.chmod(0o755)
+    return step, {
+        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        "GITHUB_ACTION_PATH": str(action),
+    }
+
+
+def test_composite_action_forwards_job_value_as_one_argument(tmp_path):
+    step, action_env = _compare_clients_action(
+        tmp_path, 'printf "%s\\n" "$@" > "$CAPTURE"'
+    )
     capture = tmp_path / "argv"
     hostile = "2; touch injected"
     env = dict(
-        os.environ,
-        PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-        GITHUB_ACTION_PATH=str(action),
+        action_env,
         CAPTURE=str(capture),
         SDK="sdk",
         MATRIX="matrix.yml",
@@ -383,6 +398,7 @@ def test_mixed_compiler_matrix_shares_two_sycl_captures(tmp_path):
     env = dict(os.environ, XDG_CACHE_HOME=str(tmp_path / "cache"))
     cli = abicheck_command()
     matrix = {"config": config.name, "clients": {}}
+    release = tmp_path / "release-baseline.zip"
     for host in ("gcc", "clang"):
         host_config = tmp_path / f"{host}.yml"
         host_config.write_text(
@@ -415,30 +431,39 @@ def test_mixed_compiler_matrix_shares_two_sycl_captures(tmp_path):
             env=env,
             check=True,
         )
+        with ZipFile(release, "a") as archive:
+            archive.write(baseline, baseline.name)
         matrix["clients"][host] = {
-            "baseline": baseline.name,
+            "baseline": release.name,
+            "baseline-member": baseline.name,
             **({"profile-map": {"clang": "gcc"}} if host == "gcc" else {}),
         }
     manifest = tmp_path / "clients.yml"
     manifest.write_text(yaml.safe_dump(matrix))
     trace = tmp_path / "events.jsonl"
-    env["ABICHECK_MEMORY_TRACE"] = str(trace)
-    args = [
-        *cli,
-        "compare-clients",
-        sdk,
-        manifest,
-        "--reports",
-        tmp_path,
-        "--jobs",
-        "2",
-        "--job-memory-gib",
-        "0.25",
-    ]
-    subprocess.run(args, env=env, check=True)
+    summary = tmp_path / "summary.md"
+    reports = tmp_path / "reports"
+    step, action_env = _compare_clients_action(tmp_path, f'exec {shlex.join(cli)} "$@"')
+    env.update(
+        action_env,
+        SDK=str(sdk),
+        MATRIX=str(manifest),
+        REPORTS=str(reports),
+        POLICY="",
+        JOBS="2",
+        JOB_MEMORY_GIB="0.25",
+        LABEL="candidate-build",
+        GITHUB_STEP_SUMMARY=str(summary),
+        ABICHECK_MEMORY_TRACE=str(trace),
+    )
+    result = run_step(step, workspace=tmp_path, env=env)
+    assert result.returncode == 0, result.stderr
     results = {}
+    rendered = summary.read_text()
     for host in ("gcc", "clang"):
-        report = json.loads((tmp_path / f"{host}.json").read_text())
+        assert f"| {host} | 6/6 | complete | NO_CHANGE | 0 (clean) |" in rendered
+        assert (reports / f"{host}.md").is_file()
+        report = json.loads((reports / f"{host}.json").read_text())
         assert report["verdict"] == "NO_CHANGE"
         results[host] = {row["library"]: row for row in report["libraries"]}
         assert set(results[host]) == set(cpu + sycl)
@@ -458,10 +483,15 @@ def test_mixed_compiler_matrix_shares_two_sycl_captures(tmp_path):
     events = [json.loads(line)["event"] for line in trace.read_text().splitlines()]
     assert events.count("dump.primary:done") == 10
 
-    matrix["clients"]["gcc"]["baseline"] = "clang.bundlefacts.zip"
+    matrix["clients"]["gcc"]["baseline-member"] = "clang.bundlefacts.zip"
     manifest.write_text(yaml.safe_dump(matrix))
-    assert subprocess.run(args, env=env).returncode == 16
-    report = json.loads((tmp_path / "gcc.json").read_text())
+    summary.unlink()
+    result = run_step(step, workspace=tmp_path, env=env)
+    assert result.returncode == 16, result.stderr
+    rendered = summary.read_text()
+    assert "| gcc | 2/6 |" in rendered
+    assert "| clang | 6/6 | complete | NO_CHANGE | 0 (clean) |" in rendered
+    report = json.loads((reports / "gcc.json").read_text())
     for row in report["libraries"]:
         expected = "not_comparable" if row["library"] in cpu else "NO_CHANGE"
         assert row["verdict"] == expected
