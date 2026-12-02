@@ -43,9 +43,9 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | 2 | 0 |
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
-| C++20 | 318 / 332 | 318 | 72 | 14 |
-| C++23 | 330 / 351 | 330 | 86 | 21 |
-| C++26 | 333 / 407 | 333 | 89 | 74 |
+| C++20 | 319 / 332 | 319 | 73 | 13 |
+| C++23 | 331 / 351 | 331 | 87 | 20 |
+| C++26 | 334 / 407 | 334 | 90 | 73 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -56,8 +56,8 @@ three-way comparison, defaulted equality, hidden-friend equality,
 static and explicit-object lambdas, pack-index, enum-import, alternative
 operator, named Unicode, basic assembly, floating user-defined literal,
 built-in floating literal, narrow string array, character literal, elaborated
-enum parameter, preprocessing-operator, size-suffix and label replays at that
-exact edition.
+enum parameter, preprocessing-operator, size-suffix, label and direct module
+export replays at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -66,7 +66,8 @@ defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index, enum-import, alternative operator, named Unicode, basic assembly,
 floating user-defined literal, built-in floating literal, narrow string array,
 character literal, elaborated enum parameter, preprocessing-operator,
-size-suffix and label schedules below. The explicit-object lambda certificates cover
+size-suffix, label and direct module export schedules below. The explicit-object
+lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
 `fold-expression` heads in C++23 and C++26. Annex A heads can have
@@ -88,6 +89,36 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Direct function exports of a named module
+
+The `export-declaration` witness covers C++20, C++23 and C++26. It
+varies the importer visibility of two C-linkage functions independently.
+GCC and Clang build the interface and run each accepted importer against
+the library. A separate client links and calls both functions without
+importing the module. The two ELF symbols and the module initializer
+stay fixed. Four forms exercise export blocks, linkage blocks, and
+definitions in the interface or a separate translation unit.
+
+Lean proves that **16 of 256** ordered pairs are necessary and sufficient
+to preserve the two importer outcomes for each release. Both schedules
+compile all 16 releases and compare 12 spelling controls. This preserves
+which declaration each importer can use, including a simultaneous loss
+of one declaration and gain of the other.
+
+Clang header snapshots retain the module name and export state. With
+both ELF symbols still present, losing an importable function produces
+`func_removed` graded as `API_BREAK`. Binary-only comparison reports no
+module finding and leaves compatibility unconfirmed for these stripped objects.
+A saved operand without module evidence skips the import-visibility check.
+This slice reads direct global C-linkage functions in a named primary
+interface. Module partitions, indirect re-exports, other declaration kinds,
+and CastXML remain open.
+
+```sh
+python -m formal.experiments.module_exports module-full.json --std c++20 --cc g++
+python -m formal.experiments.module_exports module-compact.json --std c++20 --cc clang++ --reduced
+```
 
 ### Direct jumps and terminal label sequences
 

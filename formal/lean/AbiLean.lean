@@ -52,5 +52,6 @@ import AbiLean.ElaboratedEnumParameters
 import AbiLean.PreprocessingOperator
 import AbiLean.SizeSuffix
 import AbiLean.Labels
+import AbiLean.ModuleExports
 import AbiLean.UsingEnumClassRetarget
 import AbiLean.UsingEnumRetarget

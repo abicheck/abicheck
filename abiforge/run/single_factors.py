@@ -66,6 +66,10 @@ from abiforge.model.line_markers import (
     GRAMMAR_HEAD as LINE_MARKER_HEAD,
     MIN_EDITION as LINE_MARKER_EDITION,
 )
+from abiforge.model.module_exports import (
+    HEAD as MODULE_EXPORT_HEAD,
+    MIN_EDITION as MODULE_EXPORT_EDITION,
+)
 from abiforge.model.named_unicode import (
     HEADS as NAMED_UNICODE_HEADS,
     MIN_EDITION as NAMED_UNICODE_EDITION,
@@ -168,6 +172,8 @@ def grammar_inventory():
             registered.add(SIZE_SUFFIX_HEAD)
         if edition.year >= LABEL_EDITION:
             registered.update(LABEL_HEADS)
+        if edition.year >= MODULE_EXPORT_EDITION:
+            registered.add(MODULE_EXPORT_HEAD)
         if edition.year >= FLOATING_USER_LITERAL_EDITION:
             registered.add(FLOATING_USER_LITERAL_HEAD)
         if edition.year >= THREE_WAY_EDITION:

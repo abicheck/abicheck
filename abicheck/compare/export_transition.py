@@ -59,6 +59,7 @@ from ..model.surface_facts import (
 )
 from ..model.synthetic_key import is_synthetic_ctor_key, is_synthetic_dtor_key
 from .edge_query import ObservedExportTable
+from .module_exports import module_export_changes
 from .parameter_facts import ParameterView, pointer_level_changes
 
 __all__ = [
@@ -111,8 +112,10 @@ def check_function(mangled: str, f_old: Function, f_new: Function) -> list[Chang
     the directions itself has to be edited again the next time one is added,
     and has no way to enforce that they stay mutually exclusive.
     """
-    return check_export_lost(mangled, f_old, f_new) + check_export_gained(
-        mangled, f_old, f_new
+    return (
+        check_export_lost(mangled, f_old, f_new)
+        + check_export_gained(mangled, f_old, f_new)
+        + module_export_changes(mangled, f_old, f_new)
     )
 
 

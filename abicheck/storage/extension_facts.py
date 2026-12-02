@@ -15,19 +15,9 @@
 
 """ADR-062 D19: write and read a declared extension fact on a snapshot.
 
-The value lives on the snapshot's D14 carriers (`wire_extensions`), in the
-``extensions`` map of its section's header, never on a domain-model field
-(ADR-063 D8). So it is written back on every re-save -- by this build and by
-an older one that does not know it -- is inside the evidence digest, and
-travels with ``dataclasses.replace``/copy/pickle like every other carrier.
-
-:func:`read_extension_fact` returns a `Fact`:
-
-* ``PRESENT`` -- the stored value, decoded;
-* ``NOT_COLLECTED`` -- the section header holds no value for it (a writer
-  that predates the fact, or one that did not produce it);
-* ``FAILED`` -- the fact's section is blocked for this reader, or the stored
-  value does not decode; the diagnostic says which.
+Extension values persist in D14 section headers and survive old-reader
+round trips, copies and replacement. The evidence digest includes them.
+Reads distinguish a decoded value, absence, and a blocked or invalid value.
 """
 
 from __future__ import annotations
@@ -71,6 +61,11 @@ from .extension_fact_catalog import (
     ReaderSemantics,
 )
 from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
+from .module_function_exports import (
+    MODULE_FUNCTION_EXPORTS,
+    capture_module_exports,
+    restore_module_exports,
+)
 from .pack_index_parameters import capture_pack_index_types, restore_pack_index_types
 from .record_extension_values import capture_record_values
 from .wire_extensions import (
@@ -109,16 +104,7 @@ def write_extension_fact(
     *,
     registry: ExtensionFactRegistry = EXTENSION_FACTS,
 ) -> None:
-    """Record *value* for *fact* on *snap*, to be written in its section's
-    header ``extensions`` map, naming the fact in the section's (or the
-    document's) ``must_understand`` list when its semantics require it for
-    this value. Overwrites an earlier value, including its
-    ``must_understand`` entry.
-
-    *fact* must be declared in *registry* (this build's catalog unless a
-    caller states a newer one): an undeclared name has no stated reader
-    semantics, which is the decision this API exists to force.
-    """
+    """Store a registered fact and update its section or document requirements."""
     if fact not in registry:
         raise ValueError(
             f"extension fact {getattr(fact, 'name', fact)!r} is not declared in "
@@ -420,6 +406,12 @@ def sync_model_extension_facts(snap: Any) -> None:
     _sync_bitfield_units(snap)
     encode_noexcept_unobserved(snap)
     _sync_final_member_functions(snap)
+    if _blocked_reason(snap, MODULE_FUNCTION_EXPORTS.section) is None:
+        module_exports = capture_module_exports(snap.declarations.functions)
+        if module_exports:
+            write_extension_fact(snap, MODULE_FUNCTION_EXPORTS, module_exports)
+        else:
+            _drop_extension_fact(snap, MODULE_FUNCTION_EXPORTS)
     if _blocked_reason(snap, RESOLVED_PACK_INDEX_PARAMETERS.section) is None:
         rows = capture_pack_index_types(snap.declarations.functions)
         if rows:
@@ -712,6 +704,14 @@ def apply_model_extension_facts(snap: Any) -> None:
     _apply_stack_protector_census(snap)
     decode_noexcept_unobserved(snap)
     _apply_final_member_functions(snap)
+    module_exports = read_extension_fact(snap, MODULE_FUNCTION_EXPORTS)
+    if module_exports.is_present and module_exports.value is not None:
+        restore_module_exports(snap.declarations.functions, module_exports.value)
+    elif (
+        module_exports.status is FactStatus.FAILED
+        and _blocked_reason(snap, MODULE_FUNCTION_EXPORTS.section) is None
+    ):
+        raise SnapshotError("unreadable module function exports")
     pack_parameters = read_extension_fact(snap, RESOLVED_PACK_INDEX_PARAMETERS)
     if pack_parameters.is_present and pack_parameters.value is not None:
         restore_pack_index_types(snap.declarations.functions, pack_parameters.value)

@@ -129,7 +129,7 @@ class Param:
     # Full parameter type when the frontend resolved a concrete pack-index
     # alias. The written spelling stays in type for consumers without this fact.
     resolved_pack_index_type: str | None = field(
-        default=None, kw_only=True, compare=False
+        default=None, kw_only=True, compare=False, metadata={"wire": False}
     )
 
     def __post_init__(self, is_va_list: bool) -> None:
@@ -405,6 +405,11 @@ class Function:
     # storage carries it as the abicheck.final_member_functions extension
     # fact (storage/extension_facts.py, ADR-062 D19).
     is_final: bool | None = field(default=None, kw_only=True, metadata={"wire": False})
+    # Named primary module and direct import visibility, independent of ELF
+    # export. None means the producer did not establish module evidence.
+    module_export: tuple[str, bool] | None = field(
+        default=None, kw_only=True, compare=False, metadata={"wire": False}
+    )
     # The three facts ``Visibility`` conflated (see
     # ``model/surface_facts.py``, which owns every read of these): (a) a
     # header this run parsed declares this entity, (b) it belongs to the

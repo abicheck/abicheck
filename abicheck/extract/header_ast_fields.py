@@ -69,6 +69,7 @@ from .headers.castxml.clang_semantics import (
     castxml_template_defaults,
 )
 from .headers.clang.concept_constraints import collect_cxx_concept_constraints
+from .headers.clang.module_exports import stamp_module_exports
 from .headers.clang.template_default_entries import (
     public_class_template_arities,
     public_template_defaults,
@@ -404,6 +405,8 @@ def _parse_header_ast_legacy(
     parser: _HeaderAstParser, producer: str
 ) -> HeaderAstFields:
     functions = tuple(parser.parse_functions())
+    if producer == "clang":
+        stamp_module_exports(getattr(parser, "_root", None), functions)
     variables = tuple(parser.parse_variables())
     types = tuple(parser.parse_types())
     enums = tuple(parser.parse_enums())
