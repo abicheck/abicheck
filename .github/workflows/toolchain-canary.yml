@@ -224,8 +224,10 @@ jobs:
           )"
           echo "Newest GCC on conda-forge: ${newest}"
           env_prefix="$RUNNER_TEMP/gcc-env"
+          # GCC's plugin SDK includes headers from the same arithmetic libraries
+          # that GCC was built with. The compiler packages alone omit them.
           "$work/micromamba" create -y -p "$env_prefix" -c conda-forge \
-            "gcc==${newest}" "gxx==${newest}"
+            "gcc==${newest}" "gxx==${newest}" gmp mpfr mpc
           # A shim dir with only the compiler drivers, so the env's other tools
           # (zstd, ...) do not shadow the runner's. The drivers find their own
           # prefixed binutils inside the env.
@@ -235,11 +237,37 @@ jobs:
             [ -x "$env_prefix/bin/$tool" ] || { echo "::error::conda-forge gcc env has no bin/$tool"; exit 1; }
             ln -s "$env_prefix/bin/$tool" "$shim/$tool"
           done
+          # Conda relocates configargs.h but the compiler still reports its
+          # build-time prefix. GCC's plugin check compares those strings exactly.
+          # Restore the compiler's string in a private SDK copy only if the
+          # prefix relocation accounts for every difference.
+          sdk="$("$shim/g++" -print-file-name=plugin)/include"
+          plugin_sdk="$RUNNER_TEMP/gcc-plugin-sdk"
+          python -I - "$shim/g++" "$env_prefix" "$sdk" "$plugin_sdk" <<'PY'
+          import json, re, shlex, shutil, subprocess, sys
+          from pathlib import Path
+          compiler, env_prefix, sdk, output = sys.argv[1:]
+          verbose = subprocess.run([compiler, '-v'], capture_output=True, text=True, check=True)
+          (runtime,) = [line.removeprefix('Configured with: ') for line in verbose.stderr.splitlines()
+                       if line.startswith('Configured with: ')]
+          (build_prefix,) = [arg.removeprefix('--prefix=') for arg in shlex.split(runtime)
+                            if arg.startswith('--prefix=')]
+          header = Path(sdk, 'configargs.h').read_text(encoding='utf-8')
+          match = re.search(r'^static const char configuration_arguments\[\] = ("(?:[^"\\]|\\.)*");$', header, re.M)
+          if match is None or json.loads(match[1]) not in (runtime, runtime.replace(build_prefix, env_prefix)):
+              sys.exit('::error::GCC plugin SDK configuration differs beyond prefix relocation')
+          shutil.copytree(sdk, output)
+          Path(output, 'configargs.h').write_text(
+              header[:match.start(1)] + json.dumps(runtime) + header[match.end(1):], encoding='utf-8'
+          )
+          PY
+          python -I -m abicheck.extract.headers.gcc.build --compiler "$shim/g++" --headers "$plugin_sdk"
           echo "$shim" >> "$GITHUB_PATH"
           {
             echo "CC=$shim/gcc"
             echo "CXX=$shim/g++"
             echo "GCC_UNDER_TEST=${newest}"
+            echo "ABICHECK_GCC_PLUGIN_HEADERS=$plugin_sdk"
           } >> "$GITHUB_ENV"
           rm -rf "$work"
 
