@@ -1,0 +1,180 @@
+"""Replay associated constraints on a direct explicit-object lambda alias."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import tempfile
+from itertools import product
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from abiforge.checkers.abicheck import judged
+from abiforge.model.config import STANDARD_BY_NAME
+from abiforge.model.lambda_constraints import (
+    ALIAS,
+    CLIENT_PREAMBLE,
+    CLIENTS,
+    HEADS,
+    KEY,
+    OTHER_KEY,
+    SIBLING_KEY,
+    TYPE_CONSTRAINT_HEADERS,
+    State,
+    accepts,
+    header,
+    requirements,
+    type_constraint_header,
+)
+from abiforge.run.lambda_deduced_object import compile_clients
+from abiforge.run.lambda_explicit_object import check_cxx20_rejects_explicit_object
+from abiforge.run.lambda_static import EDITIONS, build_release
+from abiforge.run.single_factors import inspect, run
+from abiforge.run.toolchains import std_flag_for_driver
+
+if TYPE_CHECKING:
+    from abiforge.checkers.abicheck import AbiSnapshot
+
+TABLE = Path(__file__).resolve().parents[2] / "formal/fixtures/lambda_constraints.csv"
+MASKS = range(len(CLIENTS))
+CONSTRAINT_KINDS = {
+    "CONCEPT_TIGHTENED",
+    "CONCEPT_CONSTRAINT_CHANGED",
+    "CONCEPT_REMOVED",
+}
+
+
+def build(
+    root: Path, cc: str, flag: str, backend: str, source: str, mask: int
+) -> tuple[AbiSnapshot, tuple[bool, ...]]:
+    api, library = build_release(root, cc, flag, source)
+    observed = compile_clients(
+        root,
+        cc,
+        flag,
+        CLIENT_PREAMBLE,
+        CLIENTS,
+        tuple(accepts(mask, client) for client in MASKS),
+    )
+    snapshot = inspect(library, api, backend, [flag])
+    table = snapshot.cxx_concept_constraints
+    if table is None:
+        raise ValueError(f"{backend}: missing public constraint table")
+    expected = {KEY: requirements(mask), SIBLING_KEY: ("HasB",), OTHER_KEY: ()}
+    if {key for key in table if key.startswith("lambda ")} != expected.keys():
+        raise ValueError(f"{backend}: unexpected lambda constraint keys in {table}")
+    for key, names in expected.items():
+        marker, _, body = table[key].partition(":")
+        recorded = {atom.partition("@")[0] for atom in body.split(",") if atom}
+        if marker != "conj" or recorded != {f"ref:api::{name}" for name in names}:
+            raise ValueError(
+                f"{backend}: {key} has wrong associated constraints: {table[key]}"
+            )
+    return snapshot, observed
+
+
+def check_transition(
+    backend: str, old: AbiSnapshot, new: AbiSnapshot, before: int, after: int
+) -> None:
+    verdict, _, _, findings = judged(old, new)
+    exact = [
+        (finding.kind, finding.symbol)
+        for finding in findings
+        if finding.kind in CONSTRAINT_KINDS
+    ]
+    if before == after:
+        expected = []
+    elif accepts(before, after):
+        expected = [("CONCEPT_TIGHTENED", ALIAS)]
+    else:
+        expected = [("CONCEPT_CONSTRAINT_CHANGED", ALIAS)]
+    if exact != expected or (
+        expected == [("CONCEPT_TIGHTENED", ALIAS)]
+        and verdict not in {"API_BREAK", "BREAKING"}
+    ):
+        raise ValueError(
+            f"{backend} {before} -> {after}: {verdict} {exact}; expected {expected}"
+        )
+
+
+def replay(
+    root: Path, cc: str, backend: str, edition: str, *, reduced: bool
+) -> dict[str, object]:
+    standard = std_flag_for_driver(cc, STANDARD_BY_NAME[edition])
+    if standard is None:
+        raise ValueError(f"{cc} cannot select {edition}")
+    flag = f"-std={standard}"
+    check_cxx20_rejects_explicit_object(root, cc, header((3, False)))
+    states = tuple(product(MASKS, (False, True)))
+    releases = {
+        state: build(root / f"release-{i}", cc, flag, backend, header(state), state[0])
+        for i, state in enumerate(states)
+    }
+    with TABLE.open() as source:
+        canonical = [
+            ((old, False), (new, False), client)
+            for old, new, client in (map(int, row) for row in csv.reader(source))
+        ]
+    reference = list(product(states, states, MASKS))
+
+    def observe(row: tuple[State, State, int]) -> tuple[int, int, bool, bool]:
+        old, new, client = row
+        return old[0], new[0], releases[old][1][client], releases[new][1][client]
+
+    projection = [observe(row) for row in canonical]
+    if len(projection) != len(set(projection)) or set(projection) != {
+        observe(row) for row in reference
+    }:
+        raise ValueError("compiler outcomes differ from the Lean projection")
+
+    selected = canonical if reduced else reference
+    pairs = {(old, new) for old, new, _ in selected}
+    for old, new in sorted(pairs):
+        check_transition(backend, releases[old][0], releases[new][0], old[0], new[0])
+    for mask in MASKS:
+        plain, alternate = (releases[mask, spelling][0] for spelling in (False, True))
+        check_transition(backend, plain, alternate, mask, mask)
+        check_transition(backend, alternate, plain, mask, mask)
+    for index in range(len(TYPE_CONSTRAINT_HEADERS)):
+        constrained, _ = build(
+            root / f"type-constraint-{index}",
+            cc,
+            flag,
+            backend,
+            type_constraint_header(index),
+            1,
+        )
+        check_transition(backend, releases[1, False][0], constrained, 1, 1)
+        check_transition(backend, constrained, releases[1, False][0], 1, 1)
+        check_transition(backend, releases[0, False][0], constrained, 0, 1)
+
+    return {
+        "compiler": run([cc, "--version"], root).stdout.splitlines()[0],
+        "backend": backend,
+        "standard": edition,
+        "standard_heads": HEADS,
+        "reference_scenarios": len(reference),
+        "executed_scenarios": len(selected),
+        "checker_release_pairs": len(pairs),
+        "compact_rows": projection,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--cc", default="g++")
+    parser.add_argument("--backend", choices=("clang", "castxml"), default="castxml")
+    parser.add_argument("--std", choices=EDITIONS, default=EDITIONS[0])
+    parser.add_argument("--reduced", action="store_true")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as work:
+        receipt = replay(
+            Path(work), args.cc, args.backend, args.std, reduced=args.reduced
+        )
+    args.output.write_text(json.dumps(receipt, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -61,9 +61,10 @@ line-marker, conditional-explicit, aggregate designator, three-way comparison,
 defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index and enum-import
 schedules below. The explicit-object lambda certificates cover
-additional alternatives of the already counted `lambda-declarator` and
-`parameter-declaration` heads in C++23 and C++26. Annex A heads can have
-several alternatives with distinct semantic effects.
+additional alternatives of the already counted `lambda-declarator`,
+`parameter-declaration`, `requires-clause` and `type-constraint` heads
+in C++23 and C++26. Annex A heads can have several alternatives with
+distinct semantic effects.
 
 C++26 is pinned to the [WG21 N5054 source](https://github.com/cplusplus/draft/tree/45b03900ecb77e8964ba0c8e5ae1063387c2b7de/source).
 The C++26 lane replays 330 registered edits across 299 heads using GCC 14.2
@@ -514,8 +515,9 @@ GCC 14.2 and Clang 19.1.7 confirm the projection in C++23 and C++26
 with both frontends. The saved-snapshot CLI reports exact alias transitions,
 including for templates with an already-instantiated specialization.
 The next replay covers top-level cv qualifiers on a by-value receiver.
-Constrained templates, additional template parameters, and indirect
-aliases remain open.
+The constraint replay below covers single-type-parameter call templates
+with a direct alias. Additional template parameters and indirect aliases
+remain open.
 
 ```sh
 python -m abiforge.run.lambda_const_object value-full.json --std c++23 --value-and-rvalue-forms
@@ -556,6 +558,42 @@ with both header frontends.
 ```sh
 python -m abiforge.run.lambda_value_cv value-cv-full.json --std c++23
 python -m abiforge.run.lambda_value_cv value-cv-compact.json --std c++23 --reduced
+```
+
+### C++23 constraints on explicit-object lambda aliases
+
+The fixture varies the requirements of one forwarding explicit-object
+call template among no constraint, `HasA`, `HasB` and `HasA && HasB`.
+Each form has two spellings. The constrained forms place the clause
+before the parameter list or after it. Each frozen client presents a
+receiver with neither fact, only A, only B or both and tests that the
+operator's address has the exact pointer type.
+
+Lean proves **39 of 256** logical scenarios are necessary and sufficient
+for the ordered requirement sets and compiler acceptance on both
+releases. Replacing `HasA` with `HasB` yields all four acceptance pairs.
+Adding `HasB` to `HasA` yields three. AbiForge still compiles all four
+clients against all eight headers. It compares 64 full or 16 representative
+release pairs. Independent spelling controls also check a named
+type-constraint and a constrained `auto` placeholder.
+
+Abicheck records the primary template's associated constraints under the
+qualified closure alias. Both frontends report tightening on the alias,
+and report relaxation or an incomparable edit as a constraint change.
+Equivalent clauses and an older snapshot without alias constraint evidence
+produce no alias constraint finding. Independent aliases with identical
+operator signatures remain distinct. CastXML reads these entries through
+its existing Clang sidecar.
+
+GCC 14.2 and Clang 19.1.7 confirm the projection for C++23 and C++26
+with both frontends. The certificate covers the two independent named
+requirements and the frozen receiver set. Mixed template parameters,
+pack constraints, dependent overload sets and indirect aliases remain
+open.
+
+```sh
+python -m abiforge.run.lambda_constraints lambda-constraints-full.json --std c++23
+python -m abiforge.run.lambda_constraints lambda-constraints-compact.json --std c++23 --reduced
 ```
 
 ### How many scenarios a rule needs

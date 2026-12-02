@@ -23,8 +23,10 @@ def _children(node: dict[str, Any], kind: str) -> list[dict[str, Any]]:
     ]
 
 
-def _deduced_object_kind(record: dict[str, Any]) -> LambdaCallKind | None:
-    """Classify the primary call template's deduced object type parameter."""
+def primary_lambda_call_operator(
+    record: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """Return the unique call template and its primary method, excluding instantiations."""
     templates = [
         child
         for child in _children(record, "FunctionTemplateDecl")
@@ -33,25 +35,36 @@ def _deduced_object_kind(record: dict[str, Any]) -> LambdaCallKind | None:
     if len(templates) != 1:
         return None
     template = templates[0]
-    parameters = [
-        child
-        for child in ast_inner(template)
-        if isinstance(child, dict) and child.get("kind") in _TEMPLATE_PARAMETERS
-    ]
     patterns = [
         method
         for method in _children(template, "CXXMethodDecl")
         if method.get("name") == "operator()"
         and not _children(method, "TemplateArgument")
     ]
-    if len(parameters) != 1 or len(patterns) != 1:
+    if len(patterns) != 1:
+        return None
+    return template, patterns[0]
+
+
+def _deduced_object_kind(record: dict[str, Any]) -> LambdaCallKind | None:
+    """Classify the primary call template's deduced object type parameter."""
+    primary = primary_lambda_call_operator(record)
+    if primary is None:
+        return None
+    template, method = primary
+    parameters = [
+        child
+        for child in ast_inner(template)
+        if isinstance(child, dict) and child.get("kind") in _TEMPLATE_PARAMETERS
+    ]
+    if len(parameters) != 1:
         return None
     template_parameter = parameters[0]
     if template_parameter.get(
         "kind"
     ) != "TemplateTypeParmDecl" or template_parameter.get("isParameterPack"):
         return None
-    params = _children(patterns[0], "ParmVarDecl")
+    params = _children(method, "ParmVarDecl")
     if not params or not params[0].get("explicitObjectParameter"):
         return None
     receiver = (
@@ -97,7 +110,8 @@ def _deduced_object_kind(record: dict[str, Any]) -> LambdaCallKind | None:
     return rvalue if reference == "&&" else lvalue
 
 
-def _call_operator_kind(alias: dict[str, Any]) -> LambdaCallKind | None:
+def direct_lambda_record(alias: dict[str, Any]) -> dict[str, Any] | None:
+    """Return the closure record for a direct `decltype(lambda)` alias."""
     types = _children(alias, "DecltypeType")
     if len(types) != 1:
         return None
@@ -117,13 +131,20 @@ def _call_operator_kind(alias: dict[str, Any]) -> LambdaCallKind | None:
         or (records[0].get("definitionData") or {}).get("isLambda") is not True
     ):
         return None
+    return records[0]
+
+
+def _call_operator_kind(alias: dict[str, Any]) -> LambdaCallKind | None:
+    record = direct_lambda_record(alias)
+    if record is None:
+        return None
     methods = [
         method
-        for method in _children(records[0], "CXXMethodDecl")
+        for method in _children(record, "CXXMethodDecl")
         if method.get("name") == "operator()" and not method.get("isImplicit")
     ]
     if not methods:
-        return _deduced_object_kind(records[0])
+        return _deduced_object_kind(record)
     if len(methods) != 1:
         return None
     method = methods[0]

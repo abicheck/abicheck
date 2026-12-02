@@ -35,5 +35,6 @@ import AbiLean.LambdaConstObject
 import AbiLean.LambdaLvalueQualifiers
 import AbiLean.LambdaValueAndRvalue
 import AbiLean.LambdaValueCV
+import AbiLean.LambdaConstraints
 import AbiLean.UsingEnumClassRetarget
 import AbiLean.UsingEnumRetarget

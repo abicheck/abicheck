@@ -102,7 +102,7 @@
       "abicheck/extract/headers/castxml/backend.py": "461580793e6905c311940021a79c2569cc7a77bd1ce6a4a9153b04d3d0a0f784",
       "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
       "abicheck/extract/headers/castxml/clang_semantics.py": "84fe89b3ad0e092558f57ea2abd1da7949513a5cefb8db72b6e1bb78d2221f84",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "30daa70647b6230db4b9839019f44a33b95c8aa8fc4fa9f72166f1c317147cdc",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "92c6269537cdd16389028eae810a662f60d09d9242303e698ad247281d4cea79",
       "abicheck/extract/headers/castxml/context.py": "9825e80628d568a0ed79a67046aba2b4ecc1ec79c27f32d63ba724c57249e9f2",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "1480218726fc8db4dd5aa7bb925920f1427b6571f74dcc8b43a5657d87eedc9c",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -142,7 +142,7 @@
       "abicheck/extract/headers/clang/attributes.py": "4f35afe72ef319265695d3e199e10c9ef0076db4a5238161b33a076fd3a599fe",
       "abicheck/extract/headers/clang/backend.py": "2301fd4161806cf69e1b4d12b075e858a2583e3008490d56543dbcbe9fe7f505",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
-      "abicheck/extract/headers/clang/concept_constraints.py": "b5166d43a68b8dc0779a738ed9c7f8fe3aec24ca2e2d25eaac7848a412e65a7d",
+      "abicheck/extract/headers/clang/concept_constraints.py": "cb72c0fa524c073b2d95893aab5db26b11be97183118c026ba0939427c19b52b",
       "abicheck/extract/headers/clang/constraints.py": "a983103fce6534b18ec8694dd8152c95f1c0626908db92c6698c1082560ffa74",
       "abicheck/extract/headers/clang/context.py": "f4256aadc6bc2ed1cee1cb7b2ad23f2607bdff5eefda8eddabf27f2fe9dd058d",
       "abicheck/extract/headers/clang/deleted_comparisons.py": "51ad9e5a9e293536269dc3fe320b2c38bf7a88497ceec2e6c3378e980e058766",
@@ -156,7 +156,7 @@
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
       "abicheck/extract/headers/clang/functions.py": "2739a96558900e8b7315507cb7f991e5e65a9e0822f133d4b504decd95e06dc7",
       "abicheck/extract/headers/clang/inline_semantics.py": "8284b543b4fa45da23c50fee0f16fd11dab8c43cf43f1cf07334572a822ad04d",
-      "abicheck/extract/headers/clang/lambda_aliases.py": "e881f2cf284fdd554a1d8c516eb20e3c1bdcbe393f270e80f0d63ff60f3c62c4",
+      "abicheck/extract/headers/clang/lambda_aliases.py": "cf5e277c87f013e70324553cc79efd5f386f281762981c703f8a742333a427d5",
       "abicheck/extract/headers/clang/layout_tool.py": "03490daf8db2a1d1711c9b8a67f8a78b3479dfef54cce9baffbb98ba8f49420c",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
       "abicheck/extract/headers/clang/macro_qualifier.py": "f6b4d8d39639759ec555345358771937b77b7b490dae2a25ab99e077cd5d5728",
@@ -259,9 +259,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "590b8d771a8194e6cd5f5c7f22e5753ca210dbb0a14c042657ce672c06465c0c",
+    "fingerprint": "a5bce5f940ddfe788e7bc79965561214c7a1e1b88eb3471464de2f401f738969",
     "generation": 108,
-    "reason": "Recognize top-level qualifiers on by-value lambda explicit object parameters."
+    "reason": "Record associated constraints under explicit-object lambda aliases."
   },
   "resolver": {
     "files": {

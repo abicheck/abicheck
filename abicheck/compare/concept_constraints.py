@@ -34,7 +34,8 @@ concept is ``CONCEPT_TIGHTENED`` at either depth.
 
 A side that did not model constraints (``None``) yields no finding. Two
 recorded public tables establish which concept names left the selected
-surface. Template entries are used only when they can be paired.
+surface. Template and closure-alias entries are used only when they can
+be paired.
 """
 
 from __future__ import annotations
@@ -112,7 +113,7 @@ def diff_concept_constraint_tables(
             continue
         old_atoms, new_atoms = conjunctive_atoms(before), conjunctive_atoms(after)
         kind_, subject = split_table_key(key)
-        if kind_ == "template":
+        if kind_ in {"template", "lambda"}:
             if old_atoms is not None and new_atoms is not None:
                 old_atoms = _expand(old_atoms, old_concepts)
                 new_atoms = _expand(new_atoms, new_concepts)

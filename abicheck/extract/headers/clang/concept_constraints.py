@@ -26,6 +26,8 @@ encoding and direction rule the L4 source lane uses):
   and trailing requires-clause on the template; an unconstrained template is
   recorded with the empty set, so a requires-clause added later reads as a
   tightening.
+* ``lambda <qualified alias>`` -- the associated constraints of the primary
+  explicit-object call template of a direct namespace-scope closure alias.
 
 An atom is the structural, template-parameter-rename-stable serialization of
 one conjunct (``FunctionConstraintIndex.serialize``), hashed. A requirement of
@@ -51,6 +53,7 @@ from typing import Any
 from ....model import ScopeOrigin
 from ....model.concept_constraint import (
     CONCEPT_KEY_PREFIX,
+    LAMBDA_KEY_PREFIX,
     REF_ATOM_PREFIX,
     TEMPLATE_KEY_PREFIX,
     constraint_digest as _digest,
@@ -61,6 +64,7 @@ from ...declaration_provenance import classify_origin, header_from_location
 from .ast_inner import ast_inner
 from .constraints import FunctionConstraintIndex
 from .context import is_builtin_file
+from .lambda_aliases import direct_lambda_record, primary_lambda_call_operator
 
 __all__ = [
     "collect_cxx_concept_constraints",
@@ -71,6 +75,7 @@ __all__ = [
 
 _SCOPE_KINDS = frozenset({"NamespaceDecl", "CXXRecordDecl"})
 _TRANSPARENT_KINDS = frozenset({"TranslationUnitDecl", "LinkageSpecDecl", "ExportDecl"})
+_NAMESPACE_CONTAINERS = _TRANSPARENT_KINDS | {"NamespaceDecl"}
 _FUNCTION_KINDS = frozenset(
     {"FunctionDecl", "CXXMethodDecl", "CXXConstructorDecl", "CXXConversionDecl"}
 )
@@ -138,21 +143,41 @@ class _Collector:
         #: ``(key, encoded constraint, declaring header)`` per declaration
         #: outside a compiler-builtin file, in walk order.
         self.entries: list[tuple[str, str, str]] = []
-        self._walk(root, (), "")
+        self._walk(root, (), "", namespace_scope=True, in_lambda=False)
 
     # -- traversal (pre-order, threading clang's sticky ``loc.file``) --------
 
-    def _walk(self, node: Any, scope: tuple[str, ...], file: str) -> str:
+    def _walk(
+        self,
+        node: Any,
+        scope: tuple[str, ...],
+        file: str,
+        *,
+        namespace_scope: bool,
+        in_lambda: bool,
+    ) -> str:
         if not isinstance(node, dict):
             return file
         file = _node_file(node, file)
         kind = node.get("kind")
+        # Clang can repeat a lambda record outside its LambdaExpr. Closure
+        # methods have no stable name here, so collect through the public alias.
+        in_lambda = (
+            in_lambda
+            or kind == "LambdaExpr"
+            or (
+                kind == "CXXRecordDecl"
+                and (node.get("definitionData") or {}).get("isLambda") is True
+            )
+        )
         children = ast_inner(node)
-        if not node.get("isImplicit"):
+        if not in_lambda and not node.get("isImplicit"):
             if kind == "ConceptDecl":
                 self._concept(node, children, scope, file)
             elif kind in _TEMPLATE_PATTERNS:
                 self._template(node, kind, children, scope, file)
+            elif kind == "TypeAliasDecl" and namespace_scope:
+                self._lambda_alias(node, scope, file)
         child_scope = scope
         if kind in _SCOPE_KINDS or kind == "ClassTemplateDecl":
             name = str(node.get("name") or "")
@@ -163,7 +188,13 @@ class _Collector:
             else:
                 child_scope = (*scope, name)
         for child in children:
-            file = self._walk(child, child_scope, file)
+            file = self._walk(
+                child,
+                child_scope,
+                file,
+                namespace_scope=namespace_scope and kind in _NAMESPACE_CONTAINERS,
+                in_lambda=in_lambda,
+            )
         return file
 
     def _header(self, node: dict[str, Any], file: str) -> str:
@@ -208,31 +239,23 @@ class _Collector:
     ) -> None:
         names = _type_param_names(children)
         pattern_kinds = _TEMPLATE_PATTERNS[kind]
-        constraints: list[dict[str, Any]] = []
-        pattern: dict[str, Any] | None = None
-        for child in children:
-            if not isinstance(child, dict):
-                continue
-            ckind = child.get("kind")
-            if ckind in _TEMPLATE_PARAM_KINDS:
-                constraints.extend(
-                    c
-                    for c in ast_inner(child)
-                    if isinstance(c, dict)
-                    and c.get("kind") == "ConceptSpecializationExpr"
-                )
-            elif _is_expression(child):
-                constraints.append(child)
-            elif ckind in pattern_kinds:
-                pattern = pattern or child
+        pattern = next(
+            (
+                c
+                for c in children
+                if isinstance(c, dict) and c.get("kind") in pattern_kinds
+            ),
+            None,
+        )
         header = (
             "" if pattern is None else self._header(node, _node_file(pattern, file))
         )
         if pattern is None or not header:
             return
         name = "::".join((*scope, str(node.get("name") or "")))
+        method = None
         if kind == "FunctionTemplateDecl":
-            constraints.extend(c for c in ast_inner(pattern) if _is_expression(c))
+            method = pattern
             # The key is the template's identity, not its constraint: an
             # abbreviated template's ``std::integral auto`` parameter is
             # spelled ``auto`` here, so constraining it pairs with the
@@ -241,10 +264,81 @@ class _Collector:
                 str((pattern.get("type") or {}).get("qualType", ""))
             )
             name += f"({canonicalize_type_param_references(spelled, names)})"
+        self._record(
+            TEMPLATE_KEY_PREFIX + name,
+            self._associated_constraints(children, method),
+            header,
+        )
+
+    def _lambda_alias(
+        self, node: dict[str, Any], scope: tuple[str, ...], file: str
+    ) -> None:
+        name = node.get("name")
+        header = self._header(node, file)
+        if (
+            not isinstance(name, str)
+            or not name
+            or not header
+            or "(anonymous)" in scope
+        ):
+            return
+        record = direct_lambda_record(node)
+        if record is None:
+            return
+        primary = primary_lambda_call_operator(record)
+        if primary is None:
+            return
+        template, method = primary
+        first_parameter = next(
+            (
+                c
+                for c in ast_inner(method)
+                if isinstance(c, dict) and c.get("kind") == "ParmVarDecl"
+            ),
+            None,
+        )
+        if first_parameter is None or not first_parameter.get(
+            "explicitObjectParameter"
+        ):
+            return
+        children = ast_inner(template)
+        parameters = [
+            c
+            for c in children
+            if isinstance(c, dict) and c.get("kind") in _TEMPLATE_PARAM_KINDS
+        ]
+        if (
+            len(parameters) != 1
+            or parameters[0].get("kind") != "TemplateTypeParmDecl"
+            or parameters[0].get("isParameterPack")
+        ):
+            return
+        key = LAMBDA_KEY_PREFIX + "::".join((*scope, name))
+        self._record(key, self._associated_constraints(children, method), header)
+
+    def _associated_constraints(
+        self, children: list[Any], method: dict[str, Any] | None
+    ) -> str:
+        constraints: list[dict[str, Any]] = []
+        for child in children:
+            if not isinstance(child, dict):
+                continue
+            if child.get("kind") in _TEMPLATE_PARAM_KINDS:
+                constraints.extend(
+                    c
+                    for c in ast_inner(child)
+                    if isinstance(c, dict)
+                    and c.get("kind") == "ConceptSpecializationExpr"
+                )
+            elif _is_expression(child):
+                constraints.append(child)
+        if method is not None:
+            constraints.extend(c for c in ast_inner(method) if _is_expression(c))
+        names = _type_param_names(children)
         atoms: list[str] = []
         for expr in constraints:
             atoms.extend(self._atoms(expr, names, symbolic_refs=True))
-        self._record(TEMPLATE_KEY_PREFIX + name, encode_conjunctive(atoms), header)
+        return encode_conjunctive(atoms)
 
     # -- atoms ---------------------------------------------------------------
 

@@ -40,6 +40,7 @@ from .change_catalog.kinds import ChangeKind
 __all__ = [
     "CONCEPT_KEY_PREFIX",
     "CONJUNCTIVE_PREFIX",
+    "LAMBDA_KEY_PREFIX",
     "REF_ATOM_PREFIX",
     "TEMPLATE_KEY_PREFIX",
     "classify_constraint_change",
@@ -55,16 +56,22 @@ CONJUNCTIVE_PREFIX = "conj:"
 CONCEPT_KEY_PREFIX = "concept "
 #: ``AbiSnapshot.cxx_concept_constraints`` key of a constrained-or-not template.
 TEMPLATE_KEY_PREFIX = "template "
+#: The primary call template of a direct, named closure alias.
+LAMBDA_KEY_PREFIX = "lambda "
 #: A concept-id atom of a template's constraint: ``ref:<concept>@<args digest>``.
 REF_ATOM_PREFIX = "ref:"
 
 
 def split_table_key(key: str) -> tuple[str | None, str]:
     """Decode a ``cxx_concept_constraints`` key into ``(kind, name)``:
-    kind ``"concept"`` or ``"template"``, or ``None`` for any other key.
+    kind ``"concept"``, ``"template"``, or ``"lambda"``, or ``None`` for any other key.
     The one decoder of this module's own key encoding."""
     kind, sep, name = key.partition(" ")
-    if sep and f"{kind} " in (CONCEPT_KEY_PREFIX, TEMPLATE_KEY_PREFIX):
+    if sep and f"{kind} " in (
+        CONCEPT_KEY_PREFIX,
+        TEMPLATE_KEY_PREFIX,
+        LAMBDA_KEY_PREFIX,
+    ):
         return kind, name
     return None, key
 
