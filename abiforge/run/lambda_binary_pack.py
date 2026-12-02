@@ -17,6 +17,8 @@ from abiforge.model.lambda_binary_pack import (
     ESCAPE_CLIENT,
     FORMS,
     HEADS,
+    LITERAL_CLIENTS,
+    LITERAL_FORMS,
     VALUE_CLIENTS,
     VALUE_EDIT_CLIENTS,
     VALUE_EDIT_REFERENCE_CLIENTS,
@@ -25,6 +27,8 @@ from abiforge.model.lambda_binary_pack import (
     expected_acceptance,
     header,
     literal_acceptance,
+    literal_form_acceptance,
+    literal_form_header,
     literal_header,
     one_edit,
     value_acceptance,
@@ -45,6 +49,7 @@ if TYPE_CHECKING:
 TABLE = Path(__file__).resolve().parents[2] / "formal/fixtures/lambda_binary_pack.csv"
 VALUE_TABLE = TABLE.with_name("lambda_binary_value_pack.csv")
 VALUE_EDITS_TABLE = TABLE.with_name("lambda_binary_value_edits.csv")
+LITERAL_TABLE = TABLE.with_name("lambda_binary_literal_seeds.csv")
 CHANGED = "CONCEPT_CONSTRAINT_CHANGED"
 
 
@@ -136,8 +141,14 @@ def replay(
     reduced: bool,
     value_pack: bool = False,
     all_edits: bool = False,
+    literal_seeds: bool = False,
 ) -> dict[str, object]:
-    if all_edits:
+    if literal_seeds:
+        if all_edits or value_pack:
+            raise ValueError("literal seeds use a type pack")
+        clients, reference_clients = LITERAL_CLIENTS, len(LITERAL_CLIENTS)
+        acceptance, table = literal_form_acceptance, LITERAL_TABLE
+    elif all_edits:
         value_pack = True
         clients, reference_clients = VALUE_EDIT_CLIENTS, VALUE_EDIT_REFERENCE_CLIENTS
         acceptance, table = value_edit_acceptance, VALUE_EDITS_TABLE
@@ -151,11 +162,16 @@ def replay(
     if standard is None:
         raise ValueError(f"{cc} cannot select {edition}")
     flag = f"-std={standard}"
-    render, form_count, preamble = (
-        (value_header, len(VALUE_FORMS), VALUE_PREAMBLE)
-        if value_pack
-        else (header, len(FORMS), CLIENT_PREAMBLE)
-    )
+    if literal_seeds:
+        render, form_count, preamble = (
+            literal_form_header,
+            len(LITERAL_FORMS),
+            CLIENT_PREAMBLE,
+        )
+    elif value_pack:
+        render, form_count, preamble = value_header, len(VALUE_FORMS), VALUE_PREAMBLE
+    else:
+        render, form_count, preamble = header, len(FORMS), CLIENT_PREAMBLE
     check_cxx20_rejects_explicit_object(root, cc, render((0, False)))
     states = tuple(product(range(form_count), (False, True)))
     releases = {
@@ -197,7 +213,7 @@ def replay(
         return old[0], new[0], releases[old][1][client], releases[new][1][client]
 
     projection = [observe(row) for row in canonical]
-    if all_edits and projection != [
+    if (all_edits or literal_seeds) and projection != [
         (old, new, bool(before), bool(after)) for old, new, _, before, after in rows
     ]:
         raise ValueError("compiler outcomes differ from the exported Lean rows")
@@ -223,7 +239,7 @@ def replay(
             None,
             f"{form} equivalent clause placement",
         )
-    if not value_pack:
+    if not value_pack and not literal_seeds:
         _check_controls(
             root,
             cc,
@@ -252,6 +268,11 @@ def main() -> None:
     parser.add_argument("--reduced", action="store_true")
     parser.add_argument("--value-pack", action="store_true")
     parser.add_argument(
+        "--literal-seeds",
+        action="store_true",
+        help="Replay all ordered pairs of plain and negated Boolean literals",
+    )
+    parser.add_argument(
         "--all-edits",
         action="store_true",
         help="Replay all integer-pack form pairs, including simultaneous edits",
@@ -266,6 +287,7 @@ def main() -> None:
             reduced=args.reduced,
             value_pack=args.value_pack,
             all_edits=args.all_edits,
+            literal_seeds=args.literal_seeds,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

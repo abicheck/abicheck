@@ -12,6 +12,7 @@ VALUE_FORMS = tuple(
     (operator, seed, target) for operator, seed in FORMS for target in (0, 1)
 )
 CLIENT_ARGUMENTS = tuple(product(PACKS, (False, True)))
+LITERAL_FORMS = tuple(product(("&&", "||"), (False, True), (False, True)))
 
 
 def _render(trailing: bool, constraint: str) -> str:
@@ -61,14 +62,26 @@ def value_header(state: State) -> str:
     )
 
 
-def literal_header(operator: str, seed: bool | None) -> str:
-    fold = (
-        f"(HasA<Args> {operator} ...)"
-        if seed is None
-        else f"(HasA<Args> {operator} ... {operator} {str(seed).lower()})"
-    )
+def _literal_header(operator: str, initializer: str | None, trailing: bool) -> str:
+    fold = f"(HasA<Args> {operator} ..."
+    if initializer is not None:
+        fold += f" {operator} {initializer}"
     # The receiver escape keeps even an absorbing false conjunction satisfiable.
-    return _render(True, f"HasB<Receiver> || {fold}")
+    return _render(trailing, f"HasB<Receiver> || {fold})")
+
+
+def literal_header(operator: str, seed: bool | None) -> str:
+    return _literal_header(operator, None if seed is None else str(seed).lower(), True)
+
+
+def literal_form_header(state: State) -> str:
+    form, trailing = state
+    operator, negated, raw = LITERAL_FORMS[form]
+    literal = str(raw).lower()
+    if trailing:
+        literal = f"({literal})"
+    initializer = f"!{literal}" if negated else literal
+    return _literal_header(operator, initializer, trailing)
 
 
 CLIENT_PREAMBLE = """\
@@ -81,14 +94,18 @@ template<class C, class R, bool Seed, class... A> concept HasAddress = requires 
 ESCAPE_CLIENT = "static_assert(HasAddress<api::Callback, api::OnlyB, false>);"
 
 
-def _client(pack: tuple[bool, ...], seed: bool) -> str:
+def _client(pack: tuple[bool, ...], seed: bool, receiver: str = "Neither") -> str:
     arguments = "".join(
         ", api::OnlyA" if marked else ", api::Neither" for marked in pack
     )
-    return f"static_assert(HasAddress<api::Callback, api::Neither, {str(seed).lower()}{arguments}>);"
+    return f"static_assert(HasAddress<api::Callback, api::{receiver}, {str(seed).lower()}{arguments}>);"
 
 
 CLIENTS = tuple(_client(pack, seed) for pack, seed in CLIENT_ARGUMENTS)
+LITERAL_CLIENTS = tuple(
+    _client(pack, False, "OnlyB" if escape else "Neither")
+    for pack, escape in CLIENT_ARGUMENTS
+)
 
 VALUE_PREAMBLE = """\
 #include "api.hpp"
@@ -160,3 +177,11 @@ def value_edit_acceptance(form: int) -> tuple[bool, ...]:
 def literal_acceptance(operator: str, seed: bool | None) -> tuple[bool, ...]:
     initializer = (operator == "&&") if seed is None else seed
     return tuple(_evaluate(operator, pack, initializer) for pack, _ in CLIENT_ARGUMENTS)
+
+
+def literal_form_acceptance(form: int) -> tuple[bool, ...]:
+    operator, negated, raw = LITERAL_FORMS[form]
+    return tuple(
+        escape or _evaluate(operator, pack, raw != negated)
+        for pack, escape in CLIENT_ARGUMENTS
+    )

@@ -84,8 +84,6 @@ def _boolean_initializer(node: dict[str, Any]) -> bool:
     initializer = _without_parens(node)
     if initializer is None or (initializer.get("type") or {}).get("qualType") != "bool":
         return False
-    if initializer.get("kind") == "CXXBoolLiteralExpr":
-        return isinstance(initializer.get("value"), bool)
     if initializer.get("kind") == "UnaryOperator" and initializer.get("opcode") == "!":
         children = ast_inner(initializer)
         if len(children) != 1 or not isinstance(children[0], dict):
@@ -93,6 +91,8 @@ def _boolean_initializer(node: dict[str, Any]) -> bool:
         initializer = _without_parens(children[0])
         if initializer is None:
             return False
+    if initializer.get("kind") == "CXXBoolLiteralExpr":
+        return isinstance(initializer.get("value"), bool)
     declaration = initializer.get("referencedDecl")
     return (
         initializer.get("kind") == "DeclRefExpr"

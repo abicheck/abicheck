@@ -205,6 +205,8 @@ jobs:
           diff -u ../fixtures/lambda_binary_value_pack.csv "$RUNNER_TEMP/lambda-binary-value-pack.csv"
           lake env lean --run LambdaBinaryValueEditsExport.lean > "$RUNNER_TEMP/lambda-binary-value-edits.csv"
           diff -u ../fixtures/lambda_binary_value_edits.csv "$RUNNER_TEMP/lambda-binary-value-edits.csv"
+          lake env lean --run LambdaBinaryLiteralSeedsExport.lean > "$RUNNER_TEMP/lambda-binary-literal-seeds.csv"
+          diff -u ../fixtures/lambda_binary_literal_seeds.csv "$RUNNER_TEMP/lambda-binary-literal-seeds.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -551,6 +553,9 @@ jobs:
             python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/language/lambda-binary-pack-c++23.json" \
               --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
           PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/language/lambda-binary-literal-seeds-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 --literal-seeds ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
             python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/language/lambda-binary-value-pack-c++23.json" \
               --cc "$CXX" --backend "$modern_backend" --std c++23 --all-edits ${selection[@]+"${selection[@]}"}
           python -m formal.experiments.constraint_overload "$RUNNER_TEMP/language/constraint-overload.json" \
@@ -646,6 +651,8 @@ jobs:
               --std c++26 --cc clang++ --backend "$backend" --value-pack --reduced
             python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/language/lambda-binary-pack-c++26-$backend.json" \
               --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/language/lambda-binary-literal-seeds-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --literal-seeds --reduced
             python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/language/lambda-binary-value-pack-c++26-$backend.json" \
               --std c++26 --cc clang++ --backend "$backend" --all-edits --reduced
             for std in c++20 c++23 c++26; do
@@ -735,6 +742,8 @@ jobs:
                 --std "c++$EDITION" --backend "$backend" --value-pack
               python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/lambda-binary-pack-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"
+              python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/lambda-binary-literal-seeds-$backend.json" \
+                --std "c++$EDITION" --backend "$backend" --literal-seeds
               python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/lambda-binary-value-pack-$backend.json" \
                 --std "c++$EDITION" --backend "$backend" --all-edits
             fi

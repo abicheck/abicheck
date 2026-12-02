@@ -11,7 +11,12 @@ from pathlib import Path
 import pytest
 
 from abicheck.serialization import load_snapshot, save_snapshot
-from abiforge.model.lambda_binary_pack import header, literal_header, value_header
+from abiforge.model.lambda_binary_pack import (
+    header,
+    literal_form_header,
+    literal_header,
+    value_header,
+)
 from abiforge.model.lambda_constraints import ALIAS, KEY, OTHER_KEY, SIBLING_KEY
 from abiforge.run.lambda_static import build_release
 from abiforge.run.single_factors import inspect
@@ -84,6 +89,9 @@ def test_binary_lambda_pack_folds_survive_saved_compare(
             ("left", header((0, False), left=True)),
             ("true", literal_header("&&", True)),
             ("false", literal_header("&&", False)),
+            ("not-true", literal_form_header((3, False))),
+            ("not-true-trailing", literal_form_header((3, True))),
+            ("not-false", literal_form_header((2, True))),
             ("unary", literal_header("&&", None)),
         )
         transitions = (
@@ -93,6 +101,11 @@ def test_binary_lambda_pack_folds_survive_saved_compare(
             ("and", "left", True),
             ("true", "false", True),
             ("false", "true", True),
+            ("true", "not-true", True),
+            ("false", "not-true", True),
+            ("not-true", "false", True),
+            ("true", "not-false", True),
+            ("not-true", "not-true-trailing", False),
             ("true", "unary", True),
         )
     paths = {}
@@ -116,7 +129,7 @@ def test_binary_lambda_pack_folds_survive_saved_compare(
     primary = {
         value for label, value in constraints.items() if not label.endswith("-trailing")
     }
-    assert len(primary) == (5 if value_pack else 7)
+    assert len(primary) == (5 if value_pack else 9)
 
     for before, after, changed in transitions:
         assert (constraints[before] != constraints[after]) == changed

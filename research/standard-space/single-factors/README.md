@@ -850,6 +850,50 @@ python -m abiforge.run.lambda_binary_pack lambda-binary-value-edits-full.json --
 python -m abiforge.run.lambda_binary_pack lambda-binary-value-edits-compact.json --std c++23 --all-edits --reduced
 ```
 
+### C++23 plain and negated Boolean literal initializers
+
+AbiForge crosses `&&` and `||` with `false`, `true`, `!false` and
+`!true`. Each form has a leading requires-clause and a trailing
+spelling with parentheses around the literal. The clients use eight
+type packs and two receiver types. One receiver satisfies an
+independent alternative so even a conjunction with a false
+initializer can have valid specializations.
+
+Lean proves that the receiver alternative and the pack's `all` and
+`any` results determine acceptance at any pack length. The exact
+minimum is **156 of 4096** rows for the ordered forms and the before
+and after acceptance results.
+
+| Minimum per directed form pair | Directed pairs |
+| ---: | ---: |
+| 1 | 4 |
+| 2 | 36 |
+| 3 | 16 |
+| 4 | 8 |
+
+For example, both `|| true` and `|| !false` accept every modeled
+client, so one client covers their directed comparison. Changing
+`&& false` to `&& true` requires three clients. Comparing
+`&& true` with `|| false` requires four.
+
+Lean proves that negating the opposite literal preserves acceptance
+for every pack and receiver in this model. Abicheck keeps the authored
+literal and its unary operator in the constraint fingerprint. Thus
+`false` and `!true` have the same acceptance and distinct constraint
+atoms. The saved comparison attributes this difference to the alias
+and verifies that equivalent parenthesized spellings keep the same
+atom. GCC 14.2 and Clang 19.1.7 check the exported acceptance results in
+C++23 and C++26. Both schedules compile all 256 header and client
+combinations. The full schedule compares 256 release pairs, and the
+compact schedule compares 64, with both header frontends. Longer initializer
+expressions, macro operators and overload ordering have separate open
+coverage obligations.
+
+```sh
+python -m abiforge.run.lambda_binary_pack lambda-binary-literal-seeds-full.json --std c++23 --literal-seeds
+python -m abiforge.run.lambda_binary_pack lambda-binary-literal-seeds-compact.json --std c++23 --literal-seeds --reduced
+```
+
 ### How many scenarios a rule needs
 
 The minimum depends on which observations the schedule preserves. This
