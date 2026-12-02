@@ -177,8 +177,7 @@ class AbiSnapshot:
     # (extract/headers/concept_scan.py, extractor generation 41). True: one is
     # declared and its constraints were not observed. False: the scan found
     # none. None: no scan ran (another producer, or an older dump). Persisted
-    # as the ``abicheck.cxx_concept_header_scan`` extension fact of the debug
-    # section (storage/extension_fact_catalog.py), not as a section key.
+    # as the debug extension fact ``abicheck.cxx_concept_header_scan``.
     cxx_concept_header_scan: bool | None = field(default=None, kw_only=True)
     cxx_concept_constraints: dict[str, str] | None = field(default=None, kw_only=True)
     enum_using_bindings: dict[str, dict[str, str] | None] | None = field(
@@ -187,6 +186,7 @@ class AbiSnapshot:
     pack_index_constant_values: dict[str, str] | None = field(
         default=None, kw_only=True
     )
+    lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
     class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
     cxx_template_defaults: dict[str, TemplateDefaults] | None = field(
         default=None, kw_only=True

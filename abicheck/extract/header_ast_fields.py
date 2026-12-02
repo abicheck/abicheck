@@ -51,11 +51,13 @@ from ..model.fact import Fact
 from ..model.identity import EntityId
 from ..model.semantic_ir import SemanticIR
 from ..model.template_default_table import TemplateDefaults
+from ..model.vocabulary import ScopeOrigin
 from ..storage.header_ast_cache import (
     ast_acquisition_active,
     retain_ast_context_object,
     run_ast_acquisition,
 )
+from .declaration_provenance import classify_origin
 from .extraction_limitations import (
     parser_limitations,
     provenance_with_limitations,
@@ -116,6 +118,7 @@ class HeaderAstFields:
     pack_index_constant_values: dict[str, str] | None = field(
         default=None, kw_only=True
     )
+    lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
     typedef_entity_ids: dict[str, EntityId]
     constant_entity_ids: dict[str, EntityId]
     semantic_ir: SemanticIR
@@ -156,6 +159,7 @@ class HeaderAstFields:
             "class_template_min_args": self.class_template_min_args,
             "std_reexports": self.std_reexports,
             "pack_index_constant_values": self.pack_index_constant_values,
+            "lambda_call_static": self.lambda_call_static,
             "enum_using_bindings": self.enum_using_bindings,
         }
 
@@ -193,6 +197,40 @@ def _pack_index_values(
     else:
         return None
     return {name: value for name, value in values.items() if name in constants} or None
+
+
+def _lambda_call_static(
+    parser: object, producer: str, aliases: dict[str, str]
+) -> dict[str, bool] | None:
+    from xml.etree.ElementTree import Element
+
+    from .headers.castxml.clang_semantics import load_clang_semantics
+    from .headers.clang.lambda_aliases import lambda_alias_rows
+
+    if not getattr(parser, "_have_public_set", False):
+        return None
+    root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
+    if producer == "castxml" and isinstance(root, Element):
+        rows = load_clang_semantics(root).lambda_aliases
+    elif (
+        producer == "clang"
+        and isinstance(root, dict)
+        and getattr(parser, "_is_cxx", False)
+    ):
+        rows = lambda_alias_rows(root)
+    else:
+        return None
+    if rows is None:
+        return None
+    headers = getattr(parser, "_pub_header_segs", [])
+    directories = getattr(parser, "_pub_dir_segs", [])
+    return {
+        name: static
+        for name, (file, static) in rows.items()
+        if name in aliases
+        and classify_origin(file, headers, directories, have_public_set=True)
+        is ScopeOrigin.PUBLIC_HEADER
+    }
 
 
 def _enum_using_bindings(
@@ -361,6 +399,7 @@ def _parse_header_ast_legacy(
         typedefs_qualified=typedefs_qualified,
         constants=constants,
         pack_index_constant_values=_pack_index_values(parser, producer, constants),
+        lambda_call_static=_lambda_call_static(parser, producer, typedefs_qualified),
         enum_using_bindings=_enum_using_bindings(parser, producer),
         typedef_entity_ids=typedef_entity_ids,
         typedef_abi_facts=parser.parse_typedef_abi_facts(),

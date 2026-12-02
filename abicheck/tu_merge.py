@@ -727,9 +727,8 @@ def merge_fragments(
     # Any contributing fragment's AST provenance is representative: ADR-050
     # D3 rejects a manifest declaring different compilers/target triples
     # across TUs at parse time (dump_manifest.py -- compiler/target are
-    # base-profile-only fields), so every fragment here was produced by the
-    # same toolchain by construction. `ordered[0]` (not `fragments[0]`) so
-    # the choice is itself order-independent.
+    # base-profile-only fields), so each fragment uses the same toolchain.
+    # Use ordered[0] to keep the choice independent of input order.
     representative = ordered[0]
     # resolved_lang_mode (Codex review, fresh evidence) is NOT one of the
     # toolchain-identity facts the comment above guarantees uniform -- a
@@ -791,6 +790,7 @@ def merge_fragments(
         pack_index_constant_values=merge_public_tables(
             t.pack_index_constant_values for t in ordered
         ),
+        lambda_call_static=merge_public_tables(t.lambda_call_static for t in ordered),
         enum_using_bindings=representative.enum_using_bindings
         if len(ordered) == 1
         else None,

@@ -1382,8 +1382,7 @@ def _diff_unions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
 @registry.detector("typedefs")
 def _diff_typedefs(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
-    """The typedef family, migrated onto the ``SemanticIR`` read index
-    (ADR-063 Phase 6's first checker cutover).
+    """The typedef family uses the ``SemanticIR`` read index (ADR-063 Phase 6).
 
     What stays here is only the *comparison-level* half: the two
     snapshot-wide decisions a typedef cannot answer for itself
@@ -1411,4 +1410,5 @@ def _diff_typedefs(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         exclude_stdlib_namespaces=_exclude_stdlib_namespaces(old, new),
         suppress_removed=_removals_are_unconfirmed(old, new),
         is_non_abi_surface_type=_is_non_abi_surface_type,
+        lambda_call_static=(old.lambda_call_static, new.lambda_call_static),
     )

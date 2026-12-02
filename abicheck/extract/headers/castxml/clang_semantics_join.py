@@ -73,6 +73,11 @@ from ..clang.deleted_comparisons import (
     deleted_comparison_rows,
 )
 from ..clang.functions import _function_qualifiers
+from ..clang.lambda_aliases import (
+    LambdaAliasRows,
+    decode_lambda_alias_rows,
+    lambda_alias_rows,
+)
 from ..clang.pack_index_values import pack_index_constant_values
 from ..clang.qualifiers import is_noexcept_qualifier
 from ..clang.template_default_entries import (
@@ -97,8 +102,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: Version 11 also carries deleted hidden ordering and generated hidden equality.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v11"
+#: Version 12 carries the static-call-operator state of direct lambda aliases.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v12"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -346,6 +351,7 @@ _Sidecar = tuple[
     EnumUsingRows | None,
     dict[str, list[str]],
     DeletedComparisonRows,
+    LambdaAliasRows,
 ]
 
 
@@ -354,7 +360,8 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
         return None
     orders = payload.get("designator_orders")
     deleted = decode_deleted_comparison_rows(payload.get("deleted_comparisons"))
-    if deleted is None:
+    lambdas = decode_lambda_alias_rows(payload.get("lambda_aliases"))
+    if deleted is None or lambdas is None:
         return None
     if not isinstance(orders, dict) or not all(
         isinstance(name, str)
@@ -425,6 +432,7 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
         enum_using,
         orders,
         deleted,
+        lambdas,
     )
 
 
@@ -442,6 +450,7 @@ def _with_semantics(
     enum_using: EnumUsingRows | None = None,
     orders: dict[str, list[str]] | None = None,
     deleted: DeletedComparisonRows | None = None,
+    lambdas: LambdaAliasRows | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -460,6 +469,7 @@ def _with_semantics(
                 "enum_using_rows": enum_using,
                 "designator_orders": orders,
                 "deleted_comparisons": deleted,
+                "lambda_aliases": lambdas,
             },
             sort_keys=True,
         ),
@@ -597,6 +607,7 @@ def join_clang_semantics(
             enum_using,
             orders,
             deleted,
+            lambdas,
         ) = cached
         return _with_semantics(
             root,
@@ -612,6 +623,7 @@ def join_clang_semantics(
             enum_using,
             orders,
             deleted,
+            lambdas,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -660,6 +672,7 @@ def join_clang_semantics(
     enum_using = enum_using_rows(clang_root) if cxx else None
     orders = designator_orders(clang_root) if cxx else {}
     deleted = deleted_comparison_rows(clang_root) if cxx else []
+    lambdas = lambda_alias_rows(clang_root) if cxx else {}
     deps = clang_parse.manifest()
     if deps is not None and cache_dep_manifest.write_sidecar(entry, deps):
         store.publish(
@@ -676,6 +689,7 @@ def join_clang_semantics(
                 "enum_using_rows": enum_using,
                 "designator_orders": orders,
                 "deleted_comparisons": deleted,
+                "lambda_aliases": lambdas,
             },
             (),
         )
@@ -693,4 +707,5 @@ def join_clang_semantics(
         enum_using,
         orders,
         deleted,
+        lambdas,
     )

@@ -325,14 +325,9 @@ def _str_map(value: Any) -> dict[str, str]:
     return dict(sorted(value.items()))
 
 
-#: The public headers' C++20 concepts and template constraints the clang
-#: header backend modelled (``AbiSnapshot.cxx_concept_constraints``, extractor
-#: generation 42; keys and encoding in ``model/concept_constraint.py``).
-#: Written on the ``debug`` section whenever a run modelled them, the empty
-#: map included. Absent, nothing was modelled: no constraint change can be
-#: assessed and the concept scan's coverage gap stays named. An older reader
-#: that ignores it keeps that gap and reports no concept change -- what it
-#: always did -- so it is optional.
+#: Public C++20 constraints collected by Clang, including an observed empty
+#: map. When absent, constraint coverage stays unknown. Older readers
+#: preserve that gap. Encoding is defined in model/concept_constraint.py.
 CXX_CONCEPT_CONSTRAINTS: ExtensionFact[dict[str, str]] = ExtensionFact(
     name="abicheck.cxx_concept_constraints",
     section="debug",
@@ -351,6 +346,25 @@ PACK_INDEX_CONSTANT_VALUES: ExtensionFact[dict[str, str]] = ExtensionFact(
     owner="ADR-062",
     encode=_str_map,
     decode=_str_map,
+)
+
+
+def _bool_map(value: Any) -> dict[str, bool]:
+    if not isinstance(value, dict) or not all(
+        isinstance(k, str) and type(v) is bool for k, v in value.items()
+    ):
+        raise TypeError("expected a string-to-boolean map")
+    return dict(sorted(value.items()))
+
+
+LAMBDA_CALL_STATIC: ExtensionFact[dict[str, bool]] = ExtensionFact(
+    name="abicheck.lambda_call_static",
+    section="debug",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="the staticness of lambda call operators was not observed",
+    owner="ADR-062",
+    encode=_bool_map,
+    decode=_bool_map,
 )
 
 
@@ -762,6 +776,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         CU_STACK_PROTECTOR,
         PLAIN_CHAR_ENCODINGS,
         PACK_INDEX_CONSTANT_VALUES,
+        LAMBDA_CALL_STATIC,
         ENUM_USING_BINDINGS,
         CXX_CONCEPT_HEADER_SCAN,
         CXX_CONCEPT_CONSTRAINTS,

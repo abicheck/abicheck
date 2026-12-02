@@ -220,6 +220,7 @@ def run_tu_fragment(
         cxx_template_defaults=fields.cxx_template_defaults,
         class_template_min_args=fields.class_template_min_args,
         pack_index_constant_values=fields.pack_index_constant_values,
+        lambda_call_static=fields.lambda_call_static,
         enum_using_bindings=fields.enum_using_bindings,
         std_reexports=fields.std_reexports,
         extraction_provenance=fields.extraction_provenance,
@@ -473,19 +474,10 @@ def run_tu_loop(
     explicit_public_paths = [str(p) for p in public_header_paths]
     explicit_public_dirs = [str(d) for d in public_header_dirs]
 
-    # Codex review, PR #840: the streaming pruner's root set must match
-    # `extract.dump_manifest_roots.dump_manifest_header_roots`'s own computation exactly
-    # -- the *manifest-wide* union across every TU's own `forced_includes`/
-    # `project_owned` includes, not just the one TU currently being parsed.
-    # A per-TU-only slice (this function's own siblings compute one, for
-    # the legacy single-TU call that has no "other TUs" to union with)
-    # misses a root a *different* TU declares ownership of -- e.g. a
-    # non-contributing support TU that owns a shared include directory --
-    # letting the current TU's own declaration under that same directory
-    # be misclassified as a dependency and permanently pruned, even though
-    # the authoritative post-hoc filter would retain it via the real union.
-    # Computed once here (this is the one place that sees every TU) and
-    # passed down unchanged to every TU's own `run_tu_fragment` call.
+    # Use the manifest-wide header roots from dump_manifest_header_roots.
+    # A support TU can own a shared include directory. A worker with only
+    # its own roots could prune declarations that the final scope retains.
+    # Every run_tu_fragment call receives the same union.
     manifest_pruning_roots = tuple(
         resolved_public_paths
         + resolved_public_dirs
@@ -538,8 +530,7 @@ def run_tu_loop(
         public_header_paths=explicit_public_paths,
         public_header_dirs=explicit_public_dirs,
     )
-    # ADR-063 Phase 6: built from the raw, pre-merge `fragments`, not
-    # `merged`'s own already-folded flat fields -- see the docstring below.
+    # ADR-063 Phase 6 builds the IR from the pre-merge fragments.
     return _dataclasses_replace(
         merged,
         semantic_ir=manifest_semantic_ir(fragments),
@@ -580,6 +571,7 @@ class ElfHeaderAstResult:
     pack_index_constant_values: dict[str, str] | None = field(
         default=None, kw_only=True
     )
+    lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
     std_reexports: dict[str, str] | None = None
@@ -598,6 +590,7 @@ class ElfHeaderAstResult:
             "class_template_min_args": self.class_template_min_args,
             "std_reexports": self.std_reexports,
             "pack_index_constant_values": self.pack_index_constant_values,
+            "lambda_call_static": self.lambda_call_static,
             "enum_using_bindings": self.enum_using_bindings,
         }
 
@@ -749,6 +742,7 @@ def resolve_header_ast_result(
             cxx_template_defaults=fragment.cxx_template_defaults,
             class_template_min_args=fragment.class_template_min_args,
             pack_index_constant_values=fragment.pack_index_constant_values,
+            lambda_call_static=fragment.lambda_call_static,
             enum_using_bindings=fragment.enum_using_bindings,
             std_reexports=fragment.std_reexports,
             extraction_provenance=fragment.extraction_provenance,
@@ -779,6 +773,7 @@ def resolve_header_ast_result(
         cxx_template_defaults=merged.cxx_template_defaults,
         class_template_min_args=merged.class_template_min_args,
         pack_index_constant_values=merged.pack_index_constant_values,
+        lambda_call_static=merged.lambda_call_static,
         enum_using_bindings=merged.enum_using_bindings,
         std_reexports=merged.std_reexports,
         extraction_provenance=merged.extraction_provenance,

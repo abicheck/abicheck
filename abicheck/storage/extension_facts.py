@@ -57,6 +57,7 @@ from .extension_fact_catalog import (
     EXPORT_READ,
     EXTENSION_FACTS,
     FINAL_MEMBER_FUNCTIONS,
+    LAMBDA_CALL_STATIC,
     LEGACY_BITFIELD_UNITS,
     MACHO_OBJECT_SIZES,
     NOEXCEPT_UNOBSERVED,
@@ -741,8 +742,6 @@ def apply_model_extension_facts(snap: Any) -> None:
         return
     if _blocked_reason(snap, CXX_CONCEPT_HEADER_SCAN.section) is not None:
         return
-    # A stored value that does not decode would read as "no scan" -- the
-    # same no-gap answer as a clean run. Refuse it, as for export_read.
     raise SnapshotError(
         "snapshot's cxx_concept_header_scan extension fact is unreadable: "
         + "; ".join(str(d) for d in scan.diagnostics)
@@ -756,6 +755,7 @@ _RECORD_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
 _HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("enum_using_bindings", ENUM_USING_BINDINGS),
     ("pack_index_constant_values", PACK_INDEX_CONSTANT_VALUES),
+    ("lambda_call_static", LAMBDA_CALL_STATIC),
     ("cxx_concept_constraints", CXX_CONCEPT_CONSTRAINTS),
     ("class_template_min_args", CLASS_TEMPLATE_MIN_ARGS),
     ("cxx_template_defaults", CXX_TEMPLATE_DEFAULTS),

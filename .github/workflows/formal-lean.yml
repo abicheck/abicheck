@@ -179,6 +179,8 @@ jobs:
           diff -u ../fixtures/comparison_families.csv "$RUNNER_TEMP/comparison-families.csv"
           lake env lean --run HiddenFriendEqualityExport.lean > "$RUNNER_TEMP/hidden-friend-equality.csv"
           diff -u ../fixtures/hidden_friend_equality.csv "$RUNNER_TEMP/hidden-friend-equality.csv"
+          lake env lean --run LambdaStaticExport.lean > "$RUNNER_TEMP/lambda-static.csv"
+          diff -u ../fixtures/lambda_static.csv "$RUNNER_TEMP/lambda-static.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -483,6 +485,8 @@ jobs:
             modern_backend=clang
           fi
           modern="$RUNNER_TEMP/language/modern-client-matrix"
+          python -m abiforge.run.lambda_static "$RUNNER_TEMP/language/lambda-static-c++23.json" \
+            --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
           python -m formal.experiments.constraint_overload "$RUNNER_TEMP/language/constraint-overload.json" \
             --cc "$CXX" --backend "$modern_backend" ${selection[@]+"${selection[@]}"}
           for std in c++17 c++20 c++23; do
@@ -550,6 +554,8 @@ jobs:
               --std c++26 --cc clang++ --backend "$backend" --hidden-friends --reduced
             python -m abiforge.run.hidden_friend_equality "$RUNNER_TEMP/language/hidden-friend-equality-c++26-$backend.json" \
               --std c++26 --cc clang++ --backend "$backend" --reduced
+            python -m abiforge.run.lambda_static "$RUNNER_TEMP/language/lambda-static-c++26-$backend.json" \
+              --std c++26 --cc clang++ --backend "$backend" --reduced
             for std in c++20 c++23 c++26; do
               python -m abiforge.run.using_enum "$RUNNER_TEMP/language/using-enum-$std-$backend.json" \
                 --std "$std" --cc clang++ --backend "$backend" --reduced
@@ -610,6 +616,10 @@ jobs:
           for backend in castxml clang; do
             python -m abiforge.run.parameter_interactions "$RUNNER_TEMP/parameter-$backend.json" \
               --std "c++$EDITION" --backend "$backend" --reference
+            if (( EDITION >= 23 )); then
+              python -m abiforge.run.lambda_static "$RUNNER_TEMP/lambda-static-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
+            fi
             if (( EDITION >= 17 )); then
               python -m abiforge.run.line_markers "$RUNNER_TEMP/line-markers-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"

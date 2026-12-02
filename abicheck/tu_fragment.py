@@ -97,6 +97,7 @@ class TuFragment:
     pack_index_constant_values: dict[str, str] | None = field(
         default=None, kw_only=True
     )
+    lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
     std_reexports: dict[str, str] | None = None
@@ -149,6 +150,7 @@ class MergedTuFragments:
     pack_index_constant_values: dict[str, str] | None = field(
         default=None, kw_only=True
     )
+    lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
     #: Union of the TUs' tables (:func:`merged_std_reexports`): None when any TU
@@ -188,7 +190,7 @@ def merged_std_reexports(fragments: Iterable[TuFragment]) -> dict[str, str] | No
     return merge_public_tables(fragment.std_reexports for fragment in fragments)
 
 
-_Value = TypeVar("_Value", str, int)
+_Value = TypeVar("_Value", bound=str | int)
 
 
 def merge_public_tables(

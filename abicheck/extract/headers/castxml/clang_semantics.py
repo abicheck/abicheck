@@ -21,6 +21,7 @@ from ..clang.deleted_comparisons import (
     DeletedComparisonRows,
     decode_deleted_comparison_rows,
 )
+from ..clang.lambda_aliases import LambdaAliasRows, decode_lambda_alias_rows
 from ..clang.template_default_entries import (
     TemplateDefaultEntry,
     public_template_defaults,
@@ -48,6 +49,7 @@ class CastxmlClangSemantics:
         "record_call_traits",
         "designator_orders",
         "deleted_comparisons",
+        "lambda_aliases",
         "concepts",
         "constexpr",
         "mention_files",
@@ -73,10 +75,12 @@ class CastxmlClangSemantics:
         enum_using_rows: EnumUsingRows | None = None,
         designator_orders: dict[str, list[str]] | None = None,
         deleted_comparisons: DeletedComparisonRows | None = None,
+        lambda_aliases: LambdaAliasRows | None = None,
     ) -> None:
         self.class_template_arities = class_template_arities
         self.constexpr = constexpr or {}
         self.deleted_comparisons = deleted_comparisons or []
+        self.lambda_aliases = lambda_aliases
         self.record_call_traits = record_call_traits or {}
         self.designator_orders = {
             name: tuple(order) for name, order in (designator_orders or {}).items()
@@ -173,6 +177,7 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
         deleted_comparisons=decode_deleted_comparison_rows(
             loaded.get("deleted_comparisons")
         ),
+        lambda_aliases=decode_lambda_alias_rows(loaded.get("lambda_aliases")),
         pack_index_values=loaded.get("pack_index_values"),
         enum_using_rows=loaded.get("enum_using_rows"),
         class_template_arities=loaded.get("class_template_arities"),

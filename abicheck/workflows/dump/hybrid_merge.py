@@ -664,6 +664,11 @@ def merge_snapshots(castxml_snap: AbiSnapshot, clang_snap: AbiSnapshot) -> AbiSn
         # occurrences` filters `semantic_ir` against the identical set.
         constant_entity_ids=merged_constant_entity_ids,
         pack_index_constant_values=castxml_snap.pack_index_constant_values,
+        lambda_call_static=(
+            clang_snap.lambda_call_static
+            if clang_snap.lambda_call_static is not None
+            else castxml_snap.lambda_call_static
+        ),
         enum_using_bindings=castxml_snap.enum_using_bindings,
         # Only clang models concepts; its table (None when not modelled) wins.
         cxx_concept_constraints=clang_snap.cxx_concept_constraints,

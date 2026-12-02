@@ -44,19 +44,21 @@ earlier campaign.
 | C++14 | 269 / 269 | 269 | 4 | 0 |
 | C++17 | 274 / 274 | 274 | 30 | 0 |
 | C++20 | 307 / 332 | 307 | 61 | 25 |
-| C++23 | 307 / 351 | 307 | 62 | 44 |
-| C++26 | 310 / 407 | 310 | 65 | 97 |
+| C++23 | 309 / 351 | 309 | 64 | 42 |
+| C++26 | 312 / 407 | 312 | 67 | 95 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
 The replay column takes the union of heads in the earlier
 [paired receipts](paired-client-results.csv) and the acceptance, coroutine,
 preprocessor, line-marker, conditional-explicit, aggregate designator,
-three-way comparison, defaulted equality, hidden-friend equality, pack-index and enum-import
+three-way comparison, defaulted equality, hidden-friend equality, static lambdas,
+pack-index and enum-import
 replays at that exact edition. It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
-line-marker, conditional-explicit, aggregate designator, three-way comparison, defaulted equality, hidden-friend equality,
+line-marker, conditional-explicit, aggregate designator, three-way comparison,
+defaulted equality, hidden-friend equality, static lambdas,
 pack-index and enum-import
 schedules below. Annex A heads can have several alternatives with distinct
 semantic effects.
@@ -66,7 +68,8 @@ The C++26 lane replays 330 registered edits across 299 heads using GCC 14.2
 and Clang 19.1.7 for the frozen clients. The independent pack-index type and
 expression lanes add two heads, the enum-import lane adds two, and the GNU
 line-marker and conditional-explicit lanes add one each. The aggregate
-designator lane adds three in C++26 and three-way comparison adds two. The C++26
+designator lane adds three in C++26, three-way comparison adds two, and
+static lambdas add two. The C++26
 `class-property-specifier` witness exercises
 `final`, which used the `class-virt-specifier` head through C++23.
 Regenerate the C++26 column from the pinned source with
@@ -318,6 +321,40 @@ namespace declarations remain open.
 ```sh
 python -m abiforge.run.comparison_families hidden-comparisons-full.json --std c++20 --hidden-friends
 python -m abiforge.run.comparison_families hidden-comparisons-compact.json --std c++20 --hidden-friends --reduced
+```
+
+### C++23 static lambda call operators
+
+For a public alias of a direct lambda expression, taking the address of
+`operator()` yields a member function pointer or a function pointer
+depending on whether the operator is static. CastXML's unnamed closure
+type has the same spelling in both variants. Clang's compiler AST
+records staticness on the operator itself. The checker takes this fact
+from that node and attributes `typedef_base_changed` to the stable alias,
+including after snapshot reload. A second namespace's same-named alias
+stays fixed, and the binary exports only the stable anchor.
+
+Lean proves a minimum of **10 of 48** logical scenarios preserving the
+ordered pointer categories and the acceptance of frozen clients. For
+each identity pair, one client succeeds and one fails. Each changing
+pair needs three scenarios covering both rejection directions and the
+client that succeeds on both releases. The static variants permute
+`static constexpr` and `constexpr static`. The member variants use an
+ordinary and a mutable lambda. GCC and Clang check the four headers
+against every client, and abicheck compares 16 reference or four
+representative pairs, with spelling controls checked separately.
+
+An independent client calls `callback.operator()(1)` on a const
+closure. It distinguishes the two nonstatic variants even though both
+yield a member function pointer. That observation stays outside the
+10-scenario reduction. Strict C++20 rejects the static lambda. This
+adds `lambda-specifier` and `lambda-specifier-seq` in C++23 and C++26.
+Generic lambdas, explicit object parameters and indirect closure aliases
+remain open.
+
+```sh
+python -m abiforge.run.lambda_static lambda-static-full.json --std c++23
+python -m abiforge.run.lambda_static lambda-static-compact.json --std c++23 --reduced
 ```
 
 ### How many scenarios a rule needs

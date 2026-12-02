@@ -33,6 +33,10 @@ from abiforge.model.consumer_witnesses import (
     parameter_client,
     probe_manifest,
 )
+from abiforge.model.lambda_static import (
+    HEADS as LAMBDA_STATIC_HEADS,
+    MIN_EDITION as LAMBDA_STATIC_EDITION,
+)
 from abiforge.model.line_markers import (
     GRAMMAR_HEAD as LINE_MARKER_HEAD,
     MIN_EDITION as LINE_MARKER_EDITION,
@@ -104,6 +108,8 @@ def grammar_inventory():
             registered.update(DESIGNATOR_HEADS)
         if edition.year >= THREE_WAY_EDITION:
             registered.update(THREE_WAY_HEADS)
+        if edition.year >= LAMBDA_STATIC_EDITION:
+            registered.update(LAMBDA_STATIC_HEADS)
         if edition.year >= 2026:
             registered.add(CXX26_DESIGNATOR_HEAD)
         if edition.year >= MIN_EDITION:
