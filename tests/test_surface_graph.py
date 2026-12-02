@@ -747,6 +747,29 @@ class TestPublicEntityIdsNarrowsPublicRoots:
 
 
 class TestComputeSurfaceMetricsThreading:
+    def test_redeclarations_count_once_and_overloads_stay_distinct(self) -> None:
+        f = Function(name="f", mangled="_Z1fv", return_type="void", source_header="a.h")
+        overload = Function(
+            name="f", mangled="_Z1fi", return_type="void", source_header="a.h"
+        )
+        variable = Variable(
+            name="shared", mangled="shared", type="int", source_header="a.h"
+        )
+        snap = AbiSnapshot(
+            library="l",
+            version="1",
+            functions=[f, overload, f],
+            variables=[variable, variable],
+        )
+
+        metrics = compute_surface_metrics(snap)
+        assert (
+            metrics.public_functions,
+            metrics.public_variables,
+            metrics.exported_symbols,
+        ) == (2, 1, 3)
+        assert [(h.declared, h.exported) for h in metrics.header_coverage] == [(5, 3)]
+
     def test_public_functions_counts_by_entity_id_membership(self) -> None:
         from abicheck.model.identity import entity_id_for_function
 

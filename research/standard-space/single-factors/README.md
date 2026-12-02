@@ -43,9 +43,9 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | 2 | 0 |
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
-| C++20 | 325 / 332 | 325 | 79 | 7 |
-| C++23 | 337 / 351 | 337 | 93 | 14 |
-| C++26 | 340 / 407 | 340 | 96 | 67 |
+| C++20 | 326 / 332 | 326 | 80 | 6 |
+| C++23 | 338 / 351 | 338 | 94 | 13 |
+| C++26 | 341 / 407 | 341 | 97 | 66 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -58,8 +58,8 @@ operator, named Unicode, basic assembly, floating user-defined literal,
 built-in floating literal, narrow string array, character literal, elaborated
 enum parameter, preprocessing-operator, size-suffix, label, direct module
 export, module name, named module import, interface partition, global
-module fragment and conditional module preprocessor replays at that exact
-edition.
+module fragment, private module fragment and conditional module preprocessor
+replays at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -70,7 +70,8 @@ floating user-defined literal, built-in floating literal, narrow string array,
 character literal, elaborated enum parameter, preprocessing-operator,
 size-suffix, label, direct module export, module name, named module import
 and interface partition schedules below, plus the shared global module and
-conditional module preprocessor fragment schedule. The explicit-object
+conditional module preprocessor fragment schedule and the private module
+fragment projection. The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
@@ -93,6 +94,35 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Definitions in private module fragments
+
+The `private-module-fragment` witness moves each of two non-inline
+C-linkage definitions independently across `module :private;`. An
+equivalent declaration remains before the fragment. A separate edit
+toggles each declaration's export. Clang builds and runs the importers
+that can see the declarations and confirms that the ELF export names
+and a frozen binary client stay stable.
+
+The existing Lean module export schedule proves a minimum of 16 of 256
+ordered pairs for the two importer visibility bits on each side. The
+compact run builds all 16 releases and checks the 12 placement controls.
+It preserves the direct export findings and confirms that moving a
+definition alone leaves the public symbol count unchanged. The compiler
+profile is Clang in C++20, C++23 and C++26. GCC 14 and 15 diagnose the
+private fragment as unimplemented.
+
+abicheck counts each public or exported symbol once while keeping the
+separate declaration occurrences in the snapshot. Removing an export
+still produces `API_BREAK` with the same ELF symbol. The witness covers
+ordinary non-inline definitions with direct C linkage. Inline
+definition requirements, templates, and private fragment preprocessor
+alternatives remain open.
+
+```bash
+python -m formal.experiments.module_exports private-module-full.json --std c++20 --private-fragment
+python -m formal.experiments.module_exports private-module-compact.json --std c++20 --private-fragment --reduced
+```
 
 ### Global module fragments with literal includes
 

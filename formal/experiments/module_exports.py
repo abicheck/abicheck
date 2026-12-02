@@ -24,6 +24,7 @@ from abiforge.model.module_exports import (
     importer,
     interface,
 )
+from abiforge.model.private_module_fragment import interface as private_interface
 from abiforge.run.single_factors import run
 from abiforge.run.toolchains import std_flag_for_driver
 
@@ -34,15 +35,22 @@ EDITIONS = ("c++20", "c++23", "c++26")
 
 
 def build(
-    root: Path, state: State, standard: str, compiler: str
+    root: Path,
+    state: State,
+    standard: str,
+    compiler: str,
+    *,
+    private_fragment: bool = False,
 ) -> tuple[Path, tuple[bool, bool]]:
     root.mkdir()
     source, library = root / "api.cppm", root / "libprobe.so"
-    source.write_text(interface(state))
+    source.write_text(
+        private_interface(state) if private_fragment else interface(state)
+    )
     flag = f"-std={standard}"
     flags = compile_interface(root, source, MODULE, standard, compiler)
     objects = ["provider.o"]
-    if state[2] == 2:
+    if state[2] == 2 and not private_fragment:
         source_impl = root / "implementation.cpp"
         source_impl.write_text(implementation())
         run(
@@ -136,14 +144,25 @@ def check_pair(
     return dict(verdict=verdict, findings=findings)
 
 
-def replay(root: Path, edition: str, compiler: str, *, reduced: bool) -> dict:
+def replay(
+    root: Path,
+    edition: str,
+    compiler: str,
+    *,
+    reduced: bool,
+    private_fragment: bool = False,
+) -> dict:
     standard = std_flag_for_driver(compiler, STANDARD_BY_NAME[edition])
     if standard is None:
         raise ValueError(f"{compiler} does not support {edition}")
     snapshots, outcomes = {}, {}
     for state in STATES:
         path, observed = build(
-            root / "-".join(str(int(x)) for x in state), state, standard, compiler
+            root / "-".join(str(int(x)) for x in state),
+            state,
+            standard,
+            compiler,
+            private_fragment=private_fragment,
         )
         snapshots[state], outcomes[state] = path, observed
     canonical = {outcomes[state]: state for state in STATES if state[-1] == 0}
@@ -166,6 +185,9 @@ def replay(root: Path, edition: str, compiler: str, *, reduced: bool) -> dict:
             **check_pair(snapshots[a], snapshots[b], outcomes[a], outcomes[b]),
         )
 
+    controls = [
+        compare(canonical[outcomes[state]], state) for state in STATES if state[-1]
+    ]
     return dict(
         edition=edition,
         compiler=compiler,
@@ -174,9 +196,7 @@ def replay(root: Path, edition: str, compiler: str, *, reduced: bool) -> dict:
         executed_scenarios=len(selected),
         outcomes=[(state, outcomes[state]) for state in STATES],
         rows=[compare(a, b) for a, b in selected],
-        spelling_controls=[
-            compare(canonical[outcomes[state]], state) for state in STATES if state[-1]
-        ],
+        **{"placement_controls" if private_fragment else "spelling_controls": controls},
     )
 
 
@@ -184,11 +204,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--std", choices=EDITIONS, default="c++20")
-    parser.add_argument("--cc", default="g++")
+    parser.add_argument("--cc")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--private-fragment", action="store_true")
     args = parser.parse_args()
+    compiler = args.cc or ("clang++" if args.private_fragment else "g++")
     with tempfile.TemporaryDirectory(prefix="abiforge-module-exports-") as work:
-        receipt = replay(Path(work), args.std, args.cc, reduced=args.reduced)
+        receipt = replay(
+            Path(work),
+            args.std,
+            compiler,
+            reduced=args.reduced,
+            private_fragment=args.private_fragment,
+        )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
 

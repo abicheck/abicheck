@@ -30,7 +30,7 @@ metric is reproducible and cache-keyable.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
@@ -575,10 +575,13 @@ def _undocumented_exports(
         d.origin == ScopeOrigin.PUBLIC_HEADER for d in decls
     ):
         return undocumented_export_count(snap, frozenset(exported)), len(exported)
-    legacy = sum(
-        1
-        for d in decls
-        if _is_exported(d, public_entity_ids) and d.origin == ScopeOrigin.EXPORT_ONLY
+    legacy = len(
+        {
+            d.mangled
+            for d in decls
+            if _is_exported(d, public_entity_ids)
+            and d.origin == ScopeOrigin.EXPORT_ONLY
+        }
     )
     return legacy, exported_symbols
 
@@ -611,52 +614,47 @@ def compute_surface_metrics(
     """
     graph = build_surface_graph(snap, public_entity_ids=public_entity_ids)
 
-    public_functions = sum(
-        1 for f in snap.declarations.functions if _is_public(f, public_entity_ids)
+    # A redeclaration adds an occurrence, while the symbol keeps its identity.
+    functions, variables = snap.declarations.functions, snap.declarations.variables
+    public_functions = len(
+        {f.mangled for f in functions if _is_public(f, public_entity_ids)}
     )
-    public_variables = sum(
-        1 for v in snap.declarations.variables if _is_public(v, public_entity_ids)
+    public_variables = len(
+        {v.mangled for v in variables if _is_public(v, public_entity_ids)}
     )
-    # Not `public_functions + public_variables`: see _is_exported -- an
-    # export-named counter reads the export fact, not public membership alone.
-    exported_symbols = sum(
-        1 for f in snap.declarations.functions if _is_exported(f, public_entity_ids)
-    ) + sum(
-        1 for v in snap.declarations.variables if _is_exported(v, public_entity_ids)
-    )
-
-    undocumented, export_total = _undocumented_exports(
-        snap, public_entity_ids, exported_symbols
-    )
-    ratio = (undocumented / export_total) if export_total else 0.0
-
     # Iterate canonical record names (each real record once, by full name) so a
     # namespaced record is not listed twice under both ``ns::A`` and ``A``.
     canonical_type_names = sorted({rec.name for rec in snap.declarations.types})
     top_fan_in = _top_fan_in(graph, canonical_type_names, top_n)
 
-    # Per-header declared/exported counts with *overload-preserving* identity:
-    # functions are counted by mangled name (so foo(int) and foo(double) count
-    # as two), not by the collapsed set of demangled names in graph.by_header.
+    # Count declaration occurrences and distinct exported symbols per header.
     declared_counts: dict[str, int] = {}
-    exported_counts: dict[str, int] = {}
+    exports_by_header: dict[str, set[str]] = {}
+    exported_names: set[str] = set()
 
     def _bump(table: dict[str, int], header: str | None) -> None:
         if header:
             table[header] = table.get(header, 0) + 1
 
-    for fn in snap.declarations.functions:
-        _bump(declared_counts, fn.source_header)
-        if _is_exported(fn, public_entity_ids):
-            _bump(exported_counts, fn.source_header)
-    for var in snap.declarations.variables:
-        _bump(declared_counts, var.source_header)
-        if _is_exported(var, public_entity_ids):
-            _bump(exported_counts, var.source_header)
+    symbol_groups: tuple[Sequence[Function | Variable], ...] = (functions, variables)
+    for group in symbol_groups:
+        for decl in group:
+            header = decl.source_header
+            _bump(declared_counts, header)
+            if _is_exported(decl, public_entity_ids):
+                exported_names.add(decl.mangled)
+                if header:
+                    exports_by_header.setdefault(header, set()).add(decl.mangled)
     for rec in snap.declarations.types:
         _bump(declared_counts, rec.source_header)
     for en in snap.declarations.enums:
         _bump(declared_counts, en.source_header)
+
+    exported_symbols = len(exported_names)
+    undocumented, export_total = _undocumented_exports(
+        snap, public_entity_ids, exported_symbols
+    )
+    ratio = (undocumented / export_total) if export_total else 0.0
 
     coverage: list[HeaderCoverage] = []
     for header in sorted(declared_counts):
@@ -664,7 +662,7 @@ def compute_surface_metrics(
             HeaderCoverage(
                 header=header,
                 declared=declared_counts[header],
-                exported=exported_counts.get(header, 0),
+                exported=len(exports_by_header.get(header) or ()),
                 # Cohesion is over the *type* declarations in the header, which
                 # do not overload, so the by_header name set is exact here.
                 cohesion_clusters=_header_cohesion_clusters(

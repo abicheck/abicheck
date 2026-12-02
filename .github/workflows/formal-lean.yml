@@ -579,6 +579,11 @@ jobs:
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.module_exports "$RUNNER_TEMP/language/module-exports-$std.json" \
                 --cc "$CXX" --std "$std" ${selection[@]+"${selection[@]}"}
+            if [[ "$CC" == clang ]]; then
+              PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+                python -m formal.experiments.module_exports "$RUNNER_TEMP/language/private-module-fragment-$std.json" \
+                  --cc "$CXX" --std "$std" --private-fragment ${selection[@]+"${selection[@]}"}
+            fi
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.module_names "$RUNNER_TEMP/language/module-names-$std.json" \
                 --cc "$CXX" --std "$std" ${selection[@]+"${selection[@]}"}
@@ -705,6 +710,8 @@ jobs:
           ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/clang-19/clang++"
           ln -s "$(command -v g++-14)" "$RUNNER_TEMP/clang-19/g++"
           export PATH="$RUNNER_TEMP/clang-19:$PATH"
+          python -m formal.experiments.module_exports "$RUNNER_TEMP/language/private-module-fragment-c++26.json" \
+            --cc clang++ --std c++26 --private-fragment --reduced
           for cc in g++ clang++; do
             python -m formal.experiments.labels "$RUNNER_TEMP/language/labels-c++26-$cc.json" \
               --cc "$cc" --std c++26 --reduced
