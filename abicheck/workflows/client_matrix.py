@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -20,6 +21,7 @@ from ..errors import SnapshotError
 from ..process_resources import mem_cap
 from ..storage.bundle_archive import DEFAULT_MAX_BLOB_BYTES, MAX_ARCHIVE_MEMBERS
 from ..storage.bundle_archive_cd_guard import reject_absurd_central_directory
+from .bundle_facts_library_overrides import RELEASE_PROFILE_SELECTION_SCHEMA
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,7 @@ class ClientProfile:
     baseline: Path
     config: Path
     baseline_member: str | None = None
+    profile_map: tuple[tuple[str, str], ...] = ()
 
 
 def run_client_matrix(
@@ -105,9 +108,11 @@ def _compare_client(
     notify(f"Comparing client {name}")
     try:
         # Clear stale reports so a failed rerun cannot present the previous result.
-        markdown, json = (reports / f"{name}.{suffix}" for suffix in ("md", "json"))
+        markdown, json_report = (
+            reports / f"{name}.{suffix}" for suffix in ("md", "json")
+        )
         markdown.unlink(missing_ok=True)
-        json.unlink(missing_ok=True)
+        json_report.unlink(missing_ok=True)
         baseline = _baseline_file(client, cache)
         args = [
             sys.executable,
@@ -124,8 +129,20 @@ def _compare_client(
             "-o",
             f"markdown={markdown}",
             "-o",
-            f"json={json}",
+            f"json={json_report}",
         ]
+        if client.profile_map:
+            selection = cache / f"{name}-profiles.json"
+            selection.write_text(
+                json.dumps(
+                    {
+                        "schema": RELEASE_PROFILE_SELECTION_SCHEMA,
+                        "profile-map": dict(client.profile_map),
+                    }
+                ),
+                encoding="utf-8",
+            )
+            args.extend(["--bundle-facts-library-manifest", str(selection)])
         if policy:
             args.extend(["--policy", policy])
         if label:

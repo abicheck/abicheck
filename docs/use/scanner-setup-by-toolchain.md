@@ -161,24 +161,26 @@ your release checksum before calling the Action. In `release-clients.yml`,
 select an exact ZIP member for each client.
 
 ```yaml
-gcc:
-  baseline: release-baseline.zip
-  baseline-member: gcc.bundlefacts.zip
-  config: gcc-client.yml
-clang:
-  baseline: release-baseline.zip
-  baseline-member: clang.bundlefacts.zip
-  config: clang-client.yml
+config: sdk.yml
+clients:
+  gcc:
+    baseline: release-baseline.zip
+    baseline-member: gcc.bundlefacts.zip
+    profile-map: {native-clang: castxml-gcc}
+  clang:
+    baseline: release-baseline.zip
+    baseline-member: clang.bundlefacts.zip
 ```
 
-Both client configs describe the full SDK. They differ in the CPU compiler
-binding and frontend. For example, `gcc-client.yml` can use the following
-configuration.
+The shared `sdk.yml` assigns a header profile to each library. This example
+uses oneDAL's four CPU libraries and two SYCL libraries.
 
 ```yaml
 profiles:
-  cpu:
-    compile: {frontend: castxml, binding: host, standard: c++17}
+  castxml-gcc:
+    compile: {frontend: castxml, binding: gcc, standard: c++17}
+  native-clang:
+    compile: {frontend: clang, binding: clang, standard: c++17}
   sycl:
     compile:
       frontend: clang
@@ -187,19 +189,44 @@ profiles:
       args: [-fsycl]
       abi_macros: {ONEDAL_DATA_PARALLEL: "1"}
 release:
-  bindings: {host: g++-13, dpcpp: icpx}
+  bindings: {gcc: g++-13, clang: clang++-18, dpcpp: icpx}
   libraries:
-    libcpu.so: {profiles: [cpu], headers: [include/api.hpp], includes: [include]}
-    libdpc.so: {profiles: [sycl], headers: [include/api.hpp], includes: [include]}
-    libdpc_extra.so: {profiles: [sycl], headers: [include/extra.hpp], includes: [include]}
+    libonedal.so:
+      profiles: [native-clang]
+      headers: [include/oneapi/dal.hpp]
+      includes: [include]
+    libonedal_core.so:
+      profiles: [native-clang]
+      headers: [include/daal.h]
+      includes: [include]
+    libonedal_parameters.so:
+      profiles: [native-clang]
+      headers: [include/oneapi/dal/detail/parameters/system_parameters.hpp]
+      includes: [include]
+    libonedal_thread.so:
+      profiles: [native-clang]
+      headers: [include/daal.h]
+      includes: [include]
+    libonedal_dpc.so:
+      profiles: [sycl]
+      headers: [include/daal.h, include/oneapi/dal.hpp]
+      includes: [include]
+    libonedal_parameters_dpc.so:
+      profiles: [sycl]
+      headers: [include/oneapi/dal/detail/parameters/system_parameters.hpp]
+      includes: [include]
 scope:
   on_incomplete: block
 ```
 
-For `clang-client.yml` set the CPU frontend to `clang` and the host binding
-to `clang++-18`. Keep the SYCL settings identical in both files so the
-candidate captures can be reused. Match the compiler versions, options and
-header roots used to publish each snapshot.
+`profile-map` replaces the named profile on the candidate side for every
+library assigned to it. The GCC client selects CastXML with GCC for the four
+CPU libraries. The Clang client uses native Clang for those four. Both clients
+use the two `icpx -fsycl` captures, which the cache shares when the extraction
+inputs match. Each comparison checks its stored baseline's extraction provenance
+against the candidate's. Match the compiler versions, options, and header roots
+used to publish each snapshot. The matrix also accepts the flat form with
+`baseline` and `config` on each client entry.
 
 ```yaml
 - uses: abicheck/abicheck/actions/compare-clients@main
@@ -220,16 +247,16 @@ estimate applies to each concurrent client comparison. abicheck lowers the
 worker count when the machine or container has less available memory.
 
 For a separate check against main, build or restore the SDK for the exact
-base revision, then capture it with the same client config.
+base revision, then capture it with the shared configuration's default profiles.
 
 ```bash
-abicheck dump main-sdk --config clang-client.yml --depth headers \
+abicheck dump main-sdk --config sdk.yml --depth headers \
   --label "$MAIN_SHA" --bundle-facts-out main.bundlefacts.zip
 ```
 
 Use a second Action invocation with `reports: abi-reports/main` and a
-`main-clients.yml` containing `clang: {baseline: main.bundlefacts.zip,
-config: clang-client.yml}`. The report records the caller's revision label
+`main-clients.yml` containing `config: sdk.yml` and
+`clients: {clang: {baseline: main.bundlefacts.zip}}`. The report records the caller's revision label
 and the binary's SHA-256 separately. The label follows the workflow's choice
 of input. The hash identifies its contents.
 

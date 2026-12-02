@@ -5,7 +5,7 @@ inputs:
     description: Installed SDK directory
     required: true
   matrix:
-    description: YAML mapping of client names to baseline and config paths
+    description: YAML matrix with client baselines and a shared or per-client SDK config
     required: true
   reports:
     description: Output directory for the per-client reports

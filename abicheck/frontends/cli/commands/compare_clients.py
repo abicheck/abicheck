@@ -57,29 +57,57 @@ def compare_clients(
         raise click.ClickException(str(exc)) from exc
     if not isinstance(specs, dict) or not specs:
         raise click.UsageError("Expected a nonempty mapping of client names")
-    clients = []
+    shared_config = None
     inputs = {matrix.resolve()}
+    if isinstance(specs.get("config"), str):
+        if (
+            set(specs) != {"config", "clients"}
+            or not isinstance(specs["clients"], dict)
+            or not specs["clients"]
+        ):
+            raise click.UsageError(
+                "Expected a shared config and a nonempty clients mapping"
+            )
+        shared_config = _matrix_file(matrix, "config", specs["config"])
+        inputs.add(shared_config.resolve())
+        specs = specs["clients"]
     if policy and Path(policy).is_file():
         inputs.add(Path(policy).resolve())
+    clients = []
     for name, spec in specs.items():
         if not isinstance(name, str) or not re.fullmatch(
             r"[A-Za-z0-9][A-Za-z0-9_.-]*", name
         ):
             raise click.UsageError(f"Invalid client name {name!r}")
-        if not isinstance(spec, dict) or set(spec) - {"baseline-member"} != {
-            "baseline",
-            "config",
-        }:
+        required = {"baseline", "config"} if shared_config is None else {"baseline"}
+        optional = (
+            {"baseline-member"}
+            if shared_config is None
+            else {"baseline-member", "profile-map"}
+        )
+        if (
+            not isinstance(spec, dict)
+            or not required <= set(spec) <= required | optional
+        ):
             raise click.UsageError(
-                f"{name}: expected baseline, config and optional baseline-member"
+                f"{name}: expected {', '.join(sorted(required))} with optional {', '.join(sorted(optional))}"
             )
-        paths = {}
-        for key in ("baseline", "config"):
-            value = spec[key]
-            if not isinstance(value, str) or not (matrix.parent / value).is_file():
-                raise click.UsageError(f"{name}: invalid {key} file {value!r}")
-            paths[key] = matrix.parent / value
-            inputs.add(paths[key].resolve())
+        baseline = _matrix_file(matrix, f"{name}: baseline", spec["baseline"])
+        config = shared_config or _matrix_file(
+            matrix, f"{name}: config", spec["config"]
+        )
+        inputs.update((config.resolve(), baseline.resolve()))
+        profile_map = spec.get("profile-map", {})
+        if not isinstance(profile_map, dict) or any(
+            not isinstance(key, str)
+            or not key.strip()
+            or not isinstance(value, str)
+            or not value.strip()
+            for key, value in profile_map.items()
+        ):
+            raise click.UsageError(
+                f"{name}: profile-map must map nonempty profile names"
+            )
         member = spec.get("baseline-member")
         if "baseline-member" in spec and (
             not isinstance(member, str)
@@ -88,7 +116,9 @@ def compare_clients(
             raise click.UsageError(
                 f"{name}: baseline-member must be an archive filename"
             )
-        clients.append(ClientProfile(name, paths["baseline"], paths["config"], member))
+        clients.append(
+            ClientProfile(name, baseline, config, member, tuple(profile_map.items()))
+        )
     for client in clients:
         for suffix in ("md", "json"):
             output = reports / f"{client.name}.{suffix}"
@@ -107,6 +137,12 @@ def compare_clients(
     )
     _write_summary(clients, codes, reports)
     raise SystemExit(max(codes))
+
+
+def _matrix_file(matrix: Path, label: str, value: object) -> Path:
+    if not isinstance(value, str) or not (path := matrix.parent / value).is_file():
+        raise click.UsageError(f"Invalid {label} file {value!r}")
+    return path
 
 
 def _write_summary(
