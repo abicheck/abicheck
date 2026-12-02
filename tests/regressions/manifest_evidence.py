@@ -854,11 +854,11 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_global_module_fragment.py",
             "tests/test_string_literal_arrays.py",
             "tests/test_embed_resources.py",
+            "tests/test_consumer_probe_rejected.py",
             # Failed optional header passes surface an extraction limitation.
             "tests/test_header_extraction_limitations.py",
             "tests/test_castxml_clang_join_failure_integration.py",
-            # a corrupt PE/Mach-O/DWARF/storage-v2 input read as a smaller
-            # surface: the parser regressions and the CLI matrix
+            # Corrupt inputs cannot establish a smaller public surface.
             "tests/test_parser_fuzz_oracle.py",
             "tests/test_corrupt_input_matrix.py",
         ),

@@ -77,6 +77,7 @@ from .model.probe_matrix import (
     ProbeConfiguration,
     ProbeResult,
     ProbeSpec,
+    plain_probe_diagnostic,
 )
 
 if TYPE_CHECKING:
@@ -317,7 +318,7 @@ def _compile_probe(
     if proc.returncode != 0:
         # GCC often ends with a caret and Clang with an error count. Keep
         # the actionable error (including its location) in the matrix.
-        lines = proc.stderr.strip().splitlines()
+        lines = plain_probe_diagnostic(proc.stderr).strip().splitlines()
         reason = next(
             (line for line in lines if ": error:" in line or ": fatal error:" in line),
             lines[-1] if lines else "",

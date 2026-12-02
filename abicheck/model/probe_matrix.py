@@ -23,11 +23,20 @@ without an inward-pointing import. Moved from ``probe_harness`` (lane B).
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .snapshot import AbiSnapshot
+
+
+_DIAGNOSTIC_COLOR = re.compile(r"\x1b\[[0-9;:]*[Km]")
+
+
+def plain_probe_diagnostic(text: str) -> str:
+    """Remove the color and erase-line sequences in GCC and Clang diagnostics."""
+    return _DIAGNOSTIC_COLOR.sub("", text)
 
 
 @dataclass(frozen=True)

@@ -161,6 +161,10 @@ from abiforge.model.size_suffix import (
     HEAD as SIZE_SUFFIX_HEAD,
     MIN_EDITION as SIZE_SUFFIX_EDITION,
 )
+from abiforge.model.static_assert_messages import (
+    HEAD as STATIC_ASSERT_MESSAGE_HEAD,
+    MIN_EDITION as STATIC_ASSERT_MESSAGE_EDITION,
+)
 from abiforge.model.string_literal_arrays import (
     HEADS as STRING_LITERAL_HEADS,
     MIN_EDITION as STRING_LITERAL_EDITION,
@@ -230,6 +234,8 @@ def grammar_inventory():
             registered.update(EMBED_HEADS)
         if edition.year >= DELETED_BODY_EDITION:
             registered.update(DELETED_BODY_HEADS)
+        if edition.year >= STATIC_ASSERT_MESSAGE_EDITION:
+            registered.add(STATIC_ASSERT_MESSAGE_HEAD)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:

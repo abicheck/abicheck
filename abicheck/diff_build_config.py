@@ -43,6 +43,7 @@ from typing import TYPE_CHECKING
 from .diff_helpers import make_change
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.probe_matrix import plain_probe_diagnostic
 from .model.surface_facts import in_public_surface
 
 if TYPE_CHECKING:
@@ -248,11 +249,10 @@ def detect_consumer_probe_rejected(
             continue
         if (*key, r.witness_digest) not in accepted:
             continue
-        if not (
-            r.error
-            and r.error.startswith("compilation failed (rc=1):")
-            and re.search(r":\d+(?::\d+)?: error:", r.error)
-        ):
+        if not r.error or not r.error.startswith("compilation failed (rc=1):"):
+            continue
+        reason = plain_probe_diagnostic(r.error)
+        if not re.search(r":\d+(?::\d+)?: error:", reason):
             continue
         name = f"{r.configuration_id}/{r.probe_id}"
         changes.append(
@@ -260,7 +260,7 @@ def detect_consumer_probe_rejected(
                 ChangeKind.CONSUMER_PROBE_REJECTED,
                 symbol=name,
                 name=name,
-                detail=r.error,
+                detail=reason,
             )
         )
     return changes

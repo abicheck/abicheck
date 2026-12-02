@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 366 / 407 | 366 | 122 | 41 |
+| C++26 | 367 / 407 | 367 | 123 | 40 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -62,7 +62,8 @@ export, module name, named and macro-expanded module import, interface partition
 global module fragment, private module fragment, complete module files with
 conditional private fragments, namespaced module exports, primary module
 attributes, module line directives, keywords, Unicode identifiers, embedded
-resources and deleted function bodies at that exact edition.
+resources, deleted function bodies and static assertion messages at that
+exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -77,7 +78,7 @@ module import and interface partition schedules below, plus the shared global mo
 conditional module preprocessor fragment schedule, the complete module file
 schedule and the private fragment, namespaced module export, primary module
 attribute, module line directive, keyword, Unicode identifier,
-embedded-resource and deleted-body projections.
+embedded-resource, deleted-body and static assertion message projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -97,10 +98,37 @@ static lambdas add two. The C++26
 Regenerate the C++26 column from the pinned source with
 `python research/standard-space/single-factors/import_grammar.py --cxx26-source PATH_TO_DRAFT/source`.
 The C++26 open list includes reflection and splicing, contracts, expansion
-statements, structured bindings, static assertion messages and the remaining
-pack-index forms. A registered head can also have open alternatives or checker gaps.
+statements, structured bindings and the remaining pack-index forms. A
+registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Static assertion messages
+
+The C++26 `static_assert-message` witness instantiates two independent
+assertions with template-dependent conditions in frozen consumers. It crosses
+each acceptance state with a plain literal, a raw literal, a constant-expression
+object and a constexpr factory. GCC 14 and Clang 19 in strict C++26 mode check
+the expected message on rejection and accept a stable sibling probe.
+A separate declaration verifies rejection of a malformed message object.
+
+abicheck strips the color and erase-line sequences from the compiler
+diagnostic before selecting its source error. Comparing the saved matrices
+reports `consumer_probe_rejected` and `API_BREAK` when an unchanged
+consumer stops compiling. The ELF exports stay stable. Message-only edits
+preserve the verdict and finding set. A saved colored source error is also
+readable when the source headline was retained at capture time.
+
+The [Lean two-bit certificate](../../../formal/lean/AbiLean/ModuleExports.lean)
+requires 16 of 256 ordered comparisons to preserve the compiler acceptance
+of the two probes on each side. Both schedules check all 16 releases
+and 12 spelling controls. The source message text remains a separate
+compiler observation checked for every release.
+
+```bash
+python -m formal.experiments.static_assert_messages assert-messages-full.json --cc g++
+python -m formal.experiments.static_assert_messages assert-messages-compact.json --cc clang++ --reduced
+```
 
 ### Deleted function bodies
 

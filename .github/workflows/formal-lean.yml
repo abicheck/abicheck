@@ -748,6 +748,8 @@ jobs:
           python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/pp-private-module-fragment-c++26.json" \
             --cc clang++ --std c++26 --private --reduced
           for cc in g++ clang++; do
+            python -m formal.experiments.static_assert_messages "$RUNNER_TEMP/language/static-assert-messages-c++26-$cc.json" \
+              --cc "$cc" --reduced
             keyword_backend=clang
             if [[ "$cc" == g++ ]]; then
               keyword_backend=castxml

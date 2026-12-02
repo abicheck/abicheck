@@ -1,5 +1,6 @@
 """A fixed consumer that stops compiling is observable in the paired matrices."""
 
+import json
 import shutil
 
 import pytest
@@ -8,8 +9,14 @@ from abicheck.diff_build_config import diff_matrix
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.probe_harness import parse_probe_spec, run_probe_matrix
 from abicheck.workflows.findings import load_matrix_snapshot, write_matrix_snapshot
+from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.consumer_witnesses import PROJECT_CONTROLS, probe_manifest
 from abiforge.model.single_factors import HEADERS
+from abiforge.model.static_assert_messages import PROBES, reason
+from abiforge.run.single_factors import run
+from abiforge.run.toolchains import std_flag_for_driver
+from formal.experiments.static_assert_messages import build, check_pair
+from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = pytest.mark.integration
 
@@ -55,7 +62,16 @@ def test_fixed_client_regression(tmp_path, edit):
 
 @pytest.mark.parametrize(
     "difference",
-    ["body", "flags", "include", "driver_error", "timeout", "duplicate", "legacy"],
+    [
+        "body",
+        "flags",
+        "include",
+        "driver_error",
+        "colored_driver_error",
+        "timeout",
+        "duplicate",
+        "legacy",
+    ],
 )
 def test_unmatched_or_failed_measurement_is_not_client_regression(tmp_path, difference):
     if not shutil.which("g++"):
@@ -87,6 +103,8 @@ def test_unmatched_or_failed_measurement_is_not_client_regression(tmp_path, diff
     result = matrices[1].results[0]
     if difference == "driver_error":
         result.error = "compilation failed (rc=1): g++: error: invalid command option"
+    elif difference == "colored_driver_error":
+        result.error = "compilation failed (rc=1): g++: \x1b[31merror:\x1b[0m invalid command option"
     elif difference == "timeout":
         result.error = "compilation timed out"
     elif difference == "duplicate":
@@ -94,6 +112,85 @@ def test_unmatched_or_failed_measurement_is_not_client_regression(tmp_path, diff
     elif difference == "legacy":
         matrices[0].results[0].witness_digest = None
     assert not diff_matrix(*matrices)
+
+
+@pytest.mark.parametrize("compiler", ("clang++", "g++"))
+def test_colored_static_assert_message_retains_source_rejection(tmp_path, compiler):
+    standard = std_flag_for_driver(compiler, STANDARD_BY_NAME["c++26"])
+    if standard is None or shutil.which("nm") is None:
+        pytest.skip("requires a C++26 compiler and binutils")
+    flag = f"-std={standard}"
+    available = run(
+        [compiler, flag, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
+        tmp_path,
+        "struct M { constexpr int size() const { return 1; } "
+        'constexpr const char* data() const { return "x"; } };\n'
+        "static_assert(true, M{});\n",
+        check=False,
+    )
+    if available.returncode:
+        pytest.skip("requires constant-expression static assertion messages")
+
+    old = build(tmp_path / "old", (True, True, 0), compiler, flag)
+    new = build(tmp_path / "new", (False, True, 3), compiler, flag)
+    equivalent = build(tmp_path / "equivalent", (False, True, 2), compiler, flag)
+    assert check_pair(new, equivalent) == {"verdict": "NO_CHANGE", "findings": []}
+    assert check_pair(old, new) == {
+        "verdict": "API_BREAK",
+        "findings": [("consumer_probe_rejected", "strict/first")],
+    }
+
+    # Older matrices can already contain a colored source headline when the
+    # producing compiler retained it. Reuse the real diagnostic for this case.
+    legacy = load_matrix_snapshot(new.matrix)
+    actual = run(
+        [
+            compiler,
+            flag,
+            "-pedantic-errors",
+            "-fdiagnostics-color=always",
+            "-fsyntax-only",
+            "-x",
+            "c++",
+            "-",
+        ],
+        new.matrix.parent,
+        f'#include "api.hpp"\n{PROBES[0][1]}\n',
+        check=False,
+    )
+    message = reason("first", 3)
+    assert actual.returncode == 1
+    headline = next(line for line in actual.stderr.splitlines() if message in line)
+    assert "\x1b[" in headline
+    legacy.results[0].error = f"compilation failed (rc=1): {headline}"
+    older_matrix = new.matrix.parent / "colored.json"
+    write_matrix_snapshot(legacy, older_matrix)
+
+    output = tmp_path / "report.json"
+    result = run(
+        abicheck_command(
+            "compare",
+            old.abi,
+            new.abi,
+            "--build-info",
+            f"old={old.matrix}",
+            "--build-info",
+            f"new={older_matrix}",
+            "-o",
+            f"json={output}",
+        ),
+        tmp_path,
+        check=False,
+    )
+    report = json.loads(output.read_text())
+    assert result.returncode == 2, report
+    assert report["verdict"] == "API_BREAK"
+    assert [(c["kind"], c["symbol"]) for c in report["changes"]] == [
+        ("consumer_probe_rejected", "strict/first")
+    ]
+    description = report["changes"][0]["description"]
+    assert "static assertion failed" in description and message in description
+    assert "\x1b" not in description
 
 
 def test_shared_parameter_artifact_retains_distinct_clients(tmp_path):
