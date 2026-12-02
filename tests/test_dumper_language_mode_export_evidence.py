@@ -134,6 +134,20 @@ class TestResolveForceCppExportedSymbolEvidence:
             _resolve_force_cpp(None, [h], None, (), frozenset({"_Z7computei"})) is True
         )
 
+    def test_contextual_override_needs_member_syntax_or_export_evidence(self, tmp_path):
+        h = tmp_path / "h.h"
+        h.write_text("int override(int);\n", encoding="utf-8")
+        assert _resolve_force_cpp(None, [h], None, (), frozenset({"override"})) is False
+        assert (
+            _resolve_force_cpp(None, [h], None, (), frozenset({"_Z8overridei"})) is True
+        )
+        h.write_text(
+            "struct Child : Parent { int f() const & override; };\n", encoding="utf-8"
+        )
+        assert _resolve_force_cpp(None, [h], None, ()) is True
+        h.write_text("struct Child final : Parent {};\n", encoding="utf-8")
+        assert _resolve_force_cpp(None, [h], None, ()) is True
+
     def test_coincidental_substring_without_length_prefix_does_not_correlate(
         self, tmp_path
     ):
@@ -206,6 +220,20 @@ class TestHeaderDeclaredIdentifiersExcludesInactiveText:
         h.write_text("#define MY_MACRO(compute) foo(compute)\n")
         ids = _header_declared_identifiers([h])
         assert {"MY_MACRO", "compute", "foo"} <= ids
+
+    def test_directive_name_is_excluded_only_at_the_directive_site(self, tmp_path):
+        h = tmp_path / "h.h"
+        h.write_text("#include <stddef.h>\n%:define LIMIT 8\nint final(int);\n")
+        assert {"final", "LIMIT"} <= _header_declared_identifiers([h])
+        assert {"include", "define"}.isdisjoint(_header_declared_identifiers([h]))
+        assert (
+            _resolve_force_cpp(None, [h], None, (), frozenset({"_Z7includei"})) is False
+        )
+        h.write_text("int include(int);\nint define(int);\n")
+        assert {"include", "define"} <= _header_declared_identifiers([h])
+        assert (
+            _resolve_force_cpp(None, [h], None, (), frozenset({"_Z7includei"})) is True
+        )
 
     def test_end_to_end_comment_only_match_does_not_force_cpp(self, tmp_path):
         """Full-stack regression through ``_resolve_force_cpp``: a comment

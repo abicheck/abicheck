@@ -580,6 +580,9 @@ jobs:
               python -m formal.experiments.module_exports "$RUNNER_TEMP/language/module-exports-$std.json" \
                 --cc "$CXX" --std "$std" ${selection[@]+"${selection[@]}"}
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.keyword_identifiers "$RUNNER_TEMP/language/keyword-$std.json" \
+                --cc "$CXX" --std "$std" --backend "$modern_backend" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.module_exports "$RUNNER_TEMP/language/module-declaration-$std.json" \
                 --cc "$CXX" --std "$std" --declaration-attributes ${selection[@]+"${selection[@]}"}
             if [[ "$CC" == clang ]]; then
@@ -726,6 +729,12 @@ jobs:
           python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/pp-private-module-fragment-c++26.json" \
             --cc clang++ --std c++26 --private --reduced
           for cc in g++ clang++; do
+            keyword_backend=clang
+            if [[ "$cc" == g++ ]]; then
+              keyword_backend=castxml
+            fi
+            python -m formal.experiments.keyword_identifiers "$RUNNER_TEMP/language/keyword-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --backend "$keyword_backend" --reduced
             python -m formal.experiments.module_reexports "$RUNNER_TEMP/language/pp-import-c++26-$cc.json" \
               --cc "$cc" --std c++26 --pp-import --reduced
             python -m formal.experiments.module_exports "$RUNNER_TEMP/language/module-declaration-c++26-$cc.json" \

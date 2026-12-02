@@ -413,7 +413,11 @@ _CPP_ONLY_PATTERNS = (
     re.compile(rb"\bconstexpr\b"),  # C++ constexpr
     re.compile(rb"\bnullptr\b"),  # C++ nullptr
     re.compile(rb"\bnoexcept\b"),  # C++ noexcept
-    re.compile(rb"\boverride\b"),  # C++ override specifier
+    re.compile(
+        rb"\)\s*(?:(?:const|volatile)\b\s*|&&?\s*)*(?:->[^;{}=]*?)?"
+        rb"\b(?:override|final)\b(?=\s*(?:[;{=\[]|override\b|final\b))"
+    ),  # member virt-specifier
+    re.compile(rb"\b(?:class|struct|union)\s+\w+\s+final\s*[:{]"),
     # C++17 inline *variable* (``inline int x = 1;``, ``static inline const T
     # y;``). C99/C11 allow ``inline`` only on functions, so a valid C header
     # never declares one; the declaration has no parenthesis (a function
@@ -465,29 +469,23 @@ def _detect_cpp_headers(
     return False
 
 
-#: C/C++ keywords excluded from the identifier candidate set
-#: :func:`_header_declared_identifiers` collects -- a keyword can never
-#: itself be a mangled function/variable's own source-level name, so
-#: including it would only add correlation-check noise (and, in principle,
-#: risk on odd coincidental substring matches) for no benefit. Not
-#: exhaustive -- just the common ones plausible in a public header -- since
-#: an omitted keyword is merely a slightly wider (still correct, since a
-#: keyword is never itself a declared name) candidate, not a correctness bug.
-_C_CXX_KEYWORDS = frozenset(
+# Common reserved C++ words excluded from export correlation. Contextual
+# identifiers such as final and override may themselves be exported names.
+_RESERVED_CXX_KEYWORDS = frozenset(
     {
         "int", "char", "void", "float", "double", "long", "short", "signed",
         "unsigned", "const", "volatile", "static", "extern", "struct",
         "union", "enum", "class", "namespace", "typedef", "sizeof", "return",
         "if", "else", "for", "while", "do", "switch", "case", "default",
-        "break", "continue", "goto", "define", "include", "ifndef", "ifdef",
-        "endif", "pragma", "undef", "elif", "template", "typename", "public",
+        "break", "continue", "goto", "template", "typename", "public",
         "private", "protected", "virtual", "inline", "friend", "operator",
         "new", "delete", "this", "true", "false", "nullptr", "bool",
-        "using", "explicit", "constexpr", "noexcept", "override", "final",
+        "using", "explicit", "constexpr", "noexcept",
     }
 )  # fmt: skip
 
 _IDENTIFIER_RE = re.compile(rb"\b[A-Za-z_]\w*\b")
+_DIRECTIVE_NAME = re.compile(rb"^[ \t\f\v]*(?:#|%:)[ \t]*[A-Za-z_]\w*", re.MULTILINE)
 
 
 def _header_declared_identifiers(headers: Sequence[Path]) -> frozenset[str]:
@@ -535,9 +533,9 @@ def _header_declared_identifiers(headers: Sequence[Path]) -> frozenset[str]:
         if prepared is None:
             continue
         scan_content, _shadow_content = prepared
-        for m in _IDENTIFIER_RE.finditer(scan_content):
+        for m in _IDENTIFIER_RE.finditer(_DIRECTIVE_NAME.sub(b"", scan_content)):
             name = m.group().decode("ascii", errors="ignore")
-            if name and name not in _C_CXX_KEYWORDS:
+            if name not in _RESERVED_CXX_KEYWORDS:
                 names.add(name)
     return frozenset(names)
 

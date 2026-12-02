@@ -80,6 +80,8 @@ import pytest
 from click.testing import CliRunner
 
 from abicheck.cli import main
+from abicheck.serialization import load_snapshot
+from formal.experiments.keyword_identifiers import build as build_keyword_library
 
 pytestmark = [
     pytest.mark.integration,
@@ -140,6 +142,95 @@ def _build_lib(src_dir: Path, out_so: Path) -> None:
         capture_output=True,
         text=True,
     )
+
+
+@_AST_FRONTENDS
+def test_contextual_names_preserve_exact_return_findings(tmp_path, ast_frontend):
+    old, before = build_keyword_library(
+        tmp_path / "old", (False, False, 0), "c++20", "g++", ast_frontend
+    )
+    new, after = build_keyword_library(
+        tmp_path / "new", (True, True, 2), "c++20", "g++", ast_frontend
+    )
+    assert (before, after) == ((False, False), (True, True))
+    snapshot = load_snapshot(old)
+    assert snapshot.ast_toolchain["resolved_lang_mode"] == "c++"
+    assert {fn.mangled for fn in snapshot.declarations.functions} == {
+        "_Z5finali",
+        "_Z7includei",
+    }
+    output = tmp_path / "keyword-report.json"
+    result = CliRunner().invoke(
+        main,
+        [
+            "compare",
+            str(old),
+            str(new),
+            "--depth",
+            "headers",
+            "--contract",
+            "all",
+            "-o",
+            f"json={output}",
+        ],
+    )
+    assert result.exit_code == 4, result.output
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["verdict"] == "BREAKING"
+    assert {
+        (change["kind"], change["symbol"], change["old_value"], change["new_value"])
+        for change in report["changes"]
+    } == {
+        ("func_return_changed", "_Z5finali", "int", "double"),
+        ("func_return_changed", "_Z7includei", "int", "double"),
+    }
+
+
+@_AST_FRONTENDS
+def test_c_override_survives_unrelated_cpp_include_export(tmp_path, ast_frontend):
+    header = tmp_path / "main.h"
+    header.write_text("#include <stddef.h>\nint override(int);\n", encoding="utf-8")
+    (tmp_path / "main.c").write_text(
+        '#include "main.h"\nint override(int value) { return value; }\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "other.cpp").write_text(
+        "int include(int value) { return value; }\n", encoding="utf-8"
+    )
+    subprocess.run(
+        ["gcc", "-std=c11", "-fPIC", "-c", "main.c"], cwd=tmp_path, check=True
+    )
+    subprocess.run(
+        ["g++", "-std=c++20", "-fPIC", "-c", "other.cpp"], cwd=tmp_path, check=True
+    )
+    library = tmp_path / "libprobe.so"
+    subprocess.run(
+        ["g++", "-s", "-shared", "main.o", "other.o", "-o", library],
+        cwd=tmp_path,
+        check=True,
+    )
+    config = tmp_path / "probe.yml"
+    config.write_text(f"compile:\n  frontend: {ast_frontend}\n", encoding="utf-8")
+    output = tmp_path / "c-snapshot.json"
+    result = CliRunner().invoke(
+        main,
+        [
+            "dump",
+            str(library),
+            "-H",
+            str(header),
+            "--config",
+            str(config),
+            "-o",
+            str(output),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    snapshot = load_snapshot(output)
+    assert snapshot.ast_toolchain["resolved_lang_mode"] == "c"
+    assert [(fn.mangled, fn.is_extern_c) for fn in snapshot.declarations.functions] == [
+        ("override", True)
+    ]
 
 
 @_AST_FRONTENDS

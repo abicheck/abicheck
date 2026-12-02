@@ -61,6 +61,10 @@ from abiforge.model.global_module_fragment import (
     HEAD as GLOBAL_MODULE_FRAGMENT_HEAD,
     MIN_EDITION as GLOBAL_MODULE_FRAGMENT_EDITION,
 )
+from abiforge.model.keyword_identifiers import (
+    HEAD as KEYWORD_HEAD,
+    MIN_EDITION as KEYWORD_EDITION,
+)
 from abiforge.model.labels import HEADS as LABEL_HEADS, MIN_EDITION as LABEL_EDITION
 from abiforge.model.lambda_static import (
     HEADS as LAMBDA_STATIC_HEADS,
@@ -228,6 +232,8 @@ def grammar_inventory():
             registered.update(PP_PRIVATE_MODULE_FRAGMENT_HEADS)
         if edition.year >= MODULE_DECLARATION_EDITION:
             registered.update(MODULE_DECLARATION_HEADS)
+        if edition.year >= KEYWORD_EDITION:
+            registered.add(KEYWORD_HEAD)
         if edition.year >= FLOATING_USER_LITERAL_EDITION:
             registered.add(FLOATING_USER_LITERAL_HEAD)
         if edition.year >= THREE_WAY_EDITION:

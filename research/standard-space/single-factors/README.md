@@ -43,9 +43,9 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | 2 | 0 |
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
-| C++20 | 331 / 332 | 331 | 85 | 1 |
-| C++23 | 343 / 351 | 343 | 99 | 8 |
-| C++26 | 346 / 407 | 346 | 102 | 61 |
+| C++20 | 332 / 332 | 332 | 86 | 0 |
+| C++23 | 344 / 351 | 344 | 100 | 7 |
+| C++26 | 347 / 407 | 347 | 103 | 60 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -59,8 +59,8 @@ built-in floating literal, narrow string array, character literal, elaborated
 enum parameter, preprocessing-operator, size-suffix, label, direct module
 export, module name, named and macro-expanded module import, interface partition,
 global module fragment, private module fragment, complete module files with
-conditional private fragments and primary module attribute replays at that exact
-edition.
+conditional private fragments, primary module attributes and keywords at that
+exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -72,7 +72,7 @@ character literal, elaborated enum parameter, preprocessing-operator,
 size-suffix, label, direct module export, module name, named and macro-expanded
 module import and interface partition schedules below, plus the shared global module and
 conditional module preprocessor fragment schedule, the complete module file
-schedule and the private fragment and primary module attribute projections.
+schedule and the private fragment, primary module attribute and keyword projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -96,6 +96,33 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Keywords and contextual API names
+
+The `keyword` replay probes each [lex.key] table word and alternative
+operator word as a free function name. GCC and Clang reject 92 reserved
+spellings through C++23 and accept `final`, `override`, `module`,
+`import`, `include` and `define` as names in that position. Module
+keyword positions are tested by the module witnesses. The C++26 receipts
+probe `contract_assert` separately and record compiler implementation gaps.
+
+The checker fixture uses `final` and `include` as independent exported
+names in a plain `.h`. A client observes each return type and calls both
+functions through the same ELF symbols. abicheck infers C++ from those
+exports and reports the exact `func_return_changed` findings. A separate
+C fixture with an `override` function and a `#include` directive
+keeps C mode even when an unrelated C++ object exports `include`.
+
+The paired return types reuse the two-bit Lean schedule. It needs 16 of
+256 ordered pairs to preserve both return types on each side. The compact
+run builds all 16 releases and checks 12 header-spelling controls. The
+projection covers these two return edits with fixed names and parameters.
+The reservation probes run in both schedules.
+
+```bash
+python -m formal.experiments.keyword_identifiers keywords-full.json --std c++20
+python -m formal.experiments.keyword_identifiers keywords-compact.json --std c++20 --reduced
+```
 
 ### Complete module files with conditional private fragments
 

@@ -92,7 +92,7 @@
       "abicheck/extract/header_scan_memo.py": "56f79b5316354b938b08a5f29779c3aaf40481892d947784ec2adb48ab5e83fb",
       "abicheck/extract/header_text.py": "b43a88d7bf1d2e601bb908c78f04cb07e552f9c59f03b678ecc85788b3d146e4",
       "abicheck/extract/headers/__init__.py": "70af0d3a16882783444077004b7a434a295505579fbbca219ce103f72074ad03",
-      "abicheck/extract/headers/ast_config.py": "184386f112b496b6d8090b1387157afa1fcd3356b0f1b6f0fcc5f04977f54231",
+      "abicheck/extract/headers/ast_config.py": "89a05e47ac00a327523c493a8575fc7d31c0107cca381dd843f8d367e04d8804",
       "abicheck/extract/headers/ast_config_cpp20_chains.py": "d497a5723d7675b48ced9019b766da88bf6c1a26f6edacffa0580d004a5c81ec",
       "abicheck/extract/headers/backend_plan.py": "a0d7e72450a294d5fd89cf31abb2eddd80d6cb0e5c3da3c0e7e1eae0d59983a5",
       "abicheck/extract/headers/backend_protocol.py": "d1fde3a918a3442ad84dfecd45d67d57844c28de5b40d5778421c15f2ec6e58c",
@@ -267,9 +267,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "acb76cf69b10c1afba8feb491e6fb3ce634ecad36d56d6312bb4b5b99cf98156",
+    "fingerprint": "19f43202eb25bab4737b38f786335fe243a4875d94059182d37d06cf209f2ca6",
     "generation": 109,
-    "reason": "Record resolved C++ module imports, attributed interfaces and direct exports in commented module files."
+    "reason": "Record C++ module ownership and import visibility and infer C++ for contextual declaration names."
   },
   "resolver": {
     "files": {
