@@ -11,7 +11,8 @@ from pathlib import Path
 import pytest
 
 from abicheck.serialization import save_snapshot
-from abiforge.model.three_way_comparison import SYMBOLS
+from abiforge.model.three_way_comparison import DEFAULTED_SYMBOL, SYMBOLS
+from abiforge.run.single_factors import inspect, run
 from abiforge.run.three_way_comparison import build, replay
 from tests._abicheck_subprocess import abicheck_command
 
@@ -31,27 +32,63 @@ def test_defaulted_three_way_deletion_survives_saved_compare(
     assert compact["reference_scenarios"] == 48
     assert compact["executed_scenarios"] == 7
     assert compact["checker_release_pairs"] == 4
+    assert compact["absence_control"] == [("INLINE_FUNCTION_REMOVED", DEFAULTED_SYMBOL)]
 
     paths = {}
     for label, state in (
         ("callable", (True, False)),
         ("deleted", (False, False)),
         ("spelled", (True, True)),
+        ("omitted", (True, False)),
     ):
-        snap, _ = build(tmp_path / label, "clang++", "-std=c++20", backend, state)
+        snap, _ = build(
+            tmp_path / f"saved-{label}",
+            "clang++",
+            "-std=c++20",
+            backend,
+            state,
+            omit_comparison=label == "omitted",
+        )
         paths[label] = tmp_path / f"{label}.json"
         save_snapshot(snap, paths[label])
 
-    kind = "func_deleted" if backend == "clang" else "inline_function_removed"
+    callable_root = tmp_path / "saved-callable"
+    exported = callable_root / "libexported.so"
+    run(
+        [
+            "clang++",
+            "-std=c++20",
+            "-shared",
+            "-fPIC",
+            "-s",
+            "-x",
+            "c++",
+            "-",
+            "-o",
+            exported,
+        ],
+        callable_root,
+        '#include "api.hpp"\nint anchor() { return (api::P{{1}} <=> api::P{{2}}) < 0; }\n',
+    )
+    rows = run(["nm", "-D", "--defined-only", exported], callable_root).stdout
+    assert SYMBOLS <= {row.split()[-1] for row in rows.splitlines()}
+    paths["exported"] = tmp_path / "exported.json"
+    save_snapshot(
+        inspect(exported, callable_root / "api.hpp", backend, ["-std=c++20"]),
+        paths["exported"],
+    )
+
     for before, after, expected, exit_code in (
         (
             "callable",
             "deleted",
-            {(kind, symbol) for symbol in SYMBOLS},
+            {("func_deleted", symbol) for symbol in SYMBOLS},
             4 if backend == "clang" else 2,
         ),
         ("deleted", "callable", set(), 0),
         ("callable", "spelled", set(), 0),
+        ("callable", "omitted", {("inline_function_removed", DEFAULTED_SYMBOL)}, 2),
+        ("exported", "deleted", {("func_deleted", symbol) for symbol in SYMBOLS}, 4),
     ):
         report = tmp_path / "report.json"
         result = subprocess.run(
@@ -67,5 +104,11 @@ def test_defaulted_three_way_deletion_survives_saved_compare(
         assert {
             (finding["kind"], finding["symbol"])
             for finding in changes
-            if finding["kind"] in {"func_deleted", "inline_function_removed"}
+            if finding["symbol"] in SYMBOLS
+            and finding["kind"]
+            in {
+                "func_deleted",
+                "inline_function_removed",
+                "func_return_changed",
+            }
         } == expected

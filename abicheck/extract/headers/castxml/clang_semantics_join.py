@@ -67,6 +67,11 @@ from ..clang.ast_inner import ast_inner
 from ..clang.backend import clang_header_dump, parse_option_tokens
 from ..clang.concept_constraints import concept_constraint_entries
 from ..clang.context import has_explicit_asm_label
+from ..clang.deleted_comparisons import (
+    DeletedComparisonRows,
+    decode_deleted_comparison_rows,
+    deleted_comparison_rows,
+)
 from ..clang.functions import _function_qualifiers
 from ..clang.pack_index_values import pack_index_constant_values
 from ..clang.qualifiers import is_noexcept_qualifier
@@ -92,8 +97,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: Version 6 carries compiler-confirmed aggregate member order.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v6"
+#: Version 7 carries compiler-confirmed deleted comparison declarations.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v7"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -340,6 +345,7 @@ _Sidecar = tuple[
     dict[str, str],
     EnumUsingRows | None,
     dict[str, list[str]],
+    DeletedComparisonRows,
 ]
 
 
@@ -347,6 +353,9 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
     if not isinstance(payload, dict):
         return None
     orders = payload.get("designator_orders")
+    deleted = decode_deleted_comparison_rows(payload.get("deleted_comparisons"))
+    if deleted is None:
+        return None
     if not isinstance(orders, dict) or not all(
         isinstance(name, str)
         and isinstance(order, list)
@@ -415,6 +424,7 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
         pack_values,
         enum_using,
         orders,
+        deleted,
     )
 
 
@@ -431,6 +441,7 @@ def _with_semantics(
     pack_values: dict[str, str] | None = None,
     enum_using: EnumUsingRows | None = None,
     orders: dict[str, list[str]] | None = None,
+    deleted: DeletedComparisonRows | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -448,6 +459,7 @@ def _with_semantics(
                 "pack_index_values": pack_values,
                 "enum_using_rows": enum_using,
                 "designator_orders": orders,
+                "deleted_comparisons": deleted,
             },
             sort_keys=True,
         ),
@@ -584,6 +596,7 @@ def join_clang_semantics(
             pack_values,
             enum_using,
             orders,
+            deleted,
         ) = cached
         return _with_semantics(
             root,
@@ -598,6 +611,7 @@ def join_clang_semantics(
             pack_values,
             enum_using,
             orders,
+            deleted,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -645,6 +659,7 @@ def join_clang_semantics(
     pack_values = pack_index_constant_values(clang_root)
     enum_using = enum_using_rows(clang_root) if cxx else None
     orders = designator_orders(clang_root) if cxx else {}
+    deleted = deleted_comparison_rows(clang_root) if cxx else []
     deps = clang_parse.manifest()
     if deps is not None and cache_dep_manifest.write_sidecar(entry, deps):
         store.publish(
@@ -660,6 +675,7 @@ def join_clang_semantics(
                 "pack_index_values": pack_values,
                 "enum_using_rows": enum_using,
                 "designator_orders": orders,
+                "deleted_comparisons": deleted,
             },
             (),
         )
@@ -676,4 +692,5 @@ def join_clang_semantics(
         pack_values,
         enum_using,
         orders,
+        deleted,
     )

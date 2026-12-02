@@ -40,6 +40,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.edge_coverage import EdgeAnswer
 from ..model.fact import replace_with_fact_sync
+from ..model.source_contract_evidence import is_recovered_deleted_comparison
 from ..model.surface_facts import (
     EXPORT_STUB_TYPE,
     has_observed_contract_evidence,
@@ -70,23 +71,24 @@ __all__ = [
 ]
 
 
-def carries_no_signature(f_old: Function, f_new: Function) -> bool:
-    """Whether either side of a matched pair is a signatureless export stub.
-
-    Such a record (no header, no DWARF declaration under its name) has no
-    return type, parameters or qualifiers: pairing it with a described
-    declaration proves the symbol still exists and nothing about the
-    signature either way, so no signature comparison runs.
-    """
+def requires_export_only_comparison(f_old: Function, f_new: Function) -> bool:
+    """Export stubs and recovered deleted declarations lack comparable signatures."""
     # Content first: a record whose producer parsed a signature (a header-AST
     # ``ELF_ONLY`` declaration, a legacy record with a real return type) is
     # not a stub even where the legacy enum alone would call it one.
     return any(
-        f.return_type == EXPORT_STUB_TYPE
-        and not f.params
-        and is_export_table_only_record(f)
+        is_recovered_deleted_comparison(f)
+        or (
+            f.return_type == EXPORT_STUB_TYPE
+            and not f.params
+            and is_export_table_only_record(f)
+        )
         for f in (f_old, f_new)
     )
+
+
+def unexported_deleted_recovery(fn: Function) -> bool:
+    return is_recovered_deleted_comparison(fn) and is_export_confirmed_absent(fn)
 
 
 def check_function(mangled: str, f_old: Function, f_new: Function) -> list[Change]:

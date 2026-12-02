@@ -224,7 +224,7 @@ def _check_function_signature(
     read from its ``SemanticIR`` through *signatures* (compare/function_signature,
     ADR-063 6B); without one, each side is projected on its own. A pair with an
     export-table-only side has no signature (export_transition)."""
-    if _export_transition.carries_no_signature(f_old, f_new):
+    if _export_transition.requires_export_only_comparison(f_old, f_new):
         return _export_transition.check_function(mangled, f_old, f_new)
     if signatures is None:
         signatures = (
@@ -316,16 +316,13 @@ def _match_old_function(
             )
         )
 
-    # A function that still exists on the new side but is ``= delete``'d is a
-    # deletion, not a removal: _detect_newly_deleted_functions reports it once
-    # as FUNC_DELETED / FUNC_DELETED_DWARF from the full function map. When a
-    # DWARF-deleted member also drops out of .dynsym, public_functions excludes
-    # it from new_map (it is no longer exported), so without this guard the old
-    # exported peer would additionally be flagged FUNC_REMOVED here, double-
-    # reporting the same symbol. The castxml-deleted path keeps such functions
-    # in new_map and is matched above; this aligns the deleted_from_dwarf path.
+    # The full declaration map handles deletions even after an export loss,
+    # including DWARF-deleted functions that are no longer public functions.
     f_new_all = new_all.get(mangled)
     if _export_transition.deleted_declaration_is_public(f_new_all, f_old):
+        return []
+    # A recovered unexported declaration was already uncallable.
+    if f_new_all is None and _export_transition.unexported_deleted_recovery(f_old):
         return []
 
     # Fallback by plain name when either side uses extern "C". Only join when
@@ -525,7 +522,10 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         )
 
     for mangled, f_new in new_map.items():
-        if mangled in ctor_dtor_consumed_new:
+        if (
+            mangled in ctor_dtor_consumed_new
+            or _export_transition.unexported_deleted_recovery(f_new)
+        ):
             continue
         if mangled not in old_map and f_new.name not in matched_by_name:
             virtual_break = virtual_method_addition(

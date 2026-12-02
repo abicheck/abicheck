@@ -12,7 +12,13 @@ from typing import TYPE_CHECKING
 
 from abiforge.checkers.abicheck import judged
 from abiforge.model.config import STANDARD_BY_NAME
-from abiforge.model.three_way_comparison import CLIENTS, SYMBOLS, accepts, header
+from abiforge.model.three_way_comparison import (
+    CLIENTS,
+    DEFAULTED_SYMBOL,
+    SYMBOLS,
+    accepts,
+    header,
+)
 from abiforge.run.single_factors import inspect, run
 from abiforge.run.toolchains import std_flag_for_driver
 from abiforge.run.using_enum import EDITIONS
@@ -26,12 +32,18 @@ State = tuple[bool, bool]
 
 
 def build(
-    root: Path, cc: str, flag: str, backend: str, state: State
+    root: Path,
+    cc: str,
+    flag: str,
+    backend: str,
+    state: State,
+    *,
+    omit_comparison: bool = False,
 ) -> tuple[AbiSnapshot, dict[str, bool]]:
     available, spelling = state
     root.mkdir()
     api = root / "api.hpp"
-    api.write_text(header(available, spelling))
+    api.write_text(header(available, spelling, omit_comparison=omit_comparison))
     library = root / "libprobe.so"
     run(
         [
@@ -54,6 +66,9 @@ def build(
     if {row.split()[-1] for row in exports} != {"anchor"}:
         raise ValueError("the comparison edit changed the binary exports")
     observed = {}
+    expected_errors = (
+        ("no match", "invalid operands") if omit_comparison else ("deleted",)
+    )
     for name, source in CLIENTS.items():
         result = run(
             [cc, flag, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
@@ -62,19 +77,19 @@ def build(
             check=False,
         )
         observed[name] = result.returncode == 0
-        if observed[name] != accepts(available, name):
+        if observed[name] != accepts(available and not omit_comparison, name):
             raise ValueError(
                 f"{state} {name}: unexpected compiler result: {result.stderr}"
             )
         if result.returncode and (
             result.returncode != 1
             or not any(
-                "error:" in line and "deleted" in line
+                "error:" in line and any(message in line for message in expected_errors)
                 for line in result.stderr.splitlines()
             )
         ):
             raise ValueError(
-                f"{state} {name}: compiler did not diagnose deleted comparison: {result.stderr}"
+                f"{state} {name}: expected compiler diagnosis {expected_errors}: {result.stderr}"
             )
     return inspect(library, api, backend, [flag]), observed
 
@@ -89,7 +104,7 @@ def _check(
     deleted = prior["rewritten"] and not current["rewritten"]
     verdict, _, _, findings = judged(old, new)
     if deleted:
-        kind = "FUNC_DELETED" if backend == "clang" else "INLINE_FUNCTION_REMOVED"
+        kind = "FUNC_DELETED"
         expected_verdict = "BREAKING" if backend == "clang" else "API_BREAK"
         exact = [(f.kind, f.symbol) for f in findings if f.symbol in SYMBOLS]
         if (
@@ -141,6 +156,17 @@ def replay(
         _check(backend, releases[old], releases[new])
     for state in (False, True):
         _check(backend, releases[state, False], releases[state, True])
+    absent, _ = build(
+        root / "omitted", cc, flag, backend, (True, False), omit_comparison=True
+    )
+    verdict, _, _, findings = judged(releases[True, False][0], absent)
+    exact = [(f.kind, f.symbol) for f in findings if f.symbol in SYMBOLS]
+    if verdict != "API_BREAK" or exact != [
+        ("INLINE_FUNCTION_REMOVED", DEFAULTED_SYMBOL)
+    ]:
+        raise ValueError(
+            f"{backend}: removing only P's declaration returned {verdict} {exact}"
+        )
     return {
         "compiler": run([cc, "--version"], root).stdout.splitlines()[0],
         "backend": backend,
@@ -148,6 +174,7 @@ def replay(
         "reference_scenarios": len(reference),
         "executed_scenarios": len(selected),
         "checker_release_pairs": len(pairs),
+        "absence_control": exact,
         "compact_rows": compact_rows,
     }
 

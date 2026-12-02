@@ -51,6 +51,7 @@ from .context import (
     source_location as _source_location,
     visibility_and_surface_facts as _visibility_and_surface_facts,
 )
+from .deleted_comparisons import defaulted_comparison_deleted
 from .explicit_instantiation import spelled_function_specialization
 from .explicit_specifier import explicit_specifier_fact
 from .function_template_defaults import function_template_defaults_fact
@@ -636,11 +637,7 @@ def parse_functions(
                 is_volatile=is_volatile,
                 is_pure_virtual=bool(node.get("pure")),
                 is_deleted=bool(node.get("explicitlyDeleted"))
-                or (
-                    kind == "CXXMethodDecl"
-                    and leaf_name == "operator<=>"
-                    and node.get("explicitlyDefaulted") == "deleted"
-                ),
+                or defaulted_comparison_deleted(node),
                 # NOT `bool(node.get("inline"))`: clang emits that key only for
                 # the explicit keyword. See `inline_semantics`.
                 constexpr_function_fact=Fact.present(

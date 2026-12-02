@@ -17,6 +17,10 @@ from ....model import Fact
 from ....model.name_decoration.macho_underscore import is_darwin_target
 from ....model.template_default_table import TemplateDefaults
 from ..clang.concept_constraints import public_concept_constraints
+from ..clang.deleted_comparisons import (
+    DeletedComparisonRows,
+    decode_deleted_comparison_rows,
+)
 from ..clang.template_default_entries import (
     TemplateDefaultEntry,
     public_template_defaults,
@@ -43,6 +47,7 @@ class CastxmlClangSemantics:
     __slots__ = (
         "record_call_traits",
         "designator_orders",
+        "deleted_comparisons",
         "concepts",
         "constexpr",
         "mention_files",
@@ -67,9 +72,11 @@ class CastxmlClangSemantics:
         pack_index_values: dict[str, str] | None = None,
         enum_using_rows: EnumUsingRows | None = None,
         designator_orders: dict[str, list[str]] | None = None,
+        deleted_comparisons: DeletedComparisonRows | None = None,
     ) -> None:
         self.class_template_arities = class_template_arities
         self.constexpr = constexpr or {}
+        self.deleted_comparisons = deleted_comparisons or []
         self.record_call_traits = record_call_traits or {}
         self.designator_orders = {
             name: tuple(order) for name, order in (designator_orders or {}).items()
@@ -163,6 +170,9 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
     return CastxmlClangSemantics(
         constexpr=loaded.get("constexpr"),
         designator_orders=loaded.get("designator_orders"),
+        deleted_comparisons=decode_deleted_comparison_rows(
+            loaded.get("deleted_comparisons")
+        ),
         pack_index_values=loaded.get("pack_index_values"),
         enum_using_rows=loaded.get("enum_using_rows"),
         class_template_arities=loaded.get("class_template_arities"),

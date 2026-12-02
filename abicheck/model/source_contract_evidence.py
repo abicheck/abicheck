@@ -54,9 +54,18 @@ from .surface_facts import (
 )
 
 CASTXML_CONVERSION_SPECIFIER = "castxml-conversion-specifier"
+CASTXML_DELETED_COMPARISON = "castxml-clang-deleted-comparison"
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
+    from .declarations import Function
     from .entities import EnumType, RecordType
+
+
+def is_recovered_deleted_comparison(fn: Function) -> bool:
+    return (
+        fn.is_deleted and declared_in_headers(fn).producer == CASTXML_DELETED_COMPARISON
+    )
+
 
 __all__ = [
     "BINARY_SIDE_CONTRACT_PRODUCERS",

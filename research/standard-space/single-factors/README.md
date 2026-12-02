@@ -188,13 +188,22 @@ rewritten comparisons have identical acceptance in this model, and
 the two spellings of the member's inline declaration preserve those
 outcomes. The full checker replay checks all 16 ordered header pairs.
 
-Abicheck's Clang frontend uses the AST's implicit-deletion marker and
-reports `func_deleted` on both exact operators, including through
-saved snapshots. Comparisons against older Clang snapshots qualify
-potential extractor drift. CastXML's current XML omits these deleted
-operators, so the replay observes `inline_function_removed` and an
-`API_BREAK` on that frontend. Precise CastXML deletion attribution,
-other overload sets and generated equality remain open.
+Both header frontends report `func_deleted` on the exact operators,
+including through saved snapshots. CastXML restores the declarations
+its XML omits from Clang's compiler-confirmed deletion markers and uses
+`API_BREAK` when both observed ELF tables confirm there is no export.
+This recovery covers public nonvirtual methods of named namespace-scope
+classes and structs on the tested Itanium ABI. Comparisons against
+older Clang snapshots qualify potential extractor drift.
+
+A separate control removes only the enclosing operator declaration.
+The compilers reject the same clients with a missing-operator diagnostic,
+and both frontends report `inline_function_removed` only on that operator.
+The saved-snapshot test also confirms that deletion of both formerly
+exported operators produces a binary-breaking verdict.
+The **7 of 48** bound covers acceptance in the two-state model, while
+both controls check distinctions beyond that observation.
+Other overload sets and generated equality remain open.
 
 ```sh
 python -m abiforge.run.three_way_comparison comparison-full.json --std c++20
