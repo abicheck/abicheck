@@ -14,9 +14,9 @@ from abicheck.workflows.compare.execute import run_compare_request
 from abicheck.workflows.dump.request import run_dump_request
 from abicheck.workflows.request_inputs import InputSpec
 from abicheck.workflows.service_requests import CompareRequest, DumpRequest
+from abiforge.model import keyword_identifiers, unicode_identifiers
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.keyword_identifiers import (
-    CLIENT,
     CONTEXTUAL_NAMES,
     KEYWORDS,
     OPERATOR_WORDS,
@@ -24,8 +24,6 @@ from abiforge.model.keyword_identifiers import (
     SYMBOLS,
     TYPES,
     State,
-    header,
-    provider,
 )
 from abiforge.run.single_factors import run
 from abiforge.run.toolchains import std_flag_for_driver
@@ -36,9 +34,7 @@ TABLE = Path(__file__).resolve().parents[1] / "fixtures/module_exports.csv"
 Observation = tuple[bool, bool]
 
 
-def keyword_observations(
-    root: Path, compiler: str, standard: str, edition: str
-) -> dict:
+def _accepts_identifier(root: Path, compiler: str, standard: str, word: str) -> bool:
     syntax = [
         compiler,
         f"-std={standard}",
@@ -49,16 +45,25 @@ def keyword_observations(
         "-",
     ]
 
-    def accepts_identifier(word: str) -> bool:
-        result = run(syntax, root, f"int {word}(int);\n", check=False)
-        if result.returncode not in (0, 1) or (result.returncode and not result.stderr):
-            raise ValueError((compiler, word, result.stderr))
-        return result.returncode == 0
+    result = run(syntax, root, f"int {word}(int);\n", check=False)
+    if result.returncode not in (0, 1) or (result.returncode and not result.stderr):
+        raise ValueError((compiler, word, result.stderr))
+    return result.returncode == 0
 
+
+def keyword_observations(
+    root: Path, compiler: str, standard: str, edition: str
+) -> dict:
     reserved = [
-        word for word in (*KEYWORDS, *OPERATOR_WORDS) if not accepts_identifier(word)
+        word
+        for word in (*KEYWORDS, *OPERATOR_WORDS)
+        if not _accepts_identifier(root, compiler, standard, word)
     ]
-    identifiers = [word for word in CONTEXTUAL_NAMES if accepts_identifier(word)]
+    identifiers = [
+        word
+        for word in CONTEXTUAL_NAMES
+        if _accepts_identifier(root, compiler, standard, word)
+    ]
     if (
         len(reserved) != len(KEYWORDS) + len(OPERATOR_WORDS)
         or tuple(identifiers) != CONTEXTUAL_NAMES
@@ -66,7 +71,7 @@ def keyword_observations(
         raise ValueError((compiler, standard, reserved, identifiers))
     unimplemented = []
     if edition == "c++26":
-        if accepts_identifier("contract_assert"):
+        if _accepts_identifier(root, compiler, standard, "contract_assert"):
             unimplemented.append("contract_assert")
         else:
             reserved.append("contract_assert")
@@ -77,23 +82,44 @@ def keyword_observations(
     )
 
 
+def unicode_observations(root: Path, compiler: str, standard: str) -> dict:
+    accepted = (*unicode_identifiers.FUNCTIONS, r"\u00E9lan", r"r\U000000B7n")
+    rejected = ("·rn", r"\N{MIDDLE DOT}rn")
+    if not all(
+        _accepts_identifier(root, compiler, standard, word) for word in accepted
+    ):
+        raise ValueError((compiler, standard, "Unicode identifier rejected"))
+    if any(_accepts_identifier(root, compiler, standard, word) for word in rejected):
+        raise ValueError(
+            (compiler, standard, "continuation-only character accepted at start")
+        )
+    return dict(accepted=accepted, rejected=rejected)
+
+
 def build(
-    root: Path, state: State, standard: str, compiler: str, backend: str
+    root: Path,
+    state: State,
+    standard: str,
+    compiler: str,
+    backend: str,
+    *,
+    unicode: bool = False,
 ) -> tuple[Path, Observation]:
+    model = unicode_identifiers if unicode else keyword_identifiers
     root.mkdir()
     api, source, library = (
         root / name for name in ("api.h", "provider.cpp", "libprobe.so")
     )
-    api.write_text(header(state), encoding="utf-8")
-    source.write_text(provider(state), encoding="utf-8")
+    api.write_text(model.header(state), encoding="utf-8")
+    source.write_text(model.provider(state), encoding="utf-8")
     flags = [compiler, f"-std={standard}", "-pedantic-errors"]
     run([*flags, "-shared", "-fPIC", "-s", source, "-o", library], root)
     exports = run(["nm", "-D", "--defined-only", library], root).stdout
-    if {line.split()[-1] for line in exports.splitlines()} != set(SYMBOLS):
+    if {line.split()[-1] for line in exports.splitlines()} != set(model.SYMBOLS):
         raise ValueError((root, "unexpected ELF exports", exports))
 
     client = root / "client.cpp"
-    client.write_text(CLIENT, encoding="utf-8")
+    client.write_text(model.client(), encoding="utf-8")
     run([*flags, client, library, "-o", "client"], root)
     code = run([root / "client"], root, check=False).returncode
     if code != int(state[0]) * 2 + int(state[1]):
@@ -113,7 +139,14 @@ def build(
     return path, (bool(code & 2), bool(code & 1))
 
 
-def check_pair(old: Path, new: Path, before: Observation, after: Observation) -> dict:
+def check_pair(
+    old: Path,
+    new: Path,
+    before: Observation,
+    after: Observation,
+    *,
+    symbols: tuple[str, ...] = SYMBOLS,
+) -> dict:
     diff = run_compare_request(
         CompareRequest(
             InputSpec(path=old), InputSpec(path=new), depth="headers", contract="all"
@@ -121,7 +154,7 @@ def check_pair(old: Path, new: Path, before: Observation, after: Observation) ->
     ).diff
     expected = sorted(
         ("func_return_changed", sym, TYPES[a], TYPES[b])
-        for sym, a, b in zip(SYMBOLS, before, after, strict=True)
+        for sym, a, b in zip(symbols, before, after, strict=True)
         if a != b
     )
     findings = sorted(
@@ -136,12 +169,24 @@ def check_pair(old: Path, new: Path, before: Observation, after: Observation) ->
 
 
 def replay(
-    root: Path, edition: str, compiler: str, backend: str, *, reduced: bool
+    root: Path,
+    edition: str,
+    compiler: str,
+    backend: str,
+    *,
+    reduced: bool,
+    unicode: bool = False,
 ) -> dict:
+    if unicode and edition == "c++20":
+        raise ValueError("the Unicode spelling fixture needs C++23 or later")
     standard = std_flag_for_driver(compiler, STANDARD_BY_NAME[edition])
     if standard is None:
         raise ValueError(f"{compiler} does not support {edition}")
-    lexical = keyword_observations(root, compiler, standard, edition)
+    lexical = (
+        unicode_observations(root, compiler, standard)
+        if unicode
+        else keyword_observations(root, compiler, standard, edition)
+    )
     snapshots, outcomes = {}, {}
     for state in STATES:
         path, observed = build(
@@ -150,6 +195,7 @@ def replay(
             standard,
             compiler,
             backend,
+            unicode=unicode,
         )
         snapshots[state], outcomes[state] = path, observed
     canonical = {outcomes[state]: state for state in STATES if state[-1] == 0}
@@ -171,7 +217,13 @@ def replay(
         return dict(
             old=a,
             new=b,
-            **check_pair(snapshots[a], snapshots[b], outcomes[a], outcomes[b]),
+            **check_pair(
+                snapshots[a],
+                snapshots[b],
+                outcomes[a],
+                outcomes[b],
+                symbols=unicode_identifiers.SYMBOLS if unicode else SYMBOLS,
+            ),
         )
 
     return dict(
@@ -192,14 +244,21 @@ def replay(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--std", choices=EDITIONS, default="c++20")
+    parser.add_argument("--std", choices=EDITIONS)
     parser.add_argument("--cc", default="g++")
     parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--unicode", action="store_true")
     args = parser.parse_args()
+    edition = args.std or ("c++23" if args.unicode else "c++20")
     with tempfile.TemporaryDirectory(prefix="abiforge-keywords-") as work:
         receipt = replay(
-            Path(work), args.std, args.cc, args.backend, reduced=args.reduced
+            Path(work),
+            edition,
+            args.cc,
+            args.backend,
+            reduced=args.reduced,
+            unicode=args.unicode,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

@@ -92,7 +92,7 @@
       "abicheck/extract/header_scan_memo.py": "56f79b5316354b938b08a5f29779c3aaf40481892d947784ec2adb48ab5e83fb",
       "abicheck/extract/header_text.py": "b43a88d7bf1d2e601bb908c78f04cb07e552f9c59f03b678ecc85788b3d146e4",
       "abicheck/extract/headers/__init__.py": "70af0d3a16882783444077004b7a434a295505579fbbca219ce103f72074ad03",
-      "abicheck/extract/headers/ast_config.py": "89a05e47ac00a327523c493a8575fc7d31c0107cca381dd843f8d367e04d8804",
+      "abicheck/extract/headers/ast_config.py": "0de45b3fd9a75a817a46e9c7db6bc3c1d19cb3f4e21f64ab053a994b2e18949d",
       "abicheck/extract/headers/ast_config_cpp20_chains.py": "d497a5723d7675b48ced9019b766da88bf6c1a26f6edacffa0580d004a5c81ec",
       "abicheck/extract/headers/backend_plan.py": "a0d7e72450a294d5fd89cf31abb2eddd80d6cb0e5c3da3c0e7e1eae0d59983a5",
       "abicheck/extract/headers/backend_protocol.py": "d1fde3a918a3442ad84dfecd45d67d57844c28de5b40d5778421c15f2ec6e58c",
@@ -183,7 +183,7 @@
       "abicheck/extract/headers/clang/string_literal_bytes.py": "9e5890e2bf942d9f2b6718fe0a4046f2533f4c6ef3ee43e46a5ed24fa0e0cf61",
       "abicheck/extract/headers/clang/template_decl_walk.py": "ea3d022f01c86057a69229a5ecaba9d5a7b8a476445678c438dc6662bedfada0",
       "abicheck/extract/headers/clang/template_default_entries.py": "e41ae7fa73450560058c1cdd242837a6ba120597fdb224235a10efd50e8dbffd",
-      "abicheck/extract/headers/clang/template_default_spelling.py": "04f59e2eeab2ee0fd1868dc3558c99008503588bc8d9b9683b1b28c4d77fafc6",
+      "abicheck/extract/headers/clang/template_default_spelling.py": "f625de69128b82e554215edd876c592a77aefc4f7d72651e618fb459f7639185",
       "abicheck/extract/headers/clang/template_param_indexes.py": "a7b76d155a317d117d417ffec40907ac6ca549fbc037c33bfa705894c743438e",
       "abicheck/extract/headers/clang/templates.py": "ee85de87a4180b5bed93d501237f153d1132fd325504c1fdf52fab87c7c95efe",
       "abicheck/extract/headers/clang/type_identity.py": "ef2ff3f7a9aeb59253e17f92195312b2ecce7bfa2d3f9760e1ddba3a2c776db3",
@@ -205,6 +205,7 @@
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
       "abicheck/extract/headers/preprocessor_branches.py": "d3a409d126b0dd1b19a634d4aad25660d372dad931b310cfbaaefc9d769b244d",
       "abicheck/extract/headers/scope_segments.py": "d413edec257eb1334c829263770b66dc2eda3d263c765f699eac9f7e3ace9e65",
+      "abicheck/extract/headers/source_identifiers.py": "b5888fec3e1ab4e3330df52fed7c5e9b126ffbc5add58fdab5451533ba9ce117",
       "abicheck/extract/headers/std_reexports.py": "fc9a3aa7123707b327837a06ee3e6ba461f007b734b0a745446ad9e26ac3aac4",
       "abicheck/extract/headers/sysinc.py": "dc49cdc90e7bbb731bc502e9bcc3ab5825707a775ddedddbe4dcb89efb301915",
       "abicheck/extract/headers/template_default_scan.py": "ce339dc8dbb5ad58c29e0b09dbbaa2fb6aed40af50bd015b28849cbf7c02b7d2",
@@ -267,9 +268,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "19f43202eb25bab4737b38f786335fe243a4875d94059182d37d06cf209f2ca6",
+    "fingerprint": "6ff41c6bf880c8d8329b1c0b96858d26f42bfbbbc41a5a0accb5f05f76a0e110",
     "generation": 109,
-    "reason": "Record C++ module ownership and import visibility and infer C++ for contextual declaration names."
+    "reason": "Record C++ module imports and exports, contextual identifiers and UTF-8 export correlation."
   },
   "resolver": {
     "files": {

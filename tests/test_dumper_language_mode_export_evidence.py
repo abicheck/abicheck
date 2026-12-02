@@ -235,6 +235,33 @@ class TestHeaderDeclaredIdentifiersExcludesInactiveText:
             _resolve_force_cpp(None, [h], None, (), frozenset({"_Z7includei"})) is True
         )
 
+    def test_unicode_tokens_keep_the_whole_name_and_match_utf8_lengths(self, tmp_path):
+        h = tmp_path / "h.h"
+        h.write_text("int élan(int);\nint r·n(int);\n", encoding="utf-8")
+        assert _header_declared_identifiers([h]) == {"élan", "r·n"}
+        assert _resolve_force_cpp(None, [h], None, (), frozenset({"_Z5élani"})) is True
+        assert _resolve_force_cpp(None, [h], None, (), frozenset({"_Z4r·ni"})) is True
+        assert (
+            _resolve_force_cpp(None, [h], None, (), frozenset({"_Z4élani", "_Z1ni"}))
+            is False
+        )
+
+    def test_unicode_ucns_and_inactive_regions_are_handled_before_correlation(
+        self, tmp_path
+    ):
+        h = tmp_path / "h.h"
+        h.write_text(
+            r"int \u{E9}lan(int); int r\N{MIDDLE DOT}n(int);"
+            "\n"
+            r"int \u00E9lan(int); int r\U000000B7n(int);"
+            "\n"
+            "#if 0\nint скрытый(int);\n#endif\n"
+            "/* 漏 */ int visible(int);\n"
+            'const char *s = "élan·literal";\n',
+            encoding="utf-8",
+        )
+        assert _header_declared_identifiers([h]) == {"élan", "r·n", "visible", "s"}
+
     def test_end_to_end_comment_only_match_does_not_force_cpp(self, tmp_path):
         """Full-stack regression through ``_resolve_force_cpp``: a comment
         mentioning a name that happens to be a real C++ export elsewhere

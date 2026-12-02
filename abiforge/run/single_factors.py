@@ -149,6 +149,10 @@ from abiforge.model.three_way_comparison import (
     HEADS as THREE_WAY_HEADS,
     MIN_EDITION as THREE_WAY_EDITION,
 )
+from abiforge.model.unicode_identifiers import (
+    HEADS as UNICODE_IDENTIFIER_HEADS,
+    MIN_EDITION as UNICODE_IDENTIFIER_EDITION,
+)
 from abiforge.model.using_enum import DECLARATION, DECLARATOR, MIN_EDITION
 
 if TYPE_CHECKING:
@@ -234,6 +238,8 @@ def grammar_inventory():
             registered.update(MODULE_DECLARATION_HEADS)
         if edition.year >= KEYWORD_EDITION:
             registered.add(KEYWORD_HEAD)
+        if edition.year >= UNICODE_IDENTIFIER_EDITION:
+            registered.update(UNICODE_IDENTIFIER_HEADS)
         if edition.year >= FLOATING_USER_LITERAL_EDITION:
             registered.add(FLOATING_USER_LITERAL_HEAD)
         if edition.year >= THREE_WAY_EDITION:

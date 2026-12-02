@@ -242,6 +242,7 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
                 "extern_c",
                 "variable",
                 "contextual_name",
+                "unicode_name",
             ),
             "export_mangling": ("itanium", "macho_itanium", "msvc", "bare_c"),
             "excluded_text_source": (

@@ -43,6 +43,7 @@ from ..header_ast_cache_producers import (
     clang_ast_output_fingerprint,
 )
 from .clang_header_argv import HeaderCompileContext, render_clang_header_argv
+from .source_identifiers import identifier_tokens
 
 #: Bumped once (Codex review, fresh evidence, P2): a pre-existing on-disk
 #: entry an OLDER binary wrote for a self-healed C-to-C++ dump was stored
@@ -484,7 +485,6 @@ _RESERVED_CXX_KEYWORDS = frozenset(
     }
 )  # fmt: skip
 
-_IDENTIFIER_RE = re.compile(rb"\b[A-Za-z_]\w*\b")
 _DIRECTIVE_NAME = re.compile(rb"^[ \t\f\v]*(?:#|%:)[ \t]*[A-Za-z_]\w*", re.MULTILINE)
 
 
@@ -533,8 +533,7 @@ def _header_declared_identifiers(headers: Sequence[Path]) -> frozenset[str]:
         if prepared is None:
             continue
         scan_content, _shadow_content = prepared
-        for m in _IDENTIFIER_RE.finditer(_DIRECTIVE_NAME.sub(b"", scan_content)):
-            name = m.group().decode("ascii", errors="ignore")
+        for name in identifier_tokens(_DIRECTIVE_NAME.sub(b"", scan_content)):
             if name not in _RESERVED_CXX_KEYWORDS:
                 names.add(name)
     return frozenset(names)
@@ -596,7 +595,10 @@ def _exported_symbols_indicate_cpp(
     """
     if not declared_identifiers:
         return False
-    itanium_candidates = tuple(f"{len(name)}{name}" for name in declared_identifiers)
+    # The Itanium source-name prefix counts UTF-8 bytes.
+    itanium_candidates = tuple(
+        f"{len(name.encode('utf-8'))}{name}" for name in declared_identifiers
+    )
     msvc_candidates = tuple(f"?{name}@" for name in declared_identifiers)
     for sym in exported_symbols:
         if sym.startswith("_Z") or sym.startswith("__Z"):

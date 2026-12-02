@@ -145,20 +145,32 @@ def _build_lib(src_dir: Path, out_so: Path) -> None:
 
 
 @_AST_FRONTENDS
-def test_contextual_names_preserve_exact_return_findings(tmp_path, ast_frontend):
+@pytest.mark.parametrize("unicode", [False, True], ids=["contextual", "unicode"])
+def test_identifier_spellings_preserve_exact_return_findings(
+    tmp_path, ast_frontend, unicode
+):
+    standard = "c++23" if unicode else "c++20"
     old, before = build_keyword_library(
-        tmp_path / "old", (False, False, 0), "c++20", "g++", ast_frontend
+        tmp_path / "old",
+        (False, False, 0),
+        standard,
+        "g++",
+        ast_frontend,
+        unicode=unicode,
     )
     new, after = build_keyword_library(
-        tmp_path / "new", (True, True, 2), "c++20", "g++", ast_frontend
+        tmp_path / "new",
+        (True, True, 3 if unicode else 2),
+        standard,
+        "g++",
+        ast_frontend,
+        unicode=unicode,
     )
     assert (before, after) == ((False, False), (True, True))
     snapshot = load_snapshot(old)
     assert snapshot.ast_toolchain["resolved_lang_mode"] == "c++"
-    assert {fn.mangled for fn in snapshot.declarations.functions} == {
-        "_Z5finali",
-        "_Z7includei",
-    }
+    symbols = {"_Z5élani", "_Z4r·ni"} if unicode else {"_Z5finali", "_Z7includei"}
+    assert {fn.mangled for fn in snapshot.declarations.functions} == symbols
     output = tmp_path / "keyword-report.json"
     result = CliRunner().invoke(
         main,
@@ -180,10 +192,7 @@ def test_contextual_names_preserve_exact_return_findings(tmp_path, ast_frontend)
     assert {
         (change["kind"], change["symbol"], change["old_value"], change["new_value"])
         for change in report["changes"]
-    } == {
-        ("func_return_changed", "_Z5finali", "int", "double"),
-        ("func_return_changed", "_Z7includei", "int", "double"),
-    }
+    } == {("func_return_changed", symbol, "int", "double") for symbol in symbols}
 
 
 @_AST_FRONTENDS

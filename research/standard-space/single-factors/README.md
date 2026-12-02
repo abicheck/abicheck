@@ -44,8 +44,8 @@ earlier campaign.
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
-| C++23 | 344 / 351 | 344 | 100 | 7 |
-| C++26 | 347 / 407 | 347 | 103 | 60 |
+| C++23 | 346 / 351 | 346 | 102 | 5 |
+| C++26 | 349 / 407 | 349 | 105 | 58 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -59,8 +59,8 @@ built-in floating literal, narrow string array, character literal, elaborated
 enum parameter, preprocessing-operator, size-suffix, label, direct module
 export, module name, named and macro-expanded module import, interface partition,
 global module fragment, private module fragment, complete module files with
-conditional private fragments, primary module attributes and keywords at that
-exact edition.
+conditional private fragments, primary module attributes, keywords and
+Unicode identifiers at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -72,7 +72,8 @@ character literal, elaborated enum parameter, preprocessing-operator,
 size-suffix, label, direct module export, module name, named and macro-expanded
 module import and interface partition schedules below, plus the shared global module and
 conditional module preprocessor fragment schedule, the complete module file
-schedule and the private fragment, primary module attribute and keyword projections.
+schedule and the private fragment, primary module attribute, keyword and
+Unicode identifier projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -96,6 +97,27 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Unicode start and continuation characters
+
+The `identifier-start` and `identifier-continue` witness uses `élan`
+and `r·n` as two independent exported function names. Each spelling can
+use UTF-8 source characters or a C++23 universal character name. The
+compiler also accepts fixed-width equivalents and rejects the middle dot
+at the start of an identifier. The provider and client compile in the
+selected edition. abicheck infers the language from the ELF exports and
+the header, reading the length prefix in UTF-8 bytes.
+
+The two-bit Lean schedule needs 16 of 256 ordered pairs to preserve both
+functions' return types on each side. The compact replay builds all 16
+releases and checks 12 spelling controls. The proof covers the return
+findings for these two symbols. C++26 mathematical identifier extensions
+and characters outside the runtime's Unicode identifier data remain open.
+
+```bash
+python -m formal.experiments.keyword_identifiers unicode-full.json --std c++23 --unicode
+python -m formal.experiments.keyword_identifiers unicode-compact.json --std c++23 --unicode --reduced
+```
 
 ### Keywords and contextual API names
 

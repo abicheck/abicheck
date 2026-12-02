@@ -44,21 +44,23 @@ def header(state: State) -> str:
     return "\n".join([*lines, ""])
 
 
-def provider(state: State) -> str:
+def provider(state: State, *, names: tuple[str, str] = FUNCTIONS) -> str:
     types = TYPES[state[0]], TYPES[state[1]]
     definitions = [
         f"{ret} {name}(int value) {{ return value; }}"
-        for ret, name in zip(types, FUNCTIONS, strict=True)
+        for ret, name in zip(types, names, strict=True)
     ]
     return "\n".join(['#include "api.h"', *definitions, ""])
 
 
-CLIENT = """\
+def client(names: tuple[str, str] = FUNCTIONS) -> str:
+    first, second = names
+    return f"""\
 #include "api.h"
 #include <type_traits>
-int main() {
-    if (final(3) != 3 || include(7) != 7) return 8;
-    return 2 * std::is_same_v<decltype(final(0)), double>
-             + std::is_same_v<decltype(include(0)), double>;
-}
+int main() {{
+    if ({first}(3) != 3 || {second}(7) != 7) return 8;
+    return 2 * std::is_same_v<decltype({first}(0)), double>
+             + std::is_same_v<decltype({second}(0)), double>;
+}}
 """
