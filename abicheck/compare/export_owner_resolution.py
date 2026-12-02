@@ -46,7 +46,7 @@ from enum import Enum
 from typing import TYPE_CHECKING
 
 from ..model.owner_recovery import itanium_special_member_owner
-from ..model.special_member_identity import demangled_params, split_top_level
+from ..model.special_member_identity import demangled_params
 from .detection_memo import memoized
 
 if TYPE_CHECKING:
@@ -208,9 +208,10 @@ def unexported_private_placeholders(
 
 def _constructor_arity(key: str) -> int | None:
     scope, paren, params = key.partition("(")
-    if not paren or not params.endswith(")") or "<" in scope or "..." in params:
+    if not paren or "<" in scope or "..." in params:
         return None
-    return len(split_top_level(params[:-1]))
+    parsed = demangled_params(key)
+    return len(parsed) if parsed is not None else None
 
 
 def declared_special_members(

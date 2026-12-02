@@ -184,7 +184,7 @@
   "excluded_header_patterns": [],
   "fact_generations": {
     "extractor": 107,
-    "resolver": 5,
+    "resolver": 6,
     "source": 18
   },
   "fact_provenance": {},

@@ -569,19 +569,22 @@ def test_private_constructor_export_in_inline_namespace():
 
 
 @pytest.mark.parametrize(
-    ("exports", "access", "virtual", "expected"),
+    ("params", "exports", "access", "virtual", "expected"),
     [
-        (["_ZN3api3FooC1Ev", "_ZN3api3FooC2Ev"], "private", False, True),
-        (["_ZN3api3FooC1Ei"], "private", False, False),
-        (["_ZN3api3FooC1ERKS0_"], "private", False, False),
-        (["_ZN3api3FooC1Ev"], "public", False, False),
-        (["_ZN3api3FooC1Ev"], "private", True, False),
+        ("const Foo&", ["_ZN3api3FooC1Ev", "_ZN3api3FooC2Ev"], "private", False, True),
+        ("const Foo&", ["_ZN3api3FooC1Ei"], "private", False, False),
+        ("const Foo&", ["_ZN3api3FooC1ERKS0_"], "private", False, False),
+        ("const Foo&", ["_ZN3api3FooC1Ev"], "public", False, False),
+        ("const Foo&", ["_ZN3api3FooC1Ev"], "private", True, False),
+        ("void", ["_ZN3api3FooC1Ev"], "private", False, False),
     ],
 )
-def test_private_constructor_export_candidates(exports, access, virtual, expected):
+def test_private_constructor_export_candidates(
+    params, exports, access, virtual, expected
+):
     from abicheck.model.vocabulary import AccessLevel
 
-    ctor = _ctor("api::Foo", params="const Foo&", inline=False)
+    ctor = _ctor("api::Foo", params=params, inline=False)
     ctor.access = AccessLevel(access)
     ctor.is_virtual = virtual
     result = unexported_private_placeholders([ctor], frozenset(exports))
