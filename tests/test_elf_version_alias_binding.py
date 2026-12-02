@@ -692,7 +692,7 @@ def test_variable_takes_binding_and_visibility_from_agreeing_aliases() -> None:
 
 
 def test_load_normalization_clears_a_variable_with_disagreeing_aliases() -> None:
-    from abicheck.storage.snapshot_load_normalization import (
+    from abicheck.storage.snapshot_codec import (
         backfill_missing_elf_binding,
     )
 
@@ -720,7 +720,7 @@ def test_load_normalization_clears_a_variable_with_disagreeing_aliases() -> None
 
 
 def test_load_normalization_backfills_a_variable_with_agreeing_aliases() -> None:
-    from abicheck.storage.snapshot_load_normalization import (
+    from abicheck.storage.snapshot_codec import (
         backfill_missing_elf_binding,
     )
 
@@ -746,7 +746,7 @@ def test_load_normalization_backfills_a_variable_with_agreeing_aliases() -> None
 
 
 def test_load_normalization_without_an_elf_block_is_a_no_op() -> None:
-    from abicheck.storage.snapshot_load_normalization import (
+    from abicheck.storage.snapshot_codec import (
         backfill_missing_elf_binding,
     )
 

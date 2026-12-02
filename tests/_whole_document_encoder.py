@@ -13,7 +13,7 @@ from abicheck.model import AbiSnapshot
 from abicheck.storage import snapshot_encode as se
 from abicheck.storage.extension_facts import sync_model_extension_facts
 from abicheck.storage.sectioned_document import to_sectioned_document
-from abicheck.storage.snapshot_schema_versions import SCHEMA_VERSION
+from abicheck.storage.snapshot_codec import SCHEMA_VERSION
 from abicheck.storage.wire_extensions import (
     extensions_of,
     refuse_unwritable_extensions,

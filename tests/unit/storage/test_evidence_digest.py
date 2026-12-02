@@ -46,15 +46,13 @@ from abicheck.storage.evidence_digest import (
     evidence_digest_of_document,
 )
 from abicheck.storage.package import ArtifactRef
-from abicheck.storage.snapshot_digest_cache import digest_scope
-from abicheck.storage.snapshot_encode import (
+from abicheck.storage.snapshot_codec import (
+    digest_scope,
+    evidence_identity_digests,
     snapshot_content_digest,
+    snapshot_evidence_digest,
     snapshot_to_dict,
     snapshot_to_json,
-)
-from abicheck.storage.snapshot_evidence import (
-    evidence_identity_digests,
-    snapshot_evidence_digest,
     stored_evidence_digest,
 )
 

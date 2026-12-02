@@ -423,7 +423,7 @@ class TestSchemaCeiling:
         )
 
     def test_future_schema_is_not_admitted(self, tmp_path: Path) -> None:
-        from abicheck.storage.snapshot_schema_versions import SCHEMA_VERSION
+        from abicheck.storage.snapshot_codec import SCHEMA_VERSION
 
         path = tmp_path / "future.abicheck.json"
         path.write_text(self._document(SCHEMA_VERSION + 1))
@@ -438,7 +438,7 @@ class TestSchemaCeiling:
         """The complement, so a ceiling accidentally set one too low -- which
         would reject every snapshot this build itself writes -- fails here
         rather than passing as 'nothing was admitted'."""
-        from abicheck.storage.snapshot_schema_versions import SCHEMA_VERSION
+        from abicheck.storage.snapshot_codec import SCHEMA_VERSION
 
         path = tmp_path / "current.abicheck.json"
         path.write_text(self._document(SCHEMA_VERSION))
@@ -450,7 +450,7 @@ class TestSchemaCeiling:
     def test_older_schemas_are_admitted(self, tmp_path: Path) -> None:
         """A stored snapshot from an older abicheck is an ordinary operand --
         the ceiling rejects *newer*, never older."""
-        from abicheck.storage.snapshot_schema_versions import SCHEMA_VERSION
+        from abicheck.storage.snapshot_codec import SCHEMA_VERSION
 
         for older in (1, SCHEMA_VERSION // 2, SCHEMA_VERSION - 1):
             path = tmp_path / f"old-{older}.abicheck.json"
@@ -466,7 +466,7 @@ class TestSchemaCeiling:
         newer than this build but *below* the ADR-050 threshold warns and
         decodes rather than being refused. Asserted so this reader cannot
         drift into a stricter third rule of its own."""
-        from abicheck.storage.snapshot_schema_versions import (
+        from abicheck.storage.snapshot_codec import (
             _MIN_SCHEMA_VERSION_REQUIRING_HARD_REJECTION,
             SCHEMA_VERSION,
         )

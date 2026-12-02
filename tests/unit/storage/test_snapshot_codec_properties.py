@@ -35,8 +35,7 @@ from hypothesis import HealthCheck, given, settings, strategies as st
 
 from abicheck.model import AbiSnapshot, Function, Param, Variable
 from abicheck.serialization import load_snapshot, snapshot_from_dict, snapshot_to_json
-from abicheck.storage.snapshot_codec import write_snapshot
-from abicheck.storage.snapshot_encode import snapshot_content_digest
+from abicheck.storage.snapshot_codec import snapshot_content_digest, write_snapshot
 
 pytestmark = pytest.mark.slow
 

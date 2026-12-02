@@ -22,7 +22,7 @@ from abicheck.serialization import (
     snapshot_from_dict,
     snapshot_to_dict,
 )
-from abicheck.storage.snapshot_schema_versions import _RETIRED_SCHEMA_VERSIONS
+from abicheck.storage.snapshot_codec import _RETIRED_SCHEMA_VERSIONS
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "schema"
 

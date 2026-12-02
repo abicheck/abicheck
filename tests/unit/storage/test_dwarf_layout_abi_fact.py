@@ -36,7 +36,7 @@ from abicheck.model.abi_fundamental import AbiFundamental, FundamentalEncoding
 from abicheck.model.dwarf_facts import DwarfMetadata, FieldInfo, StructLayout
 from abicheck.model.fact import Fact
 from abicheck.serialization import snapshot_from_dict
-from abicheck.storage.snapshot_encode import snapshot_to_dict
+from abicheck.storage.snapshot_codec import snapshot_to_dict
 
 _SIGNED_INT = AbiFundamental(FundamentalEncoding.SIGNED, 4, 4)
 

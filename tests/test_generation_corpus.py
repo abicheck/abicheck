@@ -51,7 +51,7 @@ from abicheck.storage.extension_fact_catalog import (
 )
 from abicheck.storage.extension_facts import write_extension_fact
 from abicheck.storage.generation_spelling_rows import SPELLING_MIGRATIONS
-from abicheck.storage.snapshot_schema_versions import SCHEMA_VERSION
+from abicheck.storage.snapshot_codec import SCHEMA_VERSION
 from abicheck.storage.versioning import (
     EXTRACTOR_GENERATION,
     GENERATION_DRIFT_NOTICE_MARKER,

@@ -164,7 +164,7 @@ from ..policy.severity import (
     resolve_severity_config,
 )
 from ..policy.unconfirmed_compatibility import report_compatibility
-from ..storage.snapshot_encode import same_persisted_content
+from ..storage.snapshot_codec import same_persisted_content
 from .analysis_assurance_attach import attach_analysis_assurance
 
 if TYPE_CHECKING:
@@ -277,7 +277,7 @@ def snapshot_identity_digests(
     unchanged) used to withhold. The work and its order are owned by
     ``storage.snapshot_digest_cache.evidence_identity_digests``.
     """
-    from ..storage.snapshot_evidence import evidence_identity_digests
+    from ..storage.snapshot_codec import evidence_identity_digests
 
     return evidence_identity_digests(old, new)
 

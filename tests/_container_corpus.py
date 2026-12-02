@@ -362,7 +362,7 @@ def encoder_versions(sample: str) -> dict[str, Any]:
     from abicheck.storage.bundle_facts_archive import BUNDLE_ARCHIVE_SCHEMA_VERSION
     from abicheck.storage.dto import SECTION_SCHEMA_VERSIONS
     from abicheck.storage.package_publish import REF_SCHEMA_VERSION
-    from abicheck.storage.snapshot_schema_versions import SCHEMA_VERSION
+    from abicheck.storage.snapshot_codec import SCHEMA_VERSION
     from abicheck.storage.versioning import PACKAGE_FORMAT_VERSION
     from abicheck.workflows.bundle_variants_capture import (
         BUNDLE_VARIANT_SPEC_SCHEMA_VERSION,

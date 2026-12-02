@@ -55,7 +55,7 @@ from .storage.package import (
     artifact_object_refs,
 )
 from .storage.sectioned_document import check_stated_section_version
-from .storage.snapshot_encode import flat_document_and_carriers
+from .storage.snapshot_codec import flat_document_and_carriers
 from .storage.versioning import FactGenerations
 from .storage.wire_extensions import (
     IDENTITY_SECTION_KIND,

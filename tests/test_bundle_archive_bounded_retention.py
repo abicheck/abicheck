@@ -41,7 +41,7 @@ from abicheck.storage.bundle_facts_archive import (
     read_bundle_facts_archive,
     write_bundle_facts_archive,
 )
-from abicheck.storage.snapshot_encode import snapshot_to_dict
+from abicheck.storage.snapshot_codec import snapshot_to_dict
 
 
 def _snap(library: str, n: int = 40, salt: int = 0) -> AbiSnapshot:

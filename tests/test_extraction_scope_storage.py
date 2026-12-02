@@ -17,7 +17,7 @@ from abicheck.model.extraction_scope import (
 from abicheck.model.fact import Fact
 from abicheck.model.ownership_rules import DependencyRoots, OwnershipRules
 from abicheck.serialization import snapshot_from_dict, snapshot_to_json
-from abicheck.storage.snapshot_schema_versions import SCHEMA_VERSION
+from abicheck.storage.snapshot_codec import SCHEMA_VERSION
 from tests.snapshot_fields import field_of
 
 _TARGET = EntityOwnership("target", "public", "target_root:include")
@@ -123,7 +123,7 @@ def _find(doc: object, key: str) -> dict:
 
 
 def _flat(snap: AbiSnapshot) -> dict:
-    from abicheck.storage.snapshot_encode import snapshot_to_dict
+    from abicheck.storage.snapshot_codec import snapshot_to_dict
 
     return snapshot_to_dict(snap)
 

@@ -19,7 +19,7 @@ from click.testing import CliRunner
 
 from abicheck.cli import main
 from abicheck.storage.evidence_digest import VOLATILE_CAPTURE_FIELDS
-from abicheck.storage.snapshot_encode import sectioned_document_for_write
+from abicheck.storage.snapshot_codec import sectioned_document_for_write
 
 #: What a member snapshot records about its *capture* rather than the
 #: binary: the evidence digest's volatile set, plus the file size the

@@ -228,7 +228,7 @@ def test_digest_string_is_unchanged_by_memoization(tmp_path: Path) -> None:
     import hashlib
 
     from abicheck.serialization import digest_scope, snapshot_from_dict
-    from abicheck.storage.snapshot_encode import (
+    from abicheck.storage.snapshot_codec import (
         snapshot_content_digest,
         snapshot_to_json,
     )
@@ -257,7 +257,7 @@ def test_same_persisted_content_short_circuits_on_object_identity() -> None:
     that pays the digest cost twice for no information.
     """
     from abicheck.serialization import snapshot_from_dict
-    from abicheck.storage.snapshot_encode import same_persisted_content
+    from abicheck.storage.snapshot_codec import same_persisted_content
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -289,7 +289,7 @@ def test_memo_does_not_survive_its_own_scope(tmp_path: Path) -> None:
     between two scopes and the second scope must see the new content.
     """
     from abicheck.serialization import digest_scope, snapshot_from_dict
-    from abicheck.storage.snapshot_encode import snapshot_content_digest
+    from abicheck.storage.snapshot_codec import snapshot_content_digest
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")

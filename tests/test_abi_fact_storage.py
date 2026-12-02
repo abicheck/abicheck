@@ -18,7 +18,7 @@ from abicheck.model.declarations import Function, Param
 from abicheck.model.fact import Fact, FactStatus
 from abicheck.serialization import snapshot_from_dict, snapshot_to_dict
 from abicheck.storage.fact_decode import decode_abi_slot_fact
-from abicheck.storage.snapshot_schema_versions import SCHEMA_VERSION
+from abicheck.storage.snapshot_codec import SCHEMA_VERSION
 
 _LONG = AbiFundamental(FundamentalEncoding.SIGNED, 8, 8)
 

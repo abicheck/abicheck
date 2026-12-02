@@ -45,7 +45,7 @@ from abicheck.storage.extension_fact_catalog import (
     ReaderSemantics,
 )
 from abicheck.storage.extension_facts import read_extension_fact, write_extension_fact
-from abicheck.storage.snapshot_evidence import snapshot_evidence_digest
+from abicheck.storage.snapshot_codec import snapshot_evidence_digest
 
 #: Sections every snapshot document writes (the optional `semantic_ir` and
 #: `graph` are written only when the snapshot holds them).
