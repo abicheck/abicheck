@@ -4,12 +4,16 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..model.availability import FactStatus
+from ..model.vocabulary import ParamKind
 
 if TYPE_CHECKING:
     from ..model.declarations import Function, Param
+    from ..model.snapshot import AbiSnapshot
 
 _DIRECT_NAMED_TYPE = re.compile(
     r"(?P<prefix>(?:(?:enum|const|volatile)\s+)*)"
@@ -17,6 +21,52 @@ _DIRECT_NAMED_TYPE = re.compile(
     r"(?P<tail>(?:\s+(?:const|volatile))*\s*"
     r"(?:&&|&|\*(?:\s*(?:const|volatile))*)?)"
 )
+_GLOBAL_NAME = re.compile(r"(?:::)?([A-Za-z_]\w*)")
+_FUNCTION_POINTER = re.compile(r"([^()]+)\(\s*\*\s*\)\s*\(([^()]*)\)")
+_BUILTIN_TYPES = frozenset(
+    "void bool _Bool char short int long signed unsigned float double const volatile".split()
+)
+_TYPE_PUNCTUATION = re.compile(r"([*,()])")
+
+
+@dataclass(frozen=True)
+class HeaderParameterEvidence:
+    enum_names: frozenset[str]
+    aliases: Mapping[str, str]
+
+    @classmethod
+    def from_snapshot(
+        cls, snapshot: AbiSnapshot | None
+    ) -> HeaderParameterEvidence | None:
+        if snapshot is None or not snapshot.from_headers:
+            return None
+        declarations = snapshot.declarations
+        names = frozenset(
+            e.qualified_name or e.name for e in declarations.enums if e.name
+        )
+        aliases = declarations.typedefs_qualified
+        return cls(names, aliases)
+
+
+def _callback_spelling(param: Param, aliases: Mapping[str, str]) -> str | None:
+    kind = param.kind_fact
+    if kind is None or not kind.is_present or kind.value != ParamKind.POINTER:
+        return None
+    written = param.type.strip()
+    if "(" not in written:
+        alias = _GLOBAL_NAME.fullmatch(written)
+        if alias is None:
+            return None
+        written = aliases.get(alias[1], "")
+    match = _FUNCTION_POINTER.fullmatch(written)
+    if match is None or not match[2].strip():
+        return None
+    # Keep this proof to ordinary pointers built from fundamental types. Names,
+    # calling convention attributes and nested declarators require richer facts.
+    words = re.findall(r"[^\s*,]+", f"{match[1]} {match[2]}")
+    if not _BUILTIN_TYPES.issuperset(words):
+        return None
+    return " ".join(_TYPE_PUNCTUATION.sub(r" \1 ", written).split())
 
 
 def _enum_spelling(param: Param, enum_names: frozenset[str]) -> str | None:
@@ -49,6 +99,36 @@ def enum_parameter_spellings(
         return None
     resolved = tuple(_enum_spelling(param, enum_names) for param in function.params)
     return resolved if any(resolved) else None
+
+
+def callback_parameter_spellings(
+    function: Function, aliases: Mapping[str, str]
+) -> tuple[str | None, ...] | None:
+    """Use global aliases only where the function's declaration scope is known."""
+    identity = function.entity_id
+    if identity is None or identity.scope or not function.is_extern_c:
+        return None
+    resolved = tuple(_callback_spelling(param, aliases) for param in function.params)
+    return resolved if any(resolved) else None
+
+
+def paired_callback_spellings(
+    before: tuple[str, ...],
+    after: tuple[str, ...],
+    left: tuple[str | None, ...] | None,
+    right: tuple[str | None, ...] | None,
+) -> tuple[str, ...]:
+    """Align a respelling only when both declarations establish the same pointer."""
+    if (
+        not left
+        or not right
+        or not len(left) == len(right) == len(before) == len(after)
+    ):
+        return after
+    return tuple(
+        old if a is not None and a == b else new
+        for old, new, a, b in zip(before, after, left, right, strict=True)
+    )
 
 
 def paired_parameter_spellings(

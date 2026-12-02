@@ -1,6 +1,5 @@
 # Copyright 2026 Nikolay Petrov
 # SPDX-License-Identifier: Apache-2.0
-#
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -22,10 +21,8 @@
 persisted (see `storage/semantic_ir_codec.PROJECTION_FACTS`). It keeps the
 producer's raw spellings to preserve cv and scalar-equivalence decisions.
 
-**Authority, per side.** Use the named IR occurrence when it carries a
-signature and re-project the current declaration over it. The legacy adapter
-projects the same facts for functions with no usable occurrence. This handles
-both loaded signatures and declarations edited after loading.
+Re-project current declarations over named IR occurrences, using the legacy
+adapter for those without an occurrence. This also covers edits after loading.
 
 The cutover gate (`scripts/semantic_ir_cutover.py`) forbids direct reads of
 `return_type`, `params`, `functions` and `function_map` here. Pairing stays
@@ -63,14 +60,20 @@ from .declined_comparisons import record_declined
 from .detection_memo import memoized
 from .noexcept_change import noexcept_changes
 from .parameter_facts import ParameterView, parameter_view
-from .parameter_spellings import enum_parameter_spellings, paired_parameter_spellings
+from .parameter_spellings import (
+    HeaderParameterEvidence,
+    callback_parameter_spellings,
+    enum_parameter_spellings,
+    paired_callback_spellings,
+    paired_parameter_spellings,
+)
 from .typedef_respelling import all_respelled
 
 if TYPE_CHECKING:
     from ..model.change import Change
     from ..model.declarations import Function
-    from ..model.entities import EnumType
     from ..model.identity import EntityId
+    from ..model.snapshot import AbiSnapshot
 
 __all__ = [
     "FunctionSignature",
@@ -103,6 +106,7 @@ class FunctionSignature:
     vtable_index: int | None = None
     resolved_pack_index_types: tuple[str | None, ...] | None = None
     resolved_enum_types: tuple[str | None, ...] | None = None
+    resolved_callback_types: tuple[str | None, ...] | None = None
 
 
 def signature_of(entity: CanonicalEntity | None) -> FunctionSignature:
@@ -143,8 +147,8 @@ class FunctionSignatureIndex:
     #: index built in one ``detection_memo_scope`` so ~20 detectors read each
     #: function's views once; the entity is held so its ``id`` stays unique.
     views: dict[int, list[Any]] = field(default_factory=dict)
-    enum_names: frozenset[str] = frozenset()
-    enum_views: dict[int, tuple[Function, FunctionSignature]] = field(
+    header: HeaderParameterEvidence | None = None
+    header_views: dict[int, tuple[Function, FunctionSignature]] = field(
         default_factory=dict
     )
 
@@ -167,14 +171,18 @@ class FunctionSignatureIndex:
         if entry[1] is None:
             entry[1] = signature_of(entry[0])
         sig: FunctionSignature = entry[1]
-        if not self.enum_names or not fn.is_extern_c:
+        if self.header is None or not fn.is_extern_c:
             return sig
-        cached = self.enum_views.get(id(fn))
+        cached = self.header_views.get(id(fn))
         if cached is not None and cached[0] is fn:
             return cached[1]
-        if resolved := enum_parameter_spellings(fn, self.enum_names):
-            sig = replace(sig, resolved_enum_types=resolved)
-        self.enum_views[id(fn)] = (fn, sig)
+        enums = enum_parameter_spellings(fn, self.header.enum_names)
+        callbacks = callback_parameter_spellings(fn, self.header.aliases)
+        if enums or callbacks:
+            sig = replace(
+                sig, resolved_enum_types=enums, resolved_callback_types=callbacks
+            )
+        self.header_views[id(fn)] = (fn, sig)
         return sig
 
     def parameters_for(self, fn: Function) -> ParameterView:
@@ -230,20 +238,13 @@ def function_signature_index(
     semantic_ir: SemanticIR | None,
     functions: Iterable[Function],
     *,
-    enums: Iterable[EnumType] = (),
+    header_snapshot: AbiSnapshot | None = None,
 ) -> FunctionSignatureIndex:
-    """One side's index -- see the module docstring for the rule.
-
-    *functions* are the objects the caller will pair; the adapter half is
-    keyed by object. Inside a ``detection_memo_scope`` (one ``compare()``,
-    which builds ~20 indexes over the same functions) each function's entity
-    is projected once per IR; declarations must not be edited inside it.
-    """
+    """Index and memoize the signature projections for one operand."""
     covered = semantic_ir is not None and semantic_ir_covers_kind(
         semantic_ir, EntityKind.FUNCTION
     )
     ir_used = semantic_ir if covered and semantic_ir is not None else _EMPTY_IR
-    # id(fn) -> (fn, entity); the function is held so its id stays unique.
     seen: dict[int, tuple[Function, CanonicalEntity]] = memoized(
         "function_signature_entities", ir_used, None, dict
     )
@@ -274,18 +275,18 @@ def function_signature_index(
     views: dict[int, list[Any]] = memoized(
         "function_signature_views", ir_used, None, dict
     )
-    # One facade per IR per scope: building one ranks the whole IR.
     index = memoized(
         "function_signature_ir_index", ir_used, None, partial(SemanticIRIndex, ir_used)
     )
-    enum_names = frozenset(e.qualified_name or e.name for e in enums if e.name)
     return FunctionSignatureIndex(
         index=index,
         projected=projected,
         views=views,
-        enum_names=enum_names,
-        enum_views=memoized("function_signature_enum_views", ir_used, enum_names, dict)
-        if enum_names
+        header=HeaderParameterEvidence.from_snapshot(header_snapshot),
+        header_views=memoized(
+            "function_signature_header_views", header_snapshot, None, dict
+        )
+        if header_snapshot is not None
         else {},
     )
 
@@ -403,6 +404,9 @@ def _params_changes(
         return []
     o_types, n_types = old.param_types, new.param_types
     if old.is_extern_c and new.is_extern_c:
+        n_types = paired_callback_spellings(
+            o_types, n_types, old.resolved_callback_types, new.resolved_callback_types
+        )
         o_types, n_types = paired_parameter_spellings(
             o_types,
             n_types,
@@ -762,10 +766,7 @@ def function_signature_changes(
     params_unconfirmed: bool = False,
     is_llp64: bool = False,
 ) -> list[Change]:
-    """Every signature and qualifier change for one matched pair, in the
-    order the findings were historically emitted (return, params,
-    ref-qualifier, linkage, noexcept, virtual, hidden friend, explicit,
-    variadic, contract attributes, exception spec, vtable slot)."""
+    """Emit changes for a matched pair in the existing detector order."""
     old = (
         old_entity
         if isinstance(old_entity, FunctionSignature)

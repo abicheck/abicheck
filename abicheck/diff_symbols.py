@@ -478,18 +478,13 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
     matched_by_name: set[str] = set()
 
-    # Header enums anchor qualified names in the parameter projection.
-    # Each resolved position must be supported by both snapshots.
+    # Each resolved parameter position needs evidence from both snapshots.
     signatures = (
         function_signature_index(
-            old.canonical_ir,
-            old_map.values(),
-            enums=old_decls.enums if old.from_headers else (),
+            old.canonical_ir, old_map.values(), header_snapshot=old
         ),
         function_signature_index(
-            new.canonical_ir,
-            new_map.values(),
-            enums=new.declarations.enums if new.from_headers else (),
+            new.canonical_ir, new_map.values(), header_snapshot=new
         ),
     )
     check_signature = functools.partial(
