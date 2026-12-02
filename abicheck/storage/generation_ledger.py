@@ -109,7 +109,8 @@ _SOURCE_HEAD = GenerationStep(
     GenerationAxis.SOURCE,
     19,
     "L4 public inline coroutine, direct basic assembly and evaluated literal "
-    "evidence. L5 guard polarities for ordered conditional branches.",
+    "evidence, plus direct jump targets. L5 guard polarities for ordered "
+    "conditional branches.",
 )
 
 #: Every declared generation step, all axes. Extractor steps come from the

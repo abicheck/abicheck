@@ -44,8 +44,8 @@ earlier campaign.
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 318 / 332 | 318 | 72 | 14 |
-| C++23 | 328 / 351 | 328 | 84 | 23 |
-| C++26 | 331 / 407 | 331 | 87 | 76 |
+| C++23 | 330 / 351 | 330 | 86 | 21 |
+| C++26 | 333 / 407 | 333 | 89 | 74 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -56,7 +56,8 @@ three-way comparison, defaulted equality, hidden-friend equality,
 static and explicit-object lambdas, pack-index, enum-import, alternative
 operator, named Unicode, basic assembly, floating user-defined literal,
 built-in floating literal, narrow string array, character literal, elaborated
-enum parameter, preprocessing-operator and size-suffix replays at that exact edition.
+enum parameter, preprocessing-operator, size-suffix and label replays at that
+exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -64,8 +65,8 @@ line-marker, conditional-explicit, aggregate designator, three-way comparison,
 defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index, enum-import, alternative operator, named Unicode, basic assembly,
 floating user-defined literal, built-in floating literal, narrow string array,
-character literal, elaborated enum parameter, preprocessing-operator and
-size-suffix schedules below. The explicit-object lambda certificates cover
+character literal, elaborated enum parameter, preprocessing-operator,
+size-suffix and label schedules below. The explicit-object lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
 `fold-expression` heads in C++23 and C++26. Annex A heads can have
@@ -87,6 +88,35 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Direct jumps and terminal label sequences
+
+The `label` and `label-seq` witness covers C++23 and C++26. It varies a
+direct `goto` destination independently of the value returned by one
+labeled statement. GCC and Clang compile and run the same client with
+the conditional jump disabled and enabled. Each meaning has four
+spellings covering renamed labels, aliases for one statement, and a
+sequence of unused labels at the end of a compound statement. The ELF
+export stays fixed.
+
+Lean proves that **16 of 256** ordered pairs are necessary and sufficient
+to preserve both client results for each release. Both schedules compile
+all 16 releases and run 12 spelling controls. A separate control jumps
+to the end of a nested block and compares a terminal label sequence with
+and without an explicit null statement.
+
+At source depth, Clang hashes the statement position identified by a
+direct `goto`. Changes to that position or to the returned value report
+`inline_body_changed`. The equivalent spellings above keep the body
+fingerprint. Old and new fingerprint recipes use the existing source
+coverage diagnostic when compared together. Indirect jumps, label
+addresses, bodies outside the modeled compound form, and equivalence of
+arbitrary control-flow graphs remain open.
+
+```sh
+python -m formal.experiments.labels labels-full.json --std c++23 --cc g++
+python -m formal.experiments.labels labels-compact.json --std c++23 --cc clang++ --reduced
+```
 
 ### Direct size-suffixed integer initializers
 

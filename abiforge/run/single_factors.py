@@ -57,6 +57,7 @@ from abiforge.model.floating_user_literal import (
     MIN_EDITION as FLOATING_USER_LITERAL_EDITION,
 )
 from abiforge.model.fold_expanded_subsumption import LOGICAL_OPERATOR_HEAD
+from abiforge.model.labels import HEADS as LABEL_HEADS, MIN_EDITION as LABEL_EDITION
 from abiforge.model.lambda_static import (
     HEADS as LAMBDA_STATIC_HEADS,
     MIN_EDITION as LAMBDA_STATIC_EDITION,
@@ -165,6 +166,8 @@ def grammar_inventory():
             registered.add(PREPROCESSING_OPERATOR_HEAD)
         if edition.year >= SIZE_SUFFIX_EDITION:
             registered.add(SIZE_SUFFIX_HEAD)
+        if edition.year >= LABEL_EDITION:
+            registered.update(LABEL_HEADS)
         if edition.year >= FLOATING_USER_LITERAL_EDITION:
             registered.add(FLOATING_USER_LITERAL_HEAD)
         if edition.year >= THREE_WAY_EDITION:

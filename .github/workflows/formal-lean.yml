@@ -231,6 +231,8 @@ jobs:
           diff -u ../fixtures/preprocessing_operator.csv "$RUNNER_TEMP/preprocessing-operator.csv"
           lake env lean --run SizeSuffixExport.lean > "$RUNNER_TEMP/size-suffix.csv"
           diff -u ../fixtures/size_suffix.csv "$RUNNER_TEMP/size-suffix.csv"
+          lake env lean --run LabelsExport.lean > "$RUNNER_TEMP/labels.csv"
+          diff -u ../fixtures/labels.csv "$RUNNER_TEMP/labels.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -569,6 +571,9 @@ jobs:
             python -m formal.experiments.size_suffix "$RUNNER_TEMP/language/size-suffix-c++23.json" \
               --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
           PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m formal.experiments.labels "$RUNNER_TEMP/language/labels-c++23.json" \
+              --cc "$CXX" --std c++23 ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
             python -m abiforge.run.named_unicode "$RUNNER_TEMP/language/named-unicode-c++23.json" \
               --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
           PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
@@ -672,6 +677,10 @@ jobs:
           ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/clang-19/clang++"
           ln -s "$(command -v g++-14)" "$RUNNER_TEMP/clang-19/g++"
           export PATH="$RUNNER_TEMP/clang-19:$PATH"
+          for cc in g++ clang++; do
+            python -m formal.experiments.labels "$RUNNER_TEMP/language/labels-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --reduced
+          done
           for backend in castxml clang; do
             python -m abiforge.run.pack_indexing "$RUNNER_TEMP/language/pack-indexing-$backend.json" \
               --backend "$backend" --reduced
