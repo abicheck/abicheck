@@ -44,8 +44,8 @@ earlier campaign.
 | C++14 | 269 / 269 | 269 | 4 | 0 |
 | C++17 | 274 / 274 | 274 | 30 | 0 |
 | C++20 | 308 / 332 | 308 | 62 | 24 |
-| C++23 | 310 / 351 | 310 | 65 | 41 |
-| C++26 | 313 / 407 | 313 | 68 | 94 |
+| C++23 | 313 / 351 | 313 | 68 | 38 |
+| C++26 | 316 / 407 | 316 | 71 | 91 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -53,13 +53,13 @@ The replay column takes the union of heads in the earlier
 [paired receipts](paired-client-results.csv) and the acceptance, coroutine,
 preprocessor, line-marker, conditional-explicit, aggregate designator,
 three-way comparison, defaulted equality, hidden-friend equality,
-static and explicit-object lambdas, pack-index, enum-import and alternative operator
+static and explicit-object lambdas, pack-index, enum-import, alternative operator and named Unicode
 replays at that exact edition. It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
 line-marker, conditional-explicit, aggregate designator, three-way comparison,
 defaulted equality, hidden-friend equality, static and explicit-object lambdas,
-pack-index, enum-import and alternative operator
+pack-index, enum-import, alternative operator and named Unicode
 schedules below. The explicit-object lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
@@ -80,6 +80,43 @@ Regenerate the C++26 column from the pinned source with
 The C++26 open list includes module interfaces and imports, reflection and
 splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
+
+### C++23 named universal character escapes
+
+The witness registers `named-universal-character`, `n-char` and
+`n-char-sequence` in C++23 and C++26. Its two independent edits
+change a `char32_t` constant and a template-template default
+target between Greek alpha and beta. Each edit has three spellings
+that vary independently. They use a named escape, a numeric UCN or
+the direct UTF-8 character.
+
+Each of the four semantic combinations has one typed client that
+asserts both the constant value and the selected template. The
+reference has 36 headers, 1296 ordered header pairs and **5184**
+logical scenarios. Lean proves **44** necessary and sufficient
+for the ordered semantic combinations and the two acceptance
+results. For each unchanged semantic pair two clients suffice.
+For each changed pair three suffice, one that accepts each side
+and one that rejects both.
+
+Both schedules compile all 36 headers against all four clients.
+The reduced schedule keeps 16 release pairs and additional
+spelling-only comparisons. Clang 19.1.7 and GCC 14.2 compile these
+witnesses in C++23 and C++26. The C++20 controls accept the numeric
+form and reject the named escape under strict compilation.
+
+For direct qualified template defaults, both header frontends
+record the decoded name. The saved comparison reports
+`template_param_default_changed` for the new target and
+`constant_changed` for the independent character change.
+Spelling changes preserve both observations. Macro-expanded
+template defaults and Unicode names absent from Python's
+character database remain unavailable to this source reader.
+
+```sh
+python -m abiforge.run.named_unicode named-unicode-full.json --std c++23
+python -m abiforge.run.named_unicode named-unicode-compact.json --std c++23 --reduced
+```
 
 ### Conditionally supported directive
 

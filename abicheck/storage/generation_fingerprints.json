@@ -102,7 +102,7 @@
       "abicheck/extract/headers/castxml/backend.py": "461580793e6905c311940021a79c2569cc7a77bd1ce6a4a9153b04d3d0a0f784",
       "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
       "abicheck/extract/headers/castxml/clang_semantics.py": "84fe89b3ad0e092558f57ea2abd1da7949513a5cefb8db72b6e1bb78d2221f84",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "bb47319d9f33f855a4a1fcf77b6c9685e4e1894e31ca60c9dbf7cc1b404f6aee",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "af2e53870b367aae415f56a0efaea9d2bbc6745cbfaf1a8968239126c77d59d3",
       "abicheck/extract/headers/castxml/context.py": "9825e80628d568a0ed79a67046aba2b4ecc1ec79c27f32d63ba724c57249e9f2",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "1480218726fc8db4dd5aa7bb925920f1427b6571f74dcc8b43a5657d87eedc9c",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -177,7 +177,7 @@
       "abicheck/extract/headers/clang/streaming.py": "21db95a9e99e3dd51bef00492f9b4eb046d0d3e9d32f3b511391dfdf704dbfff",
       "abicheck/extract/headers/clang/template_decl_walk.py": "ea3d022f01c86057a69229a5ecaba9d5a7b8a476445678c438dc6662bedfada0",
       "abicheck/extract/headers/clang/template_default_entries.py": "e41ae7fa73450560058c1cdd242837a6ba120597fdb224235a10efd50e8dbffd",
-      "abicheck/extract/headers/clang/template_default_spelling.py": "dd2f4d32ff440849edc6547afeacd9945502860e4536d158bde3109306908434",
+      "abicheck/extract/headers/clang/template_default_spelling.py": "04f59e2eeab2ee0fd1868dc3558c99008503588bc8d9b9683b1b28c4d77fafc6",
       "abicheck/extract/headers/clang/template_param_indexes.py": "a7b76d155a317d117d417ffec40907ac6ca549fbc037c33bfa705894c743438e",
       "abicheck/extract/headers/clang/templates.py": "ee85de87a4180b5bed93d501237f153d1132fd325504c1fdf52fab87c7c95efe",
       "abicheck/extract/headers/clang/type_identity.py": "ef2ff3f7a9aeb59253e17f92195312b2ecce7bfa2d3f9760e1ddba3a2c776db3",
@@ -261,9 +261,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "f401dc131e4f8699c79f1b452a2238b57cfd0dabfc561533f9838c1133315572",
+    "fingerprint": "3468c63126cfa35922306c819f8d72acf4abfb7aebe4b38259116039920001d7",
     "generation": 108,
-    "reason": "Recognize standard alternative token spellings in source-validated logical folds."
+    "reason": "Decode universal character names in direct template-template defaults."
   },
   "resolver": {
     "files": {

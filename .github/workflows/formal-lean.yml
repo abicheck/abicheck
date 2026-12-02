@@ -213,6 +213,8 @@ jobs:
           diff -u ../fixtures/fold_compound_operands.csv "$RUNNER_TEMP/fold-compound-operands.csv"
           lake env lean --run FoldDisjunctiveBaseExport.lean > "$RUNNER_TEMP/fold-disjunctive-base.csv"
           diff -u ../fixtures/fold_disjunctive_base.csv "$RUNNER_TEMP/fold-disjunctive-base.csv"
+          lake env lean --run NamedUnicodeExport.lean > "$RUNNER_TEMP/named-unicode.csv"
+          diff -u ../fixtures/named_unicode.csv "$RUNNER_TEMP/named-unicode.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -523,6 +525,9 @@ jobs:
           ln -s "$(command -v clang-19)" "$RUNNER_TEMP/lambda-compilers/clang"
           ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/lambda-compilers/clang++"
           PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+            python -m abiforge.run.named_unicode "$RUNNER_TEMP/language/named-unicode-c++23.json" \
+              --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
+          PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
             python -m abiforge.run.lambda_explicit_object "$RUNNER_TEMP/language/lambda-explicit-object-c++23.json" \
               --cc "$CXX" --backend "$modern_backend" --std c++23 ${selection[@]+"${selection[@]}"}
           PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
@@ -628,6 +633,8 @@ jobs:
               --backend "$backend" --reduced
             python -m abiforge.run.pack_index_expression "$RUNNER_TEMP/language/pack-index-expression-$backend.json" \
               --backend "$backend" --reduced
+            python -m abiforge.run.named_unicode "$RUNNER_TEMP/language/named-unicode-c++26-$backend.json" \
+              --cc clang++ --backend "$backend" --std c++26 --reduced
             python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-expanded-subsumption-c++26-$backend.json" \
               --cc clang++ --backend "$backend" --std c++26 --reduced
             python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-expanded-legacy-c++26-$backend.json" \
@@ -741,6 +748,8 @@ jobs:
             python -m abiforge.run.parameter_interactions "$RUNNER_TEMP/parameter-$backend.json" \
               --std "c++$EDITION" --backend "$backend" --reference
             if (( EDITION >= 23 )); then
+              python -m abiforge.run.named_unicode "$RUNNER_TEMP/named-unicode-$backend.json" \
+                --std "c++$EDITION" --backend "$backend"
               python -m abiforge.run.lambda_static "$RUNNER_TEMP/lambda-static-$backend.json" \
                 --std "c++$EDITION" --backend "$backend"
               python -m abiforge.run.lambda_explicit_object "$RUNNER_TEMP/lambda-explicit-object-$backend.json" \

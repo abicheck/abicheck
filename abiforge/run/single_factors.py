@@ -46,6 +46,10 @@ from abiforge.model.line_markers import (
     GRAMMAR_HEAD as LINE_MARKER_HEAD,
     MIN_EDITION as LINE_MARKER_EDITION,
 )
+from abiforge.model.named_unicode import (
+    HEADS as NAMED_UNICODE_HEADS,
+    MIN_EDITION as NAMED_UNICODE_EDITION,
+)
 from abiforge.model.pack_indexing import (
     EDITION as PACK_INDEX_EDITION,
     EXPRESSION_GRAMMAR_HEAD,
@@ -118,6 +122,8 @@ def grammar_inventory():
             registered.update(THREE_WAY_HEADS)
         if edition.year >= 2020:
             registered.add(LOGICAL_OPERATOR_HEAD)
+        if edition.year >= NAMED_UNICODE_EDITION:
+            registered.update(NAMED_UNICODE_HEADS)
         if edition.year >= LAMBDA_STATIC_EDITION:
             registered.update(LAMBDA_STATIC_HEADS)
         if edition.year >= 2026:
