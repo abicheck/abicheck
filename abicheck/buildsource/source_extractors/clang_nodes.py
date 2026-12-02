@@ -236,6 +236,14 @@ def _canonical(node: Any, amap: dict[str, str], labels: dict[str, Position]) -> 
         elif ref.get("name"):
             out["ref"] = checkout_stable_spelling(str(ref["name"]))
     inner = node.get("inner")
+    if out.get("kind") == "BindingDecl" and isinstance(inner, list):
+        # [[maybe_unused]] affects diagnostics, not the element selected by
+        # this binding. Keep the binding expression and other attributes.
+        inner = [
+            child
+            for child in inner
+            if not (isinstance(child, dict) and child.get("kind") == "UnusedAttr")
+        ] or None
     if isinstance(inner, list):
         children = [_canonical(child, amap, labels) for child in inner]
         # Commutative-operator normalization (ADR-030 #6): the operands of a

@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 368 / 407 | 368 | 124 | 39 |
+| C++26 | 371 / 407 | 371 | 127 | 36 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -62,8 +62,8 @@ export, module name, named and macro-expanded module import, interface partition
 global module fragment, private module fragment, complete module files with
 conditional private fragments, namespaced module exports, primary module
 attributes, module line directives, keywords, Unicode identifiers, embedded
-resources, deleted function bodies, static assertion messages and class
-property sequences at that exact edition.
+resources, deleted function bodies, static assertion messages, class
+property sequences and structured bindings at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -78,8 +78,8 @@ module import and interface partition schedules below, plus the shared global mo
 conditional module preprocessor fragment schedule, the complete module file
 schedule and the private fragment, namespaced module export, primary module
 attribute, module line directive, keyword, Unicode identifier,
-embedded-resource, deleted-body, static assertion message and class property
-sequence projections.
+embedded-resource, deleted-body, static assertion message, class property
+sequence and structured binding projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -103,6 +103,36 @@ statements, structured bindings and the remaining pack-index forms. A
 registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Structured bindings
+
+The C++26 witness covers `structured-binding-declaration`,
+`sb-identifier-list` and `sb-identifier`. Two binding lists independently
+select one of two elements. Each release uses one of four spellings obtained
+by crossing local renaming with `[[maybe_unused]]` on individual names.
+The compiler also accepts a one-name reference binding with an attribute.
+Binding packs and structured bindings in conditions remain open.
+
+The frozen client executes both branches of a public inline function.
+Clang source capture now ignores the binding's unused attribute in the
+body fingerprint. A change in the selected element still reports
+`inline_body_changed` and `COMPATIBLE_WITH_RISK` with unchanged ELF exports.
+A separate regression checks that a used `[[deprecated]]` binding still
+affects the source report and is rejected with
+`-Werror=deprecated-declarations`. Snapshots with an older Clang source
+recipe are reported as having incomplete comparable source evidence.
+
+The [Lean certificate](../../../formal/lean/AbiLean/StructuredBindings.lean)
+requires 16 of 256 ordered comparisons to cover both client outputs on both
+sides. GCC 15 and Clang 19 independently execute all 16 releases in C++26
+mode, and the full replay agrees with the compact schedule on exact verdicts
+and finding identities. The compact replay also checks 12 spelling controls.
+The certificate covers these outputs and findings.
+
+```bash
+python -m formal.experiments.structured_bindings bindings-full.json --cc g++-15
+python -m formal.experiments.structured_bindings bindings-compact.json --cc clang++ --reduced
+```
 
 ### Class property sequences
 

@@ -22,6 +22,7 @@ from abiforge.model.single_factors import (
     applies_in,
 )
 from abiforge.model.static_assert_messages import HEAD as STATIC_ASSERT_MESSAGE_HEAD
+from abiforge.model.structured_bindings import HEADS as STRUCTURED_BINDING_HEADS
 from abiforge.run import single_factors
 
 
@@ -63,13 +64,14 @@ def test_inventory_counts_registered_grammar_in_each_edition():
     assert inventory["c++17"]["registered"] == inventory["c++17"]["heads"] == 274
     assert inventory["c++17"]["missing"] == []
     cxx26 = inventory["c++26"]
-    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 368)
+    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 371)
     assert {
         *EMBED_HEADS,
         *MODULE_LINE_DIRECTIVE_HEADS,
         *DELETED_BODY_HEADS,
         STATIC_ASSERT_MESSAGE_HEAD,
         CLASS_PROPERTY_SEQUENCE_HEAD,
+        *STRUCTURED_BINDING_HEADS,
     }.isdisjoint(cxx26["missing"])
     assert inventory["c++20"]["registered"] == inventory["c++20"]["heads"] == 332
     assert inventory["c++20"]["missing"] == []

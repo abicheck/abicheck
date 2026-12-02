@@ -26,6 +26,23 @@ __all__ = ["ANALYSIS_2_BUG_CLASSES"]
 
 ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
     BugClass(
+        id="identity.inline_body_includes_diagnostic_only_binding_attributes",
+        invariant=(
+            "A structured binding's unused attribute does not change the "
+            "element it selects or the inline body fingerprint. Changing the "
+            "selected element remains a body edit, and the deprecated "
+            "attribute remains evidence because using that binding can "
+            "fail under -Werror=deprecated-declarations."
+        ),
+        fixed_by=(2211,),
+        seed_tests=("tests/test_structured_bindings.py",),
+        public_surfaces=("cli",),
+        axes={
+            "binding edit": ("unused attribute", "deprecated attribute", "element"),
+            "fact set": ("matching", "previous producer version"),
+        },
+    ),
+    BugClass(
         id="policy.disposition_conservation",
         invariant=(
             "A policy disposition (suppression, scope exclusion, "

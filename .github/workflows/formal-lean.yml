@@ -743,6 +743,8 @@ jobs:
             --cc clang++ --reduced
           python -m formal.experiments.deleted_function_bodies "$RUNNER_TEMP/language/deleted-function-bodies-c++26.json" \
             --cc clang++ --reduced
+          python -m formal.experiments.structured_bindings "$RUNNER_TEMP/language/structured-bindings-c++26.json" \
+            --cc clang++ --reduced
           python -m formal.experiments.module_exports "$RUNNER_TEMP/language/private-module-fragment-c++26.json" \
             --cc clang++ --std c++26 --private-fragment --reduced
           python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/pp-private-module-fragment-c++26.json" \

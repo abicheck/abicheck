@@ -317,7 +317,7 @@
       "abicheck/buildsource/source_extractors/android.py": "61dbcff2cb35c7d2ad1bb4a7e441acc43ec0791e1905ef7e4eb65a202ceaeb7b",
       "abicheck/buildsource/source_extractors/base.py": "6e58567edf53d8883f749828e0ab12be61ed2a3a18369023e6e5ba38d5e3c1ce",
       "abicheck/buildsource/source_extractors/castxml.py": "0fe1e2577c93cd6e34011a08726f6115970e8be15dc5d18fc97a13f86b4c131c",
-      "abicheck/buildsource/source_extractors/clang.py": "a1fb00f30b7082d2086d5a5cfcc7412b84941a32f3bddc2cdf950954b9b8e8a3",
+      "abicheck/buildsource/source_extractors/clang.py": "a39ab3993f955ca2d3ad970b51c8024713ff8444b77c5ad8cc80f2ee3ebfe978",
       "abicheck/buildsource/source_extractors/clang_command.py": "14b13960280ae7f8e30ef03ee175e45be8668cf89fc1db08836a0d544048151e",
       "abicheck/buildsource/source_extractors/clang_dump_errors.py": "ddb47a07d6258b83da0986248ece68fc6e737eb25dc7d90a141d4e1833dc1dd7",
       "abicheck/buildsource/source_extractors/clang_inline_asm.py": "ec530d3c83e98da282689c7e41f433c6a513b4c8647f9de66791038c321343d9",
@@ -325,7 +325,7 @@
       "abicheck/buildsource/source_extractors/clang_literals.py": "a6ad271a7f5098af429adf8b43eee136fc43d050d8b4d2835b2812711b65f89b",
       "abicheck/buildsource/source_extractors/clang_macros.py": "346708b8f370e164cae49a07788ba6babacaf6077602c89698737a561aba857c",
       "abicheck/buildsource/source_extractors/clang_node_predicates.py": "81693b56490679a96262bc802cdab93d04ef57fdf611ae0e1d3b3333ffffe131",
-      "abicheck/buildsource/source_extractors/clang_nodes.py": "fa2bcc5c8d2249f3639e99dad5151cc3ab5372fb0a1e7108a25a53bdbcd89b78",
+      "abicheck/buildsource/source_extractors/clang_nodes.py": "46bb695ece8ed71afbb6a8517432e2878b0c66a99891f7da5f643339701c3173",
       "abicheck/buildsource/source_extractors/clang_projection.py": "7d731ca0551bec84372d4c57bdb31af143220e99bbf04e7417cc34a9f851fc6f",
       "abicheck/buildsource/source_extractors/clang_public_roots.py": "c1752f2798886c97716c2361c2fe772defa2b6170104b8486871ecbc7beb3ba3",
       "abicheck/buildsource/source_extractors/clang_source_edges.py": "c9b8c3daacd02c4913b486a6ac658b435744243ed4433f14792588f67ef800e9",
@@ -347,8 +347,8 @@
       "abicheck/buildsource/type_graph.py": "7f9b20e7762f67eeedd598989d0cfd7abce20763526cf2246b5d9068083985d9",
       "abicheck/buildsource/type_graph_index.py": "20142a0ef7bcae6c923406c6ee41b933f20e1d1dda851ec5704d8d2d4119ae7c"
     },
-    "fingerprint": "8a9f33096305bc70388c79362983d8f8bfed95cb68a191ae1e179f763f8e8987",
-    "generation": 19,
-    "reason": "Normalize direct Clang label targets to stable statement positions in source body hashes."
+    "fingerprint": "d0d928db096f8cd393ab745b0df5df62d8845da5599cdb4feb024464869a8322",
+    "generation": 20,
+    "reason": "Normalize diagnostic-only unused attributes in Clang structured binding body fingerprints"
   }
 }

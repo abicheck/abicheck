@@ -37,7 +37,7 @@ from abicheck.storage.generation_spelling_types import is_placeholder_reason
 _TODAY_HEADS = [
     pytest.param(GenerationAxis.EXTRACTOR, 109, EXTRACTOR_GENERATION, id="extractor"),
     pytest.param(GenerationAxis.RESOLVER, 6, RESOLVER_GENERATION, id="resolver"),
-    pytest.param(GenerationAxis.SOURCE, 19, SOURCE_GENERATION, id="source"),
+    pytest.param(GenerationAxis.SOURCE, 20, SOURCE_GENERATION, id="source"),
 ]
 
 
@@ -83,7 +83,7 @@ def test_fixed_axis_constants_are_unchanged(
 
 def test_this_build_generations_matches_today() -> None:
     assert this_build_generations() == (109, 6, UNSTATED_GENERATION)
-    assert this_build_generations(carries_source_facts=True) == (109, 6, 19)
+    assert this_build_generations(carries_source_facts=True) == (109, 6, 20)
 
 
 def test_extractor_steps_are_contiguous_from_one() -> None:
@@ -97,7 +97,7 @@ def test_extractor_steps_are_contiguous_from_one() -> None:
     ("axis", "head"),
     [
         pytest.param(GenerationAxis.RESOLVER, 6, id="resolver-head-only"),
-        pytest.param(GenerationAxis.SOURCE, 19, id="source-head-only"),
+        pytest.param(GenerationAxis.SOURCE, 20, id="source-head-only"),
     ],
 )
 def test_resolver_and_source_declare_their_head_step(

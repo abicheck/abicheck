@@ -173,6 +173,10 @@ from abiforge.model.string_literal_arrays import (
     HEADS as STRING_LITERAL_HEADS,
     MIN_EDITION as STRING_LITERAL_EDITION,
 )
+from abiforge.model.structured_bindings import (
+    HEADS as STRUCTURED_BINDING_HEADS,
+    MIN_EDITION as STRUCTURED_BINDING_EDITION,
+)
 from abiforge.model.three_way_comparison import (
     HEADS as THREE_WAY_HEADS,
     MIN_EDITION as THREE_WAY_EDITION,
@@ -242,6 +246,8 @@ def grammar_inventory():
             registered.add(STATIC_ASSERT_MESSAGE_HEAD)
         if edition.year >= CLASS_PROPERTY_SEQUENCE_EDITION:
             registered.add(CLASS_PROPERTY_SEQUENCE_HEAD)
+        if edition.year >= STRUCTURED_BINDING_EDITION:
+            registered.update(STRUCTURED_BINDING_HEADS)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:

@@ -177,8 +177,8 @@ from .launcher_env import effective_directory
 #: 0.21 records direct integer and character results beside the raw
 #: initializer. In comparisons with older L4 facts, the raw spelling
 #: remains available.
-#: 0.22 records the statement positions named by direct jumps.
-CLANG_EXTRACTOR_VERSION = "0.22"
+#: 0.22 records direct jump targets. 0.23 normalizes unused binding attributes.
+CLANG_EXTRACTOR_VERSION = "0.23"
 
 
 @memoized(maxsize=8, witness=path_witness)
