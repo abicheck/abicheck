@@ -3390,6 +3390,14 @@
    "frontend_kind_differences": [
     {
      "kinds": [
+      "func_noexcept_added"
+     ],
+     "only_in": "castxml",
+     "reason": "TRACED backend limit: CastXML emits the old implicit destructor without an exception specification and the Clang join observes the new user-declared destructor as noexcept. Direct Clang extraction has no old destructor declaration to pair with the new one.",
+     "known_gap": "castxml and clang report different change-kind sets for the same case"
+    },
+    {
+     "kinds": [
       "inline_function_removed",
       "public_surface_shrank"
      ],
