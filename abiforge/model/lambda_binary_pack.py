@@ -99,12 +99,26 @@ template<class C, bool Seed, int... V> concept HasAddress = requires {
 """
 
 
-def _value_client(pack: tuple[bool, ...], seed: bool) -> str:
-    arguments = "".join(f", {int(value)}" for value in pack)
+def _value_client(pack: tuple[int, ...], seed: bool) -> str:
+    arguments = "".join(f", {value}" for value in pack)
     return f"static_assert(HasAddress<api::Callback, {str(seed).lower()}{arguments}>);"
 
 
-VALUE_CLIENTS = tuple(_value_client(pack, seed) for pack, seed in CLIENT_ARGUMENTS)
+VALUE_ARGUMENTS = tuple(
+    (tuple(map(int, pack)), seed) for pack, seed in CLIENT_ARGUMENTS
+)
+VALUE_CLIENTS = tuple(_value_client(pack, seed) for pack, seed in VALUE_ARGUMENTS)
+VALUE_EDIT_PACKS = tuple(
+    tuple(value for value in range(3) if mask & (1 << value)) for mask in range(8)
+)
+VALUE_EDIT_REFERENCE_CLIENTS = 2 * len(VALUE_EDIT_PACKS)
+# Check negative values, order and repetitions outside the finite reference.
+VALUE_EDIT_ARGUMENTS = tuple(
+    product((*VALUE_EDIT_PACKS, (-7,), (2, 1, -7, 0, 2), (1, 0, 1)), (False, True))
+)
+VALUE_EDIT_CLIENTS = tuple(
+    _value_client(pack, seed) for pack, seed in VALUE_EDIT_ARGUMENTS
+)
 
 
 def _evaluate(operator: str, pack: tuple[bool, ...], seed: bool) -> bool:
@@ -121,16 +135,26 @@ def expected_acceptance(form: int) -> tuple[bool, ...]:
     )
 
 
-def value_acceptance(form: int) -> tuple[bool, ...]:
+def _value_acceptance(
+    form: int, clients: tuple[tuple[tuple[int, ...], bool], ...]
+) -> tuple[bool, ...]:
     operator, spelling, target = VALUE_FORMS[form]
     return tuple(
         _evaluate(
             operator,
-            tuple(value == bool(target) for value in pack),
+            tuple(value == target for value in pack),
             not seed if spelling == "!Seed" else seed,
         )
-        for pack, seed in CLIENT_ARGUMENTS
+        for pack, seed in clients
     )
+
+
+def value_acceptance(form: int) -> tuple[bool, ...]:
+    return _value_acceptance(form, VALUE_ARGUMENTS)
+
+
+def value_edit_acceptance(form: int) -> tuple[bool, ...]:
+    return _value_acceptance(form, VALUE_EDIT_ARGUMENTS)
 
 
 def literal_acceptance(operator: str, seed: bool | None) -> tuple[bool, ...]:

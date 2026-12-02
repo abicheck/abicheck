@@ -795,12 +795,59 @@ the literal edit in both directions and keeps a sibling with the same
 signature as a control.
 
 The Lean certificate preserves the ordered forms and whether each client
-accepts the old and new declarations. Combined edits, general integer
-predicates and overload ordering remain open for this fixture.
+accepts the old and new declarations. The next replay extends this
+observation to simultaneous edits and arbitrary integer packs.
 
 ```sh
 python -m abiforge.run.lambda_binary_pack lambda-binary-value-pack-full.json --std c++23 --value-pack
 python -m abiforge.run.lambda_binary_pack lambda-binary-value-pack-compact.json --std c++23 --value-pack --reduced
+```
+
+### C++23 simultaneous edits to binary logical folds over integer packs
+
+With the same eight forms, Lean proves that an integer pack's acceptance
+depends only on which of three classes occur: zero, one and other
+integers. This applies to any pack length and either initial seed value.
+The reference compiles one pack for each subset of classes with each
+seed, including the empty pack. It uses `2` to represent the third
+class. Separate compiler controls exercise a negative integer, repeats
+and reordering.
+
+The ordered pairs of 16 header spellings and the 16 representative
+clients give 4096 reference rows. The following minima apply to each
+fixed directed form pair. Each row in the table describes eight pairs.
+
+| Components changed | Minimum per directed pair | Total |
+| --- | ---: | ---: |
+| None | 2 | 16 |
+| Literal | 4 | 32 |
+| Seed polarity | 3 | 24 |
+| Operator | 3 | 24 |
+| Literal and seed polarity | 3 | 24 |
+| Literal and operator | 3 | 24 |
+| Seed polarity and operator | 4 | 32 |
+| Literal, seed polarity and operator | 3 | 24 |
+| All pairs | | **200** |
+
+The certificate covers the ordered forms and both acceptance outcomes.
+Clients drawn only from zero and one cover 192 of the 200 outcomes.
+In each of the eight pairs that change all three components, an integer
+outside zero and one is necessary to observe rejection on both releases.
+For example, with `Seed = true` and pack `[2]`, both
+`(Enabled<Values, 0> && ... && Seed)` and
+`(Enabled<Values, 1> || ... || !Seed)` reject.
+
+AbiForge checks the Lean-exported acceptance results against GCC 14.2
+and Clang 19.1.7 in C++23 and C++26. The full and compact schedules
+compare 256 and 64 release pairs, respectively, on Clang and CastXML.
+The saved snapshot comparison verifies exact alias attribution for the
+three-component edit in both directions. The certificate covers equality
+with the two fixed literals. Other predicates, arbitrary initializer
+expressions and constraint subsumption are open.
+
+```sh
+python -m abiforge.run.lambda_binary_pack lambda-binary-value-edits-full.json --std c++23 --all-edits
+python -m abiforge.run.lambda_binary_pack lambda-binary-value-edits-compact.json --std c++23 --all-edits --reduced
 ```
 
 ### How many scenarios a rule needs

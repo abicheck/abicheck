@@ -18,6 +18,8 @@ from abiforge.model.lambda_binary_pack import (
     FORMS,
     HEADS,
     VALUE_CLIENTS,
+    VALUE_EDIT_CLIENTS,
+    VALUE_EDIT_REFERENCE_CLIENTS,
     VALUE_FORMS,
     VALUE_PREAMBLE,
     expected_acceptance,
@@ -26,6 +28,7 @@ from abiforge.model.lambda_binary_pack import (
     literal_header,
     one_edit,
     value_acceptance,
+    value_edit_acceptance,
     value_header,
 )
 from abiforge.model.lambda_constraints import KEY, OTHER_KEY, SIBLING_KEY, State
@@ -41,6 +44,7 @@ if TYPE_CHECKING:
 
 TABLE = Path(__file__).resolve().parents[2] / "formal/fixtures/lambda_binary_pack.csv"
 VALUE_TABLE = TABLE.with_name("lambda_binary_value_pack.csv")
+VALUE_EDITS_TABLE = TABLE.with_name("lambda_binary_value_edits.csv")
 CHANGED = "CONCEPT_CONSTRAINT_CHANGED"
 
 
@@ -52,16 +56,14 @@ def build(
     source: str,
     acceptance: tuple[bool, ...],
     *,
+    preamble: str = CLIENT_PREAMBLE,
+    clients: tuple[str, ...] = CLIENTS,
     escape: bool = False,
-    value_pack: bool = False,
 ) -> tuple[AbiSnapshot, tuple[bool, ...], str]:
     api, library = build_release(root, cc, flag, source)
-    preamble, base_clients = (
-        (VALUE_PREAMBLE, VALUE_CLIENTS) if value_pack else (CLIENT_PREAMBLE, CLIENTS)
-    )
-    clients = (*base_clients, ESCAPE_CLIENT) if escape else base_clients
+    test_clients = (*clients, ESCAPE_CLIENT) if escape else clients
     expected = (*acceptance, True) if escape else acceptance
-    results = compile_clients(root, cc, flag, preamble, clients, expected)
+    results = compile_clients(root, cc, flag, preamble, test_clients, expected)
     snapshot = inspect(library, api, backend, [flag])
     table = snapshot.cxx_concept_constraints
     if table is None or {key for key in table if key.startswith("lambda ")} != {
@@ -73,7 +75,7 @@ def build(
     prefix, _, atom = table[KEY].partition(":")
     if prefix != "conj" or len(atom) != 24 or table[OTHER_KEY] != "conj:":
         raise ValueError(f"{backend}: wrong fold constraint in {table}")
-    return snapshot, results[: len(base_clients)], atom
+    return snapshot, results[: len(clients)], atom
 
 
 def _check_controls(
@@ -133,15 +135,26 @@ def replay(
     *,
     reduced: bool,
     value_pack: bool = False,
+    all_edits: bool = False,
 ) -> dict[str, object]:
+    if all_edits:
+        value_pack = True
+        clients, reference_clients = VALUE_EDIT_CLIENTS, VALUE_EDIT_REFERENCE_CLIENTS
+        acceptance, table = value_edit_acceptance, VALUE_EDITS_TABLE
+    elif value_pack:
+        clients, reference_clients = VALUE_CLIENTS, len(VALUE_CLIENTS)
+        acceptance, table = value_acceptance, VALUE_TABLE
+    else:
+        clients, reference_clients = CLIENTS, len(CLIENTS)
+        acceptance, table = expected_acceptance, TABLE
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME[edition])
     if standard is None:
         raise ValueError(f"{cc} cannot select {edition}")
     flag = f"-std={standard}"
-    render, acceptance, form_count = (
-        (value_header, value_acceptance, len(VALUE_FORMS))
+    render, form_count, preamble = (
+        (value_header, len(VALUE_FORMS), VALUE_PREAMBLE)
         if value_pack
-        else (header, expected_acceptance, len(FORMS))
+        else (header, len(FORMS), CLIENT_PREAMBLE)
     )
     check_cxx20_rejects_explicit_object(root, cc, render((0, False)))
     states = tuple(product(range(form_count), (False, True)))
@@ -153,7 +166,8 @@ def replay(
             backend,
             render(state),
             acceptance(state[0]),
-            value_pack=value_pack,
+            preamble=preamble,
+            clients=clients,
         )
         for i, state in enumerate(states)
     }
@@ -169,17 +183,13 @@ def replay(
         raise ValueError(
             f"{backend}: fold operators or initializer expressions collapsed"
         )
-    with (VALUE_TABLE if value_pack else TABLE).open() as source:
-        canonical = [
-            ((old, False), (new, False), client)
-            for old, new, client in (map(int, row) for row in csv.reader(source))
-        ]
+    with table.open() as source:
+        rows = [tuple(map(int, row)) for row in csv.reader(source)]
+    canonical = [((old, False), (new, False), client) for old, new, client, *_ in rows]
     reference = [
         (old, new, client)
-        for old, new, client in product(
-            states, states, range(len(VALUE_CLIENTS if value_pack else CLIENTS))
-        )
-        if not value_pack or one_edit(old[0], new[0])
+        for old, new, client in product(states, states, range(reference_clients))
+        if all_edits or not value_pack or one_edit(old[0], new[0])
     ]
 
     def observe(row: tuple[State, State, int]) -> tuple[int, int, bool, bool]:
@@ -187,6 +197,10 @@ def replay(
         return old[0], new[0], releases[old][1][client], releases[new][1][client]
 
     projection = [observe(row) for row in canonical]
+    if all_edits and projection != [
+        (old, new, bool(before), bool(after)) for old, new, _, before, after in rows
+    ]:
+        raise ValueError("compiler outcomes differ from the exported Lean rows")
     if len(projection) != len(set(projection)) or set(projection) != {
         observe(row) for row in reference
     }:
@@ -237,6 +251,11 @@ def main() -> None:
     parser.add_argument("--std", choices=EDITIONS, default=EDITIONS[0])
     parser.add_argument("--reduced", action="store_true")
     parser.add_argument("--value-pack", action="store_true")
+    parser.add_argument(
+        "--all-edits",
+        action="store_true",
+        help="Replay all integer-pack form pairs, including simultaneous edits",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
         receipt = replay(
@@ -246,6 +265,7 @@ def main() -> None:
             args.std,
             reduced=args.reduced,
             value_pack=args.value_pack,
+            all_edits=args.all_edits,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

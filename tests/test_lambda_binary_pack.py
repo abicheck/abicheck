@@ -59,6 +59,7 @@ def test_binary_lambda_pack_folds_survive_saved_compare(
             ("negated-trailing", value_header((3, True))),
             ("or", value_header((5, True))),
             ("zero", value_header((0, False))),
+            ("or-negated", value_header((7, True))),
         )
         transitions = (
             ("and", "and-trailing", False),
@@ -67,6 +68,8 @@ def test_binary_lambda_pack_folds_survive_saved_compare(
             ("and-trailing", "or", True),
             ("and-trailing", "zero", True),
             ("zero", "and-trailing", True),
+            ("zero", "or-negated", True),
+            ("or-negated", "zero", True),
         )
     else:
         sources = (
@@ -113,7 +116,7 @@ def test_binary_lambda_pack_folds_survive_saved_compare(
     primary = {
         value for label, value in constraints.items() if not label.endswith("-trailing")
     }
-    assert len(primary) == (4 if value_pack else 7)
+    assert len(primary) == (5 if value_pack else 7)
 
     for before, after, changed in transitions:
         assert (constraints[before] != constraints[after]) == changed
