@@ -77,7 +77,7 @@ def _is_extension_fact_owner(
         and isinstance(call, ast.Call)
         and isinstance(call.func, ast.Name)
         and call.func.id == "ExtensionFact"
-        and ADR_RE.fullmatch(node.value) is not None
+        and re.fullmatch(r"ADR-\d{3}", node.value) is not None
     )
 
 
