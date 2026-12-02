@@ -19,18 +19,13 @@ TABLE = Path(__file__).resolve().parents[2] / "formal/fixtures/using_enum.csv"
 EDITIONS = ("c++20", "c++23", "c++26")
 
 
-def build(
-    root: Path, cc: str, flag: str, backend: str, state: str
-) -> tuple[AbiSnapshot, dict[str, bool]]:
+def build_release(
+    root: Path, cc: str, flag: str, declaration: str, checks: str
+) -> tuple[Path, Path]:
     root.mkdir()
     api = root / "api.hpp"
     library = root / "libprobe.so"
-    api.write_text(header(state))
-    common = (
-        '#include "api.hpp"\n'
-        "static_assert(static_cast<int>(api::status::busy) == 11);\n"
-        "static_assert(static_cast<int>(control::ready) == 42);\n"
-    )
+    api.write_text(declaration)
     run(
         [
             cc,
@@ -46,16 +41,28 @@ def build(
             library,
         ],
         root,
-        common + "int anchor() { return 0; }\n",
+        '#include "api.hpp"\n' + checks + "int anchor() { return 0; }\n",
     )
     exports = run(["nm", "-D", "--defined-only", library], root).stdout.splitlines()
     if {line.split()[-1] for line in exports} != {"anchor"}:
         raise ValueError("using enum changed the ELF exports")
+    return api, library
+
+
+def build(
+    root: Path, cc: str, flag: str, backend: str, state: str
+) -> tuple[AbiSnapshot, dict[str, bool]]:
+    checks = (
+        "static_assert(static_cast<int>(api::status::busy) == 11);\n"
+        "static_assert(static_cast<int>(control::ready) == 42);\n"
+    )
+    api, library = build_release(root, cc, flag, header(state), checks)
 
     observed = {}
     for member, value in MEMBERS.items():
         client = (
-            common + f"static_assert(static_cast<int>(api::{member}) == {value});\n"
+            '#include "api.hpp"\n'
+            f"static_assert(static_cast<int>(api::{member}) == {value});\n"
         )
         result = run(
             [cc, flag, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],

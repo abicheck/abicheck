@@ -34,7 +34,7 @@ from .compare.elf_only_demangle import (
     elf_only_demangled_name,
     prewarm_elf_only_demangling,
 )
-from .compare.enum_using import removed_enum_imports
+from .compare.enum_using import enum_import_changes
 from .compare.export_names import default_export_names
 from .compare.finding_identity import SymbolIdentityIndex
 from .compare.finding_identity.ctor_dtor import (
@@ -1295,7 +1295,7 @@ def _diff_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         ),
         old_constants=old.declarations.constants,
         new_constants=new.declarations.constants,
-    ) + removed_enum_imports(old, new)
+    ) + enum_import_changes(old, new)
 
 
 @registry.detector("var_access")

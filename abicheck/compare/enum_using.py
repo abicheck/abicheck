@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Removal of namespace-scope names introduced by an enum using declaration."""
+"""Changes to namespace-scope names introduced by an enum using declaration."""
 
 from __future__ import annotations
 
@@ -19,10 +19,11 @@ def _scope_observed(scopes: dict[str, dict[str, str] | None], scope: str) -> boo
         scope = scope.rpartition("::")[0]
 
 
-def removed_enum_imports(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+def enum_import_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     before, after = old.enum_using_bindings, new.enum_using_bindings
     if before is None or after is None:
         return []
+    shared_owners: set[str] | None = None
     changes = []
     for scope, original in sorted(before.items()):
         if (
@@ -33,8 +34,10 @@ def removed_enum_imports(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             continue
         current = after.get(scope) or {}
         for name, target in sorted(original.items()):
-            if target and name not in current:
-                declared = f"{scope}::{name}" if scope else name
+            if not target:
+                continue
+            declared = f"{scope}::{name}" if scope else name
+            if name not in current:
                 changes.append(
                     make_change(
                         ChangeKind.CONSTANT_REMOVED,
@@ -45,4 +48,37 @@ def removed_enum_imports(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                         **public_reachability(True),
                     )
                 )
+            elif (
+                (replacement := current[name])
+                and replacement != target
+                and _scope_observed(before, scope)
+            ):
+                old_owner = target.rpartition("::")[0]
+                new_owner = replacement.rpartition("::")[0]
+                if shared_owners is None:
+                    # Require both declarations to distinguish a redirected
+                    # import from an enum rename or a different spelling.
+                    shared_owners = {
+                        enum.qualified_name or enum.name
+                        for enum in old.declarations.enums
+                    } & {
+                        enum.qualified_name or enum.name
+                        for enum in new.declarations.enums
+                    }
+                if (
+                    old_owner != new_owner
+                    and old_owner in shared_owners
+                    and new_owner in shared_owners
+                ):
+                    changes.append(
+                        make_change(
+                            ChangeKind.CONSTANT_CHANGED,
+                            symbol=declared,
+                            name=declared,
+                            old_value=target,
+                            new_value=replacement,
+                            description=f"Public enumerator import changed target: {declared} ({target} → {replacement})",
+                            **public_reachability(True),
+                        )
+                    )
     return changes

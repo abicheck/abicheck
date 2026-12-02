@@ -312,15 +312,29 @@ involve the selective-import state and need both clients. The replay also
 checks the exact surviving and removed names for each release pair
 independently of the reduction.
 
-This lane covers namespace-scope imports in single-translation-unit
-header captures. Class and block scopes, enum-target changes under a
-surviving name, and alternate lookup through modules need separate
-witnesses. If a scope has an unresolved alternative lookup path,
-comparison leaves its import-removal finding unconfirmed.
+The retargeting replay keeps both enum declarations, both imported
+names and their numeric values fixed. A change from `api::first` to
+`api::second` rejects clients that require the original enum type.
+Abicheck reports `constant_changed` with the two qualified targets on
+each changed import. A mixed control redirects only `busy` and checks
+that `ready` stays unaffected. Both namespace-level enum declarations
+must be present in both snapshots for the checker to attribute the change.
+
+Lean proves that **8 of 32 logical retargeting scenarios** suffice to
+preserve each imported name and the ordered pair of enum types. Each of
+the two names needs all four ordered type pairs. The compilers confirm
+the same type identities with relative and absolute qualification.
+
+These lanes cover namespace-scope imports in single-translation-unit
+header captures. Class and block scopes and alternate lookup through
+modules need separate witnesses. An unresolved alternative lookup path
+leaves the import change unconfirmed.
 
 ```sh
 python -m abiforge.run.using_enum using-enum-full.json --std c++23
 python -m abiforge.run.using_enum using-enum-compact.json --std c++23 --reduced
+python -m abiforge.run.using_enum_retarget retarget-full.json --std c++23
+python -m abiforge.run.using_enum_retarget retarget-compact.json --std c++23 --reduced
 ```
 
 | Inventory | Denominator | Meaning of a populated row |

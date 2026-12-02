@@ -17,6 +17,7 @@ IMPORTS = {
 }
 STATES = ("all", "one", "none")
 CONTROLS = ("qualified", "explicit", "ordinary", "directive")
+TARGETS = ("first", "second")
 
 
 def header(state: str) -> str:
@@ -31,3 +32,19 @@ def header(state: str) -> str:
 
 def accepts(state: str, member: str) -> bool:
     return state in {"all", *CONTROLS} or (state == "one" and member == "ready")
+
+
+def retarget_header(target: int, spelling: int, *, mixed: bool = False) -> str:
+    first, second = TARGETS
+    if mixed:
+        imports = f"using {first}::ready; using {second}::busy;"
+    else:
+        owner = TARGETS[target]
+        name = f"::api::{owner}" if spelling else owner
+        imports = f"using enum {name};"
+    return (
+        f"namespace api {{ enum class {first} : int {{ ready = 7, busy = 11 }}; "
+        f"enum class {second} : int {{ ready = 7, busy = 11 }}; {imports} }}\n"
+        "namespace control { enum class status { ready = 42 }; using enum status; }\n"
+        'extern "C" int anchor();\n'
+    )
