@@ -221,7 +221,7 @@ def test_evidence_digest_is_invariant_under_collection_order(base_pair: tuple) -
     """``storage.digest_answers_the_wrong_question`` (ADR-062 D16): input
     order is an environment transform, so the `evidence` digest of a
     reordered snapshot equals the original's -- and a real change differs."""
-    from abicheck.storage.snapshot_evidence import snapshot_evidence_digest
+    from abicheck.storage.snapshot_codec import snapshot_evidence_digest
 
     base, changed = base_pair
     a = cat.load(cat.snapshot_transform(base, "identity"))

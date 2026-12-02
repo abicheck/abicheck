@@ -426,7 +426,7 @@ def _raw_marker_snapshot():
 
 
 def test_load_strips_a_raw_location_before_renumbering():
-    from abicheck.storage.snapshot_load_normalization import (
+    from abicheck.storage.snapshot_codec import (
         normalize_and_renumber_closure_identities_on_load,
         normalize_anonymous_type_spellings_on_load,
     )

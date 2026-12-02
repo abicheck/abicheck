@@ -36,7 +36,7 @@ from abicheck.storage.generation_ledger import EXTRACTOR_GENERATION, RESOLVER_GE
 from abicheck.storage.generation_migrations import FACT_GENERATIONS_KEY
 from abicheck.storage.generation_spelling_rows import SPELLING_MIGRATIONS
 from abicheck.storage.reader_compatibility import GENERATION_DRIFT_NOTICE_MARKER
-from abicheck.storage.snapshot_encode import flat_document_and_carriers
+from abicheck.storage.snapshot_codec import flat_document_and_carriers
 
 
 def _flat(snap):

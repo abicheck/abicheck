@@ -44,7 +44,7 @@ from abicheck.serialization import (
     snapshot_to_json,
 )
 from abicheck.storage.bundle_facts_codec import bundle_facts_to_dict
-from abicheck.storage.snapshot_evidence import snapshot_evidence_digest
+from abicheck.storage.snapshot_codec import snapshot_evidence_digest
 
 
 def _document() -> dict[str, Any]:

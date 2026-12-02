@@ -233,7 +233,7 @@ def compare_stored_bundle_facts_pair(
     from ..policy.analysis_assurance import compute_analysis_assurance
     from ..policy.depth_projection import project_snapshot_to_depth
     from ..serialization import load_bundle_facts
-    from ..storage.snapshot_encode import same_persisted_content
+    from ..storage.snapshot_codec import same_persisted_content
     from .artifact.execute import enforce_requested_depth
     from .bundle_facts_capture import (
         bundle_snapshot_from_facts,

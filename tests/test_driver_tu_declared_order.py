@@ -258,7 +258,7 @@ def test_a_proven_snapshot_round_trips_its_canonical_sequence(tmp_path):
     """The proof is written with the snapshot and read back; absent means unproven."""
     from abicheck.dumper import dump
     from abicheck.serialization import snapshot_from_dict
-    from abicheck.storage.snapshot_encode import flat_document_and_carriers
+    from abicheck.storage.snapshot_codec import flat_document_and_carriers
 
     def _flat(snap):
         # The flat document, without the Mach-O size fact (ADR-062 D19).
@@ -287,7 +287,7 @@ def test_a_proven_snapshot_round_trips_its_canonical_sequence(tmp_path):
 )
 def test_a_malformed_canonical_proof_loads_as_unproven(raw_value, expected):
     """Only a list of identity strings counts as a proof; anything else is unproven."""
-    from abicheck.storage.snapshot_load_normalization import (
+    from abicheck.storage.snapshot_codec import (
         extraction_contract_from_dict,
     )
 

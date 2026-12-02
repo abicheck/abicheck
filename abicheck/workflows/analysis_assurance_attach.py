@@ -64,7 +64,7 @@ def attach_analysis_assurance(
         COVERAGE_WARNING_DIMENSIONS,
         collect_unobserved,
     )
-    from ..storage.snapshot_encode import same_persisted_content
+    from ..storage.snapshot_codec import same_persisted_content
 
     attach_removed_exports(result, old, new)
     attach_type_evidence(result, old, new)
@@ -155,7 +155,7 @@ def attach_type_evidence(
     identical.
     """
     from ..model.type_evidence import type_evidence_facts
-    from ..storage.snapshot_evidence import evidence_identity_digests
+    from ..storage.snapshot_codec import evidence_identity_digests
 
     # Recomputed on every attach, from the snapshots this call was given:
     # a cached answer from an earlier attach could describe other inputs.

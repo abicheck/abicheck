@@ -61,7 +61,7 @@ from abicheck.storage.sectioned_document import (
     from_sectioned_document,
     to_sectioned_document,
 )
-from abicheck.storage.snapshot_load_normalization import (
+from abicheck.storage.snapshot_codec import (
     normalize_and_renumber_closure_identities_on_load,
     normalize_anonymous_type_spellings_on_load,
 )

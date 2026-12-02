@@ -46,7 +46,7 @@ from abicheck.policy.analysis_assurance_schema_staleness import (
 )
 from abicheck.serialization import snapshot_from_dict
 from abicheck.storage.fact_schema_versions import _MIN_SCHEMA_VERSION_FOR_INLINE_FACTS
-from abicheck.storage.snapshot_encode import same_persisted_content
+from abicheck.storage.snapshot_codec import same_persisted_content
 
 _FIXTURES = Path(__file__).parent / "fixtures" / "schema"
 
@@ -236,7 +236,7 @@ def test_any_persisted_difference_defeats_content_identity(mutate: str) -> None:
     yet it IS persisted); the other two are independently-chosen siblings,
     so the answer cannot be a special-case for one field name."""
     from abicheck.model.identity import EntityId, EntityKind
-    from abicheck.storage.snapshot_encode import same_persisted_content
+    from abicheck.storage.snapshot_codec import same_persisted_content
 
     a = _load("v4.json", schema_version=25, from_headers=True)
     b = _load("v4.json", schema_version=25, from_headers=True)
@@ -264,7 +264,7 @@ def test_content_identity_fails_closed_on_an_unencodable_snapshot() -> None:
     consumer is a status field on an already-degraded path, so an encoder
     failure must cost an over-cautious `degraded`, never a comparison that
     used to complete."""
-    from abicheck.storage.snapshot_encode import snapshot_content_digest
+    from abicheck.storage.snapshot_codec import snapshot_content_digest
 
     class _Unencodable:
         def __repr__(self) -> str:  # pragma: no cover - only for failure output

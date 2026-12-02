@@ -30,7 +30,7 @@ from abicheck.storage.sectioned_document import (
     from_sectioned_document,
     is_sectioned_document,
 )
-from abicheck.storage.snapshot_encode import (
+from abicheck.storage.snapshot_codec import (
     snapshot_content_digest,
     snapshot_to_dict,
 )

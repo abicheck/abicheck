@@ -77,7 +77,7 @@ def _resolve_project_snapshot_directory(
     from ..project_snapshot_legacy import read_stored_snapshot_document
     from ..project_snapshot_store import read_manifest_summary
     from ..serialization import snapshot_from_dict
-    from ..storage.snapshot_evidence import record_stored_evidence_digest
+    from ..storage.snapshot_codec import record_stored_evidence_digest
 
     try:
         document, artifact = read_stored_snapshot_document(path)

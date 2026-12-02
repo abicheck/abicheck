@@ -143,7 +143,7 @@ def test_explicit_fact_survives_snapshot_round_trip(status_value):
     from abicheck.model import AbiSnapshot, Function
     from abicheck.model.fact import Fact
     from abicheck.serialization import snapshot_from_dict
-    from abicheck.storage.snapshot_encode import snapshot_to_dict
+    from abicheck.storage.snapshot_codec import snapshot_to_dict
 
     fact = Fact.present(status_value[0]) if status_value else Fact.not_collected("x")
     fn = Function(

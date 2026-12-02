@@ -61,7 +61,7 @@ from ..extract.header_exclusions import (
 from ..model import AbiSnapshot, Function
 from ..model.change import LibraryMetadata
 from ..serialization import load_snapshot
-from ..storage.snapshot_lazy_decode import eager_section_decode
+from ..storage.snapshot_codec import eager_section_decode
 from .dump.cache.api import cached_run_dump
 from .dump.cache.finished import Finisher, finish_material, offering
 from .dump.formats import emit_notice

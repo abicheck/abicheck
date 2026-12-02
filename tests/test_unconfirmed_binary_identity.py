@@ -225,7 +225,7 @@ def test_the_recorded_hash_is_not_part_of_the_evidence_identity(
     """A dump of a timestamp-only rebuild records another hash but the same
     extracted facts, so its evidence digest is the original's; the hash is
     capture, like ``build_id``."""
-    from abicheck.storage.snapshot_evidence import snapshot_evidence_digest
+    from abicheck.storage.snapshot_codec import snapshot_evidence_digest
 
     a = Path(shutil.copy(_PE_FIXTURE, tmp_path / "a.dll"))
     b = _pe_timestamp_rebuild(a, tmp_path / "b.dll")

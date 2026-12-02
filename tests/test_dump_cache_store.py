@@ -111,7 +111,7 @@ def test_a_cache_entry_is_compact_json_and_round_trips_its_digest(
     cache_dir: Path, tmp_path: Path
 ) -> None:
     from abicheck.snapshot_io import read_snapshot_text
-    from abicheck.storage.snapshot_encode import snapshot_content_digest
+    from abicheck.storage.snapshot_codec import snapshot_content_digest
 
     snap = _snap()
     binary = tmp_path / "lib.so"

@@ -43,7 +43,7 @@ from abicheck.model.dwarf_facts import (
 )
 from abicheck.policy.analysis_assurance import compute_analysis_assurance
 from abicheck.serialization import snapshot_from_dict
-from abicheck.storage.snapshot_encode import snapshot_content_digest, snapshot_to_json
+from abicheck.storage.snapshot_codec import snapshot_content_digest, snapshot_to_json
 
 S = AdvancedExtractionStatus
 

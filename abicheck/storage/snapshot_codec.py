@@ -86,19 +86,45 @@ from .malformed_document import malformed_document_errors
 from .section_states import apply_section_states
 from .sectioned_document import from_sectioned_document, is_sectioned_document
 from .semantic_ir_codec import decode_semantic_ir
+from .snapshot_digest_cache import (
+    digest_scope as digest_scope,
+    run_scoped_digest_cache as run_scoped_digest_cache,
+)
 from .snapshot_encode import (
+    flat_document_and_carriers as flat_document_and_carriers,
+    persisted_content_provably_differs as persisted_content_provably_differs,
+    same_persisted_content as same_persisted_content,
+    sectioned_document_for_write as sectioned_document_for_write,
     snapshot_content_digest as snapshot_content_digest,
     snapshot_to_dict as snapshot_to_dict,
     snapshot_to_json as snapshot_to_json,
+    streamed_sectioned_document as streamed_sectioned_document,
 )
-from .snapshot_lazy_decode import decode_lazily, lazy_ir_eligible
+from .snapshot_evidence import (
+    evidence_identity_digests as evidence_identity_digests,
+    record_stored_evidence_digest as record_stored_evidence_digest,
+    snapshot_evidence_digest as snapshot_evidence_digest,
+    stored_evidence_digest as stored_evidence_digest,
+)
+from .snapshot_lazy_decode import (
+    decode_lazily,
+    eager_section_decode as eager_section_decode,
+    lazy_ir_eligible,
+)
 from .snapshot_load_normalization import (
     backfill_missing_elf_binding,
+    build_mode_from_dict as build_mode_from_dict,
+    extraction_contract_from_dict as extraction_contract_from_dict,
     normalize_and_renumber_closure_identities_on_load,
+    normalize_anonymous_type_spellings_on_load as normalize_anonymous_type_spellings_on_load,
+    stamp_macho_elf_binding as stamp_macho_elf_binding,
 )
 from .snapshot_reliability_flags import decode_reliability_flags
+from .snapshot_runtime_only import (
+    RUNTIME_ONLY_SNAPSHOT_FIELDS as RUNTIME_ONLY_SNAPSHOT_FIELDS,
+)
 from .snapshot_schema_versions import (
-    _MIN_SCHEMA_VERSION_REQUIRING_HARD_REJECTION,
+    _MIN_SCHEMA_VERSION_REQUIRING_HARD_REJECTION as _MIN_SCHEMA_VERSION_REQUIRING_HARD_REJECTION,
     _RETIRED_SCHEMA_VERSIONS,
     SCHEMA_VERSION as SCHEMA_VERSION,
 )
@@ -115,6 +141,9 @@ from .snapshot_section_decode import (
     decode_types_section,
     infer_from_headers,
     view_for,
+)
+from .snapshot_stream_write import (
+    write_snapshot_text_stream as write_snapshot_text_stream,
 )
 from .surface_graph_codec import decode_surface_graph
 from .wire_extensions import WIRE_EXTENSIONS_KEY, attach as attach_wire_extensions

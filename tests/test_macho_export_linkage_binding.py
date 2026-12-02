@@ -23,7 +23,7 @@ from abicheck.model.elf_facts import SymbolBinding
 from abicheck.model.macho_facts import MachoExport, MachoMetadata, macho_export_linkage
 from abicheck.serialization import load_snapshot
 from abicheck.storage.sectioned_document import is_sectioned_document
-from abicheck.storage.snapshot_load_normalization import (
+from abicheck.storage.snapshot_codec import (
     backfill_missing_elf_binding,
     stamp_macho_elf_binding,
 )

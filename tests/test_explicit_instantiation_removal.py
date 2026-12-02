@@ -351,7 +351,7 @@ class TestCase85ThroughTheCli:
 class TestSnapshotRoundTrip:
     def test_the_kind_survives_a_save_and_load_as_the_enum(self) -> None:
         from abicheck.serialization import snapshot_from_dict
-        from abicheck.storage.snapshot_encode import snapshot_to_dict
+        from abicheck.storage.snapshot_codec import snapshot_to_dict
 
         snap = _empty_snapshot()
         snap.declarations.functions.append(
@@ -370,7 +370,7 @@ class TestSnapshotRoundTrip:
 
     def test_a_pre_v65_function_reads_the_fact_as_unset(self) -> None:
         from abicheck.serialization import snapshot_from_dict
-        from abicheck.storage.snapshot_encode import snapshot_to_dict
+        from abicheck.storage.snapshot_codec import snapshot_to_dict
 
         snap = _empty_snapshot()
         snap.declarations.functions.append(
