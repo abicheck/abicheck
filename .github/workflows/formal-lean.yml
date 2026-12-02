@@ -237,6 +237,8 @@ jobs:
           diff -u ../fixtures/labels.csv "$RUNNER_TEMP/labels.csv"
           lake env lean --run ModuleExportsExport.lean > "$RUNNER_TEMP/module-exports.csv"
           diff -u ../fixtures/module_exports.csv "$RUNNER_TEMP/module-exports.csv"
+          lake env lean --run ContractAssertionsExport.lean > "$RUNNER_TEMP/contract-assertions.csv"
+          diff -u ../fixtures/contract_assertions.csv "$RUNNER_TEMP/contract-assertions.csv"
           lake env lean --run ModuleNamesExport.lean > "$RUNNER_TEMP/module-names.csv"
           diff -u ../fixtures/module_names.csv "$RUNNER_TEMP/module-names.csv"
           lake env lean --run ModuleReexportsExport.lean > "$RUNNER_TEMP/module-reexports.csv"

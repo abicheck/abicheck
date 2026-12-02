@@ -62,6 +62,7 @@ import AbiLean.TemplateArgumentNames
 import AbiLean.NofunDeclarators
 import AbiLean.TypeTemplateDefaults
 import AbiLean.ReflectedMemberPointers
+import AbiLean.ContractAssertions
 import AbiLean.ModuleReexports
 import AbiLean.ModulePartitions
 import AbiLean.GlobalModuleFragment

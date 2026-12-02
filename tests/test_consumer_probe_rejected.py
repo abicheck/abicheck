@@ -18,17 +18,28 @@ from abiforge.model.static_assert_messages import PROBES, reason
 from abiforge.run.lambda_static import build_release
 from abiforge.run.single_factors import run
 from abiforge.run.toolchains import std_flag_for_driver
+from formal.experiments.contract_assertions import build as build_contracts
 from formal.experiments.static_assert_messages import build, check_pair
 from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = pytest.mark.integration
 
 
-def test_gcc_json_diagnostic_preserves_friend_access_rejection(tmp_path):
+@pytest.mark.parametrize(
+    ("profile", "diagnostic_format"), (("json", "json"), ("sarif", "sarif-stderr"))
+)
+def test_gcc_structured_diagnostic_preserves_friend_access_rejection(
+    tmp_path, profile, diagnostic_format
+):
     compiler = "g++"
     if not all(shutil.which(tool) for tool in (compiler, "nm")):
         pytest.skip("requires GCC and binutils")
-    flags = ("-std=c++17", "-fdiagnostics-format=json")
+    flags = ("-std=c++17", f"-fdiagnostics-format={diagnostic_format}")
+    support = run(
+        [compiler, *flags, "-fsyntax-only", "-x", "c++", "-"], tmp_path, "", check=False
+    )
+    if support.returncode:
+        pytest.skip(f"GCC does not accept {diagnostic_format} diagnostics")
     probe = Probe(
         "read",
         ("api.hpp",),
@@ -48,7 +59,7 @@ def test_gcc_json_diagnostic_preserves_friend_access_rejection(tmp_path):
                 "read-value",
                 (
                     ProbeConfiguration(
-                        "json", compiler, flags, include_dirs=(str(root),)
+                        profile, compiler, flags, include_dirs=(str(root),)
                     ),
                 ),
                 (probe,),
@@ -63,7 +74,7 @@ def test_gcc_json_diagnostic_preserves_friend_access_rejection(tmp_path):
     old, new = releases
     assert old[2].results[0].object_path
     assert new[2].results[0].error and "is private" in new[2].results[0].error
-    expected = [(ChangeKind.CONSUMER_PROBE_REJECTED, "json/read")]
+    expected = [(ChangeKind.CONSUMER_PROBE_REJECTED, f"{profile}/read")]
     assert [
         (change.kind, change.symbol) for change in diff_matrix(old[2], new[2])
     ] == expected
@@ -72,7 +83,7 @@ def test_gcc_json_diagnostic_preserves_friend_access_rejection(tmp_path):
         {
             "name": "diagnostics",
             "configurations": [
-                {"id": "json", "compiler": compiler, "flags": list(flags)}
+                {"id": profile, "compiler": compiler, "flags": list(flags)}
             ],
             "probes": [
                 {"name": probe.name, "headers": list(probe.headers), "body": probe.body}
@@ -89,7 +100,11 @@ def test_gcc_json_diagnostic_preserves_friend_access_rejection(tmp_path):
     )
     assert diagnostic.returncode == 1
     entries = json.loads(diagnostic.stderr)
-    assert entries[0]["locations"][0]["caret"]["line"] > 0
+    if profile == "json":
+        assert entries[0]["locations"][0]["caret"]["line"] > 0
+    else:
+        first = entries["runs"][0]["results"][0]
+        assert first["locations"][0]["physicalLocation"]["region"]["startLine"] > 0
     raw_error = "compilation failed (rc=1): " + diagnostic.stderr.strip()
     legacy = replace(new[2], results=[replace(new[2].results[0], error=raw_error)])
     assert [
@@ -119,20 +134,72 @@ def test_gcc_json_diagnostic_preserves_friend_access_rejection(tmp_path):
     data = json.loads(report.read_text())
     assert data["verdict"] == "API_BREAK"
     assert [(change["kind"], change["symbol"]) for change in data["changes"]] == [
-        ("consumer_probe_rejected", "json/read")
+        ("consumer_probe_rejected", f"{profile}/read")
     ]
     assert "is private" in data["changes"][0]["description"]
 
-    for entry in (
-        {
-            "kind": "error",
-            "message": "example.cpp:2: error: unlocated",
-            "locations": [],
-        },
-        {**entries[0], "kind": "warning"},
-    ):
-        legacy.results[0].error = "compilation failed (rc=1): " + json.dumps([entry])
+    if profile == "json":
+        controls = [
+            [
+                {
+                    **entries[0],
+                    "message": "example.cpp:2: error: unlocated",
+                    "locations": [],
+                }
+            ],
+            [{**entries[0], "kind": "warning"}],
+        ]
+    else:
+        controls = [
+            {"version": "2.1.0", "runs": [{"results": [{**first, **edit}]}]}
+            for edit in ({"locations": []}, {"level": "warning"})
+        ]
+    for control in controls:
+        legacy.results[0].error = "compilation failed (rc=1): " + json.dumps(control)
         assert not diff_matrix(old[2], legacy)
+
+
+def test_gcc26_contracts_report_each_new_consumer_rejection(tmp_path):
+    compiler = "g++-16"
+    if not all(shutil.which(tool) for tool in (compiler, "nm")):
+        pytest.skip("requires GCC 16 and binutils")
+    old, new = (
+        build_contracts(tmp_path / side, compiler, "c++26", state)
+        for side, state in (
+            ("old", (False, False, False, 0)),
+            ("new", (True, True, True, 3)),
+        )
+    )
+    for artifact in ("libprobe.so", "snapshot.json"):
+        report = tmp_path / "contracts.json"
+        report.unlink(missing_ok=True)
+        result = run(
+            abicheck_command(
+                "compare",
+                old[0].parent / artifact,
+                new[0].parent / artifact,
+                "--build-info",
+                f"old={old[1]}",
+                "--build-info",
+                f"new={new[1]}",
+                "-o",
+                f"json={report}",
+            ),
+            tmp_path,
+            check=False,
+        )
+        assert result.returncode == 2, result.stderr
+        data = json.loads(report.read_text(encoding="utf-8"))
+        assert data["verdict"] == "API_BREAK"
+        assert {(c["kind"], c["symbol"]) for c in data["changes"]} == {
+            ("consumer_probe_rejected", f"{profile}/{case}")
+            for profile in ("text", "sarif")
+            for case in ("before_call", "after_call", "in_body")
+        }
+        assert all(
+            "api.hpp:" in c["description"] and "unavailable" in c["description"]
+            for c in data["changes"]
+        )
 
 
 @pytest.mark.parametrize(

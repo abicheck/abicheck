@@ -60,6 +60,10 @@ from abiforge.model.consumer_witnesses import (
     parameter_client,
     probe_manifest,
 )
+from abiforge.model.contract_assertions import (
+    HEADS as CONTRACT_ASSERTION_HEADS,
+    MIN_EDITION as CONTRACT_ASSERTION_EDITION,
+)
 from abiforge.model.deleted_function_bodies import (
     HEADS as DELETED_BODY_HEADS,
     MIN_EDITION as DELETED_BODY_EDITION,
@@ -296,6 +300,8 @@ def grammar_inventory():
             registered.update(VARIABLE_CONCEPT_TEMPLATE_HEADS)
         if edition.year >= REFLECTED_MEMBER_POINTER_EDITION:
             registered.update(REFLECTED_MEMBER_POINTER_HEADS)
+        if edition.year >= CONTRACT_ASSERTION_EDITION:
+            registered.update(CONTRACT_ASSERTION_HEADS)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:

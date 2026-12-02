@@ -44,9 +44,8 @@ from .diff_helpers import make_change
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
 from .model.probe_matrix import (
-    gcc_json_probe_error,
-    is_gcc_json_probe_diagnostic,
     plain_probe_diagnostic,
+    structured_probe_error,
 )
 from .model.surface_facts import in_public_surface
 
@@ -258,8 +257,8 @@ def detect_consumer_probe_rejected(
             continue
         reason = plain_probe_diagnostic(r.error)
         diagnostic = reason[len(prefix) :].lstrip()
-        if is_gcc_json_probe_diagnostic(diagnostic):
-            located = gcc_json_probe_error(diagnostic)
+        if structured := structured_probe_error(diagnostic):
+            _, located = structured
             if located is None:
                 continue
             reason = f"{prefix} {located}"

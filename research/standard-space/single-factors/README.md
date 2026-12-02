@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 393 / 407 | 393 | 149 | 14 |
+| C++26 | 400 / 407 | 400 | 156 | 7 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -65,8 +65,8 @@ attributes, module line directives, keywords, Unicode identifiers, embedded
 resources, deleted function bodies, static assertion messages, class
 property sequences, structured bindings, condition declarations, friend type lists, simple
 template names, template-argument names, nested nofun declarators, type,
-variable and concept template-template defaults, and reflected member
-pointers at that exact edition.
+variable and concept template-template defaults, reflected member
+pointers and contract assertions at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -84,7 +84,8 @@ attribute, module line directive, keyword, Unicode identifier,
 embedded-resource, deleted-body, static assertion message, class property
 sequence, structured binding, condition declaration, friend type list, deduced return and
 template-argument name, nofun declarator, type, variable and concept
-template-template default, and reflected member pointer projections.
+template-template default, reflected member pointer and contract assertion
+projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -103,11 +104,44 @@ static lambdas add two. The C++26
 `final`, which used the `class-virt-specifier` head through C++23.
 Regenerate the C++26 column from the pinned source with
 `python research/standard-space/single-factors/import_grammar.py --cxx26-source PATH_TO_DRAFT/source`.
-The C++26 open list includes annotations, immediate blocks, contracts,
-expansion statements and the pack-index template name. A registered head
+The C++26 open list includes annotations, immediate blocks, expansion
+statements and the pack-index template name. A registered head
 can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Contract assertions
+
+The C++26 witness covers `assertion-statement`, `attributed-identifier`,
+`function-contract-specifier`, `function-contract-specifier-seq`,
+`postcondition-specifier`, `precondition-specifier` and
+`result-name-introducer`. Three independently instantiated functions
+select a valid or missing member in a precondition, a postcondition or
+a statement assertion. GCC 16 compiles each frozen client in strict C++26
+with `-fcontracts`. The provider keeps the same ELF export. Four forms
+exercise the original names, renaming, parentheses and macro expansion.
+
+The checker records the first source-located error in stderr SARIF
+and reports `consumer_probe_rejected` with `API_BREAK` for each newly
+rejected client. The text and SARIF configurations identify the same
+failed clients. The comparison also reads SARIF already stored in a
+matrix. Warnings and errors without a source location yield no
+consumer rejection. This witness measures compile-time instantiation
+and uses the bare identifier alternative of `attributed-identifier`.
+Runtime enforcement, the attribute-bearing alternative and header
+backend extraction of contract expressions remain open.
+
+The [Lean certificate](../../../formal/lean/AbiLean/ContractAssertions.lean)
+proves a minimum of **64 of 1024** ordered pairs for both releases'
+three compiler outcomes. **Eight** pairs preserve the set of newly
+rejected clients and the verdict. The report projection omits diagnostic
+paths and columns. Both replay sizes build all 32 releases and run
+24 spelling comparisons.
+
+```bash
+python -m formal.experiments.contract_assertions contracts-full.json --cc g++-16
+python -m formal.experiments.contract_assertions contracts-compact.json --cc g++-16 --reduced
+```
 
 ### Reflected data-member pointers
 

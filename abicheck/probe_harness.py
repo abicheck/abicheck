@@ -77,9 +77,8 @@ from .model.probe_matrix import (
     ProbeConfiguration,
     ProbeResult,
     ProbeSpec,
-    gcc_json_probe_error,
-    is_gcc_json_probe_diagnostic,
     plain_probe_diagnostic,
+    structured_probe_error,
 )
 
 if TYPE_CHECKING:
@@ -117,8 +116,10 @@ _SAFE_FLAG_PREFIXES = (
 )
 _SAFE_FLAG_EXACT = {
     "-ansi",
+    "-fcontracts",
     "-fexceptions",
     "-fdiagnostics-format=json",
+    "-fdiagnostics-format=sarif-stderr",
     "-fno-exceptions",
     "-frtti",
     "-fno-rtti",
@@ -322,10 +323,9 @@ def _compile_probe(
         # GCC often ends with a caret and Clang with an error count. Keep
         # the actionable error (including its location) in the matrix.
         diagnostic = plain_probe_diagnostic(proc.stderr).strip()
-        if is_gcc_json_probe_diagnostic(diagnostic):
-            reason = (
-                gcc_json_probe_error(diagnostic) or "no source-located GCC JSON error"
-            )
+        if structured := structured_probe_error(diagnostic):
+            format_name, headline = structured
+            reason = headline or f"no source-located {format_name} error"
         else:
             lines = diagnostic.splitlines()
             reason = next(

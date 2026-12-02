@@ -26,14 +26,18 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+from urllib.parse import unquote
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from .snapshot import AbiSnapshot
 
 
 _DIAGNOSTIC_COLOR = re.compile(r"\x1b\[[0-9;:]*[Km]")
 _GCC_DIAGNOSTIC_ARRAY = re.compile(r"\s*\[\s*(?:\{|\])")
+_DIAGNOSTIC_OBJECT = re.compile(r'\s*\{\s*(?:"|\})')
 
 
 def plain_probe_diagnostic(text: str) -> str:
@@ -57,13 +61,7 @@ def gcc_json_probe_error(text: str) -> str | None:
     for diagnostic in diagnostics:
         if not isinstance(diagnostic, dict) or diagnostic.get("kind") != "error":
             continue
-        message = diagnostic.get("message")
         locations = diagnostic.get("locations")
-        if not isinstance(message, str):
-            continue
-        headline = plain_probe_diagnostic(message).strip().splitlines()
-        if not headline:
-            continue
         if (
             not isinstance(locations, list)
             or not locations
@@ -73,21 +71,97 @@ def gcc_json_probe_error(text: str) -> str | None:
         caret = locations[0].get("caret")
         if not isinstance(caret, dict):
             continue
-        file, line, column = caret.get("file"), caret.get("line"), caret.get("column")
+        headline = _located_error(
+            caret.get("file"),
+            caret.get("line"),
+            caret.get("column"),
+            diagnostic.get("message"),
+        )
+        if headline is not None:
+            return headline
+    return None
+
+
+def _located_error(file: Any, line: Any, column: Any, message: Any) -> str | None:
+    if not (
+        isinstance(file, str)
+        and file.strip()
+        and file.splitlines() == [file]
+        and type(line) is int
+        and line > 0
+        and isinstance(message, str)
+    ):
+        return None
+    text = plain_probe_diagnostic(message).strip().splitlines()
+    if not text:
+        return None
+    where = f"{file}:{line}"
+    if type(column) is int and column > 0:
+        where += f":{column}"
+    return f"{where}: error: {text[0]}"
+
+
+def _objects(value: Any) -> Iterator[dict[str, Any]]:
+    if isinstance(value, list):
+        yield from (entry for entry in value if isinstance(entry, dict))
+
+
+def _sarif_error_location(
+    physical: dict[str, Any], run: dict[str, Any], message: Any
+) -> str | None:
+    region, artifact = physical.get("region"), physical.get("artifactLocation")
+    if not isinstance(region, dict) or not isinstance(artifact, dict):
+        return None
+    file = artifact.get("uri")
+    if file is None:
+        index = artifact.get("index")
+        artifacts = run.get("artifacts")
         if (
-            not isinstance(file, str)
-            or not file.strip()
-            or type(line) is not int
-            or line < 1
+            type(index) is not int
+            or not isinstance(artifacts, list)
+            or not 0 <= index < len(artifacts)
         ):
-            continue
-        # A filename may contain a line break but the saved diagnostic is a headline.
-        if file.splitlines() != [file]:
-            continue
-        where = f"{file}:{line}"
-        if type(column) is int and column > 0:
-            where += f":{column}"
-        return f"{where}: error: {headline[0]}"
+            return None
+        entry = artifacts[index]
+        location = entry.get("location") if isinstance(entry, dict) else None
+        file = location.get("uri") if isinstance(location, dict) else None
+    if not isinstance(file, str):
+        return None
+    file = unquote(file)
+    if file.startswith("<") and file != "<stdin>":
+        return None
+    return _located_error(
+        file, region.get("startLine"), region.get("startColumn"), message
+    )
+
+
+def _sarif_probe_error(text: str) -> str | None:
+    try:
+        log = json.loads(text)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(log, dict) or log.get("version") != "2.1.0":
+        return None
+    for run in _objects(log.get("runs")):
+        for result in _objects(run.get("results")):
+            message = result.get("message")
+            if result.get("level") != "error" or not isinstance(message, dict):
+                continue
+            for location in _objects(result.get("locations")):
+                physical = location.get("physicalLocation")
+                if isinstance(physical, dict):
+                    headline = _sarif_error_location(physical, run, message.get("text"))
+                    if headline is not None:
+                        return headline
+    return None
+
+
+def structured_probe_error(text: str) -> tuple[str, str | None] | None:
+    """Diagnostic format and first located error, or None for ordinary text."""
+    if is_gcc_json_probe_diagnostic(text):
+        return "GCC JSON", gcc_json_probe_error(text)
+    if _DIAGNOSTIC_OBJECT.match(text):
+        return "SARIF", _sarif_probe_error(text)
     return None
 
 
