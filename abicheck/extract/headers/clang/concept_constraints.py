@@ -20,7 +20,7 @@ encoded as a conjunctive atom set (``model/concept_constraint.py``, the same
 encoding and direction rule the L4 source lane uses):
 
 * ``concept <qualified name>`` -- a ``ConceptDecl``'s constraint-expression;
-* ``template <qualified name>`` (class template) or
+* ``template <qualified name>`` (class, alias or variable template) or
   ``template <qualified name>(<function type>)`` (function template) -- the
   conjunction of every type-constraint (``template <C T>``), requires-clause
   and trailing requires-clause on the template; an unconstrained template is
@@ -74,6 +74,12 @@ _TRANSPARENT_KINDS = frozenset({"TranslationUnitDecl", "LinkageSpecDecl", "Expor
 _FUNCTION_KINDS = frozenset(
     {"FunctionDecl", "CXXMethodDecl", "CXXConstructorDecl", "CXXConversionDecl"}
 )
+_TEMPLATE_PATTERNS = {
+    "FunctionTemplateDecl": _FUNCTION_KINDS,
+    "ClassTemplateDecl": frozenset({"CXXRecordDecl"}),
+    "TypeAliasTemplateDecl": frozenset({"TypeAliasDecl"}),
+    "VarTemplateDecl": frozenset({"VarDecl"}),
+}
 _TEMPLATE_PARAM_KINDS = frozenset(
     {"TemplateTypeParmDecl", "NonTypeTemplateParmDecl", "TemplateTemplateParmDecl"}
 )
@@ -145,7 +151,7 @@ class _Collector:
         if not node.get("isImplicit"):
             if kind == "ConceptDecl":
                 self._concept(node, children, scope, file)
-            elif kind in ("FunctionTemplateDecl", "ClassTemplateDecl"):
+            elif kind in _TEMPLATE_PATTERNS:
                 self._template(node, kind, children, scope, file)
         child_scope = scope
         if kind in _SCOPE_KINDS or kind == "ClassTemplateDecl":
@@ -201,6 +207,7 @@ class _Collector:
         file: str,
     ) -> None:
         names = _type_param_names(children)
+        pattern_kinds = _TEMPLATE_PATTERNS[kind]
         constraints: list[dict[str, Any]] = []
         pattern: dict[str, Any] | None = None
         for child in children:
@@ -216,7 +223,7 @@ class _Collector:
                 )
             elif _is_expression(child):
                 constraints.append(child)
-            elif ckind in _FUNCTION_KINDS or ckind == "CXXRecordDecl":
+            elif ckind in pattern_kinds:
                 pattern = pattern or child
         header = (
             "" if pattern is None else self._header(node, _node_file(pattern, file))

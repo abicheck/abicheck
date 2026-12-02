@@ -38,18 +38,22 @@ earlier campaign.
 
 ## Current grammar inventory
 
-| Edition | Heads with a registered witness | Missing heads |
-| --- | ---: | ---: |
-| C++11 | 265 / 265 | 0 |
-| C++14 | 269 / 269 | 0 |
-| C++17 | 273 / 274 | 1 |
-| C++20 | 271 / 332 | 61 |
-| C++23 | 270 / 351 | 81 |
-| C++26 | Annex A inventory pending | — |
+| Edition | Registered heads / Annex A | Heads with compiler and checker replay | Heads with a modern schedule certificate | Open registration gaps |
+| --- | ---: | ---: | ---: | ---: |
+| C++11 | 265 / 265 | 265 | — | 0 |
+| C++14 | 269 / 269 | 269 | 4 | 0 |
+| C++17 | 273 / 274 | 273 | 29 | 1 |
+| C++20 | 287 / 332 | 287 | 45 | 45 |
+| C++23 | 286 / 351 | 286 | 45 | 65 |
+| C++26 | Annex A inventory pending | — | — | — |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
-These are registration counts for this campaign. Annex A heads can have
+The replay column takes the union of heads in the earlier
+[paired receipts](paired-client-results.csv) and the modern schedule replays
+at that exact edition. It counts recorded compiler outcomes and checker
+observations, including missed static findings. The certificate column
+covers the modern client acceptance matrix below. Annex A heads can have
 several alternatives with distinct semantic effects. The inventory lists
 C++26 separately because the general Forge configuration recognizes the
 edition and this campaign still needs a pinned grammar and compiler replay.
@@ -61,36 +65,48 @@ compiler profile.
 ### How many scenarios a rule needs
 
 The minimum depends on which observations the schedule preserves. This
-campaign supplies explicit contracts for 31 rules. The four C++14
+campaign supplies explicit contracts for 47 rules. The four C++14
 rules cover binary digits, binary literals and both capture forms.
 The C++17 fixtures also cover folds, initializer scope, lookup, type
 specifiers, floating literals and preprocessing. The renamed
-floating-literal productions carry separate C++20 witnesses.
+floating-literal productions carry separate C++20 witnesses. Sixteen C++20
+rules cover forms of `requires`, concepts, and template constraints.
 
-The 28 changing fixtures each define two concrete header states and two
+The 40 exact fixtures each define two concrete header states and two
 unchanged clients. GCC and Clang check that each client accepts exactly its
-matching state. The three preserving fixtures check equivalent attribute
+matching state. The four monotone fixtures each have a common client accepted
+by both states and a stricter client accepted only by the permissive state.
+The three preserving fixtures check equivalent attribute
 namespace spellings, hexadecimal-prefix case and template-template
 parameter keywords. Lean proves the following minima within those models.
 
 | Observation | Minimum per rule |
 | --- | ---: |
 | Preservation for one fixed client that accepts both states | 1 |
-| Preservation of an initially valid client and regression in each direction | 3 |
-| Pairwise coverage of releases and clients, all acceptance transitions, and each directed regression | 5 |
+| Valid-client preservation and one regression direction in a monotone rule | 2 |
+| Valid-client preservation and both regression directions in an exact rule | 3 |
+| Pairwise coverage of releases and clients, all acceptance transitions, and each directed regression, for either rule | 5 |
 
-The three-row theorem in `AbiLean/ClientTypeMatrix.lean` covers the three
-events individually. The five-row theorem preserves the full pairwise
-projection and exhaustively rules out a smaller schedule. Across these
-rules, the detailed schedule reduces 236 logical transitions to 143.
-The checked-in Lean export supplies the exact-acceptance expectations.
+The two- and three-row theorems in `AbiLean/ClientTypeMatrix.lean` preserve
+the stated valid-client events. The five-row theorem preserves the full
+pairwise projection and exhaustively rules out a smaller schedule. With
+each rule run at its introduction edition, the detailed schedule reduces
+364 logical comparisons to 223. The C++20 and C++23 schedules each reduce
+348 to 213. The checked-in Lean export supplies the acceptance expectations.
 Both schedules still compile each used header/client combination per
 compiler. The reduction counts logical comparisons and checker observations.
 
 ```sh
 python -m formal.experiments.modern_client_matrix full.json
 python -m formal.experiments.modern_client_matrix compact.json --reduced
+python -m formal.experiments.modern_client_matrix audit.json --audit-schedules full.json compact.json
 ```
+
+Use the same `--std` on all three invocations to select one edition. Use the
+same `--cc` and `--backend` when generating both schedules. The audit checks
+the expected reference and compact row sets and compares retained observations.
+It records the verified and reduced heads for that replay alongside the
+registration inventory.
 
 The replay asks the checker to attribute each valid-to-rejected client
 with both compilers. It also records the static header verdict. Changes to
@@ -99,12 +115,18 @@ two lambda-capture fixtures, the static header verdict is `NO_CHANGE`
 on the measured CastXML lane. The paired client probe produces
 `consumer_probe_rejected` and `API_BREAK` in both directions.
 The three named equivalence fixtures require `NO_CHANGE` from both frontends.
+Clang and the CastXML Clang join report `concept_tightened` for the constrained
+alias and variable templates and `concept_constraint_changed` for the reverse
+edits. A concept-name replacement currently appears as a client regression
+when probes are supplied. The static header comparison produces `NO_CHANGE`
+for that witness.
 
 The certificate covers these two-state fixtures. Additional alternatives,
 parameters, expression environments, module graphs, runtime behavior and
 ABI targets each need a corresponding observation and a new proof or a
-reference replay. The open inventory includes modules, coroutines,
-constraints, newer literal forms and preprocessing.
+reference replay. The open inventory includes modules, coroutines, newer
+literal forms and preprocessing. Constraint subsumption and overload
+selection still need dedicated observations beyond this matrix.
 
 | Inventory | Denominator | Meaning of a populated row |
 |---|---|---|

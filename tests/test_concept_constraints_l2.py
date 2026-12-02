@@ -82,6 +82,24 @@ _CASES = [
         {("concept_tightened", "lib::Box")},
     ),
     (
+        "requires_clause_added_to_alias_template",
+        _SMALL + "template <class T> using Alias = T*;\n",
+        _SMALL + "template <class T> requires Small<T> using Alias = T*;\n",
+        {("concept_tightened", "lib::Alias")},
+    ),
+    (
+        "type_constraint_removed_from_variable_template",
+        _SMALL + "template <Small T> constexpr int count = sizeof(T);\n",
+        _SMALL + "template <class T> constexpr int count = sizeof(T);\n",
+        {("concept_constraint_changed", "lib::count")},
+    ),
+    (
+        "variable_template_initializer_is_outside_constraints",
+        _SMALL + "template <Small T> constexpr int count = 1;\n",
+        _SMALL + "template <Small T> constexpr int count = 2;\n",
+        set(),
+    ),
+    (
         "concept_renamed_same_constraint",
         _ADDABLE + "template <Addable T> T sum(T, T);\n",
         "template <class T> concept Summable = requires(T a, T b) { a + b; };\n"
@@ -139,6 +157,31 @@ def test_constraint_edit_reads_as_a_cxx_reader_judges_it(
     old, new = _table(tmp_path, "v1", v1), _table(tmp_path, "v2", v2)
     got = {(c.kind.value, c.symbol) for c in diff_concept_constraint_tables(old, new)}
     assert got == expected
+
+
+def test_alias_and_variable_templates_are_retained_in_concept_table(tmp_path: Path):
+    header = tmp_path / "api.hpp"
+    header.touch()
+    root = {
+        "kind": "TranslationUnitDecl",
+        "inner": [
+            {
+                "kind": outer,
+                "name": name,
+                "loc": {"file": str(header)},
+                "inner": [{"kind": inner, "name": name}],
+            }
+            for outer, inner, name in (
+                ("TypeAliasTemplateDecl", "TypeAliasDecl", "Alias"),
+                ("VarTemplateDecl", "VarDecl", "value"),
+            )
+        ],
+    }
+    segs, dirs, have = build_public_set([str(header)], None)
+    assert collect_cxx_concept_constraints(root, segs, dirs, have) == {
+        "template Alias": "conj:",
+        "template value": "conj:",
+    }
 
 
 @pytest.mark.parametrize(

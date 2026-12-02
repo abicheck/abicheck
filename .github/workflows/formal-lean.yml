@@ -444,7 +444,16 @@ jobs:
               > "$RUNNER_TEMP/language/header-lookup.csv"
           fi
           python -m formal.experiments.client_type_checker "$RUNNER_TEMP/language/client-types.json" --cc "$CC" --cxx "$CXX"
-          python -m formal.experiments.modern_client_matrix "$RUNNER_TEMP/language/modern-client-matrix.json" --cc "$CXX" ${selection[@]+"${selection[@]}"}
+          modern_backend=castxml
+          if [[ "$CC" == clang ]]; then
+            modern_backend=clang
+          fi
+          modern="$RUNNER_TEMP/language/modern-client-matrix"
+          python -m formal.experiments.modern_client_matrix "$modern-compact.json" --cc "$CXX" --backend "$modern_backend" --reduced
+          if (( ${#selection[@]} == 0 )); then
+            python -m formal.experiments.modern_client_matrix "$modern-reference.json" --cc "$CXX" --backend "$modern_backend"
+            python -m formal.experiments.modern_client_matrix "$modern-audit.json" --audit-schedules "$modern-reference.json" "$modern-compact.json"
+          fi
           for backend in castxml clang; do
             python -m abiforge.run.parameter_interactions "$RUNNER_TEMP/language/parameter-$backend.json" \
               --cc "$CXX" --backend "$backend"
@@ -493,6 +502,13 @@ jobs:
           export PATH="$RUNNER_TEMP/compilers:$PATH"
           PYTHONPATH=. python research/standard-space/single-factors/audit_paired_clients.py \
             --std "c++$EDITION" > "$RUNNER_TEMP/paired-clients.csv"
+          if (( EDITION >= 14 )); then
+            modern="$RUNNER_TEMP/modern-client-matrix"
+            python -m formal.experiments.modern_client_matrix "$modern-reference.json" --std "c++$EDITION"
+            python -m formal.experiments.modern_client_matrix "$modern-compact.json" --std "c++$EDITION" --reduced
+            python -m formal.experiments.modern_client_matrix "$modern-audit.json" --std "c++$EDITION" \
+              --audit-schedules "$modern-reference.json" "$modern-compact.json"
+          fi
           for backend in castxml clang; do
             python -m abiforge.run.parameter_interactions "$RUNNER_TEMP/parameter-$backend.json" \
               --std "c++$EDITION" --backend "$backend" --reference
@@ -503,6 +519,7 @@ jobs:
           name: registered-clients-cxx${{ matrix.edition }}
           path: |
             ${{ runner.temp }}/paired-clients.csv
+            ${{ runner.temp }}/modern-client-matrix-*.json
             ${{ runner.temp }}/parameter-*.json
 
   linux-coverage-map:

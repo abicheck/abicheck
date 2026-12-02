@@ -1,6 +1,7 @@
 """Client witnesses for grammar heads introduced after C++11."""
 
 from .single_factor_edits import HeaderEdit
+from .single_factor_requirements import REQUIREMENT_CLIENTS, REQUIREMENT_HEADERS
 
 # The C++14 grammar adds binary literals and distinguishes the two capture
 # forms. Keep each witness tied to a single edit in the public header.
@@ -352,6 +353,7 @@ _CXX20_LITERALS = (
         since=2020,
     ),
 )
-CXX20_HEADERS = tuple(edit for edit, _ in _CXX20_LITERALS)
+CXX20_HEADERS = tuple(edit for edit, _ in _CXX20_LITERALS) + REQUIREMENT_HEADERS
 REPLACEMENT_CLIENTS.update({edit.name: client for edit, client in _CXX20_LITERALS})
+REPLACEMENT_CLIENTS.update(REQUIREMENT_CLIENTS)
 MODERN_HEADERS = CXX14_HEADERS + CXX17_HEADERS + CXX20_HEADERS

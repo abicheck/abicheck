@@ -88,8 +88,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: The AST-cache namespace of the sidecar, distinct from the castxml XML entry.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics"
+#: Version 2 also carries alias and variable template constraint entries.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v2"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
