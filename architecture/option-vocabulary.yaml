@@ -1499,6 +1499,7 @@ concepts:
       - actions/aggregate:orchestration-ref
       - actions/collect-facts:install-deps
       - actions/collect-facts:python-version
+      - actions/compare-clients:python-version
   - concept: aggregate.record_analysis_context
     tier: action
     renames: []

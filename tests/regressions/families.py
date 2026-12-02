@@ -459,6 +459,16 @@ FAMILIES: dict[str, Family] = {
             harness_tests=("tests/test_abiforge_binary_gate.py",),
         ),
         Family(
+            key="F23",
+            title="An Action and its isolated workers share an install",
+            invariant=(
+                "The interpreter selected for a composite Action can import "
+                "the installed package in isolated mode, regardless of the "
+                "runner's pip user setting or which CLI appears on PATH."
+            ),
+            harness_tests=("tests/test_compare_clients.py",),
+        ),
+        Family(
             key="OTHER",
             title="CI, tooling, storage and trust-boundary surfaces",
             invariant=(
@@ -735,6 +745,7 @@ _F11 = (
     "measurement.process_wide_peak_read_as_one_write",
 )
 _F22 = ("abiforge.expectation.source_break_disclosed_at_binary_depth",)
+_F23 = ("ci.action_install_outside_worker_environment",)
 _F21 = (
     "classification.removed_virtual_slot_read_as_plain_removal",
     "comparability.runtime_abi_selector_refused_instead_of_reported",
@@ -829,6 +840,7 @@ for _key, _ids in (
     ("F11", _F11),
     ("F21", _F21),
     ("F22", _F22),
+    ("F23", _F23),
     ("F12", _F12),
     ("F13", _F13),
     ("F14", _F14),

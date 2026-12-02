@@ -71,7 +71,7 @@ publisher (the guide's *Advanced* section).
 | `max-comment-bytes` | `60000` | Byte budget for the comment body. |
 | `max-summary-bytes` | `900000` | Byte budget for the job summary. |
 | `dry-run` | `false` | Render and write `body-path` without contacting the API. |
-| `python-version` | `3.13` | For `actions/setup-python`. |
+| `python-version` | `3.14` | For `actions/setup-python`. |
 | `abicheck-version` | *(empty)* | PyPI version to install instead of this Action's own checkout. |
 
 ## Outputs
