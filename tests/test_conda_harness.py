@@ -15,14 +15,17 @@
 
 """Offline tests for the shared conda-forge engine (``conda_harness``).
 
-Only the pure resolution/naming/extraction helpers are exercised here (no
-network, conda, or abicheck). The orchestration in ``validate`` is
-integration-only and validated by hand against real binaries.
+Pure resolution, extraction and bounded subprocess behavior are exercised
+offline. The full orchestration is validated against real packages.
 """
 
 from __future__ import annotations
 
 import importlib.util
+import os
+import signal
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -36,6 +39,42 @@ def _load_module():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+@pytest.mark.skipif(os.name != "posix", reason="only POSIX supervises the child group")
+def test_timed_out_compare_releases_parser_worker_lock(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import fcntl
+
+    mod = _load_module()
+    lock_path = tmp_path / "worker.lock"
+    cli = tmp_path / "abicheck"
+    cli.write_text(
+        f"#!{sys.executable}\n"
+        "import fcntl, os, signal, sys\n"
+        "if os.fork():\n"
+        "    os.wait()\n"
+        "else:\n"
+        "    with open(sys.argv[2], 'w') as lock:\n"
+        "        fcntl.flock(lock, fcntl.LOCK_EX)\n"
+        "        print(os.getpid(), file=lock, flush=True)\n"
+        "        signal.pause()\n",
+        encoding="utf-8",
+    )
+    cli.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+
+    with pytest.raises(subprocess.TimeoutExpired):
+        mod.run_abicheck(str(lock_path), "new.so", "1", "2", timeout=2)
+
+    with lock_path.open(encoding="utf-8") as lock:
+        worker_pid = int(lock.read())
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            os.kill(worker_pid, signal.SIGKILL)
+            pytest.fail("the timed-out comparison left its worker holding the lock")
 
 
 # A trimmed anaconda.org-style payload: two versions, two subdirs, multiple builds.
