@@ -108,6 +108,21 @@ jobs:
           # Match the Linux integration client's compiler for C++ witnesses.
           packages: gcc g++ cmake clang clang-19 zlib1g-dev curl ca-certificates
 
+      - name: Select the shared Clang for Linux canaries
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Use the same Clang in both canaries. Clang 18 cannot parse the
+          # GCC 16 libstdc++ legacy string headers used by one parity cell.
+          shim="$RUNNER_TEMP/clang-canary-bin"
+          mkdir -p "$shim"
+          for tool in clang clang++; do
+            compiler="$(command -v "${tool}-19")"
+            ln -s "$compiler" "$shim/$tool"
+          done
+          echo "$shim" >> "$GITHUB_PATH"
+
       # setup-python prepends its bin directory. Install the tools under
       # test afterward so the CastXML wheel cannot shadow their binaries.
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
