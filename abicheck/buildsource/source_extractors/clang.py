@@ -57,7 +57,6 @@ from typing import Any
 
 from ...deadline import PROBE_HANG_TIMEOUT_S, run_bounded
 from ...extract.compiler_driver import is_intel_sycl_driver
-from ...extract.headers.clang.string_literal_bytes import initialized_string_bytes
 from ...extract.headers.clang.typedefs import typedef_underlying as _typedef_underlying
 from ...model.execution_cache import memoized, path_witness
 from ..build_evidence import CompileUnit
@@ -68,7 +67,6 @@ from ..clang_ast_run import (
 from ..header_graph_ast_projection import MalformedClangAstError, validate_ast_shape
 from ..model import LayerConfidence
 from ..source_abi import (
-    CONSTEXPR_STRING_BYTES,
     SourceAbiTu,
     SourceEntity,
     coverage_state_for_family,
@@ -84,6 +82,7 @@ from .clang_command import (
 )
 from .clang_dump_errors import _missing_generated_header_hint, ast_or_raise
 from .clang_inline_asm import inline_asm_relation
+from .clang_literals import constexpr_literal_relations
 from .clang_macros import macros_from_preprocessor
 from .clang_node_predicates import (
     _SCOPE_NODE_KINDS,
@@ -175,7 +174,11 @@ from .launcher_env import effective_directory
 #: abicheck upgrade would otherwise silently keep serving the old label
 #: forever, since ``compute_tu_cache_key`` doesn't fold ``compiler_family``
 #: in on its own -- only the extractor version invalidates it).
-CLANG_EXTRACTOR_VERSION = "0.20"
+#: 0.21 records direct integer and character results beside the raw
+#: initializer. In comparisons with older L4 facts, the raw spelling
+#: remains available.
+#:
+CLANG_EXTRACTOR_VERSION = "0.21"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -644,7 +647,6 @@ def _emit_constexpr(
     # Retain the initializer spelling for older and unsupported snapshots.
     value = _expr_value(init) if init is not None else _subtree_hash(node)
     mangled = _mangled(node, ctx.target_triple, is_cxx=ctx.is_cxx)
-    content = initialized_string_bytes(node)
     tu.constexpr_values.append(
         SourceEntity(
             id=_hash("constexpr", name, value),
@@ -652,9 +654,7 @@ def _emit_constexpr(
             qualified_name=name,
             mangled_name=mangled,
             value=value,
-            relations={CONSTEXPR_STRING_BYTES: content.hex()}
-            if content is not None
-            else {},
+            relations=constexpr_literal_relations(node),
             names=ctx.entity_names(name, mangled, node),
             ownership=_entity_ownership(visibility, origin),
             source_location=_location(file, _node_line(node), origin),

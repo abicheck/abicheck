@@ -223,6 +223,8 @@ jobs:
           diff -u ../fixtures/builtin_floating_literal.csv "$RUNNER_TEMP/builtin-floating-literal.csv"
           lake env lean --run StringLiteralArraysExport.lean > "$RUNNER_TEMP/string-literal-arrays.csv"
           diff -u ../fixtures/string_literal_arrays.csv "$RUNNER_TEMP/string-literal-arrays.csv"
+          lake env lean --run CharacterLiteralValuesExport.lean > "$RUNNER_TEMP/character-literal-values.csv"
+          diff -u ../fixtures/character_literal_values.csv "$RUNNER_TEMP/character-literal-values.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -547,6 +549,9 @@ jobs:
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.string_literal_arrays "$RUNNER_TEMP/language/string-literal-arrays-$std.json" \
                 --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.character_literal_values "$RUNNER_TEMP/language/character-literal-values-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
           done
           PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
             python -m abiforge.run.named_unicode "$RUNNER_TEMP/language/named-unicode-c++23.json" \
@@ -667,6 +672,8 @@ jobs:
               python -m formal.experiments.builtin_floating_literal "$RUNNER_TEMP/language/builtin-floating-literal-c++26-$backend-$cc.json" \
                 --cc "$cc" --backend "$backend" --std c++26 --reduced
               python -m formal.experiments.string_literal_arrays "$RUNNER_TEMP/language/string-literal-arrays-c++26-$backend-$cc.json" \
+                --cc "$cc" --backend "$backend" --std c++26 --reduced
+              python -m formal.experiments.character_literal_values "$RUNNER_TEMP/language/character-literal-values-c++26-$backend-$cc.json" \
                 --cc "$cc" --backend "$backend" --std c++26 --reduced
             done
             python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-expanded-subsumption-c++26-$backend.json" \

@@ -19,6 +19,7 @@ from uuid import uuid4
 from ... import cache_dep_manifest
 from ..ast_config import clang_aggregate_text
 from .ast_inner import ast_inner
+from .integer_literal_value import initialized_int_value
 from .string_literal_bytes import initialized_string_bytes
 
 VALUES_KEY = "_abicheck_resolved_literal_values"
@@ -173,6 +174,8 @@ def record_literal_values(
         if seen[path] == 1:
             if (content := initialized_string_bytes(node)) is not None:
                 observed["::".join(path)] = list(content)
+            elif (integer := initialized_int_value(node)) is not None:
+                observed["::".join(path)] = integer
             elif _is_builtin_floating(node):
                 paths.append((path, True))
             elif _is_cooked_floating(node):

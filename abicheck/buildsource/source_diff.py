@@ -644,7 +644,7 @@ def _diff_declarations(old: SourceAbiSurface, new: SourceAbiSurface) -> list[Cha
         name = nv.qualified_name
 
         if nv.kind == "constexpr":
-            # Compare initialized array bytes when both sides recorded them.
+            # Compare initialized literal values when both sides recorded them.
             # Old snapshots and unsupported initializer forms still use
             # the captured spelling.
             before, after = ov.comparable_constexpr_values(nv)

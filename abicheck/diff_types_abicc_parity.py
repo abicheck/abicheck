@@ -66,7 +66,7 @@ def _resolved_literal_initializers(snapshot: AbiSnapshot) -> dict[str, tuple[str
         value = entity.resolved_literal_value()
         if name in seen:
             values.pop(name, None)
-        elif value is not None and value[0] != "integer":
+        elif value is not None:
             values[name] = value
         seen.add(name)
     return values

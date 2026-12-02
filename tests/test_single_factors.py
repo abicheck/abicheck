@@ -59,9 +59,22 @@ def test_inventory_counts_registered_grammar_in_each_edition():
     assert inventory["c++17"]["missing"] == []
     assert "module-declaration" in inventory["c++23"]["missing"]
     cxx26 = inventory["c++26"]
-    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 323)
-    assert inventory["c++20"]["registered"] == 315
-    assert inventory["c++23"]["registered"] == 320
+    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 329)
+    assert inventory["c++20"]["registered"] == 316
+    assert inventory["c++23"]["registered"] == 326
+    assert "c-char" not in inventory["c++20"]["missing"]
+    assert all(
+        not {
+            "c-char",
+            "basic-c-char",
+            "numeric-escape-sequence",
+            "simple-escape-sequence-char",
+            "simple-hexadecimal-digit-sequence",
+            "simple-octal-digit-sequence",
+        }
+        & set(inventory[std]["missing"])
+        for std in ("c++23", "c++26")
+    )
     assert all(
         not {"d-char", "r-char", "s-char"} & set(inventory[std]["missing"])
         for std in ("c++20", "c++23", "c++26")

@@ -43,9 +43,9 @@ earlier campaign.
 | C++11 | 265 / 265 | 265 | 2 | 0 |
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
-| C++20 | 315 / 332 | 315 | 69 | 17 |
-| C++23 | 320 / 351 | 320 | 75 | 31 |
-| C++26 | 323 / 407 | 323 | 78 | 84 |
+| C++20 | 316 / 332 | 316 | 70 | 16 |
+| C++23 | 326 / 351 | 326 | 81 | 25 |
+| C++26 | 329 / 407 | 329 | 84 | 78 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -55,14 +55,14 @@ preprocessor, line-marker, conditional-explicit, aggregate designator,
 three-way comparison, defaulted equality, hidden-friend equality,
 static and explicit-object lambdas, pack-index, enum-import, alternative
 operator, named Unicode, basic assembly, floating user-defined literal,
-built-in floating literal and narrow string array replays at that exact edition.
+built-in floating literal, narrow string array and character literal replays at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
 line-marker, conditional-explicit, aggregate designator, three-way comparison,
 defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index, enum-import, alternative operator, named Unicode, basic assembly,
-floating user-defined literal, built-in floating literal and narrow string array
+floating user-defined literal, built-in floating literal, narrow string array and character literal
 schedules below. The explicit-object lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
 `parameter-declaration`, `requires-clause`, `type-constraint` and
@@ -85,6 +85,32 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Direct character initializers
+
+The witness registers `c-char` from C++20. From C++23 it also registers
+`basic-c-char`, `numeric-escape-sequence`, `simple-escape-sequence-char`,
+`simple-hexadecimal-digit-sequence` and `simple-octal-digit-sequence`.
+Ordinary characters, escapes, Unicode and integer spellings initialize
+the same named `constexpr int`. GCC and Clang check the values
+`-1`, `10`, `65` and `255` with signed plain `char`. The C++23 and
+C++26 fixture also exercises delimited hexadecimal and octal escapes.
+
+Lean proves that **16 of 256** ordered pairs are necessary and sufficient
+to preserve the two promoted values. The compact replay also checks
+12 spelling controls. Both schedules compile each of the 16 headers.
+
+Clang and CastXML headers and Clang source replay use the exact value
+in saved comparisons. For example `'\xff'` under `-fsigned-char` and
+`-1` both initialize `-1`. The control under `-funsigned-char` observes
+`255` from the same plain character spelling. Older snapshots without
+structured evidence retain their captured spelling. Multicharacter
+literals, conditional escapes, and compound initializers remain open.
+
+```sh
+python -m formal.experiments.character_literal_values character-full.json --std c++23 --cc g++
+python -m formal.experiments.character_literal_values character-compact.json --std c++23 --cc clang++ --reduced
+```
 
 ### Direct narrow string arrays
 

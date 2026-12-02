@@ -42,6 +42,7 @@ from .model import LayerConfidence
 SOURCE_ABI_VERSION: int = 1
 INLINE_ASM_PAYLOAD = "inline_asm_payload"
 CONSTEXPR_STRING_BYTES = "constexpr_string_bytes"
+CONSTEXPR_INTEGER_VALUE = "constexpr_integer_value"
 
 #: Evidence-boundary labels stamped on every source-only finding (ADR-030 D10).
 #: They keep a source/API compatibility risk distinct from an artifact-proven
@@ -262,12 +263,18 @@ class SourceEntity:
         return self.body_hash, other.body_hash
 
     def comparable_constexpr_values(self, other: SourceEntity) -> tuple[str, str]:
-        """Use initialized array contents when both source facts carry them."""
+        """Use structured literal values when both source facts carry them."""
         left = self.relations.get(CONSTEXPR_STRING_BYTES)
         right = other.relations.get(CONSTEXPR_STRING_BYTES)
         if left and right:
             return f"0x{left}", f"0x{right}"
-        return self.value, other.value
+        left = self.relations.get(CONSTEXPR_INTEGER_VALUE)
+        right = other.relations.get(CONSTEXPR_INTEGER_VALUE)
+        return (
+            (left, right)
+            if left is not None and right is not None
+            else (self.value, other.value)
+        )
 
     def identity(self) -> str:
         """Stable cross-version identity that keeps C++ overloads distinct.

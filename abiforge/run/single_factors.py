@@ -31,6 +31,12 @@ from abiforge.model.builtin_floating_literal import (
     HEADS as BUILTIN_FLOATING_HEADS,
     MIN_EDITION as BUILTIN_FLOATING_EDITION,
 )
+from abiforge.model.character_literal_values import (
+    EXTENDED_EDITION as CHARACTER_ESCAPE_EDITION,
+    EXTENDED_HEADS as CHARACTER_ESCAPE_HEADS,
+    HEAD as CHARACTER_HEAD,
+    MIN_EDITION as CHARACTER_EDITION,
+)
 from abiforge.model.compiler_inventory import optimizer_toggles, option_inventory
 from abiforge.model.conditional_explicit import (
     GRAMMAR_HEAD as CONDITIONAL_EXPLICIT_HEAD,
@@ -137,6 +143,10 @@ def grammar_inventory():
             registered.update(BUILTIN_FLOATING_HEADS)
         if edition.year >= STRING_LITERAL_EDITION:
             registered.update(STRING_LITERAL_HEADS)
+        if edition.year >= CHARACTER_EDITION:
+            registered.add(CHARACTER_HEAD)
+        if edition.year >= CHARACTER_ESCAPE_EDITION:
+            registered.update(CHARACTER_ESCAPE_HEADS)
         if edition.year >= FLOATING_USER_LITERAL_EDITION:
             registered.add(FLOATING_USER_LITERAL_HEAD)
         if edition.year >= THREE_WAY_EDITION:
