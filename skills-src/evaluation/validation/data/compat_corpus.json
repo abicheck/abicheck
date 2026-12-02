@@ -42,7 +42,15 @@
       "expected_break_kinds": [],
       "ground_truth_source": "data/manifest.json[pair=T3_tbb_patch].expectation",
       "ground_truth_note": "patch within 2022 series",
-      "prior_observation": "data/results.json: 3 libraries, 0 breaking findings in the recorded run_matrix.v2 run"
+      "prior_observation": "data/results.json: 3 libraries, 0 breaking findings in the recorded run_matrix.v2 run",
+      "suppressions": [
+        {
+          "symbol": "MallocInitializeITT",
+          "change_kind": "func_removed_elf_only",
+          "reason": "oneTBB declares this initialization hook in the internal allocator header. The allocator's own ITT implementation calls it, and the public headers do not declare it.",
+          "source": "oneTBB 2022.0.0 internal allocator declaration https://github.com/uxlfoundation/oneTBB/blob/0c0ff192a2304e114bc9e6557582dfba101360ff/src/tbbmalloc/tbbmalloc_internal_api.h#L30 and allocator-only call https://github.com/uxlfoundation/oneTBB/blob/0c0ff192a2304e114bc9e6557582dfba101360ff/src/tbb/itt_notify.cpp#L34-L37"
+        }
+      ]
     },
     {
       "pair": "P1_protobuf_patch",
