@@ -163,7 +163,7 @@
       "abicheck/extract/headers/clang/literal_constant_probe.py": "dc4ac6ce1403df984b4d3b74c36e82d3073e90fdb8dda2f726e7fe9753a08c97",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
       "abicheck/extract/headers/clang/macro_qualifier.py": "f6b4d8d39639759ec555345358771937b77b7b490dae2a25ab99e077cd5d5728",
-      "abicheck/extract/headers/clang/module_exports.py": "709a57dd8d2afe4fb4d4a1a8ef953dcf61ae4a0e66b1a1c3fe803a460903ba04",
+      "abicheck/extract/headers/clang/module_exports.py": "338c2453b723747b4ffce22983243274ac3357d7767f63e9d9c32a78eed29ed3",
       "abicheck/extract/headers/clang/module_import_targets.py": "a1312cefafb24daf23bc1768de6a25b96b9a17c2db65578015be3d824bb2b441",
       "abicheck/extract/headers/clang/module_reexports.py": "59ec48c05f10f20d113799a75a77e8079397612bd781383dc46839c8ee200b01",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
@@ -268,9 +268,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "8959865bf27f16bd58ba1a341cd700261f40d0bdf424aae294590a387f4b5e7c",
+    "fingerprint": "506068d9f24d949c3dd05a7a7a936ddd6af0e57da02252df2ada7205ba888919",
     "generation": 109,
-    "reason": "Record C++ module evidence, UTF-8 export correlation and wrapped narrow string initializer bytes."
+    "reason": "Record module namespace exports, UTF-8 export correlation and wrapped narrow string bytes."
   },
   "resolver": {
     "files": {

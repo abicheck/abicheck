@@ -102,6 +102,10 @@ from abiforge.model.named_unicode import (
     HEADS as NAMED_UNICODE_HEADS,
     MIN_EDITION as NAMED_UNICODE_EDITION,
 )
+from abiforge.model.namespaced_module_exports import (
+    HEADS as NAMESPACED_MODULE_HEADS,
+    MIN_EDITION as NAMESPACED_MODULE_EDITION,
+)
 from abiforge.model.pack_indexing import (
     EDITION as PACK_INDEX_EDITION,
     EXPRESSION_GRAMMAR_HEAD,
@@ -242,6 +246,8 @@ def grammar_inventory():
             registered.update(PP_PRIVATE_MODULE_FRAGMENT_HEADS)
         if edition.year >= MODULE_DECLARATION_EDITION:
             registered.update(MODULE_DECLARATION_HEADS)
+        if edition.year >= NAMESPACED_MODULE_EDITION:
+            registered.update(NAMESPACED_MODULE_HEADS)
         if edition.year >= KEYWORD_EDITION:
             registered.add(KEYWORD_HEAD)
         if edition.year >= UNICODE_IDENTIFIER_EDITION:

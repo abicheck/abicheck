@@ -58,11 +58,13 @@ def test_inventory_counts_registered_grammar_in_each_edition():
     assert inventory["c++17"]["registered"] == inventory["c++17"]["heads"] == 274
     assert inventory["c++17"]["missing"] == []
     cxx26 = inventory["c++26"]
-    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 352)
+    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 354)
     assert inventory["c++20"]["registered"] == inventory["c++20"]["heads"] == 332
     assert inventory["c++20"]["missing"] == []
     assert "elaborated-enum-specifier" not in inventory["c++20"]["missing"]
-    assert inventory["c++23"]["registered"] == 349
+    assert inventory["c++23"]["registered"] == inventory["c++23"]["heads"] == 351
+    assert inventory["c++23"]["missing"] == []
+    assert {"name-declaration", "special-declaration"}.isdisjoint(cxx26["missing"])
     assert all(
         {
             "basic-s-char",

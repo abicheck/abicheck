@@ -122,7 +122,9 @@ def stamp_module_exports(root: Any, functions: Iterable[Function]) -> None:
         }:
             if (module := module_of(node)) is not None:
                 indirect_exports.add(module)
-        elif kind in {"TranslationUnitDecl", "ExportDecl", "LinkageSpecDecl"}:
+        elif kind in {"TranslationUnitDecl", "ExportDecl", "LinkageSpecDecl"} or (
+            kind == "NamespaceDecl" and node.get("name")
+        ):
             for child in ast_inner(node):
                 if isinstance(child, dict):
                     visit(child, exported or kind == "ExportDecl")

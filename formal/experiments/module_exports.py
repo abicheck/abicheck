@@ -26,6 +26,10 @@ from abiforge.model.module_exports import (
     importer,
     interface,
 )
+from abiforge.model.namespaced_module_exports import (
+    importer as namespaced_importer,
+    interface as namespaced_interface,
+)
 from abiforge.model.private_module_fragment import interface as private_interface
 from abiforge.run.single_factors import run
 from abiforge.run.toolchains import std_flag_for_driver
@@ -40,12 +44,14 @@ class ModuleForm(StrEnum):
     EXPORTS = "exports"
     PRIVATE_FRAGMENT = "private-fragment"
     ATTRIBUTED = "declaration-attributes"
+    NAMESPACED = "namespaced"
 
 
 _INTERFACES = {
     ModuleForm.EXPORTS: interface,
     ModuleForm.PRIVATE_FRAGMENT: private_interface,
     ModuleForm.ATTRIBUTED: attributed_interface,
+    ModuleForm.NAMESPACED: namespaced_interface,
 }
 
 
@@ -87,8 +93,9 @@ def build(
         "client.o",
     ]
     outcomes = []
+    client_source = namespaced_importer if form == ModuleForm.NAMESPACED else importer
     for name, required in zip(FUNCTIONS, state[:2], strict=True):
-        result = run(compile_client, root, importer(name), check=False)
+        result = run(compile_client, root, client_source(name), check=False)
         if result.returncode != (0 if required else 1) or (
             not required and name not in result.stderr
         ):
@@ -224,7 +231,11 @@ def main() -> None:
     parser.add_argument("--cc")
     parser.add_argument("--reduced", action="store_true")
     forms = parser.add_mutually_exclusive_group()
-    for form in (ModuleForm.PRIVATE_FRAGMENT, ModuleForm.ATTRIBUTED):
+    for form in (
+        ModuleForm.PRIVATE_FRAGMENT,
+        ModuleForm.ATTRIBUTED,
+        ModuleForm.NAMESPACED,
+    ):
         forms.add_argument(f"--{form}", dest="form", action="store_const", const=form)
     parser.set_defaults(form=ModuleForm.EXPORTS)
     args = parser.parse_args()

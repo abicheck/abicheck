@@ -44,8 +44,8 @@ earlier campaign.
 | C++14 | 269 / 269 | 269 | 6 | 0 |
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
-| C++23 | 349 / 351 | 349 | 105 | 2 |
-| C++26 | 352 / 407 | 352 | 108 | 55 |
+| C++23 | 351 / 351 | 351 | 107 | 0 |
+| C++26 | 354 / 407 | 354 | 110 | 53 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -60,8 +60,8 @@ character literal, elaborated
 enum parameter, preprocessing-operator, size-suffix, label, direct module
 export, module name, named and macro-expanded module import, interface partition,
 global module fragment, private module fragment, complete module files with
-conditional private fragments, primary module attributes, keywords and
-Unicode identifiers at that exact edition.
+conditional private fragments, namespaced module exports, primary module
+attributes, keywords and Unicode identifiers at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -74,8 +74,8 @@ character literal, elaborated enum parameter, preprocessing-operator,
 size-suffix, label, direct module export, module name, named and macro-expanded
 module import and interface partition schedules below, plus the shared global module and
 conditional module preprocessor fragment schedule, the complete module file
-schedule and the private fragment, primary module attribute, keyword and
-Unicode identifier projections.
+schedule and the private fragment, namespaced module export, primary module
+attribute, keyword and Unicode identifier projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -99,6 +99,33 @@ splicing, contracts, expansion statements, and the remaining pack-index
 forms. A registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Named namespace declarations and exports
+
+The `name-declaration` and `special-declaration` witness combines named
+namespace definitions and export declarations. Two C-linkage functions in
+separate namespaces vary their export status independently. Each export
+can wrap the namespace definition or appear on the function declaration
+inside it. One namespace is nested. Importers probe both qualified names
+and link against the same ELF exports.
+
+abicheck now follows the named namespace scopes when reading Clang's
+direct import visibility evidence. Moving the export between the
+namespace and the function preserves the findings. Dropping the export
+produces `func_removed` and `API_BREAK`. An exported `using`
+declaration inside a namespace leaves the direct visibility fact unknown
+when the function has no explicit export of its own.
+
+The module export Lean schedule needs 16 of 256 ordered comparisons for
+the two observed import bits on each side. The compact replay still builds
+all 16 releases and checks 12 controls. This projection covers direct
+C-linkage names in the two generated namespaces. The C++23 inventory
+records coverage by grammar head, with alternatives tracked separately.
+
+```bash
+python -m formal.experiments.module_exports namespaced-full.json --std c++23 --namespaced
+python -m formal.experiments.module_exports namespaced-compact.json --std c++23 --namespaced --reduced
+```
 
 ### Basic string characters and conditional escapes
 

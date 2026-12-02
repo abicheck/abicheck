@@ -591,6 +591,9 @@ jobs:
               PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
                 python -m formal.experiments.keyword_identifiers "$RUNNER_TEMP/language/unicode-identifiers-$std.json" \
                   --cc "$CXX" --std "$std" --backend "$modern_backend" --unicode ${selection[@]+"${selection[@]}"}
+              PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+                python -m formal.experiments.module_exports "$RUNNER_TEMP/language/namespaced-module-exports-$std.json" \
+                  --cc "$CXX" --std "$std" --namespaced ${selection[@]+"${selection[@]}"}
             fi
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.module_exports "$RUNNER_TEMP/language/module-declaration-$std.json" \
@@ -755,6 +758,8 @@ jobs:
               --cc "$cc" --std c++26 --reduced
             python -m formal.experiments.module_exports "$RUNNER_TEMP/language/module-exports-c++26-$cc.json" \
               --cc "$cc" --std c++26 --reduced
+            python -m formal.experiments.module_exports "$RUNNER_TEMP/language/namespaced-module-exports-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --namespaced --reduced
             python -m formal.experiments.module_names "$RUNNER_TEMP/language/module-names-c++26-$cc.json" \
               --cc "$cc" --std c++26 --reduced
             python -m formal.experiments.module_reexports "$RUNNER_TEMP/language/module-reexports-c++26-$cc.json" \

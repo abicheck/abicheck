@@ -13,6 +13,7 @@ from abicheck.serialization import load_snapshot
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.model.module_exports import INITIALIZER, MODULE
 from abiforge.run.single_factors import run
+from formal.experiments.compiled_module import capture_interface, compile_interface
 from formal.experiments.module_exports import ModuleForm, build, check_pair
 from tests._abicheck_subprocess import abicheck_command
 
@@ -125,4 +126,55 @@ def test_attributed_primary_module_keeps_import_evidence(tmp_path, spelling):
     assert check_pair(plain, old, plain_client, before) == {
         "verdict": "NO_CHANGE",
         "findings": expected[:1],
+    }
+
+
+def test_namespaced_module_records_qualified_import_visibility(tmp_path):
+    def release(path, state):
+        return build(
+            tmp_path / path, state, "c++23", "clang++", form=ModuleForm.NAMESPACED
+        )
+
+    old, before = release("old", (True, True, 3))
+    new, after = release("new", (False, True, 2))
+    inner_export, equivalent = release("inner", (True, True, 0))
+    assert (before, after, equivalent) == ((True, True), (False, True), (True, True))
+    assert check_pair(old, inner_export, before, equivalent) == {
+        "verdict": "NO_CHANGE",
+        "findings": [("exported_not_public", INITIALIZER, None, INITIALIZER, None)],
+    }
+    assert check_pair(old, new, before, after) == {
+        "verdict": "API_BREAK",
+        "findings": [
+            ("exported_not_public", INITIALIZER, None, INITIALIZER, None),
+            (
+                "func_removed",
+                "entry",
+                "exported",
+                "not exported",
+                "declaration_removed_export_kept",
+            ),
+        ],
+    }
+
+
+def test_nested_using_export_leaves_direct_visibility_unknown(tmp_path):
+    source = tmp_path / "facade.cppm"
+    source.write_text(
+        f"export module {MODULE};\n"
+        'namespace west { extern "C" int entry() { return 3; } }\n'
+        "export namespace proxy { using west::entry; }\n",
+        encoding="utf-8",
+    )
+    flags = compile_interface(tmp_path, source, MODULE, "c++23", "clang++")
+    library = tmp_path / "libprobe.so"
+    run(["clang++", "-shared", "-s", "provider.o", "-o", library], tmp_path)
+    run(
+        ["clang++", *flags, "-pedantic-errors", "-x", "c++", "-fsyntax-only", "-"],
+        tmp_path,
+        f"import {MODULE};\nint use() {{ return proxy::entry(); }}\n",
+    )
+    snapshot = load_snapshot(capture_interface(tmp_path, source, library, "c++23"))
+    assert {fn.mangled: fn.module_export for fn in snapshot.declarations.functions} == {
+        "entry": None
     }
