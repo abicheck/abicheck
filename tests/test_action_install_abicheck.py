@@ -28,8 +28,8 @@ generated call sequences (not one hand-picked repro):
 * a lost install (``import abicheck`` fails) reinstalls whatever the marker says;
 * a failed ``pip install`` is reported and leaves no marker behind.
 
-``pip`` and ``python`` are stubs on PATH, so the test needs no network and
-measures the decision, not pip.
+The interpreter is a stub, so the test needs no network and measures the
+install decision independently of pip.
 """
 
 from __future__ import annotations
@@ -46,12 +46,13 @@ from tests._workflow_exec import bash_executable, require_bash
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "action" / "install-abicheck.sh"
 
-_FAKE_PIP = """#!/usr/bin/env bash
-echo "$2" >> "$STATE/pip.log"
-[ -f "$STATE/pip_fails" ] && exit 3
-touch "$STATE/installed"
-"""
 _FAKE_PYTHON = """#!/usr/bin/env bash
+if [[ "$1 $2 $3 $4" == '-I -m pip install' ]]; then
+  echo "$5" >> "$STATE/pip.log"
+  [ -f "$STATE/pip_fails" ] && exit 3
+  touch "$STATE/installed"
+  exit
+fi
 case "${@: -1}" in
   'import abicheck') [ -f "$STATE/installed" ] ;;
   *) echo "3.13.0 (fake)" ;;
@@ -67,10 +68,9 @@ class _Job:
         self.bin = tmp / "bin"
         self.state.mkdir()
         self.bin.mkdir()
-        for name, body in (("pip", _FAKE_PIP), ("python", _FAKE_PYTHON)):
-            p = self.bin / name
-            p.write_text(body)
-            p.chmod(0o755)
+        python = self.bin / "python"
+        python.write_text(_FAKE_PYTHON)
+        python.chmod(0o755)
         self.env = {
             # Native separator: Git Bash on Windows converts a Windows PATH.
             "PATH": os.pathsep.join([str(self.bin), os.environ.get("PATH", "")]),

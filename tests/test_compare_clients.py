@@ -282,24 +282,61 @@ def test_reference_mode_preserves_client_order_and_exit_codes(tmp_path, monkeypa
 
 def _compare_clients_action(tmp_path, cli_script):
     source = Path(__file__).resolve().parents[1] / "actions/compare-clients/action.yml"
-    step = yaml.safe_load(source.read_text(encoding="utf-8"))["runs"]["steps"][0]
+    steps = yaml.safe_load(source.read_text(encoding="utf-8"))["runs"]["steps"]
+    step = next(step for step in steps if "run" in step)
     root = tmp_path / "repo"
     (root / "action").mkdir(parents=True)
-    (root / "action/install-abicheck.sh").write_bytes(b"exit 0\n")
+    shutil.copyfile(
+        source.parents[2] / "action/install-abicheck.sh",
+        root / "action/install-abicheck.sh",
+    )
+    (root / "pyproject.toml").touch()
+    (root / "abicheck").mkdir()
     action = root / "actions/compare-clients"
     action.mkdir(parents=True)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    abicheck = bin_dir / "abicheck"
-    abicheck.write_bytes(f"#!/bin/bash\n{cli_script}\n".encode())
-    abicheck.chmod(0o755)
+    ambient = bin_dir / "abicheck"
+    ambient.write_bytes(b"#!/bin/bash\necho 'No module named abicheck' >&2\nexit 1\n")
+    ambient.chmod(0o755)
+    cli = tmp_path / "venv-python"
+    cli.write_bytes(
+        (
+            "#!/bin/bash -e\n"
+            'case "$1 $2 $3" in\n'
+            '  "-I -m pip") [[ "$PIP_USER" == 0 && "$4" == install ]]; '
+            'touch "$0.installed"; exit ;;\n'
+            '  "-I -c import abicheck") [[ -f "$0.installed" ]]; exit ;;\n'
+            '  "-I -c import sys; print(sys.version)") echo 3.13.5; exit ;;\n'
+            '  "-I -m abicheck") [[ -f "$0.installed" ]]; shift 3 ;;\n'
+            "  *) exit 64 ;;\n"
+            "esac\n"
+            f"{cli_script}\n"
+        ).encode()
+    )
+    cli.chmod(0o755)
+    base_python = tmp_path / "setup python"
+    base_python.write_bytes(
+        b'#!/bin/bash -e\n[[ "$1 $2 $3" == "-I -m venv" ]]\n'
+        b'if [[ "$RUNNER_OS" == Windows ]]; then bin="$4/Scripts"; exe=python.exe; '
+        b'else bin="$4/bin"; exe=python; fi\n'
+        b'mkdir -p "$bin"\ncp "$VENV_PYTHON" "$bin/$exe"\n'
+    )
+    base_python.chmod(0o755)
     return step, {
         "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
         "GITHUB_ACTION_PATH": str(action),
+        "BASE_PYTHON": str(base_python),
+        "PYTHON_VERSION": "3.13.5",
+        "RUNNER_OS": "Windows" if sys.platform == "win32" else "Linux",
+        "RUNNER_TEMP": str(tmp_path / "runner temp"),
+        "PIP_USER": "1",
+        "VENV_PYTHON": str(cli),
     }
 
 
-def test_composite_action_forwards_job_value_as_one_argument(tmp_path):
+@pytest.mark.parametrize("pip_user", [None, "0", "1"], ids=["unset", "off", "on"])
+def test_composite_action_forwards_job_value_as_one_argument(tmp_path, pip_user):
     step, action_env = _compare_clients_action(
         tmp_path, 'printf "%s\\n" "$@" > "$CAPTURE"'
     )
@@ -316,6 +353,10 @@ def test_composite_action_forwards_job_value_as_one_argument(tmp_path):
         JOBS=hostile,
         JOB_MEMORY_GIB="6",
     )
+    if pip_user is None:
+        env.pop("PIP_USER")
+    else:
+        env["PIP_USER"] = pip_user
     result = run_step(step, workspace=tmp_path, env=env)
     assert result.returncode == 0, result.stderr
     args = capture.read_text().splitlines()
