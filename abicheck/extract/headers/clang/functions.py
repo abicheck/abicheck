@@ -556,7 +556,9 @@ def parse_functions(
         # boolean for its own extern-"C" bare-name normalization.
         is_const = bool(re.search(r"\bconst\b", quals))
         is_volatile = bool(re.search(r"\bvolatile\b", quals))
-        is_variadic = bool(node.get("variadic")) or "..." in qualtype
+        # Clang marks the declaration itself. Its type text also contains
+        # ellipses from nested callbacks and C++ parameter packs.
+        is_variadic = bool(node.get("variadic"))
         vis, surface_facts = _visibility_and_surface_facts(
             exported_dynamic,
             exported_static,
@@ -674,7 +676,6 @@ def parse_functions(
                     if not entry.in_friend
                     else (Fact.present("::".join(entry.scope)) if entry.scope else None)
                 ),
-                # "variadic" on FunctionDecl; the qualtype spelling is the fallback.
                 is_variadic=is_variadic,
                 contract_attributes=_clang_contract_attributes(
                     node, target_triple=target_triple

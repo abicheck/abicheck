@@ -126,7 +126,7 @@
       "abicheck/extract/headers/castxml/scope.py": "41cecc8dd996c10a58c022e5dca4003cce9d7775adf674b339cc199fb59297c7",
       "abicheck/extract/headers/castxml/specialization.py": "3f9f021672df1b84de42bc8de5f3c915508b3f3850e0a8acbaa80a3dee04c6f3",
       "abicheck/extract/headers/castxml/tail_padding_rule.py": "b9760f2e2502a4acf649f18d32b07fc9a8bf3baecb91fb1cf79e9756cb034e6d",
-      "abicheck/extract/headers/castxml/type_resolution.py": "453fdc0b17df0c09b61a834c21d33b6758db9c490801362f95229c32feb687cf",
+      "abicheck/extract/headers/castxml/type_resolution.py": "bb3cb2f77c1dbd0594a6ca02cb7c008b1cf04dd1315cf969c91ec1fce6c3cae0",
       "abicheck/extract/headers/castxml/typedef_parsing.py": "332587638d5d4b7caebbc20fa44b69c314771fffa5839a15dec59eaba3caaf93",
       "abicheck/extract/headers/castxml/variable_alignment.py": "f6ac94a93f1c9c1fac888e69753a7e40a9a9848c66e2d38cb5a894b1baeca1f5",
       "abicheck/extract/headers/castxml/variable_template_join.py": "120d86ede886ecf370fc31763332f2889f557764ef3c54c23f72c5985e4289fb",
@@ -150,14 +150,14 @@
       "abicheck/extract/headers/clang/explicit_specifier.py": "fca63201aaf3d920e2bbb796114c93bd6edc89974083f9900ed26e98de7fc699",
       "abicheck/extract/headers/clang/expr.py": "da2554d914f005f8525e0a411b36e93e3dd3dc80957cc7597245c9257b875994",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
-      "abicheck/extract/headers/clang/functions.py": "399e099f7e56724c4887401bbdc22574e778e15915b3f8ba0583a7d5bb555d29",
+      "abicheck/extract/headers/clang/functions.py": "088b597fb4de21403d7c3a0860a7008665a4100a94c841c8ff73068e59a140f0",
       "abicheck/extract/headers/clang/inline_semantics.py": "8284b543b4fa45da23c50fee0f16fd11dab8c43cf43f1cf07334572a822ad04d",
       "abicheck/extract/headers/clang/layout_tool.py": "03490daf8db2a1d1711c9b8a67f8a78b3479dfef54cce9baffbb98ba8f49420c",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
       "abicheck/extract/headers/clang/macro_qualifier.py": "f6b4d8d39639759ec555345358771937b77b7b490dae2a25ab99e077cd5d5728",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/param_kind.py": "5f23882fce9965286398d2cf89d02e845051179dd5774a448c700d0498373fca",
-      "abicheck/extract/headers/clang/pointer_depth.py": "88afcca3b65a1a95f6cea563085af926b45e5ed2d8e1bdd74b9332a129b07441",
+      "abicheck/extract/headers/clang/pointer_depth.py": "b7bb9bae15cb5a09fdd31c5ecbe5961de31ab91120c61e6884a32c903b432995",
       "abicheck/extract/headers/clang/qualifiers.py": "8fe5b0760eec5c2c83842d147a9734275693a5ab6167bcbf2b30a73a30f39c40",
       "abicheck/extract/headers/clang/record_layout_dump.py": "7f23ea96a2d5b2cb463c52ce74d0a1f30efebedc53e67b4e10ee5c9fa4821880",
       "abicheck/extract/headers/clang/records.py": "63bfa902c6d453ec1bad9b2476f34d128b2e0cda855abf7dd311ff4ad02fd15e",
@@ -251,9 +251,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "e7a12ff531e917fba4bb636d742de8cb43901ea7f4a01228bee4d51d19c2ff5c",
-    "generation": 107,
-    "reason": "Use the resolved parse language without changing the caller's header cache key."
+    "fingerprint": "b3cf0c5be496e8f352e45d0c16446b03d20da159db02faf0623be8674c071aff",
+    "generation": 108,
+    "reason": "Record member-pointer declarators, declaration-level Clang varargs, and grouped Clang pointer depths"
   },
   "resolver": {
     "files": {

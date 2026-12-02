@@ -34,6 +34,7 @@ from ..policy.bitfield_generation_drift import (
 from ..policy.generation_drift_demotion import (
     demote_erased_extent_drift,
     demote_generation_spelling_drift,
+    demote_old_callable_type_drift,
     demote_restrict_depth_drift,
 )
 from ..policy.pe_export_generation_drift import qualify_pe_export_reclassification
@@ -85,6 +86,7 @@ def demote_cross_generation_drift(
     qualify_pe_export_reclassification(
         changes, old, new, old_generation, new_generation
     )
+    demote_old_callable_type_drift(changes, old, new, old_generation, new_generation)
     changes = demote_generation_spelling_drift(
         changes,
         old,

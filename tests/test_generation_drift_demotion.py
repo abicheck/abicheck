@@ -22,6 +22,7 @@ from click.testing import CliRunner
 from abicheck.checker import compare
 from abicheck.cli import main
 from abicheck.model import AbiSnapshot, Function, Param, RecordType, Visibility
+from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.change_catalog.registry import Verdict
 from abicheck.policy.generation_drift_demotion import (
@@ -32,6 +33,7 @@ from abicheck.policy.generation_drift_demotion import (
 from abicheck.serialization import snapshot_from_dict, snapshot_to_dict
 from abicheck.storage.generation_migrations import FACT_GENERATIONS_KEY
 from abicheck.storage.versioning import EXTRACTOR_GENERATION
+from abicheck.workflows.generation_drift import demote_cross_generation_drift
 
 
 def _snapshot(
@@ -118,6 +120,78 @@ def test_cross_generation_real_type_change_stays_breaking(
     finding = _return_finding(result)
     assert finding.modulation_rule != GENERATION_DRIFT_RULE
     assert result.verdict is Verdict.BREAKING
+
+
+@pytest.mark.parametrize(
+    ("legacy", "fresh", "risk"),
+    [
+        ("OffsetType", "int (api::A::*)[2]", True),
+        ("const OffsetType&", "int api::A::*const &", True),
+        ("MethodType**", "int (api::A::* *)(int) const", True),
+        ("OffsetType, int", "int api::A::*, long", False),
+        ("OffsetType", "Box<int api::A::*>", False),
+        ("MethodType*", "int (api::A::* *)(int) const", False),
+    ],
+)
+@pytest.mark.parametrize("reverse", [False, True])
+def test_pointer_to_member_generation_drift(legacy, fresh, risk, reverse):
+    before, after = _snapshot("int"), _snapshot("int")
+    before.ast_producer = after.ast_producer = "castxml"
+    before.fact_generations = (107, 2, 0)
+    old_value, new_value = (fresh, legacy) if reverse else (legacy, fresh)
+    change = Change(
+        kind=ChangeKind.FUNC_PARAMS_CHANGED,
+        symbol="_Z1fi",
+        description="parameter change",
+        old_value=old_value,
+        new_value=new_value,
+    )
+    sides = (after, before) if reverse else (before, after)
+    [found] = demote_cross_generation_drift([change], *sides)
+    assert (found.effective_verdict, found.modulation_rule) == (
+        (Verdict.COMPATIBLE_WITH_RISK, GENERATION_DRIFT_RULE) if risk else (None, None)
+    )
+
+
+@pytest.mark.parametrize("param", ["int (*)(int, ...)", "int"])
+def test_only_ambiguous_legacy_clang_varargs_are_demoted(param):
+    before, after = _snapshot("int", param), _snapshot("int", param)
+    before.ast_producer = after.ast_producer = "clang"
+    before.fact_generations = (107, 2, 0)
+    before.declarations.functions[0].is_variadic = True
+    change = Change(
+        kind=ChangeKind.FUNC_VARIADIC_REMOVED,
+        symbol="_Z1fi",
+        description="variadic flag changed",
+    )
+    [found] = demote_cross_generation_drift([change], before, after)
+    assert found.effective_verdict is (
+        Verdict.COMPATIBLE_WITH_RISK if param.endswith("...)") else None
+    )
+
+
+@pytest.mark.parametrize(
+    ("replacement", "risk"),
+    [
+        ("decltype(nullptr) (*)[2]", True),
+        ("int (*)[2]", False),
+    ],
+)
+def test_clang_parenthesized_specifier_depth_drift(replacement, risk):
+    before = _snapshot("int", "decltype(nullptr) (*)[2]")
+    after = _snapshot("int", replacement)
+    before.ast_producer = after.ast_producer = "clang"
+    before.fact_generations = (107, 2, 0)
+    after.declarations.functions[0].params[0].pointer_depth = 1
+    change = Change(
+        kind=ChangeKind.PARAM_POINTER_LEVEL_CHANGED,
+        symbol="_Z1fi",
+        old_value="0",
+        new_value="1",
+        description="parameter pointer depth changed",
+    )
+    [found] = demote_cross_generation_drift([change], before, after)
+    assert found.effective_verdict is (Verdict.COMPATIBLE_WITH_RISK if risk else None)
 
 
 # ── --require-same-generation (CLI, exit 64) ────────────────────────────────

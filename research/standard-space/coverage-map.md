@@ -582,3 +582,72 @@ frozen import. GCC verifies their defining types and distinct exported names.
 Across nine families the type budget becomes 76 for 1,092 cells. The fixed-client
 outcome budget remains 18. Calling a variadic target or reading its arguments
 requires the separate C4 experiments.
+
+### One enclosing C++ parameter declarator
+
+AbiForge crosses the applicable fundamental payloads from the single-factor
+campaign and five named type families with 16 forms. The single-factor
+campaign handles `void` as an empty parameter list. Named payloads
+cover a record, a union, an unscoped enum, a scoped enum and a class template
+specialization. The forms cover direct values, pointers, references, adjusted
+arrays, array references, callbacks, and data and function member pointers.
+Each form has a fixed old `int` payload. An additional 17 boundary transitions
+run in both directions where the edition permits them.
+
+| Edition | Reference cells | Type-transition representatives | Scheduled with spelling controls |
+| --- | ---: | ---: | ---: |
+| C++11 / 14 | 1,062 | 414 | 430 |
+| C++17 | 1,066 | 418 | 434 |
+| C++20 / 23 | 1,109 | 434 | 450 |
+
+A type-transition key fixes the enclosing form, old type and new type, with
+a separate key for each directed boundary. By [dcl.fct] the spelling of an
+unused parameter name, the top-level cv of a value parameter and the
+outermost bound of an adjusted array disappear from the function type.
+Changing one of these choices preserves the key in every payload context
+admitted by the generator. Selecting one spelling per key therefore preserves
+the exact type on both sides and the corresponding Itanium linkage identity.
+The compact schedule also retains one independent respelling control for
+each form. The Lean proof checks the selection argument for any
+observation that factors through the ordered type pair. The compiler
+checks that each generated spelling has the expected exact type and
+that the transition preserves or replaces its ELF export as predicted.
+
+The same syntactic token can change the type in a different position.
+A cv qualifier on the value of a pointer is discarded, while a qualifier
+on a referred-to pointer is retained. A matrix loses its outer extent
+and keeps its inner extent. Callback ellipses, receiver cv/ref
+qualification and C++17 callback `noexcept` qualify nested function types.
+The retaining transitions also exercise member-array bounds and class owners
+with the same unqualified name in different namespaces. These cases run
+in both schedules.
+
+The checker sees both C++ linkage and stable C linkage for each generated
+signature. The C++ lane verifies a breaking finding on each removed export
+and an absence of breaking findings for equivalent spellings. Stable C
+linkage isolates the parameter evidence from mangling. The receipt asserts
+an attributed type finding across the payload grid and checks the finding
+kinds on the dedicated boundaries. Both frontends now report a nested ellipsis as a parameter
+type change with no enclosing varargs change. CastXML supplies owner,
+payload, member cv and wrappers from its XML. Ref qualification and
+`noexcept` on nested function types are checked in Clang and listed as
+unsupported for CastXML in this campaign. Other static diagnostics are
+recorded separately, including any differences in dependency role.
+The certificate covers this type and ELF export projection. Runtime
+calling behavior, the full diagnostic report, arbitrary templates and
+recursive combinations require their own contracts and witnesses.
+
+Run both schedules for a frontend from the repository root.
+
+```sh
+python -m abiforge.run.parameter_interactions compact.json --std c++23 --backend castxml
+python -m abiforge.run.parameter_interactions full.json --std c++23 --backend castxml --reference
+```
+
+Use `--backend clang` to check the Clang header lane and `--cc clang++`
+to choose it as the provider compiler. The interval C++11 through C++23
+uses the same editions as the single-factor campaign. The reusable proof
+is in [ParameterInteractions.lean]. [dcl.fct]
+
+[dcl.fct]: https://timsong-cpp.github.io/cppwp/n4950/dcl.fct
+[ParameterInteractions.lean]: ../../formal/lean/AbiLean/ParameterInteractions.lean

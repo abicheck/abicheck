@@ -17,7 +17,13 @@ castxml's type graph counts ``PointerType`` nodes."""
 
 from __future__ import annotations
 
+import re
+
 __all__ = ["_pointer_depth"]
+
+_TYPE_OPERAND = re.compile(
+    r"\b(?:decltype|typeof|typeof_unqual|__typeof__|__typeof|_Atomic|_BitInt)\s*$"
+)
 
 
 def _pointer_depth(type_str: str) -> int:
@@ -79,6 +85,11 @@ def _declarator_group(type_str: str) -> str | None:
                         break
             else:
                 return None
+            if _TYPE_OPERAND.search(type_str[:idx]):
+                # The parentheses in decltype(x) (*)[N] belong to the type
+                # specifier. Continue to the actual pointer declarator.
+                idx = end + 1
+                continue
             if type_str[end + 1 :].lstrip()[:1] in ("(", "["):
                 return type_str[idx + 1 : end]
             return None

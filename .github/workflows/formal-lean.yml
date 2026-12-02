@@ -444,6 +444,10 @@ jobs:
               > "$RUNNER_TEMP/language/header-lookup.csv"
           fi
           python -m formal.experiments.client_type_checker "$RUNNER_TEMP/language/client-types.json" --cc "$CC" --cxx "$CXX"
+          for backend in castxml clang; do
+            python -m abiforge.run.parameter_interactions "$RUNNER_TEMP/language/parameter-$backend.json" \
+              --cc "$CXX" --backend "$backend"
+          done
           python -m formal.experiments.secondary_dispatch "$RUNNER_TEMP/language/secondary-dispatch.json" --cxx "$CXX"
           python -m formal.experiments.build_profiles "$RUNNER_TEMP/language/build-profiles.json" --cc "$CC" --cxx "$CXX" --peer-cc "${{ matrix.peer_cc }}" --peer-cxx "${{ matrix.peer_cxx }}"
           python -m formal.experiments.linux_l2_contracts "$RUNNER_TEMP/language/linux-l2.json" --cc "$CC" --cxx "$CXX"
@@ -481,17 +485,24 @@ jobs:
         env:
           EDITION: ${{ matrix.edition }}
         run: |
+          set -euo pipefail
           mkdir -p "$RUNNER_TEMP/compilers"
           ln -s "$(command -v g++-14)" "$RUNNER_TEMP/compilers/g++"
           ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/compilers/clang++"
           export PATH="$RUNNER_TEMP/compilers:$PATH"
           PYTHONPATH=. python research/standard-space/single-factors/audit_paired_clients.py \
             --std "c++$EDITION" > "$RUNNER_TEMP/paired-clients.csv"
+          for backend in castxml clang; do
+            python -m abiforge.run.parameter_interactions "$RUNNER_TEMP/parameter-$backend.json" \
+              --std "c++$EDITION" --backend "$backend" --reference
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
         with:
           name: registered-clients-cxx${{ matrix.edition }}
-          path: ${{ runner.temp }}/paired-clients.csv
+          path: |
+            ${{ runner.temp }}/paired-clients.csv
+            ${{ runner.temp }}/parameter-*.json
 
   linux-coverage-map:
     name: Linux x86-64 ABI map (${{ matrix.backend }})
