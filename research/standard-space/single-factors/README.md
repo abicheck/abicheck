@@ -101,8 +101,9 @@ The `private-module-fragment` witness moves each of two non-inline
 C-linkage definitions independently across `module :private;`. An
 equivalent declaration remains before the fragment. A separate edit
 toggles each declaration's export. Clang builds and runs the importers
-that can see the declarations and confirms that the ELF export names
-and a frozen binary client stay stable.
+that can see the declarations and checks the ELF export names. The
+regression relinks the same old client object against both new
+libraries and runs the resulting executables.
 
 The existing Lean module export schedule proves a minimum of 16 of 256
 ordered pairs for the two importer visibility bits on each side. The

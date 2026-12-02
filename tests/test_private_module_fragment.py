@@ -39,6 +39,14 @@ def test_private_definitions_preserve_public_symbol_counts(tmp_path):
     )
     assert before == placed == (True, True)
     assert after == (False, True)
+    old_client = old.parent / "binary-client.o"
+    relinked = tmp_path / "relinked-client"
+    for release in (moved, removed):
+        run(
+            ["clang++", old_client, release.parent / "libprobe.so", "-o", relinked],
+            tmp_path,
+        )
+        run([relinked], tmp_path)
 
     def compare(a, b):
         report = tmp_path / "report.json"
