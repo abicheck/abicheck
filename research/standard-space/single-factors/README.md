@@ -62,9 +62,9 @@ defaulted equality, hidden-friend equality, static and explicit-object lambdas,
 pack-index and enum-import
 schedules below. The explicit-object lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
-`parameter-declaration`, `requires-clause` and `type-constraint` heads
-in C++23 and C++26. Annex A heads can have several alternatives with
-distinct semantic effects.
+`parameter-declaration`, `requires-clause`, `type-constraint` and
+`fold-expression` heads in C++23 and C++26. Annex A heads can have
+several alternatives with distinct semantic effects.
 
 C++26 is pinned to the [WG21 N5054 source](https://github.com/cplusplus/draft/tree/45b03900ecb77e8964ba0c8e5ae1063387c2b7de/source).
 The C++26 lane replays 330 registered edits across 299 heads using GCC 14.2
@@ -516,8 +516,9 @@ with both frontends. The saved-snapshot CLI reports exact alias transitions,
 including for templates with an already-instantiated specialization.
 The next replay covers top-level cv qualifiers on a by-value receiver.
 The constraint replays below cover direct aliases with one or two
-ordinary template type parameters and a type paired with an integer
-template parameter. Pack constraints and indirect aliases remain open.
+ordinary template type parameters, a type paired with an integer
+template parameter, and unary logical constraints on a trailing type pack.
+Indirect aliases remain open.
 
 ```sh
 python -m abiforge.run.lambda_const_object value-full.json --std c++23 --value-and-rvalue-forms
@@ -652,11 +653,45 @@ minimum schedule.
 
 GCC 14.2 and Clang 19.1.7 verify full and compact runs for C++23 and
 C++26 with both frontends. Other integer predicates and values,
-template-template parameters, packs and indirect aliases remain open.
+template-template parameters and indirect aliases remain open.
 
 ```sh
 python -m abiforge.run.lambda_constraints lambda-mixed-full.json --std c++23 --mixed-parameters
 python -m abiforge.run.lambda_constraints lambda-mixed-compact.json --std c++23 --mixed-parameters --reduced
+```
+
+### C++23 unary logical constraints on a type pack
+
+The fixture compares no constraint, `(HasA<Args> && ...)`,
+`(HasA<Args> || ...)` and their conjunction. Eight clients exercise
+the empty pack and packs with only marked, only unmarked or mixed
+elements. Each accepted client checks the exact operator pointer type.
+The empty pack satisfies the conjunction over all elements and fails
+the disjunction over at least one. A mixed pack does the reverse.
+
+Lean proves the two Boolean folds depend only on whether all or any
+elements satisfy the predicate. Their four observations all have a
+representative, including the empty pack. For the eight frozen packs
+and two declaration spellings, **39 of 512** logical scenarios are
+necessary and sufficient for the ordered constraints and per-release
+client acceptance. AbiForge compiles all eight clients against eight
+headers and compares 64 full or 16 representative release pairs.
+
+Abicheck recovers the fold operator from the source range when Clang's
+JSON omits it, then stores independent atoms for conjunction and
+disjunction under the exact alias. The named constrained type pack
+matches the explicit conjunction. Left and right unary spellings of
+the tested concept fold preserve their atom. Macro-spelled operators
+and binary folds lack a confirmed atom in this model and do not produce
+an alias constraint finding. These controls are verified separately.
+
+GCC 14.2 and Clang 19.1.7 confirm both schedules in C++23 and C++26
+with both frontends. Non-type packs, other fold operands and operators,
+and C++26 fold-expanded constraint subsumption remain open.
+
+```sh
+python -m abiforge.run.lambda_pack_constraints lambda-pack-full.json --std c++23
+python -m abiforge.run.lambda_pack_constraints lambda-pack-compact.json --std c++23 --reduced
 ```
 
 ### How many scenarios a rule needs

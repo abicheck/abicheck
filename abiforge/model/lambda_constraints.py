@@ -19,14 +19,14 @@ def header(state: State) -> str:
     mask, trailing = state
     parameter = "Receiver" if trailing else "Self"
     predicates = " && ".join(f"{name}<{parameter}>" for name in requirements(mask))
-    return _header(
-        _requires_declarator(
+    return header_with_declarator(
+        requires_declarator(
             (f"class {parameter}",), f"this {parameter}&&, int n", predicates, trailing
         )
     )
 
 
-def _requires_declarator(
+def requires_declarator(
     parameters: tuple[str, ...], arguments: str, predicates: str, trailing: bool
 ) -> str:
     clause = f" requires ({predicates})" if predicates else ""
@@ -46,10 +46,10 @@ TYPE_CONSTRAINT_HEADERS = (
 
 
 def type_constraint_header(index: int) -> str:
-    return _header(TYPE_CONSTRAINT_HEADERS[index])
+    return header_with_declarator(TYPE_CONSTRAINT_HEADERS[index])
 
 
-def _header(
+def header_with_declarator(
     declarator: str,
     *,
     independent: str = "<class Self>(this Self&&, int n) -> int requires HasB<Self>",
@@ -99,7 +99,7 @@ def two_parameter_header(state: State) -> str:
     roles = requirements(mask, (receiver, argument))
     predicates = " && ".join(f"HasA<{role}>" for role in roles)
     return _two_parameter_header(
-        _requires_declarator(
+        requires_declarator(
             (f"class {receiver}", f"class {argument}"),
             f"this {receiver}&&, {argument}&&",
             predicates,
@@ -123,7 +123,7 @@ def two_parameter_type_constraint_header(mask: int, abbreviated: bool) -> str:
 
 
 def _two_parameter_header(declarator: str) -> str:
-    return _header(
+    return header_with_declarator(
         declarator,
         independent="<class Self, class Arg>(this Self&&, Arg&&) -> int requires HasA<Arg>",
         untouched="<class Self, class Arg>(this Self&&, Arg&&) -> int",
@@ -159,7 +159,7 @@ def mixed_parameter_header(state: State) -> str:
         requirements(mask, (f"HasA<{receiver}>", f"Enabled<{choice}>"))
     )
     return _mixed_parameter_header(
-        _requires_declarator(
+        requires_declarator(
             (f"class {receiver}", f"int {choice}"),
             f"this {receiver}&&, int n",
             predicates,
@@ -182,7 +182,7 @@ def mixed_literal_header(literal: int) -> str:
 
 
 def _mixed_parameter_header(declarator: str) -> str:
-    return _header(
+    return header_with_declarator(
         declarator,
         independent="<class Self, int N>(this Self&&, int n) -> int requires Enabled<N>",
         untouched="<class Self, int N>(this Self&&, int n) -> int",

@@ -65,6 +65,8 @@ from .ast_inner import ast_inner
 from .constraints import FunctionConstraintIndex
 from .context import is_builtin_file
 from .lambda_aliases import direct_lambda_record, primary_lambda_call_operator
+from .lambda_pack_folds import normalize_pack_folds
+from .source_spans import source_span_reader
 
 __all__ = [
     "collect_cxx_concept_constraints",
@@ -140,6 +142,7 @@ def _type_param_names(children: list[Any]) -> tuple[str, ...]:
 class _Collector:
     def __init__(self, root: dict[str, Any]) -> None:
         self._index = FunctionConstraintIndex(root)
+        self._read_span = source_span_reader()
         #: ``(key, encoded constraint, declaring header)`` per declaration
         #: outside a compiler-builtin file, in walk order.
         self.entries: list[tuple[str, str, str]] = []
@@ -264,11 +267,9 @@ class _Collector:
                 str((pattern.get("type") or {}).get("qualType", ""))
             )
             name += f"({canonicalize_type_param_references(spelled, names)})"
-        self._record(
-            TEMPLATE_KEY_PREFIX + name,
-            self._associated_constraints(children, method),
-            header,
-        )
+        value = self._associated_constraints(children, method)
+        if value is not None:
+            self._record(TEMPLATE_KEY_PREFIX + name, value, header)
 
     def _lambda_alias(
         self, node: dict[str, Any], scope: tuple[str, ...], file: str
@@ -309,34 +310,75 @@ class _Collector:
         ]
         if not parameters or any(
             param.get("kind") not in {"TemplateTypeParmDecl", "NonTypeTemplateParmDecl"}
-            or param.get("isParameterPack")
             for param in parameters
         ):
             return
+        packs = [
+            i for i, param in enumerate(parameters) if param.get("isParameterPack")
+        ]
+        if packs and (
+            packs != [len(parameters) - 1]
+            or parameters[-1].get("kind") != "TemplateTypeParmDecl"
+        ):
+            return
         key = LAMBDA_KEY_PREFIX + "::".join((*scope, name))
-        self._record(key, self._associated_constraints(children, method), header)
+        value = self._associated_constraints(
+            children, method, pack_header=header if packs else None
+        )
+        if value is not None:
+            self._record(key, value, header)
 
     def _associated_constraints(
-        self, children: list[Any], method: dict[str, Any] | None
-    ) -> str:
-        constraints: list[dict[str, Any]] = []
+        self,
+        children: list[Any],
+        method: dict[str, Any] | None,
+        *,
+        pack_header: str | None = None,
+    ) -> str | None:
+        def is_constraint(node: Any) -> bool:
+            return _is_expression(node) or (
+                pack_header is not None
+                and isinstance(node, dict)
+                and node.get("kind") == "FoldExpandedConstraint"
+            )
+
+        constraints: list[tuple[dict[str, Any], bool]] = []
         for child in children:
             if not isinstance(child, dict):
                 continue
             if child.get("kind") in _TEMPLATE_PARAM_KINDS:
+                from_pack = pack_header is not None and bool(
+                    child.get("isParameterPack")
+                )
                 constraints.extend(
-                    c
+                    (c, from_pack)
                     for c in ast_inner(child)
                     if isinstance(c, dict)
-                    and c.get("kind") == "ConceptSpecializationExpr"
+                    and (
+                        c.get("kind") == "ConceptSpecializationExpr"
+                        or (
+                            from_pack
+                            and c.get("kind")
+                            in {"CXXFoldExpr", "FoldExpandedConstraint"}
+                        )
+                    )
                 )
-            elif _is_expression(child):
-                constraints.append(child)
+            elif is_constraint(child):
+                constraints.append((child, False))
         if method is not None:
-            constraints.extend(c for c in ast_inner(method) if _is_expression(c))
+            constraints.extend(
+                (c, False) for c in ast_inner(method) if is_constraint(c)
+            )
         names = _type_param_names(children)
         atoms: list[str] = []
-        for expr in constraints:
+        for expr, implicit in constraints:
+            if pack_header is not None:
+                normalized = normalize_pack_folds(
+                    expr, pack_header, self._read_span, implicit=implicit
+                )
+                if normalized is None:
+                    return None
+                expr = normalized
             atoms.extend(self._atoms(expr, names, symbolic_refs=True))
         return encode_conjunctive(atoms)
 
