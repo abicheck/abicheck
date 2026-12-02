@@ -755,6 +755,8 @@ jobs:
             for backend in castxml clang; do
               python -m formal.experiments.class_property_sequences "$RUNNER_TEMP/language/class-properties-c++26-$cc-$backend.json" \
                 --cc "$cc" --backend "$backend" --reduced
+              python -m formal.experiments.simple_template_names "$RUNNER_TEMP/language/simple-template-names-c++26-$cc-$backend.json" \
+                --cc "$cc" --backend "$backend" --reduced
             done
             keyword_backend=clang
             if [[ "$cc" == g++ ]]; then

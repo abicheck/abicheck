@@ -90,6 +90,7 @@ from ..clang.var_alignment import clang_variable_alignment_map
 from ..concept_scan import concept_header_scan
 from ..using_enum import EnumUsingRows, enum_using_rows, valid_enum_using_rows
 from .clang_semantics import SEMANTICS_ATTR, valid_template_default_entries
+from .deduced_returns import clang_deduced_returns, deduced_return_targets
 from .preprocessed_text import PreprocessedText, file_key, read_preprocessed_text
 
 log = logging.getLogger(__name__)
@@ -104,7 +105,7 @@ __all__ = [
 ]
 
 #: Version 25 also observes parenthesized Boolean initializers of binary folds.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v34"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v35"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -354,11 +355,17 @@ _Sidecar = tuple[
     DeletedComparisonRows,
     LambdaAliasRows,
     dict[str, LiteralValue],
+    dict[str, str],
 ]
 
 
 def _valid_sidecar(payload: Any) -> _Sidecar | None:
     if not isinstance(payload, dict):
+        return None
+    deduced_returns = payload.get("deduced_returns")
+    if not isinstance(deduced_returns, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in deduced_returns.items()
+    ):
         return None
     literal_values = payload.get("literal_values")
     if not isinstance(literal_values, dict) or not all(
@@ -449,6 +456,7 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
         deleted,
         lambdas,
         literal_values,
+        deduced_returns,
     )
 
 
@@ -468,6 +476,7 @@ def _with_semantics(
     deleted: DeletedComparisonRows | None = None,
     lambdas: LambdaAliasRows | None = None,
     literal_values: dict[str, LiteralValue] | None = None,
+    deduced_returns: dict[str, str] | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -488,6 +497,7 @@ def _with_semantics(
                 "deleted_comparisons": deleted,
                 "lambda_aliases": lambdas,
                 "literal_values": literal_values,
+                "deduced_returns": deduced_returns,
             },
             sort_keys=True,
         ),
@@ -599,12 +609,14 @@ def join_clang_semantics(
         )
     )
     wants_traits = cxx and has_exported_record_argument(root, exported_symbols)
+    deduced_targets = deduced_return_targets(root) if cxx else frozenset()
     if (
         not mention_files
         and not wants_concepts
         and not wants_alignment
         and not wants_traits
         and not wants_constexpr
+        and not deduced_targets
         and not (
             cxx
             and any(
@@ -641,6 +653,7 @@ def join_clang_semantics(
             deleted,
             lambdas,
             literal_values,
+            deduced_returns,
         ) = cached
         return _with_semantics(
             root,
@@ -658,6 +671,7 @@ def join_clang_semantics(
             deleted,
             lambdas,
             literal_values,
+            deduced_returns,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -704,6 +718,7 @@ def join_clang_semantics(
     traits = record_call_traits(clang_root)
     pack_values = pack_index_constant_values(clang_root)
     literal_values = clang_root.get(VALUES_KEY, {})
+    deduced_returns = clang_deduced_returns(clang_root, deduced_targets)
     enum_using = enum_using_rows(clang_root) if cxx else None
     orders = designator_orders(clang_root) if cxx else {}
     deleted = deleted_comparison_rows(clang_root) if cxx else []
@@ -726,6 +741,7 @@ def join_clang_semantics(
                 "deleted_comparisons": deleted,
                 "lambda_aliases": lambdas,
                 "literal_values": literal_values,
+                "deduced_returns": deduced_returns,
             },
             (),
         )
@@ -745,4 +761,5 @@ def join_clang_semantics(
         deleted,
         lambdas,
         literal_values,
+        deduced_returns,
     )

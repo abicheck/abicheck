@@ -37,6 +37,7 @@ from __future__ import annotations
 from ..model.change import Change
 from ..model.snapshot import AbiSnapshot
 from ..policy.address_alignment_bound import bound_address_alignment_reductions
+from ..policy.castxml_return_evidence import qualify_castxml_return_spelling
 from ..policy.header_function_deletion import qualify_header_function_deletion
 from ..policy.partial_export_read import demote_unestablished_export_removals
 from ..policy.stack_canary_provenance import qualify_stack_canary_removal
@@ -52,6 +53,7 @@ def demote_operand_evidence_gaps(
     """Apply every operand-evidence demotion to *changes*; mutates and
     returns it."""
     demote_cross_generation_drift(changes, old, new)
+    qualify_castxml_return_spelling(changes, old, new)
     qualify_header_function_deletion(changes, old, new)
     demote_unestablished_export_removals(changes, new)
     qualify_stack_canary_removal(changes, old, new)

@@ -151,6 +151,10 @@ from abiforge.model.private_module_fragment import (
     HEAD as PRIVATE_MODULE_FRAGMENT_HEAD,
     MIN_EDITION as PRIVATE_MODULE_FRAGMENT_EDITION,
 )
+from abiforge.model.simple_template_names import (
+    HEAD as SIMPLE_TEMPLATE_NAME_HEAD,
+    MIN_EDITION as SIMPLE_TEMPLATE_NAME_EDITION,
+)
 from abiforge.model.single_factor_reduction import (
     COLOR_ALIASES,
     FORMATTING,
@@ -254,6 +258,8 @@ def grammar_inventory():
             registered.update(STRUCTURED_BINDING_HEADS)
         if edition.year >= FRIEND_TYPE_LIST_EDITION:
             registered.update(FRIEND_TYPE_LIST_HEADS)
+        if edition.year >= SIMPLE_TEMPLATE_NAME_EDITION:
+            registered.add(SIMPLE_TEMPLATE_NAME_HEAD)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:

@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 374 / 407 | 374 | 130 | 33 |
+| C++26 | 375 / 407 | 375 | 131 | 32 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -63,8 +63,8 @@ global module fragment, private module fragment, complete module files with
 conditional private fragments, namespaced module exports, primary module
 attributes, module line directives, keywords, Unicode identifiers, embedded
 resources, deleted function bodies, static assertion messages, class
-property sequences, structured bindings and friend type lists at that exact
-edition.
+property sequences, structured bindings, friend type lists and simple
+template names at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -80,7 +80,7 @@ conditional module preprocessor fragment schedule, the complete module file
 schedule and the private fragment, namespaced module export, primary module
 attribute, module line directive, keyword, Unicode identifier,
 embedded-resource, deleted-body, static assertion message, class property
-sequence, structured binding and friend type list projections.
+sequence, structured binding, friend type list and deduced return projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -104,6 +104,34 @@ statements, structured bindings and the remaining pack-index forms. A
 registered head can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Simple template names in deduction guides
+
+Two C++26 deduction guides name the same class template and independently
+select `Box<int>` or `Box<long>` for two factory functions. The factories
+cross four call spellings, including braces and macro expansion. Strict GCC
+and Clang consumers test both candidate return types of each factory with
+`static_assert`. The ELF export names remain stable.
+
+CastXML leaves these deduced specializations unresolved in its XML. abicheck
+now joins the Clang return observation by mangled function name and reuses
+the matching complete CastXML record. The live and saved header comparisons
+report the exact previous and current return types under
+`func_return_changed` and `template_return_type_changed`. An older
+CastXML snapshot with only the unresolved return tag reports a risk and
+identifies the evidence gap.
+
+The [Lean certificate](../../../formal/lean/AbiLean/SimpleTemplateNames.lean)
+requires 16 of the 256 ordered comparisons to preserve both compiler-observed
+return types on each side. The full and compact replays check verdicts,
+finding identities and both type spellings. Both build all 16 releases and
+check 12 spelling controls. This witness covers named, by-value class
+specializations on free functions.
+
+```bash
+python -m formal.experiments.simple_template_names simple-templates-full.json --cc g++
+python -m formal.experiments.simple_template_names simple-templates-compact.json --cc clang++ --backend clang --reduced
+```
 
 ### Friend type lists
 
