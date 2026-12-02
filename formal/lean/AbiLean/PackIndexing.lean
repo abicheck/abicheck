@@ -14,6 +14,15 @@ def compact (row : Scenario) : Scenario :=
 
 theorem preserves (row : Scenario) : observed (compact row) = observed row := rfl
 
+/-- The per-export finding follows the two selected types. The replay checks
+    this correspondence for every represented C-linkage declaration. -/
+def parameterChanged (row : Scenario) : Bool :=
+  let (_, oldType, newType) := observed row
+  oldType != newType
+
+theorem preserves_parameter_change (row : Scenario) :
+    parameterChanged (compact row) = parameterChanged row := rfl
+
 def keys : List Key :=
   (List.finRange 4).flatMap fun shape =>
     [(shape, false, false), (shape, false, true), (shape, true, false), (shape, true, true)]

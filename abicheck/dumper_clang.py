@@ -121,6 +121,7 @@ from .extract.headers.clang.function_template_defaults import (
     FUNCTION_NODE_KINDS as _FUNCTION_NODE_KINDS,
     function_template_default_index,
 )
+from .extract.headers.clang.pack_index_parameters import PackIndexAliases
 
 # Split out to keep this module under the 2000-line hard cap; imported (not
 # just referenced) so the historical ``dumper_clang._name`` import paths that
@@ -881,9 +882,7 @@ class _ClangAstParser:
     # ── parse_* (mirror _CastxmlParser's public surface) ─────────────────────
 
     def parse_functions(self) -> list[Function]:
-        """See ``extract.headers.clang.functions.parse_functions`` (the
-        canonical implementation this delegates to) for the full contract.
-
+        """Delegate to ``extract.headers.clang.functions.parse_functions``.
         ``default_value`` is passed as a bound-method reference (matching
         the ``self._id_index`` bound-method-reference convention already
         used for param/field-default extraction elsewhere in this class):
@@ -907,6 +906,7 @@ class _ClangAstParser:
             explicit_facts=self.explicit_instantiations,
             function_constraints=FunctionConstraintIndex(self._root),
             va_list_decl_ids=_builtin_va_list_decl_ids(self._root),
+            pack_index_aliases=PackIndexAliases(self._typedefs),
         )
 
     def parse_variables(self) -> list[Variable]:

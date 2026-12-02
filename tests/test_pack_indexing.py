@@ -12,7 +12,8 @@ import pytest
 
 from abicheck.serialization import save_snapshot
 from abiforge.model.config import STANDARD_BY_NAME
-from abiforge.run.pack_indexing import _compile_release, replay
+from abiforge.model.pack_indexing import SHAPES
+from abiforge.run.pack_indexing import PROBE_SYMBOLS, _compile_release, replay
 from abiforge.run.single_factors import run
 from abiforge.run.toolchains import std_flag_for_driver
 from tests._abicheck_subprocess import abicheck_command
@@ -45,6 +46,7 @@ def test_concrete_pack_index_alias_survives_saved_compare(
     compact = replay(compact_root, "clang++", backend, reduced=True)
     assert compact["executed_scenarios"] == 16
     assert compact["compact_rows"] == receipt["compact_rows"]
+    legacy = tmp_path / "without-pack-index-evidence.json"
     files = []
     for index, spelling in ((0, 0), (1, 0), (0, 1)):
         name = f"{index}-{spelling}-saved"
@@ -54,11 +56,20 @@ def test_concrete_pack_index_alias_survives_saved_compare(
         path = tmp_path / f"{name}.json"
         save_snapshot(snap, path)
         files.append(path)
+        if (index, spelling) == (0, 0):
+            for fn in snap.declarations.functions:
+                for param in fn.params:
+                    param.resolved_pack_index_type = None
+            save_snapshot(snap, legacy)
 
-    for replacement, changes_alias in ((files[1], True), (files[2], False)):
+    for original, replacement, changes_alias in (
+        (files[0], files[1], True),
+        (files[0], files[2], False),
+        (legacy, files[0], False),
+    ):
         report = tmp_path / "changes.json"
         comparison = subprocess.run(
-            abicheck_command("compare", files[0], replacement, "-o", f"json={report}"),
+            abicheck_command("compare", original, replacement, "-o", f"json={report}"),
             capture_output=True,
             text=True,
             timeout=60,
@@ -74,8 +85,22 @@ def test_concrete_pack_index_alias_survives_saved_compare(
             and change["symbol"] == "Selected"
         ]
         assert len(selected) == int(changes_alias)
+        params = {
+            change["symbol"]: change
+            for change in changes
+            if change["kind"] == "func_params_changed"
+        }
+        assert params.keys() == (PROBE_SYMBOLS if changes_alias else set())
         if changes_alias:
             assert (selected[0]["old_value"], selected[0]["new_value"]) == (
                 "int",
                 "long",
             )
+            for shape, parameter in SHAPES.items():
+                change = params[f"probe_{shape}"]
+                assert change["old_value"].replace(" ", "") == parameter.format(
+                    type="int"
+                ).replace(" ", "")
+                assert change["new_value"].replace(" ", "") == parameter.format(
+                    type="long"
+                ).replace(" ", "")

@@ -56,6 +56,7 @@ from .explicit_specifier import explicit_specifier_fact
 from .function_template_defaults import function_template_defaults_fact
 from .inline_semantics import fold_inline_across_redeclarations, is_effectively_inline
 from .macro_qualifier import node_qualtype_without_macro_qualifiers
+from .pack_index_parameters import PackIndexAliases
 from .param_kind import (
     param_has_default as _param_has_default,
     param_kind as _param_kind,
@@ -367,6 +368,7 @@ def parse_functions(
     type_identities: TypeIdentityIndex | None = None,
     typedef_abi_facts: Mapping[str, Fact[AbiFundamental] | None] | None = None,
     va_list_decl_ids: frozenset[str] = frozenset(),
+    pack_index_aliases: PackIndexAliases | None = None,
 ) -> list[Function]:
     funcs: list[Function] = []
     source_cache: dict[str, bytes | None] = {}
@@ -504,6 +506,11 @@ def parse_functions(
                 name=str(p.get("name", "")),
                 # Top-level `restrict` is `is_restrict` below, not the type.
                 type=without_top_level_restrict(_qualtype(p)),
+                resolved_pack_index_type=pack_index_aliases.resolve(
+                    p, global_scope=not entry.scope
+                )
+                if is_extern_c and pack_index_aliases
+                else None,
                 # Desugar aliases before classifying indirection or record passing.
                 trivial_for_calls_fact=type_identities.parameter_call_trait(
                     _qualtype_desugared(p), entry.scope

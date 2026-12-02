@@ -76,6 +76,7 @@ __all__ = [
     "ELF_VTT_ENTRIES",
     "FINAL_MEMBER_FUNCTIONS",
     "RECORD_CALL_TRAITS",
+    "RESOLVED_PACK_INDEX_PARAMETERS",
     "LEGACY_BITFIELD_UNITS",
     "EXTENSION_FACTS",
     "NOEXCEPT_UNOBSERVED",
@@ -483,9 +484,8 @@ BINARY_PURITY: ExtensionFact[dict[str, Any]] = ExtensionFact(
 )
 
 
-def _template_default_map(value: Any) -> dict[str, list[str | None] | None]:
-    """A ``{key: [default | null, ...] | null}`` map (each template's spelled
-    defaults, ``null`` when not known; ``model/template_default_table.py``)."""
+def _spelling_slots(value: Any) -> dict[str, list[str | None] | None]:
+    """Validate named rows of optional, position-indexed spellings."""
     if not isinstance(value, dict):
         raise TypeError("expected a {str: list | null} map")
     out: dict[str, list[str | None] | None] = {}
@@ -521,8 +521,20 @@ CXX_TEMPLATE_DEFAULTS: ExtensionFact[dict[str, list[str | None] | None]] = (
             "not modelled: no default change is assessed from it, the gap is named"
         ),
         owner="ADR-085",
-        encode=_template_default_map,
-        decode=_template_default_map,
+        encode=_spelling_slots,
+        decode=_spelling_slots,
+    )
+)
+
+RESOLVED_PACK_INDEX_PARAMETERS: ExtensionFact[dict[str, list[str | None] | None]] = (
+    ExtensionFact(
+        name="abicheck.resolved_pack_index_parameters",
+        section="declarations",
+        semantics=ReaderSemantics.OPTIONAL,
+        absent_reads_as="no resolved pack-index parameter type was collected",
+        owner="ADR-062",
+        encode=_spelling_slots,
+        decode=_spelling_slots,
     )
 )
 
@@ -730,6 +742,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         LEGACY_BITFIELD_UNITS,
         MACHO_OBJECT_SIZES,
         NOEXCEPT_UNOBSERVED,
+        RESOLVED_PACK_INDEX_PARAMETERS,
         STD_REEXPORTS,
         TYPEDEF_ORIGINS,
     )

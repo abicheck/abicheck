@@ -114,6 +114,7 @@ class FunctionSignature:
     contract_attributes: tuple[str, ...] | None = None
     exception_spec: str | None = None
     vtable_index: int | None = None
+    resolved_pack_index_types: tuple[str | None, ...] | None = None
 
 
 def signature_of(entity: CanonicalEntity | None) -> FunctionSignature:
@@ -139,6 +140,7 @@ def signature_of(entity: CanonicalEntity | None) -> FunctionSignature:
         contract_attributes=value(entity.contract_attributes),
         exception_spec=value(entity.exception_spec),
         vtable_index=value(entity.vtable_index),
+        resolved_pack_index_types=value(entity.resolved_pack_index_types),
     )
 
 
@@ -388,6 +390,18 @@ def _params_changes(
         )
         return []
     o_types, n_types = old.param_types, new.param_types
+    left, right = old.resolved_pack_index_types, new.resolved_pack_index_types
+    if (
+        old.is_extern_c
+        and new.is_extern_c
+        and left
+        and right
+        and len(left) == len(right) == len(o_types) == len(n_types)
+    ):
+        # Use resolved evidence only where both declarations supplied it.
+        paired = tuple(zip(o_types, n_types, left, right, strict=True))
+        o_types = tuple(a if a and b else written for written, _, a, b in paired)
+        n_types = tuple(b if a and b else written for _, written, a, b in paired)
     o_kinds = old.param_kinds or ("",) * len(o_types)
     n_kinds = new.param_kinds or ("",) * len(n_types)
     if len(o_types) != len(n_types):

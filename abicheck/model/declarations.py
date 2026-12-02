@@ -126,6 +126,11 @@ class Param:
     trivial_for_calls_fact: Fact[bool] | None = field(
         default=None, kw_only=True, compare=False
     )
+    # Full parameter type when the frontend resolved a concrete pack-index
+    # alias. The written spelling stays in type for consumers without this fact.
+    resolved_pack_index_type: str | None = field(
+        default=None, kw_only=True, compare=False
+    )
 
     def __post_init__(self, is_va_list: bool) -> None:
         _, self.is_va_list_fact = bridge_legacy_and_fact(

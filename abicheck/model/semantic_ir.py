@@ -106,6 +106,7 @@ def canonical_cv_qualification(spellings: Iterable[str]) -> tuple[str, ...]:
 SIGNATURE_FIELDS = (
     "return_type_spelling",
     "parameter_type_spellings",
+    "resolved_pack_index_types",
     "parameter_kinds",
     "ref_qualifier",
     "is_variadic",
@@ -236,6 +237,7 @@ class CanonicalEntity:
     #: establish that parameter's kind. See ``model/semantic_ir_function_signature.py``.
     return_type_spelling: Fact[str] = _NOT_COLLECTED
     parameter_type_spellings: Fact[tuple[str, ...]] = _NOT_COLLECTED
+    resolved_pack_index_types: Fact[tuple[str | None, ...]] = _NOT_COLLECTED
     parameter_kinds: Fact[tuple[str, ...]] = _NOT_COLLECTED
     ref_qualifier: Fact[str] = _NOT_COLLECTED
     is_variadic: Fact[bool] = _NOT_COLLECTED

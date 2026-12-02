@@ -231,19 +231,20 @@ literal spelling and an equivalent additive spelling. Fixed compiler clients
 assert the exact function type independently for a value, a pointer, an
 array reference and a callback. The shared ELF export set stays stable.
 Clang and CastXML recover the selected type for the concrete named alias and
-report `typedef_base_changed` exactly for changes to that alias. The saved
-comparison checks the old and new targets. A second namespace declares
-the same alias name with a fixed target as a control for the CastXML join.
+report `typedef_base_changed` for changes to that alias. They also report
+`func_params_changed` on each affected stable C export. The saved comparison
+checks the exact old and new types for all four exports. An unchanged callback
+in the same binary uses a same-named alias from another namespace.
 
 Lean proves that **four scenarios per parameter shape** suffice and are
 necessary to retain every ordered type pair. The four shapes give
 **16 of 64 logical scenarios**. Both spellings are compiled in the reference
-replay. The projection retains the exact selected types and the finding on
-the alias they share. It leaves separate findings on the unchanged C export
-names open. Pack-index expressions, pack-index template names and other
-selected types require separate witnesses. Clang 19.1.7 and GCC 15.3.0 both
-replayed the compiler assertions and alias findings on both checker
-frontends. GCC 14.2 lacks `__cpp_pack_indexing`.
+replay. The projection retains the exact selected types, the alias finding
+and each per-export parameter finding. Pack-index expressions, pack-index
+template names and other selected types require separate witnesses. For
+wrapped uses, the Clang replay uses qualified aliases in file-scope C-linkage
+declarations. Clang 19.1.7 and GCC 15.3.0 both replayed the compiler assertions
+and checker findings on both frontends. GCC 14.2 lacks `__cpp_pack_indexing`.
 
 ```sh
 python -m abiforge.run.pack_indexing pack-clang.json --backend clang
@@ -254,8 +255,11 @@ python -m abiforge.run.pack_indexing pack-compact.json --backend castxml --reduc
 The compact replay compiles all four spelling states to check their type
 equivalence and compares only the pairs using the literal spellings.
 Pass `--cc g++-15` to replay with an installed GCC 15 producer.
-Compare fresh snapshots on both sides to use the resolved alias targets.
-Older dumps can carry the opaque CastXML type or the original Clang spelling.
+The resolved parameter types are optional declarations evidence, stored
+alongside the written types. Comparison uses them where both snapshots
+recorded them. Fresh snapshots on both sides also capture the resolved alias
+targets. Older dumps can carry the opaque CastXML type or the original Clang
+spelling.
 
 | Inventory | Denominator | Meaning of a populated row |
 |---|---|---|

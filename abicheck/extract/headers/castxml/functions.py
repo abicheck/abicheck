@@ -68,6 +68,7 @@ from .names import (
     _ref_qualifier_from_mangled,
 )
 from .out_of_line_inline import declared_inline_out_of_line
+from .pack_index_parameters import pack_index_parameter_type
 from .return_by_value import castxml_return_by_value_fact, parameter_call_trait
 from .scope import scope_path
 from .type_resolution import (
@@ -574,6 +575,12 @@ def parse_function_element(
         )  # C functions have no mangled name
         or is_extern_c_override
     )
+    if is_extern_c and ctx.vector_spellings:
+        arguments = (child for child in el if child.tag == "Argument")
+        for param, argument in zip(params, arguments, strict=True):
+            param.resolved_pack_index_type = pack_index_parameter_type(
+                ctx, argument.get("type", "")
+            )
 
     source_loc, loc_el = function_source_location(ctx, el)
     decl_key = function_decl_key(

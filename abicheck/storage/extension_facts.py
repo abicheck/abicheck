@@ -60,12 +60,14 @@ from .extension_fact_catalog import (
     NOEXCEPT_UNOBSERVED,
     PLAIN_CHAR_ENCODINGS,
     RECORD_CALL_TRAITS,
+    RESOLVED_PACK_INDEX_PARAMETERS,
     STD_REEXPORTS,
     TYPEDEF_ORIGINS,
     ExtensionFact,
     ExtensionFactRegistry,
     ReaderSemantics,
 )
+from .pack_index_parameters import capture_pack_index_types, restore_pack_index_types
 from .wire_extensions import (
     EXTENSIONS_KEY,
     MUST_UNDERSTAND_KEY,
@@ -415,6 +417,12 @@ def sync_model_extension_facts(snap: Any) -> None:
     _sync_bitfield_units(snap)
     encode_noexcept_unobserved(snap)
     _sync_final_member_functions(snap)
+    if _blocked_reason(snap, RESOLVED_PACK_INDEX_PARAMETERS.section) is None:
+        rows = capture_pack_index_types(snap.declarations.functions)
+        if rows:
+            write_extension_fact(snap, RESOLVED_PACK_INDEX_PARAMETERS, rows)
+        else:
+            _drop_extension_fact(snap, RESOLVED_PACK_INDEX_PARAMETERS)
     if _blocked_reason(snap, RECORD_CALL_TRAITS.section) is None:
         traits: dict[str, bool] = {}
         seen = set()
@@ -710,6 +718,12 @@ def apply_model_extension_facts(snap: Any) -> None:
     _apply_stack_protector_census(snap)
     decode_noexcept_unobserved(snap)
     _apply_final_member_functions(snap)
+    pack_parameters = read_extension_fact(snap, RESOLVED_PACK_INDEX_PARAMETERS)
+    if pack_parameters.is_present and pack_parameters.value is not None:
+        restore_pack_index_types(snap.declarations.functions, pack_parameters.value)
+    elif pack_parameters.status == FactStatus.FAILED:
+        if _blocked_reason(snap, RESOLVED_PACK_INDEX_PARAMETERS.section) is None:
+            raise SnapshotError("unreadable pack-index parameter types")
     traits = read_extension_fact(snap, RECORD_CALL_TRAITS)
     if traits.is_present and traits.value is not None:
         for record in snap.declarations.types:

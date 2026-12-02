@@ -12,11 +12,19 @@ from typing import Any
 
 from abicheck.model import AbiSnapshot
 from abiforge.model.config import STANDARD_BY_NAME
-from abiforge.model.pack_indexing import EDITION, ELEMENTS, GRAMMAR_HEAD, SHAPES, header
+from abiforge.model.pack_indexing import (
+    CONTROL_SYMBOL,
+    EDITION,
+    ELEMENTS,
+    GRAMMAR_HEAD,
+    SHAPES,
+    header,
+)
 from abiforge.run.single_factors import answer, inspect, run
 from abiforge.run.toolchains import std_flag_for_driver
 
 TABLE = Path(__file__).resolve().parents[2] / "formal/fixtures/pack_indexing.csv"
+PROBE_SYMBOLS = frozenset(f"probe_{shape}" for shape in SHAPES)
 
 
 def _compile_release(
@@ -49,8 +57,8 @@ def _compile_release(
         '#include "api.hpp"\n' + definitions,
     )
     exports = run(["nm", "-D", "--defined-only", library], root).stdout
-    if {line.split()[-1] for line in exports.splitlines()} != {
-        f"probe_{shape}" for shape in SHAPES
+    if {line.split()[-1] for line in exports.splitlines()} != PROBE_SYMBOLS | {
+        CONTROL_SYMBOL
     }:
         raise ValueError(f"unexpected exports in {library}")
 
@@ -61,6 +69,8 @@ def _compile_release(
             f"using Expected = void (*)({parameter});\n"
             f'static_assert(__is_same(decltype(&probe_{shape}), Expected), "pack_index_client");\n'
             'static_assert(__is_same(control::Selected, short), "pack_index_control");\n'
+            "using Control = void (*)(int, void (*)(short));\n"
+            f'static_assert(__is_same(decltype(&{CONTROL_SYMBOL}), Control), "pack_index_control");\n'
         )
         outcome = run(
             [cc, flag, "-pedantic-errors", "-x", "c++", "-fsyntax-only", "-"],
@@ -115,15 +125,23 @@ def replay(
             raise ValueError(
                 f"{backend} {old} to {new}: unexpected alias result {observed}"
             )
-        # Each shape has independent fixed-client assertions in the releases.
-        # The checker observation here is the shared named alias, not an
-        # attribution to individual functions.
+        changed = {
+            symbol
+            for kind, symbol in observed["findings"]
+            if kind == "FUNC_PARAMS_CHANGED"
+        }
+        expected = PROBE_SYMBOLS if old[0] != new[0] else frozenset()
+        if changed != expected:
+            raise ValueError(
+                f"{backend} {old} to {new}: expected {sorted(expected)}, got {sorted(changed)}"
+            )
         for shape_id, shape in enumerate(SHAPES):
             row = {
                 "shape": shape,
                 "old": ELEMENTS[old[0]],
                 "new": ELEMENTS[new[0]],
                 "alias_change": alias_change,
+                "parameter_change": f"probe_{shape}" in changed,
             }
             key = shape_id, old[0], new[0]
             observations[shape_id, old, new] = row

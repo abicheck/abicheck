@@ -11,6 +11,7 @@ SHAPES = {
     "callback": "void (*)({type})",
 }
 ELEMENTS = ("int", "long")
+CONTROL_SYMBOL = "control_callback"
 
 
 def header(index: int, spelling: int) -> str:
@@ -30,6 +31,7 @@ def header(index: int, spelling: int) -> str:
             "using Selected = Pick<short, char>;",
             "}",
             *declarations,
+            f'extern "C" void {CONTROL_SYMBOL}(int, void (*)(control::Selected));',
             "",
         ]
     )
