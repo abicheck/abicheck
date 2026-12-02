@@ -76,10 +76,11 @@
     },
     "T2_tbb_series": {
       "dwarf_info_missing": 4,
-      "func_added": 120,
+      "func_added": 2,
       "imported_symbol_added": 10,
       "imported_symbol_removed": 6,
-      "public_surface_grew": 4,
+      "overload_added": 1,
+      "public_surface_shrank": 4,
       "runtime_floor_raised": 2,
       "symbol_version_required_added": 2,
       "symbol_version_required_added_compat": 4,
