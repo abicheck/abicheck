@@ -267,10 +267,14 @@ def _require_tools(*tools: str) -> None:
 
 def _build(tmp: Path, name: str, script: str | None, linker: str = "bfd") -> Path:
     """Build ``lib<name>.so``; a configured toolchain that fails is a failure."""
+    driver = "clang" if linker == "gold" else "gcc"
+    _require_tools(driver, f"ld.{linker}")
     src = tmp / "a.c"
     src.write_text(_SOURCE)
     out = tmp / f"lib{name}.so"
-    cmd = ["gcc", "-shared", "-fPIC", str(src), "-o", str(out)]
+    # These functions need no runtime symbols. Their version table should
+    # exist only when the fixture supplies a version script.
+    cmd = [driver, "-shared", "-fPIC", "-nostdlib", str(src), "-o", str(out)]
     cmd += [f"-fuse-ld={linker}", f"-Wl,-soname,lib{name}.so.1"]
     if script is not None:
         (tmp / f"{name}.map").write_text(script)
@@ -362,7 +366,7 @@ _CASES = [
 def test_real_elf_findings_match_the_objdump_oracle(
     tmp_path: Path, name: str, script: str | None, linker: str, to_local: str | None
 ) -> None:
-    _require_tools("gcc", "objdump", {"bfd": "ld.bfd"}.get(linker, f"ld.{linker}"))
+    _require_tools("objdump")
     lib = _build(tmp_path, name, script, linker)
     if to_local is not None:
         _bind_to_local(lib, to_local)
@@ -389,7 +393,7 @@ def test_real_elf_findings_match_the_objdump_oracle(
 def test_a_stored_dump_keeps_the_binding(tmp_path: Path) -> None:
     """A v58 snapshot dumped from a real library compares exactly like the
     live library: the binding survives ``dump`` → JSON → ``compare``."""
-    _require_tools("gcc", "objdump")
+    _require_tools("objdump")
     lib = _build(tmp_path, "stored", "V1 { global: named_fn; };\n")
     _bind_to_local(lib, "other_fn")
     snap = tmp_path / "stored.abi.json"
