@@ -48,7 +48,9 @@ _MODULES = (
     "abicheck.storage.availability_ledger",
     "abicheck.storage.occurrence_identity",
     "abicheck.storage.canonical",
-    "abicheck.storage.versioning",
+    "abicheck.storage.generation_ledger",
+    "abicheck.storage.storage_versions",
+    "abicheck.storage.reader_compatibility",
     "abicheck.storage.package",
     "abicheck.storage.dto",
     "abicheck.storage.legacy_sections",
@@ -163,7 +165,7 @@ def test_the_package_reexports_exactly_the_modules_public_surface() -> None:
     Same mechanism as the plan table above, one layer in: a hand-maintained
     list of names beside a set of modules that moved four times during review.
     It had already drifted — `UNSTATED_VERSION` was exported by
-    `versioning` and absent here, so a consumer reading
+    `storage_versions` and absent here, so a consumer reading
     `StorageVersions.package_format_version == 0` had no name for what that
     zero means — and the ordering had drifted too (CodeRabbit review).
 

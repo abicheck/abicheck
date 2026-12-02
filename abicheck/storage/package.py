@@ -86,7 +86,7 @@ from .ref_ids import (
     reject_filesystem_collisions as _reject_filesystem_collisions,
     safe_ref_id as _safe_ref_id,
 )
-from .versioning import StorageVersions
+from .storage_versions import StorageVersions
 
 __all__ = [
     "MANIFEST_RELPATH",

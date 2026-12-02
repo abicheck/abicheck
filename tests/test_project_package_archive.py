@@ -299,7 +299,7 @@ def test_generation_notice_names_the_operand_the_user_gave(
     from abicheck.model import AbiSnapshot
     from abicheck.project_snapshot_legacy import write_legacy_snapshot_package
     from abicheck.serialization import SCHEMA_VERSION
-    from abicheck.storage import versioning
+    from abicheck.storage import generation_ledger
     from abicheck.workflows.input_resolution import resolve_input
 
     pkg = tmp_path / "one"
@@ -311,7 +311,9 @@ def test_generation_notice_names_the_operand_the_user_gave(
     )
     manifest = pkg / "manifest.json"
     data = json.loads(manifest.read_text())
-    data["versions"]["extractor_generation"] = versioning.EXTRACTOR_GENERATION + 1
+    data["versions"]["extractor_generation"] = (
+        generation_ledger.EXTRACTOR_GENERATION + 1
+    )
     manifest.write_text(json.dumps(data))
     target = pkg
     if operand == "archive":

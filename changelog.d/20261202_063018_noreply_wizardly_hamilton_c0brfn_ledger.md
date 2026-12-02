@@ -1,0 +1,3 @@
+### Changed
+
+- **Generation clock split out of `storage/versioning.py`** — every extractor, resolver and source generation step is now declared once in `storage/generation_ledger.py` (`GenerationStep`/`LEDGER`), and the three heads `EXTRACTOR_GENERATION` (107), `RESOLVER_GENERATION` (6) and `SOURCE_GENERATION` (18) are derived from it, so a bump can no longer drift away from its reason or its spelling row. Version parsing moved to `storage/storage_versions.py` and the reader decision to `storage/reader_compatibility.py`. Stored formats, stamped values and exit codes are unchanged; `storage/versioning.py` is removed with no re-export, so import from the new modules.

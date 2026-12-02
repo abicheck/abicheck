@@ -32,14 +32,11 @@ from abicheck.model import (
     Visibility,
 )
 from abicheck.serialization import snapshot_from_dict
+from abicheck.storage.generation_ledger import EXTRACTOR_GENERATION, RESOLVER_GENERATION
 from abicheck.storage.generation_migrations import FACT_GENERATIONS_KEY
 from abicheck.storage.generation_spelling_rows import SPELLING_MIGRATIONS
+from abicheck.storage.reader_compatibility import GENERATION_DRIFT_NOTICE_MARKER
 from abicheck.storage.snapshot_encode import flat_document_and_carriers
-from abicheck.storage.versioning import (
-    EXTRACTOR_GENERATION,
-    GENERATION_DRIFT_NOTICE_MARKER,
-    RESOLVER_GENERATION,
-)
 
 
 def _flat(snap):

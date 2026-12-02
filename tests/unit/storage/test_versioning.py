@@ -20,13 +20,13 @@ from __future__ import annotations
 import pytest
 from hypothesis import given, strategies as st
 
-from abicheck.storage.versioning import (
+from abicheck.storage.reader_compatibility import check_reader_compatibility
+from abicheck.storage.storage_versions import (
     COMPARISON_CONTRACT_VERSION,
     PACKAGE_FORMAT_VERSION,
     UNSTATED_VERSION,
     ProducerIdentity,
     StorageVersions,
-    check_reader_compatibility,
 )
 
 

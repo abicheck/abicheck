@@ -22,19 +22,24 @@ from __future__ import annotations
 
 import pytest
 
-from abicheck.storage import versioning
-from abicheck.storage.versioning import (
-    COMPARISON_CONTRACT_VERSION,
+from abicheck.storage import storage_versions
+from abicheck.storage.generation_ledger import (
     EXTRACTOR_GENERATION,
-    GENERATION_DRIFT_NOTICE_MARKER,
-    PACKAGE_FORMAT_VERSION,
     RESOLVER_GENERATION,
     SOURCE_GENERATION,
-    StorageVersions,
-    check_reader_compatibility,
-    reader_generation_compatibility,
     this_build_generations,
 )
+from abicheck.storage.reader_compatibility import (
+    GENERATION_DRIFT_NOTICE_MARKER,
+    check_reader_compatibility,
+    reader_generation_compatibility,
+)
+from abicheck.storage.storage_versions import (
+    COMPARISON_CONTRACT_VERSION,
+    PACKAGE_FORMAT_VERSION,
+    StorageVersions,
+)
+from tests._generation_axis_patch import patch_generation_axis
 
 
 def _package(**overrides: int) -> StorageVersions:
@@ -90,7 +95,7 @@ def test_production_reader_compares_against_this_builds_source_generation(
 ) -> None:
     package = _package(source_generation=SOURCE_GENERATION)
     assert reader_generation_compatibility(package).semantics_differ is False
-    monkeypatch.setattr(versioning, "SOURCE_GENERATION", SOURCE_GENERATION + 1)
+    patch_generation_axis(monkeypatch, "SOURCE_GENERATION", SOURCE_GENERATION + 1)
     result = reader_generation_compatibility(package)
     assert result.readable is True
     assert result.semantics_differ is True
@@ -108,7 +113,7 @@ def test_l2_only_package_does_not_drift_when_source_semantics_change(
         resolver_generation=generations[1],
         source_generation=stated_source,
     )
-    monkeypatch.setattr(versioning, "SOURCE_GENERATION", SOURCE_GENERATION + 5)
+    patch_generation_axis(monkeypatch, "SOURCE_GENERATION", SOURCE_GENERATION + 5)
     result = reader_generation_compatibility(package)
     assert result.readable is True
     assert result.semantics_differ is False
@@ -161,7 +166,7 @@ def test_positional_construction_keeps_the_existing_field_meanings() -> None:
         PACKAGE_FORMAT_VERSION,
         {},
         "",
-        versioning.ProducerIdentity(),
+        storage_versions.ProducerIdentity(),
         0,
         0,
         COMPARISON_CONTRACT_VERSION,

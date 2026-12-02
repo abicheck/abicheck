@@ -641,7 +641,7 @@ def _capture_stub(tmp_path: Path, inputs: Path) -> Path:
 
 
 def test_freshly_dumped_facts_carry_this_builds_generations(tmp_path: Path) -> None:
-    from abicheck.storage import versioning
+    from abicheck.storage import generation_ledger
 
     inputs = _write_inputs(tmp_path / "x", ["f"])
     # Binaries this build dumps (the stub reads the fixture's content).
@@ -649,8 +649,8 @@ def test_freshly_dumped_facts_carry_this_builds_generations(tmp_path: Path) -> N
         p.rename(p.with_suffix(""))
     out = _capture_stub(tmp_path, inputs)
     stored = json.loads((out / "manifest.json").read_text())["versions"]
-    assert stored["extractor_generation"] == versioning.EXTRACTOR_GENERATION
-    assert stored["resolver_generation"] == versioning.RESOLVER_GENERATION
+    assert stored["extractor_generation"] == generation_ledger.EXTRACTOR_GENERATION
+    assert stored["resolver_generation"] == generation_ledger.RESOLVER_GENERATION
 
 
 def _restamp(path: Path, extractor: int | None) -> None:
@@ -690,18 +690,18 @@ def test_stored_snapshot_package_reports_the_drift_its_members_state(
     members are unstamped or disagree (one package states one triple)."""
     from abicheck.project_snapshot_store import read_manifest_summary
     from abicheck.serialization import snapshot_from_dict
-    from abicheck.storage import versioning
+    from abicheck.storage import generation_ledger, reader_compatibility
 
     inputs = _write_inputs(tmp_path / "x", ["f"])
     members = sorted(inputs.iterdir())
     for member, offset in zip(members, stamps, strict=True):
         _restamp(
             member,
-            None if offset is None else versioning.EXTRACTOR_GENERATION + offset,
+            None if offset is None else generation_ledger.EXTRACTOR_GENERATION + offset,
         )
     direct = [
         any(
-            versioning.GENERATION_DRIFT_NOTICE_MARKER in n
+            reader_compatibility.GENERATION_DRIFT_NOTICE_MARKER in n
             for n in snapshot_from_dict(json.loads(m.read_text())).load_notices
         )
         for m in members
@@ -709,10 +709,10 @@ def test_stored_snapshot_package_reports_the_drift_its_members_state(
     out = _capture_stub(tmp_path, inputs)
     stored = json.loads((out / "manifest.json").read_text())["versions"]
     agreed = len(set(stamps)) == 1 and stamps[0] is not None
-    expected = versioning.EXTRACTOR_GENERATION + stamps[0] if agreed else 0
+    expected = generation_ledger.EXTRACTOR_GENERATION + stamps[0] if agreed else 0
     assert stored.get("extractor_generation", 0) == expected
     notice = read_manifest_summary(out).semantics_notice or ""
-    packaged = versioning.GENERATION_DRIFT_NOTICE_MARKER in notice
+    packaged = reader_compatibility.GENERATION_DRIFT_NOTICE_MARKER in notice
     assert packaged == (agreed and all(direct))
 
 
@@ -724,11 +724,11 @@ def test_cli_compare_of_a_package_from_stored_snapshots_reports_their_drift(
     files, then ``compare`` of the package against itself. The report names
     the generation drift exactly when the stored members state an older
     extractor generation (oracle: the stamp the inputs were given)."""
-    from abicheck.storage import versioning
+    from abicheck.storage import generation_ledger, reader_compatibility
 
     inputs = _write_inputs(tmp_path / "x", ["f"])
     for member in inputs.iterdir():
-        _restamp(member, versioning.EXTRACTOR_GENERATION + offset)
+        _restamp(member, generation_ledger.EXTRACTOR_GENERATION + offset)
     cfg = tmp_path / "c.yml"
     cfg.write_text(
         "bundle_variants:\n  x86: {target_triple: x86_64-linux-gnu, compiler_family: gcc}\n"
@@ -749,7 +749,9 @@ def test_cli_compare_of_a_package_from_stored_snapshots_reports_their_drift(
     code, out = _run("compare", str(pkg), str(pkg), "-o", f"json={report}")
     assert code == 0, out
     text = report.read_text(encoding="utf-8")
-    assert (versioning.GENERATION_DRIFT_NOTICE_MARKER in text) == (offset != 0)
+    assert (reader_compatibility.GENERATION_DRIFT_NOTICE_MARKER in text) == (
+        offset != 0
+    )
 
 
 @pytest.mark.integration

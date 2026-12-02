@@ -60,11 +60,8 @@ from abicheck.storage.occurrence_identity import (
     OccurrenceSet,
     elf_symbol_occurrence,
 )
-from abicheck.storage.versioning import (
-    ProducerIdentity,
-    StorageVersions,
-    check_reader_compatibility,
-)
+from abicheck.storage.reader_compatibility import check_reader_compatibility
+from abicheck.storage.storage_versions import ProducerIdentity, StorageVersions
 
 #: Values no identity-bearing or provenance field may accept. `True` and `1.0`
 #: are here deliberately: both coerce to something a real value could equal.
@@ -794,7 +791,7 @@ class TestOnlyAStringSectionKeySurvives:
         property worth pinning is the digest, not the mechanism.
         """
         script = (
-            "from abicheck.storage.versioning import StorageVersions;"
+            "from abicheck.storage.storage_versions import StorageVersions;"
             "from abicheck.storage.canonical import semantic_digest;"
             "print(semantic_digest(StorageVersions(section_schema_versions={"
             "frozenset({'alpha','beta','gamma'}): 1, 'entities': 3}).to_dict()))"

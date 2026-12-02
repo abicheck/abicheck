@@ -24,7 +24,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from .versioning import GENERATION_DRIFT_NOTICE_MARKER
+from .reader_compatibility import GENERATION_DRIFT_NOTICE_MARKER
 
 __all__ = ["CASTXML_NOEXCEPT_GENERATION", "migrate_castxml_noexcept"]
 

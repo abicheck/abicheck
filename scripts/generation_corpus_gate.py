@@ -8,11 +8,14 @@ A leaf module imported by ``check_ai_readiness.py`` (already past the
 reads the sources with ``ast``/``json`` and never imports ``abicheck``, so it
 runs before ``pip install``.
 
-For the ``EXTRACTOR_GENERATION`` G that ``abicheck/storage/versioning.py``
-declares, it requires:
+The extractor generation head G is not declared as a literal anywhere: it is
+derived as ``max(SPELLING_MIGRATIONS)`` in
+``abicheck/storage/generation_spelling_rows.py``, so a generation bump is one
+new audited row. For that G, it requires:
 
 * ``SPELLING_MIGRATIONS`` in ``abicheck/storage/generation_spelling_rows.py`` to
-  hold exactly one row per generation 1..G, each with a reason that is not
+  hold exactly one row per generation 1..G (a gap is reported), each with a
+  reason that is not
   empty and not one of ``PLACEHOLDER_REASONS`` in
   ``abicheck/storage/generation_spelling_types.py`` -- the row says
   what the bump's audit found, or which rewrites it declares;
@@ -29,18 +32,14 @@ from __future__ import annotations
 
 import ast
 import json
-import re
 from pathlib import Path
 from typing import Protocol
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSIONING = ROOT / "abicheck" / "storage" / "versioning.py"
 MIGRATIONS = ROOT / "abicheck" / "storage" / "generation_spelling_rows.py"
 TYPES = ROOT / "abicheck" / "storage" / "generation_spelling_types.py"
 CORPUS = ROOT / "tests" / "fixtures" / "generations"
 CHECK = "generation-corpus"
-
-_GENERATION = re.compile(r"^EXTRACTOR_GENERATION\s*=\s*(\d+)", re.MULTILINE)
 
 
 class _FindingsLike(Protocol):
@@ -86,7 +85,6 @@ def _rows(tree: ast.Module) -> dict[int, str] | None:
 
 
 def evaluate(
-    versioning_text: str,
     migrations_text: str,
     manifest: dict | None,
     corpus: Path,
@@ -94,29 +92,25 @@ def evaluate(
 ) -> list[str]:
     """Every violation, as a message; empty when the bump is accounted for.
 
-    *types_text* is the file declaring ``PLACEHOLDER_REASONS``; when omitted,
-    it is read from :data:`TYPES`.
+    The generation head is ``max`` of the audited rows. *types_text* is the
+    file declaring ``PLACEHOLDER_REASONS``; when omitted, it is read from
+    :data:`TYPES`.
     """
-    match = _GENERATION.search(versioning_text)
-    if match is None:
-        return ["abicheck/storage/versioning.py declares no EXTRACTOR_GENERATION"]
-    generation = int(match.group(1))
-    tree = ast.parse(migrations_text)
-    rows = _rows(tree)
+    rows = _rows(ast.parse(migrations_text))
     if rows is None:
         return [
             "SPELLING_MIGRATIONS is not a dict literal in generation_spelling_rows.py"
         ]
+    if not rows:
+        return ["SPELLING_MIGRATIONS has no rows: generation 1 has no audited row"]
+    generation = max(rows)
     problems: list[str] = []
-    expected = set(range(1, generation + 1))
-    for missing in sorted(expected - set(rows)):
+    for missing in sorted(set(range(1, generation + 1)) - set(rows)):
         problems.append(
-            f"EXTRACTOR_GENERATION is {generation} but SPELLING_MIGRATIONS has no "
-            f"row for generation {missing}: audit that bump's extractor diff and "
+            f"SPELLING_MIGRATIONS has a gap: no row for generation {missing} "
+            f"(head is {generation}): audit that bump's extractor diff and "
             "record the spelling rewrites it introduced, or why there are none"
         )
-    for extra in sorted(set(rows) - expected):
-        problems.append(f"SPELLING_MIGRATIONS has a row for future generation {extra}")
     if types_text is None:
         types_text = TYPES.read_text(encoding="utf-8")
     placeholders = _placeholders(ast.parse(types_text))
@@ -159,7 +153,6 @@ def check_generation_corpus(findings: _FindingsLike) -> None:
         else None
     )
     for problem in evaluate(
-        VERSIONING.read_text(encoding="utf-8"),
         MIGRATIONS.read_text(encoding="utf-8"),
         manifest,
         CORPUS,

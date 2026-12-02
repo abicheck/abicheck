@@ -30,11 +30,11 @@ from abicheck.storage.availability_ledger import (
     FactStatus,
 )
 from abicheck.storage.occurrence_identity import EntityId, OccurrenceId
-from abicheck.storage.versioning import (
+from abicheck.storage.reader_compatibility import check_reader_compatibility
+from abicheck.storage.storage_versions import (
     COMPARISON_CONTRACT_VERSION,
     PACKAGE_FORMAT_VERSION,
     StorageVersions,
-    check_reader_compatibility,
 )
 
 _STATUSES = list(FactStatus)
@@ -83,7 +83,7 @@ class TestRoundTrip:
         """Silently downgrading would report "no evidence" for real evidence.
 
         A wrong answer dressed as a conservative one is still wrong; refusing
-        a package a reader cannot understand is `versioning.py`'s job, and
+        a package a reader cannot understand is `reader_compatibility.py`'s job, and
         this error is what routes the caller there.
         """
         with pytest.raises(ValueError, match="unknown fact status"):

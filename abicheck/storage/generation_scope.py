@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The source scope whose semantics ``EXTRACTOR_GENERATION`` and
-``RESOLVER_GENERATION`` (``storage/versioning.py``) stand for (ADR-062 D2).
+``RESOLVER_GENERATION`` (``storage/generation_ledger.py``) stand for (ADR-062 D2).
 
 A generation is a claim: "packages stamped with N were produced by semantics
 N". Nothing else in the repository makes that claim checkable, so this module

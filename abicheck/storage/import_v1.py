@@ -149,6 +149,7 @@ from .dto import (
     types_to_dto,
 )
 from .evidence_digest import evidence_digest_of_document
+from .generation_ledger import FactGenerations
 from .graph_section_codec import GraphSection
 from .guards import mapping as _mapping
 from .legacy_sections import (
@@ -172,9 +173,9 @@ from .sparse_section_codec import (
     LayoutSection,
     ProvenanceSection,
 )
+from .storage_versions import StorageVersions
 from .surface_graph_codec import DeferredGraphPayload
 from .types_section_codec import TypesSection
-from .versioning import FactGenerations, StorageVersions
 from .wire_extensions import (
     CARRIERS_OBJECT_KIND,
     WIRE_EXTENSIONS_KEY,
@@ -468,7 +469,7 @@ def legacy_section_dtos(
             )
         if raw_schema_version <= 0:
             # `StorageVersions.source_schema_version` is one of the
-            # *informational* axes (`versioning._stated_count`), which
+            # *informational* axes (`storage_versions.stated_count`), which
             # treats `0` (and, since it clamps a negative value to `0` too,
             # anything non-positive) as "this axis was never stated" --
             # correct for a field a real writer simply never populated, but

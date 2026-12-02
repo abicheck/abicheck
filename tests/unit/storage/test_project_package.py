@@ -37,7 +37,7 @@ from abicheck.storage.package import (
     object_relpath,
     variant_ref_relpath,
 )
-from abicheck.storage.versioning import StorageVersions
+from abicheck.storage.storage_versions import StorageVersions
 
 
 class TestObjectRef:
@@ -648,7 +648,7 @@ class TestPackageManifest:
             PackageManifest.from_dict(None)  # type: ignore[arg-type]
 
     def test_a_null_versions_block_degrades_to_unstated(self) -> None:
-        from abicheck.storage.versioning import UNSTATED_VERSION
+        from abicheck.storage.storage_versions import UNSTATED_VERSION
 
         manifest = PackageManifest.from_dict({"versions": None})
         assert manifest.versions.package_format_version == UNSTATED_VERSION

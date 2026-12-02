@@ -24,8 +24,8 @@ from abicheck.policy.generation_drift_demotion import (
     is_spelling_only_drift,
 )
 from abicheck.serialization import snapshot_from_dict, snapshot_to_dict
+from abicheck.storage.generation_ledger import EXTRACTOR_GENERATION
 from abicheck.storage.generation_migrations import FACT_GENERATIONS_KEY
-from abicheck.storage.versioning import EXTRACTOR_GENERATION
 from abicheck.surface_graph import build_surface_graph
 
 _FUND = {"void": "f_void", "int": "f_int", "long": "f_long", "double": "f_dbl"}
