@@ -24,9 +24,13 @@ _RESOLVED_WRAPPERS = _TYPE_WRAPPERS | {
     "UnaryTransformType",
 }
 _RESOLVED_UNARY_TRANSFORMS = (
+    "add_lvalue_reference",
     "decay",
+    "remove_all_extents",
     "remove_cv",
     "remove_cvref",
+    "remove_extent",
+    "remove_pointer",
     "remove_reference_t",
 )
 _SWIFT_CONVENTIONS = ("swiftcall", "swiftasynccall")

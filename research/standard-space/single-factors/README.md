@@ -492,6 +492,36 @@ python -m abiforge.run.callable_cv_and_decay cv-decay.json --std c++17 --backend
 python -m abiforge.run.callable_cv_and_decay cv-decay-compact.json --std c++17 --backend castxml --reduced
 ```
 
+### Pointer removal, array extent removal, and lvalue reference addition
+
+Both header readers follow the result type Clang records for
+`__remove_pointer`, `__remove_extent`, `__remove_all_extents`, and
+`__add_lvalue_reference`. AbiForge compares direct spelling, the Clang
+intrinsic and the standard trait in input and result slots of free and
+member function pointers.
+
+The distinct profiles retain pointee cv after removing a pointer layer,
+retain an inner extent after removing the outer extent, retain element cv
+after removing all extents, or retain referent cv when adding an lvalue
+reference. Each needs 16 of 144 ordered pairs. The stable profiles vary
+the discarded outer extent or form an lvalue reference from `T&` and
+`T&&`. Clang confirms that the transformed operand type is equal within
+each profile. Four of 144 pairs then preserve the ordered callback types.
+[Per-profile proofs](../../../formal/lean/AbiLean/CallableDeducedTypes.lean)
+
+Lean also proves a lower bound of 288 pairs across the full 3,456-pair
+reference schedule when observations retain their operand profile, input
+or result position, and free or member pointer shape. The reduced
+AbiForge schedule attains that bound with the intrinsic spelling in each
+case. A live and saved CLI witness checks the four transforms together
+and recompiles the reported types.
+[Full schedule proof](../../../formal/lean/AbiLean/CallableIndirectionTransforms.lean)
+
+```sh
+python -m abiforge.run.callable_indirection_transforms indirection.json --std c++17 --backend clang
+python -m abiforge.run.callable_indirection_transforms indirection-compact.json --std c++17 --backend castxml --reduced
+```
+
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),
 the basis of the C++26 Draft International Standard identified in the
 [N5051 editor's report](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/n5051.html).

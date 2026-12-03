@@ -76,10 +76,10 @@ PROFILES = (
 )
 
 
-def _operands() -> tuple[list[str], list[str]]:
+def _operands(profiles: tuple[Profile, ...]) -> tuple[list[str], list[str]]:
     before: list[str] = []
     after: list[str] = []
-    for profile, old, new in product(PROFILES, (0, 1), (0, 1)):
+    for profile, old, new in product(profiles, (0, 1), (0, 1)):
         name = f"Operand_{profile.name}_{old}_{new}"
         before.append(f"using {name} = {profile.operand_types[old]};")
         after.append(f"using {name} = {profile.operand_types[new]};")
@@ -112,9 +112,11 @@ def _declarations(
     )
 
 
-def _cases(year: int, *, reduced: bool) -> Iterator[Case]:
+def _cases(
+    profiles: tuple[Profile, ...], year: int, *, reduced: bool
+) -> Iterator[Case]:
     for profile, returns_operand, member in product(
-        PROFILES, (False, True), (False, True)
+        profiles, (False, True), (False, True)
     ):
         pairs = type_spelling_pairs(
             reduced, representative=1, distinct=profile.distinct
@@ -137,6 +139,18 @@ def _cases(year: int, *, reduced: bool) -> Iterator[Case]:
 
 
 def replay(root: Path, cc: str, edition: str, backend: str, *, reduced: bool) -> dict:
+    return replay_profiles(PROFILES, root, cc, edition, backend, reduced=reduced)
+
+
+def replay_profiles(
+    profiles: tuple[Profile, ...],
+    root: Path,
+    cc: str,
+    edition: str,
+    backend: str,
+    *,
+    reduced: bool,
+) -> dict:
     compiler = run([cc, "--version"], root).stdout.splitlines()[0]
     target = run([cc, "-dumpmachine"], root).stdout.strip()
     if (
@@ -145,7 +159,7 @@ def replay(root: Path, cc: str, edition: str, backend: str, *, reduced: bool) ->
         or not target.startswith("x86_64-")
     ):
         raise ValueError(
-            f"cv and decay replay requires Clang targeting x86-64 Linux, got {compiler} ({target})"
+            f"callable transform replay requires Clang targeting x86-64 Linux, got {compiler} ({target})"
         )
     config = STANDARD_BY_NAME[edition]
     standard = std_flag_for_driver(cc, config)
@@ -154,8 +168,8 @@ def replay(root: Path, cc: str, edition: str, backend: str, *, reduced: bool) ->
     (root / "owners.hpp").write_text(
         "#pragma once\n#include <type_traits>\nstruct Owner {};\n", encoding="utf-8"
     )
-    cases = list(_cases(config.year, reduced=reduced))
-    before, after = _operands()
+    cases = list(_cases(profiles, config.year, reduced=reduced))
+    before, after = _operands(profiles)
     found = check_alias_replay(
         root,
         cc,
@@ -181,8 +195,10 @@ def replay(root: Path, cc: str, edition: str, backend: str, *, reduced: bool) ->
     )
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(
+    profiles: tuple[Profile, ...] = PROFILES, *, description: str | None = __doc__
+) -> None:
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("output", type=Path)
     parser.add_argument("--cc", default="clang++")
     parser.add_argument("--std", choices=EDITIONS, default="c++17")
@@ -190,8 +206,13 @@ def main() -> None:
     parser.add_argument("--reduced", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="abiforge-cv-decay-") as directory:
-        report = replay(
-            Path(directory), args.cc, args.std, args.backend, reduced=args.reduced
+        report = replay_profiles(
+            profiles,
+            Path(directory),
+            args.cc,
+            args.std,
+            args.backend,
+            reduced=args.reduced,
         )
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if any(row["expected"] != row["found"] for row in report["rows"]):
