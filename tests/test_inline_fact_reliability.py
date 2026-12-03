@@ -20,7 +20,7 @@ from abicheck.model.fact import Fact
 from abicheck.model.snapshot_reliability import FACT_FAMILIES
 from abicheck.policy.analysis_assurance_schema_staleness import schema_staleness_status
 from abicheck.serialization import snapshot_from_dict
-from abicheck.storage.snapshot_encode import snapshot_to_dict
+from abicheck.storage.snapshot_codec import snapshot_to_dict
 
 _INLINE_KINDS = {ChangeKind.FUNC_BECAME_INLINE, ChangeKind.FUNC_LOST_INLINE}
 

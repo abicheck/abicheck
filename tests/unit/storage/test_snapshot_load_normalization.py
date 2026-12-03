@@ -36,7 +36,7 @@ from typing import Any
 
 import pytest
 
-from abicheck.storage.snapshot_load_normalization import (
+from abicheck.storage.snapshot_codec import (
     build_mode_from_dict,
     extraction_contract_from_dict,
 )

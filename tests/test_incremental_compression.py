@@ -43,7 +43,7 @@ from abicheck.snapshot_io import (
     read_snapshot_bytes,
 )
 from abicheck.storage.incremental_encode import encode_chunks
-from abicheck.storage.snapshot_stream_write import write_snapshot_text_stream
+from abicheck.storage.snapshot_codec import write_snapshot_text_stream
 
 pytest.importorskip("zstandard")
 

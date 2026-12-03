@@ -98,16 +98,14 @@ from .storage.sectioned_document import (
 from .storage.snapshot_codec import (
     SCHEMA_VERSION as SCHEMA_VERSION,
     decode_snapshot,
+    digest_scope as digest_scope,
     finalize_snapshot,
+    run_scoped_digest_cache as run_scoped_digest_cache,
     save_snapshot as save_snapshot,
     snapshot_content_digest as snapshot_content_digest,
     snapshot_to_dict as snapshot_to_dict,
     snapshot_to_json as snapshot_to_json,
     write_snapshot as write_snapshot,
-)
-from .storage.snapshot_digest_cache import (
-    digest_scope as digest_scope,
-    run_scoped_digest_cache as run_scoped_digest_cache,
 )
 from .workflows.snapshot_load import (
     backfill_python_ext_from_evidence,

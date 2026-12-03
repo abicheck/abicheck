@@ -32,7 +32,7 @@ from hypothesis import given, settings, strategies as st
 
 from abicheck.model import AbiSnapshot, Function, Visibility
 from abicheck.storage.evidence_digest import VOLATILE_CAPTURE_FIELDS
-from abicheck.storage.snapshot_digest_cache import digest_scope
+from abicheck.storage.snapshot_codec import digest_scope
 from abicheck.storage.snapshot_encode import (
     _VERBATIM_STR_FIELDS,
     _uncached_snapshot_content_digest as digest,

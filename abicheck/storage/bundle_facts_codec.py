@@ -435,7 +435,7 @@ def save_bundle_facts(
     from ..snapshot_io import SnapshotCompression
     from .bundle_facts_archive import maybe_write_bundle_facts_archive
     from .json_stream import iter_json_indented
-    from .snapshot_stream_write import write_snapshot_text_stream
+    from .snapshot_codec import write_snapshot_text_stream
 
     if format == "archive" and SnapshotCompression(compression) not in (
         SnapshotCompression.AUTO,
@@ -493,7 +493,7 @@ def save_spooled_bundle_facts(
     from ..snapshot_io import SnapshotCompression
     from .bundle_facts_archive import assemble_bundle_facts_archive
     from .json_stream import LazyItems, PreEncoded, iter_json_indented
-    from .snapshot_stream_write import write_snapshot_text_stream
+    from .snapshot_codec import write_snapshot_text_stream
 
     if format == "archive":
         return assemble_bundle_facts_archive(path, facts, members, spool)

@@ -47,10 +47,10 @@ from abicheck.model.lazy_graph import is_graph_decoded
 from abicheck.serialization import load_snapshot, snapshot_from_dict, snapshot_to_json
 from abicheck.storage import fact_backfill, snapshot_lazy_decode
 from abicheck.storage.evidence_digest import evidence_digest_of_document
-from abicheck.storage.snapshot_codec import write_snapshot
-from abicheck.storage.snapshot_encode import (
+from abicheck.storage.snapshot_codec import (
     snapshot_content_digest,
     snapshot_to_dict,
+    write_snapshot,
 )
 from abicheck.storage.snapshot_lazy_decode import (
     LEGACY_BACKFILL_FLOOR,

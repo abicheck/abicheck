@@ -36,7 +36,7 @@ from ..model.bundle_facts import SECTIONED_MEMBERS_SCHEMA_VERSION
 from ..model.snapshot import AbiSnapshot
 from .extension_facts import sync_model_extension_facts
 from .sectioned_document import is_sectioned_document
-from .snapshot_encode import flat_document_and_carriers, sectioned_document_for_write
+from .snapshot_codec import flat_document_and_carriers, sectioned_document_for_write
 from .wire_extensions import (
     WireExtensions,
     extensions_of,

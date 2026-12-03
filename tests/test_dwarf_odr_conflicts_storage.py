@@ -9,7 +9,7 @@ import json
 from abicheck.model import AbiSnapshot
 from abicheck.model.dwarf_facts import DwarfMetadata, EnumInfo, FieldInfo, StructLayout
 from abicheck.serialization import snapshot_from_dict, snapshot_to_dict
-from abicheck.storage.snapshot_schema_versions import SCHEMA_VERSION
+from abicheck.storage.snapshot_codec import SCHEMA_VERSION
 
 
 def _layout(size: int) -> StructLayout:

@@ -40,7 +40,7 @@ from abicheck.project_snapshot_legacy import (
     write_legacy_snapshot_package,
 )
 from abicheck.serialization import SCHEMA_VERSION, snapshot_from_dict, snapshot_to_json
-from abicheck.storage.snapshot_evidence import snapshot_evidence_digest
+from abicheck.storage.snapshot_codec import snapshot_evidence_digest
 
 #: Every section the base document writes except the identity section.
 _SECTIONS = ("binary", "build", "debug", "declarations", "layout", "types")

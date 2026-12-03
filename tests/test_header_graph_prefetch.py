@@ -20,7 +20,7 @@ import pytest
 
 from abicheck import service_header_graph_attach as attach
 from abicheck.deadline import CancelToken
-from abicheck.storage.snapshot_encode import flat_document_and_carriers
+from abicheck.storage.snapshot_codec import flat_document_and_carriers
 from abicheck.workflows.dump import header_graph_prefetch as prefetch, native
 
 

@@ -50,7 +50,7 @@ from abicheck.model.build_mode_facts import (
     StdlibFamily,
 )
 from abicheck.serialization import snapshot_from_dict
-from abicheck.storage.snapshot_encode import snapshot_to_dict
+from abicheck.storage.snapshot_codec import snapshot_to_dict
 
 # ── DW_AT_language mapping vs. the DWARF registry (pyelftools) ────────────
 

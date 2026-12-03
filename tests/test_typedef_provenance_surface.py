@@ -35,7 +35,7 @@ from abicheck.policy.public_surface_closure import (
     resolve_public_surface,
 )
 from abicheck.serialization import snapshot_from_dict
-from abicheck.storage.snapshot_encode import snapshot_to_json
+from abicheck.storage.snapshot_codec import snapshot_to_json
 from abicheck.surface import (
     REASON_NO_PROVENANCE,
     REASON_NON_PUBLIC_TYPE,

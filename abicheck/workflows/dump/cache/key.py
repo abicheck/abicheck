@@ -547,6 +547,6 @@ def _cache_key(
 
 
 def _snapshot_schema_version() -> int:
-    from ....storage.snapshot_schema_versions import SCHEMA_VERSION
+    from ....storage.snapshot_codec import SCHEMA_VERSION
 
     return SCHEMA_VERSION

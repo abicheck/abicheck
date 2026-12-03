@@ -16,7 +16,7 @@ import pytest
 from abicheck.errors import SnapshotError
 from abicheck.model import AbiSnapshot
 from abicheck.serialization import snapshot_from_dict
-from abicheck.storage.snapshot_encode import snapshot_to_dict, snapshot_to_json
+from abicheck.storage.snapshot_codec import snapshot_to_dict, snapshot_to_json
 
 _PROVENANCE = {
     "requested_depth": "headers",
