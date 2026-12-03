@@ -60,7 +60,9 @@ jobs:
   canary:
     name: canary (${{ matrix.toolchain }}${{ matrix.shard && format(', shard {0}/2', matrix.shard) || '' }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    # The latest GCC shard exceeded 40 minutes. Unsharded Xcode reached about
+    # 70% of the integration suite at the same limit and needs more time.
+    timeout-minutes: ${{ matrix.toolchain == 'xcode' && 75 || 60 }}
     strategy:
       fail-fast: false
       matrix:
