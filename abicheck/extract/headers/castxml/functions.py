@@ -270,6 +270,7 @@ def parse_function_params(
     params: list[Param] = []
     ctor_identity_types: list[str] = []
     is_variadic = False
+    function_id = el.get("id")
     for arg in el:
         if arg.tag == "Argument":
             p_name = arg.get("name", "")
@@ -277,7 +278,7 @@ def parse_function_params(
             p_type = type_name(ctx, p_type_id)
             callback_spec = (
                 ctx.clang_semantics.callback_noexcept.get(
-                    f"{el.get('id')}:{len(params)}"
+                    f"{function_id}:{len(params)}"
                 )
                 if ctx.clang_semantics.callback_noexcept
                 else None

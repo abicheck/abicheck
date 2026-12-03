@@ -56,6 +56,7 @@ from abicheck.model.snapshot import AbiSnapshot
 from abicheck.serialization import snapshot_from_dict, snapshot_to_json
 from abicheck.storage.canonical import canonical_json
 from abicheck.storage.dto import SECTION_SCHEMA_VERSIONS, migration_source_versions
+from abicheck.storage.extension_fact_catalog import CALLBACK_NOEXCEPT_SPECS
 from abicheck.storage.section_states import record_section_availability
 from abicheck.storage.sectioned_document import SECTIONS_KEY
 from abicheck.storage.sparse_section_codec import DeclarationsSection
@@ -191,6 +192,42 @@ def test_inventory_covers_the_header_carriers() -> None:
     assert "section_availability" in inventory["document"]
     for section in inventory["sections"].values():
         assert {"extensions", "must_understand", "payload"} <= set(section["header"])
+
+
+def test_callback_observation_is_a_declarations_extension() -> None:
+    original = _corpus()
+    original.from_headers = True
+    original.ast_producer = "castxml"
+    original.declarations.functions[0].params = [
+        Param("callback", "int (*)(int) noexcept", callback_noexcept_observed=True),
+        Param("context", "void *"),
+        Param("throwing", "void (*)()", callback_noexcept_observed=True),
+    ]
+    document = _document(original)
+    declarations = document[SECTIONS_KEY]["declarations"]
+    name = CALLBACK_NOEXCEPT_SPECS.name
+    assert declarations["extensions"][name] == {"wire_open": [True, None, False]}
+    assert name not in declarations.get("must_understand", ())
+    slots = declarations["payload"]["functions"][0]["params"]
+    assert all("callback_noexcept_observed" not in param for param in slots)
+    assert slots[0]["type"] == "int (*)(int)"
+
+    def read_slots() -> list[tuple[str, bool]]:
+        return [
+            (p.type, p.callback_noexcept_observed)
+            for p in snapshot_from_dict(document).function_map["wire_open"].params
+        ]
+
+    assert read_slots() == [
+        ("int (*)(int) noexcept", True),
+        ("void *", False),
+        ("void (*)()", True),
+    ]
+    del declarations["extensions"][name]
+    unknown = [("int (*)(int)", False), ("void *", False), ("void (*)()", False)]
+    assert read_slots() == unknown
+    declarations["extensions"][name] = {"wire_open": [True]}
+    assert read_slots() == unknown
 
 
 def _corpus_documents() -> list[dict[str, Any]]:

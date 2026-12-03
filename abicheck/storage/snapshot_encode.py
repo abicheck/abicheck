@@ -37,6 +37,7 @@ from ..model import AbiSnapshot
 from ..model.declaration_store import STORE_ATTRIBUTE
 from ..model.snapshot_reliability import FACT_FAMILIES, flag_name
 from .acyclic_json import gc_paused
+from .callback_noexcept_specs import strip_callback_specs_from_payload
 from .entity_id_codec import encode_entity_ids, encode_sidecar_entity_ids
 from .enum_codec import encode_platform_enums
 from .extraction_scope_codec import encode_extraction_scope
@@ -474,6 +475,8 @@ def _snapshot_to_dict(
         encode,
         keys,
     )
+    if "functions" in d and snap.ast_producer in {"castxml", "hybrid"}:
+        strip_callback_specs_from_payload(snap.declarations.functions, d["functions"])
     # Runtime-only provenance qualifier — never persisted.
     d.pop("from_headers_inferred", None)
     # Generation 82: an unread initializer is *absent*, not ``null``, so a

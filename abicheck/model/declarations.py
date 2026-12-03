@@ -133,7 +133,9 @@ class Param:
     )
     # CastXML omits a callback's exception specification. A successful
     # Clang join makes its presence or absence in `type` authoritative.
-    callback_noexcept_observed: bool = field(default=False, kw_only=True, compare=False)
+    callback_noexcept_observed: bool = field(
+        default=False, kw_only=True, compare=False, metadata={"wire": False}
+    )
 
     def __post_init__(self, is_va_list: bool) -> None:
         _, self.is_va_list_fact = bridge_legacy_and_fact(
