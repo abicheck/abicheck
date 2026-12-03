@@ -221,6 +221,7 @@ from abiforge.model.variable_concept_template_defaults import (
     HEADS as VARIABLE_CONCEPT_TEMPLATE_HEADS,
     MIN_EDITION as VARIABLE_CONCEPT_TEMPLATE_EDITION,
 )
+from abiforge.run.grammar_evidence import describe_evidence, read_evidence
 
 if TYPE_CHECKING:
     from abiforge.checkers.abicheck import AbiSnapshot
@@ -239,10 +240,11 @@ DRAFT = {
 }
 
 
-def grammar_inventory():
+def grammar_inventory(*, include_evidence: bool = False):
     """Inventory registered single-factor witnesses against each Annex A."""
     with MAP.open() as file:
         productions = tuple(csv.DictReader(file))
+    evidence = read_evidence(MAP.parent, set(DRAFT)) if include_evidence else None
     editions = {}
     for edition in STANDARDS:
         if edition.lang != "c++":
@@ -366,6 +368,12 @@ def grammar_inventory():
             registered=len(registered),
             missing=sorted(heads - registered),
         )
+        if evidence is not None:
+            editions[edition.name].update(
+                describe_evidence(
+                    edition.name, heads, registered, evidence[edition.name]
+                )
+            )
     return editions
 
 
@@ -774,7 +782,7 @@ def main():
     parser.add_argument(
         "--inventory",
         action="store_true",
-        help="write the registered and missing Annex A heads across editions without compiling",
+        help="write Annex A registration, indexed replays, reductions and gaps without compiling",
     )
     parser.add_argument(
         "--sweep-optimizers",
@@ -793,7 +801,9 @@ def main():
     )
     args = parser.parse_args()
     if args.inventory:
-        args.output.write_text(json.dumps(grammar_inventory(), indent=2) + "\n")
+        args.output.write_text(
+            json.dumps(grammar_inventory(include_evidence=True), indent=2) + "\n"
+        )
         return
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         parser.error("the option witness requires Linux x86-64 LP64")

@@ -41,6 +41,7 @@ from abiforge.model.variable_concept_template_defaults import (
     HEADS as VARIABLE_CONCEPT_TEMPLATE_HEADS,
 )
 from abiforge.run import single_factors
+from abiforge.run.grammar_evidence import describe_evidence
 
 
 def test_each_edit_has_a_unique_id_and_a_production_in_every_applicable_edition():
@@ -243,6 +244,56 @@ def test_cxx26_grammar_import_requires_its_document_number(tmp_path):
 
     config.write_text(r"\newcommand{\docno}{N5050}", encoding="utf-8")
     assert source(tmp_path) == {"translation-unit"}
+
+
+def test_inventory_emits_edition_specific_receipts_and_scoped_proofs(
+    tmp_path, monkeypatch
+):
+    output = tmp_path / "inventory.json"
+    monkeypatch.setattr(sys, "argv", ["single_factors", str(output), "--inventory"])
+    single_factors.main()
+    inventory = json.loads(output.read_text(encoding="utf-8"))
+
+    for edition in inventory.values():
+        registered = set(edition["registered_heads"])
+        verified = set(edition["verified_heads"])
+        reduced = set(edition["reduced_heads"])
+        certified = set(edition["certified_heads"])
+        heads = registered | set(edition["missing"])
+        assert reduced <= certified <= verified <= registered
+        assert len(registered) == edition["registered"]
+        assert len(verified) == edition["verified"]
+        assert len(reduced) == edition["reduced"]
+        assert edition["open"]["registration"] == edition["missing"]
+        assert set(edition["open"]["verification"]) == heads - verified
+        assert set(edition["open"]["without_schedule_certificate"]) == heads - certified
+
+    assert "annotation" not in inventory["c++23"]["evidence"]
+    for edition in ("c++11", "c++14", "c++17", "c++20", "c++23", "c++26"):
+        assert inventory[edition]["open"]["verification"] == []
+    annotation = inventory["c++26"]["evidence"]["annotation"]
+    assert len(annotation) == 1
+    assert annotation[0]["arguments"] == ["--annotations"]
+    assert {p["minimum"] for p in annotation[0]["certificates"]} == {9, 16}
+    assert all(p["reference"] == 256 for p in annotation[0]["certificates"])
+    assert all(".lean#L" in p["proof"] for p in annotation[0]["certificates"])
+    sources = inventory["c++11"]["evidence"]["simple-type-specifier"]
+    assert any("paired-client-results.csv#L" in entry["source"] for entry in sources)
+    assert "simple-type-specifier" not in inventory["c++11"]["reduced_heads"]
+
+
+def test_inventory_distinguishes_full_schedule_from_missing_certificate():
+    head = "type-id"
+    summary = describe_evidence(
+        "c++26",
+        {head},
+        {head},
+        {head: [{"certificates": [{"minimum": 4, "reference": 4}]}]},
+    )
+    assert summary["verified_heads"] == [head]
+    assert summary["certified_heads"] == [head]
+    assert summary["reduced_heads"] == []
+    assert summary["open"]["without_schedule_certificate"] == []
 
 
 @pytest.mark.integration

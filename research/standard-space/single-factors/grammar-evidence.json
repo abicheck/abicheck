@@ -1,0 +1,2813 @@
+{
+  "schedules": {
+    "alternative-operators": [
+      {
+        "proof": "formal/lean/AbiLean/FoldExpandedSubsumption.lean#minimum_rows",
+        "observation": "Ordered overload selections and consumer acceptance for base disjunction",
+        "reference": 2048,
+        "minimum": 268
+      }
+    ],
+    "assertions": [
+      {
+        "proof": "formal/lean/AbiLean/ModuleExports.lean#minimum_rows",
+        "observation": "Both ordered static assertion states",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "basic-assembly": [
+      {
+        "proof": "formal/lean/AbiLean/AsmDeclaration.lean#minimum_rows",
+        "observation": "Ordered client results and exact instruction-marker observations",
+        "reference": 36,
+        "minimum": 4
+      }
+    ],
+    "binding-outputs": [
+      {
+        "proof": "formal/lean/AbiLean/StructuredBindings.lean#minimum_output_pairs",
+        "observation": "Both ordered structured binding outputs",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "builtin-floats": [
+      {
+        "proof": "formal/lean/AbiLean/BuiltinFloatingLiteral.lean#minimum_with_half",
+        "observation": "Ordered literal types and binary values including half",
+        "reference": 576,
+        "minimum": 36
+      }
+    ],
+    "character-values": [
+      {
+        "proof": "formal/lean/AbiLean/CharacterLiteralValues.lean#minimum_rows",
+        "observation": "Ordered promoted character values",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "conditional-escapes": [
+      {
+        "proof": "formal/lean/AbiLean/StringLiteralArrays.lean#minimum_rows",
+        "observation": "Ordered string array types and bytes",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "conditional-explicit": [
+      {
+        "proof": "formal/lean/AbiLean/ConditionalExplicit.lean#minimum_rows",
+        "observation": "Declaration form, ordered conditions and client acceptance",
+        "reference": 64,
+        "minimum": 14
+      }
+    ],
+    "contracts": [
+      {
+        "proof": "formal/lean/AbiLean/ContractAssertions.lean#minimum_ordered_pairs",
+        "observation": "Ordered contract states and diagnostic source records",
+        "reference": 1024,
+        "minimum": 64
+      }
+    ],
+    "coroutine-results": [
+      {
+        "proof": "formal/lean/AbiLean/CoroutineBodies.lean#minimum",
+        "observation": "Per coroutine rule, result equality for each ordered release pair",
+        "reference": 12,
+        "minimum": 6
+      }
+    ],
+    "cpp20-legacy-floats": [
+      {
+        "proof": "formal/lean/AbiLean/BuiltinFloatingLiteral.lean#minimum_ordinary",
+        "observation": "Ordered literal types and binary values",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "deleted": [
+      {
+        "proof": "formal/lean/AbiLean/ModuleExports.lean#minimum_rows",
+        "observation": "Both ordered deletion states",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "designators": [
+      {
+        "proof": "formal/lean/AbiLean/AggregateDesignators.lean#minimum_rows",
+        "observation": "Ordered aggregate states and frozen client acceptance",
+        "reference": 48,
+        "minimum": 28
+      }
+    ],
+    "direct-exports": [
+      {
+        "proof": "formal/lean/AbiLean/ModuleExports.lean#minimum_rows",
+        "observation": "Ordered importer observations of two direct exports",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "elaborated-enum": [
+      {
+        "proof": "formal/lean/AbiLean/ElaboratedEnumParameters.lean#minimum_rows",
+        "observation": "Ordered qualified enum parameter types across declarators",
+        "reference": 576,
+        "minimum": 36
+      }
+    ],
+    "embedded": [
+      {
+        "proof": "formal/lean/AbiLean/EmbedResources.lean#minimum_rows",
+        "observation": "Both ordered embedded resource values",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "finality": [
+      {
+        "proof": "formal/lean/AbiLean/ClassPropertySequences.lean#minimum_finality_pairs",
+        "observation": "Both ordered class finality states",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "friends": [
+      {
+        "proof": "formal/lean/AbiLean/FriendTypeLists.lean#minimum_access_pairs",
+        "observation": "Both ordered friend access decisions",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "indexed-expressions": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexExpression.lean#minimum_rows",
+        "observation": "Ordered selected expression values and consumer acceptance",
+        "reference": 32,
+        "minimum": 5
+      }
+    ],
+    "indexed-types": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
+        "observation": "Ordered selected types and frozen consumer acceptance",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
+    "keyword-identifiers": [
+      {
+        "proof": "formal/lean/AbiLean/ModuleExports.lean#minimum_rows",
+        "observation": "Ordered qualified factory names selected by contextual identifiers",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "labels": [
+      {
+        "proof": "formal/lean/AbiLean/Labels.lean#minimum_rows",
+        "observation": "Ordered results at two public jump targets",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "line-markers": [
+      {
+        "proof": "formal/lean/AbiLean/LineMarkers.lean#minimum_rows",
+        "observation": "Ordered source line and filename values",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
+    "member-isolation": [
+      {
+        "proof": "formal/lean/AbiLean/ReflectedMemberPointers.lean#minimum_ordered_types",
+        "observation": "Both ordered member pointer types",
+        "reference": 256,
+        "minimum": 16
+      },
+      {
+        "proof": "formal/lean/AbiLean/ReflectedMemberPointers.lean#minimum_findings",
+        "observation": "Exact joint return findings",
+        "reference": 256,
+        "minimum": 9
+      },
+      {
+        "proof": "formal/lean/AbiLean/ReflectedMemberPointers.lean#minimum_isolated_findings",
+        "observation": "No change and each directional finding in isolation",
+        "reference": 256,
+        "minimum": 5
+      }
+    ],
+    "member-reports": [
+      {
+        "proof": "formal/lean/AbiLean/ReflectedMemberPointers.lean#minimum_ordered_types",
+        "observation": "Both ordered member pointer types",
+        "reference": 256,
+        "minimum": 16
+      },
+      {
+        "proof": "formal/lean/AbiLean/ReflectedMemberPointers.lean#minimum_findings",
+        "observation": "Exact joint return findings",
+        "reference": 256,
+        "minimum": 9
+      }
+    ],
+    "modern-pairwise": [
+      {
+        "proof": "formal/lean/AbiLean/ClientTypeMatrix.lean#minimum",
+        "observation": "Per edit, pairwise acceptance transitions and the directed regressions in the model",
+        "reference": 8,
+        "minimum": 5
+      }
+    ],
+    "modern-preserving": [
+      {
+        "proof": "formal/lean/AbiLean/ClientTypeMatrix.lean#one_preserving_client_minimum",
+        "observation": "Per edit, one fixed client accepts both releases",
+        "reference": 4,
+        "minimum": 1
+      }
+    ],
+    "module-declaration": [
+      {
+        "proof": "formal/lean/AbiLean/ModuleExports.lean#minimum_rows",
+        "observation": "Ordered module marker and importer observations",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "module-global-fragment": [
+      {
+        "proof": "formal/lean/AbiLean/GlobalModuleFragment.lean#visibility_minimum",
+        "observation": "Ordered importer visibility",
+        "reference": 256,
+        "minimum": 4
+      }
+    ],
+    "module-lines": [
+      {
+        "proof": "formal/lean/AbiLean/ModuleExports.lean#minimum_rows",
+        "observation": "Both ordered module locations",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "module-names": [
+      {
+        "proof": "formal/lean/AbiLean/ModuleNames.lean#minimum_rows",
+        "observation": "Ordered selections of qualified module names and dependencies",
+        "reference": 1024,
+        "minimum": 64
+      }
+    ],
+    "module-partition": [
+      {
+        "proof": "formal/lean/AbiLean/ModulePartitions.lean#minimum_rows",
+        "observation": "Ordered choices of direct interface partitions",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "module-reexports": [
+      {
+        "proof": "formal/lean/AbiLean/ModuleReexports.lean#minimum_rows",
+        "observation": "Ordered named re-exports",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "named-unicode": [
+      {
+        "proof": "formal/lean/AbiLean/NamedUnicode.lean#minimum_rows",
+        "observation": "Ordered Unicode string meanings and client acceptance",
+        "reference": 5184,
+        "minimum": 44
+      }
+    ],
+    "namespaced-exports": [
+      {
+        "proof": "formal/lean/AbiLean/ModuleExports.lean#minimum_rows",
+        "observation": "Ordered public names and export observations",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "narrow-strings": [
+      {
+        "proof": "formal/lean/AbiLean/StringLiteralArrays.lean#minimum_rows",
+        "observation": "Ordered array types and string bytes",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "ordered-member-types": [
+      {
+        "proof": "formal/lean/AbiLean/ReflectedMemberPointers.lean#minimum_ordered_types",
+        "observation": "Both ordered member pointer types",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "preprocessor-branches": [
+      {
+        "proof": "formal/lean/AbiLean/ConditionalBranches.lean#minimum",
+        "observation": "Per ordered release pair, the reachable old and new arm selections",
+        "reference": 4,
+        "minimum": 3
+      }
+    ],
+    "preprocessor-operators": [
+      {
+        "proof": "formal/lean/AbiLean/PreprocessingOperator.lean#minimum_rows",
+        "observation": "Ordered preprocessor consumer acceptance and token-paste observations",
+        "reference": 576,
+        "minimum": 36
+      }
+    ],
+    "private-fragment": [
+      {
+        "proof": "formal/lean/AbiLean/ModuleExports.lean#minimum_rows",
+        "observation": "Ordered exported names and private definition observations",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "size-suffix": [
+      {
+        "proof": "formal/lean/AbiLean/SizeSuffix.lean#minimum_rows",
+        "observation": "Ordered deduced integral types and values",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "static-lambda": [
+      {
+        "proof": "formal/lean/AbiLean/LambdaStatic.lean#minimum_rows",
+        "observation": "Ordered lambda call operator states and client acceptance",
+        "reference": 48,
+        "minimum": 10
+      }
+    ],
+    "template-arguments": [
+      {
+        "proof": "formal/lean/AbiLean/TemplateArgumentNames.lean#minimum_return_pairs",
+        "observation": "Both ordered contextual return types",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "three-way": [
+      {
+        "proof": "formal/lean/AbiLean/ThreeWayComparison.lean#minimum_rows",
+        "observation": "Ordered member states and comparison client acceptance",
+        "reference": 48,
+        "minimum": 7
+      }
+    ],
+    "type-defaults": [
+      {
+        "proof": "formal/lean/AbiLean/TypeTemplateDefaults.lean#minimum_default_pairs",
+        "observation": "Both ordered template default selections",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "unicode-identifiers": [
+      {
+        "proof": "formal/lean/AbiLean/ModuleExports.lean#minimum_rows",
+        "observation": "Ordered qualified factory names selected by Unicode identifiers",
+        "reference": 256,
+        "minimum": 16
+      }
+    ],
+    "user-literals": [
+      {
+        "proof": "formal/lean/AbiLean/FloatingUserLiteral.lean#minimum_rows",
+        "observation": "Ordered literal selections and frozen client acceptance",
+        "reference": 256,
+        "minimum": 44
+      }
+    ],
+    "using-enum": [
+      {
+        "proof": "formal/lean/AbiLean/UsingEnum.lean#minimum_rows",
+        "observation": "Ordered namespace enum states and client acceptance",
+        "reference": 18,
+        "minimum": 14
+      }
+    ],
+    "using-enum-access": [
+      {
+        "proof": "formal/lean/AbiLean/UsingEnumAccess.lean#minimum_rows",
+        "observation": "Ordered class-scope enum access and client acceptance",
+        "reference": 32,
+        "minimum": 23
+      }
+    ],
+    "using-enum-retarget": [
+      {
+        "proof": "formal/lean/AbiLean/UsingEnumRetarget.lean#minimum_rows",
+        "observation": "Ordered enum retargets and client acceptance",
+        "reference": 32,
+        "minimum": 8
+      }
+    ]
+  },
+  "replays": [
+    {
+      "edition": "c++11",
+      "heads": [
+        "asm-definition"
+      ],
+      "runner": "formal/experiments/asm_declaration.py",
+      "arguments": [
+        "--std",
+        "c++11"
+      ],
+      "profiles": [
+        "g++"
+      ],
+      "schedule": "basic-assembly"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "user-defined-floating-literal"
+      ],
+      "runner": "formal/experiments/floating_user_literal.py",
+      "arguments": [
+        "--std",
+        "c++11"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "user-literals"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "asm-definition"
+      ],
+      "runner": "formal/experiments/asm_declaration.py",
+      "arguments": [
+        "--std",
+        "c++14"
+      ],
+      "profiles": [
+        "g++"
+      ],
+      "schedule": "basic-assembly"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "user-defined-floating-literal"
+      ],
+      "runner": "formal/experiments/floating_user_literal.py",
+      "arguments": [
+        "--std",
+        "c++14"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "user-literals"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "binary-digit",
+        "binary-literal",
+        "init-capture",
+        "simple-capture"
+      ],
+      "runner": "formal/experiments/modern_client_matrix.py",
+      "arguments": [
+        "--std",
+        "c++14"
+      ],
+      "profiles": [
+        "GCC and Clang client probes / castxml",
+        "GCC and Clang client probes / clang",
+        "clang++ / clang",
+        "g++ / castxml"
+      ],
+      "schedule": "modern-pairwise"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "conditionally-supported-directive"
+      ],
+      "runner": "abiforge/run/line_markers.py",
+      "arguments": [
+        "--std",
+        "c++17"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "line-markers"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "asm-definition"
+      ],
+      "runner": "formal/experiments/asm_declaration.py",
+      "arguments": [
+        "--std",
+        "c++17"
+      ],
+      "profiles": [
+        "g++"
+      ],
+      "schedule": "basic-assembly"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "user-defined-floating-literal"
+      ],
+      "runner": "formal/experiments/floating_user_literal.py",
+      "arguments": [
+        "--std",
+        "c++17"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "user-literals"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "binary-digit",
+        "binary-literal",
+        "init-capture",
+        "simple-capture"
+      ],
+      "runner": "formal/experiments/modern_client_matrix.py",
+      "arguments": [
+        "--std",
+        "c++17"
+      ],
+      "profiles": [
+        "g++ / castxml"
+      ],
+      "schedule": "modern-pairwise"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "binary-exponent-part",
+        "decimal-floating-literal",
+        "defined-macro-expression",
+        "defining-type-id",
+        "defining-type-specifier",
+        "defining-type-specifier-seq",
+        "enclosing-namespace-specifier",
+        "enum-head-name",
+        "expr-or-braced-init-list",
+        "fold-expression",
+        "fold-operator",
+        "h-pp-tokens",
+        "h-preprocessing-token",
+        "has-include-expression",
+        "hexadecimal-digit-sequence",
+        "hexadecimal-floating-literal",
+        "hexadecimal-fractional-constant",
+        "init-statement",
+        "nested-namespace-definition",
+        "nodeclspec-function-declaration",
+        "using-declarator",
+        "using-declarator-list"
+      ],
+      "runner": "formal/experiments/modern_client_matrix.py",
+      "arguments": [
+        "--std",
+        "c++17"
+      ],
+      "profiles": [
+        "GCC and Clang client probes / castxml",
+        "GCC and Clang client probes / clang",
+        "clang++ / clang",
+        "g++ / castxml"
+      ],
+      "schedule": "modern-pairwise"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "attribute-using-prefix",
+        "hexadecimal-prefix",
+        "type-parameter-key"
+      ],
+      "runner": "formal/experiments/modern_client_matrix.py",
+      "arguments": [
+        "--std",
+        "c++17"
+      ],
+      "profiles": [
+        "GCC and Clang client probes / castxml",
+        "GCC and Clang client probes / clang",
+        "clang++ / clang",
+        "g++ / castxml"
+      ],
+      "schedule": "modern-preserving"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "designated-initializer-list",
+        "designator"
+      ],
+      "runner": "abiforge/run/aggregate_designators.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "designators"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "explicit-specifier"
+      ],
+      "runner": "abiforge/run/conditional_explicit.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "conditional-explicit"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "conditionally-supported-directive"
+      ],
+      "runner": "abiforge/run/line_markers.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "line-markers"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "compare-expression",
+        "operator"
+      ],
+      "runner": "abiforge/run/three_way_comparison.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "three-way"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "using-enum-declaration"
+      ],
+      "runner": "abiforge/run/using_enum.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml"
+      ],
+      "schedule": "using-enum"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "using-enum-declaration"
+      ],
+      "runner": "abiforge/run/using_enum_access.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "using-enum-access"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "using-enum-declaration"
+      ],
+      "runner": "abiforge/run/using_enum_retarget.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml"
+      ],
+      "schedule": "using-enum-retarget"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "asm-declaration"
+      ],
+      "runner": "formal/experiments/asm_declaration.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "g++"
+      ],
+      "schedule": "basic-assembly"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "floating-point-literal",
+        "floating-point-suffix"
+      ],
+      "runner": "formal/experiments/builtin_floating_literal.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "cpp20-legacy-floats"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "c-char"
+      ],
+      "runner": "formal/experiments/character_literal_values.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "character-values"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "elif-group",
+        "else-group",
+        "endif-line",
+        "if-group"
+      ],
+      "runner": "formal/experiments/conditional_branches.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "GCC and Clang client probes / Clang source graph"
+      ],
+      "schedule": "preprocessor-branches"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "await-expression",
+        "coroutine-return-statement",
+        "yield-expression"
+      ],
+      "runner": "formal/experiments/coroutine_bodies.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "clang++ / clang",
+        "g++ / castxml"
+      ],
+      "schedule": "coroutine-results"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "elaborated-enum-specifier"
+      ],
+      "runner": "formal/experiments/elaborated_enum_parameters.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "elaborated-enum"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "user-defined-floating-point-literal"
+      ],
+      "runner": "formal/experiments/floating_user_literal.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "user-literals"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "operator-or-punctuator"
+      ],
+      "runner": "formal/experiments/fold_expanded_subsumption.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--base-disjunction",
+        "--compound-operands"
+      ],
+      "profiles": [
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "alternative-operators"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "global-module-fragment"
+      ],
+      "runner": "formal/experiments/global_module_fragment.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-global-fragment"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "pp-global-module-fragment"
+      ],
+      "runner": "formal/experiments/global_module_fragment.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--conditional"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-global-fragment"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "module-file",
+        "pp-private-module-fragment"
+      ],
+      "runner": "formal/experiments/global_module_fragment.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--private"
+      ],
+      "profiles": [
+        "clang++ / clang-headers"
+      ],
+      "schedule": "module-global-fragment"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "keyword"
+      ],
+      "runner": "formal/experiments/keyword_identifiers.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "clang++ / clang",
+        "g++ / castxml"
+      ],
+      "schedule": "keyword-identifiers"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "binary-digit",
+        "binary-exponent-part",
+        "binary-literal",
+        "compound-requirement",
+        "concept-name",
+        "constraint-expression",
+        "constraint-logical-and-expression",
+        "constraint-logical-or-expression",
+        "decimal-floating-point-literal",
+        "defined-macro-expression",
+        "defining-type-id",
+        "defining-type-specifier",
+        "defining-type-specifier-seq",
+        "enclosing-namespace-specifier",
+        "enum-head-name",
+        "expr-or-braced-init-list",
+        "fold-expression",
+        "fold-operator",
+        "h-pp-tokens",
+        "h-preprocessing-token",
+        "has-include-expression",
+        "hexadecimal-digit-sequence",
+        "hexadecimal-floating-point-literal",
+        "hexadecimal-fractional-constant",
+        "init-capture",
+        "init-statement",
+        "nested-namespace-definition",
+        "nested-requirement",
+        "nodeclspec-function-declaration",
+        "placeholder-type-specifier",
+        "requirement",
+        "requirement-body",
+        "requirement-parameter-list",
+        "requirement-seq",
+        "requires-expression",
+        "return-type-requirement",
+        "simple-capture",
+        "simple-requirement",
+        "template-head",
+        "type-constraint",
+        "type-requirement",
+        "using-declarator",
+        "using-declarator-list"
+      ],
+      "runner": "formal/experiments/modern_client_matrix.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "g++ / castxml"
+      ],
+      "schedule": "modern-pairwise"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "compound-requirement",
+        "concept-name",
+        "constraint-expression",
+        "constraint-logical-and-expression",
+        "constraint-logical-or-expression",
+        "decimal-floating-point-literal",
+        "hexadecimal-floating-point-literal",
+        "nested-requirement",
+        "placeholder-type-specifier",
+        "requirement",
+        "requirement-body",
+        "requirement-parameter-list",
+        "requirement-seq",
+        "requires-expression",
+        "return-type-requirement",
+        "simple-requirement",
+        "template-head",
+        "type-constraint",
+        "type-requirement"
+      ],
+      "runner": "formal/experiments/modern_client_matrix.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "clang++ / clang",
+        "g++ / castxml"
+      ],
+      "schedule": "modern-pairwise"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "decimal-floating-point-literal",
+        "hexadecimal-floating-point-literal"
+      ],
+      "runner": "formal/experiments/modern_client_matrix.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "GCC and Clang client probes / castxml",
+        "GCC and Clang client probes / clang"
+      ],
+      "schedule": "modern-pairwise"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "attribute-using-prefix",
+        "hexadecimal-prefix",
+        "type-parameter-key"
+      ],
+      "runner": "formal/experiments/modern_client_matrix.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "g++ / castxml"
+      ],
+      "schedule": "modern-preserving"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "export-declaration"
+      ],
+      "runner": "formal/experiments/module_exports.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "g++ / clang-headers"
+      ],
+      "schedule": "direct-exports"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "module-declaration",
+        "pp-module"
+      ],
+      "runner": "formal/experiments/module_exports.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--declaration-attributes"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-declaration"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "private-module-fragment"
+      ],
+      "runner": "formal/experiments/module_exports.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--private-fragment"
+      ],
+      "profiles": [
+        "clang++ / clang-headers"
+      ],
+      "schedule": "private-fragment"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "module-name",
+        "module-name-qualifier"
+      ],
+      "runner": "formal/experiments/module_names.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-names"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "module-partition"
+      ],
+      "runner": "formal/experiments/module_partitions.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-partition"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "module-import-declaration"
+      ],
+      "runner": "formal/experiments/module_reexports.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-reexports"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "pp-import"
+      ],
+      "runner": "formal/experiments/module_reexports.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--pp-import"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-reexports"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "preprocessing-operator"
+      ],
+      "runner": "formal/experiments/preprocessing_operator.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "preprocessor-operators"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "parameters-and-qualifiers",
+        "ptr-operator"
+      ],
+      "runner": "formal/experiments/reflected_member_pointers.py",
+      "arguments": [
+        "--composed-returns"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / dwarf",
+        "g++ (Debian 14.2.0-19) 14.2.0 / dwarf"
+      ],
+      "schedule": "member-isolation"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "parameters-and-qualifiers",
+        "ptr-operator"
+      ],
+      "runner": "formal/experiments/reflected_member_pointers.py",
+      "arguments": [
+        "--indirections"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / dwarf",
+        "g++ (Debian 14.2.0-19) 14.2.0 / dwarf"
+      ],
+      "schedule": "member-isolation"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "parameters-and-qualifiers",
+        "ptr-operator"
+      ],
+      "runner": "formal/experiments/reflected_member_pointers.py",
+      "arguments": [
+        "--nested-members"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / dwarf",
+        "g++ (Debian 14.2.0-19) 14.2.0 / dwarf"
+      ],
+      "schedule": "member-isolation"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "d-char",
+        "r-char",
+        "s-char"
+      ],
+      "runner": "formal/experiments/string_literal_arrays.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "narrow-strings"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "designated-initializer-list",
+        "designator"
+      ],
+      "runner": "abiforge/run/aggregate_designators.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "designators"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "explicit-specifier"
+      ],
+      "runner": "abiforge/run/conditional_explicit.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "conditional-explicit"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "lambda-specifier",
+        "lambda-specifier-seq"
+      ],
+      "runner": "abiforge/run/lambda_static.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml"
+      ],
+      "schedule": "static-lambda"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "conditionally-supported-directive"
+      ],
+      "runner": "abiforge/run/line_markers.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "line-markers"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "n-char",
+        "n-char-sequence",
+        "named-universal-character"
+      ],
+      "runner": "abiforge/run/named_unicode.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "named-unicode"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "compare-expression",
+        "operator"
+      ],
+      "runner": "abiforge/run/three_way_comparison.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "three-way"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "using-enum-declaration"
+      ],
+      "runner": "abiforge/run/using_enum.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml"
+      ],
+      "schedule": "using-enum"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "using-enum-declaration"
+      ],
+      "runner": "abiforge/run/using_enum_access.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "using-enum-access"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "using-enum-declarator"
+      ],
+      "runner": "abiforge/run/using_enum_retarget.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml"
+      ],
+      "schedule": "using-enum-retarget"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "asm-declaration"
+      ],
+      "runner": "formal/experiments/asm_declaration.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "g++"
+      ],
+      "schedule": "basic-assembly"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "floating-point-literal",
+        "floating-point-suffix"
+      ],
+      "runner": "formal/experiments/builtin_floating_literal.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "builtin-floats"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "basic-c-char",
+        "c-char",
+        "numeric-escape-sequence",
+        "simple-escape-sequence-char",
+        "simple-hexadecimal-digit-sequence",
+        "simple-octal-digit-sequence"
+      ],
+      "runner": "formal/experiments/character_literal_values.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "character-values"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "elif-group",
+        "else-group",
+        "endif-line",
+        "if-group"
+      ],
+      "runner": "formal/experiments/conditional_branches.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "GCC and Clang client probes / Clang source graph"
+      ],
+      "schedule": "preprocessor-branches"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "await-expression",
+        "coroutine-return-statement",
+        "yield-expression"
+      ],
+      "runner": "formal/experiments/coroutine_bodies.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "clang++ / clang",
+        "g++ / castxml"
+      ],
+      "schedule": "coroutine-results"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "user-defined-floating-point-literal"
+      ],
+      "runner": "formal/experiments/floating_user_literal.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "user-literals"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "operator-or-punctuator"
+      ],
+      "runner": "formal/experiments/fold_expanded_subsumption.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--base-disjunction",
+        "--compound-operands"
+      ],
+      "profiles": [
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "alternative-operators"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "global-module-fragment"
+      ],
+      "runner": "formal/experiments/global_module_fragment.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-global-fragment"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "pp-global-module-fragment"
+      ],
+      "runner": "formal/experiments/global_module_fragment.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--conditional"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-global-fragment"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "module-file",
+        "pp-private-module-fragment"
+      ],
+      "runner": "formal/experiments/global_module_fragment.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--private"
+      ],
+      "profiles": [
+        "clang++ / clang-headers"
+      ],
+      "schedule": "module-global-fragment"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "keyword"
+      ],
+      "runner": "formal/experiments/keyword_identifiers.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "clang++ / clang",
+        "g++ / castxml"
+      ],
+      "schedule": "keyword-identifiers"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "identifier-continue",
+        "identifier-start"
+      ],
+      "runner": "formal/experiments/keyword_identifiers.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--unicode"
+      ],
+      "profiles": [
+        "clang++ / clang",
+        "g++ / castxml"
+      ],
+      "schedule": "unicode-identifiers"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "label",
+        "label-seq"
+      ],
+      "runner": "formal/experiments/labels.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "g++ / clang-source"
+      ],
+      "schedule": "labels"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "binary-digit",
+        "binary-exponent-part",
+        "binary-literal",
+        "compound-requirement",
+        "concept-name",
+        "constraint-expression",
+        "constraint-logical-and-expression",
+        "constraint-logical-or-expression",
+        "decimal-floating-point-literal",
+        "defined-macro-expression",
+        "defining-type-id",
+        "defining-type-specifier",
+        "defining-type-specifier-seq",
+        "enclosing-namespace-specifier",
+        "enum-head-name",
+        "expr-or-braced-init-list",
+        "fold-expression",
+        "fold-operator",
+        "h-pp-tokens",
+        "h-preprocessing-token",
+        "has-include-expression",
+        "hexadecimal-digit-sequence",
+        "hexadecimal-floating-point-literal",
+        "hexadecimal-fractional-constant",
+        "init-capture",
+        "init-statement",
+        "nested-namespace-definition",
+        "nested-requirement",
+        "nodeclspec-function-declaration",
+        "placeholder-type-specifier",
+        "requirement",
+        "requirement-body",
+        "requirement-parameter-list",
+        "requirement-seq",
+        "requires-expression",
+        "return-type-requirement",
+        "simple-capture",
+        "simple-requirement",
+        "template-head",
+        "type-constraint",
+        "type-requirement",
+        "using-declarator",
+        "using-declarator-list"
+      ],
+      "runner": "formal/experiments/modern_client_matrix.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "clang++ / clang"
+      ],
+      "schedule": "modern-pairwise"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "attribute-using-prefix",
+        "hexadecimal-prefix",
+        "type-parameter-key"
+      ],
+      "runner": "formal/experiments/modern_client_matrix.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "clang++ / clang"
+      ],
+      "schedule": "modern-preserving"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "export-declaration"
+      ],
+      "runner": "formal/experiments/module_exports.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "g++ / clang-headers"
+      ],
+      "schedule": "direct-exports"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "module-declaration",
+        "pp-module"
+      ],
+      "runner": "formal/experiments/module_exports.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--declaration-attributes"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-declaration"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "name-declaration",
+        "special-declaration"
+      ],
+      "runner": "formal/experiments/module_exports.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--namespaced"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "namespaced-exports"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "private-module-fragment"
+      ],
+      "runner": "formal/experiments/module_exports.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--private-fragment"
+      ],
+      "profiles": [
+        "clang++ / clang-headers"
+      ],
+      "schedule": "private-fragment"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "module-name",
+        "module-name-qualifier"
+      ],
+      "runner": "formal/experiments/module_names.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-names"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "module-partition"
+      ],
+      "runner": "formal/experiments/module_partitions.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-partition"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "module-import-declaration"
+      ],
+      "runner": "formal/experiments/module_reexports.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-reexports"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "pp-import"
+      ],
+      "runner": "formal/experiments/module_reexports.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--pp-import"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-reexports"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "preprocessing-operator"
+      ],
+      "runner": "formal/experiments/preprocessing_operator.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "preprocessor-operators"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "size-suffix"
+      ],
+      "runner": "formal/experiments/size_suffix.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "size-suffix"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "d-char",
+        "r-char",
+        "s-char"
+      ],
+      "runner": "formal/experiments/string_literal_arrays.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "narrow-strings"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "basic-s-char",
+        "conditional-escape-sequence",
+        "conditional-escape-sequence-char"
+      ],
+      "runner": "formal/experiments/string_literal_arrays.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--conditional-escapes"
+      ],
+      "profiles": [
+        "clang++ / castxml",
+        "clang++ / clang",
+        "g++ / castxml",
+        "g++ / clang"
+      ],
+      "schedule": "conditional-escapes"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "designated-initializer-list",
+        "designator"
+      ],
+      "runner": "abiforge/run/aggregate_designators.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "designators"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "explicit-specifier"
+      ],
+      "runner": "abiforge/run/conditional_explicit.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "conditional-explicit"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "lambda-specifier",
+        "lambda-specifier-seq"
+      ],
+      "runner": "abiforge/run/lambda_static.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml"
+      ],
+      "schedule": "static-lambda"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "conditionally-supported-directive"
+      ],
+      "runner": "abiforge/run/line_markers.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "line-markers"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "n-char",
+        "n-char-sequence",
+        "named-universal-character"
+      ],
+      "runner": "abiforge/run/named_unicode.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "named-unicode"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-expression"
+      ],
+      "runner": "abiforge/run/pack_index_expression.py",
+      "arguments": [],
+      "profiles": [
+        "x86_64-linux-gnu-g++-15 (Debian 15.3.0-7) 15.3.0 / castxml",
+        "x86_64-linux-gnu-g++-15 (Debian 15.3.0-7) 15.3.0 / clang"
+      ],
+      "schedule": "indexed-expressions"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_indexing.py",
+      "arguments": [],
+      "profiles": [
+        "x86_64-linux-gnu-g++-15 (Debian 15.3.0-7) 15.3.0 / castxml",
+        "x86_64-linux-gnu-g++-15 (Debian 15.3.0-7) 15.3.0 / clang"
+      ],
+      "schedule": "indexed-types"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "compare-expression",
+        "operator"
+      ],
+      "runner": "abiforge/run/three_way_comparison.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "three-way"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "using-enum-declaration"
+      ],
+      "runner": "abiforge/run/using_enum.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml"
+      ],
+      "schedule": "using-enum"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "using-enum-declaration"
+      ],
+      "runner": "abiforge/run/using_enum_access.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "using-enum-access"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "using-enum-declarator"
+      ],
+      "runner": "abiforge/run/using_enum_retarget.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml"
+      ],
+      "schedule": "using-enum-retarget"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "asm-declaration"
+      ],
+      "runner": "formal/experiments/asm_declaration.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "g++"
+      ],
+      "schedule": "basic-assembly"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "floating-point-literal",
+        "floating-point-suffix"
+      ],
+      "runner": "formal/experiments/builtin_floating_literal.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "builtin-floats"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "basic-c-char",
+        "c-char",
+        "numeric-escape-sequence",
+        "simple-escape-sequence-char",
+        "simple-hexadecimal-digit-sequence",
+        "simple-octal-digit-sequence"
+      ],
+      "runner": "formal/experiments/character_literal_values.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "character-values"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "class-property-specifier",
+        "class-property-specifier-seq"
+      ],
+      "runner": "formal/experiments/class_property_sequences.py",
+      "arguments": [],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "finality"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "assertion-statement",
+        "attributed-identifier",
+        "function-contract-specifier",
+        "function-contract-specifier-seq",
+        "postcondition-specifier",
+        "precondition-specifier",
+        "result-name-introducer"
+      ],
+      "runner": "formal/experiments/contract_assertions.py",
+      "arguments": [],
+      "profiles": [
+        "g++-16 (Debian 16.2.0-6) 16.2.0"
+      ],
+      "schedule": "contracts"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "deleted-function-body",
+        "plain-string-literal",
+        "unevaluated-string"
+      ],
+      "runner": "formal/experiments/deleted_function_bodies.py",
+      "arguments": [],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "x86_64-linux-gnu-g++-15 (Debian 15.3.0-7) 15.3.0 / clang"
+      ],
+      "schedule": "deleted"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "embed-parameter",
+        "embed-parameter-seq",
+        "embed-prefixed-parameter",
+        "embed-standard-parameter",
+        "has-embed-expression",
+        "pp-balanced-token",
+        "pp-balanced-token-seq"
+      ],
+      "runner": "formal/experiments/embed_resources.py",
+      "arguments": [],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "x86_64-linux-gnu-g++-15 (Debian 15.3.0-7) 15.3.0 / clang"
+      ],
+      "schedule": "embedded"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "user-defined-floating-point-literal"
+      ],
+      "runner": "formal/experiments/floating_user_literal.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "user-literals"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "operator-or-punctuator"
+      ],
+      "runner": "formal/experiments/fold_expanded_subsumption.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--base-disjunction",
+        "--compound-operands",
+        "--legacy-ordering"
+      ],
+      "profiles": [
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "alternative-operators"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "friend-type-declaration",
+        "friend-type-specifier",
+        "friend-type-specifier-list"
+      ],
+      "runner": "formal/experiments/friend_type_lists.py",
+      "arguments": [],
+      "profiles": [
+        "x86_64-linux-gnu-g++-15 (Debian 15.3.0-7) 15.3.0"
+      ],
+      "schedule": "friends"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "global-module-fragment"
+      ],
+      "runner": "formal/experiments/global_module_fragment.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-global-fragment"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pp-global-module-fragment"
+      ],
+      "runner": "formal/experiments/global_module_fragment.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--conditional"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-global-fragment"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "module-file",
+        "pp-private-module-fragment"
+      ],
+      "runner": "formal/experiments/global_module_fragment.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--private"
+      ],
+      "profiles": [
+        "clang++ / clang-headers"
+      ],
+      "schedule": "module-global-fragment"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "keyword"
+      ],
+      "runner": "formal/experiments/keyword_identifiers.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "clang++ / clang",
+        "g++ / castxml"
+      ],
+      "schedule": "keyword-identifiers"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "identifier-continue",
+        "identifier-start"
+      ],
+      "runner": "formal/experiments/keyword_identifiers.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--unicode"
+      ],
+      "profiles": [
+        "clang++ / clang",
+        "g++ / castxml"
+      ],
+      "schedule": "unicode-identifiers"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "label",
+        "label-seq"
+      ],
+      "runner": "formal/experiments/labels.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "g++ / clang-source"
+      ],
+      "schedule": "labels"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "binary-digit",
+        "binary-exponent-part",
+        "binary-literal",
+        "compound-requirement",
+        "concept-name",
+        "constraint-expression",
+        "constraint-logical-and-expression",
+        "constraint-logical-or-expression",
+        "decimal-floating-point-literal",
+        "defined-macro-expression",
+        "defining-type-id",
+        "defining-type-specifier",
+        "defining-type-specifier-seq",
+        "enclosing-namespace-specifier",
+        "enum-head-name",
+        "expr-or-braced-init-list",
+        "fold-expression",
+        "fold-operator",
+        "h-pp-tokens",
+        "h-preprocessing-token",
+        "has-attribute-expression",
+        "has-include-expression",
+        "header-name-tokens",
+        "hexadecimal-digit-sequence",
+        "hexadecimal-floating-point-literal",
+        "hexadecimal-fractional-constant",
+        "init-capture",
+        "init-statement",
+        "nested-namespace-definition",
+        "nested-requirement",
+        "nodeclspec-function-declaration",
+        "placeholder-type-specifier",
+        "requirement",
+        "requirement-body",
+        "requirement-parameter-list",
+        "requirement-seq",
+        "requires-expression",
+        "return-type-requirement",
+        "simple-capture",
+        "simple-requirement",
+        "template-head",
+        "type-constraint",
+        "type-requirement",
+        "using-declarator",
+        "using-declarator-list",
+        "va-opt-replacement"
+      ],
+      "runner": "formal/experiments/modern_client_matrix.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "clang++ / clang",
+        "g++ / castxml"
+      ],
+      "schedule": "modern-pairwise"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "attribute-using-prefix",
+        "hexadecimal-prefix",
+        "type-parameter-key"
+      ],
+      "runner": "formal/experiments/modern_client_matrix.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "clang++ / clang",
+        "g++ / castxml"
+      ],
+      "schedule": "modern-preserving"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "export-declaration"
+      ],
+      "runner": "formal/experiments/module_exports.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "g++ / clang-headers"
+      ],
+      "schedule": "direct-exports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "module-declaration",
+        "pp-module"
+      ],
+      "runner": "formal/experiments/module_exports.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--declaration-attributes"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-declaration"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "line-directive",
+        "line-directives"
+      ],
+      "runner": "formal/experiments/module_exports.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--line-directives"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++-14 / clang-headers"
+      ],
+      "schedule": "module-lines"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "name-declaration",
+        "special-declaration"
+      ],
+      "runner": "formal/experiments/module_exports.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--namespaced"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "namespaced-exports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "private-module-fragment"
+      ],
+      "runner": "formal/experiments/module_exports.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--private-fragment"
+      ],
+      "profiles": [
+        "clang++ / clang-headers"
+      ],
+      "schedule": "private-fragment"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "module-name",
+        "module-name-qualifier"
+      ],
+      "runner": "formal/experiments/module_names.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-names"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "module-partition"
+      ],
+      "runner": "formal/experiments/module_partitions.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-partition"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "module-import-declaration"
+      ],
+      "runner": "formal/experiments/module_reexports.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-reexports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pp-import"
+      ],
+      "runner": "formal/experiments/module_reexports.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--pp-import"
+      ],
+      "profiles": [
+        "clang++ / clang-headers",
+        "g++ / clang-headers"
+      ],
+      "schedule": "module-reexports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "preprocessing-operator"
+      ],
+      "runner": "formal/experiments/preprocessing_operator.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "preprocessor-operators"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "computed-type-specifier",
+        "reflect-expression",
+        "reflection-name",
+        "splice-expression",
+        "splice-scope-specifier",
+        "splice-specialization-specifier",
+        "splice-specifier",
+        "splice-type-specifier"
+      ],
+      "runner": "formal/experiments/reflected_member_pointers.py",
+      "arguments": [],
+      "profiles": [
+        "x86_64-linux-gnu-g++-16 (Debian 16.2.0-6) 16.2.0 / dwarf"
+      ],
+      "schedule": "ordered-member-types"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "annotation",
+        "annotation-list",
+        "consteval-block-declaration"
+      ],
+      "runner": "formal/experiments/reflected_member_pointers.py",
+      "arguments": [
+        "--annotations"
+      ],
+      "profiles": [
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / dwarf"
+      ],
+      "schedule": "member-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "expansion-init-list",
+        "expansion-initializer",
+        "expansion-statement"
+      ],
+      "runner": "formal/experiments/reflected_member_pointers.py",
+      "arguments": [
+        "--expansion"
+      ],
+      "profiles": [
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / dwarf"
+      ],
+      "schedule": "ordered-member-types"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "template-argument-name"
+      ],
+      "runner": "formal/experiments/simple_template_names.py",
+      "arguments": [
+        "--template-arguments"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "template-arguments"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "size-suffix"
+      ],
+      "runner": "formal/experiments/size_suffix.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "size-suffix"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "static_assert-message"
+      ],
+      "runner": "formal/experiments/static_assert_messages.py",
+      "arguments": [],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1)",
+        "g++-14 (Debian 14.2.0-19) 14.2.0"
+      ],
+      "schedule": "assertions"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "d-char",
+        "r-char",
+        "s-char"
+      ],
+      "runner": "formal/experiments/string_literal_arrays.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "g++ / clang"
+      ],
+      "schedule": "narrow-strings"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "basic-s-char",
+        "conditional-escape-sequence",
+        "conditional-escape-sequence-char"
+      ],
+      "runner": "formal/experiments/string_literal_arrays.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--conditional-escapes"
+      ],
+      "profiles": [
+        "clang++ / castxml",
+        "clang++ / clang",
+        "g++ / castxml",
+        "g++ / clang"
+      ],
+      "schedule": "conditional-escapes"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "sb-identifier",
+        "sb-identifier-list",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / clang-source",
+        "x86_64-linux-gnu-g++-15 (Debian 15.3.0-7) 15.3.0 / clang-source"
+      ],
+      "schedule": "binding-outputs"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "condition-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--condition"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / clang-source",
+        "x86_64-linux-gnu-g++-15 (Debian 15.3.0-7) 15.3.0 / clang-source"
+      ],
+      "schedule": "binding-outputs"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "type-tt-parameter",
+        "type-tt-parameter-default"
+      ],
+      "runner": "formal/experiments/type_template_defaults.py",
+      "arguments": [],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "type-defaults"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "concept-tt-parameter",
+        "variable-tt-parameter"
+      ],
+      "runner": "formal/experiments/type_template_defaults.py",
+      "arguments": [
+        "--variable-and-concept"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "type-defaults"
+    }
+  ]
+}

@@ -38,61 +38,36 @@ earlier campaign.
 
 ## Current grammar inventory
 
-| Edition | Registered heads / Annex A | Heads with compiler and checker replay | Heads with a scoped schedule certificate | Open registration gaps |
-| --- | ---: | ---: | ---: | ---: |
-| C++11 | 265 / 265 | 265 | 2 | 0 |
-| C++14 | 269 / 269 | 269 | 6 | 0 |
-| C++17 | 274 / 274 | 274 | 32 | 0 |
-| C++20 | 332 / 332 | 332 | 86 | 0 |
-| C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 400 / 400 | 400 | 156 | 0 |
+Generate the evidence-linked inventory for C++11 through C++26.
 
-Regenerate the per-edition lists with
-`python -m abiforge.run.single_factors inventory.json --inventory`.
-The replay column takes the union of heads in the earlier
-[paired receipts](paired-client-results.csv) and the acceptance, coroutine,
-preprocessor, line-marker, conditional-explicit, aggregate designator,
-three-way comparison, defaulted equality, hidden-friend equality,
-static and explicit-object lambdas, pack-index, enum-import, alternative
-operator, named Unicode, basic assembly, floating user-defined literal,
-built-in floating literal, narrow string array, conditional string escape,
-character literal, elaborated
-enum parameter, preprocessing-operator, size-suffix, label, direct module
-export, module name, named and macro-expanded module import, interface partition,
-global module fragment, private module fragment, complete module files with
-conditional private fragments, namespaced module exports, primary module
-attributes, module line directives, keywords, Unicode identifiers, embedded
-resources, deleted function bodies, static assertion messages, class
-property sequences, structured bindings, condition declarations, friend type lists,
-template-argument names, type,
-variable and concept template-template defaults, reflected member
-pointers, contract assertions, expansion statements and annotation-driven
-immediate blocks at that exact edition.
-It counts recorded compiler
-outcomes and checker observations, including missed static findings. The
-certificate column covers the acceptance, coroutine, conditional branches,
-line-marker, conditional-explicit, aggregate designator, three-way comparison,
-defaulted equality, hidden-friend equality, static and explicit-object lambdas,
-pack-index, enum-import, alternative operator, named Unicode, basic assembly,
-floating user-defined literal, built-in floating literal, narrow string array,
-conditional string escape,
-character literal, elaborated enum parameter, preprocessing-operator,
-size-suffix, label, direct module export, module name, named and macro-expanded
-module import and interface partition schedules below, plus the shared global module and
-conditional module preprocessor fragment schedule, the complete module file
-schedule and the private fragment, namespaced module export, primary module
-attribute, module line directive, keyword, Unicode identifier,
-embedded-resource, deleted-body, static assertion message, class property
-sequence, structured binding, condition declaration, friend type list,
-template-argument name, type, variable and concept
-template-template default, reflected member pointer, contract assertion,
-expansion statement and annotation-driven immediate block projections.
-The explicit-object
-lambda certificates cover
-additional alternatives of the already counted `lambda-declarator`,
-`parameter-declaration`, `requires-clause`, `type-constraint` and
-`fold-expression` heads in C++23 and C++26. Annex A heads can have
-several alternatives with distinct semantic effects.
+```sh
+python -m abiforge.run.single_factors inventory.json --inventory
+jq 'to_entries[] | [.key, .value.registered, .value.verified, .value.reduced, (.value.open.verification | length)]' inventory.json
+jq '.["c++26"].evidence.annotation' inventory.json
+```
+
+Each edition lists its Annex A productions, registered witnesses, indexed
+compiler and checker replays, and scoped schedule certificates. The
+`evidence` map links each verified head to a line in the
+[paired receipts](paired-client-results.csv) or a runnable case in the
+[supplemental index](grammar-evidence.json). A supplemental case records
+the exact edition, profile, runner and arguments. A reduction names the
+Lean theorem, the observation it preserves, the reference size and the
+minimum. Cases observed only in one edition are credited to that edition.
+
+The `open` lists identify missing registration, missing indexed replay,
+and heads without a scoped certificate. A certificate may require the
+full reference schedule under its stated observation. An indexed replay records what the
+compiler and checker did, including any static finding the checker missed.
+An open entry reports an evidence indexing gap when a replay is described
+elsewhere but has yet to be added here. Annex A head coverage also leaves
+individual alternatives, toolchain profiles and combinations open.
+The witness sections below describe their exact scope.
+
+To add a supplemental group, record the runner and its edition-specific
+arguments alongside the compiler and checker profile used in the replay.
+Run both schedules before indexing a reduction and cite the theorem for
+the exact observation. A later-edition replay belongs in a separate group.
 
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),
 the basis of the C++26 Draft International Standard identified in the

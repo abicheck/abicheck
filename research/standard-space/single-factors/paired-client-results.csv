@@ -1136,6 +1136,15 @@ c++20,header,change-nondigit,clang gcc,,BREAKING,BREAKING,clang/client gcc/clien
 c++20,header,qualified-name-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,token,typedef_base_changed
 c++20,header,replace-id-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,id-expression,constant_changed
 c++20,header,rename-unqualified-reference,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,unqualified-id,public_not_exported
+c++20,header,preprocessor-control-line-modern,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,control-line,
+c++20,header,preprocessor-if-group-modern,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,if-group,
+c++20,header,preprocessor-else-group-modern,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,else-group,tag_type_renamed type_added type_removed
+c++20,header,preprocessor-endif-line-modern,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,endif-line,inline_function_removed public_surface_shrank type_removed
+c++20,header,preprocessor-preprocessing-op-or-punc-modern,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,preprocessing-op-or-punc,
+c++20,header,preprocessor-elif-group-2020,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,elif-group,constant_changed public_not_exported
+c++20,header,preprocessor-header-name-tokens,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,header-name-tokens,
+c++20,header,preprocessor-has-attribute,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,has-attribute-expression,typedef_base_changed
+c++20,header,preprocessor-va-opt,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,va-opt-replacement,
 c++23,parameter,bool,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
 c++23,parameter,char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
 c++23,parameter,signed char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
@@ -1408,6 +1417,15 @@ c++23,header,change-nondigit,clang gcc,,BREAKING,BREAKING,clang/client gcc/clien
 c++23,header,qualified-name-token,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,token,typedef_base_changed
 c++23,header,replace-id-expression,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,id-expression,constant_changed
 c++23,header,rename-unqualified-reference,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,unqualified-id,public_not_exported
+c++23,header,preprocessor-control-line-modern,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,control-line,
+c++23,header,preprocessor-if-group-modern,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,if-group,
+c++23,header,preprocessor-else-group-modern,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,else-group,tag_type_renamed type_added type_removed
+c++23,header,preprocessor-endif-line-modern,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,endif-line,inline_function_removed public_surface_shrank type_removed
+c++23,header,preprocessor-preprocessing-op-or-punc-modern,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,preprocessing-op-or-punc,
+c++23,header,preprocessor-elif-group-2023,clang gcc,,API_BREAK,API_BREAK,clang/client gcc/client,elif-group,constant_changed public_not_exported
+c++23,header,preprocessor-header-name-tokens,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,header-name-tokens,
+c++23,header,preprocessor-has-attribute,clang gcc,,BREAKING,BREAKING,clang/client gcc/client,has-attribute-expression,typedef_base_changed
+c++23,header,preprocessor-va-opt,clang gcc,,NO_CHANGE,API_BREAK,clang/client gcc/client,va-opt-replacement,
 c++26,parameter,bool,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
 c++26,parameter,char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
 c++26,parameter,signed char,clang gcc,rejected,BREAKING,BREAKING,clang/client gcc/client,simple-type-specifier,func_params_changed public_not_exported
