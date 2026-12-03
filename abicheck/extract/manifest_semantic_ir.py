@@ -105,12 +105,7 @@ never simply "on" for the whole manifest.** Two independent axes:
    same-named `static` function leaves four raw declarations after
    `tu_merge.merge_fragments`, and all four must survive as four distinct
    occurrences, not two), mirroring ``tu_merge.py``'s own internal-linkage
-   scoping rather than reinventing it -- reusing the identical
-   mangled-name signal (:func:`_is_locally_linked_function`/
-   :func:`_is_locally_linked_variable`) since ``extract/`` may not import
-   the root-level ``tu_merge`` module (ADR-061: ``extract -> model,
-   storage`` only) but the underlying ``extract.headers.castxml.names``
-   primitive both already share.
+   scoping through the shared header declaration linkage predicates.
 
 Typedefs/constants carry no ``source_location`` in this codebase's model at
 all, so neither axis applies to them -- unaffected by this pass, exactly as
@@ -133,87 +128,16 @@ from typing import TYPE_CHECKING
 from ..model.occurrence import OccurrenceId
 from ..model.semantic_ir import CanonicalEntity, SemanticIR
 from ..tu_fragment import TuFragment
-from .headers.castxml.names import _mangled_name_is_local_linkage
-from .headers.scope_segments import entity_is_record_member
+from .headers.local_linkage import (
+    function_has_local_linkage,
+    variable_has_local_linkage,
+)
 from .semantic_normalizer import normalize_header_ast
 
 if TYPE_CHECKING:
-    from ..model.declarations import Function, Variable
     from ..model.identity import EntityId
 
 __all__ = ["manifest_semantic_ir"]
-
-
-def _has_local_linkage_mangling(mangled: str) -> bool:
-    """See ``tu_merge._has_local_linkage_mangling``'s own docstring --
-    reused verbatim rather than re-derived, since ``extract/`` may not
-    import that root-level module. Includes that function's Darwin
-    leading-underscore normalization (a genuinely Itanium-mangled Darwin
-    symbol carries one extra leading underscore, e.g. ``"__ZL6helperi"``
-    -- see that docstring for the full account)."""
-    if mangled.startswith("__Z"):
-        mangled = mangled[1:]
-    return _mangled_name_is_local_linkage(mangled) or "_GLOBAL__N_" in mangled
-
-
-def _entity_id_is_extern_c(entity_id: EntityId | None) -> bool:
-    """See ``tu_merge._entity_id_is_extern_c``'s own docstring -- reused,
-    not reinvented, for the identical ``extract/`` may-not-import-
-    ``tu_merge`` reason the rest of this module's small helpers already
-    give."""
-    return entity_id is not None and entity_id.extra == ("extern_c",)
-
-
-def _looks_itanium_mangled(mangled: str) -> bool:
-    """See ``tu_merge._looks_itanium_mangled``'s own docstring -- reused,
-    not reinvented, for the identical ``extract/`` may-not-import-
-    ``tu_merge`` reason the rest of this module's small helpers already
-    give."""
-    if mangled.startswith("__Z"):
-        mangled = mangled[1:]
-    return mangled.startswith("_Z")
-
-
-def _is_locally_linked_function(fn: Function) -> bool:
-    """See ``tu_merge._function_key``'s own docstring for the full
-    reasoning behind each branch -- reused, not reinvented, including the
-    ``entity_is_record_member`` gate closing that function's static-
-    member-function sub-case (its sibling non-static-method collision
-    remains a separately-documented, still-open limitation), the
-    Darwin-leading-underscore fix (macOS CI, fresh evidence): ``fn.mangled
-    == fn.name`` is not proof of "no C++ mangling" on a Darwin target, so
-    ``fn.is_extern_c`` -- each header-AST backend's own Darwin-aware
-    determination -- is read directly instead, and the
-    :func:`_looks_itanium_mangled` guard closing the follow-up gap where a
-    static member nested inside an ``extern "C"`` block wrongly inherits
-    ``is_extern_c=True`` despite being genuinely Itanium-mangled -- all
-    exactly mirroring ``tu_merge._function_key``'s identical fixes."""
-    if fn.mangled == fn.name or (
-        fn.is_extern_c and not _looks_itanium_mangled(fn.mangled)
-    ):
-        return fn.is_static and not entity_is_record_member(fn.entity_id)
-    return _has_local_linkage_mangling(fn.mangled)
-
-
-def _is_locally_linked_variable(var: Variable) -> bool:
-    """See ``tu_merge._variable_key``'s own docstring -- including the
-    plain-C ``var.mangled == var.name`` fallback branch, closed by
-    ``Variable.is_static`` (PR #1024, Codex/CodeRabbit review), the
-    ``entity_is_record_member`` gate closing that same function's
-    uninstantiated-template-static-data-member gap, the Darwin-
-    leading-underscore fix (macOS CI, fresh evidence) mirroring
-    ``tu_merge._variable_key``'s identical fix: :class:`Variable` carries
-    no ``is_extern_c`` field of its own, so :func:`_entity_id_is_extern_c`
-    reads the same Darwin-aware signal back off ``var.entity_id`` instead,
-    and the :func:`_looks_itanium_mangled` guard closing the follow-up
-    static-member-inside-``extern "C"`` gap, exactly mirroring
-    ``tu_merge._variable_key``'s identical fix."""
-    if var.mangled == var.name or (
-        _entity_id_is_extern_c(var.entity_id)
-        and not _looks_itanium_mangled(var.mangled)
-    ):
-        return var.is_static and not entity_is_record_member(var.entity_id)
-    return _has_local_linkage_mangling(var.mangled)
 
 
 def _locally_linked_declaration_locations_in_fragment(
@@ -289,10 +213,10 @@ def _locally_linked_declaration_locations_in_fragment(
     declarations additionally sharing one exact source location)."""
     local: dict[EntityId, set[str]] = defaultdict(set)
     for fn in fragment.functions:
-        if fn.entity_id is not None and _is_locally_linked_function(fn):
+        if fn.entity_id is not None and function_has_local_linkage(fn):
             local[fn.entity_id].add(fn.source_location or "")
     for var in fragment.variables:
-        if var.entity_id is not None and _is_locally_linked_variable(var):
+        if var.entity_id is not None and variable_has_local_linkage(var):
             local[var.entity_id].add(var.source_location or "")
     return local
 

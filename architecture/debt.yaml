@@ -762,7 +762,7 @@
     },
     {
       "path": "abicheck/tu_merge.py",
-      "baseline_lines": 1610,
+      "baseline_lines": 1432,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

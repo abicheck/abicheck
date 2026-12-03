@@ -32,7 +32,8 @@ from tests._abicheck_subprocess import abicheck_command
         (r"api::\U00110000", None),
         (r"api::\UFFFFFFFF", None),
         (r"api::\N{KEYCAP NUMBER SIGN}", None),
-        (r"api:: β", None),
+        (r"api:: β", "api::β"),
+        (r"api::β eta", None),
     ),
 )
 def test_qualified_unicode_template_name(source: str, expected: str | None) -> None:

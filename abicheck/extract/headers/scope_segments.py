@@ -55,7 +55,6 @@ __all__ = [
     "NO_ACCESS",
     "RECORD_TAG_KINDS",
     "anonymous_segment",
-    "entity_id_is_extern_c",
     "entity_is_record_member",
     "flat_names",
     "namespace_segment",
@@ -264,23 +263,6 @@ def strip_record_scopes(path: ScopePath) -> ScopePath:
             or (isinstance(seg, Anonymous) and seg.kind != ANONYMOUS_NAMESPACE)
         )
     )
-
-
-def entity_id_is_extern_c(entity_id: EntityId | None) -> bool:
-    """Whether *entity_id* was built via the ``is_extern_c`` branch of
-    :func:`~abicheck.model.identity.entity_id_for_function`/
-    :func:`~abicheck.model.identity.entity_id_for_variable` (``extra ==
-    ("extern_c",)``).
-
-    :class:`Variable` carries no ``is_extern_c`` field of its own the way
-    :class:`Function` does, so this is the one Darwin-safe signal
-    :func:`_variable_key` has available -- both header-AST backends already
-    route their Darwin-aware ``is_extern_c`` determination (leading-
-    underscore-tolerant, unlike a raw ``mangled == name`` comparison)
-    through this same constructor argument when building a variable's
-    entity id, so reading it back here costs no new computation.
-    """
-    return entity_id is not None and entity_id.extra == ("extern_c",)
 
 
 def entity_is_record_member(entity_id: EntityId | None) -> bool:

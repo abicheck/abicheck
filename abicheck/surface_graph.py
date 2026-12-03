@@ -35,6 +35,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from .extract.headers.local_linkage import variable_has_local_linkage
 from .model import (
     AbiSnapshot,
     Function,
@@ -49,7 +50,6 @@ from .model.execution_cache import request_key
 from .model.execution_cache_scoped import ScopedCache
 from .model.surface_facts import in_public_surface, is_binary_exported
 from .model.type_identifiers import type_identifiers as _type_identifiers
-from .tu_merge import variable_has_local_linkage
 
 if TYPE_CHECKING:
     from .model.identity import EntityId

@@ -60,12 +60,9 @@ from typing import TYPE_CHECKING, Protocol, TypeVar
 
 from .errors import TuMergeError
 from .extract.declaration_provenance import build_public_set
-from .extract.headers.castxml.dumper import (
-    _mangled_name_is_local_linkage as _mangled_name_is_local_linkage,
-    entity_is_record_member as entity_is_record_member,
-)
-from .extract.headers.scope_segments import (
-    entity_id_is_extern_c as _entity_id_is_extern_c,
+from .extract.headers.local_linkage import (
+    function_has_local_linkage,
+    variable_has_local_linkage,
 )
 from .model import (
     EnumType,
@@ -136,126 +133,6 @@ class _Provenanced(Protocol):
 _T = TypeVar("_T", bound=_Provenanced)
 
 
-def _has_local_linkage_mangling(mangled: str) -> bool:
-    """Whether *mangled* carries an Itanium ABI marker for genuine internal
-    (TU-local) linkage -- the ``<local-name>`` production's bare ``L``
-    immediately before a source-name (a file-scope ``static``
-    function/variable, whether at global scope -- ``_ZL6helperi`` -- or
-    nested in a named namespace -- ``static int state;`` inside
-    ``namespace ns`` mangles to ``_ZN2nsL5stateE``, *not* a leading ``_ZL``
-    prefix, since the ``L`` marks the innermost component, not the string's
-    start (Codex review, PR #635 round 7; empirically confirmed against real
-    clang) -- or a ``_GLOBAL__N_`` component (an anonymous-namespace
-    entity, e.g. ``_ZN12_GLOBAL__N_1...``). A ``static`` **member**
-    function/variable of an ordinarily-visible class -- externally linked,
-    not TU-local at all, despite ``storageClass == "static"`` being set in
-    the AST exactly the same way -- mangles to an ordinary marker-free
-    symbol like ``_ZN6Widget4makeEi`` (round 6). Neither marker ever
-    appears in an externally-linked Itanium symbol, so this is a precise
-    linkage signal, not a heuristic guess.
-
-    The ``L``-marker half of this check delegates to
-    :func:`abicheck.extract.headers.castxml.dumper._mangled_name_is_local_linkage`, which
-    already parses the full length-prefixed identifier chain component by
-    component rather than substring-matching -- reusing it here (instead of
-    a second, narrower ``_ZL``-prefix-only reimplementation) is what catches
-    the nested-namespace case; a plain ``startswith("_ZL")`` check only ever
-    matches when the local entity is the *first* component, i.e. at global
-    scope.
-
-    **Darwin leading-underscore quirk, second instance (macOS CI, fresh
-    evidence):** the same platform linker convention behind
-    :func:`_function_key`/:func:`_variable_key`'s own ``is_extern_c`` fix
-    also decorates a *genuinely* Itanium-mangled Darwin symbol with one
-    extra leading underscore (``"__ZL6helperi"``, not the plain Itanium
-    ``"_ZL6helperi"`` -- confirmed via ``model/mangled_name.py``'s own
-    ``_itanium_strip_prefix`` docstring, which fixed the identical quirk
-    for ``diff_cxx_rules.py``'s callers). ``_mangled_name_is_local_
-    linkage``'s own ``mangled.startswith("_Z")`` gate rejects every such
-    symbol outright, so a Darwin C++ ``static`` declaration whose mangled
-    name genuinely carries the ``_ZL``/nested-``L`` marker (as opposed to
-    the plain-C/``extern "C"`` case the ``is_extern_c`` branch above
-    already covers) still fell through to "not local" here, unfixed by
-    that first round. Normalized the same way
-    ``_itanium_strip_prefix`` already does for this exact quirk: one
-    leading underscore is stripped before the check, unconditionally
-    rather than gated on the target actually being Darwin.
-
-    **Known, accepted limitation** (Codex review, fresh evidence, fifth
-    round): the unconditional strip is not perfectly safe -- an explicit
-    ``asm("__ZL3foo")`` label on a *non*-Darwin target is a real, distinct
-    mangled identity a programmer chose to write (exactly the same
-    "asm label, not linker decoration" shape ``extract/headers/clang/
-    functions.py``'s own ``is_extern_c`` determination already documents
-    and gates on ``is_darwin_target`` for), not a decoration artifact --
-    stripping its leading underscore here would misread it as local
-    linkage. Gating this strip on the actual target the same way that
-    call site does would need a target triple threaded through every
-    :class:`~abicheck.tu_fragment.TuFragment`/``Function``/``Variable``
-    reaching this module, which none of them carry today, and even a
-    target gate is not fully sufficient on its own (that call site's own
-    docstring: a real ``asm("_foo")`` label is just as possible ON Darwin
-    as off it). Left undone rather than guess-fixed with an unverified
-    partial gate: a real, explicit asm-label mangled name that happens to
-    collide with this exact quirk's decorated-Itanium shape (``__Z...``
-    on a non-Darwin symbol) is vanishingly rare in practice compared to
-    the Darwin quirk this closes on every real Darwin CI run, and no
-    toolchain matrix was available to verify a target-gated version
-    against. See ``tests/regressions/manifest.py``'s
-    ``identity.platform_decorated_mangled_name`` entry for the tracked
-    residual.
-    """
-    if mangled.startswith("__Z"):
-        mangled = mangled[1:]
-    return _mangled_name_is_local_linkage(mangled) or "_GLOBAL__N_" in mangled
-
-
-def _looks_itanium_mangled(mangled: str) -> bool:
-    """Whether *mangled* carries the Itanium ``_Z`` magic-prefix marker at
-    all (Darwin's extra leading underscore stripped first, mirroring
-    :func:`_has_local_linkage_mangling`'s own normalization) -- i.e.
-    *some* genuine C++ name mangling was applied, independent of whether
-    that mangling denotes local linkage.
-
-    This is the guard :func:`_function_key`/:func:`_variable_key` need
-    before trusting ``is_extern_c`` as proof "no C++ mangling happened"
-    (Codex review, fresh evidence, fourth round): a class nested inside an
-    ``extern "C" { ... }`` block has its ``is_extern_c``/``entity_id``
-    ``extern_c`` tag wrongly inherited all the way down to its own
-    genuinely-C++-mangled static members by ``dumper_clang.py``'s
-    ``_walk`` (``child_extern_c = ... extern_c`` for every node kind other
-    than the ``LinkageSpecDecl`` itself -- there is no re-check when
-    descending into a nested ``CXXRecordDecl``), even though a static
-    member function/variable of an ordinarily-visible class still mangles
-    to an ordinary marker-free Itanium symbol (e.g. ``__ZN6Widget4makeEi``
-    on Darwin) with the class's own genuine external linkage, nothing to
-    do with C linkage at all. Without this guard, that inherited
-    ``is_extern_c=True`` routed such a member through the ``is_static``
-    fallback branch below with ``entity_id.scope`` already erased by
-    ``entity_id_for_function``'s own ``is_extern_c`` branch (which drops
-    every scope component unconditionally) -- so
-    ``entity_is_record_member`` could no longer see it *was* a record
-    member, and the member was wrongly TU-scoped as if it were a private,
-    file-local declaration; two TUs' identical externally-linked static
-    member then wrongly stayed split into two entities instead of merging
-    into one.
-
-    A mangled name that genuinely starts with the Itanium ``_Z`` prefix is
-    always more specific, trustworthy evidence than the (potentially
-    mis-inherited) ``is_extern_c`` flag -- real C linkage produces no such
-    prefix at all -- so when this returns ``True``, the caller should
-    prefer :func:`_has_local_linkage_mangling`'s own direct read of the
-    mangled name over the ``is_extern_c`` fallback, exactly as it already
-    does for the plain ``fn.mangled != fn.name`` case.
-
-    **Known, accepted limitation** (PR #1048, eighth round): a genuine
-    ``extern "C"`` free declaration literally named e.g. ``_ZL3foo`` collides byte-for-byte with this grammar -- see ``identity.platform_decorated_mangled_name`` in ``tests/regressions/manifest.py``.
-    """
-    if mangled.startswith("__Z"):
-        mangled = mangled[1:]
-    return mangled.startswith("_Z")
-
-
 def _function_key(tu_name: str, fn: Function) -> tuple[str, str]:
     """``entity_key`` for a :class:`Function`, scoped by TU for
     internal-linkage declarations.
@@ -280,7 +157,7 @@ def _function_key(tu_name: str, fn: Function) -> tuple[str, str]:
     (``storageClass == "static"`` is set there too, but a static member
     function has the class's own, ordinary external linkage, nothing to do
     with TU-locality). ``fn.mangled`` itself resolves both cases correctly
-    via :func:`_has_local_linkage_mangling` -- except when no C++ mangling
+    via :func:`~abicheck.extract.headers.local_linkage._has_local_linkage_mangling` -- except when no C++ mangling
     was applied at all (a plain-C parse, or `extern "C"`), where there is
     no member-function concept to conflate with and ``is_static`` is an
     unambiguous, purely C signal.
@@ -363,7 +240,7 @@ def _function_key(tu_name: str, fn: Function) -> tuple[str, str]:
     C mode therefore reports ``mangled="_helper"`` against ``name="helper"``
     on macOS -- never equal -- so this branch's ``mangled == name`` test
     silently missed every plain-C/`extern "C"` declaration on that
-    platform, falling through to :func:`_has_local_linkage_mangling`, which
+    platform, falling through to :func:`~abicheck.extract.headers.local_linkage._has_local_linkage_mangling`, which
     finds no Itanium marker in a bare Darwin-decorated name and wrongly
     reports non-local linkage. Each header-AST backend's own
     ``parse_functions()`` already computes ``is_extern_c`` the Darwin-aware
@@ -372,25 +249,11 @@ def _function_key(tu_name: str, fn: Function) -> tuple[str, str]:
     platform-fragile string comparison closes the gap for every backend at
     once.
 
-    **Fourth known, accepted limitation, closed (macOS CI, fresh
-    evidence):** ``fn.is_extern_c`` is not always trustworthy either -- see
-    :func:`_looks_itanium_mangled`'s own docstring for the full account of
-    how a static member function nested inside an ``extern "C" { ... }``
-    block wrongly inherits ``is_extern_c=True`` from clang's AST walk
-    despite genuinely being Itanium-mangled with ordinary external
-    linkage. Gated on :func:`_looks_itanium_mangled` returning ``False``:
-    a mangled name that itself carries the Itanium ``_Z`` marker is always
-    more specific evidence than the (possibly mis-inherited) flag, so it
-    routes to :func:`_has_local_linkage_mangling`'s own direct read
-    instead of trusting ``is_extern_c``.
+    A static member can inherit ``is_extern_c=True`` from a surrounding
+    ``extern "C"`` block in Clang's AST. The shared linkage predicate gives
+    the member's Itanium spelling precedence over that inherited flag.
     """
-    if fn.mangled == fn.name or (
-        fn.is_extern_c and not _looks_itanium_mangled(fn.mangled)
-    ):
-        is_local = fn.is_static and not entity_is_record_member(fn.entity_id)
-    else:
-        is_local = _has_local_linkage_mangling(fn.mangled)
-    name = f"{tu_name}::{fn.mangled}" if is_local else fn.mangled
+    name = f"{tu_name}::{fn.mangled}" if function_has_local_linkage(fn) else fn.mangled
     return entity_key("function", name)
 
 
@@ -440,44 +303,13 @@ def _variable_key(tu_name: str, var: Variable) -> tuple[str, str]:
     :class:`~abicheck.model.identity.Record` segment, which is populated
     from the real scope walk regardless of mangling success.
 
-    **Third known, accepted limitation, closed (macOS CI, fresh evidence):**
-    the identical Darwin gap :func:`_function_key`'s own docstring now
-    documents applies here too -- ``var.mangled == var.name`` is not proof
-    of "no C++ mangling" on a Darwin target, since its linker convention
-    prepends a leading underscore to every global symbol, mangled or not.
-    A plain-C (or `extern "C"`) file-scope variable therefore never
-    satisfies this branch's raw equality check on macOS, falling through
-    to :func:`_has_local_linkage_mangling` and wrongly reporting non-local
-    linkage. Unlike :class:`Function`, :class:`Variable` carries no
-    ``is_extern_c`` field to read directly, but ``var.entity_id`` was built
-    from the identical Darwin-aware determination each backend's own
-    ``parse_variables()`` already makes -- :func:`_entity_id_is_extern_c`
-    reads that back instead of re-deriving the same signal from a
-    platform-fragile string comparison.
-
-    **Fourth known, accepted limitation, closed (macOS CI, fresh
-    evidence):** the identical gap :func:`_function_key`'s own docstring
-    now documents applies here too -- a static *member variable* nested
-    inside an ``extern "C" { ... }`` block wrongly inherits the
-    ``extern_c``-tagged ``entity_id`` from clang's AST walk despite being
-    genuinely Itanium-mangled with ordinary external linkage. Gated the
-    same way: :func:`_looks_itanium_mangled` returning ``True`` routes to
-    :func:`_has_local_linkage_mangling`'s own direct read instead of
-    trusting :func:`_entity_id_is_extern_c`.
+    The shared linkage predicate handles Mach-O decoration and Itanium
+    members under an ``extern "C"`` linkage specifier.
     """
     name = (
         f"{tu_name}::{var.mangled}" if variable_has_local_linkage(var) else var.mangled
     )
     return entity_key("variable", name)
-
-
-def variable_has_local_linkage(var: Variable) -> bool:
-    if var.mangled == var.name or (
-        _entity_id_is_extern_c(var.entity_id)
-        and not _looks_itanium_mangled(var.mangled)
-    ):
-        return var.is_static and not entity_is_record_member(var.entity_id)
-    return _has_local_linkage_mangling(var.mangled)
 
 
 def merge_fragments(
