@@ -740,8 +740,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     89: GenerationSpellingChange(
         "Typed dump() header graph: no stored type or name spelling changes. The graph is "
         "parsed with the dump's own compile options (-D, -I, sysroot, nostdinc), so a "
-        "declaration gated by a macro is in the graph exactly when the snapshot's header "
-        "parse sees it. A snapshot dumped with options before this generation recorded a "
+        "declaration gated by a macro is in the graph exactly when the snapshot's header parse sees it. A snapshot dumped with options before this generation recorded a "
         "graph without them; no rewrite applies."
     ),
     90: GenerationSpellingChange(
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     109: GenerationSpellingChange("Module exports, class finality, return evidence."),
     110: GenerationSpellingChange("Re-dump C++26 pack-indexed callable pointers."),
     111: GenerationSpellingChange("Re-dump C++26 pack-indexed C return types."),
+    112: GenerationSpellingChange("Re-dump pack-indexed callback returns."),
 }

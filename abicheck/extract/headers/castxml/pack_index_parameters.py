@@ -63,14 +63,31 @@ def pack_index_parameter_type(ctx: CastxmlParserContext, type_id: str) -> str | 
     return None
 
 
-def pack_index_return_type(ctx: CastxmlParserContext, type_id: str) -> str | None:
-    """Resolve a scalar alias under at most one pointer or reference."""
+def pack_index_return_type(
+    ctx: CastxmlParserContext, type_id: str, *, symbol: str = ""
+) -> str | None:
+    """Resolve a scalar wrapper or a confirmed callback return."""
     if not ctx.vector_spellings:
         return None
     node = ctx.resolve(type_id)
     operator = _RETURN_INDIRECTION.get(node.tag, "") if node is not None else ""
     if node is not None and operator:
         type_id = node.get("type", "")
+    if operator == "*" and (joined := ctx.pack_callback_returns.get(symbol)):
+        # The sidecar preserves the callback's exception specification.
+        # Confirm that the XML return actually contains a pack-index slot.
+        callback = ctx.resolve(type_id)
+        if (
+            callback is not None
+            and callback.tag == "FunctionType"
+            and len(callback) == 1
+            and callback[0].tag == "Argument"
+            and (
+                _target(ctx, callback.get("returns", ""))
+                or _target(ctx, callback[0].get("type", ""))
+            )
+        ):
+            return joined
     target = _target(ctx, type_id)
     if target and not any(char in target for char in "*&()[]"):
         return f"{target} {operator}" if operator else target

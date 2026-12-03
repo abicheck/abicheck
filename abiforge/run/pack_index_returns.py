@@ -27,18 +27,38 @@ SHAPES = {
         "static api::Selected value; return static_cast<api::Selected &&>(value);",
     ),
 }
+CALLBACK_SHAPES = {
+    "callback_result": ("{type} (*)(char)", "return nullptr;"),
+    "callback_parameter": ("void (*)({type})", "return nullptr;"),
+    "callback_pair": ("{type} (*)({type})", "return nullptr;"),
+    "callback_noexcept": ("{type} (*)({type}) noexcept", "return nullptr;"),
+}
 TABLE = Path(__file__).resolve().parents[2] / "formal/fixtures/pack_indexing.csv"
-PROBES = frozenset(f"probe_{name}" for name in SHAPES)
 CONTROL = "control_return"
 
 
 def compile_release(
-    root: Path, cc: str, flag: str, backend: str, index: int, spelling: int
+    root: Path,
+    cc: str,
+    flag: str,
+    backend: str,
+    index: int,
+    spelling: int,
+    *,
+    callbacks: bool = False,
 ) -> AbiSnapshot:
     root.mkdir()
     header = root / "api.hpp"
     library = root / "libprobe.so"
     expr = (str(index), f"0 + {index}")[spelling]
+    shapes = CALLBACK_SHAPES if callbacks else SHAPES
+    control_shape, control_body = (
+        ("void (*)({type}) noexcept", "return nullptr;")
+        if callbacks
+        else ("{type}", "return 0;")
+    )
+    control_type = control_shape.format(type="control::Selected")
+    control_expected = control_shape.format(type="short")
     header.write_text(
         "\n".join(
             [
@@ -50,9 +70,9 @@ def compile_release(
                 *(
                     f'extern "C" auto probe_{name}() -> '
                     f"{shape.format(type='api::Selected')};"
-                    for name, (shape, _) in SHAPES.items()
+                    for name, (shape, _) in shapes.items()
                 ),
-                f'extern "C" auto {CONTROL}() -> control::Selected;',
+                f'extern "C" auto {CONTROL}() -> {control_type};',
                 "",
             ]
         ),
@@ -63,20 +83,20 @@ def compile_release(
         f"{shape.format(type=ELEMENTS[index])}));\n"
         f"static_assert(!__is_same(decltype(probe_{name}()), "
         f"{shape.format(type=ELEMENTS[1 - index])}));"
-        for name, (shape, _) in SHAPES.items()
+        for name, (shape, _) in shapes.items()
     ]
     definitions = [
         f'extern "C" auto probe_{name}() -> {shape.format(type="api::Selected")} '
         f"{{ {body} }}"
-        for name, (shape, body) in SHAPES.items()
+        for name, (shape, body) in shapes.items()
     ]
     client = "\n".join(
         [
             '#include "api.hpp"',
             *assertions,
-            f"static_assert(__is_same(decltype({CONTROL}()), short));",
+            f"static_assert(__is_same(decltype({CONTROL}()), {control_expected}));",
             *definitions,
-            f'extern "C" auto {CONTROL}() -> control::Selected {{ return 0; }}',
+            f'extern "C" auto {CONTROL}() -> {control_type} {{ {control_body} }}',
         ]
     )
     run(
@@ -97,20 +117,30 @@ def compile_release(
         client,
     )
     symbols = run(["nm", "-D", "--defined-only", library], root).stdout
-    if {line.split()[-1] for line in symbols.splitlines()} != PROBES | {CONTROL}:
+    exports = {f"probe_{name}" for name in shapes} | {CONTROL}
+    if {line.split()[-1] for line in symbols.splitlines()} != exports:
         raise ValueError(f"unexpected exports in {library}")
     return inspect(library, header, backend, [flag])
 
 
-def replay(root: Path, cc: str, backend: str, *, reduced: bool = False) -> dict:
+def replay(
+    root: Path, cc: str, backend: str, *, reduced: bool = False, callbacks: bool = False
+) -> dict:
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME[EDITION])
     if standard is None:
         raise ValueError(f"{cc} cannot select {EDITION}")
     flag = f"-std={standard}"
+    shapes = CALLBACK_SHAPES if callbacks else SHAPES
+    probes = {f"probe_{name}" for name in shapes}
     states = tuple(product(range(2), repeat=2))
     releases = {
         state: compile_release(
-            root / f"{state[0]}-{state[1]}", cc, flag, backend, *state
+            root / f"{state[0]}-{state[1]}",
+            cc,
+            flag,
+            backend,
+            *state,
+            callbacks=callbacks,
         )
         for state in states
     }
@@ -121,12 +151,12 @@ def replay(root: Path, cc: str, backend: str, *, reduced: bool = False) -> dict:
     for old, new in product(chosen, repeat=2):
         findings = answer(releases[old], releases[new])["findings"]
         changed = {name for kind, name in findings if kind == "FUNC_RETURN_CHANGED"}
-        expected = PROBES if old[0] != new[0] else set()
+        expected = probes if old[0] != new[0] else set()
         if changed != expected:
             raise ValueError(
                 f"{backend} {old} to {new}: expected {sorted(expected)}, got {sorted(changed)}"
             )
-        for shape_id, (name, (shape, _)) in enumerate(SHAPES.items()):
+        for shape_id, (name, (shape, _)) in enumerate(shapes.items()):
             row = {
                 "shape": name,
                 "old": shape.format(type=ELEMENTS[old[0]]),
@@ -147,7 +177,7 @@ def replay(root: Path, cc: str, backend: str, *, reduced: bool = False) -> dict:
         "grammar": GRAMMAR_HEAD,
         "compiler": run([cc, "--version"], root).stdout.splitlines()[0],
         "backend": backend,
-        "reference_scenarios": len(SHAPES) * len(states) ** 2,
+        "reference_scenarios": len(shapes) * len(states) ** 2,
         "executed_scenarios": len(rows),
         "compact_rows": [compact[key] for key in certified],
     }
@@ -159,9 +189,16 @@ def main() -> None:
     parser.add_argument("--cc", default="clang++")
     parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--callbacks", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="abiforge-pack-index-returns-") as tmp:
-        receipt = replay(Path(tmp), args.cc, args.backend, reduced=args.reduced)
+        receipt = replay(
+            Path(tmp),
+            args.cc,
+            args.backend,
+            reduced=args.reduced,
+            callbacks=args.callbacks,
+        )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
 

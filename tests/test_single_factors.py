@@ -286,10 +286,11 @@ def test_inventory_emits_edition_specific_receipts_and_scoped_proofs(
         if entry["source"]
         in {"abiforge/run/pack_index_callable.py", "abiforge/run/pack_index_returns.py"}
     ]
-    assert len(pack_proofs) == 2
-    assert {entry["source"] for entry in pack_proofs} == {
-        "abiforge/run/pack_index_callable.py",
-        "abiforge/run/pack_index_returns.py",
+    assert len(pack_proofs) == 3
+    assert {(entry["source"], tuple(entry["arguments"])) for entry in pack_proofs} == {
+        ("abiforge/run/pack_index_callable.py", ()),
+        ("abiforge/run/pack_index_returns.py", ()),
+        ("abiforge/run/pack_index_returns.py", ("--callbacks",)),
     }
     for entry in pack_proofs:
         [proof] = entry["certificates"]

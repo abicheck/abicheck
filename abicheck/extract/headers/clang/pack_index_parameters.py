@@ -9,6 +9,7 @@ from typing import Any
 
 from ....model.fundamental_type import is_fundamental_type_spelling
 from .context import _Decl, qualified_name
+from .pack_index_callback_returns import resolve_callback_return
 from .typedefs import pack_index_alias_target
 
 _QUALIFIED = r"((?:::)?(?:[A-Za-z_]\w*::)+[A-Za-z_]\w*)"
@@ -35,12 +36,12 @@ class PackIndexAliases:
             self.by_name[qualified_name(alias)] = target
 
     def resolve_return(self, spelling: str) -> str | None:
-        """Resolve a qualified scalar alias with at most one outer indirection."""
+        """Resolve a qualified scalar alias in a supported return declarator."""
         if self.by_name and (match := _RETURN.fullmatch(spelling)):
             target = self.by_name.get(match[1].removeprefix("::"))
             if target and not any(char in target for char in "*&()[]"):
                 return f"{target} {match[2]}" if match[2] else target
-        return None
+        return resolve_callback_return(spelling, self.by_name)
 
     def resolve(self, param: Mapping[str, Any], *, global_scope: bool) -> str | None:
         if not self.by_id:

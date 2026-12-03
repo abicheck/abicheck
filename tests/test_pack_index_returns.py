@@ -12,7 +12,12 @@ from abicheck.model.declarations import Function
 from abicheck.storage.pack_index_parameters import capture_pack_index_returns
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.model.pack_indexing import ELEMENTS
-from abiforge.run.pack_index_returns import PROBES, SHAPES, compile_release, replay
+from abiforge.run.pack_index_returns import (
+    CALLBACK_SHAPES,
+    SHAPES,
+    compile_release,
+    replay,
+)
 from abiforge.run.single_factors import run
 from tests._abicheck_subprocess import abicheck_command
 from tests.test_pack_index_callable import _standard
@@ -36,12 +41,17 @@ def test_pack_index_return_extension_discards_conflicting_declarations() -> None
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-def test_pack_index_return_compact_schedule(tmp_path: Path, backend: str) -> None:
+@pytest.mark.parametrize("callbacks", [False, True], ids=["scalar", "callbacks"])
+def test_pack_index_return_compact_schedule(
+    tmp_path: Path, backend: str, callbacks: bool
+) -> None:
     _standard(tmp_path, backend)
     compact_root = tmp_path / "compact"
     compact_root.mkdir()
-    full = replay(tmp_path, "clang++", backend)
-    compact = replay(compact_root, "clang++", backend, reduced=True)
+    full = replay(tmp_path, "clang++", backend, callbacks=callbacks)
+    compact = replay(
+        compact_root, "clang++", backend, reduced=True, callbacks=callbacks
+    )
     assert full["executed_scenarios"] == 64
     assert compact["executed_scenarios"] == 16
     assert full["compact_rows"] == compact["compact_rows"]
@@ -49,18 +59,23 @@ def test_pack_index_return_compact_schedule(tmp_path: Path, backend: str) -> Non
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize("callbacks", [False, True], ids=["scalar", "callbacks"])
 def test_pack_index_returns_survive_live_and_saved_comparison(
-    tmp_path: Path, backend: str
+    tmp_path: Path, backend: str, callbacks: bool
 ) -> None:
     standard = _standard(tmp_path, backend)
     flag = f"-std={standard}"
     roots = [tmp_path / name for name in ("before", "after", "same")]
     saved = [root / "snapshot.json" for root in roots]
     legacy = tmp_path / "legacy.json"
+    shapes = CALLBACK_SHAPES if callbacks else SHAPES
+    probes = {f"probe_{name}" for name in shapes}
     for root, path, (index, spelling) in zip(
         roots, saved, ((0, 0), (1, 0), (0, 1)), strict=True
     ):
-        snapshot = compile_release(root, "clang++", flag, backend, index, spelling)
+        snapshot = compile_release(
+            root, "clang++", flag, backend, index, spelling, callbacks=callbacks
+        )
         save_snapshot(snapshot, path)
         if index == spelling == 0:
             for function in snapshot.declarations.functions:
@@ -103,11 +118,11 @@ def test_pack_index_returns_survive_live_and_saved_comparison(
             for row in json.loads(output.read_text(encoding="utf-8"))["changes"]
             if row["kind"] == "func_return_changed"
         }
-        assert set(changes) == (PROBES if expect_changes else set())
+        assert set(changes) == (probes if expect_changes else set())
         if expect_changes:
             for index, field in enumerate(("old_value", "new_value")):
                 checks = ['#include "api.hpp"']
-                for shape_name, (shape, _) in SHAPES.items():
+                for shape_name, (shape, _) in shapes.items():
                     symbol = f"probe_{shape_name}"
                     actual = changes[symbol][field]
                     assert actual == shape.format(type=ELEMENTS[index])

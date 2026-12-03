@@ -2722,12 +2722,31 @@ Clang 19.1.7 and 22.1.8 verify every release state on Linux x86-64. The
 [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
 preserves the return shape, ordered resolved types and return finding with
 **16 of 64 comparisons per frontend**. The compiler still checks all four
-release states in the compact replay. Returns of callable pointers and
-arbitrary dependent returns require separate coverage.
+release states in the compact replay.
 
 ```sh
 python -m abiforge.run.pack_index_returns pack-returns.json --backend clang
 python -m abiforge.run.pack_index_returns pack-returns-compact.json --backend castxml --reduced
+```
+
+With `--callbacks`, the replay checks C exports that return a function
+pointer. Four signatures place the selected scalar type in the inner result,
+the inner parameter, both slots, and both slots with a literal `noexcept`.
+CastXML uses the Clang type spelling when its XML return graph reaches a
+pack-index slot. The live and saved CLI comparisons compile the reported
+pointer types, including their exception specifications. The same-named
+alias in the control namespace selects a fixed type.
+
+The same [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+gives **16 of 64 comparisons per frontend** for the tagged callback
+signature, ordered resolved return types and return finding. Clang
+19.1.7 and 22.1.8 validate those four profiles. Fully pack-selected callback
+pointers returned through a named alias and arbitrary dependent callbacks
+remain open.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-callback-returns.json --callbacks --backend clang
+python -m abiforge.run.pack_index_returns pack-callback-returns-compact.json --callbacks --backend castxml --reduced
 ```
 
 ### C++26 pack-index expressions
