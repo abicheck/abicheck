@@ -11,7 +11,7 @@ from ....model.fundamental_type import is_fundamental_type_spelling
 from ..pack_index_returns import wrap_pack_index_return
 from .context import _Decl, qualified_name
 from .pack_index_callback_returns import resolve_callback_return
-from .typedefs import pack_index_alias_target
+from .typedefs import decorated_pack_return_alias, pack_index_alias_target
 
 _QUALIFIED = r"((?:::)?(?:[A-Za-z_]\w*::)+[A-Za-z_]\w*)"
 _POINTER = re.compile(rf"{_QUALIFIED}\s*\*")
@@ -34,6 +34,8 @@ class PackIndexAliases:
         for alias in aliases:
             target = pack_index_alias_target(alias.node)
             if target is None:
+                if decorated := decorated_pack_return_alias(alias.node):
+                    self.direct_returns[qualified_name(alias)] = decorated
                 continue
             name = qualified_name(alias)
             self.direct_returns[name] = target

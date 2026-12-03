@@ -179,17 +179,16 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     ),
     29: GenerationSpellingChange(
         "function types spell their calling convention and full signature: a "
-        "clang-written DW_AT_calling_convention on a DWARF subroutine type "
-        "(ms_abi), the castxml FunctionType node joined from the clang AST for a "
-        "field, typedef, parameter or return (castxml drops ms_abi/sysv_abi from "
-        "its XML), and a CodeView LF_PROCEDURE now spell "
-        "'void (*)(int) __attribute__((ms_abi))', and a DWARF or PDB procedure "
-        "spells 'ret (*)(params)' where it spelled the opaque 'fn(...)'. The stored "
-        "'fn(...)' cannot be rewritten to a signature, so no rewrite is sound; "
-        "policy/generation_drift_demotion.py demotes a stored 'fn(...)' against a "
-        "fresh declarator, and a convention present on one side only, when the "
-        "generations differ, is demoted as drift. A baseline holding callbacks is "
-        "re-dumped"
+        "clang-written DW_AT_calling_convention on a DWARF subroutine type (ms_abi), "
+        "the castxml FunctionType node joined from the clang AST for a field, typedef, "
+        "parameter or return (castxml drops ms_abi/sysv_abi from its XML), and a "
+        "CodeView LF_PROCEDURE now spell 'void (*)(int) __attribute__((ms_abi))', and "
+        "a DWARF or PDB procedure spells 'ret (*)(params)' where it spelled the opaque "
+        "'fn(...)'. The stored 'fn(...)' cannot be rewritten to a signature, so no "
+        "rewrite is sound; policy/generation_drift_demotion.py demotes a stored "
+        "'fn(...)' against a fresh declarator, and a convention present on one side "
+        "only, when the generations differ, is demoted as drift. A baseline holding "
+        "callbacks is re-dumped"
     ),
     30: GenerationSpellingChange(
         "a non-const variable declared inline with an arithmetic type "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     115: GenerationSpellingChange("Re-dump cv-qualified pack-selected returns."),
     116: GenerationSpellingChange("Re-dump pack-selected template owners."),
     117: GenerationSpellingChange("Re-dump pack-selected return alias chains."),
+    118: GenerationSpellingChange("Re-dump decorated pack-selected return aliases."),
 }

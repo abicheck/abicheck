@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from xml.etree.ElementTree import Element
+
 from ....model.fundamental_type import is_fundamental_type_spelling
 from ..pack_index_returns import wrap_pack_index_return
 from .context import CastxmlParserContext
@@ -12,6 +14,21 @@ _RETURN_INDIRECTION = {
     "ReferenceType": "&",
     "RValueReferenceType": "&&",
 }
+_ALIAS_MODIFIERS = {"CvQualifiedType", "PointerType", "ArrayType"}
+
+
+def _apply_return_modifier(target: str, modifier: Element) -> str | None:
+    if modifier.tag == "PointerType":
+        return wrap_pack_index_return(target, "*")
+    if modifier.tag == "ArrayType":
+        last = modifier.get("max", "")
+        if modifier.get("min") == "0" and last.isdecimal() and len(last) <= 20:
+            return wrap_pack_index_return(target, "", extent=int(last) + 1)
+        return None
+    if modifier.get("restrict") == "1":
+        return None
+    qualifiers = tuple(q for q in ("const", "volatile") if modifier.get(q) == "1")
+    return wrap_pack_index_return(target, "", qualifiers) if qualifiers else None
 
 
 def _pack_target(
@@ -25,9 +42,14 @@ def _pack_target(
         return None
     target_id = alias.get("type", "")
     target = ctx.resolve(target_id)
+    modifier = None
     if follow_chain:
         seen = {type_id}
-        while target is not None and target.tag in {"Typedef", "ElaboratedType"}:
+        while target is not None:
+            if target.tag in _ALIAS_MODIFIERS and modifier is None:
+                modifier = target
+            elif target.tag not in {"Typedef", "ElaboratedType"}:
+                break
             if target_id in seen:
                 return None
             seen.add(target_id)
@@ -38,7 +60,10 @@ def _pack_target(
         and target.tag == "Unimplemented"
         and target.get("type_class") == "PackIndexing"
     ):
-        return ctx.vector_spellings.get(target_id)
+        spelling = ctx.vector_spellings.get(target_id)
+        if spelling is not None and modifier is not None:
+            return _apply_return_modifier(spelling, modifier)
+        return spelling
     return None
 
 

@@ -59,6 +59,7 @@ ReturnMode = Literal[
     "cv-callbacks",
     "template-owners",
     "alias-chains",
+    "decorated-aliases",
 ]
 
 
@@ -69,6 +70,29 @@ class ReturnProfile(NamedTuple):
 
 
 def return_profiles(mode: ReturnMode) -> dict[str, ReturnProfile]:
+    if mode == "decorated-aliases":
+        return {
+            "qualified": ReturnProfile(
+                "api::Qualified &",
+                ("int (*const &)(char)", "long (*const &)(char)"),
+                "static api::Qualified value = nullptr; return value;",
+            ),
+            "pointer": ReturnProfile(
+                "api::Pointer",
+                ("int (**)(char)", "long (**)(char)"),
+                "return nullptr;",
+            ),
+            "table_ref": ReturnProfile(
+                "api::Table &",
+                ("int (*(&)[2])(char)", "long (*(&)[2])(char)"),
+                "static api::Table value; return value;",
+            ),
+            "table_pointer": ReturnProfile(
+                "api::Relay *",
+                ("int (*(*)[2])(char)", "long (*(*)[2])(char)"),
+                "return nullptr;",
+            ),
+        }
     if mode == "alias-chains":
         return {
             "value": ReturnProfile(
@@ -213,7 +237,27 @@ def compile_release(
     library = root / "libprobe.so"
     expr = (str(index), f"0 + {index}")[spelling]
     profiles = return_profiles(mode)
-    if mode == "alias-chains":
+    if mode == "decorated-aliases":
+        aliases = [
+            "namespace seed { using Selected = Pick<Index, int (*)(char), long (*)(char)>; }",
+            "namespace api {",
+            "using Qualified = seed::Selected const;",
+            "using Pointer = seed::Selected *;",
+            "using Table = seed::Selected[2];",
+            "typedef Table Relay;",
+            "}",
+            "namespace control {",
+            "using Fixed = Pick<Index, void (*)(short), void (*)(short)>;",
+            "using Table = Fixed[2];",
+            "}",
+        ]
+        stable = "void (*(&)[2])(short)"
+        control = ReturnProfile(
+            "control::Table &",
+            (stable, stable),
+            "static control::Table value; return value;",
+        )
+    elif mode == "alias-chains":
         aliases = [
             "struct Result {};",
             "struct Owner {};",
@@ -483,6 +527,12 @@ def main() -> None:
     )
     modes.add_argument(
         "--alias-chains", dest="mode", action="store_const", const="alias-chains"
+    )
+    modes.add_argument(
+        "--decorated-aliases",
+        dest="mode",
+        action="store_const",
+        const="decorated-aliases",
     )
     parser.set_defaults(mode="scalar")
     args = parser.parse_args()

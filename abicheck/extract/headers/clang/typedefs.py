@@ -31,6 +31,7 @@ from ....model.abi_fundamental import AbiFundamental
 from ....model.fact import Fact
 from ....model.fundamental_type import is_fundamental_type_spelling
 from ...builtin_abi import builtin_type_fact
+from ..pack_index_returns import wrap_pack_index_return
 from .ast_inner import ast_inner
 from .context import _Decl, is_builtin_file
 from .qualifiers import desugared_qualtype
@@ -88,8 +89,54 @@ def pack_index_alias_target(node: dict[str, Any]) -> str | None:
         if kind == "PackIndexingType":
             if is_fundamental_type_spelling(target) or _selects_callable_pointer(child):
                 return target
-        if kind in {"ElaboratedType", "TemplateSpecializationType", "TypedefType"}:
+        if kind in _PACK_ALIAS_WRAPPERS:
             stack.extend(ast_inner(child))
+    return None
+
+
+_PACK_ALIAS_WRAPPERS = {"ElaboratedType", "TemplateSpecializationType", "TypedefType"}
+_RETURN_ALIAS_MODIFIERS = {"QualType", "PointerType", "ConstantArrayType"}
+
+
+def decorated_pack_return_alias(node: dict[str, Any]) -> str | None:
+    """Apply one modifier from a declared return alias to its selected callable."""
+    if node.get("kind") not in {"TypeAliasDecl", "TypedefDecl"}:
+        return None
+    pending: list[tuple[Any, dict[str, Any] | None]] = [
+        (child, None) for child in ast_inner(node)
+    ]
+    while pending:
+        child, modifier = pending.pop()
+        if not isinstance(child, dict):
+            continue
+        kind = child.get("kind")
+        if (
+            kind == "PackIndexingType"
+            and modifier is not None
+            and _selects_callable_pointer(child)
+        ):
+            spelling = (child.get("type") or {}).get("qualType")
+            if isinstance(spelling, str):
+                return _apply_return_modifier(spelling, modifier)
+        if kind in _PACK_ALIAS_WRAPPERS:
+            pending.extend((n, modifier) for n in ast_inner(child))
+        elif modifier is None and kind in _RETURN_ALIAS_MODIFIERS:
+            pending.extend((n, child) for n in ast_inner(child))
+    return None
+
+
+def _apply_return_modifier(target: str, modifier: dict[str, Any]) -> str | None:
+    kind = modifier.get("kind")
+    if kind == "PointerType":
+        return wrap_pack_index_return(target, "*")
+    if kind == "ConstantArrayType":
+        extent = modifier.get("size")
+        if isinstance(extent, int):
+            return wrap_pack_index_return(target, "", extent=extent)
+        return None
+    qualifiers = (modifier.get("qualifiers") or "").split()
+    if qualifiers and set(qualifiers) <= {"const", "volatile"}:
+        return wrap_pack_index_return(target, "", tuple(qualifiers))
     return None
 
 

@@ -2832,8 +2832,7 @@ lvalue reference with a nested callback parameter, and an rvalue reference
 to a member function pointer. CastXML follows typedef and elaborated type
 nodes by identity to the joined pack selection. Both frontends recognize
 traditional typedef declarations. A same-named chain in another namespace
-retains a fixed callback. Qualifiers or indirections introduced within an
-intermediate alias require separate coverage.
+retains a fixed callback.
 
 The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
 retains **16 of 64 per-export observations** for these four profiles, the
@@ -2844,6 +2843,26 @@ recompile the exact reported types.
 ```sh
 python -m abiforge.run.pack_index_returns pack-alias-chains.json --alias-chains --backend clang
 python -m abiforge.run.pack_index_returns pack-alias-chains-compact.json --alias-chains --backend castxml --reduced
+```
+
+With `--decorated-aliases`, an intermediate alias contributes one type
+modifier. Four profiles cover a const-qualified callback pointer returned
+by reference, an aliased pointer to the selected callback pointer, and
+reference and pointer returns through a fixed-size array alias. Both
+readers compose the modifier with the selected type, placing outer
+indirection inside parentheses before the array bound. A separate
+namespace provides an unchanged callback array as a control.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for these four profiles, the
+ordered declared return types, and `FUNC_RETURN_CHANGED`. Clang 19.1.7 and
+22.1.8 compile all four release states. Live and saved comparisons
+recompile the exact return spellings. Intermediate aliases with multiple
+type-changing layers remain open.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-decorated-aliases.json --decorated-aliases --backend clang
+python -m abiforge.run.pack_index_returns pack-decorated-aliases-compact.json --decorated-aliases --backend castxml --reduced
 ```
 
 ### C++26 pack-index expressions

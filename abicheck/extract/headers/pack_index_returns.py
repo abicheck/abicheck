@@ -13,19 +13,26 @@ from ...model.fundamental_type import is_fundamental_type_spelling
 
 # Match the pointer's own group, leaving the method's trailing cv intact.
 _CV = r"(?:const|volatile)"
-_CALLABLE_POINTER_TAIL = re.compile(rf"\s*(?P<cv>{_CV}(?:\s+{_CV})*)?\s*(?=\)\s*\()")
+_CALLABLE_POINTER_TAIL = re.compile(
+    rf"\s*(?P<cv>{_CV}(?:\s+{_CV})*)?\s*(?P<bound>\[[0-9]+\])?(?=\)\s*\()"
+)
 
 
 def wrap_pack_index_return(
-    target: str | None, operator: str, qualifiers: tuple[str, ...] = ()
+    target: str | None,
+    operator: str,
+    qualifiers: tuple[str, ...] = (),
+    *,
+    extent: int | None = None,
 ) -> str | None:
-    """Apply pointer-level cv and one outer indirection to a selected callable."""
+    """Spell cv, an array bound, or outer indirection at the callable declarator."""
     if not target:
         return None
-    if not (operator or qualifiers):
+    if not (operator or qualifiers or extent is not None):
         return target
     if (
-        not qualifiers
+        extent is None
+        and not qualifiers
         and is_fundamental_type_spelling(target)
         and not any(char in target for char in "*&()[]")
     ):
@@ -43,12 +50,20 @@ def wrap_pack_index_return(
         ):
             cv = set((pointer["cv"] or "").split()).union(qualifiers)
             inner = " ".join(q for q in ("const", "volatile") if q in cv)
+            bound = pointer["bound"] or ""
+            if extent is not None:
+                if bound or extent <= 0:
+                    return None
+                bound = f"[{extent}]"
+            if bound and operator:
+                operator = f"({operator})"
             outer = f" {operator}" if inner and operator else operator
             return (
                 base
                 + declarator[: sigil + 1]
                 + inner
                 + outer
+                + bound
                 + declarator[pointer.end() :]
             )
     return None
