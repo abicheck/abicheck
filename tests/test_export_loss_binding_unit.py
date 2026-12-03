@@ -223,4 +223,6 @@ def test_adjustment_thunk_loss_uses_stored_binding(tmp_path, binding, severity, 
     assert audit["rules"] == [{"rule": 1, "expected_binding": "weak", "reason": reason}]
     assert audit["original_category"] == "breaking"
     assert audit["binding_source"] == ("old_elf_dynsym" if binding else None)
-    assert f"rule 1 (weak) {reason.replace('_', ' ')}" in markdown.read_text()
+    assert f"rule 1 (weak) {reason.replace('_', ' ')}" in markdown.read_text(
+        encoding="utf-8"
+    )

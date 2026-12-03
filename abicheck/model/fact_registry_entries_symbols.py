@@ -348,9 +348,9 @@ SYMBOL_FACTS: list[FactDefinition] = [
         reportable=True,
         lifecycle=FactLifecycle.PERSISTED,
         notes=(
-            "True for a compiler-generated declaration. CastXML reads the "
-            "artificial XML attribute. Clang records implicit equality from "
-            "defaulted member and hidden-friend comparisons."
+            "CastXML reads its artificial attribute. Clang recognizes synthesized "
+            "equality declarations, including deleted defaulted hidden friends "
+            "retained by the AST walk. Other implicit declarations are omitted."
         ),
     ),
     _E(

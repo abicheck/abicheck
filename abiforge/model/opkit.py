@@ -119,6 +119,9 @@ class EditOp:
     # layout model gives. Applied before ``rules``; ``precondition`` names the
     # configs the model does not cover, so none is guessed.
     exact: Callable[[Config], Mapping[str, object]] | None = None
+    # For a dialect rebuild, the old header's ABI can vary with the consumer's
+    # standard. Use the edit's baseline range to keep the old pair linkable.
+    consumer_uses_baseline_standards: bool = False
 
     def applies_to(self, seed: Seed) -> bool:
         if seed.gate_role is not None and seed.gate_role not in self.roles:
@@ -139,7 +142,7 @@ class EditOp:
     def consumer_gap(self, std: Standard) -> str | None:
         """Why a consumer built with *std* cannot compile the edit's header, or None.
 
-        Only the edit's language features gate a consumer. The consumer compiles
+        Ordinarily only the edit's language features gate a consumer. It compiles
         the *old* header (``exec``), which a standard range does not change: an
         edit that a later standard defines (an inline variable under C++14, say)
         leaves the old declaration valid in C++14, so that consumer's source
@@ -148,6 +151,10 @@ class EditOp:
         for feat in self.features:
             if not has_feature(std, feat):
                 return f"the edited header needs {feat}, which the consumer's {std.name} lacks"
+        if self.consumer_uses_baseline_standards and not in_standards(
+            self.standards, std
+        ):
+            return f"the old header requires a matching ABI dialect for {std.name} consumers"
         return None
 
     def standard_ok(self, std: Standard) -> bool:

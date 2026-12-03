@@ -100,7 +100,12 @@ def scope_buckets() -> dict[str, list[str]]:
     """Bucket id -> the ChangeKind names it holds (first claim; see ``buckets_of``)."""
     out: dict[str, list[str]] = {b.id: [] for b in SCOPE_BUCKETS}
     for name, value, module in checker.kind_catalog():
-        out[buckets_of(value, module)[0].id].append(name)
+        buckets = buckets_of(value, module)
+        if len(buckets) != 1:
+            raise ValueError(
+                f"{name} must have one coverage scope bucket, got {[b.id for b in buckets]}"
+            )
+        out[buckets[0].id].append(name)
     return out
 
 

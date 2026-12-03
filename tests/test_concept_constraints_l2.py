@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -180,17 +181,19 @@ def test_saved_public_concept_removal_gates_compare(tmp_path: Path, backend: str
     if any(shutil.which(tool) is None for tool in ("g++", "clang++", backend)):
         pytest.skip(f"requires GCC, Clang and the {backend} backend")
     files = []
+    macho = sys.platform == "darwin"
     for side, declaration in (("old", _ADDABLE), ("new", "")):
         root = tmp_path / side
         root.mkdir()
         api = root / "api.hpp"
-        lib = root / "libprobe.so"
+        lib = root / ("libprobe.dylib" if macho else "libprobe.so")
         api.write_text(declaration + 'extern "C" int anchor();\n')
         run(
             [
                 "g++",
                 "-std=c++20",
                 "-shared",
+                *([f"-Wl,-install_name,@rpath/{lib.name}"] if macho else []),
                 "-fPIC",
                 "-s",
                 "-x",

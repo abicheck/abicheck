@@ -18,7 +18,9 @@ from typing import Any
 
 from abiforge.model.expect import Rule
 from abiforge.model.opkit import (
+    _OFFSET,
     _REMOVED,
+    _SIZE,
     BUILD_RECORD,
     Edit,
     EditOp,
@@ -734,6 +736,12 @@ _TYPES = (
                 },
                 "-fpack-struct=1 already packs ctx (b at offset 1): the "
                 "attribute changes no layout",
+            ),
+            Rule(
+                lambda c: c.stripped and c.flags.bits == 32,
+                {"expected": frozenset(), "any_of": (_OFFSET, _SIZE)},
+                "32-bit header comparisons report the changed offset and size. "
+                "The specialized packing finding requires LP64 or DWARF.",
             ),
         ),
     ),

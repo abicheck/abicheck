@@ -2394,7 +2394,7 @@
    "input": "python-version",
    "status": "live",
    "required": false,
-   "default": "3.13"
+   "default": "3.14"
   },
   {
    "id": "action:install-deps",
@@ -2834,7 +2834,7 @@
    "input": "python-version",
    "status": "live",
    "required": false,
-   "default": "3.13"
+   "default": "3.14"
   },
   {
    "id": "actions/baseline:libraries",
@@ -2986,7 +2986,7 @@
    "input": "python-version",
    "status": "live",
    "required": false,
-   "default": "3.13"
+   "default": "3.14"
   },
   {
    "id": "actions/baseline:install-deps",
@@ -3466,7 +3466,7 @@
    "input": "python-version",
    "status": "live",
    "required": false,
-   "default": "3.13"
+   "default": "3.14"
   },
   {
    "id": "actions/check-target:install-deps",
@@ -3674,7 +3674,7 @@
    "input": "python-version",
    "status": "live",
    "required": false,
-   "default": "3.13"
+   "default": "3.14"
   },
   {
    "id": "actions/compare-clients:sdk",
@@ -3731,6 +3731,14 @@
    "status": "live",
    "required": false,
    "default": null
+  },
+  {
+   "id": "actions/compare-clients:python-version",
+   "action": "actions/compare-clients",
+   "input": "python-version",
+   "status": "live",
+   "required": false,
+   "default": "3.14"
   },
   {
    "id": "actions/fetch-main-snapshot:workflow",
@@ -3810,7 +3818,7 @@
    "input": "python-version",
    "status": "live",
    "required": false,
-   "default": "3.13"
+   "default": "3.14"
   },
   {
    "id": "actions/main-snapshot:library",
@@ -3882,7 +3890,7 @@
    "input": "python-version",
    "status": "live",
    "required": false,
-   "default": "3.13"
+   "default": "3.14"
   },
   {
    "id": "actions/report:report",
@@ -4066,7 +4074,7 @@
    "input": "python-version",
    "status": "live",
    "required": false,
-   "default": "3.13"
+   "default": "3.14"
   },
   {
    "id": "actions/report:abicheck-version",
@@ -4218,7 +4226,7 @@
    "input": "python-version",
    "status": "live",
    "required": false,
-   "default": "3.13"
+   "default": "3.14"
   },
   {
    "id": "actions/stage-baseline:baseline-path",
@@ -4259,6 +4267,14 @@
    "status": "live",
    "required": false,
    "default": "false"
+  },
+  {
+   "id": "actions/stage-baseline:python-version",
+   "action": "actions/stage-baseline",
+   "input": "python-version",
+   "status": "live",
+   "required": false,
+   "default": "3.14"
   },
   {
    "id": "actions/verify-baseline-source:mode",
@@ -4355,6 +4371,14 @@
    "status": "live",
    "required": false,
    "default": "${{ github.token }}"
+  },
+  {
+   "id": "actions/verify-baseline-source:python-version",
+   "action": "actions/verify-baseline-source",
+   "input": "python-version",
+   "status": "live",
+   "required": false,
+   "default": "3.14"
   },
   {
    "id": "actions/verify-source-run:source-run-id",
@@ -4506,7 +4530,7 @@
    "input": "python-version",
    "status": "live",
    "required": false,
-   "default": "3.13"
+   "default": "3.14"
   },
   {
    "id": "actions/verify-source-run:abicheck-version",
@@ -4956,7 +4980,7 @@
    "input": "python-version",
    "status": "live",
    "required": false,
-   "default": "3.13"
+   "default": "3.14"
   },
   {
    "id": "workflow:check-single.yml:install-deps",
@@ -5068,7 +5092,7 @@
    "input": "python-version",
    "status": "live",
    "required": false,
-   "default": "3.13"
+   "default": "3.14"
   },
   {
    "id": "workflow:check-project.yml:header",

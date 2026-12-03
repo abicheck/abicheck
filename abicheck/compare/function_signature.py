@@ -18,33 +18,18 @@
 ``FUNC_PARAMS_CHANGED``/``FUNC_REF_QUAL_CHANGED``/``FUNC_VARIADIC_ADDED``/
 ``FUNC_VARIADIC_REMOVED``).
 
-**What the IR carries.** ``CanonicalEntity.return_type_spelling``/
-``parameter_type_spellings``/``parameter_kinds``/``ref_qualifier``/
-``is_variadic`` -- an in-memory, comparison-time projection that is never
-persisted (``storage/semantic_ir_codec.PROJECTION_FACTS``). The
-spellings are the producer's own rather than canonicalized, because the cv-
-and scalar-equivalence predicates below decide on raw spellings; storing a
-canonical form would change what they decide. A paired declaration is
-re-projected over its occurrence at comparison time
-(``model/semantic_ir_function_signature.with_declaration_signature``), so a
-loaded occurrence (which carries none of these facts), or one edited after
-load, reaches this module with the declaration's own facts.
+**What the IR carries.** The comparison-time signature projection is not
+persisted (see `storage/semantic_ir_codec.PROJECTION_FACTS`). It keeps the
+producer's raw spellings to preserve cv and scalar-equivalence decisions.
 
-**Authority, per side** (the T3 rule the record-layout and variable cohorts
-follow): a function is read from its side's ``SemanticIR`` occurrence for
-its ``entity_id`` when that occurrence carries a signature, with the
-declaration re-projected over it as above. A function the IR cannot speak
-for -- no ``entity_id``, no occurrence, an occurrence without a signature, or
-a side with no function occurrences at all -- is projected through the
-legacy adapter (``semantic_ir_legacy_adapter.legacy_function_signature_entity``)
-with the same formula. Nothing re-reads a ``Function``'s signature fields here.
+**Authority, per side.** Use the named IR occurrence when it carries a
+signature and re-project the current declaration over it. The legacy adapter
+projects the same facts for functions with no usable occurrence. This handles
+both loaded signatures and declarations edited after loading.
 
-**This module may not read a function's signature off ``Function``**, nor a
-snapshot's functions: ``scripts/semantic_ir_cutover.py`` forbids
-``return_type``/``params``/``functions``/``function_map`` reads here. The
-gate is name-based, and ``ref_qualifier``/``is_variadic`` are also the IR
-facts' own names, so those two are held by review rather than the scan. Pairing stays with the caller's
-``SymbolIdentityIndex``.
+The cutover gate (`scripts/semantic_ir_cutover.py`) forbids direct reads of
+`return_type`, `params`, `functions` and `function_map` here. Pairing stays
+with the caller's `SymbolIdentityIndex`.
 """
 
 from __future__ import annotations
@@ -60,7 +45,7 @@ from ..model.cc_attributes import is_cc_attribute
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.fact import Fact
 from ..model.identity import EntityKind
-from ..model.return_evidence import contextual_return_spelling
+from ..model.return_evidence import CLANG_CONTEXTUAL_RETURN, contextual_return_spelling
 from ..model.semantic_ir import CanonicalEntity, SemanticIR
 from ..model.semantic_ir_function_signature import with_declaration_signature
 from ..model.semantic_ir_index import SemanticIRIndex
@@ -161,6 +146,9 @@ class FunctionSignatureIndex:
     #: function's views once; the entity is held so its ``id`` stays unique.
     views: dict[int, list[Any]] = field(default_factory=dict)
     enum_names: frozenset[str] = frozenset()
+    contextual_views: dict[int, tuple[Function, FunctionSignature]] = field(
+        default_factory=dict
+    )
 
     def entity_for(self, fn: Function) -> CanonicalEntity | None:
         entity = self.projected.get(id(fn))
@@ -181,11 +169,26 @@ class FunctionSignatureIndex:
         if entry[1] is None:
             entry[1] = signature_of(entry[0])
         sig: FunctionSignature = entry[1]
-        resolved = enum_parameter_spellings(fn, self.enum_names)
-        ret = contextual_return_spelling(fn)
-        if not resolved and ret is None:
+        uses_enum_context = bool(self.enum_names) and fn.is_extern_c
+        identities = fn.return_type_identities_fact
+        has_contextual_return = (
+            identities is not None and identities.producer == CLANG_CONTEXTUAL_RETURN
+        )
+        if not uses_enum_context and not has_contextual_return:
             return sig
-        return replace(sig, resolved_enum_types=resolved, resolved_return_spelling=ret)
+        cached = self.contextual_views.get(id(fn))
+        if cached is not None and cached[0] is fn:
+            return cached[1]
+        resolved = (
+            enum_parameter_spellings(fn, self.enum_names) if uses_enum_context else None
+        )
+        ret = contextual_return_spelling(fn) if has_contextual_return else None
+        if resolved or ret is not None:
+            sig = replace(
+                sig, resolved_enum_types=resolved, resolved_return_spelling=ret
+            )
+        self.contextual_views[id(fn)] = (fn, sig)
+        return sig
 
     def parameters_for(self, fn: Function) -> ParameterView:
         """``parameter_view(self.entity_for(fn))``, built once per entity."""
@@ -288,11 +291,15 @@ def function_signature_index(
     index = memoized(
         "function_signature_ir_index", ir_used, None, partial(SemanticIRIndex, ir_used)
     )
+    enum_names = frozenset(e.qualified_name or e.name for e in enums if e.name)
     return FunctionSignatureIndex(
         index=index,
         projected=projected,
         views=views,
-        enum_names=frozenset(e.qualified_name or e.name for e in enums if e.name),
+        enum_names=enum_names,
+        contextual_views=memoized(
+            "function_signature_contextual_views", ir_used, enum_names, dict
+        ),
     )
 
 

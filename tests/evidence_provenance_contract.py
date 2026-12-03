@@ -102,6 +102,9 @@ PROVENANCE_PER_FINDING: frozenset[str] = frozenset()
 PROVENANCE_UNVERIFIED = frozenset(
     {
         "abi_equivalent_type_changed",
+        "aggregate_designator_order_changed",
+        "module_reexport_added",
+        "module_reexport_removed",
         "func_return_covariant_narrowed",
         "abi_relevant_build_flag_changed",
         "abi_surface_explosion",

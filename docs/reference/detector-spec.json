@@ -1870,7 +1870,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "module_reexport_added",
       "examples": ""
     },
@@ -1879,7 +1879,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "unspecified",
+      "min_evidence": "L2",
       "doc_slug": "module_reexport_removed",
       "examples": ""
     },

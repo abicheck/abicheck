@@ -9,6 +9,13 @@ from typing import Any
 from ..model.declarations import Function
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
+__all__ = [
+    "MODULE_FUNCTION_EXPORTS",
+    "ModuleExports",
+    "capture_module_exports",
+    "restore_module_exports",
+]
+
 ModuleExports = dict[str, tuple[str, bool]]
 
 

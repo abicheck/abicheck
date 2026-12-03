@@ -286,42 +286,46 @@ def test_derive_l2_include_dirs_honors_config_compile_db(tmp_path):
     assert str(inc) in dirs
 
 
-def test_derive_l2_include_dirs_expands_redacted_home_paths(tmp_path):
-    # CompileDbAdapter redacts home-rooted paths (a CI runner's
-    # /home/runner/work) to a literal ``~`` via DEFAULT_REDACTION. The fallback
-    # must expand ~ back before the existence check, or every home-rooted include
-    # dir — the exact CI case it targets — is dropped. Use a real dir under $HOME
-    # so the adapter redacts it and the helper has to un-redact it.
+def test_derive_l2_include_dirs_expands_redacted_home_paths(tmp_path, monkeypatch):
+    # Use a writable test home for redaction and expansion. The real include
+    # directory is discoverable only after the recorded ~ path is expanded.
     import os
-    import tempfile
 
     from abicheck.buildsource.inline import derive_l2_include_dirs
+    from abicheck.buildsource.redaction import DEFAULT_REDACTION
 
-    home = Path(os.path.expanduser("~"))
-    with tempfile.TemporaryDirectory(dir=home) as home_dir:
-        inc = Path(home_dir) / "inc"
-        inc.mkdir()
-        src = tmp_path / "foo.c"
-        src.write_text("int foo(void){return 0;}\n", encoding="utf-8")
-        # `arguments` array (not `command`) so a Windows `C:\...` home path is not
-        # shell-split; the absolute home path is what the adapter redacts to ~/...
-        (tmp_path / "compile_commands.json").write_text(
-            json.dumps(
-                [
-                    {
-                        "directory": str(tmp_path),
-                        "file": str(src),
-                        "arguments": ["cc", f"-I{inc}", "-c", str(src)],
-                    }
-                ]
-            ),
-            encoding="utf-8",
-        )
-        dirs, _ = derive_l2_include_dirs(build_info=None, sources=tmp_path)
-        # The returned path must be the real, expanded dir (usable by castxml/clang),
-        # not the ~-prefixed redacted form.
-        assert str(inc) in dirs
-        assert not any(d.startswith("~") for d in dirs)
+    home = tmp_path / "test-home"
+    inc = home / "inc"
+    inc.mkdir(parents=True)
+    monkeypatch.setattr(DEFAULT_REDACTION, "home_replacements", {str(home): "~"})
+    expanduser = os.path.expanduser
+    expanded_paths: list[str] = []
+
+    def expand_test_include(path):
+        if path in {"~/inc", r"~\inc"}:
+            expanded_paths.append(path)
+            return str(inc)
+        return expanduser(path)
+
+    monkeypatch.setattr(os.path, "expanduser", expand_test_include)
+    src = tmp_path / "foo.c"
+    src.write_text("int foo(void){return 0;}\n", encoding="utf-8")
+    (tmp_path / "compile_commands.json").write_text(
+        json.dumps(
+            [
+                {
+                    "directory": str(tmp_path),
+                    "file": str(src),
+                    "arguments": ["cc", f"-I{inc}", "-c", str(src)],
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    dirs, _ = derive_l2_include_dirs(build_info=None, sources=tmp_path)
+    assert expanded_paths
+    assert str(inc) in dirs
+    assert not any(d.startswith("~") for d in dirs)
 
 
 def test_derive_l2_include_dirs_empty_when_no_build(tmp_path):

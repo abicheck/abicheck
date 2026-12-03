@@ -7,6 +7,8 @@ from collections.abc import Iterable, Mapping
 
 from ..model.declarations import Function
 
+__all__ = ["PackIndexTable", "capture_pack_index_types", "restore_pack_index_types"]
+
 PackIndexTable = dict[str, list[str | None] | None]
 
 

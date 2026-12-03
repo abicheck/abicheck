@@ -9,6 +9,8 @@ from typing import Any
 from ..model.entities import RecordType
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
+__all__ = ["CXX_DESIGNATOR_ORDERS", "capture_record_values"]
+
 
 def capture_record_values(
     records: Iterable[RecordType], attribute: str

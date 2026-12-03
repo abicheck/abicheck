@@ -192,9 +192,15 @@ def _entity_module_paths(header_backend_dir: Path) -> list[Path]:
 
 def castxml_evidence() -> dict[str, dict[str, Evidence]]:
     """What the castxml backend (``extract/headers/castxml/``) populates."""
-    return scan_backend_evidence(
+    evidence = scan_backend_evidence(
         _entity_module_paths(PKG_DIR / "extract" / "headers" / "castxml")
     )
+    # Function.__post_init__ bridges the typed observation to the scalar.
+    functions = evidence["Function"]
+    functions.setdefault(
+        "is_explicit", functions.get("is_explicit_fact", Evidence.ABSENT)
+    )
+    return evidence
 
 
 def clang_evidence() -> dict[str, dict[str, Evidence]]:
