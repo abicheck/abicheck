@@ -10,7 +10,7 @@ from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from abiforge.checkers.abicheck import judged
+from abiforge.checkers.abicheck import CHECKER
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.hidden_friend_equality import (
     CLIENTS,
@@ -106,7 +106,8 @@ def build(
 def _check(
     backend: str, old: AbiSnapshot, new: AbiSnapshot, before: State, after: State
 ) -> None:
-    verdict, _, _, findings = judged(old, new)
+    judgement = CHECKER.judge(old, new)
+    verdict, findings = judgement.verdict, judgement.findings
     exact = sorted(f.kind for f in findings if f.symbol == SYMBOL)
     want = {
         (State.CALLABLE, State.DELETED): {"FUNC_DELETED"},

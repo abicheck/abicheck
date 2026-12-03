@@ -14,7 +14,7 @@ from collections import Counter
 from functools import cache
 from pathlib import Path
 
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 from formal.experiments.language_scenarios import TABLE, check_source
 
 POINTERS = ("int **", "int *const *", "const int **", "const int *const *")
@@ -325,8 +325,14 @@ def run(cc, cxx, backends, work):
             )
             case["checks"] = {}
             for backend in backends:
-                verdict, _, _, findings = judged(
+                _judgement = CHECKER.judge(
                     extract(*before, backend), extract(*after, backend)
+                )
+                verdict, _, _, findings = (
+                    _judgement.verdict,
+                    _judgement.kinds,
+                    _judgement.disclosed,
+                    _judgement.findings,
                 )
                 status, reason = score(case, verdict, findings)
                 case["checks"][backend] = dict(

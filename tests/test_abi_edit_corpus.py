@@ -279,7 +279,7 @@ def test_known_mismatches_cover_real_default_cells() -> None:
         for k in KNOWN
         for seed in k.seeds
         for evidence in EVIDENCE
-        if k.when(
+        if k.when.matches(
             cfg := dataclasses.replace(
                 default_config(SEED_BY_NAME[seed].lang, placeholder), evidence=evidence
             )

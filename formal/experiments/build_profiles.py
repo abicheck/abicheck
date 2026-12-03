@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 
 # Packing is observed without passing differently laid-out objects across the ABI.
 LAYOUT = """
@@ -228,7 +228,13 @@ def observe(work, case, row):
             stdout=result.stdout.strip(),
             stderr=result.stderr.strip(),
         )
-    verdict, kinds, _, _ = judged(*snapshots)
+    _judgement = CHECKER.judge(*snapshots)
+    verdict, kinds, _, _ = (
+        _judgement.verdict,
+        _judgement.kinds,
+        _judgement.disclosed,
+        _judgement.findings,
+    )
     row.update(verdict=verdict, kinds=sorted(kinds))
     before, after = row["old"], row["new"]
     if before["code"] != 0:

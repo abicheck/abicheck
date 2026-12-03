@@ -8,7 +8,7 @@ from pathlib import Path
 
 from probe import CXX, replay
 
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 
 
 def measure(root, backend):
@@ -27,7 +27,13 @@ def measure(root, backend):
         )
         if label == "baseline":
             baseline = current
-        verdict, _, _, findings = judged(baseline, current)
+        _judgement = CHECKER.judge(baseline, current)
+        verdict, _, _, findings = (
+            _judgement.verdict,
+            _judgement.kinds,
+            _judgement.disclosed,
+            _judgement.findings,
+        )
         required = set()
         if label in ("fields", "both"):
             required.add(("TYPE_FIELD_OFFSET_CHANGED", "Record"))
