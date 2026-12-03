@@ -12,7 +12,7 @@ from pathlib import Path
 from abicheck.probe_harness import parse_probe_spec, run_probe_matrix
 from abicheck.serialization import save_snapshot
 from abicheck.workflows.findings import matrix_snapshot_to_json
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 from abiforge.model.client_type_matrix import (
     array_client,
     constructor_client,
@@ -167,7 +167,13 @@ def replay(work, cc, cxx):
         for backend in ("clang", "castxml"):
             a, old_path, old_matrix, old_results = extract(family, old, 3, backend)
             b, new_path, new_matrix, new_results = extract(family, new, 7, backend)
-            verdict, kinds, _, _ = judged(a, b)
+            _judgement = CHECKER.judge(a, b)
+            verdict, kinds, _, _ = (
+                _judgement.verdict,
+                _judgement.kinds,
+                _judgement.disclosed,
+                _judgement.findings,
+            )
             report = work / "compare.json"
             data, exit_code = compare_with_clients(
                 old_path, new_path, old_matrix, new_matrix, report

@@ -8,7 +8,7 @@ import tempfile
 from collections import defaultdict
 from pathlib import Path
 
-from abiforge.checkers.abicheck import judged
+from abiforge.checkers.abicheck import CHECKER
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.parameter_interactions import (
     PREAMBLE,
@@ -123,7 +123,8 @@ def replay(work: Path, cc: str, std: str, backend: str, *, reference: bool) -> d
 
     old = inspect(old_lib, old_hdr, backend, flags)
     new = inspect(new_lib, new_hdr, backend, flags)
-    verdict, _, _, findings = judged(old, new)
+    judgement = CHECKER.judge(old, new)
+    verdict, findings = judgement.verdict, judgement.findings
     notes = defaultdict(set)
     broken_imports = set()
     for finding in findings:

@@ -34,7 +34,6 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from abiforge.known import known_mismatch
 from abiforge.model.config import Flags, default_config
 from abiforge.model.expect import MISMATCH_CLASSES, issue_keys
 from abiforge.model.seeds import SEED_BY_NAME
@@ -98,7 +97,7 @@ def run(
                         judged = sum(len(a.rows) for a in exp.assertions) if exp else 0
                         gap = ""
                         if rec is not None and rec.cls in MISMATCH_CLASSES:
-                            k = known_mismatch(op.name, seed.name, cfg)
+                            k = r.known
                             # A recorded gap covers only its exact signature:
                             # class, issues and verdict. A changed failure in
                             # the same cell stays unrecorded.

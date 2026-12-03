@@ -4,7 +4,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 from abiforge.run.map_probe import run_probe
 
 
@@ -28,7 +28,13 @@ def measure(root, backend):
         )
         if lane == "baseline":
             baseline = snap
-        verdict, _, _, findings = judged(baseline, snap)
+        _judgement = CHECKER.judge(baseline, snap)
+        verdict, _, _, findings = (
+            _judgement.verdict,
+            _judgement.kinds,
+            _judgement.disclosed,
+            _judgement.findings,
+        )
         symbols = {
             line.split()[-1]
             for line in subprocess.check_output(

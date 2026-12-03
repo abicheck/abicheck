@@ -4,7 +4,7 @@ import itertools
 import os
 import subprocess
 
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 from abiforge.run.map_probe import run_probe
 
 
@@ -98,7 +98,13 @@ def import_controls(root, compiler, backend):
                     raise ValueError(result)
             elif result.returncode:
                 raise ValueError(result)
-        verdict, _, _, findings = judged(baseline, snap)
+        _judgement = CHECKER.judge(baseline, snap)
+        verdict, _, _, findings = (
+            _judgement.verdict,
+            _judgement.kinds,
+            _judgement.disclosed,
+            _judgement.findings,
+        )
         if (variant == "baseline") != (verdict == "NO_CHANGE"):
             raise ValueError((variant, verdict, findings))
         rows.append(
@@ -192,7 +198,13 @@ def measure(root, backend):
         trial = subprocess.run(
             [client], env=env, capture_output=True, text=True, timeout=10
         )
-        verdict, _, _, findings = judged(baseline, snap)
+        _judgement = CHECKER.judge(baseline, snap)
+        verdict, _, _, findings = (
+            _judgement.verdict,
+            _judgement.kinds,
+            _judgement.disclosed,
+            _judgement.findings,
+        )
         failure = "version" if reversion else "name" if rename else "none"
         valid = (
             trial.returncode == 0

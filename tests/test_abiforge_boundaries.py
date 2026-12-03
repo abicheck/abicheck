@@ -34,6 +34,39 @@ def _imported_roots(path: Path) -> set[str]:
     return roots
 
 
+def _checker_targets(path: Path) -> set[str]:
+    """The ``abiforge.checkers.*`` modules *path* imports, relative imports resolved.
+
+    ``from abiforge.checkers import x`` counts as ``abiforge.checkers.x``; a
+    relative import (``from ..checkers.abicheck import y``) resolves against the
+    file's own package, so it cannot slip past the rule.
+    """
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    package = list(path.relative_to(ROOT.parent).parts[:-1])
+    targets: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                base = package[: len(package) - (node.level - 1)]
+                module = ".".join([*base, *(node.module or "").split(".")])
+            else:
+                module = node.module or ""
+            # ``from abiforge.checkers import x`` names the submodule x; any
+            # other ``from m import name`` reads the module m.
+            if module == "abiforge.checkers":
+                names = [f"{module}.{a.name}" for a in node.names]
+            else:
+                names = [module]
+        else:
+            continue
+        for name in names:
+            if name == "abiforge.checkers" or name.startswith("abiforge.checkers."):
+                targets.add(name)
+    return {t for t in targets if t != "abiforge.checkers"}
+
+
 def _rel(path: Path) -> str:
     return path.relative_to(ROOT.parent).as_posix()
 
@@ -68,6 +101,47 @@ def test_the_rules_see_a_real_import() -> None:
         assert _imported_roots(sample) == {"abicheck", "tests"}
     finally:
         sample.unlink()
+
+
+#: The taxonomy facts ``model/`` and ``operators/`` may read from the checker
+#: catalog. Anything else from ``checkers/`` (verdicts, snapshots) must come
+#: through the ``Checker`` seam, which the core never imports.
+TAXONOMY_SEAM = "abiforge.checkers.kind_catalog"
+CORE_DIRS = {"model", "operators"}
+
+
+@pytest.mark.parametrize(
+    "path",
+    [p for p in MODULES if p.relative_to(ROOT).parts[0] in CORE_DIRS],
+    ids=_rel,
+)
+def test_model_and_operators_import_only_the_kind_catalog(path: Path) -> None:
+    assert _checker_targets(path) <= {TAXONOMY_SEAM}, _rel(path)
+
+
+def test_the_checker_seam_rules_see_relative_imports() -> None:
+    """Relative and ``from abiforge.checkers import x`` forms are caught too."""
+    sample = ROOT / "model" / "_boundary_sample.tmp"
+    sample.write_text(
+        "from ..checkers.abicheck import judged\n"
+        "from abiforge.checkers import abicheck as c\n"
+        "from abiforge.checkers import kind_catalog\n",
+        encoding="utf-8",
+    )
+    try:
+        assert _checker_targets(sample) == {
+            "abiforge.checkers.abicheck",
+            "abiforge.checkers.kind_catalog",
+        }
+    finally:
+        sample.unlink()
+
+
+def test_the_checker_protocol_is_implemented_by_the_adapter() -> None:
+    from abiforge.checkers.abicheck import CHECKER
+    from abiforge.checkers.protocol import Checker
+
+    assert isinstance(CHECKER, Checker)
 
 
 def test_pytest_glue_spells_abiforge_env_names() -> None:

@@ -22,6 +22,7 @@ import abiforge.run.exec as ex
 import abiforge.run.harness as harness
 import abiforge.run.tiers as tiers
 import abiforge.run.toolchains as tcs
+from abiforge.checkers.protocol import Judgement
 from abiforge.model.config import (
     STANDARD_BY_NAME,
     Config,
@@ -233,9 +234,9 @@ def test_the_verdict_is_computed_from_the_build_alone(
     monkeypatch.setattr(cells, "unavailable", lambda c: None)
     monkeypatch.setattr(cells, "capability_gap", lambda op, c: None)
 
-    def answer(old: Built, new: Built) -> tuple[str, frozenset[str], frozenset[str]]:
+    def answer(old: Built, new: Built) -> Judgement:
         seen.append((old.dir, new.dir))
-        return "BREAKING", frozenset({"TYPE_SIZE_CHANGED"}), frozenset()
+        return Judgement("BREAKING", frozenset({"TYPE_SIZE_CHANGED"}), frozenset(), ())
 
     monkeypatch.setattr(cells, "abicheck_judgement", answer)
     ctx = CellContext.at(tmp_path, execute=False)

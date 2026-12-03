@@ -11,7 +11,7 @@ from pathlib import Path
 from abicheck.probe_harness import parse_probe_spec, run_probe_matrix
 from abicheck.serialization import save_snapshot
 from abicheck.workflows.findings import matrix_snapshot_to_json
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 from abiforge.model.overload_upgrade import client, library
 from formal.experiments.client_type_checker import compare_with_clients
 from formal.experiments.language_scenarios import TABLE
@@ -100,7 +100,13 @@ def replay(directory, edit, expected, cxx):
             )
             for lib, h in ((lib1, h1), (lib2, h2))
         ]
-        verdict, kinds, _, findings = judged(*snaps)
+        _judgement = CHECKER.judge(*snaps)
+        verdict, kinds, _, findings = (
+            _judgement.verdict,
+            _judgement.kinds,
+            _judgement.disclosed,
+            _judgement.findings,
+        )
         paths = [d / f"{backend}.json" for d in (old, new)]
         for snap, path in zip(snaps, paths, strict=True):
             save_snapshot(snap, path)
