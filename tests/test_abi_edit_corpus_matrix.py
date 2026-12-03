@@ -1075,6 +1075,30 @@ _TIER_OFF = (
 )
 
 
+def test_nightly_retains_verified_floor_witnesses_without_drawn_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from abiforge.run import tiers
+
+    monkeypatch.setattr(tiers, "build_toolchains", lambda: (GCC,))
+    monkeypatch.setattr(tiers, "consumer_toolchains", lambda: (GCC,))
+    monkeypatch.setattr(tiers, "pairwise", lambda factors, seed: [])
+    monkeypatch.delenv("ABICHECK_EDIT_CORPUS_SHARD", raising=False)
+
+    cells = tiers.nightly_cells(seed=335)
+    expected = set().union(*(cell.op.expect(cell.config).expected for cell in cells))
+    assert {
+        "ALLOCATOR_REPLACEMENT_REMOVED",
+        "CALL_GRAPH_PUBLIC_ENTRY_REACHABILITY_CHANGED",
+        "DEFAULT_ARGUMENT_CHANGED",
+        "GLIBCXX_DUAL_ABI_FLIP_DETECTED",
+        "INTEGER_MODEL_CHANGED",
+        "SYMBOL_LEAKED_FROM_DEPENDENCY_CHANGED",
+        "TOOLCHAIN_FLAG_DRIFT",
+        "VAR_ADDED_ELF_ONLY",
+    } <= expected
+
+
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     """Generate a tier's cells only when ``ABICHECK_EDIT_CORPUS_TIER`` names it.
 

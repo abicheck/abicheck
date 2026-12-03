@@ -13,7 +13,8 @@
   least one row. Each row's build is checked against a consumer built like
   it *and* the drawn consumer. The seed comes from
   ``ABICHECK_EDIT_CORPUS_SEED`` (default 0), so a run is reproducible from
-  its seed.
+  its seed. Fixed witnesses preserve coverage for kinds whose drawn rows
+  can all need unavailable toolchain capabilities or missing evidence.
 - **weekly** (``weekly_cells``): every applicable operator under the
   newest selected toolchain of each family, with the exotic settings the
   nightly does not draw (``-m32``, newest standards, -fabi-version,
@@ -690,13 +691,40 @@ def nightly_seed() -> int:
     return int(os.environ.get("ABICHECK_EDIT_CORPUS_SEED", "0"))
 
 
+def _nightly_floor_cells(toolchains: Sequence[Toolchain]) -> list[Cell]:
+    """Stable witnesses for coverage lost to unavailable draws in seed 335."""
+    gcc = _newest("gcc", toolchains)
+    if gcc is None:
+        return []
+    rows = (
+        ("allocator_replacement_removed", "cxx_alt", {}),
+        ("src_public_entry_calls_internal", "cxx_src", SOURCES_CONFIG),
+        ("src_default_argument_changed", "cxx_src", SOURCES_CONFIG),
+        ("std_string_abi_flipped", "cxx_alt", {}),
+        ("integer_typedef_widened", "c_elf_alt", {}),
+        ("std_template_instance_exported", "cxx_more", {}),
+        ("no_common_spelled", "c_elf", {}),
+        ("source_only_var_export_added", "c_elf", {}),
+    )
+    cells = []
+    for op, name, changes in rows:
+        seed = SEED_BY_NAME[name]
+        config = default_config(seed.lang, gcc).with_(**changes)
+        cells.append(Cell(OP_BY_NAME[op], seed, config))
+    return cells
+
+
 def nightly_cells(seed: int | None = None) -> list[Cell]:
     toolchains, users = build_toolchains(), consumer_toolchains()
     rows = pairwise(
         _factors(toolchains, users), nightly_seed() if seed is None else seed
     )
-    cells = [row_to_cell(r, toolchains, users) for r in rows]
-    return shard([c for c in cells if c is not None])
+    cells = [
+        c for row in rows if (c := row_to_cell(row, toolchains, users)) is not None
+    ]
+    drawn_ids = {c.id for c in cells}
+    cells.extend(c for c in _nightly_floor_cells(toolchains) if c.id not in drawn_ids)
+    return shard(cells)
 
 
 def shard_spec() -> tuple[int, int]:
