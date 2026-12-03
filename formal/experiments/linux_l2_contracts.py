@@ -325,8 +325,14 @@ def run(cc, cxx, backends, work):
             )
             case["checks"] = {}
             for backend in backends:
-                verdict, _, _, findings = CHECKER.judge(
+                _judgement = CHECKER.judge(
                     extract(*before, backend), extract(*after, backend)
+                )
+                verdict, _, _, findings = (
+                    _judgement.verdict,
+                    _judgement.kinds,
+                    _judgement.disclosed,
+                    _judgement.findings,
                 )
                 status, reason = score(case, verdict, findings)
                 case["checks"][backend] = dict(

@@ -232,8 +232,12 @@ def run(cc, cxx, work, reduced):
 
     for family, old, new in pairs:
         for lane in LANES:
-            verdict, kinds, _, findings = CHECKER.judge(
-                snap(family, old, lane), snap(family, new, lane)
+            _judgement = CHECKER.judge(snap(family, old, lane), snap(family, new, lane))
+            verdict, kinds, _, findings = (
+                _judgement.verdict,
+                _judgement.kinds,
+                _judgement.disclosed,
+                _judgement.findings,
             )
             if verdict == "REFUSED":
                 raise RuntimeError((family, old, new, lane, kinds))

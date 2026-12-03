@@ -199,8 +199,14 @@ def main():
         report["adjustments"] = []
         for old, new, before, after, actual in adjustment_cases(driver, Path(temp)):
             for backend in ("castxml", "clang"):
-                verdict, kinds, _, findings = CHECKER.judge(
+                _judgement = CHECKER.judge(
                     extract(*before, backend), extract(*after, backend)
+                )
+                verdict, kinds, _, findings = (
+                    _judgement.verdict,
+                    _judgement.kinds,
+                    _judgement.disclosed,
+                    _judgement.findings,
                 )
                 expected = f"{int(old == new)} 1 1 1 1"
                 layout = [(f.kind, f.symbol) for f in findings if "SIZE" in f.kind]
