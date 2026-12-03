@@ -503,6 +503,78 @@
       "schedule": "user-literals"
     },
     {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "typedef-name",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++17"
+      ],
+      "profiles": [
+        "g++ 14.2.0 compiler oracle / Clang 19.1.7 headers",
+        "clang++ 19.1.7 compiler oracle / Clang 19.1.7 headers"
+      ],
+      "schedule": "callable-alias-noexcept"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "typedef-name",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "g++ 14.2.0 compiler oracle / Clang 19.1.7 headers",
+        "clang++ 19.1.7 compiler oracle / Clang 19.1.7 headers"
+      ],
+      "schedule": "callable-alias-noexcept"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "typedef-name",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "g++ 14.2.0 compiler oracle / Clang 19.1.7 headers",
+        "clang++ 19.1.7 compiler oracle / Clang 19.1.7 headers"
+      ],
+      "schedule": "callable-alias-noexcept"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "typedef-name",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "g++ 14.2.0 compiler oracle / Clang 19.1.7 headers",
+        "clang++ 19.1.7 compiler oracle / Clang 19.1.7 headers"
+      ],
+      "schedule": "callable-alias-noexcept"
+    },
+    {
       "edition": "c++14",
       "heads": [
         "binary-digit",
@@ -3242,78 +3314,6 @@
         "Debian clang version 22.1.8 (4) / clang"
       ],
       "schedule": "type-defaults"
-    },
-    {
-      "edition": "c++17",
-      "heads": [
-        "alias-declaration",
-        "typedef-name",
-        "noexcept-specifier"
-      ],
-      "runner": "abiforge/run/callable_aliases.py",
-      "arguments": [
-        "--std",
-        "c++17"
-      ],
-      "profiles": [
-        "g++ 14.2.0 compiler oracle / Clang 19.1.7 headers",
-        "clang++ 19.1.7 compiler oracle / Clang 19.1.7 headers"
-      ],
-      "schedule": "callable-alias-noexcept"
-    },
-    {
-      "edition": "c++20",
-      "heads": [
-        "alias-declaration",
-        "typedef-name",
-        "noexcept-specifier"
-      ],
-      "runner": "abiforge/run/callable_aliases.py",
-      "arguments": [
-        "--std",
-        "c++20"
-      ],
-      "profiles": [
-        "g++ 14.2.0 compiler oracle / Clang 19.1.7 headers",
-        "clang++ 19.1.7 compiler oracle / Clang 19.1.7 headers"
-      ],
-      "schedule": "callable-alias-noexcept"
-    },
-    {
-      "edition": "c++23",
-      "heads": [
-        "alias-declaration",
-        "typedef-name",
-        "noexcept-specifier"
-      ],
-      "runner": "abiforge/run/callable_aliases.py",
-      "arguments": [
-        "--std",
-        "c++23"
-      ],
-      "profiles": [
-        "g++ 14.2.0 compiler oracle / Clang 19.1.7 headers",
-        "clang++ 19.1.7 compiler oracle / Clang 19.1.7 headers"
-      ],
-      "schedule": "callable-alias-noexcept"
-    },
-    {
-      "edition": "c++26",
-      "heads": [
-        "alias-declaration",
-        "typedef-name",
-        "noexcept-specifier"
-      ],
-      "runner": "abiforge/run/callable_aliases.py",
-      "arguments": [
-        "--std",
-        "c++26"
-      ],
-      "profiles": [
-        "g++ 14.2.0 compiler oracle / Clang 19.1.7 headers",
-        "clang++ 19.1.7 compiler oracle / Clang 19.1.7 headers"
-      ],
-      "schedule": "callable-alias-noexcept"
     }
   ]
 }
