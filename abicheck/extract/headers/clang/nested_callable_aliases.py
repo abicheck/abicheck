@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Render typed callable aliases with at most three function levels."""
+"""Render typed callable aliases with at most four function levels."""
 
 from __future__ import annotations
 
@@ -15,8 +15,12 @@ _REFERENCES = {"LValueReferenceType": "&", "RValueReferenceType": "&&"}
 _PREFIXES = {"PointerType": "*", **_REFERENCES}
 _ARRAYS = {"ConstantArrayType", "IncompleteArrayType"}
 _INDIRECTIONS = _PREFIXES.keys() | _ARRAYS | _POINTER_ARITY.keys()
-_RESOLVED_WRAPPERS = _TYPE_WRAPPERS | {"SubstTemplateTypeParmType"}
-_MAX_CALLABLE_LEVELS = 3
+_RESOLVED_WRAPPERS = _TYPE_WRAPPERS | {"AttributedType", "SubstTemplateTypeParmType"}
+_GNU_CONVENTIONS = ("ms_abi", "sysv_abi")
+_GNU_CONVENTION_SUFFIXES = tuple(
+    f" __attribute__(({name}))" for name in _GNU_CONVENTIONS
+)
+_MAX_CALLABLE_LEVELS = 4
 
 
 class _Rendered(NamedTuple):
@@ -35,6 +39,16 @@ def _unwrap(node: dict[str, Any]) -> tuple[dict[str, Any], tuple[str, ...]]:
             children = [
                 child for child in children if child.get("kind") != "TemplateArgument"
             ]
+        elif kind == "AttributedType":
+            spelling = (node.get("type") or {}).get("qualType")
+            if (
+                not isinstance(spelling, str)
+                or not spelling.endswith(_GNU_CONVENTION_SUFFIXES)
+                or len(children) not in (1, 2)
+            ):
+                return {}, ()
+            # Clang emits the equivalent type last, including the ABI if it differs.
+            children = children[-1:]
         if len(children) != 1:
             return {}, ()
         if kind == "QualType":
@@ -62,7 +76,7 @@ def _prototype_suffix(proto: dict[str, Any]) -> str | None:
     spec = proto.get("exceptionSpec")
     if ref not in ("", "&", "&&") or spec not in (None, "noexcept"):
         return None
-    if proto.get("cc") != "cdecl" or any(
+    if proto.get("cc") not in ("cdecl", *_GNU_CONVENTIONS) or any(
         attribute in proto
         for attribute in ("restrict", "noreturn", "producesResult", "regParm")
     ):
@@ -174,6 +188,9 @@ def _render_prototype(
         max_depth = max(max_depth, rendered.callable_depth)
     if proto.get("variadic") is True:
         args.append("...")
+    convention = proto["cc"]
+    if convention in _GNU_CONVENTIONS:
+        declarator = f"__attribute__(({convention})) {declarator}"
     declaration = f"({declarator})({', '.join(args)}){suffix}"
     result = _render_type(types[0], declaration, depth - 1)
     if result is None:
@@ -182,14 +199,20 @@ def _render_prototype(
 
 
 def nested_callable_signature(
-    alias: dict[str, Any], *, include_plain: bool = False
+    alias: dict[str, Any],
+    *,
+    include_plain: bool = False,
+    expected_pointer_kind: str | None = None,
 ) -> str | None:
     children = ast_inner(alias)
     if len(children) != 1:
         return None
     node, cv = _unwrap(children[0])
+    kind = node.get("kind", "")
+    if expected_pointer_kind is not None and kind != expected_pointer_kind:
+        return None
     slots = ast_inner(node)
-    if len(slots) != _POINTER_ARITY.get(node.get("kind", "")):
+    if len(slots) != _POINTER_ARITY.get(kind):
         return None
     target, qualifiers = _unwrap(slots[-1])
     if target.get("kind") != "FunctionProtoType" or qualifiers:

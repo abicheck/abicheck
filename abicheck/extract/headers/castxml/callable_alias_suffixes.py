@@ -110,18 +110,20 @@ def resolve_callable_alias_evidence(
         if identity in seen:
             suffixes.pop(identity, None)
             signatures.pop(identity, None)
-        elif (pointer := callable_pointer_prototype(node)) is not None and pointer[
-            0
-        ] == pointer_kind:
-            proto = pointer[1]
+        else:
+            pointer = callable_pointer_prototype(node)
             if (
-                proto.get("cc") == "cdecl"
-                and (qualifiers := callable_pointer_qualifiers(proto)) is not None
+                pointer is not None
+                and pointer[0] == pointer_kind
+                and pointer[1].get("cc") == "cdecl"
+                and (qualifiers := callable_pointer_qualifiers(pointer[1])) is not None
             ):
                 suffixes[identity] = qualifiers.suffix
             if (
                 signature := nested_callable_signature(
-                    node, include_plain=include_plain
+                    node,
+                    include_plain=include_plain,
+                    expected_pointer_kind=pointer_kind,
                 )
             ) is not None:
                 signatures[identity] = signature

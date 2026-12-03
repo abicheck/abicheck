@@ -57,6 +57,7 @@ import AbiLean.CallableSiblingIndirections
 import AbiLean.CallableArrayParameters
 import AbiLean.CallableParameterAdjustment
 import AbiLean.ThreeCallableLevels
+import AbiLean.CallableConventionDepth
 import AbiLean.MixedCallableSlots
 import AbiLean.PreprocessingOperator
 import AbiLean.SizeSuffix

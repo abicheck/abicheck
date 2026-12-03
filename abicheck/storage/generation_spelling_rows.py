@@ -335,12 +335,11 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     43: GenerationSpellingChange(
         "clang runs record Variable.alignment_bits for a builtin-typed variable "
         "(cv-qualified or not) as the compiler-probed natural alignment, as "
-        "castxml's computed align already did (extract/builtin_abi."
-        "natural_alignment_bits), and a parameter's pointer_depth counted "
-        "through a typedef'd pointer as castxml does; no type or name spelling "
-        "changes, so no "
-        "rewrite is needed -- an older clang snapshot reads the alignment as "
-        "not captured"
+        "castxml's computed align already did "
+        "(extract/builtin_abi.natural_alignment_bits), and a parameter's "
+        "pointer_depth counted through a typedef'd pointer as castxml does; no type "
+        "or name spelling changes, so no rewrite is needed -- an older clang "
+        "snapshot reads the alignment as not captured"
     ),
     44: GenerationSpellingChange(
         "PE/Mach-O header-scoped dumps keep the parsed header surface when no "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     116: GenerationSpellingChange("Re-dump for composed callable slot declarators."),
     117: GenerationSpellingChange("Re-dump for function references and member slots."),
     118: GenerationSpellingChange("Re-dump for template arrays and deeper callables."),
+    119: GenerationSpellingChange("Re-dump for calling conventions and four levels."),
 }

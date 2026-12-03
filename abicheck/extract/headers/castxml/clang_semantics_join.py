@@ -112,8 +112,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: Version 47 resolves alias template arrays and three-level callable types.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v47"
+#: Version 48 recovers GNU calling conventions and four-level callable types.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v48"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,

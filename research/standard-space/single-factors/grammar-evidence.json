@@ -565,6 +565,22 @@
         "reference": 256,
         "minimum": 64
       }
+    ],
+    "x86-64-linux-callable-conventions": [
+      {
+        "proof": "formal/lean/AbiLean/CallableConventionDepth.lean#minimum_calling_conventions",
+        "observation": "Ordered leaf prototype and normalized convention states per fixed x86-64 Linux callable profile",
+        "reference": 144,
+        "minimum": 16
+      }
+    ],
+    "four-callable-levels": [
+      {
+        "proof": "formal/lean/AbiLean/CallableConventionDepth.lean#minimum_four_levels",
+        "observation": "Ordered type states of four callable prototypes per fixed placement and pointer profile",
+        "reference": 1024,
+        "minimum": 256
+      }
     ]
   },
   "replays": [
@@ -572,6 +588,98 @@
       "edition": "c++11",
       "heads": [
         "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "x86-64-linux-callable-conventions"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "x86-64-linux-callable-conventions"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "four-callable-levels"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "four-callable-levels"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
         "constant-expression",
         "noptr-abstract-declarator",
         "parameter-declaration",
@@ -1023,6 +1131,98 @@
         "g++ / clang"
       ],
       "schedule": "user-literals"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "x86-64-linux-callable-conventions"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "x86-64-linux-callable-conventions"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "four-callable-levels"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "four-callable-levels"
     },
     {
       "edition": "c++14",
@@ -1560,6 +1760,102 @@
       "edition": "c++17",
       "heads": [
         "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "x86-64-linux-callable-conventions"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "x86-64-linux-callable-conventions"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "four-callable-levels"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "four-callable-levels"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
         "constant-expression",
         "noptr-abstract-declarator",
         "parameter-declaration",
@@ -2160,6 +2456,102 @@
       "edition": "c++20",
       "heads": [
         "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "x86-64-linux-callable-conventions"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "x86-64-linux-callable-conventions"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "four-callable-levels"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "four-callable-levels"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
         "constant-expression",
         "noptr-abstract-declarator",
         "parameter-declaration",
@@ -2760,6 +3152,102 @@
       "edition": "c++23",
       "heads": [
         "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "x86-64-linux-callable-conventions"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "x86-64-linux-callable-conventions"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "four-callable-levels"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "four-callable-levels"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
         "constant-expression",
         "noptr-abstract-declarator",
         "parameter-declaration",
@@ -3355,6 +3843,102 @@
         "clang++ 19.1.7 / castxml with Clang 19.1.7"
       ],
       "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "x86-64-linux-callable-conventions"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "x86-64-linux-callable-conventions"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "four-callable-levels"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_conventions_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7 on x86-64 Linux",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "four-callable-levels"
     },
     {
       "edition": "c++26",

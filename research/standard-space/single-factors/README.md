@@ -245,8 +245,7 @@ The [array parameter proof](../../../formal/lean/AbiLean/CallableArrayParameters
 specializes this to a retained reference bound and proves a four-pair
 minimum for the adjusted parameter profile. The reduced schedules reuse
 the existing 16- and four-pair tables. Exact C++ type comparisons establish
-which observation applies to each tested profile. Non-default calling
-conventions remain open in these signatures.
+which observation applies to each tested profile.
 
 ```sh
 python -m abiforge.run.callable_composed_declarators composed.json --std c++17 --cc g++ --backend clang
@@ -298,12 +297,39 @@ Lean proves that 64 of 256 pairs preserve the ordered three-level type
 states. The reference schedule also varies the leaf spelling between
 direct and named forms. Both schedules compile exact type comparisons
 and check fixed ELF exports. The CLI witness also places an instantiated
-array reference in the innermost function. A fourth callable level and unresolved
-dependent instantiations remain open. [Three-level proof](../../../formal/lean/AbiLean/ThreeCallableLevels.lean)
+array reference in the innermost function. Unresolved dependent
+instantiations remain open. [Three-level proof](../../../formal/lean/AbiLean/ThreeCallableLevels.lean)
 
 ```sh
 python -m abiforge.run.callable_template_arrays_and_depth template-depth.json --std c++17 --cc g++ --backend clang
 python -m abiforge.run.callable_template_arrays_and_depth template-depth-compact.json --std c++17 --cc g++ --backend clang --reduced
+```
+
+### Four callable levels and x86-64 Linux calling conventions
+
+Both native header readers preserve four callable prototypes across
+parameter and return slots. The replay varies all four prototype types
+in a free function pointer parameter chain and in a member function
+pointer chain with both parameter and return edges. Lean derives the
+minimum from the square of the number of distinct type states. The
+four-level profile requires 256 of 1,024 pairs to preserve both ordered
+types. The full schedule also varies the written spelling of the leaf.
+
+The x86-64 Linux replay distinguishes default, explicit `sysv_abi`, and
+explicit `ms_abi` spellings on a leaf prototype. It applies the GNU
+attributes in both two- and four-level signatures with free and member
+function pointers. GCC and Clang identify default and explicit System V
+as the same convention on that target. Lean requires 16 of 144 pairs
+to preserve the ordered leaf prototype and convention types for each
+fixed profile. Both schedules verify exact compiler type equality and
+fixed ELF exports. The inventory credits the callable declarator
+productions exercised by these GNU extension witnesses. A fifth
+callable level and other non-default conventions remain open.
+[Lean proof](../../../formal/lean/AbiLean/CallableConventionDepth.lean)
+
+```sh
+python -m abiforge.run.callable_conventions_and_depth convention-depth.json --std c++17 --cc g++ --backend clang
+python -m abiforge.run.callable_conventions_and_depth convention-depth-compact.json --std c++17 --cc g++ --backend clang --reduced
 ```
 
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),

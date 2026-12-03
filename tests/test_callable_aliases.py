@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import platform
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,9 @@ from abiforge.run.callable_aliases import ALIAS_FINDINGS, _build, replay
 from abiforge.run.callable_composed_declarators import (
     FUNCTION_AND_MEMBER_PROFILES,
     replay as replay_composed,
+)
+from abiforge.run.callable_conventions_and_depth import (
+    replay as replay_conventions_depth,
 )
 from abiforge.run.callable_sibling_indirections import replay as replay_siblings
 from abiforge.run.callable_template_arrays_and_depth import (
@@ -837,6 +841,75 @@ def test_template_array_and_third_callable_level_reports_compile(tmp_path, backe
     ]
     expected = {"Extent", "Element", "Depth", "DepthArray"}
     equivalent = {"SameArray", "Adjusted", "SameDepthArray"}
+    checked = expected | equivalent
+    findings = check_alias_replay(
+        tmp_path,
+        "g++",
+        "-std=c++17",
+        backend,
+        before,
+        after,
+        dict.fromkeys(expected, True) | dict.fromkeys(equivalent, False),
+    )
+    assert findings & checked == expected
+    _assert_composed_alias_reports(tmp_path, backend, expected, checked)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+def test_calling_conventions_and_four_levels_follow_the_compiler(
+    tmp_path, backend, reduced
+):
+    if (
+        sys.platform != "linux"
+        or platform.machine() != "x86_64"
+        or not all(shutil.which(tool) for tool in ("g++", "clang++", "nm", backend))
+    ):
+        pytest.skip(f"requires x86-64 Linux, GCC, Clang, nm and {backend}")
+    report = replay_conventions_depth(
+        tmp_path, "g++", "c++17", backend, reduced=reduced
+    )
+    expected = 576 if reduced else 2624
+    assert len(report["rows"]) == expected
+    assert not [row for row in report["rows"] if row["found"] != row["expected"]]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_calling_convention_and_fourth_level_reported_types_compile(tmp_path, backend):
+    if (
+        sys.platform != "linux"
+        or platform.machine() != "x86_64"
+        or not all(shutil.which(tool) for tool in ("g++", "clang++", "nm", backend))
+    ):
+        pytest.skip(f"requires x86-64 Linux, GCC, Clang, nm and {backend}")
+    (tmp_path / "owners.hpp").write_text(
+        "#pragma once\nstruct Owner {};\n", encoding="utf-8"
+    )
+    shared = [
+        "using Stable = int (__attribute__((ms_abi)) Owner::*)(char) const & noexcept;",
+        "using Third = int (*)(Leaf);",
+        "using Second = auto (*)(int) -> Third;",
+        "using Fourth = void (*)(Second);",
+        "using Same = void (*)(SameLeaf);",
+    ]
+    before = [
+        "using Leaf = int (Owner::*)(char) const & noexcept;",
+        "using SameLeaf = int (*)(char) noexcept;",
+        *shared,
+        "using OuterAbi = auto (*)(char) -> Stable;",
+        "using SameOuter = auto (*)(char) -> Stable;",
+    ]
+    after = [
+        "using Leaf = int (__attribute__((ms_abi)) Owner::*)(char) const & noexcept;",
+        "using SameLeaf = int (__attribute__((sysv_abi)) *)(char) noexcept;",
+        *shared,
+        "using OuterAbi = auto (__attribute__((ms_abi)) *)(char) -> Stable;",
+        "using SameOuter = auto (__attribute__((sysv_abi)) *)(char) -> Stable;",
+    ]
+    expected = {"Fourth", "OuterAbi"}
+    equivalent = {"Same", "SameOuter"}
     checked = expected | equivalent
     findings = check_alias_replay(
         tmp_path,
