@@ -140,9 +140,9 @@ The [Lean certificate](../../../formal/lean/AbiLean/CallbackNoexcept.lean)
 proves that **four ordered pairs** suffice for the ordered specification
 values, throwing-client acceptance and symbol stability under both linkages.
 The full schedule replays **16 pairs** using two spellings of each value on
-each side. This replay covers C++17 through C++26. Alias declarations,
-member pointers, nested callback declarators and nonliteral exception
-expressions have separate obligations.
+each side. This replay covers C++17 through C++26. Member pointers have a
+separate schedule below. Nested callback declarators and nonliteral exception
+expressions remain open.
 
 ```sh
 python -m formal.experiments.callback_noexcept reference.json --cc g++ --backend castxml --std c++17
@@ -163,11 +163,32 @@ each of the three ref-qualifiers combines with two exception values and two
 literal spellings. The [Lean certificate](../../../formal/lean/AbiLean/MemberPointerQualifiers.lean)
 proves that **36 of 144 pairs** are necessary and sufficient for the ordered
 receiver and throwing-argument acceptance results and symbol stability.
-Aliases, nested declarators, and nonliteral exception conditions remain open.
+Nested declarators and nonliteral exception conditions remain open.
 
 ```sh
 python -m formal.experiments.member_pointer_qualifiers reference.json --cc g++ --backend castxml --std c++17
 python -m formal.experiments.member_pointer_qualifiers reduced.json --cc g++ --backend castxml --std c++17 --reduced
+```
+
+### Callable pointer parameters written through aliases
+
+Both replays support `--alias using` and `--alias typedef`. Each profile
+holds the alias name and declaration form fixed while changing the pointer
+type underneath. GCC and Clang check the exact types and consumer acceptance
+through the alias. CastXML and Clang retain the written name and record the
+resolved type separately in the snapshot. The checker reports a stable C
+export's changed parameter when both releases establish the type.
+
+The full and reduced runs preserve the same observations under each alias form.
+The callback certificate still uses **4 of 16 pairs**, and the member pointer
+certificate uses **36 of 144 pairs** from C++17. C++11 and C++14 replay all
+nine ref-qualifier pairs for each member pointer alias form. The observation
+counts apply to each fixed alias form. Changes to standalone alias declarations
+and alias templates have separate obligations.
+
+```sh
+python -m formal.experiments.callback_noexcept aliases.json --cc g++ --backend castxml --std c++17 --alias using
+python -m formal.experiments.member_pointer_qualifiers aliases-reduced.json --cc clang++ --backend clang --std c++17 --alias typedef --reduced
 ```
 
 ### Member function pointers with indirect signature types

@@ -21,7 +21,13 @@ EDITIONS = ("c++17", "c++20", "c++23", "c++26")
 
 
 def replay(
-    root: Path, compiler: str, standard: str, backend: str, *, reduced: bool
+    root: Path,
+    compiler: str,
+    standard: str,
+    backend: str,
+    *,
+    reduced: bool,
+    alias: str | None = None,
 ) -> dict:
     language_flag = std_flag_for_driver(compiler, STANDARD_BY_NAME[standard])
     if language_flag is None:
@@ -41,7 +47,7 @@ def replay(
     }:
         raise ValueError("The Lean table must cover every ordered specification pair")
     report = replay_cases(
-        root, compiler, standard, backend, tuple(selected), reference=True
+        root, compiler, standard, backend, tuple(selected), reference=True, alias=alias
     )
 
     for side, index in (("old", 0), ("new", 1)):
@@ -84,6 +90,8 @@ def replay(
         row["throwing_client_acceptance"] = (not before[0], not after[0])
     report["reference"] = not reduced
     report["full_cells"] = len(full)
+    if alias is not None:
+        report["alias"] = alias
     return report
 
 
@@ -94,10 +102,16 @@ def main() -> None:
     parser.add_argument("--std", choices=EDITIONS, default="c++17")
     parser.add_argument("--backend", choices=("castxml", "clang"), default="castxml")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--alias", choices=("typedef", "using"))
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="abiforge-callback-noexcept-") as root:
         report = replay(
-            Path(root), args.cc, args.std, args.backend, reduced=args.reduced
+            Path(root),
+            args.cc,
+            args.std,
+            args.backend,
+            reduced=args.reduced,
+            alias=args.alias,
         )
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 

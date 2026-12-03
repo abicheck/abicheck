@@ -274,7 +274,8 @@ class TestSlottingDidNotChangeBehaviour:
         # 11: schema v69 added `type_abi_fact`, same encode rule.
         # 13: resolved_pack_index_type is carried by the declarations section extension.
         # 14: callback_noexcept_observed is written only for observed CastXML parameters.
-        assert len(dataclasses.fields(Param)) == 14
+        # 15: resolved_callable_type is carried by the declarations extension.
+        assert len(dataclasses.fields(Param)) == 15
         assert len(dataclasses.fields(Fact)) == 4
 
 

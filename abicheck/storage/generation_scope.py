@@ -204,6 +204,9 @@ RESOLVER_NON_SEMANTIC_FILES: dict[str, str] = {
         "resolves no artifact, owner or reachability (the extracted binding and "
         "visibility facts it reads are in the extractor scope)"
     ),
+    "abicheck/storage/callable_alias_parameters.py": (
+        "serializes parameter types resolved by the header producer; derives no resolution graph"
+    ),
 }
 
 

@@ -525,6 +525,47 @@
       ]
     },
     {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--alias",
+        "using"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ]
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--alias",
+        "typedef"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ]
+    },
+    {
       "edition": "c++14",
       "heads": [
         "asm-definition"
@@ -605,6 +646,47 @@
       "arguments": [
         "--std",
         "c++14"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ]
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--alias",
+        "using"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ]
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--alias",
+        "typedef"
       ],
       "profiles": [
         "GCC 14.2 / CastXML",
@@ -776,6 +858,49 @@
     {
       "edition": "c++17",
       "heads": [
+        "alias-declaration",
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/callback_noexcept.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--alias",
+        "using"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "callback-noexcept"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/callback_noexcept.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--alias",
+        "typedef"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "callback-noexcept"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
         "noexcept-specifier",
         "parameters-and-qualifiers",
         "ptr-operator",
@@ -785,6 +910,51 @@
       "arguments": [
         "--std",
         "c++17"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "member-pointer-qualifiers"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--alias",
+        "using"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "member-pointer-qualifiers"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--alias",
+        "typedef"
       ],
       "profiles": [
         "GCC 14.2 / CastXML",
@@ -1471,6 +1641,49 @@
     {
       "edition": "c++20",
       "heads": [
+        "alias-declaration",
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/callback_noexcept.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--alias",
+        "using"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "callback-noexcept"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/callback_noexcept.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--alias",
+        "typedef"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "callback-noexcept"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
         "noexcept-specifier",
         "parameters-and-qualifiers",
         "ptr-operator",
@@ -1480,6 +1693,51 @@
       "arguments": [
         "--std",
         "c++20"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "member-pointer-qualifiers"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--alias",
+        "using"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "member-pointer-qualifiers"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--alias",
+        "typedef"
       ],
       "profiles": [
         "GCC 14.2 / CastXML",
@@ -2181,6 +2439,49 @@
     {
       "edition": "c++23",
       "heads": [
+        "alias-declaration",
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/callback_noexcept.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--alias",
+        "using"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "callback-noexcept"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/callback_noexcept.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--alias",
+        "typedef"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "callback-noexcept"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
         "noexcept-specifier",
         "parameters-and-qualifiers",
         "ptr-operator",
@@ -2190,6 +2491,51 @@
       "arguments": [
         "--std",
         "c++23"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "member-pointer-qualifiers"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--alias",
+        "using"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "member-pointer-qualifiers"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--alias",
+        "typedef"
       ],
       "profiles": [
         "GCC 14.2 / CastXML",
@@ -3539,6 +3885,49 @@
     {
       "edition": "c++26",
       "heads": [
+        "alias-declaration",
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/callback_noexcept.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--alias",
+        "using"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "callback-noexcept"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/callback_noexcept.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--alias",
+        "typedef"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "callback-noexcept"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
         "noexcept-specifier",
         "parameters-and-qualifiers",
         "ptr-operator",
@@ -3548,6 +3937,51 @@
       "arguments": [
         "--std",
         "c++26"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "member-pointer-qualifiers"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--alias",
+        "using"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "member-pointer-qualifiers"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier",
+        "typedef-name"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--alias",
+        "typedef"
       ],
       "profiles": [
         "GCC 14.2 / CastXML",

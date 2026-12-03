@@ -796,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     109: GenerationSpellingChange("Module exports, class finality, return evidence."),
     110: GenerationSpellingChange("Re-dump CastXML for finality and callback types."),
     111: GenerationSpellingChange("Re-dump CastXML for member pointer qualifiers."),
+    112: GenerationSpellingChange("Re-dump headers for callable alias parameters."),
 }

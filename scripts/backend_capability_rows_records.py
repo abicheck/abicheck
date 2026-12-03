@@ -589,6 +589,13 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
     FactRow("Param", "type", _FULL, _FULL),
     FactRow(
         "Param",
+        "resolved_callable_type",
+        _PARTIAL,
+        _PARTIAL,
+        note="Direct callable pointer aliases are resolved from the Clang parameter's desugared type.",
+    ),
+    FactRow(
+        "Param",
         "callback_noexcept_observed",
         _PARTIAL,
         _NONE,

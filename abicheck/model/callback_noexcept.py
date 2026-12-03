@@ -29,7 +29,10 @@ MEMBER_POINTER_SUFFIXES = frozenset(
 
 def valid_callable_qualifier(value: object) -> bool:
     return isinstance(value, bool) or (
-        isinstance(value, str) and value in MEMBER_POINTER_SUFFIXES
+        isinstance(value, str)
+        and (
+            value in MEMBER_POINTER_SUFFIXES or callable_pointer_type(value) is not None
+        )
     )
 
 
@@ -50,3 +53,15 @@ def direct_member_pointer_qualifiers(spelling: str) -> tuple[str, str] | None:
     if match["spec"] and match["literal"] not in ("false", "0"):
         suffix += " noexcept"
     return base, suffix
+
+
+def callable_pointer_type(spelling: str) -> str | None:
+    """Canonical type of a supported direct callable pointer spelling."""
+    if "::*" in spelling:
+        method = direct_member_pointer_qualifiers(spelling)
+        return "".join(method) if method is not None else None
+    callback = direct_callback_exception_spec(spelling)
+    if callback is None:
+        return None
+    base, nonthrowing = callback
+    return base + (" noexcept" if nonthrowing else "")

@@ -12,6 +12,7 @@ from ..model.callback_noexcept import (
 )
 from ..name_classification import canonicalize_type_name
 from . import export_transition as _export_transition
+from .callable_parameter_spellings import with_callable_alias_spellings
 from .declined_comparisons import record_declined
 from .function_signature import (
     FunctionSignature,
@@ -85,8 +86,12 @@ def _contextual_callback_signatures(
         if not _qualifier_difference_is_observed(
             spec_a[1],
             spec_b[1],
-            old_clang or pa.callback_noexcept_observed,
-            new_clang or pb.callback_noexcept_observed,
+            old_clang
+            or pa.callback_noexcept_observed
+            or pa.resolved_callable_type is not None,
+            new_clang
+            or pb.callback_noexcept_observed
+            or pb.resolved_callable_type is not None,
         ):
             record_declined(mangled, reason)
             if restored is None:
@@ -124,6 +129,8 @@ def compare_function_pair(
     old = signatures[0].signature_for(f_old)
     new = signatures[1].signature_for(f_new)
     if snapshots is not None:
+        if snapshots[0].from_headers or snapshots[1].from_headers:
+            old, new = with_callable_alias_spellings(mangled, old, new, f_old, f_new)
         old, new = _contextual_callback_signatures(
             mangled, (old, f_old, snapshots[0]), (new, f_new, snapshots[1])
         )

@@ -39,7 +39,13 @@ auto accepts_argument(...) -> std::false_type;
 
 
 def replay(
-    root: Path, cc: str, std: str, backend: str, *, reduced: bool
+    root: Path,
+    cc: str,
+    std: str,
+    backend: str,
+    *,
+    reduced: bool,
+    alias: str | None = None,
 ) -> dict[str, Any]:
     edition = STANDARD_BY_NAME[std]
     compiler_flag = std_flag_for_driver(cc, edition)
@@ -62,7 +68,7 @@ def replay(
     else:
         pairs = list(all_pairs)
     cases = tuple(member_pointer_case(a, b) for a, b in pairs)
-    report = replay_cases(root, cc, std, backend, cases, reference=True)
+    report = replay_cases(root, cc, std, backend, cases, reference=True, alias=alias)
 
     for index, side in enumerate(("old", "new")):
         client = [CLIENT]
@@ -107,6 +113,8 @@ def replay(
         row["throwing_acceptance"] = (not before[1], not after[1])
     report["full_cells"] = len(all_pairs)
     report["reference"] = not reduced
+    if alias is not None:
+        report["alias"] = alias
     return report
 
 
@@ -117,10 +125,16 @@ def main() -> None:
     parser.add_argument("--std", choices=DRAFT, default="c++17")
     parser.add_argument("--backend", choices=("castxml", "clang"), default="castxml")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--alias", choices=("typedef", "using"))
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="abiforge-member-pointer-") as work:
         report = replay(
-            Path(work), args.cc, args.std, args.backend, reduced=args.reduced
+            Path(work),
+            args.cc,
+            args.std,
+            args.backend,
+            reduced=args.reduced,
+            alias=args.alias,
         )
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 

@@ -82,7 +82,8 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "typedef, struct field or return. Member pointers retain the owning "
             "class and the member type, including member cv and array extent. "
             "Direct member function pointer parameters retain observed ref "
-            "qualifiers and literal exception specifications."
+            "qualifiers and literal exception specifications. A parameter "
+            "written through a callable alias retains its resolved pointer type."
         ),
         fixed_by=(1796,),
         seed_tests=(
@@ -103,7 +104,13 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
                 "ref",
                 "noexcept",
             ),
-            "site": ("inline_param", "pointer_to_fp", "typedef", "field"),
+            "site": (
+                "inline_param",
+                "pointer_to_fp",
+                "typedef",
+                "field",
+                "alias_parameter",
+            ),
         },
     ),
     BugClass(
