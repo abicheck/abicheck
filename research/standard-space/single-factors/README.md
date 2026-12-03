@@ -203,6 +203,32 @@ python -m abiforge.run.mixed_callable_slots mixed-slots.json --std c++23 --cc cl
 python -m abiforge.run.mixed_callable_slots mixed-slots-compact.json --std c++23 --cc clang++ --backend castxml --reduced
 ```
 
+### Ordinary pointers and references beside nested callable types
+
+Clang and CastXML retain the structural signature when an ordinary
+parameter beside a nested callable is a single data pointer, an lvalue or
+rvalue reference, or a reference to a single data pointer. The replay
+checks the qualifier at its own level, including `const int *&` versus
+`int *const &`, and checks that `int *` and `int *const` are equivalent
+as parameters passed by value. It varies callback parameter type in
+C++11 and C++14 and callback `noexcept` from C++17. Each fixed profile
+uses a callable parameter or return in a free or member function pointer.
+
+When the parameter types are distinct, the [ordered type proof](../../../formal/lean/AbiLean/NestedCallableAliases.lean#L28)
+requires 16 of 64 pairs. For top-level cv on a by-value pointer,
+the [erased cv proof](../../../formal/lean/AbiLean/CallableSiblingIndirections.lean)
+requires four pairs because the observation depends only on the ordered
+callback types. Both reductions omit direct and named parameter spelling
+from the observation. The reference schedule exercises both spellings.
+GCC 14 and Clang 19 check exact type equality and fixed ELF exports at
+every indexed edition. Arrays, deeper data-pointer chains and references
+to callable pointers remain open in this signature path.
+
+```sh
+python -m abiforge.run.callable_sibling_indirections siblings.json --std c++17 --cc g++ --backend clang
+python -m abiforge.run.callable_sibling_indirections siblings-compact.json --std c++17 --cc g++ --backend clang --reduced
+```
+
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),
 the basis of the C++26 Draft International Standard identified in the
 [N5051 editor's report](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/n5051.html).

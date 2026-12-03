@@ -112,8 +112,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: Version 43 also fills the C++ signature for a callable without nesting.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v43"
+#: Version 44 also recognizes ordinary pointer and reference slots.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v44"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
