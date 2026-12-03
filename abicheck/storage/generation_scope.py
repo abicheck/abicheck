@@ -93,6 +93,8 @@ EXTRACTOR_EXTRA_FILES: tuple[str, ...] = (
     "workflows/dump/pe.py",
     "workflows/dump/native.py",
     "workflows/dump/elf_fallback.py",
+    # The CastXML join uses this grammar to decide which callback suffix it records.
+    "model/callback_noexcept.py",
 )
 
 #: A module whose file stem contains one of these words is resolver-named and

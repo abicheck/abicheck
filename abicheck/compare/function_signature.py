@@ -358,7 +358,7 @@ def _param_differs(
         return verdict
     if k_old and k_new and k_old != k_new:
         return True
-    if t_old != t_new and ("noexcept" in t_old or "noexcept" in t_new):
+    if t_old != t_new and "(*" in t_old and "(*" in t_new:
         a, b = (
             direct_callback_exception_spec(t_old),
             direct_callback_exception_spec(t_new),

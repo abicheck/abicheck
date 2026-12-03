@@ -4,17 +4,23 @@ import json
 import platform
 import shutil
 import subprocess
+from dataclasses import replace
+from xml.etree.ElementTree import fromstring
 
 import pytest
 
+from abicheck.checker import compare
+from abicheck.dumper import dump
 from abicheck.errors import SnapshotError
 from abicheck.extract.headers.castxml import clang_semantics_join
+from abicheck.extract.headers.castxml.callback_noexcept import resolve_callback_noexcept
 from abicheck.extract.headers.clang.pointer_depth import _pointer_depth
 from abicheck.serialization import load_snapshot, save_snapshot
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.parameter_interactions import (
     BOUNDARIES,
     FORMS,
+    callback_noexcept_case,
     parameter_cases,
 )
 from abiforge.run.parameter_interactions import _compile_release, replay
@@ -154,8 +160,9 @@ def test_direct_callback_literal_spellings_preserve_type(tmp_path, backend):
 
 @pytest.mark.integration
 @pytest.mark.parametrize("missing", ("old", "new"))
+@pytest.mark.parametrize("reader", ("castxml-without-clang", "dwarf"))
 def test_missing_castxml_callback_specification_is_declined(
-    tmp_path, monkeypatch, missing
+    tmp_path, monkeypatch, missing, reader
 ):
     _require_linux_tools("g++", "castxml", "clang++")
     flags = ["-std=c++17"]
@@ -168,7 +175,7 @@ def test_missing_castxml_callback_specification_is_declined(
         signature = f'extern "C" int install(int (*callback)(int) {spec})'
         header.write_text(f"{signature};\n", encoding="utf-8")
         run(
-            ["g++", *flags, "-fPIC", "-shared", "-x", "c++", "-", "-o", library],
+            ["g++", *flags, "-g", "-fPIC", "-shared", "-x", "c++", "-", "-o", library],
             work,
             f'#include "api.hpp"\n{signature} {{ return callback(42); }}\n',
         )
@@ -181,14 +188,31 @@ def test_missing_castxml_callback_specification_is_declined(
     files = tmp_path / "baseline.json", tmp_path / "fresh.json"
     for side, path, build in zip(("old", "new"), files, builds, strict=True):
         observed = side != missing
-        with monkeypatch.context() as patch:
-            if not observed:
-                patch.setattr(clang_semantics_join, "clang_header_dump", unavailable)
-            snapshot = inspect(*build, "castxml", flags)
+        if not observed and reader == "dwarf":
+            snapshot = dump(build[0], [])
+        else:
+            with monkeypatch.context() as patch:
+                if not observed:
+                    patch.setattr(
+                        clang_semantics_join, "clang_header_dump", unavailable
+                    )
+                snapshot = inspect(*build, "castxml", flags)
         save_snapshot(snapshot, path)
         param = load_snapshot(path).function_map[stable].params[0]
         assert param.callback_noexcept_observed is observed
         assert param.type.endswith(" noexcept") is observed
+
+    if reader == "dwarf":
+        # Compare the two inputs directly. The CLI selects binary depth when
+        # only one side has headers and so already projects this slot out.
+        result = compare(*(load_snapshot(path) for path in files))
+        assert not result.changes
+        assert any(
+            entity == stable and "callback exception specification" in reason
+            for detector in result.detector_results
+            for entity, reason in detector.declined
+        )
+        return
 
     report = tmp_path / "changes.json"
     comparison = subprocess.run(
@@ -206,3 +230,84 @@ def test_missing_castxml_callback_specification_is_declined(
         for detector in data["detectors"]
         for decline in detector["declined"]
     )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ("castxml", "clang"))
+def test_top_level_callback_qualifier_preserves_noexcept_evidence(tmp_path, backend):
+    _require_linux_tools("g++", "clang++")
+    if backend == "castxml":
+        _require_linux_tools("castxml")
+    flags = ["-std=c++17"]
+    changed = replace(
+        callback_noexcept_case((False, False), (True, False)),
+        new="int (*const callback)(int) noexcept",
+    )
+    unchanged = replace(
+        callback_noexcept_case((True, False), (True, True)),
+        old="int (*const callback)(int) noexcept",
+    )
+    builds = [
+        _compile_release(tmp_path / name, "g++", flags, (changed, unchanged), old=old)
+        for name, old in (("old", True), ("new", False))
+    ]
+    files = (tmp_path / "old.json", tmp_path / "new.json")
+    for build, file in zip(builds, files, strict=True):
+        save_snapshot(inspect(*build, backend, flags), file)
+    for operands in (
+        files,
+        (
+            builds[0][0],
+            builds[1][0],
+            "-H",
+            f"old={builds[0][1]}",
+            "-H",
+            f"new={builds[1][1]}",
+            "--set",
+            f"compile.frontend={backend}",
+            "--set",
+            "compile.std=c++17",
+        ),
+    ):
+        report = tmp_path / "report.json"
+        result = run(
+            abicheck_command("compare", *operands, "-o", f"json={report}"),
+            tmp_path,
+            check=False,
+        )
+        assert result.returncode == 4, result.stderr
+        assert [
+            entry["symbol"]
+            for entry in json.loads(report.read_text())["changes"]
+            if entry["kind"] == "func_params_changed"
+            and entry["symbol"].startswith("c_")
+        ] == ["c_callback_noexcept_01_00"]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("target", ("x86_64-apple-darwin", "x86_64-linux-gnu"))
+def test_callback_join_uses_target_symbol_spelling(tmp_path, target):
+    _require_linux_tools("clang", "castxml")
+    api = tmp_path / "api.hpp"
+    api.write_text(
+        'extern "C" int install(int (*)(int) noexcept);\n'
+        'namespace api { extern "C" int _scoped(int (*)(int) noexcept); }\n'
+        "int cpp(int (*)(int));\n"
+        'extern "C" int literal(int (*)(int) noexcept) asm("_other");\n',
+        encoding="utf-8",
+    )
+    flags = ["-target", target, "-std=c++17", "-x", "c++", api]
+    clang = run(
+        ["clang", "-Xclang", "-ast-dump=json", "-fsyntax-only", *flags], tmp_path
+    )
+    xml_path = tmp_path / "api.xml"
+    run(["castxml", "--castxml-output=1", *flags, "-o", xml_path], tmp_path)
+    xml = fromstring(xml_path.read_text(encoding="utf-8"))
+    local_ids = {el.get("id") for el in xml.iterfind("File")}
+    slots = {el.get("name"): f"{el.get('id')}:0" for el in xml.iterfind("Function")}
+    found = resolve_callback_noexcept(xml, json.loads(clang.stdout), local_ids, target)
+    assert found == {
+        slots["install"]: True,
+        slots["_scoped"]: True,
+        slots["cpp"]: False,
+    }

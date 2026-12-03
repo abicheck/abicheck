@@ -33,10 +33,10 @@ def _contextual_callback_signatures(
     old_types, new_types = old.param_types, new.param_types
     if old_types is None or new_types is None or old_types == new_types:
         return old, new
-    old_castxml = old_snapshot.ast_producer in ("castxml", "hybrid")
-    new_castxml = new_snapshot.ast_producer in ("castxml", "hybrid")
-    if not (old_castxml or new_castxml):
+    if not (old_snapshot.from_headers or new_snapshot.from_headers):
         return old, new
+    old_clang = old_snapshot.from_headers and old_snapshot.ast_producer == "clang"
+    new_clang = new_snapshot.from_headers and new_snapshot.ast_producer == "clang"
     restored: list[str] | None = None
     for i, (a, b, pa, pb) in enumerate(
         zip(old_types, new_types, f_old.params, f_new.params)
@@ -60,8 +60,8 @@ def _contextual_callback_signatures(
             continue
         lost = spec_a[1] and not spec_b[1]
         gained = not spec_a[1] and spec_b[1]
-        if (old_castxml and gained and not pa.callback_noexcept_observed) or (
-            new_castxml and lost and not pb.callback_noexcept_observed
+        if (gained and not (old_clang or pa.callback_noexcept_observed)) or (
+            lost and not (new_clang or pb.callback_noexcept_observed)
         ):
             record_declined(
                 mangled, "callback exception specification not established on one side"

@@ -101,10 +101,10 @@
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
       "abicheck/extract/headers/castxml/abi_fundamental.py": "1317349eb6f7c59851d049270b8065a22c3d2465fa44b714ade2c9c45bda8d50",
       "abicheck/extract/headers/castxml/backend.py": "461580793e6905c311940021a79c2569cc7a77bd1ce6a4a9153b04d3d0a0f784",
-      "abicheck/extract/headers/castxml/callback_noexcept.py": "9b72e3c2f074ef086c087d9a974fa9f7d1aa8886ee54d0d524c122632a8692ef",
+      "abicheck/extract/headers/castxml/callback_noexcept.py": "219372fb854a4f8480cd34d51391b798781c80f7fcc124770c04354641b3090f",
       "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
       "abicheck/extract/headers/castxml/clang_semantics.py": "8cf4171e6b5e443c12554cad22c05929bce0fc66ee88abfd87819fa62ee1b7fe",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "8f3c6341a92a317649077e3ca451b662c6acfb5db1698c39b1d297a2c650ac89",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "81bab7beb4cb70a473ce0d96c1b6e703b8cb819bb7a1c391fa79d8124b2a7a60",
       "abicheck/extract/headers/castxml/context.py": "9825e80628d568a0ed79a67046aba2b4ecc1ec79c27f32d63ba724c57249e9f2",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "1480218726fc8db4dd5aa7bb925920f1427b6571f74dcc8b43a5657d87eedc9c",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -258,6 +258,7 @@
       "abicheck/header_utils.py": "37916294f10c30dc6de85240d8b10410f6ca7c6ac0b1f4fecbda0b1bfceab830",
       "abicheck/macho_metadata.py": "002115ba2e956218205cb34ff5a7afb12f0661e7fe942ba1f628bd813daf99f8",
       "abicheck/model/arithmetic_type_spellings.py": "790e6049cf5607e20d987d2151bacc4ba331f76e24c486b0305102f79f4ae726",
+      "abicheck/model/callback_noexcept.py": "9962dec2a074c767cdf5cef8b274c6f77da020f6a08da1c9bfec402ae0f48e79",
       "abicheck/pdb_metadata.py": "d9e3674206483d001ebfd2853748b657a33d1f36cf9c99d63ed4c7a9669cf353",
       "abicheck/pdb_model.py": "c42cf25e4e3bd4d098575989cec9de94ab9795e171dde08e7b9a93d155a7ebe8",
       "abicheck/pdb_parser.py": "cfcb071ded9843b10834a236b6d61ca2db9522fb6d18d535a0f3861cb8a6caf6",
@@ -272,9 +273,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "064e53ebb05a092334a347814c41e7dd77028713b764ff0b2f410e689f5df58c",
+    "fingerprint": "ef71d9053c9893e0291753fbd764f71577d09ff54fe82ef211f95125a8f7c246",
     "generation": 110,
-    "reason": "Preserve method finality and direct callback noexcept types in CastXML snapshots."
+    "reason": "Preserve CastXML method finality and direct callback noexcept types with target-aware declaration matching."
   },
   "resolver": {
     "files": {

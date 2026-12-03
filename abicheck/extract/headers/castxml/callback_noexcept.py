@@ -7,7 +7,9 @@ from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
 
 from ....model.callback_noexcept import direct_callback_exception_spec
+from ....model.name_decoration.macho_underscore import strip_darwin_itanium_decoration
 from ..clang.ast_inner import ast_inner
+from ..clang.context import has_explicit_asm_label
 from .vector_spellings import _castxml_function_key, _castxml_scope
 
 if TYPE_CHECKING:
@@ -18,7 +20,10 @@ ParameterKey = tuple[str, str, int]
 
 
 def _clang_parameters(
-    root: dict[str, Any], keys: set[ParameterKey], scope: tuple[str, ...] = ()
+    root: dict[str, Any],
+    keys: set[ParameterKey],
+    target_triple: str | None,
+    scope: tuple[str, ...] = (),
 ) -> Iterator[tuple[ParameterKey, bool | None]]:
     for node in ast_inner(root):
         if not isinstance(node, dict):
@@ -28,6 +33,14 @@ def _clang_parameters(
             mangled = node.get("mangledName")
             if not isinstance(mangled, str) or not mangled:
                 continue
+            mangled = strip_darwin_itanium_decoration(
+                mangled,
+                mangled,
+                target_triple,
+                name=name,
+                is_extern_c=mangled == f"_{name}",
+                has_asm_label=has_explicit_asm_label(node),
+            )
             owner = "::".join(scope)
             key = f"{owner}::{name}" if mangled == name and owner else mangled
             params = (p for p in ast_inner(node) if p.get("kind") == "ParmVarDecl")
@@ -40,7 +53,9 @@ def _clang_parameters(
                 )
                 yield slot, spec[1] if spec is not None else None
         elif kind in {"NamespaceDecl", "LinkageSpecDecl", "ExternCContextDecl"}:
-            yield from _clang_parameters(node, keys, (*scope, name) if name else scope)
+            yield from _clang_parameters(
+                node, keys, target_triple, (*scope, name) if name else scope
+            )
 
 
 def _callback_parameters(
@@ -52,6 +67,8 @@ def _callback_parameters(
             continue
         for i, argument in enumerate(fn.iterfind("Argument")):
             pointer = index.get(argument.get("type", ""))
+            if pointer is not None and pointer.tag == "CvQualifiedType":
+                pointer = index.get(pointer.get("type", ""))
             if pointer is None or pointer.tag != "PointerType":
                 continue
             target = index.get(pointer.get("type", ""))
@@ -70,12 +87,17 @@ def has_callback_parameters(root: Element, local_ids: set[str | None]) -> bool:
 
 
 def resolve_callback_noexcept(
-    root: Element, clang_root: dict[str, Any], local_ids: set[str | None]
+    root: Element,
+    clang_root: dict[str, Any],
+    local_ids: set[str | None],
+    target_triple: str | None,
 ) -> dict[str, bool]:
     """Read the specifier for each matching CastXML declaration and slot."""
     slots = list(_callback_parameters(root, local_ids))
     by_parameter: dict[ParameterKey, set[bool | None]] = {}
-    for key, observed in _clang_parameters(clang_root, {key for _, key in slots}):
+    for key, observed in _clang_parameters(
+        clang_root, {key for _, key in slots}, target_triple
+    ):
         by_parameter.setdefault(key, set()).add(observed)
     joined: dict[str, bool] = {}
     for slot, key in slots:

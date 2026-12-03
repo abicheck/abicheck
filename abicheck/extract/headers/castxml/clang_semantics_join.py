@@ -738,7 +738,7 @@ def join_clang_semantics(
     pack_values = pack_index_constant_values(clang_root)
     literal_values = clang_root.get(VALUES_KEY, {})
     target_triple = None
-    if deduced_targets:
+    if deduced_targets or wants_callbacks:
         target_triple = explicit_target_triple(gcc_options, clang_tokens) or (
             probe_target_triple(compiler, gcc_path, gcc_prefix, ())
         )
@@ -748,7 +748,7 @@ def join_clang_semantics(
     deleted = deleted_comparison_rows(clang_root) if cxx else []
     lambdas = lambda_alias_rows(clang_root) if cxx else {}
     callback_noexcept = (
-        resolve_callback_noexcept(root, clang_root, local_ids)
+        resolve_callback_noexcept(root, clang_root, local_ids, target_triple)
         if wants_callbacks
         else {}
     )
