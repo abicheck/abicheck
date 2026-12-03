@@ -50,7 +50,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from .compare.callable_alias_targets import unique_callable_alias_targets
+from .compare.callable_alias_targets import equivalent_callable_aliases
 from .idioms import (
     AntiPattern,
     Idiom,
@@ -426,7 +426,7 @@ def _emit_lost_invariants(
         )
 
     # --- Handle token type changed ----------------------------------------
-    callable_targets: tuple[dict[str, str], dict[str, str]] | None = None
+    equivalent_aliases: set[str] | None = None
     for alias, tags in old_idioms.items():
         if not any(t.idiom == Idiom.HANDLE for t in tags):
             continue
@@ -441,19 +441,14 @@ def _emit_lost_invariants(
             old_target
         ) == canonicalize_literal_exception_suffix(new_target):
             continue
-        if callable_targets is None:
-            callable_targets = (
-                unique_callable_alias_targets(
-                    old.canonical_ir, old.declarations.typedefs
-                ),
-                unique_callable_alias_targets(
-                    new.canonical_ir, new.declarations.typedefs
-                ),
+        if equivalent_aliases is None:
+            equivalent_aliases = equivalent_callable_aliases(
+                old.canonical_ir,
+                new.canonical_ir,
+                old.declarations.typedefs,
+                new.declarations.typedefs,
             )
-        old_callable_targets, new_callable_targets = callable_targets
-        if alias in old_callable_targets and old_callable_targets[
-            alias
-        ] == new_callable_targets.get(alias):
+        if alias in equivalent_aliases:
             continue
         key = (ChangeKind.HANDLE_TYPE_CHANGED, alias)
         if key in existing:

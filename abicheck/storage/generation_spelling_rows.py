@@ -728,8 +728,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     ),
     89: GenerationSpellingChange(
         "Typed dump() header graph: no stored type or name spelling changes. The graph is parsed with the dump's own compile options (-D, -I, sysroot, nostdinc), so a "
-        "declaration gated by a macro is in the graph exactly when the snapshot's header parse sees it. A snapshot dumped with options before this generation recorded a "
-        "graph without them; no rewrite applies."
+        "declaration gated by a macro is in the graph exactly when the snapshot's header parse sees it. A snapshot dumped with options before this generation recorded a graph without them; no rewrite applies."
     ),
     90: GenerationSpellingChange(
         "ELF VTT entry targets: no stored type or name spelling changes. An x86-64 ELF dump now records each exported Itanium VTT entry's logical target (table and "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     126: GenerationSpellingChange("Re-dump for callable indirection transforms."),
     127: GenerationSpellingChange("Re-dump for callable qualifier and pointer traits."),
     128: GenerationSpellingChange("Re-dump for callable signedness transforms."),
+    129: GenerationSpellingChange("Re-dump for pack-indexed callable slots."),
 }

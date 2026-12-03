@@ -91,6 +91,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_type_spelling_differential_matrix.py",
             "tests/test_parameter_interactions.py",
             "tests/test_callable_aliases.py",
+            "tests/test_callable_pack_index_slots.py",
         ),
         axes={
             "signature_part": (

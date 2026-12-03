@@ -743,6 +743,14 @@
         "reference": 3456,
         "minimum": 288
       }
+    ],
+    "callable-pack-index-slots": [
+      {
+        "proof": "formal/lean/AbiLean/CallablePackIndexSlots.lean#minimum_rows",
+        "observation": "Callable slot profile, ordered selected types and typedef base change",
+        "reference": 256,
+        "minimum": 16
+      }
     ]
   },
   "replays": [
@@ -10945,6 +10953,38 @@
         "x86_64-linux-gnu-g++-15 (Debian 15.3.0-7) 15.3.0 / clang"
       ],
       "schedule": "indexed-types"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/callable_pack_index_slots.py",
+      "arguments": [
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 22.1.8 (4) / castxml"
+      ],
+      "schedule": "callable-pack-index-slots"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/callable_pack_index_slots.py",
+      "arguments": [
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "callable-pack-index-slots"
     },
     {
       "edition": "c++26",

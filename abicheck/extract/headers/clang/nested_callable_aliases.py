@@ -19,6 +19,7 @@ _RESOLVED_WRAPPERS = _TYPE_WRAPPERS | {
     "AttributedType",
     "DecayedType",
     "DecltypeType",
+    "PackIndexingType",
     "SubstTemplateTypeParmType",
     "TemplateSpecializationType",
     "UnaryTransformType",
@@ -99,6 +100,16 @@ def _unwrap(node: dict[str, Any]) -> tuple[dict[str, Any], tuple[str, ...]]:
             if len(children) != 2:
                 return {}, ()
             children = children[1:]
+        elif kind == "PackIndexingType":
+            # A resolved index contributes the selected type after the pack and
+            # the evaluated index. A dependent pack lists only the operands.
+            if (
+                node.get("isDependent") is True
+                or len(children) != 3
+                or children[1].get("kind") != "ConstantExpr"
+            ):
+                return {}, ()
+            children = children[2:]
         elif kind == "UnaryTransformType":
             # Clang records the original type followed by the concrete result.
             if len(children) != 2:

@@ -3196,6 +3196,35 @@ recorded them. Fresh snapshots on both sides also capture the resolved alias
 targets. Older dumps can carry the opaque CastXML type or the original Clang
 spelling.
 
+#### Pack selections inside callable signatures
+
+The `callable_pack_index_slots` replay indexes a type pack inside four
+callable profiles. It covers parameters and results of both function and
+member-function pointers. The selected types include references, scalar
+returns, callbacks and pointers to records. A fixed neighboring callback
+keeps the enclosing type nested. Each release independently varies index,
+literal or additive spelling, and direct or named alias use. The compiler
+checks the exact enclosing type in each release and its equality or
+inequality across releases.
+
+Clang and CastXML recover the concrete selected type and compare it in the
+enclosing signature. Live and saved CLI comparisons recompile the reported
+types. Repeated pack elements preserve the enclosing type and report neither
+an alias change nor an opaque-handle change in the CLI controls.
+
+The [Lean proof](../../../formal/lean/AbiLean/CallablePackIndexSlots.lean#minimum_rows)
+uses the four tagged profiles and the ordered selected type pair. Four pairs
+per profile give **16 of 256 comparisons per frontend** for that observation
+and its alias finding. The reference replay verifies the compiler types
+under every spelling and compares the reference findings with their compact
+representatives. Both Clang 19.1.7 and 22.1.8 reproduce the matrix on Linux
+x86-64.
+
+```sh
+python -m abiforge.run.callable_pack_index_slots pack-slots.json --backend clang
+python -m abiforge.run.callable_pack_index_slots pack-slots-compact.json --backend castxml --reduced
+```
+
 ### C++26 pack-index expressions
 
 The `pack-index-expression` fixture changes the index in a direct

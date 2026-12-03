@@ -295,6 +295,17 @@ def test_inventory_emits_edition_specific_receipts_and_scoped_proofs(
         for entry in signedness
     )
     assert "simple-type-specifier" in inventory["c++11"]["reduced_heads"]
+    indexed_slots = [
+        entry
+        for entry in inventory["c++26"]["evidence"]["pack-index-specifier"]
+        if entry["source"] == "abiforge/run/callable_pack_index_slots.py"
+    ]
+    assert {entry["arguments"][-1] for entry in indexed_slots} == {"castxml", "clang"}
+    assert all(
+        {(proof["minimum"], proof["reference"]) for proof in entry["certificates"]}
+        == {(16, 256)}
+        for entry in indexed_slots
+    )
 
 
 def test_inventory_distinguishes_full_schedule_from_missing_certificate():

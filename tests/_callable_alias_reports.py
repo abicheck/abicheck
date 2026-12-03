@@ -8,13 +8,23 @@ from abiforge.run.single_factors import inspect, run
 from tests._abicheck_subprocess import abicheck_command
 
 
-def assert_callable_alias_reports(tmp_path, backend, expected, checked, *, cc="g++"):
+def assert_callable_alias_reports(
+    tmp_path,
+    backend,
+    expected,
+    checked,
+    *,
+    cc="g++",
+    standard="c++17",
+    assert_handle_stability=False,
+):
+    flag = f"-std={standard}"
     libraries = [tmp_path / side / "libaliases.so" for side in ("old", "new")]
     headers = [library.with_name("api.hpp") for library in libraries]
     frozen = []
     for library, header in zip(libraries, headers, strict=True):
         path = library.with_name("snapshot.json")
-        save_snapshot(inspect(library, header, backend, ["-std=c++17"]), path)
+        save_snapshot(inspect(library, header, backend, [flag]), path)
         frozen.append(path)
     live = [
         *libraries,
@@ -25,7 +35,7 @@ def assert_callable_alias_reports(tmp_path, backend, expected, checked, *, cc="g
         "--set",
         f"compile.frontend={backend}",
         "--set",
-        "compile.std=c++17",
+        f"compile.std={standard}",
     ]
     for index, inputs in enumerate((live, frozen)):
         output = tmp_path / f"composed-changes-{index}.json"
@@ -36,12 +46,19 @@ def assert_callable_alias_reports(tmp_path, backend, expected, checked, *, cc="g
             timeout=90,
         )
         assert proc.returncode == 4, proc.stderr
+        report_changes = json.loads(output.read_text())["changes"]
         changes = {
             row["symbol"]: row
-            for row in json.loads(output.read_text())["changes"]
+            for row in report_changes
             if row["kind"] == "typedef_base_changed" and row["symbol"] in checked
         }
         assert set(changes) == expected
+        if assert_handle_stability:
+            assert not {
+                row["symbol"]
+                for row in report_changes
+                if row["kind"] == "handle_type_changed"
+            } & (checked - expected)
         statements = [
             '#include "owners.hpp"',
             'namespace before {\n#include "old/api.hpp"\n}',
@@ -55,7 +72,7 @@ def assert_callable_alias_reports(tmp_path, backend, expected, checked, *, cc="g
         run(
             [
                 cc,
-                "-std=c++17",
+                flag,
                 "-pedantic-errors",
                 "-fsyntax-only",
                 "-x",
