@@ -2812,6 +2812,193 @@
     {
       "edition": "c++26",
       "heads": [
+        "condition",
+        "condition-declaration",
+        "sb-identifier",
+        "sb-identifier-list",
+        "selection-statement",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-scope",
+        "if-condition"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "condition",
+        "init-statement",
+        "sb-identifier",
+        "sb-identifier-list",
+        "selection-statement",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-scope",
+        "if-init"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "condition",
+        "condition-declaration",
+        "sb-identifier",
+        "sb-identifier-list",
+        "selection-statement",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-scope",
+        "switch-condition"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "condition",
+        "init-statement",
+        "sb-identifier",
+        "sb-identifier-list",
+        "selection-statement",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-scope",
+        "switch-init"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "condition",
+        "condition-declaration",
+        "iteration-statement",
+        "sb-identifier",
+        "sb-identifier-list",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-scope",
+        "for-condition"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "condition",
+        "init-statement",
+        "iteration-statement",
+        "sb-identifier",
+        "sb-identifier-list",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-scope",
+        "for-init"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "condition",
+        "condition-declaration",
+        "iteration-statement",
+        "sb-identifier",
+        "sb-identifier-list",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-scope",
+        "while-condition"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "for-range-declaration",
+        "iteration-statement",
+        "sb-identifier",
+        "sb-identifier-list",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-scope",
+        "range-declaration"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "init-statement",
+        "iteration-statement",
+        "sb-identifier",
+        "sb-identifier-list",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-scope",
+        "range-init"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
         "type-tt-parameter",
         "type-tt-parameter-default"
       ],

@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import tempfile
+from functools import partial
 from itertools import product
 from pathlib import Path
 
@@ -42,6 +43,7 @@ def replay(
     reduced: bool,
     condition: bool = False,
     packs: bool = False,
+    pack_scope: binding_packs.ControlScope | None = None,
     findings_only: bool = False,
 ) -> dict[str, object]:
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME["c++26"])
@@ -49,6 +51,8 @@ def replay(
         raise ValueError(f"{cc} cannot select C++26")
     if condition:
         spelling = condition_declarations.header
+    elif pack_scope is not None:
+        spelling = partial(binding_packs.control_header, scope=pack_scope)
     elif packs:
         spelling = binding_packs.header
     else:
@@ -81,6 +85,20 @@ def replay(
         )
         rejected = run(syntax, root, invalid, check=False)
         if rejected.returncode != 1 or "bool" not in rejected.stderr:
+            raise ValueError((cc, rejected.stderr))
+    elif pack_scope is not None:
+        run(syntax, root, binding_packs.control_shadow(pack_scope, leak=False))
+        rejected = run(
+            syntax,
+            root,
+            binding_packs.control_shadow(pack_scope, leak=True),
+            check=False,
+        )
+        unknown_pack = "inner" in rejected.stderr and (
+            "not been declared" in rejected.stderr
+            or "name of a parameter pack" in rejected.stderr
+        )
+        if rejected.returncode != 1 or not unknown_pack:
             raise ValueError((cc, rejected.stderr))
     elif packs:
         run(syntax, root, binding_packs.middle_pack_control(index_empty=False))
@@ -140,6 +158,7 @@ def replay(
         compiler=run([cc, "--version"], root).stdout.splitlines()[0],
         **(dict(condition=True, compiler_flags=flags) if condition else {}),
         **(dict(packs=True) if packs else {}),
+        **(dict(pack_scope=pack_scope) if pack_scope is not None else {}),
         backend="clang-source",
         reference_scenarios=len(reference),
         executed_scenarios=len(selection),
@@ -160,6 +179,11 @@ def main() -> None:
     variant = parser.add_mutually_exclusive_group()
     variant.add_argument("--condition", action="store_true")
     variant.add_argument("--packs", action="store_true")
+    variant.add_argument(
+        "--pack-scope",
+        type=binding_packs.ControlScope,
+        choices=list(binding_packs.ControlScope),
+    )
     schedule = parser.add_mutually_exclusive_group()
     schedule.add_argument("--reduced", action="store_true")
     schedule.add_argument("--findings-only", action="store_true")
@@ -171,6 +195,7 @@ def main() -> None:
             reduced=args.reduced,
             condition=args.condition,
             packs=args.packs,
+            pack_scope=args.pack_scope,
             findings_only=args.findings_only,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")

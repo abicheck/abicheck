@@ -144,7 +144,19 @@ def test_binding_attributes_preserve_source_body_evidence(
     assert "inline_body_changed" not in {kind for kind, _ in findings}
 
 
-def test_binding_pack_size_uses_keep_local_identity(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "scope",
+    (
+        None,
+        binding_packs.ControlScope.IF_CONDITION,
+        binding_packs.ControlScope.SWITCH_INIT,
+        binding_packs.ControlScope.RANGE_DECLARATION,
+    ),
+    ids=("block", "if-condition", "switch-init", "range-declaration"),
+)
+def test_binding_pack_size_uses_keep_local_identity(
+    tmp_path: Path, scope: binding_packs.ControlScope | None
+) -> None:
     standard = std_flag_for_driver("clang++", STANDARD_BY_NAME["c++26"])
     if standard is None:
         pytest.skip("Clang has no C++26 mode")
@@ -157,7 +169,9 @@ def test_binding_pack_size_uses_keep_local_identity(tmp_path: Path) -> None:
     original, renamed, updated = (
         build(
             tmp_path / name,
-            binding_packs.header(state),
+            binding_packs.header(state)
+            if scope is None
+            else binding_packs.control_header(state, scope),
             observation(state),
             standard,
             "clang++",
@@ -176,7 +190,9 @@ def test_binding_pack_size_uses_keep_local_identity(tmp_path: Path) -> None:
 
     old = load_snapshot(original)
     assert old.build_source is not None and old.build_source.source_abi is not None
-    old.build_source.source_abi.coverage["fact_set"]["producer_version"] = "0.24"
+    old.build_source.source_abi.coverage["fact_set"]["producer_version"] = (
+        "0.24" if scope is None else "0.25"
+    )
     legacy = tmp_path / "legacy-packs.json"
     save_snapshot(old, legacy)
     _, findings = _compare_source(tmp_path, legacy, renamed)

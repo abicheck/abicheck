@@ -82,6 +82,80 @@ def test_static_binding_pack_shadows_renameable_binding() -> None:
     assert _subtree_hash(body("items")) == _subtree_hash(body("renamed"))
 
 
+def test_control_decomposition_ends_at_the_statement_boundary() -> None:
+    def body(outer: str, condition: str, labeled: str) -> dict:
+        return {
+            "kind": "CompoundStmt",
+            "inner": [
+                _binding_decl(outer, "0x1"),
+                {
+                    "kind": "IfStmt",
+                    "hasVar": True,
+                    "hasElse": True,
+                    "inner": [
+                        _binding_decl(condition, "0x2"),
+                        {"kind": "CXXMemberCallExpr"},
+                        _return_pack_size(condition),
+                        _return_pack_size(condition),
+                    ],
+                },
+                _return_pack_size(outer),
+                {
+                    "kind": "CompoundStmt",
+                    "inner": [
+                        {
+                            "kind": "LabelStmt",
+                            "inner": [_binding_decl(labeled, "0x3")],
+                        },
+                        _return_pack_size(labeled),
+                    ],
+                },
+            ],
+        }
+
+    assert _subtree_hash(body("items", "items", "items")) == _subtree_hash(
+        body("outer", "condition", "labeled")
+    )
+
+
+def test_range_decomposition_only_shadows_pack_in_the_body() -> None:
+    def body(outer: str, element: str) -> dict:
+        return {
+            "kind": "CompoundStmt",
+            "inner": [
+                _binding_decl(outer, "0x1"),
+                {
+                    "kind": "CXXForRangeStmt",
+                    "inner": [
+                        {},
+                        {
+                            "kind": "DeclStmt",
+                            "inner": [
+                                {
+                                    "kind": "VarDecl",
+                                    "inner": [
+                                        {"kind": "SizeOfPackExpr", "name": outer}
+                                    ],
+                                }
+                            ],
+                        },
+                        {"kind": "DeclStmt"},
+                        {"kind": "DeclStmt"},
+                        {"kind": "BinaryOperator"},
+                        {"kind": "UnaryOperator"},
+                        _binding_decl(element, "0x2"),
+                        _return_pack_size(element),
+                    ],
+                },
+                _return_pack_size(outer),
+            ],
+        }
+
+    assert _subtree_hash(body("items", "items")) == _subtree_hash(
+        body("outer", "element")
+    )
+
+
 def test_binding_pack_size_keeps_foreign_and_distinct_operands() -> None:
     def body(first: str, operand: str, foreign: str) -> dict:
         return {

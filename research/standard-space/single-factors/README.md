@@ -597,6 +597,46 @@ python -m formal.experiments.structured_bindings packs-compact.json --cc clang++
 python -m formal.experiments.structured_bindings packs-findings.json --cc clang++ --packs --findings-only
 ```
 
+### Structured binding packs in control statements
+
+The C++26 runner selects a control-statement form with `--pack-scope`.
+
+| Statement | Condition or range declaration | Init statement |
+| --- | --- | --- |
+| `if` | `if-condition` | `if-init` |
+| `switch` | `switch-condition` | `switch-init` |
+| `for` | `for-condition` | `for-init` |
+| Range-based `for` | `range-declaration` | `range-init` |
+| `while` | `while-condition` | |
+
+Each form crosses two branch selections with four spellings. The compiled
+consumer distinguishes an enclosing pack of length one from a control-scope
+pack of length two. The deduced public return type stays `int` and the ELF
+export stays the same. Separate strict compiler controls check shadowing
+and restoration of the outer binding, then reject an attempt to use an
+inner pack after the statement ends.
+
+abicheck preserves the binding past the declaration and through the
+rest of its scope, including switch labels and a range loop body.
+A rename keeps `NO_CHANGE`. A retarget to the other pack reports
+`inline_body_changed` on `fixture::compute` with `COMPATIBLE_WITH_RISK`.
+The by-value range loop makes Clang materialize implicit special members.
+Their declarations remain in the source facts. Missing exports for them
+are excluded from the source-to-binary provenance check.
+
+GCC 16 and Clang 22 compare all 256 pairs for each form. For a fixed
+form, the [Lean certificate](../../../formal/lean/AbiLean/StructuredBindings.lean)
+requires 16 pairs for all ordered client outputs and two for the exact
+verdict, finding kind and symbol. The runs also check 12 spelling controls
+per form. Edits between statement forms and lambda captures are outside
+this experiment.
+
+```bash
+python -m formal.experiments.structured_bindings switch-init-full.json --cc g++-16 --pack-scope switch-init
+python -m formal.experiments.structured_bindings switch-init-ordered.json --cc clang++ --pack-scope switch-init --reduced
+python -m formal.experiments.structured_bindings switch-init-findings.json --cc clang++ --pack-scope switch-init --findings-only
+```
+
 ### Class property sequences
 
 N5050 allows one class property, `final`, and forbids repetitions. The

@@ -46,9 +46,9 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
         id="identity.local_binding_pack_operand_matched_by_spelling",
         invariant=(
             "Renaming a local structured binding pack preserves the inline body "
-            "fingerprint for sizeof... in its ordinary block scope. Retargeting "
-            "the size expression to another binding preserves a body change, "
-            "and a same-spelled binding in a nested block resolves to its own declaration."
+            "fingerprint for sizeof... in its block or control-statement scope. "
+            "Retargeting the size expression to another binding preserves a body change. "
+            "A same-spelled binding resolves to its own declaration until that scope ends."
         ),
         fixed_by=(2211,),
         seed_tests=(
@@ -56,7 +56,25 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_structured_bindings.py",
         ),
         public_surfaces=("cli",),
-        axes={"operand": ("local rename", "scope shadow", "retarget")},
+        axes={
+            "operand": ("local rename", "scope shadow", "retarget"),
+            "statement": ("block", "if condition", "switch initializer", "range-for"),
+        },
+    ),
+    BugClass(
+        id="evidence.provenance_requires_exports_for_implicit_functions",
+        invariant=(
+            "Compiler-generated declarations remain part of the source surface. "
+            "Their absence from a provider does not count as a source-to-binary "
+            "provenance miss. Explicit declarations still contribute to the check."
+        ),
+        fixed_by=(2211,),
+        seed_tests=(
+            "tests/test_source_replay_validation.py",
+            "tests/test_structured_bindings.py",
+        ),
+        public_surfaces=("cli",),
+        axes={"declaration": ("explicit", "implicit"), "input": ("live", "saved")},
     ),
     BugClass(
         id="policy.disposition_conservation",

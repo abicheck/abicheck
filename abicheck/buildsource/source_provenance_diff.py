@@ -10,7 +10,11 @@ from __future__ import annotations
 
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from .source_abi import EVIDENCE_TIER_L4, SourceAbiSurface
+from .source_abi import (
+    EVIDENCE_TIER_L4,
+    IMPLICIT_FUNCTION_DECLARATION,
+    SourceAbiSurface,
+)
 
 # A1 thresholds: the aggregate provenance signal only fires on a *strong* signal
 # (almost the whole public surface fails to map) over a non-trivial surface, so a
@@ -74,7 +78,11 @@ def _provenance_finding(side: str, surface: SourceAbiSurface) -> Change | None:
         else:
             # C++ member: only a real mangled symbol is comparable to L0.
             sym = d.mangled_name
-        if sym:
+        # A compiler can declare special members while compiling a copy in an
+        # inline body. Their absence from the provider's exports is expected.
+        if sym and (
+            sym in exports or d.relations.get(IMPLICIT_FUNCTION_DECLARATION) != "true"
+        ):
             by_identity[key] = sym
     expected = list(by_identity.values())
     if len(expected) < _PROVENANCE_MIN_DECLS:

@@ -41,6 +41,7 @@ from .model import LayerConfidence
 #: to ``SourceAbiTu`` or ``SourceAbiSurface``.
 SOURCE_ABI_VERSION: int = 1
 INLINE_ASM_PAYLOAD = "inline_asm_payload"
+IMPLICIT_FUNCTION_DECLARATION = "implicit_function_declaration"
 CONSTEXPR_STRING_BYTES = "constexpr_string_bytes"
 CONSTEXPR_INTEGER_VALUE = "constexpr_integer_value"
 

@@ -69,6 +69,10 @@ _FINGERPRINT_SCALAR_KEYS = ("kind", "name", "value", "opcode", "castKind")
 _PACK_USE_STATEMENTS = frozenset(
     {"DeclStmt", "DecompositionDecl", "VarDecl", "ReturnStmt", "CoreturnStmt"}
 )
+_CONTROL_DECLARATION_STATEMENTS = frozenset(
+    {"IfStmt", "ForStmt", "CXXForRangeStmt", "SwitchStmt", "WhileStmt"}
+)
+_LABEL_STATEMENTS = frozenset({"LabelStmt", "CaseStmt", "DefaultStmt"})
 _PACK_SCOPE_BOUNDARIES = frozenset(
     {"LambdaExpr", "BlockExpr", "CXXDefaultArgExpr", "CXXDefaultInitExpr"}
 )
@@ -185,6 +189,10 @@ def _alpha_rename_map(
 def _remember_bindings(
     statement: Any, scope: dict[str, str], amap: dict[str, str]
 ) -> None:
+    # A label's substatement shares the enclosing block's scope.
+    while isinstance(statement, dict) and statement.get("kind") in _LABEL_STATEMENTS:
+        children = statement.get("inner") or ()
+        statement = children[-1] if children else None
     if not isinstance(statement, dict) or statement.get("kind") != "DeclStmt":
         return
     for decl in statement.get("inner") or ():
@@ -209,24 +217,45 @@ def _remember_bindings(
 
 
 def _canonical_children(
+    node: dict[str, Any],
     kind: str,
     inner: list[Any],
     amap: dict[str, str],
     labels: dict[str, Position],
     binding_names: dict[str, str] | None,
 ) -> list[Any]:
-    if kind == "CompoundStmt":
+    if kind == "CompoundStmt" or kind in _CONTROL_DECLARATION_STATEMENTS:
         scope = dict(binding_names or ())
+        declarations: range | tuple[int, ...]
+        if kind == "CompoundStmt":
+            declarations = range(len(inner))
+        elif kind == "ForStmt":
+            # The first two Clang slots are the init statement and condition
+            # declaration. Clang emits empty nodes for omitted slots.
+            declarations = (0, 1)
+        elif kind == "CXXForRangeStmt":
+            # The user init precedes the range expression. The loop variable
+            # declaration comes after that expression, immediately before the body.
+            declarations = (0, len(inner) - 2)
+        else:
+            declarations = range(
+                int(bool(node.get("hasInit"))) + int(bool(node.get("hasVar")))
+            )
         children = []
-        for statement in inner:
+        for index, statement in enumerate(inner):
             children.append(_canonical(statement, amap, labels, scope))
-            _remember_bindings(statement, scope, amap)
+            if index in declarations:
+                _remember_bindings(statement, scope, amap)
         return children
     # Declared packs are visible through ordinary initializers and operands.
     # Other constructs can introduce declarations outside the block walk.
     if binding_names and (
         kind in _PACK_SCOPE_BOUNDARIES
-        or not (kind in _PACK_USE_STATEMENTS or kind.endswith(("Expr", "Operator")))
+        or not (
+            kind in _PACK_USE_STATEMENTS
+            or kind in _LABEL_STATEMENTS
+            or kind.endswith(("Expr", "Operator"))
+        )
     ):
         binding_names = None
     return [_canonical(child, amap, labels, binding_names) for child in inner]
@@ -318,7 +347,7 @@ def _canonical(
             if not (isinstance(child, dict) and child.get("kind") == "UnusedAttr")
         ] or None
     if isinstance(inner, list):
-        children = _canonical_children(kind, inner, amap, labels, binding_names)
+        children = _canonical_children(node, kind, inner, amap, labels, binding_names)
         # Commutative-operator normalization (ADR-030 #6): the operands of a
         # commutative binary operator (`a + b` vs `b + a`, `x == y` vs `y == x`)
         # are sorted into a canonical order so a pure reordering does not change

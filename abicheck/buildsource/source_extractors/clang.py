@@ -88,6 +88,7 @@ from .clang_node_predicates import (
     _SCOPE_NODE_KINDS,
     _ClassifyContext,
     _default_member_access,
+    _function_relations,
     _is_accessible,
     _is_concept_node,
     _is_constexpr_var_node,
@@ -177,8 +178,9 @@ from .launcher_env import effective_directory
 #: 0.21 records direct integer and character results beside the raw
 #: initializer. In comparisons with older L4 facts, the raw spelling
 #: remains available.
-#: 0.22 records jumps, 0.23–0.24 ignore unused binding attributes, 0.25 resolves pack sizes.
-CLANG_EXTRACTOR_VERSION = "0.25"
+#: 0.22 records jumps, 0.23–0.24 ignore unused binding attributes, 0.25 resolves local packs.
+#: 0.26 resolves pack sizes in control scopes and marks implicit declarations.
+CLANG_EXTRACTOR_VERSION = "0.26"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -494,9 +496,7 @@ def _emit_function(
     sig = _signature(node)
     mangled = _mangled(node, ctx.target_triple, is_cxx=ctx.is_cxx)
     loc = _location(file, _node_line(node), origin)
-    relations = {
-        str(k): str(v) for k, v in dict(node.get("_abicheck_relations", {})).items()
-    }
+    relations = _function_relations(node)
     # A function entity always carries the signature + default-argument value so
     # default_argument_changed fires; a body present in a public header
     # additionally yields an inline-body fingerprint for inline_body_changed.
