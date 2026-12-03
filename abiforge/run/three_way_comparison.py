@@ -10,7 +10,7 @@ from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from abiforge.checkers.abicheck import judged
+from abiforge.checkers.abicheck import CHECKER
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.three_way_comparison import (
     CLIENTS,
@@ -102,7 +102,8 @@ def _check(
     old, prior = before
     new, current = after
     deleted = prior["rewritten"] and not current["rewritten"]
-    verdict, _, _, findings = judged(old, new)
+    judgement = CHECKER.judge(old, new)
+    verdict, findings = judgement.verdict, judgement.findings
     if deleted:
         kind = "FUNC_DELETED"
         expected_verdict = "API_BREAK"
@@ -159,7 +160,8 @@ def replay(
     absent, _ = build(
         root / "omitted", cc, flag, backend, (True, False), omit_comparison=True
     )
-    verdict, _, _, findings = judged(releases[True, False][0], absent)
+    judgement = CHECKER.judge(releases[True, False][0], absent)
+    verdict, findings = judgement.verdict, judgement.findings
     exact = [(f.kind, f.symbol) for f in findings if f.symbol in SYMBOLS]
     if verdict != "API_BREAK" or exact != [
         ("INLINE_FUNCTION_REMOVED", DEFAULTED_SYMBOL)

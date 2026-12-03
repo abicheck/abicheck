@@ -12,7 +12,7 @@ from pathlib import Path
 
 from signed_promotions import CASES, run
 
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 
 
 def campaign(root, drivers, backend):
@@ -62,7 +62,13 @@ def campaign(root, drivers, backend):
                 after,
             ]:
                 raise ValueError((old, new, observed))
-            verdict, _, _, findings = judged(snapshots[before], snapshots[after])
+            _judgement = CHECKER.judge(snapshots[before], snapshots[after])
+            verdict, _, _, findings = (
+                _judgement.verdict,
+                _judgement.kinds,
+                _judgement.disclosed,
+                _judgement.findings,
+            )
             sizes_differ = old["width"] != new["width"]
             pairs = sorted({(f.kind, f.symbol) for f in findings})
             comparisons.append(
