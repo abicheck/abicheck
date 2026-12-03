@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Render typed callable aliases with one level of nested callable pointers."""
+"""Render typed callable aliases with at most one level of nested pointers."""
 
 from __future__ import annotations
 
@@ -124,18 +124,23 @@ def _render_pointer(
     return _Rendered(result.spelling, 1 + max(max_depth, result.callable_depth))
 
 
-def nested_callable_signature(alias: dict[str, Any]) -> str | None:
+def nested_callable_signature(
+    alias: dict[str, Any], *, include_plain: bool = False
+) -> str | None:
     children = ast_inner(alias)
     if len(children) != 1:
         return None
     rendered = _render_type(children[0], "", 2)
-    if rendered is not None and rendered.callable_depth == 2:
+    minimum_depth = 1 if include_plain else 2
+    if rendered is not None and rendered.callable_depth >= minimum_depth:
         return rendered.spelling
     return None
 
 
 def nested_callable_alias_signatures(
     aliases: Iterable[tuple[str, dict[str, Any]]],
+    *,
+    include_plain: bool,
 ) -> dict[str, str]:
     """Resolve a stable signature only when the alias binds uniquely."""
     seen: set[str] = set()
@@ -143,13 +148,18 @@ def nested_callable_alias_signatures(
     for name, alias in aliases:
         if name in seen:
             signatures.pop(name, None)
-        elif (signature := nested_callable_signature(alias)) is not None:
+        elif (
+            signature := nested_callable_signature(alias, include_plain=include_plain)
+        ) is not None:
             signatures[name] = signature
         seen.add(name)
     return signatures
 
 
-def clang_nested_callable_alias_signatures(root: dict[str, Any]) -> dict[str, str]:
+def clang_nested_callable_alias_signatures(
+    root: dict[str, Any], *, include_plain: bool
+) -> dict[str, str]:
     return nested_callable_alias_signatures(
-        ("::".join(scope), alias) for scope, alias in named_aliases(root)
+        (("::".join(scope), alias) for scope, alias in named_aliases(root)),
+        include_plain=include_plain,
     )

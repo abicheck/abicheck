@@ -53,6 +53,7 @@ import AbiLean.ElaboratedEnumParameters
 import AbiLean.CallableAliases
 import AbiLean.CallableAliasChains
 import AbiLean.NestedCallableAliases
+import AbiLean.MixedCallableSlots
 import AbiLean.PreprocessingOperator
 import AbiLean.SizeSuffix
 import AbiLean.Labels

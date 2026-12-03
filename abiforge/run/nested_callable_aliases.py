@@ -77,6 +77,44 @@ def _pairs(reduced: bool) -> list[tuple[State, State]]:
     return list(itertools.product(states, repeat=2))
 
 
+def check_alias_replay(
+    root: Path,
+    cc: str,
+    flag: str,
+    backend: str,
+    before: list[str],
+    after: list[str],
+    expected: dict[str, bool],
+) -> set[str]:
+    """Compile both operands and check the expected type relation on the consumer."""
+    old = _build(root / "old", cc, flag, before)
+    new = _build(root / "new", cc, flag, after)
+    client = [
+        '#include "owners.hpp"',
+        'namespace before {\n#include "old/api.hpp"\n}',
+        'namespace after {\n#include "new/api.hpp"\n}',
+    ]
+    client.extend(
+        f"static_assert(__is_same(before::{name}, after::{name}) == "
+        f'{str(not changed).lower()}, "{name}");'
+        for name, changed in expected.items()
+    )
+    run(
+        [cc, flag, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
+        root,
+        "\n".join(client),
+    )
+    snapshots = [inspect(*release, backend, [flag]) for release in (old, new)]
+    if any(not snap.from_headers or snap.ast_producer != backend for snap in snapshots):
+        raise ValueError(f"{backend} header evidence unavailable")
+    verdict, _, _, findings = judged(*snapshots)
+    if verdict == "REFUSED":
+        raise ValueError("abicheck refused the comparison")
+    return {
+        change.symbol for change in findings if change.kind == "TYPEDEF_BASE_CHANGED"
+    }
+
+
 def replay(root: Path, cc: str, edition: str, backend: str, *, reduced: bool) -> dict:
     config = STANDARD_BY_NAME[edition]
     standard = std_flag_for_driver(cc, config)
@@ -102,42 +140,15 @@ def replay(root: Path, cc: str, edition: str, backend: str, *, reduced: bool) ->
     (root / "owners.hpp").write_text(
         "#pragma once\nstruct Owner {};\n", encoding="utf-8"
     )
-    old = _build(
-        root / "old",
-        cc,
-        flag,
-        [line for case in cases for line in case.declarations(case.old)],
-    )
-    new = _build(
-        root / "new",
-        cc,
-        flag,
-        [line for case in cases for line in case.declarations(case.new)],
-    )
-    client = [
-        '#include "owners.hpp"',
-        'namespace before {\n#include "old/api.hpp"\n}',
-        'namespace after {\n#include "new/api.hpp"\n}',
-    ]
-    client.extend(
-        f"static_assert(__is_same(before::{case.name}, after::{case.name}) == "
-        f'{str(not case.changed).lower()}, "{case.name}");'
-        for case in cases
-    )
-    run(
-        [cc, flag, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
+    changed = check_alias_replay(
         root,
-        "\n".join(client),
+        cc,
+        flag,
+        backend,
+        [line for case in cases for line in case.declarations(case.old)],
+        [line for case in cases for line in case.declarations(case.new)],
+        {case.name: case.changed for case in cases},
     )
-    snapshots = [inspect(*release, backend, [flag]) for release in (old, new)]
-    if any(not snap.from_headers or snap.ast_producer != backend for snap in snapshots):
-        raise ValueError(f"{backend} header evidence unavailable")
-    verdict, _, _, findings = judged(*snapshots)
-    if verdict == "REFUSED":
-        raise ValueError("abicheck refused the comparison")
-    changed = {
-        change.symbol for change in findings if change.kind == "TYPEDEF_BASE_CHANGED"
-    }
     return dict(
         edition=edition,
         backend=backend,

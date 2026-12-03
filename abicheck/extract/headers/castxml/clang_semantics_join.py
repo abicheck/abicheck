@@ -112,8 +112,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: Version 42 also carries signatures for a nested callable pointer.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v42"
+#: Version 43 also fills the C++ signature for a callable without nesting.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v43"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -742,7 +742,9 @@ def join_clang_semantics(
             probe_target_triple(compiler, gcc_path, gcc_prefix, ())
         )
     deduced_returns = clang_deduced_returns(clang_root, deduced_targets, target_triple)
-    alias_evidence = resolve_callable_alias_evidence(clang_root, alias_candidates)
+    alias_evidence = resolve_callable_alias_evidence(
+        clang_root, alias_candidates, include_plain=cxx
+    )
     enum_using = enum_using_rows(clang_root) if cxx else None
     orders = designator_orders(clang_root) if cxx else {}
     deleted = deleted_comparison_rows(clang_root) if cxx else []

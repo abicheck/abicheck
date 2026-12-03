@@ -174,12 +174,33 @@ The [Lean schedule](../../../formal/lean/AbiLean/NestedCallableAliases.lean)
 requires 16 of 64 pairs per profile for the ordered outer and inner states.
 The compact schedule uses named inner types throughout. The reference
 matrix also checks direct spellings and their transitions to named types.
-Deeper nesting, unsupported sibling types or calling conventions, and
-transitions to states without a nested callable remain open for this proof.
+Deeper nesting and unsupported sibling types or calling conventions remain open.
 
 ```sh
 python -m abiforge.run.nested_callable_aliases nested.json --std c++23 --cc clang++ --backend castxml
 python -m abiforge.run.nested_callable_aliases nested-compact.json --std c++23 --cc clang++ --backend castxml --reduced
+```
+
+### Ordinary and nested types in callable alias slots
+
+Both frontends record a structural signature for a supported C++ callable
+with or without a nested pointer. This detects a slot changing between
+ordinary and callable types while its spelling keeps the same alias name.
+The replay fixes the outer exception specification and varies one parameter
+or return slot. The seven slot types are `int`, an enum, a record, and
+throwing and non-throwing free and member function pointers.
+
+The [Lean schedule](../../../formal/lean/AbiLean/MixedCallableSlots.lean)
+needs 49 of 196 pairs per fixed outer profile to retain the ordered old and
+new slot types. The compact schedule uses a named slot type on both sides.
+The reference schedule also checks direct spellings and mixed spelling edits.
+Both schedules compile exact type comparisons against fixed ELF exports.
+An older operand without a structural signature retains the ordinary
+snapshot comparison behavior.
+
+```sh
+python -m abiforge.run.mixed_callable_slots mixed-slots.json --std c++23 --cc clang++ --backend castxml
+python -m abiforge.run.mixed_callable_slots mixed-slots-compact.json --std c++23 --cc clang++ --backend castxml --reduced
 ```
 
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),

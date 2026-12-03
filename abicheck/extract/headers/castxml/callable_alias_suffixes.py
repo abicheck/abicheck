@@ -89,7 +89,10 @@ def callable_alias_candidates(
 
 
 def resolve_callable_alias_evidence(
-    root: dict[str, Any], candidates: dict[tuple[str, ...], tuple[str, str]]
+    root: dict[str, Any],
+    candidates: dict[tuple[str, ...], tuple[str, str]],
+    *,
+    include_plain: bool = False,
 ) -> CallableAliasEvidence:
     evidence = CallableAliasEvidence(
         callable_alias_suffixes={}, nested_callable_alias_signatures={}
@@ -116,7 +119,11 @@ def resolve_callable_alias_evidence(
                 and (qualifiers := callable_pointer_qualifiers(proto)) is not None
             ):
                 suffixes[identity] = qualifiers.suffix
-            if (signature := nested_callable_signature(node)) is not None:
+            if (
+                signature := nested_callable_signature(
+                    node, include_plain=include_plain
+                )
+            ) is not None:
                 signatures[identity] = signature
         seen.add(identity)
     return evidence

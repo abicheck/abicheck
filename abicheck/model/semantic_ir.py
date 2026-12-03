@@ -221,7 +221,7 @@ class CanonicalEntity:
     #: Clang's resolved target of a direct callable pointer alias. The
     #: declaration's written target remains in canonical_spelling.
     callable_alias_target: Fact[str] = field(default=_NOT_COLLECTED, kw_only=True)
-    #: Structural spelling of a supported callable target with a nested pointer.
+    #: Structural spelling of a supported callable target with optional nesting.
     nested_callable_alias_signature: Fact[str] = field(
         default=_NOT_COLLECTED, kw_only=True
     )

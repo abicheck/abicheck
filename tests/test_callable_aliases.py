@@ -14,6 +14,7 @@ from abicheck.model import AbiSnapshot
 from abicheck.storage.snapshot_codec import decode_snapshot, save_snapshot
 from abiforge.run.callable_alias_chains import replay as replay_chains
 from abiforge.run.callable_aliases import ALIAS_FINDINGS, _build, replay
+from abiforge.run.mixed_callable_slots import replay as replay_mixed
 from abiforge.run.nested_callable_aliases import replay as replay_nested
 from abiforge.run.single_factors import inspect, run
 from tests._abicheck_subprocess import abicheck_command
@@ -164,6 +165,7 @@ def test_castxml_distinguishes_scoped_aliases_and_unobserved_suffixes(tmp_path):
     rows = document["sections"]["semantic_ir"]["payload"]["semantic_ir"]["occurrences"]
     for row in rows:
         row["entity"].pop("callable_alias_suffix", None)
+        row["entity"].pop("nested_callable_alias_signature", None)
     legacy, _ = decode_snapshot(document)
     for old, new in ((legacy, after), (after, legacy)):
         assert not [
@@ -350,6 +352,7 @@ def test_older_snapshot_does_not_supply_callable_chain_evidence(
     for row in rows:
         row["entity"].pop("callable_alias_suffix", None)
         row["entity"].pop("callable_alias_target", None)
+        row["entity"].pop("nested_callable_alias_signature", None)
     legacy, _ = decode_snapshot(document)
     assert not changed_outer(legacy, after)
     assert not changed_outer(after, legacy)
@@ -436,3 +439,78 @@ def test_nested_callable_types_follow_the_compiler(tmp_path, backend, reduced):
             for change in compare(old, new).changes
             if change.kind.name == "TYPEDEF_BASE_CHANGED"
         )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+def test_mixed_callable_slots_follow_the_compiler(tmp_path, backend, reduced):
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, GCC, Clang, nm and {backend}")
+    report = replay_mixed(tmp_path, "g++", "c++17", backend, reduced=reduced)
+    assert report["scheduled_pairs_per_profile"] == (49 if reduced else 196)
+    assert len(report["rows"]) == (196 if reduced else 784)
+    assert not [row for row in report["rows"] if row["found"] != row["expected"]]
+    if reduced:
+        return
+
+    libraries = [tmp_path / side / "libaliases.so" for side in ("old", "new")]
+    headers = [library.with_name("api.hpp") for library in libraries]
+    frozen = []
+    snapshots = []
+    for library, header in zip(libraries, headers, strict=True):
+        snapshot = inspect(library, header, backend, ["-std=c++17"])
+        snapshots.append(snapshot)
+        path = library.with_name("snapshot.json")
+        save_snapshot(snapshot, path)
+        frozen.append(path)
+    live = [
+        *libraries,
+        "-H",
+        f"old={headers[0]}",
+        "-H",
+        f"new={headers[1]}",
+        "--set",
+        f"compile.frontend={backend}",
+        "--set",
+        "compile.std=c++17",
+    ]
+    names = {row["alias"] for row in report["rows"]}
+    expected = {row["alias"] for row in report["rows"] if row["expected"]}
+    for index, inputs in enumerate((live, frozen)):
+        output = tmp_path / f"mixed-changes-{index}.json"
+        proc = subprocess.run(
+            abicheck_command("compare", *inputs, "-o", f"json={output}"),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert proc.returncode == 4, proc.stderr
+        assert {
+            change["symbol"]
+            for change in json.loads(output.read_text())["changes"]
+            if change["kind"] == "typedef_base_changed" and change["symbol"] in names
+        } == expected
+
+    name = next(
+        row["alias"]
+        for row in report["rows"]
+        if row["alias"].startswith("Alias_0_0_")
+        and row["old"] == (0, 1)
+        and row["new"] == (3, 1)
+    )
+    document = json.loads(frozen[0].read_text())
+    occurrences = document["sections"]["semantic_ir"]["payload"]["semantic_ir"][
+        "occurrences"
+    ]
+    for row in occurrences:
+        row["entity"].pop("nested_callable_alias_signature", None)
+    legacy, _ = decode_snapshot(document)
+    for old, new in ((legacy, snapshots[1]), (snapshots[1], legacy)):
+        assert name not in {
+            change.symbol
+            for change in compare(old, new).changes
+            if change.kind.name == "TYPEDEF_BASE_CHANGED"
+        }

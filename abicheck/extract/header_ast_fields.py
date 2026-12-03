@@ -450,7 +450,9 @@ def _parse_header_ast_legacy(
             parser, "parse_callable_alias_suffixes", dict
         )(),
         nested_callable_alias_signatures=(
-            clang_nested_callable_alias_signatures(root)
+            clang_nested_callable_alias_signatures(
+                root, include_plain=getattr(parser, "_is_cxx", False)
+            )
             if producer == "clang" and isinstance(root, dict)
             else getattr(parser, "parse_nested_callable_alias_signatures", dict)()
         ),
