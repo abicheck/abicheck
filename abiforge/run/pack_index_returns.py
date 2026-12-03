@@ -58,6 +58,7 @@ ReturnMode = Literal[
     "wrapped-callbacks",
     "cv-callbacks",
     "template-owners",
+    "alias-chains",
 ]
 
 
@@ -68,6 +69,35 @@ class ReturnProfile(NamedTuple):
 
 
 def return_profiles(mode: ReturnMode) -> dict[str, ReturnProfile]:
+    if mode == "alias-chains":
+        return {
+            "value": ReturnProfile(
+                "api::Value",
+                ("int (*)(char)", "long (*)(char)"),
+                "return nullptr;",
+            ),
+            "pointer": ReturnProfile(
+                "api::Pointer *",
+                ("int (**)(short)", "long (**)(short)"),
+                "return nullptr;",
+            ),
+            "const_lvalue": ReturnProfile(
+                "api::Reference const&",
+                (
+                    "Result (*const &)(int (*)(char))",
+                    "Result (*const &)(long (*)(char))",
+                ),
+                "static api::Reference value; return value;",
+            ),
+            "member_rvalue": ReturnProfile(
+                "api::Move &&",
+                (
+                    "Result (Owner::*&&)(char) const",
+                    "Result (Owner::*&&)(char) const noexcept",
+                ),
+                "static api::Move value; return static_cast<api::Move &&>(value);",
+            ),
+        }
     if mode == "template-owners":
         return {
             "const_lvalue": ReturnProfile(
@@ -183,7 +213,40 @@ def compile_release(
     library = root / "libprobe.so"
     expr = (str(index), f"0 + {index}")[spelling]
     profiles = return_profiles(mode)
-    if mode == "template-owners":
+    if mode == "alias-chains":
+        aliases = [
+            "struct Result {};",
+            "struct Owner {};",
+            "namespace seed {",
+            "using Free = Pick<Index, int (*)(char), long (*)(char)>;",
+            "typedef Pick<Index, int (*)(short), long (*)(short)> CStyle;",
+            "using Nested = Pick<Index, Result (*)(int (*)(char)), Result (*)(long (*)(char))>;",
+            "using Member = Pick<Index, Result (Owner::*)(char) const, Result (Owner::*)(char) const noexcept>;",
+            "}",
+            "namespace detail {",
+            "using Hop = seed::Free;",
+            "using First = seed::Nested;",
+            "typedef First Second;",
+            "using Member = seed::Member;",
+            "}",
+            "namespace api {",
+            "using Value = detail::Hop;",
+            "typedef seed::CStyle Pointer;",
+            "using Reference = detail::Second;",
+            "typedef detail::Member Move;",
+            "}",
+            "namespace control {",
+            "using Fixed = Pick<Index, void (*)(short), void (*)(short)>;",
+            "using Reference = Fixed;",
+            "}",
+        ]
+        stable = "void (*const &)(short)"
+        control = ReturnProfile(
+            "control::Reference const&",
+            (stable, stable),
+            "static control::Reference value; return value;",
+        )
+    elif mode == "template-owners":
         aliases = [
             "struct Result {};",
             "template<class T> struct Host {};",
@@ -417,6 +480,9 @@ def main() -> None:
     )
     modes.add_argument(
         "--template-owners", dest="mode", action="store_const", const="template-owners"
+    )
+    modes.add_argument(
+        "--alias-chains", dest="mode", action="store_const", const="alias-chains"
     )
     parser.set_defaults(mode="scalar")
     args = parser.parse_args()

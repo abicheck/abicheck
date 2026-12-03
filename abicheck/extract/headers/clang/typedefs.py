@@ -73,7 +73,7 @@ def pack_index_alias_target(node: dict[str, Any]) -> str | None:
     Follow only transparent type wrappers. A pack index in an ordinary
     template argument is a different type from that of the alias itself.
     """
-    if node.get("kind") != "TypeAliasDecl":
+    if node.get("kind") not in {"TypeAliasDecl", "TypedefDecl"}:
         return None
     type_obj = node.get("type")
     target = type_obj.get("desugaredQualType") if isinstance(type_obj, dict) else None

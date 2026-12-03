@@ -5,9 +5,15 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
+from xml.etree.ElementTree import Element
 
 import pytest
 
+from abicheck.extract.headers.castxml.context import CastxmlParserContext
+from abicheck.extract.headers.castxml.pack_index_parameters import (
+    pack_index_parameter_type,
+    pack_index_return_type,
+)
 from abicheck.extract.headers.pack_index_returns import wrap_pack_index_return
 from abicheck.model.declarations import Function
 from abicheck.storage.pack_index_parameters import capture_pack_index_returns
@@ -22,6 +28,26 @@ from abiforge.run.pack_index_returns import (
 from abiforge.run.single_factors import run
 from tests._abicheck_subprocess import abicheck_command
 from tests.test_pack_index_callable import _standard
+
+
+def test_castxml_pack_return_walks_only_transparent_aliases() -> None:
+    ctx = CastxmlParserContext(Element("CastXML"), set(), set())
+    ctx.id_map = {
+        "pack": Element("Unimplemented", type_class="PackIndexing"),
+        "selected": Element("Typedef", type="pack"),
+        "scoped": Element("ElaboratedType", type="selected"),
+        "alias": Element("Typedef", type="scoped"),
+        "qualified": Element("CvQualifiedType", type="alias", const="1"),
+        "modified": Element("Typedef", type="qualified"),
+        "cycle_a": Element("Typedef", type="cycle_b"),
+        "cycle_b": Element("ElaboratedType", type="cycle_a"),
+    }
+    ctx.vector_spellings["pack"] = "int (*)(char)"
+    assert pack_index_return_type(ctx, "alias") == "int (*)(char)"
+    assert pack_index_return_type(ctx, "qualified") == "int (*const)(char)"
+    assert pack_index_parameter_type(ctx, "alias") is None
+    for unresolved in ("modified", "cycle_a", "pack"):
+        assert pack_index_return_type(ctx, unresolved) is None
 
 
 @pytest.mark.parametrize(
@@ -83,6 +109,7 @@ def test_pack_index_return_extension_discards_conflicting_declarations() -> None
         "wrapped-callbacks",
         "cv-callbacks",
         "template-owners",
+        "alias-chains",
     ],
 )
 def test_pack_index_return_compact_schedule(
@@ -109,6 +136,7 @@ def test_pack_index_return_compact_schedule(
         "wrapped-callbacks",
         "cv-callbacks",
         "template-owners",
+        "alias-chains",
     ],
 )
 def test_pack_index_returns_survive_live_and_saved_comparison(
@@ -141,6 +169,11 @@ def test_pack_index_returns_survive_live_and_saved_comparison(
                 control.resolved_pack_index_return
                 == "Result (Host<short>::*const &)(char)"
             )
+        elif mode == "alias-chains":
+            control = next(
+                f for f in snapshot.declarations.functions if f.name == CONTROL
+            )
+            assert control.resolved_pack_index_return == "void (*const &)(short)"
         save_snapshot(snapshot, path)
         if index == spelling == 0:
             for function in snapshot.declarations.functions:

@@ -120,7 +120,7 @@
       "abicheck/extract/headers/castxml/location.py": "c986049bdd15b4d3319991abac468eb7c34ef812a9b10495f72fb52fba6c1d8a",
       "abicheck/extract/headers/castxml/names.py": "038abc55f72f11185c0a5ec48d57bff95a1ab894380f7978b6187cd76b044796",
       "abicheck/extract/headers/castxml/out_of_line_inline.py": "79be984938819c77feb6ed867552f99e0245f0ff0fce78cf57b2cb7198730246",
-      "abicheck/extract/headers/castxml/pack_index_parameters.py": "a4b7b37f351f1def84a338b1f38601e5195d891a892e1d0240d5f05cc226a9bd",
+      "abicheck/extract/headers/castxml/pack_index_parameters.py": "db059eb17fc34f708f8656082b2f2cfc452570ecdc44394f49ddc9405de331a7",
       "abicheck/extract/headers/castxml/policy.py": "b27a307ee46d795782c19935581f69cda9f092e89225e2a2582043147967daa5",
       "abicheck/extract/headers/castxml/preprocessed_text.py": "b6c1eb071848ae231e5f0190b36ef73fdcc025f8714203f86c262a92156cb1bc",
       "abicheck/extract/headers/castxml/probe.py": "525ded3c75b147300cfaa460ce8acd62f87533859ff152e2b1f76c4302999bb0",
@@ -134,8 +134,8 @@
       "abicheck/extract/headers/castxml/typedef_parsing.py": "332587638d5d4b7caebbc20fa44b69c314771fffa5839a15dec59eaba3caaf93",
       "abicheck/extract/headers/castxml/variable_alignment.py": "f6ac94a93f1c9c1fac888e69753a7e40a9a9848c66e2d38cb5a894b1baeca1f5",
       "abicheck/extract/headers/castxml/variable_template_join.py": "120d86ede886ecf370fc31763332f2889f557764ef3c54c23f72c5985e4289fb",
-      "abicheck/extract/headers/castxml/vector_join.py": "3ffbe88c16f2d4b3b2ef334eb54dff60d72ae447598b8043968fe42dd0c9f5c3",
-      "abicheck/extract/headers/castxml/vector_spellings.py": "213bc48b416a9b7a059bace017c7304d02e1c01e1ee44bc565c31d7971351894",
+      "abicheck/extract/headers/castxml/vector_join.py": "67f532e90d7a2d6562cae53d56d47ea70511a14c311a5a24f1f471186f0e521f",
+      "abicheck/extract/headers/castxml/vector_spellings.py": "793f1addd6f996a79c83a431310eaa0ee16f2dc27a04985fa88fac85c5fb48dd",
       "abicheck/extract/headers/castxml_fallback.py": "a781b2735f27afb0ea4404321ab0ee91b1feff50df85e600b54352c7d74709b0",
       "abicheck/extract/headers/clang/__init__.py": "538add12f3ff39e1c1b39e6f5def93b50a584b78b30c4e7e59058207222757d0",
       "abicheck/extract/headers/clang/abi_target.py": "2332941ddd9977c3f887b9ae3316bee3555e32ecd85a955ed45d5e7ab11adb16",
@@ -170,7 +170,7 @@
       "abicheck/extract/headers/clang/module_reexports.py": "59ec48c05f10f20d113799a75a77e8079397612bd781383dc46839c8ee200b01",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_callback_returns.py": "6e6d0700d65c6d386ac63019594c6a87b3238374d025646abad921bae6cafb7c",
-      "abicheck/extract/headers/clang/pack_index_parameters.py": "e913b8b348f9e71996d40771cb8ad54949f794fa1dc59b70a3420acc9c2655a8",
+      "abicheck/extract/headers/clang/pack_index_parameters.py": "f98337b79528b2443a46c33202f3c71e12f280efd042e0e8df51f1059d85fe35",
       "abicheck/extract/headers/clang/pack_index_values.py": "8be87ea50ada5dbf9f209a3a4821a911f72be0a65137e771c7056ddebb403e7d",
       "abicheck/extract/headers/clang/param_kind.py": "5f23882fce9965286398d2cf89d02e845051179dd5774a448c700d0498373fca",
       "abicheck/extract/headers/clang/pointer_depth.py": "b7bb9bae15cb5a09fdd31c5ecbe5961de31ab91120c61e6884a32c903b432995",
@@ -190,7 +190,7 @@
       "abicheck/extract/headers/clang/template_param_indexes.py": "a7b76d155a317d117d417ffec40907ac6ca549fbc037c33bfa705894c743438e",
       "abicheck/extract/headers/clang/templates.py": "ee85de87a4180b5bed93d501237f153d1132fd325504c1fdf52fab87c7c95efe",
       "abicheck/extract/headers/clang/type_identity.py": "ef2ff3f7a9aeb59253e17f92195312b2ecce7bfa2d3f9760e1ddba3a2c776db3",
-      "abicheck/extract/headers/clang/typedefs.py": "c6767f39217ef3ae5a6fb56c97e33e53765ab7f8d94ab50d2cfadb071ccce28c",
+      "abicheck/extract/headers/clang/typedefs.py": "a144f2b386acf5d82e2aebc7d804730999fc733d9fad3a2f4eeedc40e31d4957",
       "abicheck/extract/headers/clang/var_alignment.py": "f313f0f9c2941929fa649c7944c182adbbe6522743cf5a1972e477c2a7cd8d71",
       "abicheck/extract/headers/clang/vtable.py": "ec35a377463d0191e013684713b5a049e78a766a16cf74e71354d2e57e3a2931",
       "abicheck/extract/headers/clang_header_argv.py": "503651b70f0ce2ddfe88899a92fba87774e444c7a3f18c83c34bafa757c8dbd5",
@@ -273,9 +273,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "efc7a5f1a0ef6d7b9d74a239d2a41e4bdf85f4d13c8b58d10cc92be6fc304d2b",
-    "generation": 116,
-    "reason": "bumped to 116 for a semantic change"
+    "fingerprint": "a8a12d6b35ec4e03a5d1db2d146e3cd4d339ddc113c94a9dbd39cfe67c8f1ee7",
+    "generation": 117,
+    "reason": "Limit transparent declaration-chain resolution to callable returns"
   },
   "resolver": {
     "files": {

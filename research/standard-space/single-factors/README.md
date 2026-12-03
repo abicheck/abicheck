@@ -2825,6 +2825,27 @@ python -m abiforge.run.pack_index_returns pack-template-owners.json --template-o
 python -m abiforge.run.pack_index_returns pack-template-owners-compact.json --template-owners --backend castxml --reduced
 ```
 
+With `--alias-chains`, the return alias reaches the selected callable
+through a chain of `using` and `typedef` declarations. The four profiles
+cover a pointer returned by value, a pointer to a selected pointer, a const
+lvalue reference with a nested callback parameter, and an rvalue reference
+to a member function pointer. CastXML follows typedef and elaborated type
+nodes by identity to the joined pack selection. Both frontends recognize
+traditional typedef declarations. A same-named chain in another namespace
+retains a fixed callback. Qualifiers or indirections introduced within an
+intermediate alias require separate coverage.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for these four profiles, the
+ordered declared return types, and `FUNC_RETURN_CHANGED`. Clang 19.1.7 and
+22.1.8 verify all four release states. Live and saved comparisons
+recompile the exact reported types.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-alias-chains.json --alias-chains --backend clang
+python -m abiforge.run.pack_index_returns pack-alias-chains-compact.json --alias-chains --backend castxml --reduced
+```
+
 ### C++26 pack-index expressions
 
 The `pack-index-expression` fixture changes the index in a direct

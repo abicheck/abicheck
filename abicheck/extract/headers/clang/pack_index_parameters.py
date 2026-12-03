@@ -37,6 +37,8 @@ class PackIndexAliases:
                 continue
             name = qualified_name(alias)
             self.direct_returns[name] = target
+            if alias.node.get("kind") != "TypeAliasDecl":
+                continue
             if not is_fundamental_type_spelling(target):
                 continue
             if isinstance(node_id := alias.node.get("id"), str):

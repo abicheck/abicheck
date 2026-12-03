@@ -14,8 +14,10 @@ _RETURN_INDIRECTION = {
 }
 
 
-def _pack_target(ctx: CastxmlParserContext, type_id: str) -> str | None:
-    """Follow elaborated qualifiers to the exact typedef and its joined leaf."""
+def _pack_target(
+    ctx: CastxmlParserContext, type_id: str, *, follow_chain: bool = False
+) -> str | None:
+    """Find the joined pack leaf, following transparent aliases for returns."""
     alias = ctx.resolve(type_id)
     if alias is not None and alias.tag == "ElaboratedType":
         alias = ctx.resolve(alias.get("type", ""))
@@ -23,6 +25,14 @@ def _pack_target(ctx: CastxmlParserContext, type_id: str) -> str | None:
         return None
     target_id = alias.get("type", "")
     target = ctx.resolve(target_id)
+    if follow_chain:
+        seen = {type_id}
+        while target is not None and target.tag in {"Typedef", "ElaboratedType"}:
+            if target_id in seen:
+                return None
+            seen.add(target_id)
+            target_id = target.get("type", "")
+            target = ctx.resolve(target_id)
     if (
         target is not None
         and target.tag == "Unimplemented"
@@ -106,4 +116,6 @@ def pack_index_return_type(
         if not qualifiers:
             return None
         type_id = qualified.get("type", "")
-    return wrap_pack_index_return(_pack_target(ctx, type_id), operator, qualifiers)
+    return wrap_pack_index_return(
+        _pack_target(ctx, type_id, follow_chain=True), operator, qualifiers
+    )

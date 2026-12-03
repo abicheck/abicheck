@@ -171,12 +171,11 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     ),
     28: GenerationSpellingChange(
         "an ELF, PE or Mach-O dump whose export table could not be read (zeroed "
-        "section header table, no .dynsym, unnamed exported entries, a Mach-O "
-        "dylib with no export trie or symbol table) is refused with an error "
-        "instead of recording an empty export surface. Dumps that read their "
-        "export table are unchanged; no type or name spelling changes, so no "
-        "rewrite is needed (a baseline from an unreadable binary must be "
-        "re-dumped, not rewritten)"
+        "section header table, no .dynsym, unnamed exported entries, a Mach-O dylib "
+        "with no export trie or symbol table) is refused with an error instead of "
+        "recording an empty export surface. Dumps that read their export table are "
+        "unchanged; no type or name spelling changes, so no rewrite is needed (a "
+        "baseline from an unreadable binary must be re-dumped, not rewritten)"
     ),
     29: GenerationSpellingChange(
         "function types spell their calling convention and full signature: a "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     114: GenerationSpellingChange("Re-dump wrapped pack-selected returns."),
     115: GenerationSpellingChange("Re-dump cv-qualified pack-selected returns."),
     116: GenerationSpellingChange("Re-dump pack-selected template owners."),
+    117: GenerationSpellingChange("Re-dump pack-selected return alias chains."),
 }
