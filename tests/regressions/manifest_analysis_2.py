@@ -46,7 +46,8 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
         id="identity.local_binding_pack_operand_matched_by_spelling",
         invariant=(
             "Renaming a local structured binding pack preserves the inline body "
-            "fingerprint for sizeof... in its block, control statement, or simple lambda scope. "
+            "fingerprint for sizeof... in its block, control statement, or lambda scope "
+            "with a simple or defaulted capture. "
             "Retargeting the size expression to another binding preserves a body change. "
             "A same-spelled binding resolves to its own declaration until that scope ends."
         ),
@@ -64,6 +65,7 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
                 "switch initializer",
                 "range-for",
                 "lambda",
+                "indexed default capture",
             ),
         },
     ),

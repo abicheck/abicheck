@@ -156,7 +156,9 @@ def test_range_decomposition_only_shadows_pack_in_the_body() -> None:
     )
 
 
-@pytest.mark.parametrize("shadow", ("init-capture", "generic-parameter"))
+@pytest.mark.parametrize(
+    "shadow", ("init-capture", "generic-parameter", "split-source")
+)
 def test_lambda_pack_operands_do_not_bind_to_a_shadowed_outer_name(shadow: str) -> None:
     def body(outer: str) -> dict:
         method = {
@@ -165,15 +167,25 @@ def test_lambda_pack_operands_do_not_bind_to_a_shadowed_outer_name(shadow: str) 
             "inner": [
                 {
                     "kind": "CompoundStmt",
+                    "range": {
+                        "begin": {"offset": 20, "tokLen": 1, "file": "body.hpp"},
+                        "end": {"offset": 40, "tokLen": 1},
+                    },
                     "inner": [_return_pack_size("items")],
                 },
             ],
         }
         members = [method]
         captures = []
-        if shadow == "init-capture":
-            members.append({"kind": "FieldDecl", "loc": {"offset": 10, "tokLen": 5}})
-            rhs = {"offset": 18, "tokLen": 6}
+        if shadow != "generic-parameter":
+            offset = 25 if shadow == "split-source" else 10
+            members.append(
+                {
+                    "kind": "FieldDecl",
+                    "loc": {"offset": offset, "tokLen": 5, "file": "capture.hpp"},
+                }
+            )
+            rhs = {"offset": 18, "tokLen": 6, "file": "capture.hpp"}
             captures.append(
                 {
                     "kind": "DeclRefExpr",

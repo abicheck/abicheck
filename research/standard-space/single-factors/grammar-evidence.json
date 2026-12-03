@@ -3111,6 +3111,52 @@
     {
       "edition": "c++26",
       "heads": [
+        "capture-default",
+        "lambda-capture",
+        "lambda-expression",
+        "lambda-introducer",
+        "pack-index-expression",
+        "sb-identifier",
+        "sb-identifier-list",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-capture",
+        "value-index"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "capture-default",
+        "lambda-capture",
+        "lambda-expression",
+        "lambda-introducer",
+        "pack-index-expression",
+        "sb-identifier",
+        "sb-identifier-list",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-capture",
+        "reference-index"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
         "type-tt-parameter",
         "type-tt-parameter-default"
       ],

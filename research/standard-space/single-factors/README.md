@@ -649,8 +649,9 @@ branches select between packs of length one and two.
 | `[small..., large...]` | `value-packs` |
 | `[&small..., &large...]` | `reference-packs` |
 
-The empty and default introducers use the packs only in a size expression,
-which requires no capture. The two explicit forms capture both packs.
+The `empty`, `value-default` and `reference-default` cases use the packs
+only in a size expression, which requires no capture. The two explicit
+forms capture both packs.
 Clang JSON identifies a simple capture through the common source token of
 its closure field and declaration reference. abicheck resolves size operands
 through that scope and records the identities of expanded capture elements
@@ -662,8 +663,8 @@ distinct when extracting call edges from the same AST.
 Strict compiler controls distinguish an outer pack from a same-named
 init-capture and from a same-named generic lambda parameter. They also
 reject evaluated indexing of the outer pack in a lambda with no captures.
-Normalization of init-capture aliases, generic parameters, ambiguous macro
-locations and evaluated uses under default captures remains open.
+Normalization of init-capture aliases, generic parameters and ambiguous
+macro locations remains open.
 
 GCC 16 and Clang 22 run 256 pairs for each introducer. For a fixed
 introducer, the [Lean certificate](../../../formal/lean/AbiLean/StructuredBindings.lean)
@@ -675,6 +676,35 @@ change the capture mode itself are outside the certified projection.
 python -m formal.experiments.structured_bindings lambda-values-full.json --cc g++-16 --pack-capture value-packs
 python -m formal.experiments.structured_bindings lambda-values-ordered.json --cc clang++ --pack-capture value-packs --reduced
 python -m formal.experiments.structured_bindings lambda-values-findings.json --cc clang++ --pack-capture value-packs --findings-only
+```
+
+### Indexed binding packs in default lambda captures
+
+The C++26 `value-index` and `reference-index` cases evaluate
+`pack...[index]` under `[=]` and `[&]`, respectively. Both branches
+index two captured packs. Each branch independently selects index zero
+or one in the longer pack. Four spellings cross pack renames with
+`[[maybe_unused]]` on the binding declarations.
+
+Clang places the unnamed field for an implicit capture at its use in
+the body and the initializer at the capture default. abicheck uses
+that location evidence to preserve binding identity through both
+`sizeof...` and indexing. The run verifies `NO_CHANGE` for renames
+and `inline_body_changed` on `fixture::compute` for a changed index.
+An independent compiler control checks that a mutable by-value closure
+can change its copy while a reference closure changes the binding.
+
+GCC 16 and Clang 22 run all 256 ordered pairs per mode and both
+[Lean schedules](../../../formal/lean/AbiLean/StructuredBindings.lean).
+For one fixed capture mode, 16 pairs preserve the ordered client
+outputs and two preserve the verdict, finding kind and symbol.
+The mutation control and transitions between capture modes are outside
+the schedule claim.
+
+```bash
+python -m formal.experiments.structured_bindings lambda-index-full.json --cc g++-16 --pack-capture value-index
+python -m formal.experiments.structured_bindings lambda-index-ordered.json --cc clang++ --pack-capture value-index --reduced
+python -m formal.experiments.structured_bindings lambda-index-findings.json --cc clang++ --pack-capture value-index --findings-only
 ```
 
 ### Class property sequences

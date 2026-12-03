@@ -25,6 +25,11 @@ class CaptureMode(StrEnum):
     REFERENCE_DEFAULT = "reference-default"
     VALUE_PACKS = "value-packs"
     REFERENCE_PACKS = "reference-packs"
+    VALUE_INDEX = "value-index"
+    REFERENCE_INDEX = "reference-index"
+
+
+INDEX_CAPTURE_MODES = (CaptureMode.VALUE_INDEX, CaptureMode.REFERENCE_INDEX)
 
 
 def capture_header(state: State, mode: CaptureMode) -> str:
@@ -37,13 +42,19 @@ def capture_header(state: State, mode: CaptureMode) -> str:
         CaptureMode.REFERENCE_DEFAULT: "&",
         CaptureMode.VALUE_PACKS: f"{small}..., {large}...",
         CaptureMode.REFERENCE_PACKS: f"&{small}..., &{large}...",
+        CaptureMode.VALUE_INDEX: "=",
+        CaptureMode.REFERENCE_INDEX: "&",
     }[mode]
     packs = (small, large)
 
-    def size(selection: int) -> str:
-        return f"[{capture}] {{ return int(sizeof...({packs[selection]})); }}()"
+    def evaluate(selection: int) -> str:
+        if mode in INDEX_CAPTURE_MODES:
+            expr = f"{large}...[{selection}] + sizeof...({small}) - {small}...[0] - 1"
+        else:
+            expr = f"sizeof...({packs[selection]})"
+        return f"[{capture}] {{ return int({expr}); }}()"
 
-    body = f"        if (other) return 2 + {size(second)};\n        return {size(first)};\n"
+    body = f"        if (other) return 2 + {evaluate(second)};\n        return {evaluate(first)};\n"
     return _pack_pair_header(small, large, attr, body)
 
 
@@ -79,6 +90,19 @@ def capture_shadow(*, evaluate: bool) -> str:
         "    return captured + outer + generic;\n"
         "}\n"
         "static_assert(observe<>() == 3);\n"
+    )
+
+
+def indexed_capture_control() -> str:
+    return (
+        "struct Pair { int a, b; };\n"
+        "template<class = void> constexpr int mutate() {\n"
+        "    auto [head, ...items] = Pair{1, 2};\n"
+        "    int copy = [=]() mutable { return items...[0] += 5; }();\n"
+        "    int reference = [&] { return items...[0] += 1; }();\n"
+        "    return copy * 100 + reference * 10 + items...[0];\n"
+        "}\n"
+        "static_assert(mutate<>() == 733);\n"
     )
 
 

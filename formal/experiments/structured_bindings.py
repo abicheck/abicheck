@@ -105,6 +105,8 @@ def replay(
             raise ValueError((cc, rejected.stderr))
     elif pack_capture is not None:
         run(syntax, root, binding_packs.capture_shadow(evaluate=False))
+        if pack_capture in binding_packs.INDEX_CAPTURE_MODES:
+            run(syntax, root, binding_packs.indexed_capture_control())
         rejected = run(
             syntax,
             root,
