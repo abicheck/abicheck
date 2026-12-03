@@ -14,6 +14,7 @@ from typing import Any
 from xml.etree.ElementTree import Element
 
 from ....model import Fact
+from ....model.callback_noexcept import CallableQualifier
 from ....model.name_decoration.macho_underscore import is_darwin_target
 from ....model.template_default_table import TemplateDefaults
 from ..clang.concept_constraints import public_concept_constraints
@@ -81,7 +82,7 @@ class CastxmlClangSemantics:
         lambda_aliases: LambdaAliasRows | None = None,
         literal_values: dict[str, int | str | list[int]] | None = None,
         deduced_returns: dict[str, str] | None = None,
-        callback_noexcept: dict[str, bool] | None = None,
+        callback_noexcept: dict[str, CallableQualifier] | None = None,
     ) -> None:
         self.callback_noexcept = callback_noexcept or {}
         self.class_template_arities = class_template_arities

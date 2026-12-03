@@ -57,6 +57,7 @@ import AbiLean.ModuleExports
 import AbiLean.ClassPropertySequences
 import AbiLean.NoexceptOverrides
 import AbiLean.CallbackNoexcept
+import AbiLean.MemberPointerQualifiers
 import AbiLean.StructuredBindings
 import AbiLean.FriendTypeLists
 import AbiLean.SimpleTemplateNames

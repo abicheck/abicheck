@@ -6,7 +6,11 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
 
-from ....model.callback_noexcept import direct_callback_exception_spec
+from ....model.callback_noexcept import (
+    CallableQualifier,
+    direct_callback_exception_spec,
+    direct_member_pointer_qualifiers,
+)
 from ....model.name_decoration.macho_underscore import strip_darwin_itanium_decoration
 from ..clang.ast_inner import ast_inner
 from ..clang.context import has_explicit_asm_label
@@ -21,10 +25,10 @@ ParameterKey = tuple[str, str, int]
 
 def _clang_parameters(
     root: dict[str, Any],
-    keys: set[ParameterKey],
+    keys: dict[ParameterKey, str],
     target_triple: str | None,
     scope: tuple[str, ...] = (),
-) -> Iterator[tuple[ParameterKey, bool | None]]:
+) -> Iterator[tuple[ParameterKey, CallableQualifier | None]]:
     for node in ast_inner(root):
         if not isinstance(node, dict):
             continue
@@ -46,12 +50,15 @@ def _clang_parameters(
             params = (p for p in ast_inner(node) if p.get("kind") == "ParmVarDecl")
             for i, param in enumerate(params):
                 slot = owner, key, i
-                if slot not in keys:
-                    continue
-                spec = direct_callback_exception_spec(
-                    param.get("type", {}).get("qualType", "")
-                )
-                yield slot, spec[1] if spec is not None else None
+                kind = keys.get(slot)
+                if kind is not None:
+                    spelling = param.get("type", {}).get("qualType", "")
+                    spec = (
+                        direct_member_pointer_qualifiers(spelling)
+                        if kind == "MethodType"
+                        else direct_callback_exception_spec(spelling)
+                    )
+                    yield slot, spec[1] if spec is not None else None
         elif kind in {"NamespaceDecl", "LinkageSpecDecl", "ExternCContextDecl"}:
             yield from _clang_parameters(
                 node, keys, target_triple, (*scope, name) if name else scope
@@ -59,8 +66,8 @@ def _clang_parameters(
 
 
 def _callback_parameters(
-    root: Element, local_ids: set[str | None]
-) -> Iterator[tuple[str, ParameterKey]]:
+    root: Element, local_ids: set[str | None], include_functions: bool
+) -> Iterator[tuple[str, ParameterKey, str]]:
     index = {node.get("id", ""): node for node in root.iter()}
     for fn in root.iter("Function"):
         if fn.get("file") not in local_ids:
@@ -72,18 +79,28 @@ def _callback_parameters(
             if pointer is None or pointer.tag != "PointerType":
                 continue
             target = index.get(pointer.get("type", ""))
-            if target is not None and target.tag == "FunctionType":
+            if target is not None and (
+                target.tag == "MethodType"
+                or include_functions
+                and target.tag == "FunctionType"
+            ):
                 yield (
                     f"{fn.get('id')}:{i}",
                     (_castxml_scope(fn, index), _castxml_function_key(fn, index), i),
+                    target.tag,
                 )
 
 
-def has_callback_parameters(root: Element, local_ids: set[str | None]) -> bool:
+def has_callback_parameters(
+    root: Element, local_ids: set[str | None], include_functions: bool
+) -> bool:
     return (
-        root.find("FunctionType") is not None
-        and next(_callback_parameters(root, local_ids), None) is not None
-    )
+        root.find("MethodType") is not None
+        or include_functions
+        and root.find("FunctionType") is not None
+    ) and next(
+        _callback_parameters(root, local_ids, include_functions), None
+    ) is not None
 
 
 def resolve_callback_noexcept(
@@ -91,17 +108,21 @@ def resolve_callback_noexcept(
     clang_root: dict[str, Any],
     local_ids: set[str | None],
     target_triple: str | None,
-) -> dict[str, bool]:
+    *,
+    include_functions: bool = True,
+) -> dict[str, CallableQualifier]:
     """Read the specifier for each matching CastXML declaration and slot."""
-    slots = list(_callback_parameters(root, local_ids))
-    by_parameter: dict[ParameterKey, set[bool | None]] = {}
+    slots = list(_callback_parameters(root, local_ids, include_functions))
+    by_parameter: dict[ParameterKey, set[CallableQualifier | None]] = {}
     for key, observed in _clang_parameters(
-        clang_root, {key for _, key in slots}, target_triple
+        clang_root, {key: kind for _, key, kind in slots}, target_triple
     ):
         by_parameter.setdefault(key, set()).add(observed)
-    joined: dict[str, bool] = {}
-    for slot, key in slots:
-        values = by_parameter.get(key)
-        if values in ({False}, {True}):
-            joined[slot] = values == {True}
+    joined: dict[str, CallableQualifier] = {}
+    for slot, key, _ in slots:
+        values = by_parameter.get(key, set())
+        if len(values) == 1:
+            value = next(iter(values))
+            if value is not None:
+                joined[slot] = value
     return joined

@@ -25,6 +25,9 @@ from abiforge.model.parameter_interactions import (
 from abiforge.run.parameter_interactions import _compile_release, replay
 from abiforge.run.single_factors import DRAFT, inspect, run
 from formal.experiments.callback_noexcept import replay as replay_callback_noexcept
+from formal.experiments.member_pointer_qualifiers import (
+    replay as replay_member_pointer_qualifiers,
+)
 from tests._abicheck_subprocess import abicheck_command
 
 
@@ -96,14 +99,12 @@ def test_compact_interactions_preserve_parameter_findings(tmp_path, backend):
         "callback-variadic-1",
         "callback-noexcept-0",
         "callback-noexcept-1",
+        "method-ref-0",
+        "method-ref-1",
+        "method-noexcept-0",
+        "method-noexcept-1",
     ):
         assert by_case[case]["c_findings"] == ["FUNC_PARAMS_CHANGED"]
-    unsupported = {
-        r["family"] for r in by_case.values() if r["static"] == "unsupported"
-    }
-    assert unsupported == (
-        {"method-noexcept", "method-ref"} if backend == "castxml" else set()
-    )
 
 
 @pytest.mark.integration
@@ -114,6 +115,8 @@ def test_saved_castxml_parameter_changes_are_attributed_to_stable_exports(tmp_pa
         "method-cv-0": "c_method_cv_0",
         "member-array-extent-0": "c_member_array_extent_0",
         "callback-noexcept-0": "c_callback_noexcept_0",
+        "method-ref-0": "c_method_ref_0",
+        "method-noexcept-0": "c_method_noexcept_0",
     }
     cases = tuple(
         case
@@ -158,9 +161,16 @@ def test_direct_callback_literal_spellings_preserve_type(tmp_path, backend):
 
 @pytest.mark.integration
 @pytest.mark.parametrize("missing", ("old", "new"))
-@pytest.mark.parametrize("reader", ("castxml-without-clang", "dwarf"))
+@pytest.mark.parametrize(
+    ("reader", "member"),
+    (
+        ("castxml-without-clang", False),
+        ("castxml-without-clang", True),
+        ("dwarf", False),
+    ),
+)
 def test_missing_castxml_callback_specification_is_declined(
-    tmp_path, monkeypatch, missing, reader
+    tmp_path, monkeypatch, missing, reader, member
 ):
     _require_linux_tools("g++", "castxml", "clang++")
     flags = ["-std=c++17"]
@@ -170,12 +180,19 @@ def test_missing_castxml_callback_specification_is_declined(
         work = tmp_path / side
         work.mkdir()
         header, library = work / "api.hpp", work / "libapi.so"
-        signature = f'extern "C" int install(int (*callback)(int) {spec})'
-        header.write_text(f"{signature};\n", encoding="utf-8")
+        parameter = (
+            f"int (Owner::*callback)(int) & {spec}"
+            if member
+            else f"int (*callback)(int) {spec}"
+        )
+        signature = f'extern "C" int install({parameter})'
+        owner = "struct Owner;\n" if member else ""
+        header.write_text(f"{owner}{signature};\n", encoding="utf-8")
+        result = "0" if member else "callback(42)"
         run(
             ["g++", *flags, "-g", "-fPIC", "-shared", "-x", "c++", "-", "-o", library],
             work,
-            f'#include "api.hpp"\n{signature} {{ return callback(42); }}\n',
+            f'#include "api.hpp"\n{signature} {{ return {result}; }}\n',
         )
         builds.append((library, header))
 
@@ -221,9 +238,13 @@ def test_missing_castxml_callback_specification_is_declined(
     assert comparison.returncode == 0, comparison.stderr
     data = json.loads(report.read_text())
     assert data["changes"] == []
+    reason = (
+        "member function pointer qualifiers"
+        if member
+        else "callback exception specification"
+    )
     assert any(
-        decline["entity"] == stable
-        and "callback exception specification" in decline["reason"]
+        decline["entity"] == stable and reason in decline["reason"]
         for detector in data["detectors"]
         for decline in detector["declined"]
     )
@@ -308,3 +329,20 @@ def test_callback_join_uses_target_symbol_spelling(tmp_path, target):
         slots["_scoped"]: True,
         slots["cpp"]: False,
     }
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ("castxml", "clang"))
+def test_member_pointer_ref_and_exception_qualifiers_match_compiler(tmp_path, backend):
+    _require_linux_tools("g++", "nm", "clang++")
+    if backend == "castxml":
+        _require_linux_tools("castxml")
+    result = replay_member_pointer_qualifiers(
+        tmp_path, "g++", "c++17", backend, reduced=True
+    )
+    assert (result["full_cells"], result["scheduled_cells"]) == (144, 36)
+    by_case = {row["case"]: row for row in result["rows"]}
+    joint = by_case["member-pointer-qualifiers-10_21-00"]
+    assert joint["receiver_acceptance"] == ((True, False), (False, True))
+    assert joint["throwing_acceptance"] == (True, False)
+    assert joint["c_findings"] == ["FUNC_PARAMS_CHANGED"]

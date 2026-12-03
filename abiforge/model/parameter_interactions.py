@@ -125,6 +125,36 @@ def callback_noexcept_case(
     )
 
 
+MEMBER_REF_QUALIFIERS = ("", " &", " &&")
+MemberPointerState = tuple[int, bool, bool]
+
+
+def member_pointer_spelling(state: MemberPointerState) -> str:
+    ref, no_throw, alternate = state
+    spec = (
+        f" noexcept({str(no_throw).lower()})"
+        if alternate
+        else (" noexcept" if no_throw else "")
+    )
+    return "int (owners::A::*)(int)" + MEMBER_REF_QUALIFIERS[ref] + spec
+
+
+def member_pointer_case(
+    before: MemberPointerState, after: MemberPointerState
+) -> ParameterCase:
+    pair = f"{before[0]}{int(before[1])}_{after[0]}{int(after[1])}"
+    return ParameterCase(
+        f"member-pointer-qualifiers-{pair}-{int(before[2])}{int(after[2])}",
+        "member-pointer-qualifiers",
+        member_pointer_spelling(before),
+        member_pointer_spelling(after),
+        member_pointer_spelling((after[0], after[1], False)),
+        before[:2] == after[:2],
+        f"member-pointer-qualifiers-{pair}-00",
+        False,
+    )
+
+
 def parameter_cases(year: int) -> tuple[ParameterCase, ...]:
     """Enumerate one fixed old signature per form and the boundary transitions."""
     rows = []

@@ -594,8 +594,8 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
         _NONE,
         note=(
             "The CastXML Clang join marks direct callback parameters whose literal "
-            "exception specification it observes. The Clang frontend reads it in "
-            "the type spelling."
+            "exception specification it observes and, for direct member pointers, "
+            "their ref-qualifier. The Clang frontend reads them in the type spelling."
         ),
     ),
     FactRow(

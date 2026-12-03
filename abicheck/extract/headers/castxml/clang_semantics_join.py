@@ -57,6 +57,7 @@ from xml.etree.ElementTree import Element
 
 from ...._compiler_options import explicit_target_triple
 from ....errors import SnapshotError
+from ....model.callback_noexcept import CallableQualifier, valid_callable_qualifier
 from ....model.execution_cache import memoized
 from ....model.file_revision import content_witness
 from ....model.language_standard import language_standard_year, last_language_standard
@@ -108,7 +109,7 @@ __all__ = [
 ]
 
 #: Version 25 also observes parenthesized Boolean initializers of binary folds.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v38"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v39"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -359,7 +360,7 @@ _Sidecar = tuple[
     LambdaAliasRows,
     dict[str, LiteralValue],
     dict[str, str],
-    dict[str, bool],
+    dict[str, CallableQualifier],
 ]
 
 
@@ -368,7 +369,8 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
         return None
     callback_noexcept = payload.get("callback_noexcept")
     if not isinstance(callback_noexcept, dict) or not all(
-        isinstance(k, str) and isinstance(v, bool) for k, v in callback_noexcept.items()
+        isinstance(k, str) and valid_callable_qualifier(v)
+        for k, v in callback_noexcept.items()
     ):
         return None
     deduced_returns = payload.get("deduced_returns")
@@ -487,7 +489,7 @@ def _with_semantics(
     lambdas: LambdaAliasRows | None = None,
     literal_values: dict[str, LiteralValue] | None = None,
     deduced_returns: dict[str, str] | None = None,
-    callback_noexcept: dict[str, bool] | None = None,
+    callback_noexcept: dict[str, CallableQualifier] | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -569,12 +571,8 @@ def join_clang_semantics(
     exported_symbols: frozenset[str],
     resolved_lang_mode: str | None = None,
 ) -> Element:
-    """Return *root* carrying clang's ``noexcept``, concept and
-    template-parameter default facts.
-
-    An explicit C++20 or newer parse also needs the concept table when no
-    concept is spelled. A successfully parsed empty table can establish that
-    a name present in the preceding release left the public headers.
+    """Attach Clang's declaration facts. In C++20 and later an observed empty
+    concept table can establish that an old concept left the public headers.
     """
     mode = resolved_lang_mode or lang
     cxx = mode == "c++" or (mode is None and _is_cxx_root(root))
@@ -621,10 +619,9 @@ def join_clang_semantics(
         )
     )
     wants_traits = cxx and has_exported_record_argument(root, exported_symbols)
-    wants_callbacks = (
-        cxx
-        and (language_standard_year(edition) or 2017) >= 2017
-        and has_callback_parameters(root, local_ids)
+    has_noexcept_types = (language_standard_year(edition) or 2017) >= 2017
+    wants_callbacks = cxx and has_callback_parameters(
+        root, local_ids, has_noexcept_types
     )
     deduced_targets = deduced_return_targets(root) if cxx else frozenset()
     if (
@@ -748,7 +745,13 @@ def join_clang_semantics(
     deleted = deleted_comparison_rows(clang_root) if cxx else []
     lambdas = lambda_alias_rows(clang_root) if cxx else {}
     callback_noexcept = (
-        resolve_callback_noexcept(root, clang_root, local_ids, target_triple)
+        resolve_callback_noexcept(
+            root,
+            clang_root,
+            local_ids,
+            target_triple,
+            include_functions=has_noexcept_types,
+        )
         if wants_callbacks
         else {}
     )

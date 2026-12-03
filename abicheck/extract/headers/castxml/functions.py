@@ -285,6 +285,8 @@ def parse_function_params(
             )
             if callback_spec is True:
                 p_type += " noexcept"
+            elif isinstance(callback_spec, str):
+                p_type += callback_spec
             p_depth = pointer_depth(ctx, p_type_id)
             _, _, p_restrict = resolve_cv_restrict(ctx, p_type_id)
             # CastXML preserves a default expression when the declaration has one.

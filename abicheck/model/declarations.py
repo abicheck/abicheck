@@ -132,7 +132,8 @@ class Param:
         default=None, kw_only=True, compare=False, metadata={"wire": False}
     )
     # CastXML omits a callback's exception specification. A successful
-    # Clang join makes its presence or absence in `type` authoritative.
+    # Clang join establishes it and, for a member pointer, the ref-qualifier
+    # in `type`, including observed absence.
     callback_noexcept_observed: bool = field(
         default=False, kw_only=True, compare=False, metadata={"wire": False}
     )

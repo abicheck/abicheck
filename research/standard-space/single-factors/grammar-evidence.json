@@ -226,6 +226,14 @@
         "minimum": 5
       }
     ],
+    "member-pointer-qualifiers": [
+      {
+        "proof": "formal/lean/AbiLean/MemberPointerQualifiers.lean#minimum_rows",
+        "observation": "Ordered mutable receiver and throwing member pointer acceptance, and symbol stability under C and C++ linkage",
+        "reference": 144,
+        "minimum": 36
+      }
+    ],
     "member-reports": [
       {
         "proof": "formal/lean/AbiLean/ReflectedMemberPointers.lean#minimum_ordered_types",
@@ -500,6 +508,23 @@
       "schedule": "noexcept-overrides"
     },
     {
+      "edition": "c++11",
+      "heads": [
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++11"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ]
+    },
+    {
       "edition": "c++14",
       "heads": [
         "asm-definition"
@@ -568,6 +593,23 @@
         "Clang 19.1.7 / Clang"
       ],
       "schedule": "noexcept-overrides"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++14"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ]
     },
     {
       "edition": "c++17",
@@ -730,6 +772,25 @@
         "Clang 19.1.7 / Clang"
       ],
       "schedule": "callback-noexcept"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++17"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "member-pointer-qualifiers"
     },
     {
       "edition": "c++20",
@@ -1406,6 +1467,25 @@
         "Clang 19.1.7 / Clang"
       ],
       "schedule": "callback-noexcept"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "member-pointer-qualifiers"
     },
     {
       "edition": "c++23",
@@ -2097,6 +2177,25 @@
         "Clang 19.1.7 / Clang"
       ],
       "schedule": "callback-noexcept"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "member-pointer-qualifiers"
     },
     {
       "edition": "c++26",
@@ -3436,6 +3535,25 @@
         "Clang 19.1.7 / Clang"
       ],
       "schedule": "callback-noexcept"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator",
+        "ref-qualifier"
+      ],
+      "runner": "formal/experiments/member_pointer_qualifiers.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "member-pointer-qualifiers"
     }
   ]
 }

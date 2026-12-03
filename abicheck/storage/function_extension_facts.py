@@ -7,8 +7,11 @@ from typing import Any
 from ..model.declarations import Function
 from .callback_noexcept_specs import (
     CALLBACK_NOEXCEPT_SPECS,
+    MEMBER_POINTER_SPECS,
     capture_callback_specs,
+    capture_member_pointer_specs,
     restore_callback_specs,
+    restore_member_pointer_specs,
 )
 from .extension_fact_catalog import RESOLVED_PACK_INDEX_PARAMETERS
 from .extension_fact_types import ExtensionFact
@@ -44,5 +47,11 @@ FUNCTION_FACTS: tuple[_FunctionFact, ...] = (
         capture_callback_specs,
         restore_callback_specs,
         "callback noexcept specifications",
+    ),
+    (
+        MEMBER_POINTER_SPECS,
+        capture_member_pointer_specs,
+        restore_member_pointer_specs,
+        "member function pointer qualifiers",
     ),
 )

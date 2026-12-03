@@ -101,10 +101,10 @@
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
       "abicheck/extract/headers/castxml/abi_fundamental.py": "1317349eb6f7c59851d049270b8065a22c3d2465fa44b714ade2c9c45bda8d50",
       "abicheck/extract/headers/castxml/backend.py": "461580793e6905c311940021a79c2569cc7a77bd1ce6a4a9153b04d3d0a0f784",
-      "abicheck/extract/headers/castxml/callback_noexcept.py": "219372fb854a4f8480cd34d51391b798781c80f7fcc124770c04354641b3090f",
+      "abicheck/extract/headers/castxml/callback_noexcept.py": "dadffc30ec1d08b6db5bdd4f04a6e0810272014bfd47645717e409f8985c9a07",
       "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
-      "abicheck/extract/headers/castxml/clang_semantics.py": "8cf4171e6b5e443c12554cad22c05929bce0fc66ee88abfd87819fa62ee1b7fe",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "81bab7beb4cb70a473ce0d96c1b6e703b8cb819bb7a1c391fa79d8124b2a7a60",
+      "abicheck/extract/headers/castxml/clang_semantics.py": "ca2bce71d44cea91047cbb5f92ebd163ad271e729829ad2a4fc24416107a2b81",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "9bf5204cd14e021565a3198fc0b24ea35fed1f64f1092c1019f63779e9617452",
       "abicheck/extract/headers/castxml/context.py": "9825e80628d568a0ed79a67046aba2b4ecc1ec79c27f32d63ba724c57249e9f2",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "1480218726fc8db4dd5aa7bb925920f1427b6571f74dcc8b43a5657d87eedc9c",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -115,7 +115,7 @@
       "abicheck/extract/headers/castxml/enums.py": "e616c768543061d71812378dd92cbcb7b8d00afbb734bcb7b4b5334ee34042aa",
       "abicheck/extract/headers/castxml/explicit_instantiation.py": "02efd130ec0654aa7e4fb684b83c2be6c2273c85d58a6b6ca8fd1c90221e1616",
       "abicheck/extract/headers/castxml/function_type_cc.py": "629328f9a0e9c3842ef43c05e11ef3f781b9f5c351e3f14638ce54b91e36405a",
-      "abicheck/extract/headers/castxml/functions.py": "e015e38f299790b0b6e63780d57fe858a94a823422d7d4621d07d4b13f784022",
+      "abicheck/extract/headers/castxml/functions.py": "b6bffb99f3f2f8ff3ac2cd2a0a9e998d167021f375856f1064ad9f74bf3df62d",
       "abicheck/extract/headers/castxml/hidden_declarations.py": "500abf62faa042e1c33a3ef3897557e263f0c7b1060b60c323d8d34895f5b057",
       "abicheck/extract/headers/castxml/inline_variables.py": "60ee92e7a810d81f113a6f5fb4f218ea6287258948dc9a838fbdef37ef37ea32",
       "abicheck/extract/headers/castxml/location.py": "c986049bdd15b4d3319991abac468eb7c34ef812a9b10495f72fb52fba6c1d8a",
@@ -258,7 +258,7 @@
       "abicheck/header_utils.py": "37916294f10c30dc6de85240d8b10410f6ca7c6ac0b1f4fecbda0b1bfceab830",
       "abicheck/macho_metadata.py": "002115ba2e956218205cb34ff5a7afb12f0661e7fe942ba1f628bd813daf99f8",
       "abicheck/model/arithmetic_type_spellings.py": "790e6049cf5607e20d987d2151bacc4ba331f76e24c486b0305102f79f4ae726",
-      "abicheck/model/callback_noexcept.py": "9962dec2a074c767cdf5cef8b274c6f77da020f6a08da1c9bfec402ae0f48e79",
+      "abicheck/model/callback_noexcept.py": "09f27f53ecd112c4a91c39d36aaa65e5072e8c04f97ce15076d69bb010e2e886",
       "abicheck/pdb_metadata.py": "d9e3674206483d001ebfd2853748b657a33d1f36cf9c99d63ed4c7a9669cf353",
       "abicheck/pdb_model.py": "c42cf25e4e3bd4d098575989cec9de94ab9795e171dde08e7b9a93d155a7ebe8",
       "abicheck/pdb_parser.py": "cfcb071ded9843b10834a236b6d61ca2db9522fb6d18d535a0f3861cb8a6caf6",
@@ -273,9 +273,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "4793896c49cbdc4dc19798c48a31e33046fcf9691c35ac83606ccc28fc41b72f",
-    "generation": 110,
-    "reason": "Use the owning declaration ID for the observed callback slot while retaining Argument attribute pruning"
+    "fingerprint": "a9c211bb8f88b55bec9e7037b3a19f234165cc6f6d5bdb449b4a9bad5b1d1924",
+    "generation": 111,
+    "reason": "Recover member pointer ref qualifiers from C++11 and literal exception specifications from C++17"
   },
   "resolver": {
     "files": {

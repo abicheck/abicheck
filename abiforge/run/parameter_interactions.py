@@ -18,7 +18,6 @@ from abiforge.model.parameter_interactions import (
 from abiforge.run.single_factors import DRAFT, inspect, run
 from abiforge.run.toolchains import std_flag_for_driver
 
-_CLANG_BOUNDARIES = {"method-noexcept", "method-ref"}
 _PARAMETER_FINDINGS = {
     "FUNC_PARAMS_CHANGED",
     "PARAM_POINTER_LEVEL_CHANGED",
@@ -108,12 +107,10 @@ def replay(work: Path, cc: str, std: str, backend: str, *, reference: bool) -> d
     )
 
 
-def _parameter_result(case: ParameterCase, backend: str, findings: set[str]) -> str:
+def _parameter_result(case: ParameterCase, findings: set[str]) -> str:
     observed = _PARAMETER_FINDINGS.intersection(findings)
     if case.same_type:
         return "mismatch" if observed else "matched"
-    if case.family in _CLANG_BOUNDARIES and backend != "clang":
-        return "unsupported"
     if (
         case.family == "value"
         and case.canonical == "Scoped"
@@ -177,11 +174,7 @@ def replay_cases(
         ):
             raise ValueError(f"Unexpected linkage in {case.name}")
         c_findings = notes[c_name]
-        static = (
-            _parameter_result(case, backend, c_findings)
-            if have_headers
-            else "unavailable"
-        )
+        static = _parameter_result(case, c_findings) if have_headers else "unavailable"
         rows.append(
             dict(
                 case=case.name,

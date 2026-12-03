@@ -149,6 +149,27 @@ python -m formal.experiments.callback_noexcept reference.json --cc g++ --backend
 python -m formal.experiments.callback_noexcept reduced.json --cc g++ --backend castxml --std c++17 --reduced
 ```
 
+### Ref and exception qualifiers on member function pointer parameters
+
+The replay holds the owning class, argument type, and receiver cv-qualification
+fixed. GCC and Clang check invocation on mutable lvalues and rvalues, acceptance
+of a throwing member pointer with the same ref-qualifier, and exact parameter
+types. Each pair compiles under C and C++ linkage. The C symbol stays stable and
+abicheck reports `func_params_changed` when either type qualifier changes.
+Both backends also attribute an Itanium C++ symbol change to the old import.
+
+C++11 and C++14 replay all nine ordered ref-qualifier pairs. From C++17,
+each of the three ref-qualifiers combines with two exception values and two
+literal spellings. The [Lean certificate](../../../formal/lean/AbiLean/MemberPointerQualifiers.lean)
+proves that **36 of 144 pairs** are necessary and sufficient for the ordered
+receiver and throwing-argument acceptance results and symbol stability.
+Aliases, nested declarators, and nonliteral exception conditions remain open.
+
+```sh
+python -m formal.experiments.member_pointer_qualifiers reference.json --cc g++ --backend castxml --std c++17
+python -m formal.experiments.member_pointer_qualifiers reduced.json --cc g++ --backend castxml --std c++17 --reduced
+```
+
 ### Member function pointers with indirect signature types
 
 This C++20 replay exercises two interactions between `ptr-operator`

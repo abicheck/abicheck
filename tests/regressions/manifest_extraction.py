@@ -80,7 +80,9 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "callbacks compare equal exactly when their signatures are equal, "
             "wherever the callback appears: inline parameter, pointer to it, "
             "typedef, struct field or return. Member pointers retain the owning "
-            "class and the member type, including member cv and array extent."
+            "class and the member type, including member cv and array extent. "
+            "Direct member function pointer parameters retain observed ref "
+            "qualifiers and literal exception specifications."
         ),
         fixed_by=(1796,),
         seed_tests=(
@@ -92,7 +94,15 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_parameter_interactions.py",
         ),
         axes={
-            "signature_part": ("arity", "param_type", "return", "variadic", "cc"),
+            "signature_part": (
+                "arity",
+                "param_type",
+                "return",
+                "variadic",
+                "cc",
+                "ref",
+                "noexcept",
+            ),
             "site": ("inline_param", "pointer_to_fp", "typedef", "field"),
         },
     ),

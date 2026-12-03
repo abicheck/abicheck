@@ -299,7 +299,7 @@ Across the 180 fields of the 6 declaration types the two header-AST backends bui
 |------|---------|--------------|--------|-------|
 | `name` | ✅ Yes | ✅ Yes | ✅ Yes | — |
 | `type` | ✅ Yes | ✅ Yes | ✅ Yes | — |
-| `callback_noexcept_observed` | ⚠️ Partial | ❌ No | ⚠️ Partial | The CastXML Clang join marks direct callback parameters whose literal exception specification it observes. The Clang frontend reads it in the type spelling. |
+| `callback_noexcept_observed` | ⚠️ Partial | ❌ No | ⚠️ Partial | The CastXML Clang join marks direct callback parameters whose literal exception specification it observes and, for direct member pointers, their ref-qualifier. The Clang frontend reads them in the type spelling. |
 | `kind` | ✅ Yes | ✅ Yes | ✅ Yes | Schema v45: the value/pointer/reference/rvalue-ref classification. castxml resolves it structurally from its own type graph (`extract/headers/castxml/type_resolution.top_level_param_kind`); clang has only the rendered `qualType` spelling to work from (`extract/headers/clang/param_kind.py`, same spelling-heuristic status as its sibling `pointer_depth`). Before this batch, neither backend populated it at all -- see `the stale 'param_kind' fact family (model.snapshot_reliability)`. |
 | `kind_fact` | ❌ No | ❌ No | ❌ No | Fact[ParamKind] sibling of kind, bridge-derived on both backends the same way is_restrict_fact is; guarded by the stale 'param_kind' fact family (model.snapshot_reliability). |
 | `default` | ✅ Yes | ⚠️ Partial | ✅ Yes | Same representation split as `TypeField.default`: a real source expression from castxml, a placeholder/fingerprint from clang. Parameters are never merged field-by-field, so a hybrid snapshot carries castxml's `params` verbatim for any matched function. |

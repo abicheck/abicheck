@@ -6,7 +6,10 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from ..model.callback_noexcept import direct_callback_exception_spec
+from ..model.callback_noexcept import (
+    direct_callback_exception_spec,
+    direct_member_pointer_qualifiers,
+)
 from ..name_classification import canonicalize_type_name
 from . import export_transition as _export_transition
 from .declined_comparisons import record_declined
@@ -21,6 +24,19 @@ if TYPE_CHECKING:
     from ..model.change import Change
     from ..model.declarations import Function
     from ..model.snapshot import AbiSnapshot
+
+
+def _qualifier_difference_is_observed(
+    a: str | bool, b: str | bool, left_observed: bool, right_observed: bool
+) -> bool:
+    if isinstance(a, str) and isinstance(b, str):
+        old = (a.removesuffix(" noexcept"), a.endswith(" noexcept"))
+        new = (b.removesuffix(" noexcept"), b.endswith(" noexcept"))
+        return any(
+            left != right and (left or left_observed) and (right or right_observed)
+            for left, right in zip(old, new, strict=True)
+        )
+    return bool((a or left_observed) and (b or right_observed))
 
 
 def _contextual_callback_signatures(
@@ -41,31 +57,38 @@ def _contextual_callback_signatures(
     for i, (a, b, pa, pb) in enumerate(
         zip(old_types, new_types, f_old.params, f_new.params)
     ):
-        if (
-            a == b
-            or "(*" not in a
-            or "(*" not in b
-            or not ("noexcept" in a or "noexcept" in b)
-        ):
+        if a == b:
             continue
-        spec_a, spec_b = (
-            direct_callback_exception_spec(a),
-            direct_callback_exception_spec(b),
-        )
+        spec_a: tuple[str, bool | str] | None
+        spec_b: tuple[str, bool | str] | None
+        if "::*" in a and "::*" in b:
+            spec_a, spec_b = (
+                direct_member_pointer_qualifiers(a),
+                direct_member_pointer_qualifiers(b),
+            )
+            reason = "member function pointer qualifiers not established on one side"
+        elif "(*" in a and "(*" in b and ("noexcept" in a or "noexcept" in b):
+            spec_a, spec_b = (
+                direct_callback_exception_spec(a),
+                direct_callback_exception_spec(b),
+            )
+            reason = "callback exception specification not established on one side"
+        else:
+            continue
         if (
             spec_a is None
             or spec_b is None
+            or spec_a[1] == spec_b[1]
             or canonicalize_type_name(spec_a[0]) != canonicalize_type_name(spec_b[0])
         ):
             continue
-        lost = spec_a[1] and not spec_b[1]
-        gained = not spec_a[1] and spec_b[1]
-        if (gained and not (old_clang or pa.callback_noexcept_observed)) or (
-            lost and not (new_clang or pb.callback_noexcept_observed)
+        if not _qualifier_difference_is_observed(
+            spec_a[1],
+            spec_b[1],
+            old_clang or pa.callback_noexcept_observed,
+            new_clang or pb.callback_noexcept_observed,
         ):
-            record_declined(
-                mangled, "callback exception specification not established on one side"
-            )
+            record_declined(mangled, reason)
             if restored is None:
                 restored = list(new_types)
             restored[i] = a

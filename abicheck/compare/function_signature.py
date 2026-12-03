@@ -41,7 +41,10 @@ from typing import TYPE_CHECKING, Any
 
 from ..diff_helpers import bool_transition, make_change
 from ..diff_symbols_scalar import _abi_equivalent_scalar
-from ..model.callback_noexcept import direct_callback_exception_spec
+from ..model.callback_noexcept import (
+    direct_callback_exception_spec,
+    direct_member_pointer_qualifiers,
+)
 from ..model.cc_attributes import is_cc_attribute
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.fact import Fact
@@ -365,6 +368,13 @@ def _param_differs(
         )
         if a is not None and b is not None and a[1] == b[1]:
             t_old, t_new = a[0], b[0]
+    elif t_old != t_new and "::*" in t_old and "::*" in t_new:
+        m_old, m_new = (
+            direct_member_pointer_qualifiers(t_old),
+            direct_member_pointer_qualifiers(t_new),
+        )
+        if m_old is not None and m_new is not None and m_old[1] == m_new[1]:
+            t_old, t_new = m_old[0], m_new[0]
     return t_old != t_new and _return_spellings_differ(t_old, t_new, is_llp64)
 
 
