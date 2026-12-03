@@ -4,7 +4,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 from abiforge.run.map_probe import run_probe
 
 HERE = Path(__file__).resolve().parent
@@ -80,7 +80,13 @@ def measure(root, backend):
         value = subprocess.check_output(
             [root / "layout"], env=env, text=True, timeout=10
         )
-        verdict, _, _, findings = judged(baseline, current)
+        _judgement = CHECKER.judge(baseline, current)
+        verdict, _, _, findings = (
+            _judgement.verdict,
+            _judgement.kinds,
+            _judgement.disclosed,
+            _judgement.findings,
+        )
         row = dict(
             mode=mode,
             tagged_exit=named.returncode,

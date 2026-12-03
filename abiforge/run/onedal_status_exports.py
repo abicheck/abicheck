@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from abiforge.checkers.abicheck import record_return_exports
+from abiforge.checkers.abicheck_readers import record_return_exports
 
 from .onedal_exports import symbols
 from .onedal_release_matrix import PRODUCT, obligations

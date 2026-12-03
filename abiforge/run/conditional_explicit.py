@@ -11,7 +11,7 @@ from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from abiforge.checkers.abicheck import judged
+from abiforge.checkers.abicheck import CHECKER
 from abiforge.model.conditional_explicit import (
     CLIENTS,
     EXPORTS,
@@ -114,7 +114,8 @@ def _check(
             expected["CTOR_EXPLICIT_REMOVED", symbol, "explicit", "implicit"] += 1
             if expected_verdict != "API_BREAK":
                 expected_verdict = "COMPATIBLE_WITH_RISK"
-    verdict, _, _, findings = judged(old, new)
+    judgement = CHECKER.judge(old, new)
+    verdict, findings = judgement.verdict, judgement.findings
     actual = Counter((f.kind, f.symbol, f.old_value, f.new_value) for f in findings)
     if actual != expected or verdict != expected_verdict:
         raise ValueError(

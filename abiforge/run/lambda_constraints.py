@@ -12,7 +12,7 @@ from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from abiforge.checkers.abicheck import judged
+from abiforge.checkers.abicheck import CHECKER
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.lambda_constraints import (
     ALIAS,
@@ -162,7 +162,8 @@ def check_constraint_finding(
     kind: str | None,
     label: str,
 ) -> None:
-    verdict, _, _, findings = judged(old, new)
+    judgement = CHECKER.judge(old, new)
+    verdict, findings = judgement.verdict, judgement.findings
     exact = [
         (finding.kind, finding.symbol)
         for finding in findings

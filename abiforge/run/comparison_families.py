@@ -10,7 +10,7 @@ from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from abiforge.checkers.abicheck import judged
+from abiforge.checkers.abicheck import CHECKER
 from abiforge.model.comparison_families import (
     CLIENTS,
     HIDDEN_FRIEND_CLIENTS,
@@ -141,7 +141,8 @@ def _check(
         if before[index] and not after[index]
         for symbol in (symbols[index], SUBOBJECT_SYMBOLS[index])
     }
-    verdict, _, _, findings = judged(old, new)
+    judgement = CHECKER.judge(old, new)
+    verdict, findings = judgement.verdict, judgement.findings
     targets = frozenset((*symbols, *SUBOBJECT_SYMBOLS))
     exact = [(f.kind, f.symbol) for f in findings if f.symbol in targets]
     expected_verdict = "API_BREAK" if expected else "NO_CHANGE"
@@ -223,7 +224,8 @@ def replay(
         manual_ordering=True,
         hidden_friends=hidden_friends,
     )
-    verdict, _, _, findings = judged(explicit, absent)
+    judgement = CHECKER.judge(explicit, absent)
+    verdict, findings = judgement.verdict, judgement.findings
     exact = [
         (f.kind, f.symbol)
         for f in findings

@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 from abiforge.model.linux_coverage_map import (
     LAYOUT_AXES,
     layout_transition_coverage,
@@ -128,7 +128,8 @@ def campaign(root, compiler, backend, std="c17", compact_clients=False):
             )
             if compact_clients:
                 executions[key] = (source, output)
-        verdict, _, _, findings = judged(before, after)
+        judgement = CHECKER.judge(before, after)
+        verdict, findings = judgement.verdict, judgement.findings
         yield dict(
             old=old,
             new=new,

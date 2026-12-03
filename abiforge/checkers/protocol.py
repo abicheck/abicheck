@@ -1,0 +1,40 @@
+"""The judgement abiforge asks of a checker: the narrow seam every adapter implements.
+
+A checker under test answers one question for an old/new pair of snapshots:
+:class:`Judgement`, which carries the verdict, the finding kinds, the kinds
+whose downgrade it disclosed and each finding attributed to its entity. The
+harness and the run modules depend on this protocol, never on a checker's
+own types. ``checkers/abicheck.py`` implements it for abicheck.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Protocol, TypeVar, runtime_checkable
+
+from abiforge.model.finding import Finding
+
+S = TypeVar("S", contravariant=True)
+
+
+@dataclass(frozen=True)
+class Judgement:
+    """One checker's answer for an old/new pair.
+
+    ``verdict`` is the checker's verdict name (``REFUSED`` when it refuses to
+    compare, with the refusal's error type in ``kinds``); ``kinds`` are the
+    finding kinds it reports; ``disclosed`` the kinds it reported with a
+    disclosed downgrade; ``findings`` each reported change with its entity.
+    """
+
+    verdict: str
+    kinds: frozenset[str]
+    disclosed: frozenset[str]
+    findings: tuple[Finding, ...]
+
+
+@runtime_checkable
+class Checker(Protocol[S]):
+    """A checker under test: judges an old/new pair of its own snapshots."""
+
+    def judge(self, old: S, new: S) -> Judgement: ...

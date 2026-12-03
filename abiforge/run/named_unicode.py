@@ -10,7 +10,7 @@ from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from abiforge.checkers.abicheck import judged
+from abiforge.checkers.abicheck import CHECKER
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.named_unicode import CHARS, FORMS, HEADS, SPELLINGS, client, header
 from abiforge.run.lambda_deduced_object import compile_clients
@@ -112,7 +112,8 @@ def replay(
     # Check all spelling combinations even in the compact schedule.
     spelling_controls = {(state, (state[0], "named", "named")) for state in states}
     for old, new in sorted(pairs | spelling_controls):
-        verdict, _, _, findings = judged(releases[old][0], releases[new][0])
+        judgement = CHECKER.judge(releases[old][0], releases[new][0])
+        verdict, findings = judgement.verdict, judgement.findings
         expected = _expected(old[0], new[0])
         actual = {(f.kind, f.symbol) for f in findings}
         if actual != expected or (not expected and verdict != "NO_CHANGE"):
