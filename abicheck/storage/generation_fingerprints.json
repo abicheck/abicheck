@@ -325,7 +325,7 @@
       "abicheck/buildsource/source_extractors/clang_dump_errors.py": "ddb47a07d6258b83da0986248ece68fc6e737eb25dc7d90a141d4e1833dc1dd7",
       "abicheck/buildsource/source_extractors/clang_inline_asm.py": "ec530d3c83e98da282689c7e41f433c6a513b4c8647f9de66791038c321343d9",
       "abicheck/buildsource/source_extractors/clang_labels.py": "4a29468388b82a2d6816c501de674720e4771b3eb3f9efa442829add7f5976fd",
-      "abicheck/buildsource/source_extractors/clang_lambda_scope.py": "7d37ca8908b718eeae0098805de9f86f99336ef170a6bc39d519114a1deea2da",
+      "abicheck/buildsource/source_extractors/clang_lambda_scope.py": "9a3adf6cf377e3018c2af2eaa1acf5bc1bbc7cce7f1f2bbb1dc98fe66b3be36d",
       "abicheck/buildsource/source_extractors/clang_literals.py": "a6ad271a7f5098af429adf8b43eee136fc43d050d8b4d2835b2812711b65f89b",
       "abicheck/buildsource/source_extractors/clang_macros.py": "346708b8f370e164cae49a07788ba6babacaf6077602c89698737a561aba857c",
       "abicheck/buildsource/source_extractors/clang_node_predicates.py": "24759b69b66d9ccd2226cdfa1a248b02a80a6d4b146f036bff44ba3fffaa55c6",
@@ -351,8 +351,8 @@
       "abicheck/buildsource/type_graph.py": "7f9b20e7762f67eeedd598989d0cfd7abce20763526cf2246b5d9068083985d9",
       "abicheck/buildsource/type_graph_index.py": "20142a0ef7bcae6c923406c6ee41b933f20e1d1dda851ec5704d8d2d4119ae7c"
     },
-    "fingerprint": "fb1e9402399130948c06471c601184e0591cda31ae7aafa0c81f4b3fcdeb04e5",
+    "fingerprint": "7fb596d4646f519255e0ec3bbabb479572470e0f340c2244192e8eb5be6d90c6",
     "generation": 20,
-    "reason": "Resolve direct C++ binding pack init-capture aliases in source evidence"
+    "reason": "Preserve stable identities for C++ structured-binding pack captures."
   }
 }

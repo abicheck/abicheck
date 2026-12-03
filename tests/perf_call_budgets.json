@@ -40,7 +40,7 @@
     "patterns_and_metrics": {
       "per_decl_x10:canonicalize_type_name": 1,
       "per_decl_x10:demangle_one_batched": 43,
-      "per_decl_x10:in_public_surface": 145,
+      "per_decl_x10:in_public_surface": 135,
       "per_decl_x10:in_source_declaration_index": 30,
       "per_decl_x10:qualified_declaration_name": 43,
       "per_decl_x10:type_identifiers": 60,

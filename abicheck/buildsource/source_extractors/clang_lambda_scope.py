@@ -17,9 +17,10 @@
 
 from __future__ import annotations
 
-from functools import cached_property
 from pathlib import Path
 from typing import Any
+
+from ...model.execution_cache import memoized_property
 
 CAPTURE_ALIAS_PREFIX = "@lambda-capture."
 
@@ -41,7 +42,7 @@ class CaptureSource:
         self.file = file
         self.slots: dict[str, int] = {}
 
-    @cached_property
+    @memoized_property
     def data(self) -> bytes:
         try:
             return Path(self.file).read_bytes()

@@ -118,14 +118,11 @@ class FunctionSignatureIndex:
 
     index: SemanticIRIndex
     projected: dict[int, CanonicalEntity] = field(default_factory=dict)
-    #: ``id(entity) -> (entity, signature, parameter view)``, shared by every
+    #: ``id(entity) -> (entity, signature, parameter view, contextual views)``, shared by every
     #: index built in one ``detection_memo_scope`` so ~20 detectors read each
     #: function's views once; the entity is held so its ``id`` stays unique.
     views: dict[int, list[Any]] = field(default_factory=dict)
     enum_names: frozenset[str] = frozenset()
-    contextual_views: dict[int, tuple[Function, FunctionSignature]] = field(
-        default_factory=dict
-    )
 
     def entity_for(self, fn: Function) -> CanonicalEntity | None:
         entity = self.projected.get(id(fn))
@@ -137,7 +134,7 @@ class FunctionSignatureIndex:
         entity = self.entity_for(fn)
         entry = self.views.get(id(entity))
         if entry is None or entry[0] is not entity:
-            entry = self.views[id(entity)] = [entity, None, None]
+            entry = self.views[id(entity)] = [entity, None, None, None]
         return entry
 
     def signature_for(self, fn: Function) -> FunctionSignature:
@@ -151,11 +148,17 @@ class FunctionSignatureIndex:
             identities is None or identities.producer != CLANG_CONTEXTUAL_RETURN
         ):
             return sig
-        cached = self.contextual_views.get(id(fn))
-        if cached is not None and cached[0] is fn:
+        if entry[3] is None:
+            entry[3] = {}
+        contextual_views: dict[
+            tuple[int, frozenset[str]], tuple[Function, FunctionSignature]
+        ] = entry[3]
+        key = (id(fn), self.enum_names)
+        cached = contextual_views.get(key)
+        if cached is not None:
             return cached[1]
         sig = contextual_signature(sig, fn, self.enum_names)
-        self.contextual_views[id(fn)] = (fn, sig)
+        contextual_views[key] = (fn, sig)
         return sig
 
     def parameters_for(self, fn: Function) -> ParameterView:
@@ -265,9 +268,6 @@ def function_signature_index(
         projected=projected,
         views=views,
         enum_names=enum_names,
-        contextual_views=memoized(
-            "function_signature_contextual_views", ir_used, enum_names, dict
-        ),
     )
 
 
@@ -325,7 +325,8 @@ def _return_changes(
     # unless the resolved structure around it already proves one.
     verdict = unresolved_pair_verdict(r_old, r_new, decay_arrays=False)
     if verdict is False or (
-        verdict is None and not _return_spellings_differ(r_old, r_new, is_llp64)
+        verdict is None
+        and (r_old == r_new or not _return_spellings_differ(r_old, r_new, is_llp64))
     ):
         if bool(old.resolved_return_spelling) != bool(new.resolved_return_spelling):
             _decline(mangled, "contextual return type", False)
@@ -355,7 +356,7 @@ def _param_differs(
         return verdict
     if k_old and k_new and k_old != k_new:
         return True
-    return _return_spellings_differ(t_old, t_new, is_llp64)
+    return t_old != t_new and _return_spellings_differ(t_old, t_new, is_llp64)
 
 
 def _params_changes(
