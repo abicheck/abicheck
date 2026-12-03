@@ -158,6 +158,14 @@
         "minimum": 16
       }
     ],
+    "indexed-callable-pointers": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
+        "observation": "Callable profile, ordered resolved pointer types, and typedef base change",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
     "indexed-expressions": [
       {
         "proof": "formal/lean/AbiLean/PackIndexExpression.lean#minimum_rows",
@@ -2049,6 +2057,19 @@
         "x86_64-linux-gnu-g++-15 (Debian 15.3.0-7) 15.3.0 / clang"
       ],
       "schedule": "indexed-types"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_index_callable.py",
+      "arguments": [],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "indexed-callable-pointers"
     },
     {
       "edition": "c++26",

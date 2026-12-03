@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from ....model.fundamental_type import is_fundamental_type_spelling
 from .context import CastxmlParserContext
 
 
@@ -17,7 +18,9 @@ def _target(ctx: CastxmlParserContext, type_id: str) -> str | None:
     target = ctx.resolve(target_id)
     if target is not None and target.tag == "Unimplemented":
         if target.get("type_class") == "PackIndexing":
-            return ctx.vector_spellings.get(target_id)
+            spelling = ctx.vector_spellings.get(target_id)
+            if is_fundamental_type_spelling(spelling):
+                return spelling
     return None
 
 

@@ -7,6 +7,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from ....model.fundamental_type import is_fundamental_type_spelling
 from .context import _Decl, qualified_name
 from .typedefs import pack_index_alias_target
 
@@ -26,7 +27,7 @@ class PackIndexAliases:
         self.by_name: dict[str, str] = {}
         for alias in aliases:
             target = pack_index_alias_target(alias.node)
-            if target is None:
+            if target is None or not is_fundamental_type_spelling(target):
                 continue
             if isinstance(node_id := alias.node.get("id"), str):
                 self.by_id[node_id] = target

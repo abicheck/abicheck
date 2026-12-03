@@ -2682,6 +2682,33 @@ recorded them. Fresh snapshots on both sides also capture the resolved alias
 targets. Older dumps can carry the opaque CastXML type or the original Clang
 spelling.
 
+#### Pack selection of a whole callable pointer
+
+The `pack_index_callable` replay selects entire function pointers and
+member-function pointers that return a named record. The four profiles vary
+the return type, a nested callback parameter, the member reference qualifier
+or the exception specification. Clang checks the selected type and rejects
+identity with the other type in each profile. Both header frontends report
+`typedef_base_changed` for changed selections. The live and saved CLI
+comparisons recompile the reported old and new types against each release.
+Repeated elements and an alias template that ignores its indexed argument
+serve as unchanged controls.
+
+The compiler establishes that the two selected types are distinct within each
+profile and independent of the index spelling. The [Lean schedule proof](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+therefore gives **four ordered pairs per profile**, or **16 of 64 scenarios**,
+when the projection retains the profile, ordered types and alias finding. The
+compact replay compiles all four release states and compares 16 rows per
+frontend. This covers concrete whole-pointer selections on Linux x86-64
+with Clang 22.1.8. Selections inside a callable return or parameter declarator
+need separate witnesses.
+
+```sh
+python -m abiforge.run.pack_index_callable pack-callable-clang.json --backend clang
+python -m abiforge.run.pack_index_callable pack-callable-castxml.json --backend castxml
+python -m abiforge.run.pack_index_callable pack-callable-compact.json --backend castxml --reduced
+```
+
 ### C++26 pack-index expressions
 
 The `pack-index-expression` fixture changes the index in a direct

@@ -68,7 +68,7 @@ def typedef_underlying(node: dict[str, Any]) -> str:
 
 
 def pack_index_alias_target(node: dict[str, Any]) -> str | None:
-    """Read a named alias's concrete fundamental type from Clang's own AST.
+    """Read a concrete pack-index target supported by the header readers.
 
     Follow only transparent type wrappers. A pack index in an ordinary
     template argument is a different type from that of the alias itself.
@@ -77,7 +77,7 @@ def pack_index_alias_target(node: dict[str, Any]) -> str | None:
         return None
     type_obj = node.get("type")
     target = type_obj.get("desugaredQualType") if isinstance(type_obj, dict) else None
-    if not isinstance(target, str) or not is_fundamental_type_spelling(target):
+    if not isinstance(target, str) or not target:
         return None
     stack = list(ast_inner(node))
     while stack:
@@ -86,10 +86,45 @@ def pack_index_alias_target(node: dict[str, Any]) -> str | None:
             continue
         kind = child.get("kind")
         if kind == "PackIndexingType":
-            return target
+            if is_fundamental_type_spelling(target) or _selects_callable_pointer(child):
+                return target
         if kind in {"ElaboratedType", "TemplateSpecializationType", "TypedefType"}:
             stack.extend(ast_inner(child))
     return None
+
+
+_SELECTION_WRAPPERS = {
+    "ElaboratedType",
+    "ParenType",
+    "QualType",
+    "SubstTemplateTypeParmType",
+    "TypedefType",
+}
+_POINTER_CHILDREN = {"PointerType": 1, "MemberPointerType": 2}
+
+
+def _selected_type(node: dict[str, Any]) -> dict[str, Any]:
+    while node.get("kind") in _SELECTION_WRAPPERS:
+        children = ast_inner(node)
+        if len(children) != 1 or not isinstance(children[0], dict):
+            return {}
+        node = children[0]
+    return node
+
+
+def _selects_callable_pointer(pack: dict[str, Any]) -> bool:
+    # The pack and the index precede the selected type. A dependent index
+    # has only the first two children, so its possible elements prove nothing.
+    children = ast_inner(pack)
+    if len(children) != 3 or not isinstance(children[-1], dict):
+        return False
+    pointer = _selected_type(children[-1])
+    pointees = ast_inner(pointer)
+    return (
+        len(pointees) == _POINTER_CHILDREN.get(pointer.get("kind", ""))
+        and isinstance(pointees[-1], dict)
+        and _selected_type(pointees[-1]).get("kind") == "FunctionProtoType"
+    )
 
 
 def typedef_abi_facts(parser: TypedefSource) -> dict[str, Fact[AbiFundamental]]:
