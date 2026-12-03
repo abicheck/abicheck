@@ -39,6 +39,7 @@ from ..member_kind import clang_member_kind
 from ..scope_segments import strip_record_scopes
 from .ast_inner import ast_inner
 from .attributes import clang_contract_attributes as _clang_contract_attributes
+from .callable_alias import callable_alias_target
 from .constraints import FunctionConstraintIndex
 from .context import (
     _Decl,
@@ -510,6 +511,7 @@ def parse_functions(
                 name=str(p.get("name", "")),
                 # Top-level `restrict` is `is_restrict` below, not the type.
                 type=without_top_level_restrict(_qualtype(p)),
+                resolved_callable_type=callable_alias_target(p) if is_cxx else None,
                 resolved_pack_index_type=pack_index_aliases.resolve(
                     p, global_scope=not entry.scope
                 )

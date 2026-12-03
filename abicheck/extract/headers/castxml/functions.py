@@ -44,6 +44,7 @@ from ....model.source_contract_evidence import CASTXML_CONVERSION_SPECIFIER
 from ...surface_fact_producers import header_ast_surface_facts
 from ..member_kind import castxml_member_kind
 from .abi_fundamental import castxml_type_abi_fact
+from .callback_noexcept import callback_parameter_evidence
 from .calling_convention import (
     contract_attributes_with_source as _contract_attributes_with_source_cc,
 )
@@ -270,11 +271,24 @@ def parse_function_params(
     params: list[Param] = []
     ctor_identity_types: list[str] = []
     is_variadic = False
+    function_id = el.get("id")
     for arg in el:
         if arg.tag == "Argument":
             p_name = arg.get("name", "")
             p_type_id = arg.get("type", "")
             p_type = type_name(ctx, p_type_id)
+            callback_spec = (
+                ctx.clang_semantics.callback_noexcept.get(
+                    f"{function_id}:{len(params)}"
+                )
+                if ctx.clang_semantics.callback_noexcept
+                else None
+            )
+            suffix, observed, alias = (
+                callback_parameter_evidence(callback_spec)
+                if callback_spec is not None
+                else ("", False, None)
+            )
             p_depth = pointer_depth(ctx, p_type_id)
             _, _, p_restrict = resolve_cv_restrict(ctx, p_type_id)
             # CastXML preserves a default expression when the declaration has one.
@@ -282,7 +296,9 @@ def parse_function_params(
             params.append(
                 Param(
                     name=p_name,
-                    type=p_type,
+                    type=p_type + suffix,
+                    callback_noexcept_observed=observed,
+                    resolved_callable_type=alias,
                     # See top_level_param_kind's own docstring: real,
                     # structural evidence from castxml's type graph, not a
                     # spelling heuristic. Previously never set at all, so
@@ -741,10 +757,11 @@ def parse_function_element(
             if el.tag in ("Method", "Destructor", "Converter", "OperatorMethod")
             else Fact.not_applicable()
         ),
-        # The `final` virt-specifier, from the same compound `attributes`;
-        # known for a virtual member function only.
+        # GetDeclAttributes appends final before the optional override token.
+        # An annotation payload can contain a whitespace-delimited `final`.
         is_final=(
-            "final" in el.get("attributes", "").split()
+            el.get("attributes", "").removesuffix(" override").rsplit(" ", 1)[-1]
+            == "final"
             if el.get("virtual") == "1"
             else None
         ),

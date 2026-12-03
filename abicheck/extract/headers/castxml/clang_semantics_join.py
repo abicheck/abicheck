@@ -57,6 +57,7 @@ from xml.etree.ElementTree import Element
 
 from ...._compiler_options import explicit_target_triple
 from ....errors import SnapshotError
+from ....model.callback_noexcept import CallableQualifier, valid_callable_qualifier
 from ....model.execution_cache import memoized
 from ....model.file_revision import content_witness
 from ....model.language_standard import language_standard_year, last_language_standard
@@ -97,6 +98,7 @@ from .callable_alias_suffixes import (
     decode_callable_alias_evidence,
     resolve_callable_alias_evidence,
 )
+from .callback_noexcept import has_callback_parameters, resolve_callback_noexcept
 from .clang_semantics import SEMANTICS_ATTR, valid_template_default_entries
 from .deduced_returns import clang_deduced_returns, deduced_return_targets
 from .preprocessed_text import PreprocessedText, file_key, read_preprocessed_text
@@ -365,11 +367,18 @@ _Sidecar = tuple[
     dict[str, LiteralValue],
     dict[str, str],
     CallableAliasEvidence,
+    dict[str, CallableQualifier],
 ]
 
 
 def _valid_sidecar(payload: Any) -> _Sidecar | None:
     if not isinstance(payload, dict):
+        return None
+    callback_noexcept = payload.get("callback_noexcept")
+    if not isinstance(callback_noexcept, dict) or not all(
+        isinstance(k, str) and valid_callable_qualifier(v)
+        for k, v in callback_noexcept.items()
+    ):
         return None
     deduced_returns = payload.get("deduced_returns")
     alias_evidence = decode_callable_alias_evidence(payload)
@@ -470,6 +479,7 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
         literal_values,
         deduced_returns,
         alias_evidence,
+        callback_noexcept,
     )
 
 
@@ -491,6 +501,7 @@ def _with_semantics(
     literal_values: dict[str, LiteralValue] | None = None,
     deduced_returns: dict[str, str] | None = None,
     alias_evidence: CallableAliasEvidence | None = None,
+    callback_noexcept: dict[str, CallableQualifier] | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -513,6 +524,7 @@ def _with_semantics(
                 "literal_values": literal_values,
                 "deduced_returns": deduced_returns,
                 **(alias_evidence or {}),
+                "callback_noexcept": callback_noexcept,
             },
             sort_keys=True,
         ),
@@ -572,12 +584,8 @@ def join_clang_semantics(
     exported_symbols: frozenset[str],
     resolved_lang_mode: str | None = None,
 ) -> Element:
-    """Return *root* carrying clang's ``noexcept``, concept and
-    template-parameter default facts.
-
-    An explicit C++20 or newer parse also needs the concept table when no
-    concept is spelled. A successfully parsed empty table can establish that
-    a name present in the preceding release left the public headers.
+    """Attach Clang's declaration facts. In C++20 and later an observed empty
+    concept table can establish that an old concept left the public headers.
     """
     mode = resolved_lang_mode or lang
     cxx = mode == "c++" or (mode is None and _is_cxx_root(root))
@@ -625,12 +633,17 @@ def join_clang_semantics(
         )
     )
     wants_traits = cxx and has_exported_record_argument(root, exported_symbols)
+    has_noexcept_types = (language_standard_year(edition) or 2017) >= 2017
+    wants_callbacks = cxx and has_callback_parameters(
+        root, local_ids, has_noexcept_types
+    )
     deduced_targets = deduced_return_targets(root) if cxx else frozenset()
     if (
         not mention_files
         and not wants_concepts
         and not wants_alignment
         and not wants_traits
+        and not wants_callbacks
         and not wants_constexpr
         and not deduced_targets
         and not alias_candidates
@@ -672,6 +685,7 @@ def join_clang_semantics(
             literal_values,
             deduced_returns,
             alias_evidence,
+            callback_noexcept,
         ) = cached
         return _with_semantics(
             root,
@@ -691,6 +705,7 @@ def join_clang_semantics(
             literal_values,
             deduced_returns,
             alias_evidence,
+            callback_noexcept,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -737,7 +752,7 @@ def join_clang_semantics(
     pack_values = pack_index_constant_values(clang_root)
     literal_values = clang_root.get(VALUES_KEY, {})
     target_triple = None
-    if deduced_targets:
+    if deduced_targets or wants_callbacks:
         target_triple = explicit_target_triple(gcc_options, clang_tokens) or (
             probe_target_triple(compiler, gcc_path, gcc_prefix, ())
         )
@@ -749,6 +764,17 @@ def join_clang_semantics(
     orders = designator_orders(clang_root) if cxx else {}
     deleted = deleted_comparison_rows(clang_root) if cxx else []
     lambdas = lambda_alias_rows(clang_root) if cxx else {}
+    callback_noexcept = (
+        resolve_callback_noexcept(
+            root,
+            clang_root,
+            local_ids,
+            target_triple,
+            include_functions=has_noexcept_types,
+        )
+        if wants_callbacks
+        else {}
+    )
     deps = clang_parse.manifest()
     if deps is not None and cache_dep_manifest.write_sidecar(entry, deps):
         store.publish(
@@ -769,6 +795,7 @@ def join_clang_semantics(
                 "literal_values": literal_values,
                 "deduced_returns": deduced_returns,
                 **alias_evidence,
+                "callback_noexcept": callback_noexcept,
             },
             (),
         )
@@ -790,4 +817,5 @@ def join_clang_semantics(
         literal_values,
         deduced_returns,
         alias_evidence,
+        callback_noexcept,
     )

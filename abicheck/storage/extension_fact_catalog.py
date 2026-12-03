@@ -54,6 +54,8 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..model.vocabulary import ScopeOrigin
+from .callable_alias_parameters import RESOLVED_CALLABLE_PARAMETERS
+from .callback_noexcept_specs import CALLBACK_NOEXCEPT_SPECS, MEMBER_POINTER_SPECS
 from .debug_extension_values import (
     char_encodings as _char_encodings,
     stack_protector_census as _stack_protector_census,
@@ -67,6 +69,7 @@ from .record_extension_values import CXX_DESIGNATOR_ORDERS
 __all__ = [
     "BINARY_PURITY",
     "BINARY_SHA256",
+    "CALLBACK_NOEXCEPT_SPECS",
     "CU_STACK_PROTECTOR",
     "PLAIN_CHAR_ENCODINGS",
     "CXX_CONCEPT_CONSTRAINTS",
@@ -789,6 +792,9 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         LEGACY_BITFIELD_UNITS,
         MACHO_OBJECT_SIZES,
         NOEXCEPT_UNOBSERVED,
+        CALLBACK_NOEXCEPT_SPECS,
+        MEMBER_POINTER_SPECS,
+        RESOLVED_CALLABLE_PARAMETERS,
         RESOLVED_PACK_INDEX_PARAMETERS,
         RESOLVED_PACK_INDEX_RETURNS,
         MODULE_FUNCTION_EXPORTS,

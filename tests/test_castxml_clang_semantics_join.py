@@ -21,6 +21,7 @@ from abicheck.extract.headers.castxml.callable_alias_suffixes import (
     decode_callable_alias_suffixes,
     resolve_callable_alias_evidence,
 )
+from abicheck.extract.headers.castxml.callback_noexcept import resolve_callback_noexcept
 from abicheck.extract.headers.castxml.clang_semantics import (
     SEMANTICS_ATTR,
     CastxmlClangSemantics,
@@ -45,6 +46,41 @@ def _fn(
 
 def _record(name: str, *members: dict) -> dict:
     return {"kind": "CXXRecordDecl", "name": name, "inner": list(members)}
+
+
+def test_callback_join_requires_consistent_evidence_per_parameter() -> None:
+    xml = Element("CastXML")
+    SubElement(xml, "FunctionType", id="f")
+    SubElement(xml, "PointerType", id="p", type="f")
+    fn = SubElement(
+        xml, "Function", id="fn", file="local", name="install", mangled="install"
+    )
+    for _ in range(3):
+        SubElement(fn, "Argument", type="p")
+    other = SubElement(xml, "Function", id="other", file="included", name="other")
+    SubElement(other, "Argument", type="p")
+
+    def declaration(mangled: str | None, first: str) -> dict:
+        return _fn(
+            "FunctionDecl",
+            "install",
+            "void ()",
+            mangled,
+            inner=[
+                {"kind": "ParmVarDecl", "type": {"qualType": spelling}}
+                for spelling in (first, "int (*)(int) noexcept(false)", "Callback")
+            ],
+        )
+
+    clang = {
+        "inner": [
+            None,
+            declaration(None, "int (*)(int) noexcept"),
+            declaration("install", "int (*)(int) noexcept"),
+            declaration("install", "int (*)(int)"),
+        ]
+    }
+    assert resolve_callback_noexcept(xml, clang, {"local"}, None) == {"fn:1": False}
 
 
 def test_clang_map_reads_each_specification_by_mangled_and_special_member_key() -> None:

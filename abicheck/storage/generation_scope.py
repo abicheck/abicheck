@@ -93,6 +93,8 @@ EXTRACTOR_EXTRA_FILES: tuple[str, ...] = (
     "workflows/dump/pe.py",
     "workflows/dump/native.py",
     "workflows/dump/elf_fallback.py",
+    # The CastXML join uses this grammar to decide which callback suffix it records.
+    "model/callback_noexcept.py",
 )
 
 #: A module whose file stem contains one of these words is resolver-named and
@@ -204,6 +206,9 @@ RESOLVER_NON_SEMANTIC_FILES: dict[str, str] = {
         "pairs already-extracted ELF symbols by version tag for the symbol diff; "
         "resolves no artifact, owner or reachability (the extracted binding and "
         "visibility facts it reads are in the extractor scope)"
+    ),
+    "abicheck/storage/callable_alias_parameters.py": (
+        "serializes parameter types resolved by the header producer; derives no resolution graph"
     ),
 }
 

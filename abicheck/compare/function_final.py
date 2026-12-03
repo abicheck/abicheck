@@ -32,6 +32,7 @@ from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.snapshot import AbiSnapshot
+from .declaration_facts import records_finality
 from .public_surface import reconciled_function_surfaces
 
 __all__ = ["final_specifier_changes"]
@@ -39,6 +40,8 @@ __all__ = ["final_specifier_changes"]
 
 def final_specifier_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     changes: list[Change] = []
+    old_reliable = records_finality(old, method=True)
+    new_reliable = records_finality(new, method=True)
     old_map, new_map = reconciled_function_surfaces(old, new)
     for mangled, f_old in old_map.items():
         f_new = new_map.get(mangled)
@@ -47,6 +50,11 @@ def final_specifier_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         if f_old.is_final is None or f_new.is_final is None:
             continue
         if f_old.is_final == f_new.is_final:
+            continue
+        # The old CastXML interpretation could only manufacture a positive.
+        if (f_old.is_final and not old_reliable) or (
+            f_new.is_final and not new_reliable
+        ):
             continue
         kind = (
             ChangeKind.FUNC_BECAME_FINAL

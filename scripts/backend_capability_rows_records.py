@@ -589,6 +589,24 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
     FactRow("Param", "type", _FULL, _FULL),
     FactRow(
         "Param",
+        "resolved_callable_type",
+        _PARTIAL,
+        _PARTIAL,
+        note="Direct callable pointer aliases are resolved from the Clang parameter's desugared type.",
+    ),
+    FactRow(
+        "Param",
+        "callback_noexcept_observed",
+        _PARTIAL,
+        _NONE,
+        note=(
+            "The CastXML Clang join marks direct callback parameters whose literal "
+            "exception specification it observes and, for direct member pointers, "
+            "their ref-qualifier. The Clang frontend reads them in the type spelling."
+        ),
+    ),
+    FactRow(
+        "Param",
         "kind",
         _FULL,
         _FULL,

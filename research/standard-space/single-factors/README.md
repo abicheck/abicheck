@@ -612,6 +612,99 @@ forms. The seventh, `pack-index-template-name`, remains open in the
 N5054 delta. GCC 16.2 and Clang 22.1 reject
 `template<template<class> class... T> using X = T...[0]<int>;`.
 
+### Virtual exception specifications and finality
+
+The replay holds the finality profile fixed across each release pair. Its
+three profiles cover an open virtual method, a `final` method and a virtual
+method on a `final` class. Each release compiles a direct call and checks the
+evaluated exception specification. A second probe tries the same throwing
+override against both releases. Every release exports the same method symbol.
+GCC 14.2 with CastXML and Clang 19.1.7 with the Clang header backend replay
+these observations from C++11 through C++26. abicheck reports the override
+break only where the old header accepted that client and the new header
+rejects it upon adding `noexcept`.
+
+The [Lean certificate](../../../formal/lean/AbiLean/NoexceptOverrides.lean)
+proves that **12 ordered pairs** cover the three profiles and the four ordered
+values of the exception specification. Both spellings of each value give a
+full schedule of **48 pairs**. The certificate preserves the two evaluated
+specifications and acceptance of the fixed override on both sides, with a
+distinct observation for each finality profile. Changing finality between
+releases and clients that use exception specifications as function types
+remain outside this schedule.
+
+```sh
+python -m formal.experiments.noexcept_overrides reference.json --cc g++ --backend castxml --std c++17
+python -m formal.experiments.noexcept_overrides reduced.json --cc g++ --backend castxml --std c++17 --reduced
+```
+
+### Exception specifications on callback parameters
+
+Each pair compares the same direct callback parameter under C and C++
+linkage. GCC and Clang verify the exact types and whether each function can
+accept a throwing callback. A nonthrowing callback works in every release.
+The C-linkage symbol stays stable. The C++ symbol changes when the
+pointed-to function's exception specification changes. Clang and CastXML
+header snapshots both report `func_params_changed` for the stable export
+when the type changes and retain an unchanged verdict for literal spelling
+variants of the same type. The CastXML join preserves evidence of which
+parameters were observed, including across saved snapshots.
+
+The [Lean certificate](../../../formal/lean/AbiLean/CallbackNoexcept.lean)
+proves that **four ordered pairs** suffice for the ordered specification
+values, throwing-client acceptance and symbol stability under both linkages.
+The full schedule replays **16 pairs** using two spellings of each value on
+each side. This replay covers C++17 through C++26. Member pointers have a
+separate schedule below. Nested callback declarators and nonliteral exception
+expressions remain open.
+
+```sh
+python -m formal.experiments.callback_noexcept reference.json --cc g++ --backend castxml --std c++17
+python -m formal.experiments.callback_noexcept reduced.json --cc g++ --backend castxml --std c++17 --reduced
+```
+
+### Ref and exception qualifiers on member function pointer parameters
+
+The replay holds the owning class, argument type, and receiver cv-qualification
+fixed. GCC and Clang check invocation on mutable lvalues and rvalues, acceptance
+of a throwing member pointer with the same ref-qualifier, and exact parameter
+types. Each pair compiles under C and C++ linkage. The C symbol stays stable and
+abicheck reports `func_params_changed` when either type qualifier changes.
+Both backends also attribute an Itanium C++ symbol change to the old import.
+
+C++11 and C++14 replay all nine ordered ref-qualifier pairs. From C++17,
+each of the three ref-qualifiers combines with two exception values and two
+literal spellings. The [Lean certificate](../../../formal/lean/AbiLean/MemberPointerQualifiers.lean)
+proves that **36 of 144 pairs** are necessary and sufficient for the ordered
+receiver and throwing-argument acceptance results and symbol stability.
+Nested declarators and nonliteral exception conditions remain open.
+
+```sh
+python -m formal.experiments.member_pointer_qualifiers reference.json --cc g++ --backend castxml --std c++17
+python -m formal.experiments.member_pointer_qualifiers reduced.json --cc g++ --backend castxml --std c++17 --reduced
+```
+
+### Callable pointer parameters written through aliases
+
+Both replays support `--alias using` and `--alias typedef`. Each profile
+holds the alias name and declaration form fixed while changing the pointer
+type underneath. GCC and Clang check the exact types and consumer acceptance
+through the alias. CastXML and Clang retain the written name and record the
+resolved type separately in the snapshot. The checker reports a stable C
+export's changed parameter when both releases establish the type.
+
+The full and reduced runs preserve the same observations under each alias form.
+The callback certificate still uses **4 of 16 pairs**, and the member pointer
+certificate uses **36 of 144 pairs** from C++17. C++11 and C++14 replay all
+nine ref-qualifier pairs for each member pointer alias form. The observation
+counts apply to each fixed alias form. Changes to standalone alias declarations
+and alias templates have separate obligations.
+
+```sh
+python -m formal.experiments.callback_noexcept aliases.json --cc g++ --backend castxml --std c++17 --alias using
+python -m formal.experiments.member_pointer_qualifiers aliases-reduced.json --cc clang++ --backend clang --std c++17 --alias typedef --reduced
+```
+
 ### Member function pointers with indirect signature types
 
 This C++20 replay exercises two interactions between `ptr-operator`

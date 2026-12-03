@@ -59,7 +59,7 @@ from .extension_fact_catalog import (
     ExtensionFactRegistry,
     ReaderSemantics,
 )
-from .function_extension_values import FUNCTION_EXTENSION_FACTS
+from .function_extension_facts import FUNCTION_FACTS
 from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
 from .module_reexports import MODULE_REEXPORTS
 from .record_extension_values import capture_record_values
@@ -401,7 +401,7 @@ def sync_model_extension_facts(snap: Any) -> None:
     _sync_bitfield_units(snap)
     encode_noexcept_unobserved(snap)
     _sync_final_member_functions(snap)
-    for descriptor, capture, _, _ in FUNCTION_EXTENSION_FACTS:
+    for descriptor, capture, _, _ in FUNCTION_FACTS:
         if _blocked_reason(snap, descriptor.section) is not None:
             continue
         rows = capture(snap.declarations.functions)
@@ -695,12 +695,12 @@ def apply_model_extension_facts(snap: Any) -> None:
     _apply_stack_protector_census(snap)
     decode_noexcept_unobserved(snap)
     _apply_final_member_functions(snap)
-    for descriptor, _, restore, label in FUNCTION_EXTENSION_FACTS:
-        value = read_extension_fact(snap, descriptor)
-        if value.is_present and value.value is not None:
-            restore(snap.declarations.functions, value.value)
+    for descriptor, _, restore, label in FUNCTION_FACTS:
+        fact = read_extension_fact(snap, descriptor)
+        if fact.is_present and fact.value is not None:
+            restore(snap.declarations.functions, fact.value)
         elif (
-            value.status is FactStatus.FAILED
+            fact.status is FactStatus.FAILED
             and _blocked_reason(snap, descriptor.section) is None
         ):
             raise SnapshotError(f"unreadable {label}")

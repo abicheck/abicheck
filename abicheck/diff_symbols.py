@@ -51,10 +51,9 @@ from .compare.function_lifecycle import (
     inline_changes,
     is_deleted,
 )
+from .compare.function_pair import compare_function_pair as _check_function_signature
 from .compare.function_removal import check_removed_function
 from .compare.function_signature import (
-    FunctionSignatureIndex,
-    function_signature_changes,
     function_signature_index,
 )
 from .compare.header_overloads import default_views, is_header_pattern
@@ -209,39 +208,6 @@ _reconciled_function_surfaces = reconciled_function_surfaces
 _should_filter_transitive_runtime_symbols = should_filter_transitive_runtime_symbols
 _elf_only_demangled_name = elf_only_demangled_name
 _prewarm_elf_only_demangling = prewarm_elf_only_demangling
-
-
-def _check_function_signature(
-    mangled: str,
-    f_old: Function,
-    f_new: Function,
-    *,
-    params_unconfirmed: bool = False,
-    is_llp64: bool = False,
-    signatures: tuple[FunctionSignatureIndex, FunctionSignatureIndex] | None = None,
-) -> list[Change]:
-    """Compare signatures and qualifiers of two matched functions, each side
-    read from its ``SemanticIR`` through *signatures* (compare/function_signature,
-    ADR-063 6B); without one, each side is projected on its own. A pair with an
-    export-table-only side has no signature (export_transition)."""
-    if _export_transition.requires_export_only_comparison(f_old, f_new):
-        return _export_transition.check_function(mangled, f_old, f_new)
-    if signatures is None:
-        signatures = (
-            function_signature_index(None, [f_old]),
-            function_signature_index(None, [f_new]),
-        )
-    changes = function_signature_changes(
-        mangled,
-        f_old.name,
-        signatures[0].signature_for(f_old),
-        signatures[1].signature_for(f_new),
-        entity_id=f_old.entity_id or f_new.entity_id,
-        params_unconfirmed=params_unconfirmed,
-        is_llp64=is_llp64,
-    )
-    changes.extend(_export_transition.check_function(mangled, f_old, f_new))
-    return _export_transition.regrade_unexported_params(changes, f_old, f_new)
 
 
 def _check_inline_transitions(
@@ -493,7 +459,7 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         ),
     )
     check_signature = functools.partial(
-        _check_function_signature, signatures=signatures
+        _check_function_signature, signatures=signatures, snapshots=(old, new)
     )
 
     ctor_dtor_consumed_old, ctor_dtor_consumed_new, ctor_dtor_changes = (

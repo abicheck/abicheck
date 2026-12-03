@@ -259,6 +259,12 @@ jobs:
           diff -u ../fixtures/labels.csv "$RUNNER_TEMP/labels.csv"
           lake env lean --run ModuleExportsExport.lean > "$RUNNER_TEMP/module-exports.csv"
           diff -u ../fixtures/module_exports.csv "$RUNNER_TEMP/module-exports.csv"
+          lake env lean --run NoexceptOverridesExport.lean > "$RUNNER_TEMP/noexcept-overrides.csv"
+          diff -u ../fixtures/noexcept_overrides.csv "$RUNNER_TEMP/noexcept-overrides.csv"
+          lake env lean --run CallbackNoexceptExport.lean > "$RUNNER_TEMP/callback-noexcept.csv"
+          diff -u ../fixtures/callback_noexcept.csv "$RUNNER_TEMP/callback-noexcept.csv"
+          lake env lean --run MemberPointerQualifiersExport.lean > "$RUNNER_TEMP/member-pointer-qualifiers.csv"
+          diff -u ../fixtures/member_pointer_qualifiers.csv "$RUNNER_TEMP/member-pointer-qualifiers.csv"
           lake env lean --run StructuredBindingReportsExport.lean > "$RUNNER_TEMP/structured-binding-reports.csv"
           diff -u ../fixtures/structured_binding_reports.csv "$RUNNER_TEMP/structured-binding-reports.csv"
           lake env lean --run MemberPointerFindingsExport.lean > "$RUNNER_TEMP/member-pointer-findings.csv"
@@ -586,6 +592,27 @@ jobs:
           ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/lambda-compilers/clang++"
           for std in c++11 c++14 c++17 c++20 c++23; do
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.noexcept_overrides "$RUNNER_TEMP/language/noexcept-overrides-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.member_pointer_qualifiers "$RUNNER_TEMP/language/member-pointer-qualifiers-$std.json" \
+                --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            if [[ "$std" == c++17 || "$std" == c++20 || "$std" == c++23 ]]; then
+              PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+                python -m formal.experiments.callback_noexcept "$RUNNER_TEMP/language/callback-noexcept-$std.json" \
+                  --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            fi
+            if [[ "$std" == c++17 ]]; then
+              for alias in using typedef; do
+                PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+                  python -m formal.experiments.callback_noexcept "$RUNNER_TEMP/language/callback-noexcept-$alias-$std.json" \
+                    --cc "$CXX" --backend "$modern_backend" --std "$std" --alias "$alias" --reduced
+                PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+                  python -m formal.experiments.member_pointer_qualifiers "$RUNNER_TEMP/language/member-pointer-qualifiers-$alias-$std.json" \
+                    --cc "$CXX" --backend "$modern_backend" --std "$std" --alias "$alias" --reduced
+              done
+            fi
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.asm_declaration "$RUNNER_TEMP/language/asm-declaration-$std.json" \
                 --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
@@ -803,6 +830,18 @@ jobs:
             --cc clang++ --std c++26 --private-fragment --reduced
           python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/pp-private-module-fragment-c++26.json" \
             --cc clang++ --std c++26 --private --reduced
+          python -m formal.experiments.noexcept_overrides "$RUNNER_TEMP/language/noexcept-overrides-c++26-gcc.json" \
+            --cc g++ --backend castxml --std c++26 --reduced
+          python -m formal.experiments.noexcept_overrides "$RUNNER_TEMP/language/noexcept-overrides-c++26-clang.json" \
+            --cc clang++ --backend clang --std c++26 --reduced
+          python -m formal.experiments.callback_noexcept "$RUNNER_TEMP/language/callback-noexcept-c++26-gcc.json" \
+            --cc g++ --backend castxml --std c++26 --reduced
+          python -m formal.experiments.callback_noexcept "$RUNNER_TEMP/language/callback-noexcept-c++26-clang.json" \
+            --cc clang++ --backend clang --std c++26 --reduced
+          python -m formal.experiments.member_pointer_qualifiers "$RUNNER_TEMP/language/member-pointer-qualifiers-c++26-gcc.json" \
+            --cc g++ --backend castxml --std c++26 --reduced
+          python -m formal.experiments.member_pointer_qualifiers "$RUNNER_TEMP/language/member-pointer-qualifiers-c++26-clang.json" \
+            --cc clang++ --backend clang --std c++26 --reduced
           for cc in g++ clang++; do
             python -m formal.experiments.static_assert_messages "$RUNNER_TEMP/language/static-assert-messages-c++26-$cc.json" \
               --cc "$cc" --reduced
