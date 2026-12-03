@@ -290,8 +290,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "with a foo.h beside a foo/ directory the aggregate TU included the "
         "headers in a different order, header_sequence recorded that order, and "
         "the header-order witness re-dumped in canonical order. Types and "
-        "declarations keep their spellings; only the declared order of such "
-        "trees changes"
+        "declarations keep their spellings; only the declared order of such trees changes"
     ),
     39: GenerationSpellingChange(
         "no type or name spelling changes. (1) The castxml backend stores a base "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     116: GenerationSpellingChange("Re-dump pack-selected template owners."),
     117: GenerationSpellingChange("Re-dump pack-selected return alias chains."),
     118: GenerationSpellingChange("Re-dump decorated pack-selected return aliases."),
+    119: GenerationSpellingChange("Re-dump composed pack-selected return aliases."),
 }

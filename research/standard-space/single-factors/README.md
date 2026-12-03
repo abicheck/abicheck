@@ -2857,12 +2857,30 @@ The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
 retains **16 of 64 per-export observations** for these four profiles, the
 ordered declared return types, and `FUNC_RETURN_CHANGED`. Clang 19.1.7 and
 22.1.8 compile all four release states. Live and saved comparisons
-recompile the exact return spellings. Intermediate aliases with multiple
-type-changing layers remain open.
+recompile the exact return spellings.
 
 ```sh
 python -m abiforge.run.pack_index_returns pack-decorated-aliases.json --decorated-aliases --backend clang
 python -m abiforge.run.pack_index_returns pack-decorated-aliases-compact.json --decorated-aliases --backend castxml --reduced
+```
+
+With `--stacked-aliases`, two intermediate modifiers are applied in alias
+order. Four profiles distinguish a pointer to a const-qualified pointer
+from a const-qualified outer pointer, and an array of pointers from a
+pointer to an array. The compiler checks the declared export type, including
+the placement of qualifiers and array bounds. Live and saved comparisons
+recompile the exact checker spellings. A same-named alias in a separate
+namespace supplies an unchanged pointer to a callback array.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for the four modifier orders,
+the ordered declared return types, and `FUNC_RETURN_CHANGED`. The full and
+compact runs both compile every release state. Other modifier orders and
+dependent or incomplete array bounds have separate coverage obligations.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-stacked-aliases.json --stacked-aliases --backend clang
+python -m abiforge.run.pack_index_returns pack-stacked-aliases-compact.json --stacked-aliases --backend castxml --reduced
 ```
 
 ### C++26 pack-index expressions

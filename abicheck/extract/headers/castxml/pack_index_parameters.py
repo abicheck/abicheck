@@ -6,7 +6,11 @@ from __future__ import annotations
 from xml.etree.ElementTree import Element
 
 from ....model.fundamental_type import is_fundamental_type_spelling
-from ..pack_index_returns import wrap_pack_index_return
+from ..pack_index_returns import (
+    AliasReturnModifier,
+    PackIndexReturn,
+    wrap_pack_index_return,
+)
 from .context import CastxmlParserContext
 
 _RETURN_INDIRECTION = {
@@ -17,24 +21,24 @@ _RETURN_INDIRECTION = {
 _ALIAS_MODIFIERS = {"CvQualifiedType", "PointerType", "ArrayType"}
 
 
-def _apply_return_modifier(target: str, modifier: Element) -> str | None:
+def _return_alias_modifier(modifier: Element) -> AliasReturnModifier | None:
     if modifier.tag == "PointerType":
-        return wrap_pack_index_return(target, "*")
+        return "*"
     if modifier.tag == "ArrayType":
         last = modifier.get("max", "")
         if modifier.get("min") == "0" and last.isdecimal() and len(last) <= 20:
-            return wrap_pack_index_return(target, "", extent=int(last) + 1)
+            return int(last) + 1
         return None
     if modifier.get("restrict") == "1":
         return None
     qualifiers = tuple(q for q in ("const", "volatile") if modifier.get(q) == "1")
-    return wrap_pack_index_return(target, "", qualifiers) if qualifiers else None
+    return qualifiers or None
 
 
 def _pack_target(
     ctx: CastxmlParserContext, type_id: str, *, follow_chain: bool = False
-) -> str | None:
-    """Find the joined pack leaf, following transparent aliases for returns."""
+) -> PackIndexReturn | None:
+    """Find the joined pack leaf and the alias modifiers used by a return."""
     alias = ctx.resolve(type_id)
     if alias is not None and alias.tag == "ElaboratedType":
         alias = ctx.resolve(alias.get("type", ""))
@@ -42,12 +46,15 @@ def _pack_target(
         return None
     target_id = alias.get("type", "")
     target = ctx.resolve(target_id)
-    modifier = None
+    modifiers: list[AliasReturnModifier] = []
     if follow_chain:
         seen = {type_id}
         while target is not None:
-            if target.tag in _ALIAS_MODIFIERS and modifier is None:
-                modifier = target
+            if target.tag in _ALIAS_MODIFIERS:
+                modifier = _return_alias_modifier(target)
+                if modifier is None:
+                    return None
+                modifiers.append(modifier)
             elif target.tag not in {"Typedef", "ElaboratedType"}:
                 break
             if target_id in seen:
@@ -61,14 +68,14 @@ def _pack_target(
         and target.get("type_class") == "PackIndexing"
     ):
         spelling = ctx.vector_spellings.get(target_id)
-        if spelling is not None and modifier is not None:
-            return _apply_return_modifier(spelling, modifier)
-        return spelling
+        if spelling is not None:
+            return PackIndexReturn(spelling, tuple(reversed(modifiers)))
     return None
 
 
 def _target(ctx: CastxmlParserContext, type_id: str) -> str | None:
-    spelling = _pack_target(ctx, type_id)
+    target = _pack_target(ctx, type_id)
+    spelling = target.spelling if target is not None else None
     return spelling if is_fundamental_type_spelling(spelling) else None
 
 

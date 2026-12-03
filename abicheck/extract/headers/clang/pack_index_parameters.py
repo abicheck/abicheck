@@ -8,7 +8,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from ....model.fundamental_type import is_fundamental_type_spelling
-from ..pack_index_returns import wrap_pack_index_return
+from ..pack_index_returns import PackIndexReturn, wrap_pack_index_return
 from .context import _Decl, qualified_name
 from .pack_index_callback_returns import resolve_callback_return
 from .typedefs import decorated_pack_return_alias, pack_index_alias_target
@@ -30,7 +30,7 @@ class PackIndexAliases:
     def __init__(self, aliases: Sequence[_Decl]) -> None:
         self.by_id: dict[str, str] = {}
         self.by_name: dict[str, str] = {}
-        self.direct_returns: dict[str, str] = {}
+        self.direct_returns: dict[str, str | PackIndexReturn] = {}
         for alias in aliases:
             target = pack_index_alias_target(alias.node)
             if target is None:

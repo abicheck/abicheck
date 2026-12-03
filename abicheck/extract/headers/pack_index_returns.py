@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+from typing import Literal, NamedTuple
 
 from ...model.declarator_qualifiers import (
     _split_at_trailing_param_list,
@@ -17,21 +18,35 @@ _CALLABLE_POINTER_TAIL = re.compile(
     rf"\s*(?P<cv>{_CV}(?:\s+{_CV})*)?\s*(?P<bound>\[[0-9]+\])?(?=\)\s*\()"
 )
 
+AliasReturnModifier = Literal["*"] | int | tuple[str, ...]
+
+
+class PackIndexReturn(NamedTuple):
+    """Selected callable and its alias modifiers in inner-to-outer order."""
+
+    spelling: str
+    modifiers: tuple[AliasReturnModifier, ...]
+
 
 def wrap_pack_index_return(
-    target: str | None,
+    target: str | PackIndexReturn | None,
     operator: str,
     qualifiers: tuple[str, ...] = (),
-    *,
-    extent: int | None = None,
 ) -> str | None:
-    """Spell cv, an array bound, or outer indirection at the callable declarator."""
+    """Compose alias modifiers and the enclosing return declarator."""
     if not target:
         return None
-    if not (operator or qualifiers or extent is not None):
+    modifiers: tuple[AliasReturnModifier, ...] = ()
+    if isinstance(target, PackIndexReturn):
+        target, modifiers = target
+    # A single alias pointer also wraps a selected fundamental type.
+    if modifiers == ("*",) and not (operator or qualifiers):
+        operator = "*"
+        modifiers = ()
+    if not (operator or qualifiers or modifiers):
         return target
     if (
-        extent is None
+        not modifiers
         and not qualifiers
         and is_fundamental_type_spelling(target)
         and not any(char in target for char in "*&()[]")
@@ -48,22 +63,42 @@ def wrap_pack_index_return(
             and declarator[sigil] == "*"
             and (pointer := _CALLABLE_POINTER_TAIL.match(declarator, sigil + 1))
         ):
-            cv = set((pointer["cv"] or "").split()).union(qualifiers)
-            inner = " ".join(q for q in ("const", "volatile") if q in cv)
-            bound = pointer["bound"] or ""
-            if extent is not None:
-                if bound or extent <= 0:
-                    return None
-                bound = f"[{extent}]"
-            if bound and operator:
-                operator = f"({operator})"
-            outer = f" {operator}" if inner and operator else operator
-            return (
-                base
-                + declarator[: sigil + 1]
-                + inner
-                + outer
-                + bound
-                + declarator[pointer.end() :]
+            return _compose_callable(
+                base + declarator[: sigil + 1],
+                declarator[pointer.end() :],
+                pointer["bound"] or "",
+                set((pointer["cv"] or "").split()),
+                (*modifiers, qualifiers, operator),
             )
     return None
+
+
+def _compose_callable(
+    prefix: str,
+    suffix: str,
+    bound: str,
+    cv: set[str],
+    modifiers: tuple[str | int | tuple[str, ...], ...],
+) -> str | None:
+    suffix = bound + suffix
+    is_array = bool(bound)
+    for modifier in modifiers:
+        if isinstance(modifier, tuple):
+            cv.update(modifier)
+        elif isinstance(modifier, int):
+            if modifier <= 0:
+                return None
+            suffix = f"[{modifier}]" + suffix
+            is_array = True
+        elif modifier:
+            if cv:
+                prefix += " ".join(q for q in ("const", "volatile") if q in cv) + " "
+                cv.clear()
+            # A pointer or reference to an array binds inside the array suffix.
+            if is_array:
+                prefix += f"({modifier}"
+                suffix = ")" + suffix
+            else:
+                prefix += modifier
+            is_array = False
+    return prefix + " ".join(q for q in ("const", "volatile") if q in cv) + suffix

@@ -30,7 +30,7 @@ from tests._abicheck_subprocess import abicheck_command
 from tests.test_pack_index_callable import _standard
 
 
-def test_castxml_pack_return_tracks_one_alias_modifier() -> None:
+def test_castxml_pack_return_tracks_ordered_alias_modifiers() -> None:
     ctx = CastxmlParserContext(Element("CastXML"), set(), set())
     ctx.id_map = {
         "pack": Element("Unimplemented", type_class="PackIndexing"),
@@ -40,7 +40,11 @@ def test_castxml_pack_return_tracks_one_alias_modifier() -> None:
         "qualified": Element("CvQualifiedType", type="alias", const="1"),
         "modified": Element("Typedef", type="qualified"),
         "second_modifier": Element("PointerType", type="modified"),
-        "too_deep": Element("Typedef", type="second_modifier"),
+        "stacked": Element("Typedef", type="second_modifier"),
+        "unbounded": Element("ArrayType", type="selected", min="0", max=""),
+        "incomplete": Element("Typedef", type="unbounded"),
+        "pointer": Element("PointerType", type="selected"),
+        "pointee_alias": Element("Typedef", type="pointer"),
         "cycle_a": Element("Typedef", type="cycle_b"),
         "cycle_b": Element("ElaboratedType", type="cycle_a"),
     }
@@ -48,9 +52,12 @@ def test_castxml_pack_return_tracks_one_alias_modifier() -> None:
     assert pack_index_return_type(ctx, "alias") == "int (*)(char)"
     assert pack_index_return_type(ctx, "qualified") == "int (*const)(char)"
     assert pack_index_return_type(ctx, "modified") == "int (*const)(char)"
+    assert pack_index_return_type(ctx, "stacked") == "int (*const *)(char)"
     assert pack_index_parameter_type(ctx, "alias") is None
-    for unresolved in ("too_deep", "cycle_a", "pack"):
+    for unresolved in ("incomplete", "cycle_a", "pack"):
         assert pack_index_return_type(ctx, unresolved) is None
+    ctx.vector_spellings["pack"] = "int"
+    assert pack_index_return_type(ctx, "pointee_alias") == "int *"
 
 
 @pytest.mark.parametrize(
@@ -114,6 +121,7 @@ def test_pack_index_return_extension_discards_conflicting_declarations() -> None
         "template-owners",
         "alias-chains",
         "decorated-aliases",
+        "stacked-aliases",
     ],
 )
 def test_pack_index_return_compact_schedule(
@@ -142,6 +150,7 @@ def test_pack_index_return_compact_schedule(
         "template-owners",
         "alias-chains",
         "decorated-aliases",
+        "stacked-aliases",
     ],
 )
 def test_pack_index_returns_survive_live_and_saved_comparison(
@@ -184,6 +193,11 @@ def test_pack_index_returns_survive_live_and_saved_comparison(
                 f for f in snapshot.declarations.functions if f.name == CONTROL
             )
             assert control.resolved_pack_index_return == "void (*(&)[2])(short)"
+        elif mode == "stacked-aliases":
+            control = next(
+                f for f in snapshot.declarations.functions if f.name == CONTROL
+            )
+            assert control.resolved_pack_index_return == "void (*(*)[2])(short)"
         save_snapshot(snapshot, path)
         if index == spelling == 0:
             for function in snapshot.declarations.functions:

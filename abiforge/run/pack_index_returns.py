@@ -60,6 +60,7 @@ ReturnMode = Literal[
     "template-owners",
     "alias-chains",
     "decorated-aliases",
+    "stacked-aliases",
 ]
 
 
@@ -70,6 +71,29 @@ class ReturnProfile(NamedTuple):
 
 
 def return_profiles(mode: ReturnMode) -> dict[str, ReturnProfile]:
+    if mode == "stacked-aliases":
+        return {
+            "qualified_pointer": ReturnProfile(
+                "api::QualifiedPointer",
+                ("int (*const *)(char)", "long (*const *)(char)"),
+                "return nullptr;",
+            ),
+            "pointer_qualified": ReturnProfile(
+                "api::PointerQualified &",
+                ("int (**const &)(char)", "long (**const &)(char)"),
+                "static api::PointerQualified value = nullptr; return value;",
+            ),
+            "pointer_array": ReturnProfile(
+                "api::PointerArray &",
+                ("int (**(&)[2])(char)", "long (**(&)[2])(char)"),
+                "static api::PointerArray value; return value;",
+            ),
+            "array_pointer": ReturnProfile(
+                "api::ArrayPointer",
+                ("int (*(*)[2])(char)", "long (*(*)[2])(char)"),
+                "return nullptr;",
+            ),
+        }
     if mode == "decorated-aliases":
         return {
             "qualified": ReturnProfile(
@@ -237,7 +261,7 @@ def compile_release(
     library = root / "libprobe.so"
     expr = (str(index), f"0 + {index}")[spelling]
     profiles = return_profiles(mode)
-    if mode == "decorated-aliases":
+    if mode in {"decorated-aliases", "stacked-aliases"}:
         aliases = [
             "namespace seed { using Selected = Pick<Index, int (*)(char), long (*)(char)>; }",
             "namespace api {",
@@ -245,18 +269,38 @@ def compile_release(
             "using Pointer = seed::Selected *;",
             "using Table = seed::Selected[2];",
             "typedef Table Relay;",
-            "}",
-            "namespace control {",
-            "using Fixed = Pick<Index, void (*)(short), void (*)(short)>;",
-            "using Table = Fixed[2];",
-            "}",
         ]
-        stable = "void (*(&)[2])(short)"
-        control = ReturnProfile(
-            "control::Table &",
-            (stable, stable),
-            "static control::Table value; return value;",
+        if mode == "stacked-aliases":
+            aliases.extend(
+                [
+                    "using QualifiedPointer = Qualified *;",
+                    "using PointerQualified = Pointer const;",
+                    "using PointerArray = Pointer[2];",
+                    "typedef Relay *ArrayPointer;",
+                ]
+            )
+        aliases.extend(
+            [
+                "}",
+                "namespace control {",
+                "using Fixed = Pick<Index, void (*)(short), void (*)(short)>;",
+                "using Table = Fixed[2];",
+            ]
         )
+        if mode == "stacked-aliases":
+            aliases.append("typedef Table *ArrayPointer;")
+            stable = "void (*(*)[2])(short)"
+            control = ReturnProfile(
+                "control::ArrayPointer", (stable, stable), "return nullptr;"
+            )
+        else:
+            stable = "void (*(&)[2])(short)"
+            control = ReturnProfile(
+                "control::Table &",
+                (stable, stable),
+                "static control::Table value; return value;",
+            )
+        aliases.append("}")
     elif mode == "alias-chains":
         aliases = [
             "struct Result {};",
@@ -533,6 +577,9 @@ def main() -> None:
         dest="mode",
         action="store_const",
         const="decorated-aliases",
+    )
+    modes.add_argument(
+        "--stacked-aliases", dest="mode", action="store_const", const="stacked-aliases"
     )
     parser.set_defaults(mode="scalar")
     args = parser.parse_args()
