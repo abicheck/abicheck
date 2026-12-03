@@ -17,11 +17,18 @@ _ARRAYS = {"ConstantArrayType", "IncompleteArrayType"}
 _INDIRECTIONS = _PREFIXES.keys() | _ARRAYS | _POINTER_ARITY.keys()
 _RESOLVED_WRAPPERS = _TYPE_WRAPPERS | {
     "AttributedType",
+    "DecayedType",
     "DecltypeType",
     "SubstTemplateTypeParmType",
     "TemplateSpecializationType",
     "UnaryTransformType",
 }
+_RESOLVED_UNARY_TRANSFORMS = (
+    "decay",
+    "remove_cv",
+    "remove_cvref",
+    "remove_reference_t",
+)
 _SWIFT_CONVENTIONS = ("swiftcall", "swiftasynccall")
 _EXPLICIT_CONVENTIONS = (
     "ms_abi",
@@ -77,8 +84,8 @@ def _unwrap(node: dict[str, Any]) -> tuple[dict[str, Any], tuple[str, ...]]:
                 != "ClassTemplateSpecializationDecl"
             ):
                 return {}, ()
-        elif kind == "DecltypeType":
-            # A concrete decltype carries the operand expression followed by its type.
+        elif kind in {"DecayedType", "DecltypeType"}:
+            # Clang puts the adjusted or deduced type after the written operand.
             if len(children) != 2:
                 return {}, ()
             children = children[1:]
@@ -86,7 +93,7 @@ def _unwrap(node: dict[str, Any]) -> tuple[dict[str, Any], tuple[str, ...]]:
             # Clang records the original type followed by the concrete result.
             if len(children) != 2:
                 return {}, ()
-            if node.get("transformKind") != "remove_reference_t":
+            if node.get("transformKind") not in _RESOLVED_UNARY_TRANSFORMS:
                 spelling = (node.get("type") or {}).get("qualType")
                 if (
                     not isinstance(spelling, str)
@@ -166,12 +173,6 @@ def _pointer_declarator(prefix: str, cv: tuple[str, ...], declarator: str) -> st
 def _render_type(request: _TypeRequest) -> _Rendered | _Prototype | None:
     node, cv = _unwrap(request.node)
     if request.parameter:
-        if node.get("kind") == "DecayedType":
-            types = ast_inner(node)
-            if len(types) != 2:
-                return None
-            # Clang records the written type followed by its adjusted pointer.
-            node, _ = _unwrap(types[1])
         # The type of a by-value parameter erases its top-level cv.
         cv = ()
     return _render_indirections(node, cv, request.declarator)

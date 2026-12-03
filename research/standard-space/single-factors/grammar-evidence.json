@@ -667,6 +667,22 @@
         "reference": 784,
         "minimum": 64
       }
+    ],
+    "callable-cv-decay-distinct-result": [
+      {
+        "proof": "formal/lean/AbiLean/CallableDeducedTypes.lean#minimum_deduced_rows",
+        "observation": "Ordered transformed operand and callback types from direct, intrinsic and standard trait spellings per fixed callable profile",
+        "reference": 144,
+        "minimum": 16
+      }
+    ],
+    "callable-cv-decay-stable-result": [
+      {
+        "proof": "formal/lean/AbiLean/CallableDeducedTypes.lean#minimum_stable_result_rows",
+        "observation": "Ordered callback types when scalar cvref or outer array extent edits yield the same transformed operand type",
+        "reference": 144,
+        "minimum": 4
+      }
     ]
   },
   "replays": [
@@ -674,6 +690,102 @@
       "edition": "c++11",
       "heads": [
         "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-distinct-result"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-distinct-result"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "trailing-return-type",
+        "type-id"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-stable-result"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "trailing-return-type",
+        "type-id"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-stable-result"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
         "parameter-declaration",
         "ptr-operator",
         "qualified-id",
@@ -1683,6 +1795,102 @@
         "g++ / clang"
       ],
       "schedule": "user-literals"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-distinct-result"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-distinct-result"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "trailing-return-type",
+        "type-id"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-stable-result"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "trailing-return-type",
+        "type-id"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-stable-result"
     },
     {
       "edition": "c++14",
@@ -2778,6 +2986,106 @@
       "edition": "c++17",
       "heads": [
         "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-distinct-result"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-distinct-result"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-stable-result"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-stable-result"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
         "parameter-declaration",
         "ptr-operator",
         "qualified-id",
@@ -3956,6 +4264,106 @@
       "edition": "c++20",
       "heads": [
         "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-distinct-result"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-distinct-result"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-stable-result"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-stable-result"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
         "parameter-declaration",
         "ptr-operator",
         "qualified-id",
@@ -5134,6 +5542,106 @@
       "edition": "c++23",
       "heads": [
         "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-distinct-result"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-distinct-result"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-stable-result"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-stable-result"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
         "parameter-declaration",
         "ptr-operator",
         "qualified-id",
@@ -6307,6 +6815,106 @@
         "clang++ 19.1.7 / castxml with Clang 19.1.7"
       ],
       "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-distinct-result"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-distinct-result"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-stable-result"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_cv_and_decay.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-cv-decay-stable-result"
     },
     {
       "edition": "c++26",

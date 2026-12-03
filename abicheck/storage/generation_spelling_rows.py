@@ -734,8 +734,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "graph without them; no rewrite applies."
     ),
     90: GenerationSpellingChange(
-        "ELF VTT entry targets: no stored type or name spelling changes. An x86-64 ELF "
-        "dump now records each exported Itanium VTT entry's logical target (table and "
+        "ELF VTT entry targets: no stored type or name spelling changes. An x86-64 ELF dump now records each exported Itanium VTT entry's logical target (table and "
         "address-point offset) as the abicheck.elf_vtt_entries extension fact. An older "
         "snapshot carries no such fact, which reads as not read, and the VTT entry "
         "comparison declines it; no rewrite applies."
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     122: GenerationSpellingChange("Re-dump callable aliases for decltype and regcall."),
     123: GenerationSpellingChange("Re-dump for enum bases and preserve_most/all."),
     124: GenerationSpellingChange("Re-dump for ref removal and Swift/none."),
+    125: GenerationSpellingChange("Re-dump for callable cv removal and decay."),
 }

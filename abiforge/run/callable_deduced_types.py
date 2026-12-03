@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import tempfile
 from collections.abc import Iterator
@@ -13,12 +12,13 @@ from typing import NamedTuple
 
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.run.callable_aliases import EDITIONS
+from abiforge.run.callable_sibling_indirections import callable_state_pairs
 from abiforge.run.callable_specializations_and_vectorcall import (
     Case,
     _prototype_state,
     convention_cases,
 )
-from abiforge.run.nested_callable_aliases import SCHEDULE, check_alias_replay
+from abiforge.run.nested_callable_aliases import check_alias_replay
 from abiforge.run.single_factors import run
 from abiforge.run.toolchains import std_flag_for_driver
 
@@ -43,15 +43,13 @@ PROFILES = (
 
 
 def type_spelling_pairs(
-    reduced: bool, *, representative: int = 2
+    reduced: bool, *, representative: int = 2, distinct: bool = True
 ) -> list[tuple[State, State]]:
     if reduced:
-        with SCHEDULE.open(encoding="utf-8", newline="") as stream:
-            rows = (tuple(map(int, record)) for record in csv.reader(stream))
-            return [
-                (State(*row[:2], representative), State(*row[3:5], representative))
-                for row in rows
-            ]
+        return [
+            (State(*old[:2], representative), State(*new[:2], representative))
+            for old, new in callable_state_pairs(reduced, distinct=distinct)
+        ]
     states = [State(*values) for values in product((0, 1), (0, 1), range(3))]
     return list(product(states, repeat=2))
 

@@ -467,6 +467,31 @@ python -m abiforge.run.callable_reference_transform_and_conventions reference.js
 python -m abiforge.run.callable_reference_transform_and_conventions conventions.json --std c++17 --backend castxml --conventions --reduced
 ```
 
+### CV removal and decay in callable aliases
+
+Both header readers use the result type Clang records for `__remove_cv`,
+`__remove_cvref`, and `__decay`. The replay compares direct, intrinsic and
+standard trait spellings in parameter and result slots of free and member
+function pointers. Before C++20 the standard spelling for cvref removal
+composes `std::remove_reference` with `std::remove_cv`.
+
+The distinct profiles vary pointee qualification, the extent of an array
+after cvref removal, the inner extent after multidimensional array decay,
+and the prototype of a decayed function. These profiles need 16 of 144
+pairs to preserve the ordered transformed operand and callback types.
+The stable profiles vary scalar cv and reference category or the outer
+extent of a multidimensional array. Clang confirms the same transformed
+operand type for both states in each profile. Four of 144 pairs then
+preserve the ordered callback types. Both reduced schedules keep the
+intrinsic spelling. A live and saved CLI witness combines transform
+changes and recompiles the reported types.
+[Lean proofs](../../../formal/lean/AbiLean/CallableDeducedTypes.lean)
+
+```sh
+python -m abiforge.run.callable_cv_and_decay cv-decay.json --std c++17 --backend clang
+python -m abiforge.run.callable_cv_and_decay cv-decay-compact.json --std c++17 --backend castxml --reduced
+```
+
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),
 the basis of the C++26 Draft International Standard identified in the
 [N5051 editor's report](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/n5051.html).

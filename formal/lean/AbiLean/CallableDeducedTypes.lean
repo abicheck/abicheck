@@ -57,6 +57,32 @@ theorem intrinsic_covered (row : DeducedRow) :
   rw [same]
   exact deduced_covered row
 
+-- A concrete transform can map both operand states to the same type.
+-- In that profile the observable pair contains only the two callback states.
+def observeStableResult (row : DeducedRow) : Bool × Bool := (row.1.2.1, row.2.2.1)
+
+def stableIntrinsicCanonical : List DeducedRow :=
+  CallableSiblingIndirections.erasedCanonical.map fun (old, new) =>
+    ((old.1, old.2.1, 1), (new.1, new.2.1, 1))
+
+theorem stable_intrinsic_size : stableIntrinsicCanonical.length = 4 := by decide
+
+theorem stable_intrinsic_covered (row : DeducedRow) :
+    observeStableResult row ∈ stableIntrinsicCanonical.map observeStableResult := by
+  unfold observeStableResult
+  cases row.1.2.1 <;> cases row.2.2.1 <;> decide
+
+theorem minimum_stable_result_rows (schedule : List DeducedRow)
+    (covered : ∀ row, observeStableResult row ∈ schedule.map observeStableResult) :
+    4 ≤ schedule.length := by
+  have unique : (stableIntrinsicCanonical.map observeStableResult).Nodup := by decide
+  have subset : stableIntrinsicCanonical.map observeStableResult ⊆
+      schedule.map observeStableResult := by
+    intro key member
+    obtain ⟨row, _, rfl⟩ := List.mem_map.mp member
+    exact covered row
+  simpa [stable_intrinsic_size] using PackIndexing.required_length _ _ unique subset
+
 abbrev RegcallRow := CallableConventionDepth.Conventions.Row
 
 -- Clang x86-64 Linux identifies the keyword and attribute with the same convention.
