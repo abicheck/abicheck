@@ -544,13 +544,12 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "current generation like any other.)"
     ),
     64: GenerationSpellingChange(
-        "no type or name spelling changes. Header dumps with a public-header "
-        "set record the public headers' namespace-scope using std::X "
-        "re-exports (castxml namespace members bound from std, clang "
-        "UsingDecl, the native gcc plugin's new using rows) as the "
-        "abicheck.std_reexports extension fact of the declarations section. "
-        "No rewrite is needed -- an older snapshot reads the table as not "
-        "modelled, which reports no re-export removed"
+        "no type or name spelling changes. Header dumps with a public-header set "
+        "record the public headers' namespace-scope using std::X re-exports (castxml "
+        "namespace members bound from std, clang UsingDecl, the native gcc plugin's "
+        "new using rows) as the abicheck.std_reexports extension fact of the "
+        "declarations section. No rewrite is needed -- an older snapshot reads the "
+        "table as not modelled, which reports no re-export removed"
     ),
     65: GenerationSpellingChange(
         "no type or name spelling changes. The captured build mode's C++ "
@@ -797,4 +796,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     114: GenerationSpellingChange("Re-dump for ordinary callable slot types."),
     115: GenerationSpellingChange("Re-dump for callable pointer and reference slots."),
     116: GenerationSpellingChange("Re-dump for composed callable slot declarators."),
+    117: GenerationSpellingChange(
+        "Re-dump for function references and member data slots."
+    ),
 }

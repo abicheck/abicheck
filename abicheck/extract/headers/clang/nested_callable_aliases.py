@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Render typed callable aliases with at most one level of nested pointers."""
+"""Render typed callable aliases with at most one nested function type."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ _LEAVES = {"BuiltinType", "EnumType", "RecordType"}
 _REFERENCES = {"LValueReferenceType": "&", "RValueReferenceType": "&&"}
 _PREFIXES = {"PointerType": "*", **_REFERENCES}
 _ARRAYS = {"ConstantArrayType", "IncompleteArrayType"}
-_INDIRECTIONS = _PREFIXES.keys() | _ARRAYS
+_INDIRECTIONS = _PREFIXES.keys() | _ARRAYS | _POINTER_ARITY.keys()
 
 
 class _Rendered(NamedTuple):
@@ -99,12 +99,8 @@ def _render_indirections(
 ) -> _Rendered | None:
     prefix_pending = False
     while (kind := node.get("kind")) in _INDIRECTIONS:
-        if depth and kind == "PointerType":
-            rendered = _render_pointer(node, declarator, depth, cv)
-            if rendered is not None:
-                return rendered
         children = ast_inner(node)
-        if len(children) != 1 or (kind in _REFERENCES and cv):
+        if len(children) != _POINTER_ARITY.get(kind, 1) or (kind in _REFERENCES and cv):
             return None
         if kind in _ARRAYS:
             suffix = _array_suffix(node)
@@ -118,13 +114,19 @@ def _render_indirections(
             node, element_cv = _unwrap(children[0])
             cv = tuple(word for word in _QUALIFIERS if word in cv or word in element_cv)
         else:
-            declarator = _pointer_declarator(_PREFIXES[kind], cv, declarator)
+            if kind == "MemberPointerType":
+                prefix = _member_pointer_prefix(children[0])
+                if prefix is None:
+                    return None
+            else:
+                prefix = _PREFIXES[kind]
+            declarator = _pointer_declarator(prefix, cv, declarator)
             prefix_pending = True
-            node, cv = _unwrap(children[0])
+            node, cv = _unwrap(children[-1])
     if kind in _LEAVES and (spelling := _leaf_spelling(node)) is not None:
         return _Rendered(" ".join((*cv, spelling, declarator)).rstrip(), 0)
-    if depth and kind == "MemberPointerType":
-        return _render_pointer(node, declarator, depth, cv)
+    if depth and prefix_pending and kind == "FunctionProtoType" and not cv:
+        return _render_prototype(node, declarator, depth)
     return None
 
 
@@ -137,23 +139,17 @@ def _array_suffix(node: dict[str, Any]) -> str | None:
     return None
 
 
-def _render_pointer(
-    node: dict[str, Any], declarator: str, depth: int, cv: tuple[str, ...]
+def _member_pointer_prefix(owner: dict[str, Any]) -> str | None:
+    record, qualifiers = _unwrap(owner)
+    if record.get("kind") != "RecordType" or qualifiers:
+        return None
+    owner_type = _leaf_spelling(record)
+    return f"{owner_type}::*" if owner_type is not None else None
+
+
+def _render_prototype(
+    proto: dict[str, Any], declarator: str, depth: int
 ) -> _Rendered | None:
-    kind = node["kind"]
-    slots = ast_inner(node)
-    if len(slots) != _POINTER_ARITY[kind]:
-        return None
-    owner = ""
-    if kind == "MemberPointerType":
-        record, qualifiers = _unwrap(slots[0])
-        owner_type = _leaf_spelling(record)
-        if record.get("kind") != "RecordType" or qualifiers or owner_type is None:
-            return None
-        owner = f"{owner_type}::"
-    proto, qualifiers = _unwrap(slots[-1])
-    if proto.get("kind") != "FunctionProtoType" or qualifiers:
-        return None
     suffix = _prototype_suffix(proto)
     types = ast_inner(proto)
     if suffix is None or not types:
@@ -169,8 +165,7 @@ def _render_pointer(
         max_depth = max(max_depth, rendered.callable_depth)
     if proto.get("variadic") is True:
         args.append("...")
-    pointer = _pointer_declarator(f"{owner}*", cv, declarator)
-    declaration = f"({pointer})({', '.join(args)}){suffix}"
+    declaration = f"({declarator})({', '.join(args)}){suffix}"
     result = _render_type(types[0], declaration, depth - 1)
     if result is None:
         return None
@@ -184,9 +179,13 @@ def nested_callable_signature(
     if len(children) != 1:
         return None
     node, cv = _unwrap(children[0])
-    if node.get("kind") not in _POINTER_ARITY:
+    slots = ast_inner(node)
+    if len(slots) != _POINTER_ARITY.get(node.get("kind")):
         return None
-    rendered = _render_pointer(node, "", 2, cv)
+    target, qualifiers = _unwrap(slots[-1])
+    if target.get("kind") != "FunctionProtoType" or qualifiers:
+        return None
+    rendered = _render_indirections(node, cv, "", 2)
     minimum_depth = 1 if include_plain else 2
     if rendered is not None and rendered.callable_depth >= minimum_depth:
         return rendered.spelling

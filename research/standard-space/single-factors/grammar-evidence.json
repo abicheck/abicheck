@@ -525,12 +525,126 @@
         "reference": 64,
         "minimum": 4
       }
+    ],
+    "callable-function-references-and-data-members": [
+      {
+        "proof": "formal/lean/AbiLean/NestedCallableAliases.lean#minimum_rows",
+        "observation": "Ordered slot and callback types per fixed function reference or data-member pointer profile",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
+    "callable-adjusted-function-and-member-parameters": [
+      {
+        "proof": "formal/lean/AbiLean/CallableParameterAdjustment.lean#minimum_adjusted_rows",
+        "observation": "Ordered callback types when function parameter adjustment or top-level member pointer cv erases the slot variant",
+        "reference": 64,
+        "minimum": 4
+      }
     ]
   },
   "replays": [
     {
       "edition": "c++11",
       "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-function-references-and-data-members"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-function-references-and-data-members"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "cv-qualifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-adjusted-function-and-member-parameters"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "cv-qualifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-adjusted-function-and-member-parameters"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
         "abstract-declarator",
         "alias-declaration",
         "constant-expression",
@@ -737,6 +851,104 @@
         "g++ / clang"
       ],
       "schedule": "user-literals"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-function-references-and-data-members"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-function-references-and-data-members"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "cv-qualifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-adjusted-function-and-member-parameters"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "cv-qualifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-adjusted-function-and-member-parameters"
     },
     {
       "edition": "c++14",
@@ -1027,6 +1239,104 @@
     {
       "edition": "c++17",
       "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-function-references-and-data-members"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-function-references-and-data-members"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "cv-qualifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-adjusted-function-and-member-parameters"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "cv-qualifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-adjusted-function-and-member-parameters"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
         "abstract-declarator",
         "alias-declaration",
         "constant-expression",
@@ -1379,6 +1689,104 @@
     {
       "edition": "c++20",
       "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-function-references-and-data-members"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-function-references-and-data-members"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "cv-qualifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-adjusted-function-and-member-parameters"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "cv-qualifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-adjusted-function-and-member-parameters"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
         "abstract-declarator",
         "alias-declaration",
         "constant-expression",
@@ -1731,6 +2139,104 @@
     {
       "edition": "c++23",
       "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-function-references-and-data-members"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-function-references-and-data-members"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "cv-qualifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-adjusted-function-and-member-parameters"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "cv-qualifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-adjusted-function-and-member-parameters"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
         "abstract-declarator",
         "alias-declaration",
         "constant-expression",
@@ -2079,6 +2585,104 @@
         "clang++ 19.1.7 / castxml with Clang 19.1.7"
       ],
       "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-function-references-and-data-members"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-function-references-and-data-members"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "cv-qualifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-adjusted-function-and-member-parameters"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "cv-qualifier",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_composed_declarators.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml",
+        "--function-and-member-slots"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-adjusted-function-and-member-parameters"
     },
     {
       "edition": "c++26",

@@ -20,9 +20,12 @@ from abiforge.run.toolchains import std_flag_for_driver
 class Profile(NamedTuple):
     name: str
     slots: tuple[str, str]
-    wraps_callback: bool = False
+    callback_pattern: str | None = None
     distinct: bool = True
 
+
+_POINTER_REFERENCE = "int ({pointer}{slot})({parameter}){receiver}{exception}"
+_FUNCTION = "int {slot}({parameter}){exception}"
 
 PROFILES = (
     Profile("pointer_inner_cv", ("const int **", "int *const *")),
@@ -31,9 +34,24 @@ PROFILES = (
     Profile("array_dimensions", ("int (&)[2][3]", "int (&)[3][2]")),
     Profile("array_element_cv", ("int *(&)[2]", "int *const (&)[2]")),
     Profile("array_pointer", ("int (*)[3]", "int (*)[4]")),
-    Profile("callback_ref_category", ("&", "&&"), wraps_callback=True),
-    Profile("callback_ref_cv", ("&", "const &"), wraps_callback=True),
+    Profile("callback_ref_category", ("&", "&&"), _POINTER_REFERENCE),
+    Profile("callback_ref_cv", ("&", "const &"), _POINTER_REFERENCE),
     Profile("decayed_extent", ("int[3]", "int[4]"), distinct=False),
+)
+
+FUNCTION_AND_MEMBER_PROFILES = (
+    Profile("function_reference", ("(&)", "(&&)"), _FUNCTION),
+    Profile("data_member_owner", ("int Owner::*", "int Other::*")),
+    Profile("data_member_target", ("int Owner::*", "long Owner::*")),
+    Profile("data_member_cv", ("const int Owner::*", "int Owner::*const")),
+    Profile("data_member_array", ("int (Owner::*)[2]", "int (Owner::*)[3]")),
+    Profile("data_member_reference", ("int Owner::*&", "int Owner::*&&")),
+    Profile("function_adjustment", ("", "(*)"), _FUNCTION, distinct=False),
+    Profile(
+        "data_member_parameter_cv",
+        ("int Owner::*", "int Owner::*const"),
+        distinct=False,
+    ),
 )
 
 
@@ -52,9 +70,13 @@ def _declarations(
     inner_exception = " noexcept" if exception_types and state.callback else ""
     outer_exception = " noexcept" if exception_types else ""
     slot_type = profile.slots[state.sibling]
-    if profile.wraps_callback:
-        slot_type = (
-            f"int ({pointer}{slot_type})({parameter}){receiver}{inner_exception}"
+    if profile.callback_pattern is not None:
+        slot_type = profile.callback_pattern.format(
+            pointer=pointer,
+            slot=slot_type,
+            parameter=parameter,
+            receiver=receiver,
+            exception=inner_exception,
         )
         sibling = "short"
     else:
@@ -73,7 +95,15 @@ def _declarations(
     )
 
 
-def replay(root: Path, cc: str, edition: str, backend: str, *, reduced: bool) -> dict:
+def replay(
+    root: Path,
+    cc: str,
+    edition: str,
+    backend: str,
+    *,
+    reduced: bool,
+    profiles: tuple[Profile, ...] = PROFILES,
+) -> dict:
     config = STANDARD_BY_NAME[edition]
     standard = std_flag_for_driver(cc, config)
     if standard is None:
@@ -85,7 +115,7 @@ def replay(root: Path, cc: str, edition: str, backend: str, *, reduced: bool) ->
     after: list[str] = []
     expected: dict[str, bool] = {}
     sizes: dict[str, int] = {}
-    for profile in PROFILES:
+    for profile in profiles:
         pairs = callable_state_pairs(reduced, distinct=profile.distinct)
         sizes[profile.name] = len(pairs)
         placements = (False, True) if profile.distinct else (False,)
@@ -112,7 +142,7 @@ def replay(root: Path, cc: str, edition: str, backend: str, *, reduced: bool) ->
                 )
             )
     (root / "owners.hpp").write_text(
-        "#pragma once\nstruct Owner {};\n", encoding="utf-8"
+        "#pragma once\nstruct Owner {};\nstruct Other {};\n", encoding="utf-8"
     )
     changed = check_alias_replay(root, cc, flag, backend, before, after, expected)
     for row in rows:
@@ -134,12 +164,20 @@ def main() -> None:
     parser.add_argument("--std", choices=EDITIONS, default="c++17")
     parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--function-and-member-slots", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(
         prefix="abiforge-callable-declarators-"
     ) as directory:
         result = replay(
-            Path(directory), args.cc, args.std, args.backend, reduced=args.reduced
+            Path(directory),
+            args.cc,
+            args.std,
+            args.backend,
+            reduced=args.reduced,
+            profiles=FUNCTION_AND_MEMBER_PROFILES
+            if args.function_and_member_slots
+            else PROFILES,
         )
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     if any(row["expected"] != row["found"] for row in result["rows"]):

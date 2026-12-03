@@ -246,12 +246,37 @@ specializes this to a retained reference bound and proves a four-pair
 minimum for the adjusted parameter profile. The reduced schedules reuse
 the existing 16- and four-pair tables. Exact C++ type comparisons establish
 which observation applies to each tested profile. Open cases include
-template-produced array aliases, bare function references, data-member
-pointers, additional callable levels and non-default calling conventions.
+template-produced array aliases, additional callable levels and
+non-default calling conventions.
 
 ```sh
 python -m abiforge.run.callable_composed_declarators composed.json --std c++17 --cc g++ --backend clang
 python -m abiforge.run.callable_composed_declarators composed-compact.json --std c++17 --cc g++ --backend clang --reduced
+```
+
+### Function references and pointers to data members in callable slots
+
+Both header frontends retain a referenced function prototype and the
+owner of a data-member pointer. The replay varies lvalue and rvalue
+function references, the member owner and pointee type, the location of
+cv qualifiers, references to data-member pointers, and array bounds on a
+pointed-to member. It places the tested type in a parameter and a return
+slot of both free and member function pointers. Callback state varies
+independently through the parameter type in C++11 and C++14 and through
+the exception specification from C++17.
+
+Two by-value parameter profiles check that a function declaration has the
+same parameter type as a function pointer and that top-level cv on a
+data-member pointer is erased. The [adjustment proof](../../../formal/lean/AbiLean/CallableParameterAdjustment.lean)
+needs four of 64 pairs per adjusted profile to retain the ordered callback
+types. The [ordered type proof](../../../formal/lean/AbiLean/NestedCallableAliases.lean#L28)
+needs 16 pairs for each profile where the slot type also varies. The full
+matrix also checks direct and named spelling. Both schedules use exact
+compiler type equality and fixed ELF exports.
+
+```sh
+python -m abiforge.run.callable_composed_declarators function-members.json --std c++17 --cc g++ --function-and-member-slots
+python -m abiforge.run.callable_composed_declarators function-members-compact.json --std c++17 --cc g++ --function-and-member-slots --reduced
 ```
 
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),

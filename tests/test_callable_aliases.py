@@ -14,7 +14,10 @@ from abicheck.model import AbiSnapshot
 from abicheck.storage.snapshot_codec import decode_snapshot, save_snapshot
 from abiforge.run.callable_alias_chains import replay as replay_chains
 from abiforge.run.callable_aliases import ALIAS_FINDINGS, _build, replay
-from abiforge.run.callable_composed_declarators import replay as replay_composed
+from abiforge.run.callable_composed_declarators import (
+    FUNCTION_AND_MEMBER_PROFILES,
+    replay as replay_composed,
+)
 from abiforge.run.callable_sibling_indirections import replay as replay_siblings
 from abiforge.run.mixed_callable_slots import replay as replay_mixed
 from abiforge.run.nested_callable_aliases import (
@@ -692,6 +695,79 @@ def test_composed_declarators_preserve_qualifiers_and_report_valid_types(
     )
     assert findings & checked == expected
 
+    _assert_composed_alias_reports(tmp_path, backend, expected, checked)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+def test_function_reference_and_data_member_slots_follow_the_compiler(
+    tmp_path, backend, reduced
+):
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, GCC, Clang, nm and {backend}")
+    report = replay_composed(
+        tmp_path,
+        "g++",
+        "c++17",
+        backend,
+        reduced=reduced,
+        profiles=FUNCTION_AND_MEMBER_PROFILES,
+    )
+    assert len(report["rows"]) == (400 if reduced else 1792)
+    assert not [row for row in report["rows"] if row["found"] != row["expected"]]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_function_reference_and_data_member_reports_compile(tmp_path, backend):
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, GCC, Clang, nm and {backend}")
+    (tmp_path / "owners.hpp").write_text(
+        "#pragma once\nstruct Owner {};\nstruct Other {};\n"
+    )
+    unchanged = [
+        "using Stable = int (*)(char);",
+        "using Ref = void (*)(Function &);",
+        "using Data = void (Owner::*)(Slot, Stable) const &;",
+    ]
+    before = [
+        "using Function = int(char);",
+        "using Slot = int Owner::*;",
+        *unchanged,
+        "using MemberArray = auto (*)(Stable) -> int (Owner::*)[3];",
+        "using Adjusted = void (*)(int (char) noexcept);",
+        "using MemberCv = void (*)(int Owner::*const, Stable);",
+    ]
+    after = [
+        "using Function = int(char) noexcept;",
+        "using Slot = int Other::*;",
+        *unchanged,
+        "using MemberArray = auto (*)(Stable) -> int (Owner::*)[4];",
+        "using Adjusted = void (*)(int (*)(char) noexcept);",
+        "using MemberCv = void (*)(int Owner::*, Stable);",
+    ]
+    expected = {"Ref", "Data", "MemberArray"}
+    equivalent = {"Adjusted", "MemberCv"}
+    checked = expected | equivalent
+    findings = check_alias_replay(
+        tmp_path,
+        "g++",
+        "-std=c++17",
+        backend,
+        before,
+        after,
+        dict.fromkeys(expected, True) | dict.fromkeys(equivalent, False),
+    )
+    assert findings & checked == expected
+    _assert_composed_alias_reports(tmp_path, backend, expected, checked)
+
+
+def _assert_composed_alias_reports(tmp_path, backend, expected, checked):
     libraries = [tmp_path / side / "libaliases.so" for side in ("old", "new")]
     headers = [library.with_name("api.hpp") for library in libraries]
     frozen = []
