@@ -73,16 +73,11 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
     BugClass(
         id="extraction.castxml_function_type_collapsed_to_opaque_tag",
         invariant=(
-            "A castxml function type spells its full declarator (return type, "
-            "parameter types, variadic marker, calling-convention attributes, "
-            "and the pointer/reference/cv/array declarator around it), so two "
-            "callbacks compare equal exactly when their signatures are equal, "
-            "wherever the callback appears: inline parameter, pointer to it, "
-            "typedef, struct field or return. Member pointers retain the owning "
-            "class and the member type, including member cv and array extent. "
-            "Direct member function pointer parameters retain observed ref "
-            "qualifiers and literal exception specifications. A parameter "
-            "written through a callable alias retains its resolved pointer type."
+            "CastXML distinguishes callable types by their full signature and "
+            "declarator in inline parameters, pointers, typedefs, fields and returns. "
+            "It retains arity, types, variadics, calling conventions, literal exception "
+            "specifications, member owners and qualifiers, references and array bounds. "
+            "Alias-named parameters retain their resolved callable pointer type."
         ),
         fixed_by=(1796,),
         seed_tests=(

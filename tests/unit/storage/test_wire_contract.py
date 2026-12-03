@@ -394,6 +394,7 @@ def test_a_runtime_only_dataclass_refactor_keeps_the_bytes(seed: int) -> None:
                     default=f.default,
                     default_factory=f.default_factory,
                     kw_only=f.kw_only,
+                    metadata=f.metadata,
                 ),
             )
             if f in [e[2] for e in optional]

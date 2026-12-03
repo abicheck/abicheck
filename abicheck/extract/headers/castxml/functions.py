@@ -60,6 +60,7 @@ from .location import (
     decl_is_public,
     decl_is_system_dependency,
     deprecation_marker as _deprecation_marker,
+    enclosing_class_qualified_name,
     export_match,
     is_builtin_element,
     qualified_name,
@@ -327,23 +328,6 @@ def parse_function_params(
             # Trailing C ellipsis (...) — the function is variadic.
             is_variadic = True
     return params, is_variadic, ctor_identity_types
-
-
-def enclosing_class_qualified_name(ctx: CastxmlParserContext, el: Element) -> str:
-    """Fully-qualified (``ns::Outer::Class``) name of the class/struct/
-    union enclosing a Constructor/Destructor element *el*.
-
-    Distinct from calling ``qualified_name(ctx, el)`` directly on *el*: a
-    Constructor/Destructor's own bare ``name`` attribute already equals
-    the class's own leaf name, so walking from *el* itself would count
-    that leaf twice (``Foo::Foo`` instead of ``ns::Foo``). Walking from
-    *el*'s ``context`` (the class element) instead starts one level up,
-    at the class's own name.
-    """
-    class_el = ctx.resolve(el.get("context", ""))
-    if class_el is None:
-        return el.get("name", "")
-    return qualified_name(ctx, class_el)
 
 
 def function_mangled_name(

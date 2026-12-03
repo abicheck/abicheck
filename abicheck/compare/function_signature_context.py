@@ -6,7 +6,13 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
+from ..diff_symbols_scalar import _abi_equivalent_scalar
 from ..model.return_evidence import CLANG_CONTEXTUAL_RETURN, contextual_return_spelling
+from ..name_classification import (
+    canonicalize_type_name,
+    cv_qualifiers_only_differ,
+    func_signature_cv_only_differ,
+)
 from .parameter_spellings import enum_parameter_spellings
 
 if TYPE_CHECKING:
@@ -53,3 +59,19 @@ def contextual_signature(
             signature, resolved_enum_types=resolved, resolved_return_spelling=ret
         )
     return signature
+
+
+def return_spellings_differ(r_old: str, r_new: str, is_llp64: bool) -> bool:
+    """Whether two resolved type spellings differ in an ABI-relevant way."""
+    if canonicalize_type_name(r_old) == canonicalize_type_name(r_new):
+        return False
+    # A pointee/by-value cv change (``char *`` -> ``const char *``) keeps the
+    # return register and calling convention (ISSUE-29/52).
+    if cv_qualifiers_only_differ(r_old, r_new):
+        return False
+    # A top-level by-value cv change is absent from the mangled name entirely
+    # (Codex review, PR #582).
+    if func_signature_cv_only_differ(r_old, r_new):
+        return False
+    # ABI-equivalent integer spellings (long -> long long on LP64).
+    return not _abi_equivalent_scalar(r_old, r_new, is_llp64)

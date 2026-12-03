@@ -14,7 +14,7 @@ from typing import Any
 from xml.etree.ElementTree import Element
 
 from ....model import Fact
-from ....model.callback_noexcept import CallableQualifier
+from ....model.callback_noexcept import CallableQualifier, valid_callable_qualifier
 from ....model.name_decoration.macho_underscore import is_darwin_target
 from ....model.template_default_table import TemplateDefaults
 from ..clang.concept_constraints import public_concept_constraints
@@ -23,11 +23,16 @@ from ..clang.deleted_comparisons import (
     decode_deleted_comparison_rows,
 )
 from ..clang.lambda_aliases import LambdaAliasRows, decode_lambda_alias_rows
+from ..clang.literal_constant_probe import LiteralValue
 from ..clang.template_default_entries import (
     TemplateDefaultEntry,
     public_template_defaults,
 )
-from ..using_enum import EnumUsingRows
+from ..using_enum import EnumUsingRows, valid_enum_using_rows
+from .callable_alias_suffixes import (
+    CallableAliasEvidence,
+    decode_callable_alias_evidence,
+)
 from .preprocessed_text import PreprocessedText
 
 __all__ = [
@@ -36,6 +41,7 @@ __all__ = [
     "castxml_concept_constraints",
     "castxml_template_defaults",
     "load_clang_semantics",
+    "valid_semantics_sidecar",
     "valid_template_default_entries",
 ]
 
@@ -274,3 +280,135 @@ def castxml_template_defaults(
     if entries is None:
         return None
     return public_template_defaults(entries, pub_header_segs, pub_dir_segs)
+
+
+_Sidecar = tuple[
+    dict[str, bool],
+    list[tuple[str, str, str]],
+    list[TemplateDefaultEntry],
+    dict[str, int],
+    dict[str, bool],
+    dict[str, bool],
+    list[tuple[str, int, str]],
+    dict[str, str],
+    EnumUsingRows | None,
+    dict[str, list[str]],
+    DeletedComparisonRows,
+    LambdaAliasRows,
+    dict[str, LiteralValue],
+    dict[str, str],
+    CallableAliasEvidence,
+    dict[str, CallableQualifier],
+]
+
+
+def valid_semantics_sidecar(payload: Any) -> _Sidecar | None:
+    if not isinstance(payload, dict):
+        return None
+    callback_noexcept = payload.get("callback_noexcept")
+    if not isinstance(callback_noexcept, dict) or not all(
+        isinstance(k, str) and valid_callable_qualifier(v)
+        for k, v in callback_noexcept.items()
+    ):
+        return None
+    deduced_returns = payload.get("deduced_returns")
+    alias_evidence = decode_callable_alias_evidence(payload)
+    if alias_evidence is None:
+        return None
+    if not isinstance(deduced_returns, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in deduced_returns.items()
+    ):
+        return None
+    literal_values = payload.get("literal_values")
+    if not isinstance(literal_values, dict) or not all(
+        isinstance(name, str)
+        and (
+            type(value) in (int, str)
+            or (
+                isinstance(value, list)
+                and all(type(byte) is int and 0 <= byte <= 255 for byte in value)
+            )
+        )
+        for name, value in literal_values.items()
+    ):
+        return None
+    orders = payload.get("designator_orders")
+    deleted = decode_deleted_comparison_rows(payload.get("deleted_comparisons"))
+    lambdas = decode_lambda_alias_rows(payload.get("lambda_aliases"))
+    if deleted is None or lambdas is None:
+        return None
+    if not isinstance(orders, dict) or not all(
+        isinstance(name, str)
+        and isinstance(order, list)
+        and all(isinstance(member, str) for member in order)
+        for name, order in orders.items()
+    ):
+        return None
+    enum_using = payload.get("enum_using_rows")
+    if enum_using is not None and not valid_enum_using_rows(enum_using):
+        return None
+    pack_values = payload.get("pack_index_values", {})
+    if not isinstance(pack_values, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in pack_values.items()
+    ):
+        return None
+    arities = payload.get("class_template_arities")
+    if not isinstance(arities, list) or not all(
+        isinstance(row, list)
+        and len(row) == 3
+        and isinstance(row[0], str)
+        and type(row[1]) is int
+        and row[1] >= 0
+        and isinstance(row[2], str)
+        for row in arities
+    ):
+        return None
+    constexpr = payload.get("constexpr")
+    if not isinstance(constexpr, dict) or not all(
+        isinstance(k, str) and type(v) is bool for k, v in constexpr.items()
+    ):
+        return None
+    traits = payload.get("record_call_traits")
+    if not isinstance(traits, dict) or not all(
+        isinstance(k, str) and type(v) is bool for k, v in traits.items()
+    ):
+        return None
+    noexcept, concepts = payload.get("noexcept"), payload.get("concepts")
+    # A sidecar written before the template defaults were joined is a miss.
+    template_defaults = valid_template_default_entries(payload.get("template_defaults"))
+    if template_defaults is None:
+        return None
+    # Likewise one written before the variable alignments were joined.
+    alignment = payload.get("variable_alignment")
+    if not isinstance(alignment, dict) or not all(
+        isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool)
+        for k, v in alignment.items()
+    ):
+        return None
+    if not isinstance(noexcept, dict) or not all(
+        isinstance(k, str) and isinstance(v, bool) for k, v in noexcept.items()
+    ):
+        return None
+    if not isinstance(concepts, list) or not all(
+        isinstance(e, list) and len(e) == 3 and all(isinstance(x, str) for x in e)
+        for e in concepts
+    ):
+        return None
+    return (
+        noexcept,
+        [(e[0], e[1], e[2]) for e in concepts],
+        template_defaults,
+        alignment,
+        traits,
+        constexpr,
+        arities,
+        pack_values,
+        enum_using,
+        orders,
+        deleted,
+        lambdas,
+        literal_values,
+        deduced_returns,
+        alias_evidence,
+        callback_noexcept,
+    )

@@ -40,7 +40,6 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from ..diff_helpers import bool_transition, make_change
-from ..diff_symbols_scalar import _abi_equivalent_scalar
 from ..model.callback_noexcept import (
     direct_callback_exception_spec,
     direct_member_pointer_qualifiers,
@@ -59,14 +58,13 @@ from ..model.semantic_ir_legacy_adapter import (
 )
 from ..model.special_member_identity import dynamic_exception_types
 from ..model.type_indirection import unresolved_pair_verdict
-from ..name_classification import (
-    canonicalize_type_name,
-    cv_qualifiers_only_differ,
-    func_signature_cv_only_differ,
-)
 from .declined_comparisons import record_declined
 from .detection_memo import memoized
-from .function_signature_context import FunctionSignature, contextual_signature
+from .function_signature_context import (
+    FunctionSignature,
+    contextual_signature,
+    return_spellings_differ,
+)
 from .noexcept_change import noexcept_changes
 from .parameter_facts import ParameterView, parameter_view
 from .parameter_spellings import paired_parameter_spellings
@@ -296,22 +294,6 @@ def _format_params(types: tuple[str, ...]) -> str:
     return ", ".join(types) if types else "(none)"
 
 
-def _return_spellings_differ(r_old: str, r_new: str, is_llp64: bool) -> bool:
-    """Whether two resolved type spellings differ in an ABI-relevant way."""
-    if canonicalize_type_name(r_old) == canonicalize_type_name(r_new):
-        return False
-    # A pointee/by-value cv change (``char *`` -> ``const char *``) keeps the
-    # return register and calling convention (ISSUE-29/52).
-    if cv_qualifiers_only_differ(r_old, r_new):
-        return False
-    # A top-level by-value cv change is absent from the mangled name entirely
-    # (Codex review, PR #582).
-    if func_signature_cv_only_differ(r_old, r_new):
-        return False
-    # ABI-equivalent integer spellings (long -> long long on LP64).
-    return not _abi_equivalent_scalar(r_old, r_new, is_llp64)
-
-
 def _return_changes(
     mangled: str,
     name: str,
@@ -334,7 +316,7 @@ def _return_changes(
     verdict = unresolved_pair_verdict(r_old, r_new, decay_arrays=False)
     if verdict is False or (
         verdict is None
-        and (r_old == r_new or not _return_spellings_differ(r_old, r_new, is_llp64))
+        and (r_old == r_new or not return_spellings_differ(r_old, r_new, is_llp64))
     ):
         if bool(old.resolved_return_spelling) != bool(new.resolved_return_spelling):
             _decline(mangled, "contextual return type", False)
@@ -380,7 +362,7 @@ def _param_differs(
         )
         if m_old is not None and m_new is not None and m_old[1] == m_new[1]:
             t_old, t_new = m_old[0], m_new[0]
-    return t_old != t_new and _return_spellings_differ(t_old, t_new, is_llp64)
+    return t_old != t_new and return_spellings_differ(t_old, t_new, is_llp64)
 
 
 def _params_changes(

@@ -187,8 +187,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "'fn(...)' cannot be rewritten to a signature, so no rewrite is sound; "
         "policy/generation_drift_demotion.py demotes a stored 'fn(...)' against a "
         "fresh declarator, and a convention present on one side only, when the "
-        "generations differ, is demoted as drift. A baseline holding callbacks is "
-        "re-dumped"
+        "generations differ, is demoted as drift. A baseline holding callbacks is re-dumped"
     ),
     30: GenerationSpellingChange(
         "a non-const variable declared inline with an arithmetic type "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     127: GenerationSpellingChange("Re-dump for callable qualifier and pointer traits."),
     128: GenerationSpellingChange("Re-dump for callable signedness transforms."),
     129: GenerationSpellingChange("Re-dump for pack-indexed callable slots."),
+    130: GenerationSpellingChange("Re-dump for the combined C++ callable evidence."),
 }

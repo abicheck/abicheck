@@ -61,6 +61,7 @@ from .debug_extension_values import (
     stack_protector_census as _stack_protector_census,
 )
 from .extension_fact_types import ExtensionFact, ExtensionFactRegistry, ReaderSemantics
+from .fact_payload_validation import validated_str_map
 from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
 from .module_function_exports import MODULE_FUNCTION_EXPORTS
 from .module_reexports import MODULE_REEXPORTS
@@ -324,14 +325,6 @@ CXX_CONCEPT_HEADER_SCAN: ExtensionFact[bool] = ExtensionFact(
 )
 
 
-def _str_map(value: Any) -> dict[str, str]:
-    if not isinstance(value, dict) or not all(
-        isinstance(k, str) and isinstance(v, str) for k, v in value.items()
-    ):
-        raise TypeError("expected a {str: str} map")
-    return dict(sorted(value.items()))
-
-
 #: Public C++20 constraints collected by Clang, including an observed empty
 #: map. When absent, constraint coverage stays unknown. Older readers
 #: preserve that gap. Encoding is defined in model/concept_constraint.py.
@@ -341,8 +334,8 @@ CXX_CONCEPT_CONSTRAINTS: ExtensionFact[dict[str, str]] = ExtensionFact(
     semantics=ReaderSemantics.OPTIONAL,
     absent_reads_as="not modelled: no concept change is assessed, the gap is named",
     owner="ADR-062",
-    encode=_str_map,
-    decode=_str_map,
+    encode=validated_str_map,
+    decode=validated_str_map,
 )
 
 PACK_INDEX_CONSTANT_VALUES: ExtensionFact[dict[str, str]] = ExtensionFact(
@@ -351,8 +344,8 @@ PACK_INDEX_CONSTANT_VALUES: ExtensionFact[dict[str, str]] = ExtensionFact(
     semantics=ReaderSemantics.OPTIONAL,
     absent_reads_as="no evaluated pack-index constant values were collected",
     owner="ADR-062",
-    encode=_str_map,
-    decode=_str_map,
+    encode=validated_str_map,
+    decode=validated_str_map,
 )
 
 
@@ -360,7 +353,7 @@ def _enum_using_bindings(value: Any) -> dict[str, dict[str, str] | None]:
     if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
         raise TypeError("expected a map from scope name to enumerator bindings")
     return {
-        scope: None if row is None else _str_map(row)
+        scope: None if row is None else validated_str_map(row)
         for scope, row in sorted(value.items())
     }
 
@@ -578,8 +571,8 @@ RESOLVED_PACK_INDEX_RETURNS: ExtensionFact[dict[str, str]] = ExtensionFact(
     semantics=ReaderSemantics.OPTIONAL,
     absent_reads_as="no resolved pack-index return type was collected",
     owner="ADR-062",
-    encode=_str_map,
-    decode=_str_map,
+    encode=validated_str_map,
+    decode=validated_str_map,
 )
 
 
