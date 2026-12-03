@@ -5,8 +5,8 @@ namespace AbiLean.CallableIndirectionTransforms
 open CallableDeducedTypes
 
 -- The tags distinguish the six operand profiles, result versus parameter,
--- and member versus free pointer. The outer-extent and collapsing-reference
--- profiles have equal operand results by the independent compiler replay.
+-- and member versus free pointer. The independent compiler replays place
+-- their two equal-result profiles at tags 2 and 5.
 abbrev Profile := Fin 6 × Bool × Bool
 abbrev Row := Profile × DeducedRow
 abbrev Observation := Profile × (Bool × Bool) × Option (Bool × Bool)

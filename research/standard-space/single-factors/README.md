@@ -522,6 +522,37 @@ python -m abiforge.run.callable_indirection_transforms indirection.json --std c+
 python -m abiforge.run.callable_indirection_transforms indirection-compact.json --std c++17 --backend castxml --reduced
 ```
 
+### Qualifier removal, pointer addition, and rvalue reference addition
+
+Both header readers follow the result types of Clang's `__remove_const`,
+`__remove_volatile`, `__add_pointer`, and `__add_rvalue_reference`. AbiForge
+compares direct types, intrinsics and standard trait spellings in argument
+and result positions of free and member callable pointers.
+
+The distinct profiles preserve volatile after const removal, preserve const
+after volatile removal, retain a function prototype when forming its
+pointer, or distinguish `T&` from `T&&` when adding an rvalue reference.
+The qualifier profiles place a pointer around the result to retain the
+remaining qualification through parameter adjustment. The stable profiles
+vary const alone or add an rvalue reference to `T` and `T&&`. Clang confirms
+that each of these two profiles has a single result type. The reduced
+schedule keeps 16 of 144 pairs for each distinct profile and 4 of 144
+pairs for each stable profile.
+[Per-profile proofs](../../../formal/lean/AbiLean/CallableDeducedTypes.lean)
+
+These profiles use the same tagged schedule as the pointer and array
+removal replay. Lean proves that 288 of 3,456 pairs preserve the ordered
+operand and callback types with their profile, slot position and pointer
+shape. The CLI regression also tests array pointer addition and controls
+for removing just the chosen qualifier, forming a pointer from either
+reference category, and retaining an existing rvalue reference.
+[Full schedule proof](../../../formal/lean/AbiLean/CallableIndirectionTransforms.lean)
+
+```sh
+python -m abiforge.run.callable_qualifier_pointer_reference qualifier-pointer-reference.json --std c++17 --backend clang
+python -m abiforge.run.callable_qualifier_pointer_reference qualifier-pointer-reference-compact.json --std c++17 --backend castxml --reduced
+```
+
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),
 the basis of the C++26 Draft International Standard identified in the
 [N5051 editor's report](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/n5051.html).

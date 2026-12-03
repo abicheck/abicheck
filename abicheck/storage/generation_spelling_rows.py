@@ -728,8 +728,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     ),
     89: GenerationSpellingChange(
         "Typed dump() header graph: no stored type or name spelling changes. The graph is parsed with the dump's own compile options (-D, -I, sysroot, nostdinc), so a "
-        "declaration gated by a macro is in the graph exactly when the snapshot's header "
-        "parse sees it. A snapshot dumped with options before this generation recorded a "
+        "declaration gated by a macro is in the graph exactly when the snapshot's header parse sees it. A snapshot dumped with options before this generation recorded a "
         "graph without them; no rewrite applies."
     ),
     90: GenerationSpellingChange(
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     124: GenerationSpellingChange("Re-dump for ref removal and Swift/none."),
     125: GenerationSpellingChange("Re-dump for callable cv removal and decay."),
     126: GenerationSpellingChange("Re-dump for callable indirection transforms."),
+    127: GenerationSpellingChange("Re-dump for callable qualifier and pointer traits."),
 }
