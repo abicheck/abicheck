@@ -1,4 +1,4 @@
-"""Replay literal exception specs on standalone function and member pointer aliases."""
+"""Replay exception specs on standalone function and member pointer aliases."""
 
 from __future__ import annotations
 
@@ -93,8 +93,49 @@ def _member_cases(pairs):
         )
 
 
-def _controls(exception_types):
+def _evaluated_pairs(reduced):
+    if reduced:
+        with SCHEDULE.with_name("evaluated_callable_aliases.csv").open(
+            encoding="utf-8", newline=""
+        ) as table:
+            return [tuple(map(int, row)) for row in csv.reader(table)]
+    states = tuple(itertools.product(range(2), range(3)))
+    return [(*before, *after) for before, after in itertools.product(states, repeat=2)]
+
+
+def _evaluated_declaration(form, name, owner, receiver, value, expression):
+    truth = ("false", "true")[value]
+    policy = f"Policy_{name}"
+    expressions = (
+        truth,
+        policy,
+        f'{policy} && noexcept(Owner{{}}) && sizeof(")") == 2',
+    )
+    spec = f"noexcept({expressions[expression]})"
+    return f"constexpr bool {policy} = {truth};\n" + _pointer(
+        form, name, owner, receiver, spec
+    )
+
+
+def _evaluated_cases(pairs):
+    for form, (profile, owner, receiver), pair in itertools.product(
+        ("using", "typedef"), PROFILES, pairs
+    ):
+        old, old_form, new, new_form = pair
+        name = f"Alias_{form}_{profile}_{old}_{old_form}_{new}_{new_form}"
+        yield (
+            name,
+            _evaluated_declaration(form, name, owner, receiver, old, old_form),
+            _evaluated_declaration(form, name, owner, receiver, new, new_form),
+            old != new,
+            profile != "free",
+        )
+
+
+def _controls(exception_types, evaluated_noexcept=False):
     old_spec = "noexcept(false)" if exception_types else ""
+    if evaluated_noexcept:
+        old_spec = "noexcept(sizeof(Owner) == 0)"
     for form in ("using", "typedef"):
         for axis, old, new in (
             ("pointer_cv", ("", "", "const", "int"), ("", "", "", "int")),
@@ -162,6 +203,7 @@ def replay(
     reduced: bool,
     backend: str = "clang",
     member_combinations: bool = False,
+    evaluated_noexcept: bool = False,
 ) -> dict:
     config = STANDARD_BY_NAME[edition]
     exception_types = config.year >= 2017
@@ -169,11 +211,20 @@ def replay(
         raise ValueError(
             f"{edition} requires --member-combinations for ref-qualifier coverage"
         )
+    if evaluated_noexcept and (not exception_types or member_combinations):
+        raise ValueError(
+            "evaluated exception types require a standalone C++17+ profile"
+        )
     standard = std_flag_for_driver(cc, config)
     if standard is None:
         raise ValueError(f"{cc} does not support {edition}")
     flag = f"-std={standard}"
-    if member_combinations:
+    if evaluated_noexcept:
+        pairs = _evaluated_pairs(reduced)
+        cases = [*_evaluated_cases(pairs), *_controls(exception_types, True)]
+        profiles = len(PROFILES) * 2
+        reference_pairs = 36
+    elif member_combinations:
         pairs = _member_pairs(reduced, exception_types)
         cases = [*_member_cases(pairs), *_controls(exception_types)]
         profiles = 2
@@ -213,7 +264,8 @@ def replay(
     verdict, _, _, findings = judged(old_snap, new_snap)
     if verdict == "REFUSED":
         raise ValueError("abicheck refused the comparison")
-    kinds = ALIAS_FINDINGS if backend == "clang" else {"TYPEDEF_BASE_CHANGED"}
+    check_handle_kinds = backend == "clang" and not evaluated_noexcept
+    kinds = ALIAS_FINDINGS if check_handle_kinds else {"TYPEDEF_BASE_CHANGED"}
     by_alias = {name: set() for name, *_ in cases}
     for finding in findings:
         if finding.symbol in by_alias and finding.kind in kinds:
@@ -221,7 +273,7 @@ def replay(
     rows = []
     for name, _, _, changed, member in cases:
         expected = {"TYPEDEF_BASE_CHANGED"} if changed else set()
-        if backend == "clang" and changed and member:
+        if check_handle_kinds and changed and member:
             expected.add("HANDLE_TYPE_CHANGED")
         rows.append(
             dict(
@@ -251,7 +303,9 @@ def main() -> None:
     parser.add_argument("--std", choices=EDITIONS, default="c++17")
     parser.add_argument("--cc", default="g++")
     parser.add_argument("--reduced", action="store_true")
-    parser.add_argument("--member-combinations", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--member-combinations", action="store_true")
+    modes.add_argument("--evaluated-noexcept", action="store_true")
     parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="abiforge-callable-") as work:
@@ -262,6 +316,7 @@ def main() -> None:
             reduced=args.reduced,
             backend=args.backend,
             member_combinations=args.member_combinations,
+            evaluated_noexcept=args.evaluated_noexcept,
         )
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if any(row["expected"] != row["found"] for row in report["rows"]):

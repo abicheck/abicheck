@@ -51,14 +51,24 @@ def test_callable_aliases_from_legacy_snapshots(old, new, changed):
 @pytest.mark.integration
 @pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize(
+    "evaluated_noexcept", [False, True], ids=["literal", "evaluated"]
+)
 def test_callable_alias_findings_follow_compiler_type_equality(
-    tmp_path, reduced, backend
+    tmp_path, reduced, backend, evaluated_noexcept
 ):
     if sys.platform != "linux" or not all(
         shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
     ):
         pytest.skip(f"requires ELF, GCC, Clang, nm and {backend}")
-    report = replay(tmp_path, "g++", "c++17", reduced=reduced, backend=backend)
+    report = replay(
+        tmp_path,
+        "g++",
+        "c++17",
+        reduced=reduced,
+        backend=backend,
+        evaluated_noexcept=evaluated_noexcept,
+    )
     assert report["scheduled_pairs_per_profile"] == (4 if reduced else 36)
     assert len(report["rows"]) == (34 if reduced else 226)
     assert not [row for row in report["rows"] if row["found"] != row["expected"]]
@@ -88,7 +98,7 @@ def test_callable_alias_findings_follow_compiler_type_equality(
     }
     kinds = (
         {kind.lower() for kind in ALIAS_FINDINGS}
-        if backend == "clang"
+        if backend == "clang" and not evaluated_noexcept
         else {"typedef_base_changed"}
     )
     for inputs in (live, frozen):
@@ -294,25 +304,35 @@ def test_callable_alias_comparison_preserves_opaque_handle_changes(tmp_path, bac
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-def test_older_snapshot_does_not_supply_callable_chain_evidence(tmp_path, backend):
+@pytest.mark.parametrize("evaluated", [False, True], ids=["literal", "evaluated"])
+def test_older_snapshot_does_not_supply_callable_chain_evidence(
+    tmp_path, backend, evaluated
+):
     if sys.platform != "linux" or not all(
         shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
     ):
         pytest.skip(f"requires ELF, GCC, Clang, nm and {backend}")
     (tmp_path / "owners.hpp").write_text("", encoding="utf-8")
     flag = "-std=c++17"
+    specifications = ("noexcept(Policy)",) * 2 if evaluated else ("noexcept", "")
     before, after = (
         inspect(
             *_build(
                 tmp_path / side,
                 "g++",
                 flag,
-                [f"using Root = int (*)(int) {spec};", "using Outer = Root;"],
+                [
+                    f"constexpr bool Policy = {value};",
+                    f"using Root = int (*)(int) {spec};",
+                    "using Outer = Root;",
+                ],
             ),
             backend,
             [flag],
         )
-        for side, spec in (("old", "noexcept"), ("new", ""))
+        for side, value, spec in zip(
+            ("old", "new"), ("true", "false"), specifications, strict=True
+        )
     )
 
     def changed_outer(old, new):

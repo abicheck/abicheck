@@ -42,6 +42,17 @@ namespace AbiLean.CallableAliases
 abbrev MemberState := Fin 3 × Spelling
 abbrev MemberRow := MemberState × MemberState
 
+-- Each truth state uses the same three forms: literal, named constant,
+-- and a compound constant expression. The named form exercises evaluation.
+def evaluatedCanonical : List Row := [(1, 1), (1, 4), (4, 1), (4, 4)]
+
+theorem evaluated_canonical_size : evaluatedCanonical.length = 4 := by decide
+
+theorem evaluated_canonical_covers (row : Row) :
+    observe row ∈ evaluatedCanonical.map observe := by
+  unfold observe
+  cases nonthrowing row.1 <;> cases nonthrowing row.2 <;> decide
+
 def observeMemberState (state : MemberState) : Fin 3 × Bool :=
   (state.1, nonthrowing state.2)
 

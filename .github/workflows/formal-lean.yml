@@ -233,6 +233,8 @@ jobs:
           diff -u ../fixtures/callable_aliases.csv "$RUNNER_TEMP/callable-aliases.csv"
           lake env lean --run CallableAliasesExport.lean member > "$RUNNER_TEMP/callable-member-aliases.csv"
           diff -u ../fixtures/callable_member_aliases.csv "$RUNNER_TEMP/callable-member-aliases.csv"
+          lake env lean --run CallableAliasesExport.lean evaluated > "$RUNNER_TEMP/evaluated-callable-aliases.csv"
+          diff -u ../fixtures/evaluated_callable_aliases.csv "$RUNNER_TEMP/evaluated-callable-aliases.csv"
           lake env lean --run CallableAliasChainsExport.lean > "$RUNNER_TEMP/callable-alias-chains.csv"
           diff -u ../fixtures/callable_alias_chains.csv "$RUNNER_TEMP/callable-alias-chains.csv"
           lake env lean --run PreprocessingOperatorExport.lean > "$RUNNER_TEMP/preprocessing-operator.csv"

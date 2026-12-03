@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, NamedTuple
 
 from ....model.declarator_qualifiers import canonicalize_literal_exception_suffix
+from ..cxx_literal_scan import blank_cxx_literals
 from .ast_inner import ast_inner
 
 _ALIAS_KINDS = {"TypedefDecl", "TypeAliasDecl"}
@@ -45,23 +46,65 @@ def callable_pointer_prototype(
     return (kind, prototype) if prototype.get("kind") == "FunctionProtoType" else None
 
 
-def literal_callable_suffix(proto: dict[str, Any]) -> str | None:
-    """The ref/exception suffix, or unknown for an unsupported specification."""
+class CallableQualifiers(NamedTuple):
+    ref: str
+    nonthrowing: bool
+    emitted_exception: str = ""
+
+    @property
+    def exception_suffix(self) -> str:
+        return " noexcept" if self.nonthrowing else ""
+
+    @property
+    def suffix(self) -> str:
+        return self.ref + self.exception_suffix
+
+
+def _terminal_noexcept_expression(spelling: str) -> str:
+    if not spelling.endswith(")"):
+        return ""
+    # Clang also prints nested exception expressions and parentheses in quoted
+    # literals. Find the opening parenthesis belonging to the final token.
+    masked = blank_cxx_literals(spelling)
+    depth = 0
+    for index in range(len(masked) - 1, -1, -1):
+        if masked[index] == ")":
+            depth += 1
+        elif masked[index] == "(":
+            depth -= 1
+            if depth == 0:
+                head = spelling[:index].rstrip()
+                keyword = " noexcept"
+                return (
+                    spelling[len(head) - len(keyword) :]
+                    if head.endswith(keyword)
+                    else ""
+                )
+    return ""
+
+
+def callable_pointer_qualifiers(proto: dict[str, Any]) -> CallableQualifiers | None:
+    """Read the ref and terminal exception qualifiers that Clang resolved."""
     ref = proto.get("refQualifier", "")
     if ref not in ("", "&", "&&"):
         return None
     suffix = f" {ref}" if ref else ""
     spec = proto.get("exceptionSpec")
     if spec is None:
-        return suffix
+        return CallableQualifiers(suffix, False)
     if spec != "noexcept":
         return None
     spelling = (proto.get("type") or {}).get("qualType") or ""
     canonical = canonicalize_literal_exception_suffix(spelling)
     if canonical.endswith(" noexcept"):
-        return suffix + " noexcept"
+        return CallableQualifiers(suffix, True)
     if canonical != spelling:
-        return suffix
+        return CallableQualifiers(suffix, False)
+    value = proto.get("conditionEvaluatesTo")
+    if isinstance(value, bool) and (
+        expression := _terminal_noexcept_expression(spelling)
+    ):
+        return CallableQualifiers(suffix, value, expression)
     return None
 
 
@@ -81,6 +124,31 @@ def named_aliases(
             yield from named_aliases(child, scope)
 
 
+def _resolved_callable_alias_type(alias: dict[str, Any]) -> str | None:
+    pointer = callable_pointer_prototype(alias)
+    if (
+        pointer is None
+        or (qualifiers := callable_pointer_qualifiers(pointer[1])) is None
+    ):
+        return None
+    fields = alias.get("type") or {}
+    target = fields.get("desugaredQualType")
+    if (
+        not target
+        and _unwrapped(ast_inner(alias)[0], _DECLARATOR_WRAPPERS).get("kind")
+        in _POINTER_ARITY
+    ):
+        target = fields.get("qualType")
+    if not isinstance(target, str) or not target:
+        return None
+    expression = qualifiers.emitted_exception
+    if not expression:
+        return target
+    if not target.endswith(expression):
+        return None
+    return target.removesuffix(expression) + qualifiers.exception_suffix
+
+
 def resolved_callable_alias_targets(root: dict[str, Any]) -> dict[str, str]:
     """Qualified alias name to its compiler-resolved direct callable type."""
     seen: set[str] = set()
@@ -89,15 +157,7 @@ def resolved_callable_alias_targets(root: dict[str, Any]) -> dict[str, str]:
         name = "::".join(scope)
         if name in seen:
             targets.pop(name, None)
-        elif (
-            pointer := callable_pointer_prototype(alias)
-        ) is not None and literal_callable_suffix(pointer[1]) is not None:
-            fields = alias.get("type") or {}
-            target = fields.get("desugaredQualType")
-            immediate = _unwrapped(ast_inner(alias)[0], _DECLARATOR_WRAPPERS)
-            if not target and immediate.get("kind") in _POINTER_ARITY:
-                target = fields.get("qualType")
-            if isinstance(target, str) and target:
-                targets[name] = target
+        elif (target := _resolved_callable_alias_type(alias)) is not None:
+            targets[name] = target
         seen.add(name)
     return targets

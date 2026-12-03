@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..clang.callable_alias_types import (
     callable_pointer_prototype,
-    literal_callable_suffix,
+    callable_pointer_qualifiers,
     named_aliases,
 )
 
@@ -82,14 +82,15 @@ def callable_alias_candidates(
     return candidates
 
 
-def _literal_suffix(node: dict[str, Any], pointer_kind: str) -> str | None:
+def _resolved_suffix(node: dict[str, Any], pointer_kind: str) -> str | None:
     callable_type = callable_pointer_prototype(node)
     if callable_type is None or callable_type[0] != pointer_kind:
         return None
     proto = callable_type[1]
     if proto.get("cc") != "cdecl":
         return None
-    return literal_callable_suffix(proto)
+    qualifiers = callable_pointer_qualifiers(proto)
+    return qualifiers.suffix if qualifiers is not None else None
 
 
 def resolve_callable_alias_suffixes(
@@ -106,7 +107,7 @@ def resolve_callable_alias_suffixes(
         identity, pointer_kind = candidate
         if identity in seen:
             values.pop(identity, None)
-        elif (suffix := _literal_suffix(node, pointer_kind)) is not None:
+        elif (suffix := _resolved_suffix(node, pointer_kind)) is not None:
             values[identity] = suffix
         seen.add(identity)
     return values

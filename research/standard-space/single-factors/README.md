@@ -98,8 +98,8 @@ necessary and sufficient to retain the ordered pair of receiver and
 exception states. The native CastXML replay checks both schedules.
 The C++11 and C++14 replay measures the receiver ref qualifier alone.
 All nine ordered pairs are needed for that observation.
-Nested callable types, general constant expressions and aliases that
-the two frontends cannot join uniquely remain open.
+Nested callable types and aliases that the two frontends cannot join
+uniquely remain open.
 
 ```sh
 python -m abiforge.run.callable_aliases aliases-full.json --std c++23 --cc clang++
@@ -131,6 +131,31 @@ finding, with name lookup and template alias cases tracked separately.
 ```sh
 python -m abiforge.run.callable_alias_chains chains-full.json --std c++23 --backend castxml --cc clang++
 python -m abiforge.run.callable_alias_chains chains-reduced.json --std c++23 --backend castxml --cc clang++ --reduced
+```
+
+### Evaluated exception specifications on callable aliases
+
+In C++17–26, both frontends use the compiler's evaluated exception state
+of a supported outer callable pointer type. A `constexpr` value can change
+the type while the alias spelling stays fixed. Different expressions with
+the same value preserve that type. The reference matrix crosses a literal,
+a named constant and a compound expression for each truth value. Its
+six declaration profiles hold the alias form and pointer kind fixed,
+including const lvalue and rvalue member pointers. The compiler checks exact
+type equality and each library retains the same C export.
+
+The [Lean schedule](../../../formal/lean/AbiLean/CallableAliases.lean)
+retains both ordered exception states in four of 36 pairs per profile.
+The four representatives all use the named constant, so the compact
+replay still checks compiler-evaluated evidence. The reference replay
+checks the literal and compound expressions and their mixed transitions.
+Additional controls vary pointer cv, member cv and ref qualifiers, owner
+and parameter type while exercising a computed exception specification.
+Dependent expressions and nested callable signatures remain open.
+
+```sh
+python -m abiforge.run.callable_aliases evaluated.json --std c++23 --cc clang++ --backend castxml --evaluated-noexcept
+python -m abiforge.run.callable_aliases evaluated-compact.json --std c++23 --cc clang++ --backend castxml --evaluated-noexcept --reduced
 ```
 
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),
