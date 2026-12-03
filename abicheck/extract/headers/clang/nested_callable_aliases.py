@@ -20,8 +20,16 @@ _RESOLVED_WRAPPERS = _TYPE_WRAPPERS | {
     "DecltypeType",
     "SubstTemplateTypeParmType",
     "TemplateSpecializationType",
+    "UnaryTransformType",
 }
-_EXPLICIT_CONVENTIONS = ("ms_abi", "sysv_abi", "vectorcall", "regcall")
+_EXPLICIT_CONVENTIONS = (
+    "ms_abi",
+    "sysv_abi",
+    "vectorcall",
+    "regcall",
+    "preserve_most",
+    "preserve_all",
+)
 _CONVENTION_ATTRIBUTE_SUFFIXES = tuple(
     f" __attribute__(({name}))" for name in _EXPLICIT_CONVENTIONS
 )
@@ -69,6 +77,17 @@ def _unwrap(node: dict[str, Any]) -> tuple[dict[str, Any], tuple[str, ...]]:
         elif kind == "DecltypeType":
             # A concrete decltype carries the operand expression followed by its type.
             if len(children) != 2:
+                return {}, ()
+            children = children[1:]
+        elif kind == "UnaryTransformType":
+            # Clang emits the enum operand followed by the resolved integer type.
+            spelling = (node.get("type") or {}).get("qualType")
+            if (
+                not isinstance(spelling, str)
+                or not spelling.startswith("__underlying_type(")
+                or len(children) != 2
+                or children[1].get("kind") != "BuiltinType"
+            ):
                 return {}, ()
             children = children[1:]
         elif kind == "AttributedType":

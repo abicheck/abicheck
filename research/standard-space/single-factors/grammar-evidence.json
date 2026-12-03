@@ -635,6 +635,22 @@
         "reference": 144,
         "minimum": 16
       }
+    ],
+    "callable-enum-underlying-types": [
+      {
+        "proof": "formal/lean/AbiLean/CallableDeducedTypes.lean#minimum_deduced_rows",
+        "observation": "Ordered enum underlying integer and callback types from direct, intrinsic and standard trait spellings per fixed callable profile",
+        "reference": 144,
+        "minimum": 16
+      }
+    ],
+    "callable-x86-64-preservation-conventions": [
+      {
+        "proof": "formal/lean/AbiLean/CallableConventionDepth.lean#minimum_preservation_rows",
+        "observation": "Ordered prototype and default, preserve_most or preserve_all convention types on Clang x86-64 Linux",
+        "reference": 400,
+        "minimum": 36
+      }
     ]
   },
   "replays": [
@@ -642,6 +658,100 @@
       "edition": "c++11",
       "heads": [
         "alias-declaration",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-enum-underlying-types"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-enum-underlying-types"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang",
+        "--preservation"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-preservation-conventions"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml",
+        "--preservation"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-preservation-conventions"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
         "decltype-specifier",
         "parameter-declaration",
         "trailing-return-type"
@@ -1465,6 +1575,100 @@
         "g++ / clang"
       ],
       "schedule": "user-literals"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-enum-underlying-types"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-enum-underlying-types"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang",
+        "--preservation"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-preservation-conventions"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml",
+        "--preservation"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-preservation-conventions"
     },
     {
       "edition": "c++14",
@@ -2374,6 +2578,104 @@
       "edition": "c++17",
       "heads": [
         "alias-declaration",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-enum-underlying-types"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-enum-underlying-types"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang",
+        "--preservation"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-preservation-conventions"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml",
+        "--preservation"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-preservation-conventions"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
         "decltype-specifier",
         "parameter-declaration",
         "trailing-return-type",
@@ -3358,6 +3660,104 @@
       "edition": "c++20",
       "heads": [
         "alias-declaration",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-enum-underlying-types"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-enum-underlying-types"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang",
+        "--preservation"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-preservation-conventions"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml",
+        "--preservation"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-preservation-conventions"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
         "decltype-specifier",
         "parameter-declaration",
         "trailing-return-type",
@@ -4342,6 +4742,104 @@
       "edition": "c++23",
       "heads": [
         "alias-declaration",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-enum-underlying-types"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-enum-underlying-types"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang",
+        "--preservation"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-preservation-conventions"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml",
+        "--preservation"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-preservation-conventions"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
         "decltype-specifier",
         "parameter-declaration",
         "trailing-return-type",
@@ -5321,6 +5819,104 @@
         "clang++ 19.1.7 / castxml with Clang 19.1.7"
       ],
       "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-enum-underlying-types"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-enum-underlying-types"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang",
+        "--preservation"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-preservation-conventions"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_underlying_and_preservation.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml",
+        "--preservation"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-preservation-conventions"
     },
     {
       "edition": "c++26",

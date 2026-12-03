@@ -753,8 +753,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "Inferred -H roots: an interior -H dir is no longer searched; no rewrite applies."
     ),
     93: GenerationSpellingChange(
-        "PI plugin ELF extraction now includes piext exports in the entry point list "
-        "and inferred interface version. Replay older DPC++ host AST jobs. No spelling rewrite."
+        "PI plugin ELF extraction now includes piext exports in the entry point list and inferred interface version. Replay older DPC++ host AST jobs. No spelling rewrite."
     ),
     94: GenerationSpellingChange(
         "DWARF signature completeness: declaration-only records add extraction limitations. "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     120: GenerationSpellingChange("Re-dump for deeper structural callable aliases."),
     121: GenerationSpellingChange("Re-dump for template types and vectorcall."),
     122: GenerationSpellingChange("Re-dump callable aliases for decltype and regcall."),
+    123: GenerationSpellingChange("Re-dump for enum bases and preserve_most/all."),
 }

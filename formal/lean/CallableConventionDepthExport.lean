@@ -7,7 +7,7 @@ def encodeDepth (state : FourLevels.State) : String :=
   let ((outer, upper, lower), leaf) := levels
   s!"{outer.toNat},{upper.toNat},{lower.toNat},{leaf.toNat},{named.toNat}"
 
-def encodeConvention (state : Conventions.State) : String :=
+def encodeConvention {count : Nat} (state : Fin count × Bool × Bool) : String :=
   s!"{state.1.val},{state.2.1.toNat},{state.2.2.toNat}"
 
 def main (args : List String) : IO Unit := do
@@ -18,4 +18,7 @@ def main (args : List String) : IO Unit := do
   | ["convention"] =>
     for (old, new) in Conventions.canonical do
       IO.println s!"{encodeConvention old},{encodeConvention new}"
-  | _ => throw (IO.userError "expected depth or convention")
+  | ["preservation"] =>
+    for (old, new) in Preservation.canonical do
+      IO.println s!"{encodeConvention old},{encodeConvention new}"
+  | _ => throw (IO.userError "expected depth, convention or preservation")

@@ -119,4 +119,47 @@ theorem minimum_calling_conventions (schedule : List Row)
   exact minimumRows shape representatives schedule (by decide) covered
 
 end Conventions
+
+namespace Preservation
+
+-- The spellings are default, preserve_most, __preserve_most__,
+-- preserve_all, and __preserve_all__ on the tested Clang target.
+abbrev State := Fin 5 × Bool × Bool
+abbrev Row := State × State
+abbrev Shape := Fin 3 × Bool
+
+def convention (spelling : Fin 5) : Fin 3 :=
+  if spelling == 0 then 0 else if spelling.val ≤ 2 then 1 else 2
+
+def shape (state : State) : Shape := (convention state.1, state.2.1)
+
+def referenceStates : List State :=
+  ([0, 1, 2, 3, 4] : List (Fin 5)).flatMap fun spelling =>
+    ThreeCallableLevels.bits.flatMap fun prototype => ThreeCallableLevels.bits.map (spelling, prototype, ·)
+
+def representatives : List State :=
+  ([0, 1, 3] : List (Fin 5)).flatMap fun spelling =>
+    ThreeCallableLevels.bits.map (spelling, ·, true)
+
+def canonical : List Row := pairs representatives
+def reference : List Row := pairs referenceStates
+def observe (row : Row) : Shape × Shape := observePair shape row
+
+theorem reference_size : reference.length = 400 := by rw [reference, pairs_length]; decide
+theorem canonical_size : canonical.length = 36 := by rw [canonical, pairs_length]; decide
+
+theorem canonical_covers (row : Row) : observe row ∈ canonical.map observe := by
+  apply covers
+  rintro ⟨spelling, prototype, named⟩
+  change (convention spelling, prototype) ∈ representatives.map shape
+  unfold convention
+  split
+  · cases prototype <;> decide
+  · split <;> cases prototype <;> decide
+
+theorem minimum_preservation_rows (schedule : List Row)
+    (covered : ∀ row, observe row ∈ schedule.map observe) : 36 ≤ schedule.length := by
+  exact minimumRows shape representatives schedule (by decide) covered
+
+end Preservation
 end AbiLean.CallableConventionDepth

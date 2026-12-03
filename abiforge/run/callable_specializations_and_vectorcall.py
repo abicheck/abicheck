@@ -6,7 +6,7 @@ import argparse
 import csv
 import json
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from itertools import product
 from pathlib import Path
 from typing import NamedTuple
@@ -137,7 +137,7 @@ def _convention_pairs(reduced: bool) -> list[tuple[State, State]]:
 
 def _convention_declarations(
     name: str,
-    spellings: tuple[str, str, str],
+    spellings: tuple[str, ...],
     returns_leaf: bool,
     member: bool,
     exception_types: bool,
@@ -160,20 +160,33 @@ def convention_cases(
     convention: str, exception_types: bool, *, reduced: bool
 ) -> Iterator[Case]:
     spellings = ("", f"__{convention} ", f"__attribute__(({convention})) ")
+    return convention_profile_cases(
+        convention, spellings, (0, 1, 1), _convention_pairs(reduced), exception_types
+    )
+
+
+def convention_profile_cases(
+    profile: str,
+    spellings: tuple[str, ...],
+    convention_ids: tuple[int, ...],
+    pairs: Iterable[tuple[State, State]],
+    exception_types: bool,
+) -> Iterator[Case]:
     for returns_leaf, member, (index, (old, new)) in product(
-        (False, True), (False, True), enumerate(_convention_pairs(reduced))
+        (False, True), (False, True), enumerate(pairs)
     ):
-        name = f"Alias_{convention}_{int(returns_leaf)}_{int(member)}_{index}"
+        name = f"Alias_{profile}_{int(returns_leaf)}_{int(member)}_{index}"
         yield Case(
             name,
-            convention,
+            profile,
             _convention_declarations(
                 name, spellings, returns_leaf, member, exception_types, old
             ),
             _convention_declarations(
                 name, spellings, returns_leaf, member, exception_types, new
             ),
-            (bool(old.sibling), old.callback) != (bool(new.sibling), new.callback),
+            (convention_ids[old.sibling], old.callback)
+            != (convention_ids[new.sibling], new.callback),
         )
 
 

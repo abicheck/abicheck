@@ -413,6 +413,33 @@ python -m abiforge.run.callable_deduced_types decltype.json --std c++17 --cc g++
 python -m abiforge.run.callable_deduced_types regcall.json --std c++17 --backend castxml --regcall --reduced
 ```
 
+### Enum underlying types and preservation conventions in callable aliases
+
+Both header readers resolve the integer type of a concrete enum when an
+operand uses `std::underlying_type`, `std::underlying_type_t`, or the Clang
+`__underlying_type` node recorded by the AST. The replay varies signedness
+for a scoped enum and width for an unscoped enum with a fixed base. It
+compares direct spelling, the intrinsic, and the standard trait in input
+and result positions of free and member function pointers. The compiler
+confirms type equality across equivalent spellings. The ordered operand
+and callback types require 16 of 144 pairs per fixed profile.
+[Operand proof](../../../formal/lean/AbiLean/CallableDeducedTypes.lean)
+
+On Clang x86-64 Linux, the default, `preserve_most`, and `preserve_all`
+conventions have distinct function types. Plain and underscore forms of
+each GNU attribute produce the same type. Lean requires 36 of 400 pairs
+per fixed profile to preserve the ordered normalized convention and
+prototype types. The reference replays include both directions between
+the two preservation conventions. The CLI witness checks a joint enum
+underlying type and preservation convention edit and recompiles the
+reported types.
+[Preservation proof](../../../formal/lean/AbiLean/CallableConventionDepth.lean)
+
+```sh
+python -m abiforge.run.callable_underlying_and_preservation underlying.json --std c++17 --cc g++ --backend clang
+python -m abiforge.run.callable_underlying_and_preservation preservation.json --std c++17 --backend castxml --preservation --reduced
+```
+
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),
 the basis of the C++26 Draft International Standard identified in the
 [N5051 editor's report](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/n5051.html).

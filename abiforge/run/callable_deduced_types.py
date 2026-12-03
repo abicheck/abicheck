@@ -42,11 +42,11 @@ PROFILES = (
 )
 
 
-def _deduced_pairs(reduced: bool) -> list[tuple[State, State]]:
+def type_spelling_pairs(reduced: bool) -> list[tuple[State, State]]:
     if reduced:
         with SCHEDULE.open(encoding="utf-8", newline="") as stream:
             rows = (tuple(map(int, record)) for record in csv.reader(stream))
-            # Use the call-expression spelling for the canonical four type states.
+            # Use the third spelling for the canonical four type states.
             return [(State(*row[:2], 2), State(*row[3:5], 2)) for row in rows]
     states = [State(*values) for values in product((0, 1), (0, 1), range(3))]
     return list(product(states, repeat=2))
@@ -89,8 +89,26 @@ def _declarations(
         f"decltype({expression})",
         f"decltype(produce_{operand_name}())",
     )
+    return callable_with_slot(
+        name,
+        slot_types[state.spelling],
+        returns_operand,
+        member,
+        exception_types,
+        state.callback,
+    )
+
+
+def callable_with_slot(
+    name: str,
+    slot_type: str,
+    returns_operand: bool,
+    member: bool,
+    exception_types: bool,
+    callback_state: int,
+) -> tuple[str, ...]:
     pointer, receiver = ("(Owner::*)", " const &") if member else ("(*)", "")
-    arg, exception = _prototype_state(exception_types, state.callback)
+    arg, exception = _prototype_state(exception_types, callback_state)
     callback, slot = f"Callback_{name}", f"Slot_{name}"
     target = (
         f"auto {pointer}({callback}){receiver} -> {slot}"
@@ -98,14 +116,14 @@ def _declarations(
         else f"void {pointer}({callback}, {slot}){receiver}"
     )
     return (
-        f"using {slot} = {slot_types[state.spelling]};",
+        f"using {slot} = {slot_type};",
         f"using {callback} = int {pointer}({arg}){receiver}{exception};",
         f"using {name} = {target};",
     )
 
 
 def _deduced_cases(exception_types: bool, *, reduced: bool) -> Iterator[Case]:
-    pairs = _deduced_pairs(reduced)
+    pairs = type_spelling_pairs(reduced)
     for profile, returns_operand, member, (index, (old, new)) in product(
         PROFILES, (False, True), (False, True), enumerate(pairs)
     ):
