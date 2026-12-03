@@ -291,6 +291,7 @@ def _add_occurrence(
     disambiguator: str = "",
     resolved_literal_value: int | str | list[int] | None = None,
     callable_alias_suffix: str | None = None,
+    callable_alias_target: str | None = None,
 ) -> None:
     """Record one occurrence, first-observation-wins on a key collision.
 
@@ -338,6 +339,11 @@ def _add_occurrence(
             if isinstance(resolved_literal_value, str)
             else Fact.not_collected()
         ),
+        callable_alias_target=(
+            Fact.not_collected()
+            if callable_alias_target is None
+            else Fact.present(callable_alias_target, producer="clang")
+        ),
         callable_alias_suffix=(
             Fact.not_collected()
             if callable_alias_suffix is None
@@ -365,6 +371,7 @@ def normalize_header_ast(
     resolved_literal_constants: Mapping[str, int | str | list[int]] = {},
     disambiguate_by_source_location: bool = False,
     callable_alias_suffixes: Mapping[str, str] = {},
+    callable_alias_targets: Mapping[str, str] = {},
 ) -> SemanticIR:
     """Build a :class:`SemanticIR` from one header-AST backend's already-
     parsed output.
@@ -450,6 +457,11 @@ def normalize_header_ast(
             entity_id,
             spelling_fact,
             producer=producer,
+            callable_alias_target=(
+                callable_alias_targets.get(qualified_name)
+                if spelling_fact.is_present
+                else None
+            ),
             callable_alias_suffix=(
                 callable_alias_suffixes.get(qualified_name)
                 if spelling_fact.is_present

@@ -167,6 +167,9 @@ SOURCE_TIER_FILES: tuple[str, ...] = (
 #: Resolver-named modules that do not decide resolver semantics, each with the
 #: reason a reviewer can check against the file.
 RESOLVER_NON_SEMANTIC_FILES: dict[str, str] = {
+    "abicheck/compare/callable_alias_targets.py": (
+        "compares recorded typedef targets without deriving a snapshot fact or graph"
+    ),
     "abicheck/cli_resolve.py": "CLI argument resolution; reads no facts and derives none",
     "abicheck/workflows/pack_resolution.py": (
         "policy-pack configuration shaping for the compare front ends; "

@@ -98,14 +98,39 @@ necessary and sufficient to retain the ordered pair of receiver and
 exception states. The native CastXML replay checks both schedules.
 The C++11 and C++14 replay measures the receiver ref qualifier alone.
 All nine ordered pairs are needed for that observation.
-Alias chains, nested callable types, general constant expressions and
-aliases that the two frontends cannot join uniquely remain open.
+Nested callable types, general constant expressions and aliases that
+the two frontends cannot join uniquely remain open.
 
 ```sh
 python -m abiforge.run.callable_aliases aliases-full.json --std c++23 --cc clang++
 python -m abiforge.run.callable_aliases aliases-reduced.json --std c++23 --cc clang++ --reduced
 python -m abiforge.run.callable_aliases members-full.json --std c++23 --cc clang++ --backend castxml --member-combinations
 python -m abiforge.run.callable_aliases members-reduced.json --std c++23 --cc clang++ --backend castxml --member-combinations --reduced
+```
+
+### Chains of callable pointer aliases
+
+Both header backends compare the terminal callable type through one
+or two links of ordinary named `using` and `typedef` declarations.
+The matrix varies the intermediate declaration syntax, whether the
+outer declaration uses the intermediate alias and the terminal type.
+Every pair holds the ELF exports fixed. The compiler checks exact
+type equality for the root, intermediate and outer aliases.
+An independent control replaces a direct member pointer declaration
+with a reference to an alias of the same type.
+
+C++11/14 use member function pointer ref qualifiers for the two
+terminal types. C++17–26 add the throwing and non-throwing free
+function pointer types. For a fixed pointer kind and outer syntax,
+the [Lean proof](../../../formal/lean/AbiLean/CallableAliasChains.lean)
+requires four of 64 ordered pairs to preserve both terminal types.
+The reference replay still checks all intermediate syntax and link
+edits. The certificate covers terminal type equality and its alias
+finding, with name lookup and template alias cases tracked separately.
+
+```sh
+python -m abiforge.run.callable_alias_chains chains-full.json --std c++23 --backend castxml --cc clang++
+python -m abiforge.run.callable_alias_chains chains-reduced.json --std c++23 --backend castxml --cc clang++ --reduced
 ```
 
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),

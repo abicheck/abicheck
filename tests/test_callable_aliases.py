@@ -12,6 +12,7 @@ import pytest
 from abicheck.checker import compare
 from abicheck.model import AbiSnapshot
 from abicheck.storage.snapshot_codec import decode_snapshot, save_snapshot
+from abiforge.run.callable_alias_chains import replay as replay_chains
 from abiforge.run.callable_aliases import ALIAS_FINDINGS, _build, replay
 from abiforge.run.single_factors import inspect
 from tests._abicheck_subprocess import abicheck_command
@@ -181,3 +182,127 @@ def test_castxml_callable_member_aliases_follow_joint_lean_schedule(tmp_path):
     ) == (324, 36)
     assert len(report["rows"]) == 82
     assert not [row for row in report["rows"] if row["found"] != row["expected"]]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_callable_alias_chains_match_compiler_oracle_and_saved_report(
+    tmp_path, backend
+):
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, GCC, Clang, nm and {backend}")
+    report = replay_chains(tmp_path, "g++", "c++17", backend, reduced=False)
+    assert report["scheduled_pairs_per_profile"] == 64
+    assert len(report["rows"]) == 256
+    assert not report["controls"]
+    assert not [row for row in report["rows"] if row["mismatches"]]
+    expected = {
+        name
+        for row in report["rows"]
+        if row["compiler_type_changed"]
+        for name in row["aliases"]
+    }
+
+    frozen = []
+    for side in ("old", "new"):
+        directory = tmp_path / side
+        path = directory / "snapshot.json"
+        save_snapshot(
+            inspect(
+                directory / "libaliases.so",
+                directory / "api.hpp",
+                backend,
+                ["-std=c++17"],
+            ),
+            path,
+        )
+        frozen.append(path)
+    output = tmp_path / "changes.json"
+    proc = subprocess.run(
+        abicheck_command("compare", *frozen, "-o", f"json={output}"),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 4, proc.stderr
+    changes = json.loads(output.read_text())["changes"]
+    assert {
+        change["symbol"]
+        for change in changes
+        if change["kind"] == "typedef_base_changed"
+    } == expected
+    assert not any(
+        change["symbol"] == "ControlAlias" and change["kind"] == "handle_type_changed"
+        for change in changes
+    )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_callable_alias_chain_preserves_top_level_pointer_cv(tmp_path, backend):
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, GCC, Clang, nm and {backend}")
+    (tmp_path / "owners.hpp").write_text("", encoding="utf-8")
+    flag = "-std=c++17"
+    releases = [
+        _build(
+            tmp_path / side,
+            "g++",
+            flag,
+            ["using Root = int (*)(int);", f"using Outer = Root{cv};"],
+        )
+        for side, cv in (("old", " const"), ("new", ""))
+    ]
+    old, new = (inspect(*release, backend, [flag]) for release in releases)
+    changes = [
+        c for c in compare(old, new).changes if c.kind.name == "TYPEDEF_BASE_CHANGED"
+    ]
+    assert [c.symbol for c in changes] == ["Outer"]
+    assert "const" in changes[0].old_value
+    assert "const" not in changes[0].new_value
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_older_snapshot_does_not_supply_callable_chain_evidence(tmp_path, backend):
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, GCC, Clang, nm and {backend}")
+    (tmp_path / "owners.hpp").write_text("", encoding="utf-8")
+    flag = "-std=c++17"
+    before, after = (
+        inspect(
+            *_build(
+                tmp_path / side,
+                "g++",
+                flag,
+                [f"using Root = int (*)(int) {spec};", "using Outer = Root;"],
+            ),
+            backend,
+            [flag],
+        )
+        for side, spec in (("old", "noexcept"), ("new", ""))
+    )
+
+    def changed_outer(old, new):
+        return any(
+            c.symbol == "Outer" and c.kind.name == "TYPEDEF_BASE_CHANGED"
+            for c in compare(old, new).changes
+        )
+
+    assert changed_outer(before, after)
+    path = tmp_path / "old-without-chain-facts.json"
+    save_snapshot(before, path)
+    document = json.loads(path.read_text())
+    rows = document["sections"]["semantic_ir"]["payload"]["semantic_ir"]["occurrences"]
+    for row in rows:
+        row["entity"].pop("callable_alias_suffix", None)
+        row["entity"].pop("callable_alias_target", None)
+    legacy, _ = decode_snapshot(document)
+    assert not changed_outer(legacy, after)
+    assert not changed_outer(after, legacy)

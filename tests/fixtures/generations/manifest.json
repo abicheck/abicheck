@@ -78,6 +78,12 @@
       "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
       "snapshot": "gen11/corpus.json.gz"
     },
+    "110": {
+      "castxml": "castxml version 0.8.0",
+      "commit": "68e0f9015539",
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "snapshot": "gen110/corpus.json.gz"
+    },
     "12": {
       "castxml": "castxml version 0.7.0",
       "commit": "0cfa8938cfbb",

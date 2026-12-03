@@ -51,6 +51,7 @@ import AbiLean.EmbedResources
 import AbiLean.CharacterLiteralValues
 import AbiLean.ElaboratedEnumParameters
 import AbiLean.CallableAliases
+import AbiLean.CallableAliasChains
 import AbiLean.PreprocessingOperator
 import AbiLean.SizeSuffix
 import AbiLean.Labels

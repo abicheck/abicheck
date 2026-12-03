@@ -455,6 +455,14 @@
         "reference": 9,
         "minimum": 9
       }
+    ],
+    "callable-alias-chains": [
+      {
+        "proof": "formal/lean/AbiLean/CallableAliasChains.lean#minimum_rows",
+        "observation": "Both ordered terminal callable types for a fixed pointer kind and outer alias form",
+        "reference": 64,
+        "minimum": 4
+      }
     ]
   },
   "replays": [
@@ -517,6 +525,234 @@
         "g++ / clang"
       ],
       "schedule": "user-literals"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "typedef-name"
+      ],
+      "runner": "abiforge/run/callable_alias_chains.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "typedef-name"
+      ],
+      "runner": "abiforge/run/callable_alias_chains.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "typedef-name"
+      ],
+      "runner": "abiforge/run/callable_alias_chains.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "typedef-name"
+      ],
+      "runner": "abiforge/run/callable_alias_chains.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "typedef-name"
+      ],
+      "runner": "abiforge/run/callable_alias_chains.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "typedef-name"
+      ],
+      "runner": "abiforge/run/callable_alias_chains.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "typedef-name"
+      ],
+      "runner": "abiforge/run/callable_alias_chains.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "typedef-name"
+      ],
+      "runner": "abiforge/run/callable_alias_chains.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "typedef-name"
+      ],
+      "runner": "abiforge/run/callable_alias_chains.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "typedef-name"
+      ],
+      "runner": "abiforge/run/callable_alias_chains.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "typedef-name"
+      ],
+      "runner": "abiforge/run/callable_alias_chains.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "typedef-name"
+      ],
+      "runner": "abiforge/run/callable_alias_chains.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-alias-chains"
     },
     {
       "edition": "c++17",

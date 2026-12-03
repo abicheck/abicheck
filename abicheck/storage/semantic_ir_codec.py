@@ -112,6 +112,7 @@ _LAYOUT_FACTS = ("size_bits", "alignment_bits")
 IR_DOCUMENT_VERSION = 2
 _OPTIONAL_FACTS = (
     "callable_alias_suffix",
+    "callable_alias_target",
     "resolved_integer_value",
     "resolved_floating_value",
     "resolved_string_bytes",

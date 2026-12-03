@@ -85,7 +85,7 @@
       "abicheck/extract/flat_map_dependency_scope.py": "5fa66ab2f8ebdbc37d735e3dbad3b6fe1ae3907d7a98eab5c6e6257842e2ea07",
       "abicheck/extract/header_ast_backend.py": "cab41edb9990b1b2b7d34a040b2431ac82e2898121495ab836551513a4d15f15",
       "abicheck/extract/header_ast_cache_producers.py": "aa85ae5d148526267f600b0972ca89afc27b6b8cb3f51b4c781a1526773600b4",
-      "abicheck/extract/header_ast_fields.py": "0e01f998ad3f1886bac0fe5543311e6719ec34acb81ce35df15c4d8a2c1edfb3",
+      "abicheck/extract/header_ast_fields.py": "663dea846a10b680a7480b26f46438c3b5baac08b5b6109d3b560837a13db697",
       "abicheck/extract/header_binary_purity.py": "c737ff3550693314b46b29490c3a4b1b7604131f6ec646ab9c3e582e9f2970b8",
       "abicheck/extract/header_exclusions.py": "254ca6e4ccf7366b9db516183d6814cb865c279845abe7d05051ac2f72bf0884",
       "abicheck/extract/header_export_binding.py": "2a0059ee601dea4d1489028fdb438c5cceef5dff9f4e21b497740061e2d7a6fc",
@@ -101,10 +101,10 @@
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
       "abicheck/extract/headers/castxml/abi_fundamental.py": "1317349eb6f7c59851d049270b8065a22c3d2465fa44b714ade2c9c45bda8d50",
       "abicheck/extract/headers/castxml/backend.py": "461580793e6905c311940021a79c2569cc7a77bd1ce6a4a9153b04d3d0a0f784",
-      "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "7a7d0e2d1f5263b4a2e6e844e9234cfb1b4238d4222c253be90cf38882f8a6e3",
+      "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "cfb76edecb5ac7cf6f57b202967f06fc5f6f674e871fb01a9fb17575966aae8f",
       "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
       "abicheck/extract/headers/castxml/clang_semantics.py": "eae684dc3f73daa4a8522fc4c67e4157abfc77897031949233ed80f5507b95d6",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "6dd72c8234ce32a73da423c2d80fc261cc78134e2664606393a645e02f75b9bc",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "ea9f57851183a3b955814ee722189c3d95aa0841c2e1163a0426c8065d6892f9",
       "abicheck/extract/headers/castxml/context.py": "9825e80628d568a0ed79a67046aba2b4ecc1ec79c27f32d63ba724c57249e9f2",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "1480218726fc8db4dd5aa7bb925920f1427b6571f74dcc8b43a5657d87eedc9c",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -145,6 +145,7 @@
       "abicheck/extract/headers/clang/attributes.py": "4f35afe72ef319265695d3e199e10c9ef0076db4a5238161b33a076fd3a599fe",
       "abicheck/extract/headers/clang/backend.py": "121d6461870bffe9c0815373efd52129c4e7c61b7ada5400dd30b08efd7e57b2",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
+      "abicheck/extract/headers/clang/callable_alias_types.py": "5e9dca3a3b52b2d3934facb4f41bebe5710a36a5481a71525aabc703de83c21d",
       "abicheck/extract/headers/clang/concept_constraints.py": "963cdd2adee8e5ec2efab8ed0e7709ebefe91058075abb87cca9337e1b03dac4",
       "abicheck/extract/headers/clang/constraints.py": "a983103fce6534b18ec8694dd8152c95f1c0626908db92c6698c1082560ffa74",
       "abicheck/extract/headers/clang/context.py": "f4256aadc6bc2ed1cee1cb7b2ad23f2607bdff5eefda8eddabf27f2fe9dd058d",
@@ -242,7 +243,7 @@
       "abicheck/extract/public_root_ownership.py": "c5c72f76093e4dedfcc6d6d838b0ca2df47ce44dcbb81d65469ccf8b1dc857f2",
       "abicheck/extract/quoted_include_expansion.py": "d26085d7fdde4ce88a5245e00af377d0431d24e651c9274ad70a457bf8bde762",
       "abicheck/extract/semantic_ir_merge.py": "250830d3bd6a06c18bcd79abb90011cceaabe875581172047c2b20688edbc203",
-      "abicheck/extract/semantic_normalizer.py": "8a9acdf6117636b756e62b0f50ecf95dd4c2dd6a965df17e1179a3bcb183ca30",
+      "abicheck/extract/semantic_normalizer.py": "922b127a0e2812ebd82fc96c50d4015583a64e0550679ab26dd9cbb05c675d68",
       "abicheck/extract/semantic_normalizer_dwarf.py": "d092c309a8e349f9b699e5931456188485670ef05a8048783496d915fe7a7a83",
       "abicheck/extract/semantic_normalizer_template_args.py": "9e07ae6b02395411ad22cbd02e2acbe3f9d70b5a33283b606a9296ba9d55b1b2",
       "abicheck/extract/stdlib_local_origin.py": "c489a6ff7e3e66f09f9f50835d7a2e909bb77b8c86ea7571e15d1b15bee216a7",
@@ -272,9 +273,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "671d714cc16d938931a9ebd25e5b4110fd1d232272ed24cd395500d2d15caeeb",
-    "generation": 110,
-    "reason": "CastXML joins direct callable alias target qualifiers from Clang by scoped declarations."
+    "fingerprint": "013f3ffe7bc6b8ca3c4d2e7f2ec3e14e1f0428d52e93877222e7c6e1af5efbdb",
+    "generation": 111,
+    "reason": "Resolve compiler-proved direct callable targets through C++ typedef chains."
   },
   "resolver": {
     "files": {

@@ -56,7 +56,6 @@ from ..diff_helpers import (
     typedef_flat_map_is_dwarf_qualified,
     typedef_side_trusts_qualified,
 )
-from ..model.availability import FactStatus
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarator_qualifiers import canonicalize_literal_exception_suffix
 from ..model.fact import Fact
@@ -74,6 +73,7 @@ from ..model.semantic_ir_legacy_adapter import (
     render_display_name_or_leaf,
     semantic_ir_covers_kind,
 )
+from .callable_alias_targets import paired_alias_targets
 from .constants import (
     _attribute_residuals,
     _group_safe_disambiguator,
@@ -411,19 +411,12 @@ def diff_typedefs(
             else:
                 old_type = _underlying(old_index, shared_id)
                 new_type = _underlying(new_index, shared_id)
-                old_suffix = old_index.ir.occurrences[shared_id].callable_alias_suffix
-                new_suffix = new_index.ir.occurrences[shared_id].callable_alias_suffix
-                # An older snapshot or a failed join cannot establish an empty suffix.
-                if (
-                    old_suffix.status is FactStatus.PRESENT
-                    and old_suffix.value is not None
-                    and new_suffix.status is FactStatus.PRESENT
-                    and new_suffix.value is not None
-                    and old_type != _UNRESOLVED_TYPE_SENTINEL
-                    and new_type != _UNRESOLVED_TYPE_SENTINEL
-                ):
-                    old_type += old_suffix.value
-                    new_type += new_suffix.value
+                old_type, new_type = paired_alias_targets(
+                    old_type,
+                    new_type,
+                    old_index.ir.occurrences[shared_id],
+                    new_index.ir.occurrences[shared_id],
+                )
                 description = (
                     f"Typedef base type changed: {bare_alias}{qualified_suffix}"
                 )

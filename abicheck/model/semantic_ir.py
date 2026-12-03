@@ -218,6 +218,9 @@ class CanonicalEntity:
     #: typedef targets. The Clang join supplies their suffix; an empty string
     #: confirms no ref qualifier and a potentially throwing type.
     callable_alias_suffix: Fact[str] = field(default=_NOT_COLLECTED, kw_only=True)
+    #: Clang's resolved target of a direct callable pointer alias. The
+    #: declaration's written target remains in canonical_spelling.
+    callable_alias_target: Fact[str] = field(default=_NOT_COLLECTED, kw_only=True)
     #: The canonical, ordered template-argument spellings, empty for a
     #: non-template declaration (``Fact.present(())``, which is a *confirmed*
     #: absence — distinct from ``Fact.not_collected()``).

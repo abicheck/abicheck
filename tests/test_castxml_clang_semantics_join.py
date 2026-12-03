@@ -401,6 +401,7 @@ def test_castxml_callable_alias_join_requires_one_scoped_target() -> None:
     assert candidates == {
         ("Plain",): ("_plain", "PointerType"),
         ("DuplicateClang",): ("_ambiguous", "PointerType"),
+        ("Derived",): ("_derived", "PointerType"),
     }
     proto = declaration("Plain", "int (int)")
     clang = {

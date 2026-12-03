@@ -68,6 +68,7 @@ from .headers.castxml.clang_semantics import (
     castxml_concept_constraints,
     castxml_template_defaults,
 )
+from .headers.clang.callable_alias_types import resolved_callable_alias_targets
 from .headers.clang.concept_constraints import collect_cxx_concept_constraints
 from .headers.clang.module_exports import stamp_module_exports
 from .headers.clang.template_default_entries import (
@@ -163,6 +164,7 @@ class HeaderAstFields(ClangAstTables):
         default_factory=dict, kw_only=True
     )
     callable_alias_suffixes: dict[str, str] = field(default_factory=dict, kw_only=True)
+    callable_alias_targets: dict[str, str] = field(default_factory=dict, kw_only=True)
     typedef_entity_ids: dict[str, EntityId]
     constant_entity_ids: dict[str, EntityId]
     semantic_ir: SemanticIR
@@ -406,8 +408,9 @@ def _parse_header_ast_legacy(
     parser: _HeaderAstParser, producer: str
 ) -> HeaderAstFields:
     functions = tuple(parser.parse_functions())
+    root = getattr(parser, "_root", None)
     if producer == "clang":
-        stamp_module_exports(getattr(parser, "_root", None), functions)
+        stamp_module_exports(root, functions)
     variables = tuple(parser.parse_variables())
     types = tuple(parser.parse_types())
     enums = tuple(parser.parse_enums())
@@ -432,6 +435,11 @@ def _parse_header_ast_legacy(
         enum_using_bindings=_enum_using_bindings(parser, producer),
         module_reexports=getattr(parser, "_abicheck_module_reexports", None),
         typedef_entity_ids=typedef_entity_ids,
+        callable_alias_targets=(
+            resolved_callable_alias_targets(root)
+            if producer == "clang" and isinstance(root, dict)
+            else {}
+        ),
         callable_alias_suffixes=getattr(
             parser, "parse_callable_alias_suffixes", dict
         )(),
@@ -473,4 +481,5 @@ def _normalize_header_ast_fields(
         constant_entity_ids=fields.constant_entity_ids,
         resolved_literal_constants=fields.resolved_literal_constants,
         callable_alias_suffixes=fields.callable_alias_suffixes,
+        callable_alias_targets=fields.callable_alias_targets,
     )

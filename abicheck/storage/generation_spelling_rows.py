@@ -20,9 +20,7 @@ from .generation_spelling_types import GenerationSpellingChange
 
 __all__ = ["SPELLING_MIGRATIONS"]
 SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
-    1: GenerationSpellingChange(
-        "85d745b9a (#1538): first stamped generation. Nothing to migrate."
-    ),
+    1: GenerationSpellingChange("85d745b9a (#1538): first stamp, no rewrite."),
     2: GenerationSpellingChange(
         "9d291e8df (#1589): header declaration-order witness, ELF "
         "symbol-versioned alias binding and DWARF advanced-extraction status "
@@ -797,4 +795,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     108: GenerationSpellingChange("Re-dump C++ declarators, explicitness and <=>."),
     109: GenerationSpellingChange("Module exports, class finality, return evidence."),
     110: GenerationSpellingChange("Re-dump for callable alias qualifiers."),
+    111: GenerationSpellingChange("Re-dump for callable alias chains."),
 }
