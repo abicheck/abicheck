@@ -459,13 +459,12 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "them (the backend landed in 53), so it is re-dumped"
     ),
     56: GenerationSpellingChange(
-        "the native gcc header backend records a template's or concept's "
-        "constraint as the shared conjunctive atom set (one hashed atom per "
-        "top-level && conjunct, the empty set for an unconstrained "
-        "template) instead of one opaque gcc-v2 digest, so a tightening is "
-        "decidable; an older gcc snapshot's constraint values are opaque "
-        "and read as concept_constraint_changed against a newer one, "
-        "gcc-to-gcc only, not rewritten"
+        "the native gcc header backend records a template's or concept's constraint "
+        "as the shared conjunctive atom set (one hashed atom per top-level && "
+        "conjunct, the empty set for an unconstrained template) instead of one "
+        "opaque gcc-v2 digest, so a tightening is decidable; an older gcc snapshot's "
+        "constraint values are opaque and read as concept_constraint_changed against "
+        "a newer one, gcc-to-gcc only, not rewritten"
     ),
     57: GenerationSpellingChange(
         "the castxml backend no longer records a namespace-scope function the "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     113: GenerationSpellingChange("Re-dump for nested callable aliases."),
     114: GenerationSpellingChange("Re-dump for ordinary callable slot types."),
     115: GenerationSpellingChange("Re-dump for callable pointer and reference slots."),
+    116: GenerationSpellingChange("Re-dump for composed callable slot declarators."),
 }

@@ -221,12 +221,37 @@ requires four pairs because the observation depends only on the ordered
 callback types. Both reductions omit direct and named parameter spelling
 from the observation. The reference schedule exercises both spellings.
 GCC 14 and Clang 19 check exact type equality and fixed ELF exports at
-every indexed edition. Arrays, deeper data-pointer chains and references
-to callable pointers remain open in this signature path.
+every indexed edition.
 
 ```sh
 python -m abiforge.run.callable_sibling_indirections siblings.json --std c++17 --cc g++ --backend clang
 python -m abiforge.run.callable_sibling_indirections siblings-compact.json --std c++17 --cc g++ --backend clang --reduced
+```
+
+### Composed declarators in callable alias slots
+
+Both header frontends handle chains of data pointers, arrays accessed
+through a pointer or reference, and references to nested free or member
+function pointers. The replay varies pointer depth and inner qualifiers,
+array extent and dimension order, and the reference category or cv of a
+callback pointer. It checks the tested declarator in both parameter and
+return positions. A separate parameter profile varies the outer extent
+of an array that adjusts to the same pointer type. The reference schedule
+crosses the shape and callback states with direct and named spellings.
+
+The [ordered type proof](../../../formal/lean/AbiLean/NestedCallableAliases.lean#L28)
+requires 16 of 64 pairs when both type states remain observable.
+The [array parameter proof](../../../formal/lean/AbiLean/CallableArrayParameters.lean)
+specializes this to a retained reference bound and proves a four-pair
+minimum for the adjusted parameter profile. The reduced schedules reuse
+the existing 16- and four-pair tables. Exact C++ type comparisons establish
+which observation applies to each tested profile. Open cases include
+template-produced array aliases, bare function references, data-member
+pointers, additional callable levels and non-default calling conventions.
+
+```sh
+python -m abiforge.run.callable_composed_declarators composed.json --std c++17 --cc g++ --backend clang
+python -m abiforge.run.callable_composed_declarators composed-compact.json --std c++17 --cc g++ --backend clang --reduced
 ```
 
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),

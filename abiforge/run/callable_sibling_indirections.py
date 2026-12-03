@@ -41,7 +41,7 @@ class State(NamedTuple):
     named: int
 
 
-def _pairs(reduced: bool, *, distinct: bool) -> list[tuple[State, State]]:
+def callable_state_pairs(reduced: bool, *, distinct: bool) -> list[tuple[State, State]]:
     if reduced:
         filename = (
             "nested_callable_aliases.csv"
@@ -105,7 +105,9 @@ def replay(root: Path, cc: str, edition: str, backend: str, *, reduced: bool) ->
     for profile, returns_callback, member in product(
         PROFILES, (False, True), (False, True)
     ):
-        for index, (old, new) in enumerate(_pairs(reduced, distinct=profile.distinct)):
+        for index, (old, new) in enumerate(
+            callable_state_pairs(reduced, distinct=profile.distinct)
+        ):
             name = f"Alias_{profile.name}_{int(returns_callback)}_{int(member)}_{index}"
             before.extend(
                 _declarations(
@@ -141,7 +143,7 @@ def replay(root: Path, cc: str, edition: str, backend: str, *, reduced: bool) ->
         compiler=run([cc, "--version"], root).stdout.splitlines()[0],
         reference_pairs_per_profile=64,
         scheduled_pairs_per_profile={
-            profile.name: len(_pairs(reduced, distinct=profile.distinct))
+            profile.name: len(callable_state_pairs(reduced, distinct=profile.distinct))
             for profile in PROFILES
         },
         rows=rows,

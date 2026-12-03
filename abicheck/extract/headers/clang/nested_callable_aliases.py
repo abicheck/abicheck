@@ -12,6 +12,9 @@ from .callable_alias_types import _POINTER_ARITY, _TYPE_WRAPPERS, named_aliases
 _QUALIFIERS = ("const", "volatile")
 _LEAVES = {"BuiltinType", "EnumType", "RecordType"}
 _REFERENCES = {"LValueReferenceType": "&", "RValueReferenceType": "&&"}
+_PREFIXES = {"PointerType": "*", **_REFERENCES}
+_ARRAYS = {"ConstantArrayType", "IncompleteArrayType"}
+_INDIRECTIONS = _PREFIXES.keys() | _ARRAYS
 
 
 class _Rendered(NamedTuple):
@@ -75,40 +78,62 @@ def _pointer_declarator(prefix: str, cv: tuple[str, ...], declarator: str) -> st
     return pointer + declarator
 
 
-def _render_object_type(
-    node: dict[str, Any], cv: tuple[str, ...], declarator: str
-) -> str | None:
-    """Render a leaf with an optional data pointer and outer reference."""
-    reference = _REFERENCES.get(node.get("kind", ""))
-    if reference is not None:
-        children = ast_inner(node)
-        if cv or len(children) != 1:
-            return None
-        declarator = reference + declarator
-        node, cv = _unwrap(children[0])
-    if node.get("kind") == "PointerType":
-        children = ast_inner(node)
-        if len(children) != 1:
-            return None
-        declarator = _pointer_declarator("*", cv, declarator)
-        node, cv = _unwrap(children[0])
-    if node.get("kind") not in _LEAVES or (spelling := _leaf_spelling(node)) is None:
-        return None
-    return " ".join((*cv, spelling, declarator)).rstrip()
-
-
 def _render_type(
     node: dict[str, Any], declarator: str, depth: int, *, parameter: bool = False
 ) -> _Rendered | None:
     node, cv = _unwrap(node)
     if parameter:
-        # The top-level cv of a by-value parameter is erased in a function type.
+        if node.get("kind") == "DecayedType":
+            types = ast_inner(node)
+            if len(types) != 2:
+                return None
+            # Clang records the written type followed by its adjusted pointer.
+            node, _ = _unwrap(types[1])
+        # The type of a by-value parameter erases its top-level cv.
         cv = ()
-    kind = node.get("kind")
-    if (spelling := _render_object_type(node, cv, declarator)) is not None:
-        return _Rendered(spelling, 0)
-    if depth and kind in _POINTER_ARITY:
+    return _render_indirections(node, cv, declarator, depth)
+
+
+def _render_indirections(
+    node: dict[str, Any], cv: tuple[str, ...], declarator: str, depth: int
+) -> _Rendered | None:
+    prefix_pending = False
+    while (kind := node.get("kind")) in _INDIRECTIONS:
+        if depth and kind == "PointerType":
+            rendered = _render_pointer(node, declarator, depth, cv)
+            if rendered is not None:
+                return rendered
+        children = ast_inner(node)
+        if len(children) != 1 or (kind in _REFERENCES and cv):
+            return None
+        if kind in _ARRAYS:
+            suffix = _array_suffix(node)
+            if suffix is None:
+                return None
+            if prefix_pending:
+                declarator = f"({declarator})"
+            declarator += suffix
+            prefix_pending = False
+            # C++ considers cv on an array typedef to qualify its elements.
+            node, element_cv = _unwrap(children[0])
+            cv = tuple(word for word in _QUALIFIERS if word in cv or word in element_cv)
+        else:
+            declarator = _pointer_declarator(_PREFIXES[kind], cv, declarator)
+            prefix_pending = True
+            node, cv = _unwrap(children[0])
+    if kind in _LEAVES and (spelling := _leaf_spelling(node)) is not None:
+        return _Rendered(" ".join((*cv, spelling, declarator)).rstrip(), 0)
+    if depth and kind == "MemberPointerType":
         return _render_pointer(node, declarator, depth, cv)
+    return None
+
+
+def _array_suffix(node: dict[str, Any]) -> str | None:
+    if node["kind"] == "IncompleteArrayType":
+        return "[]"
+    size = node.get("size")
+    if type(size) is int and size >= 0:
+        return f"[{size}]"
     return None
 
 
@@ -158,7 +183,10 @@ def nested_callable_signature(
     children = ast_inner(alias)
     if len(children) != 1:
         return None
-    rendered = _render_type(children[0], "", 2)
+    node, cv = _unwrap(children[0])
+    if node.get("kind") not in _POINTER_ARITY:
+        return None
+    rendered = _render_pointer(node, "", 2, cv)
     minimum_depth = 1 if include_plain else 2
     if rendered is not None and rendered.callable_depth >= minimum_depth:
         return rendered.spelling

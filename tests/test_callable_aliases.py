@@ -14,9 +14,13 @@ from abicheck.model import AbiSnapshot
 from abicheck.storage.snapshot_codec import decode_snapshot, save_snapshot
 from abiforge.run.callable_alias_chains import replay as replay_chains
 from abiforge.run.callable_aliases import ALIAS_FINDINGS, _build, replay
+from abiforge.run.callable_composed_declarators import replay as replay_composed
 from abiforge.run.callable_sibling_indirections import replay as replay_siblings
 from abiforge.run.mixed_callable_slots import replay as replay_mixed
-from abiforge.run.nested_callable_aliases import replay as replay_nested
+from abiforge.run.nested_callable_aliases import (
+    check_alias_replay,
+    replay as replay_nested,
+)
 from abiforge.run.single_factors import inspect, run
 from tests._abicheck_subprocess import abicheck_command
 
@@ -620,3 +624,127 @@ def test_callable_sibling_indirections_follow_the_compiler(tmp_path, backend, re
             for change in compare(old, new).changes
             if change.kind.name == "TYPEDEF_BASE_CHANGED"
         }
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+def test_callable_composed_declarators_follow_the_compiler(tmp_path, backend, reduced):
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, GCC, Clang, nm and {backend}")
+    report = replay_composed(tmp_path, "g++", "c++17", backend, reduced=reduced)
+    assert len(report["rows"]) == (520 if reduced else 2176)
+    assert not [row for row in report["rows"] if row["found"] != row["expected"]]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_composed_declarators_preserve_qualifiers_and_report_valid_types(
+    tmp_path, backend
+):
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, GCC, Clang, nm and {backend}")
+    (tmp_path / "owners.hpp").write_text("#pragma once\nstruct Owner {};\n")
+    fixed = "using Stable = int (*)(char);"
+    before = [
+        fixed,
+        "using Matrix = int *[2][3];",
+        "using Callback = int (*)(char);",
+        "using Member = int (Owner::*)(char) const &;",
+        "using Same = void (*)(const Matrix &, Stable);",
+        "using SameDecay = void (*)(Stable, int[3]);",
+        "using Cv = void (*)(const Matrix &, Stable);",
+        "using DecayCv = void (*)(Stable, const int[3]);",
+        "using Ref = void (*)(Callback &);",
+        "using MemberRef = void (*)(Member const &);",
+        "using Incomplete = void (*)(Stable, int (*)[3]);",
+        "using Return = auto (*)(Stable) -> int (*const)[3];",
+    ]
+    after = [
+        fixed,
+        "using Matrix = int *[2][3];",
+        "using Callback = int (*)(char) noexcept;",
+        "using Member = int (Owner::*)(char) const & noexcept;",
+        "using Same = void (*)(int *const (&)[2][3], Stable);",
+        "using SameDecay = void (*)(Stable, int *);",
+        "using Cv = void (*)(int *(&)[2][3], Stable);",
+        "using DecayCv = void (*)(Stable, int[3]);",
+        "using Ref = void (*)(Callback &);",
+        "using MemberRef = void (*)(Member const &);",
+        "using Incomplete = void (*)(Stable, int (*)[]);",
+        "using Return = auto (*)(Stable) -> int (*const)[4];",
+    ]
+    expected = {"Cv", "DecayCv", "Ref", "MemberRef", "Incomplete", "Return"}
+    equivalent = {"Same", "SameDecay"}
+    checked = expected | equivalent
+    findings = check_alias_replay(
+        tmp_path,
+        "g++",
+        "-std=c++17",
+        backend,
+        before,
+        after,
+        dict.fromkeys(expected, True) | dict.fromkeys(equivalent, False),
+    )
+    assert findings & checked == expected
+
+    libraries = [tmp_path / side / "libaliases.so" for side in ("old", "new")]
+    headers = [library.with_name("api.hpp") for library in libraries]
+    frozen = []
+    for library, header in zip(libraries, headers, strict=True):
+        path = library.with_name("snapshot.json")
+        save_snapshot(inspect(library, header, backend, ["-std=c++17"]), path)
+        frozen.append(path)
+    live = [
+        *libraries,
+        "-H",
+        f"old={headers[0]}",
+        "-H",
+        f"new={headers[1]}",
+        "--set",
+        f"compile.frontend={backend}",
+        "--set",
+        "compile.std=c++17",
+    ]
+    for index, inputs in enumerate((live, frozen)):
+        output = tmp_path / f"composed-changes-{index}.json"
+        proc = subprocess.run(
+            abicheck_command("compare", *inputs, "-o", f"json={output}"),
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+        assert proc.returncode == 4, proc.stderr
+        changes = {
+            row["symbol"]: row
+            for row in json.loads(output.read_text())["changes"]
+            if row["kind"] == "typedef_base_changed" and row["symbol"] in checked
+        }
+        assert set(changes) == expected
+        statements = [
+            '#include "owners.hpp"',
+            'namespace before {\n#include "old/api.hpp"\n}',
+            'namespace after {\n#include "new/api.hpp"\n}',
+            *(
+                f"static_assert(__is_same({side}::{name}, {change[field]}));"
+                for name, change in sorted(changes.items())
+                for side, field in (("before", "old_value"), ("after", "new_value"))
+            ),
+        ]
+        run(
+            [
+                "g++",
+                "-std=c++17",
+                "-pedantic-errors",
+                "-fsyntax-only",
+                "-x",
+                "c++",
+                "-",
+            ],
+            tmp_path,
+            "\n".join(statements),
+        )
