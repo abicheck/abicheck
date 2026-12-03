@@ -120,7 +120,7 @@
       "abicheck/extract/headers/castxml/location.py": "c986049bdd15b4d3319991abac468eb7c34ef812a9b10495f72fb52fba6c1d8a",
       "abicheck/extract/headers/castxml/names.py": "038abc55f72f11185c0a5ec48d57bff95a1ab894380f7978b6187cd76b044796",
       "abicheck/extract/headers/castxml/out_of_line_inline.py": "79be984938819c77feb6ed867552f99e0245f0ff0fce78cf57b2cb7198730246",
-      "abicheck/extract/headers/castxml/pack_index_parameters.py": "2def9c2b1c95cc442113fcdb977092498469c0b32342f3124fa7d0ae62a6f79d",
+      "abicheck/extract/headers/castxml/pack_index_parameters.py": "2bfab26caf71f6f2d1422bb721c1b4b130a34b486939020a16184c60c6ff1475",
       "abicheck/extract/headers/castxml/policy.py": "b27a307ee46d795782c19935581f69cda9f092e89225e2a2582043147967daa5",
       "abicheck/extract/headers/castxml/preprocessed_text.py": "b6c1eb071848ae231e5f0190b36ef73fdcc025f8714203f86c262a92156cb1bc",
       "abicheck/extract/headers/castxml/probe.py": "525ded3c75b147300cfaa460ce8acd62f87533859ff152e2b1f76c4302999bb0",
@@ -190,7 +190,7 @@
       "abicheck/extract/headers/clang/template_param_indexes.py": "a7b76d155a317d117d417ffec40907ac6ca549fbc037c33bfa705894c743438e",
       "abicheck/extract/headers/clang/templates.py": "ee85de87a4180b5bed93d501237f153d1132fd325504c1fdf52fab87c7c95efe",
       "abicheck/extract/headers/clang/type_identity.py": "ef2ff3f7a9aeb59253e17f92195312b2ecce7bfa2d3f9760e1ddba3a2c776db3",
-      "abicheck/extract/headers/clang/typedefs.py": "6ead9d45390f65156be1e3d57b1deaac0d4abd9cbf092edbd629e52153fe4368",
+      "abicheck/extract/headers/clang/typedefs.py": "3f30d0974468e2aed6ea96704ba49294e88df6c13ae7b798f57f7b4946b297ec",
       "abicheck/extract/headers/clang/var_alignment.py": "f313f0f9c2941929fa649c7944c182adbbe6522743cf5a1972e477c2a7cd8d71",
       "abicheck/extract/headers/clang/vtable.py": "ec35a377463d0191e013684713b5a049e78a766a16cf74e71354d2e57e3a2931",
       "abicheck/extract/headers/clang_header_argv.py": "503651b70f0ce2ddfe88899a92fba87774e444c7a3f18c83c34bafa757c8dbd5",
@@ -207,7 +207,7 @@
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
       "abicheck/extract/headers/manifest.py": "945aff62d6f21eeda5892c3030734a3c57e1e91f4def520d460939a44dda7641",
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
-      "abicheck/extract/headers/pack_index_returns.py": "090194e70ad8ea5a53beb1dba22c8deede67134bbe88d5c3943659f14c0d9b68",
+      "abicheck/extract/headers/pack_index_returns.py": "d897ccb6fbd602fa7bf396cf5042fa4ad69c7a4930c2ef28276ef6ff959a9768",
       "abicheck/extract/headers/preprocessor_branches.py": "d3a409d126b0dd1b19a634d4aad25660d372dad931b310cfbaaefc9d769b244d",
       "abicheck/extract/headers/scope_segments.py": "d413edec257eb1334c829263770b66dc2eda3d263c765f699eac9f7e3ace9e65",
       "abicheck/extract/headers/source_identifiers.py": "4f897638d051d17965250cbcdecfb6de2a37adfab10ca397cbf02a8de5190df6",
@@ -273,9 +273,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "1d90c6997f7cb9e31ef7af1b7cb41ad8cd59f1423f54c1700473419e667f5edb",
-    "generation": 119,
-    "reason": "Preserve the scalar pointer fallback in the unpublished generation 119"
+    "fingerprint": "9d1650f6a578559d21c2c04ee0d22d11befc0c9fdcce5f7b761729359fb389ea",
+    "generation": 120,
+    "reason": "Validate the Clang reference node kind before dictionary lookup"
   },
   "resolver": {
     "files": {

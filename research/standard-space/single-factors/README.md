@@ -2883,6 +2883,28 @@ python -m abiforge.run.pack_index_returns pack-stacked-aliases.json --stacked-al
 python -m abiforge.run.pack_index_returns pack-stacked-aliases-compact.json --stacked-aliases --backend castxml --reduced
 ```
 
+With `--reference-aliases`, the written return names an alias containing
+references to a pack-selected callback. The four profiles cover every
+inner and outer lvalue or rvalue reference pair. The lvalue-lvalue
+profile uses a fixed callback array and verifies the parentheses before
+its bound. Clang and CastXML retain the compiler's collapsed reference
+kind. A same-named alias in a separate namespace supplies an unchanged
+rvalue reference. Live and saved comparisons recompile each reported
+type against the declaration.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for the tagged reference
+profiles, the ordered declared return types, and `FUNC_RETURN_CHANGED`.
+Both schedules compile every release state. The four profile tags retain
+each written reference pair even where they yield the same reference
+kind. Other contexts, including C++-linkage overloads and dependent or
+incomplete array bounds, have separate coverage obligations.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-reference-aliases.json --reference-aliases --backend clang
+python -m abiforge.run.pack_index_returns pack-reference-aliases-compact.json --reference-aliases --backend castxml --reduced
+```
+
 ### C++26 pack-index expressions
 
 The `pack-index-expression` fixture changes the index in a direct

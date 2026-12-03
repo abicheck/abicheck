@@ -61,6 +61,7 @@ ReturnMode = Literal[
     "alias-chains",
     "decorated-aliases",
     "stacked-aliases",
+    "reference-aliases",
 ]
 
 
@@ -71,6 +72,29 @@ class ReturnProfile(NamedTuple):
 
 
 def return_profiles(mode: ReturnMode) -> dict[str, ReturnProfile]:
+    if mode == "reference-aliases":
+        return {
+            "lvalue_lvalue": ReturnProfile(
+                "api::ArrayLValue",
+                ("int (*(&)[2])(char)", "long (*(&)[2])(char)"),
+                "static api::Table value; return value;",
+            ),
+            "lvalue_rvalue": ReturnProfile(
+                "api::KeepLValue",
+                ("int (*&)(char)", "long (*&)(char)"),
+                "static seed::Selected value = nullptr; return value;",
+            ),
+            "rvalue_lvalue": ReturnProfile(
+                "api::MakeLValue",
+                ("int (*&)(char)", "long (*&)(char)"),
+                "static seed::Selected value = nullptr; return value;",
+            ),
+            "rvalue_rvalue": ReturnProfile(
+                "api::KeepRValue",
+                ("int (*&&)(char)", "long (*&&)(char)"),
+                "static seed::Selected value = nullptr; return static_cast<api::KeepRValue>(value);",
+            ),
+        }
     if mode == "stacked-aliases":
         return {
             "qualified_pointer": ReturnProfile(
@@ -261,7 +285,32 @@ def compile_release(
     library = root / "libprobe.so"
     expr = (str(index), f"0 + {index}")[spelling]
     profiles = return_profiles(mode)
-    if mode in {"decorated-aliases", "stacked-aliases"}:
+    if mode == "reference-aliases":
+        aliases = [
+            "namespace seed { using Selected = Pick<Index, int (*)(char), long (*)(char)>; }",
+            "namespace api {",
+            "using Table = seed::Selected[2];",
+            "using TableRef = Table &;",
+            "typedef TableRef &ArrayLValue;",
+            "using LValue = seed::Selected &;",
+            "using RValue = seed::Selected &&;",
+            "typedef LValue &&KeepLValue;",
+            "using MakeLValue = RValue &;",
+            "typedef RValue &&KeepRValue;",
+            "}",
+            "namespace control {",
+            "using Fixed = Pick<Index, void (*)(short), void (*)(short)>;",
+            "using RValue = Fixed &&;",
+            "typedef RValue &&KeepRValue;",
+            "}",
+        ]
+        stable = "void (*&&)(short)"
+        control = ReturnProfile(
+            "control::KeepRValue",
+            (stable, stable),
+            "static control::Fixed value = nullptr; return static_cast<control::KeepRValue>(value);",
+        )
+    elif mode in {"decorated-aliases", "stacked-aliases"}:
         aliases = [
             "namespace seed { using Selected = Pick<Index, int (*)(char), long (*)(char)>; }",
             "namespace api {",
@@ -580,6 +629,12 @@ def main() -> None:
     )
     modes.add_argument(
         "--stacked-aliases", dest="mode", action="store_const", const="stacked-aliases"
+    )
+    modes.add_argument(
+        "--reference-aliases",
+        dest="mode",
+        action="store_const",
+        const="reference-aliases",
     )
     parser.set_defaults(mode="scalar")
     args = parser.parse_args()

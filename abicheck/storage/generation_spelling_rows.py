@@ -338,8 +338,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "natural_alignment_bits), and a parameter's pointer_depth counted "
         "through a typedef'd pointer as castxml does; no type or name spelling "
         "changes, so no "
-        "rewrite is needed -- an older clang snapshot reads the alignment as "
-        "not captured"
+        "rewrite is needed -- an older clang snapshot reads the alignment as not captured"
     ),
     44: GenerationSpellingChange(
         "PE/Mach-O header-scoped dumps keep the parsed header surface when no "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     117: GenerationSpellingChange("Re-dump pack-selected return alias chains."),
     118: GenerationSpellingChange("Re-dump decorated pack-selected return aliases."),
     119: GenerationSpellingChange("Re-dump composed pack-selected return aliases."),
+    120: GenerationSpellingChange("Re-dump pack-selected reference returns."),
 }

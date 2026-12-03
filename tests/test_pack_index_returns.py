@@ -14,7 +14,11 @@ from abicheck.extract.headers.castxml.pack_index_parameters import (
     pack_index_parameter_type,
     pack_index_return_type,
 )
-from abicheck.extract.headers.pack_index_returns import wrap_pack_index_return
+from abicheck.extract.headers.pack_index_returns import (
+    PackIndexReturn,
+    ReturnIndirection,
+    wrap_pack_index_return,
+)
 from abicheck.model.declarations import Function
 from abicheck.storage.pack_index_parameters import capture_pack_index_returns
 from abicheck.storage.snapshot_codec import save_snapshot
@@ -58,6 +62,19 @@ def test_castxml_pack_return_tracks_ordered_alias_modifiers() -> None:
         assert pack_index_return_type(ctx, unresolved) is None
     ctx.vector_spellings["pack"] = "int"
     assert pack_index_return_type(ctx, "pointee_alias") == "int *"
+
+
+@pytest.mark.parametrize(
+    ("inner", "outer", "reference"),
+    [("&", "&", "&"), ("&", "&&", "&"), ("&&", "&", "&"), ("&&", "&&", "&&")],
+)
+def test_pack_index_return_collapses_outer_reference(
+    inner: ReturnIndirection, outer: ReturnIndirection, reference: str
+) -> None:
+    target = PackIndexReturn("int (*const)(char)", (inner,))
+    assert wrap_pack_index_return(target, outer, ("volatile",)) == (
+        f"int (*const {reference})(char)"
+    )
 
 
 @pytest.mark.parametrize(
@@ -122,6 +139,7 @@ def test_pack_index_return_extension_discards_conflicting_declarations() -> None
         "alias-chains",
         "decorated-aliases",
         "stacked-aliases",
+        "reference-aliases",
     ],
 )
 def test_pack_index_return_compact_schedule(
@@ -151,6 +169,7 @@ def test_pack_index_return_compact_schedule(
         "alias-chains",
         "decorated-aliases",
         "stacked-aliases",
+        "reference-aliases",
     ],
 )
 def test_pack_index_returns_survive_live_and_saved_comparison(
@@ -198,6 +217,11 @@ def test_pack_index_returns_survive_live_and_saved_comparison(
                 f for f in snapshot.declarations.functions if f.name == CONTROL
             )
             assert control.resolved_pack_index_return == "void (*(*)[2])(short)"
+        elif mode == "reference-aliases":
+            control = next(
+                f for f in snapshot.declarations.functions if f.name == CONTROL
+            )
+            assert control.resolved_pack_index_return == "void (*&&)(short)"
         save_snapshot(snapshot, path)
         if index == spelling == 0:
             for function in snapshot.declarations.functions:

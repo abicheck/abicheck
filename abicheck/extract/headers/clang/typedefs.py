@@ -31,7 +31,7 @@ from ....model.abi_fundamental import AbiFundamental
 from ....model.fact import Fact
 from ....model.fundamental_type import is_fundamental_type_spelling
 from ...builtin_abi import builtin_type_fact
-from ..pack_index_returns import AliasReturnModifier, PackIndexReturn
+from ..pack_index_returns import AliasReturnModifier, PackIndexReturn, ReturnIndirection
 from .ast_inner import ast_inner
 from .context import _Decl, is_builtin_file
 from .qualifiers import desugared_qualtype
@@ -95,7 +95,15 @@ def pack_index_alias_target(node: dict[str, Any]) -> str | None:
 
 
 _PACK_ALIAS_WRAPPERS = {"ElaboratedType", "TemplateSpecializationType", "TypedefType"}
-_RETURN_ALIAS_MODIFIERS = {"QualType", "PointerType", "ConstantArrayType"}
+_RETURN_ALIAS_INDIRECTION: dict[str, ReturnIndirection] = {
+    "PointerType": "*",
+    "LValueReferenceType": "&",
+    "RValueReferenceType": "&&",
+}
+_RETURN_ALIAS_MODIFIERS = {
+    "QualType",
+    "ConstantArrayType",
+} | _RETURN_ALIAS_INDIRECTION.keys()
 
 
 def decorated_pack_return_alias(node: dict[str, Any]) -> PackIndexReturn | None:
@@ -128,8 +136,8 @@ def decorated_pack_return_alias(node: dict[str, Any]) -> PackIndexReturn | None:
 
 def _return_alias_modifier(node: dict[str, Any]) -> AliasReturnModifier | None:
     kind = node.get("kind")
-    if kind == "PointerType":
-        return "*"
+    if isinstance(kind, str) and (indirection := _RETURN_ALIAS_INDIRECTION.get(kind)):
+        return indirection
     if kind == "ConstantArrayType":
         extent = node.get("size")
         return extent if type(extent) is int and extent > 0 else None

@@ -9,21 +9,22 @@ from ....model.fundamental_type import is_fundamental_type_spelling
 from ..pack_index_returns import (
     AliasReturnModifier,
     PackIndexReturn,
+    ReturnIndirection,
     wrap_pack_index_return,
 )
 from .context import CastxmlParserContext
 
-_RETURN_INDIRECTION = {
+_RETURN_INDIRECTION: dict[str, ReturnIndirection] = {
     "PointerType": "*",
     "ReferenceType": "&",
     "RValueReferenceType": "&&",
 }
-_ALIAS_MODIFIERS = {"CvQualifiedType", "PointerType", "ArrayType"}
+_ALIAS_MODIFIERS = {"CvQualifiedType", "ArrayType"} | _RETURN_INDIRECTION.keys()
 
 
 def _return_alias_modifier(modifier: Element) -> AliasReturnModifier | None:
-    if modifier.tag == "PointerType":
-        return "*"
+    if indirection := _RETURN_INDIRECTION.get(modifier.tag):
+        return indirection
     if modifier.tag == "ArrayType":
         last = modifier.get("max", "")
         if modifier.get("min") == "0" and last.isdecimal() and len(last) <= 20:

@@ -18,7 +18,8 @@ _CALLABLE_POINTER_TAIL = re.compile(
     rf"\s*(?P<cv>{_CV}(?:\s+{_CV})*)?\s*(?P<bound>\[[0-9]+\])?(?=\)\s*\()"
 )
 
-AliasReturnModifier = Literal["*"] | int | tuple[str, ...]
+ReturnIndirection = Literal["*", "&", "&&"]
+AliasReturnModifier = ReturnIndirection | int | tuple[str, ...]
 
 
 class PackIndexReturn(NamedTuple):
@@ -82,23 +83,39 @@ def _compose_callable(
 ) -> str | None:
     suffix = bound + suffix
     is_array = bool(bound)
+    reference = ""
     for modifier in modifiers:
-        if isinstance(modifier, tuple):
-            cv.update(modifier)
+        if modifier in ("&", "&&"):
+            # A reference applied to an alias collapses with any inner reference.
+            reference = "&" if "&" in (reference, modifier) else "&&"
+        elif isinstance(modifier, tuple):
+            # Cv introduced through a reference alias does not qualify its referent.
+            if not reference:
+                cv.update(modifier)
+        elif modifier == "":
+            continue
+        elif reference:
+            return None
         elif isinstance(modifier, int):
             if modifier <= 0:
                 return None
             suffix = f"[{modifier}]" + suffix
             is_array = True
-        elif modifier:
+        else:
             if cv:
                 prefix += " ".join(q for q in ("const", "volatile") if q in cv) + " "
                 cv.clear()
-            # A pointer or reference to an array binds inside the array suffix.
+            # A pointer to an array binds inside the array suffix.
             if is_array:
                 prefix += f"({modifier}"
                 suffix = ")" + suffix
             else:
                 prefix += modifier
             is_array = False
-    return prefix + " ".join(q for q in ("const", "volatile") if q in cv) + suffix
+    qualifiers = " ".join(q for q in ("const", "volatile") if q in cv)
+    if reference:
+        if qualifiers:
+            qualifiers += " "
+        if is_array:
+            reference = f"({reference})"
+    return prefix + qualifiers + reference + suffix
