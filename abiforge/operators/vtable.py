@@ -46,6 +46,7 @@ VTABLE_OPERATORS: tuple[EditOp, ...] = (
             _VTABLE,
         ),
         **_BREAKING,
+        edit_classes=("class_virtual/vfunc_appended",),
     ),
     _op(
         "method_became_virtual",
@@ -67,6 +68,7 @@ VTABLE_OPERATORS: tuple[EditOp, ...] = (
             _VTABLE,
         ),
         **_BREAKING,
+        edit_classes=("class_virtual/method_became_virtual",),
     ),
     _op(
         "method_became_nonvirtual",
@@ -83,6 +85,7 @@ VTABLE_OPERATORS: tuple[EditOp, ...] = (
             _VTABLE,
         ),
         **_BREAKING,
+        edit_classes=("class_virtual/method_became_nonvirtual",),
     ),
     _op(
         "override_added",
@@ -101,6 +104,7 @@ VTABLE_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"FUNC_ADDED"}),
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE_WITH_RISK",
+        edit_classes=("class_virtual/override_added",),
     ),
     _op(
         "override_removed",
@@ -116,6 +120,7 @@ VTABLE_OPERATORS: tuple[EditOp, ...] = (
         "no longer links",
         any_of=(frozenset({"FUNC_REMOVED", "FUNC_REMOVED_ELF_ONLY"}),),
         **_BREAKING,
+        edit_classes=("class_virtual/override_removed",),
     ),
     _op(
         "virtual_became_final",
@@ -130,6 +135,7 @@ VTABLE_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"FUNC_BECAME_FINAL"}),
         verdict_min="API_BREAK",
         verdict_max="API_BREAK",
+        edit_classes=("class_virtual/final_specifier_change",),
     ),
     _op(
         "virtual_lost_final",
@@ -145,6 +151,7 @@ VTABLE_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"FUNC_LOST_FINAL"}),
         verdict_min="COMPATIBLE_WITH_RISK",
         verdict_max="COMPATIBLE_WITH_RISK",
+        edit_classes=("class_virtual/final_specifier_change",),
     ),
     _op(
         "destructor_became_virtual",
@@ -166,6 +173,7 @@ VTABLE_OPERATORS: tuple[EditOp, ...] = (
             _VTABLE,
         ),
         **_BREAKING,
+        edit_classes=("class_virtual/virtual_dtor_added",),
     ),
     _op(
         "destructor_became_nonvirtual",
@@ -187,6 +195,7 @@ VTABLE_OPERATORS: tuple[EditOp, ...] = (
             _VTABLE,
         ),
         **_BREAKING,
+        edit_classes=("class_virtual/virtual_dtor_removed",),
     ),
     _op(
         "key_function_inlined",
@@ -225,6 +234,7 @@ VTABLE_OPERATORS: tuple[EditOp, ...] = (
                 "name: dyld fails to load them",
             ),
         ),
+        edit_classes=("class_virtual/key_function_change",),
     ),
     _op(
         "override_return_became_covariant",
@@ -244,6 +254,7 @@ VTABLE_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"FUNC_RETURN_COVARIANT_NARROWED"}),
         verdict_min="COMPATIBLE_WITH_RISK",
         verdict_max="COMPATIBLE_WITH_RISK",
+        edit_classes=("class_virtual/vfunc_return_covariant",),
     ),
     _op(
         "last_virtual_removed",
@@ -260,5 +271,6 @@ VTABLE_OPERATORS: tuple[EditOp, ...] = (
             _OFFSET | _SIZE,
         ),
         **_BREAKING,
+        edit_classes=("class_virtual/lost_polymorphism",),
     ),
 )

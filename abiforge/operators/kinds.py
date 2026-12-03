@@ -79,6 +79,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         "invalidating the size reserved by consumers for derived objects",
         constructs=("struct",),
         expected=frozenset({"TYPE_FIELD_ADDED"}),
+        edit_classes=("struct/insert_tail_shifts",),
     ),
     _op(
         "diamond_construction_tables_reordered",
@@ -93,6 +94,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
             _elf(c) or ("requires ELF64" if c.flags.bits == 32 else None)
         ),
         host_arch=frozenset({"x86_64", "amd64"}),
+        edit_classes=("inheritance/base_reorder",),
     ),
     _op(
         "virtual_bases_reordered",
@@ -102,6 +104,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         "places at the end of KVD and the vbase offsets in KVD's vtable are "
         "reassigned, so code compiled against the old order reaches the wrong base",
         expected=frozenset({"VIRTUAL_BASE_OFFSET_CHANGED"}),
+        edit_classes=("inheritance/base_reorder",),
     ),
     _op(
         "secondary_base_became_polymorphic",
@@ -131,6 +134,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
                 "shows as the vtable slot count growing",
             ),
         ),
+        edit_classes=("inheritance/base_layout_changed",),
     ),
     _op(
         "reserved_field_used",
@@ -140,6 +144,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         "the layout is unchanged",
         expected=frozenset({"USED_RESERVED_FIELD"}),
         **_COMPAT,
+        edit_classes=("struct/member_rename",),
     ),
     _op(
         "inline_namespace_version_bumped",
@@ -170,6 +175,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         "experimental copy: purely additive",
         expected=frozenset({"EXPERIMENTAL_GRADUATED"}),
         **_COMPAT,
+        edit_classes=("function/function_added",),
     ),
     _op(
         "experimental_api_removed",
@@ -182,6 +188,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         "kx::experimental::kx_g is removed with no stable replacement: binaries "
         "that used the experimental API no longer load",
         expected=frozenset({"EXPERIMENTAL_REMOVED_WITHOUT_REPLACEMENT"}),
+        edit_classes=("function/function_removed",),
         # A source-namespace fact: abicheck reads it from declarations (DWARF
         # or headers), never from a bare export table (in_source_declaration_index).
     ),
@@ -206,6 +213,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         "kc::kc_swap becomes a function object: calls still compile, but the "
         "function symbol is gone and a variable takes its name",
         expected=frozenset({"CPO_KIND_CHANGED"}),
+        edit_classes=("function/function_removed",),
     ),
     _op(
         "template_return_argument_changed",
@@ -224,6 +232,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         "of a non-template function is not mangled, so the symbol stays and "
         "old callers read 4 bytes of an 8-byte value",
         expected=frozenset({"TEMPLATE_RETURN_TYPE_CHANGED"}),
+        edit_classes=("function/return_retyped",),
     ),
     _op(
         "template_param_argument_changed",
@@ -237,6 +246,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         "carries no parameter types, so old callers still bind and pass the "
         "wrong-sized argument",
         expected=frozenset({"TEMPLATE_PARAM_TYPE_CHANGED"}),
+        edit_classes=("function/param_retyped",),
     ),
     _op(
         "field_retyped_abi_equivalent",
@@ -248,6 +258,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         precondition=_lp64,
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE_WITH_RISK",
+        edit_classes=("struct/retype_same_layout",),
     ),
     _op(
         "declared_function_lost_definition",
@@ -277,6 +288,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
             ),
         ),
         **_BINARY,
+        edit_classes=("function/export_declaration_mismatch",),
     ),
     _op(
         "declared_function_export_became_c_namesake",
@@ -321,6 +333,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
             ),
         ),
         **_BINARY,
+        edit_classes=("function/export_declaration_mismatch",),
     ),
     _op(
         "deduced_lambda_return_named",
@@ -385,6 +398,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"UNNAMED_TYPE_IN_PUBLIC_ABI"}),
         **_RISK,
         **_BINARY,
+        edit_classes=("function/function_added",),
     ),
     _op(
         "pimpl_member_renamed_under_inline_body",
@@ -421,6 +435,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         "that bound the AVX2 entry points no longer load",
         expected=frozenset({"CPU_DISPATCH_ISA_DROPPED"}),
         **_BINARY,
+        edit_classes=("function/function_removed",),
     ),
     _op(
         "handle_typedef_retargeted",
@@ -433,6 +448,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="API_BREAK",
         verdict_max=None,
         **_HEADERS,
+        edit_classes=("typedef/retarget_pointee",),
     ),
     _op(
         "opaque_record_defined",
@@ -449,6 +465,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="COMPATIBLE",
         verdict_max=None,
         **_HEADERS,
+        edit_classes=("struct/record_defined",),
     ),
     _op(
         "overload_retyped",
@@ -467,6 +484,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         "gone, and recompiled calls with an int argument become ambiguous",
         expected=frozenset({"OVERLOAD_SET_REROUTED"}),
         **_BINARY,
+        edit_classes=("function/param_retyped",),
     ),
     _op(
         "version_sentinel_typedef_bumped",
@@ -479,6 +497,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="COMPATIBLE",
         verdict_max="API_BREAK",
         **_HEADERS,
+        edit_classes=("typedef/typedef_renamed",),
     ),
     _op(
         "explicit_instantiation_dropped",
@@ -495,6 +514,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         "declares the template, so callers compile and then fail to link or load",
         expected=frozenset({"INSTANTIATION_MISSING_FROM_BINARY"}),
         **_BINARY,
+        edit_classes=("template/instantiation_dropped",),
     ),
     _op(
         "exported_instantiation_default_changed",
@@ -514,6 +534,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"DEFAULT_TEMPLATE_ARG_CHANGED"}),
         verdict_min="BREAKING",
         **_BINARY,
+        edit_classes=("template/default_argument_change",),
     ),
     _op(
         "struct_became_class",
@@ -525,6 +546,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE_WITH_RISK",
         **_HEADERS,
+        edit_classes=("struct/record_kind_change",),
     ),
     _op(
         "tag_type_renamed",
@@ -564,6 +586,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
                 "(catalog tag_type_renamed impact), not the tag rename",
             ),
         ),
+        edit_classes=("template/argument_renamed",),
     ),
     _op(
         "mandatory_template_param_added",
@@ -577,6 +600,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         "KMb gains a template parameter with no default: every use must name "
         "it, and kmb_use re-mangles",
         expected=frozenset({"MANDATORY_TEMPLATE_PARAM_ADDED"}),
+        edit_classes=("template/param_added_mandatory",),
     ),
     _op(
         "nonpod_field_added_in_tail_padding",
@@ -593,6 +617,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         precondition=_no_pack,
         verdict_min="COMPATIBLE_WITH_RISK",
         verdict_max=None,
+        edit_classes=("struct/insert_tail_absorbed",),
     ),
     _op(
         "polymorphic_type_added_without_virtual_dtor",
@@ -609,6 +634,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"POLYMORPHIC_TYPE_NON_VIRTUAL_DTOR"}),
         **_RISK,
         **_HEADERS,
+        edit_classes=("class_virtual/polymorphic_class_added",),
     ),
     _op(
         "stl_by_value_api_added",
@@ -647,6 +673,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
             None if c.objfmt == "elf" else "class visibility is an ELF export attribute"
         ),
         **_BINARY,
+        edit_classes=("class_virtual/vtable_symbol_visibility",),
     ),
     # Per-side evidence (``EditOp.new_evidence``): the library is unchanged,
     # only what the new side's dump is given differs.
@@ -662,5 +689,6 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         new_evidence="dwarf",
         verdict_min="NO_CHANGE",
         verdict_max="COMPATIBLE",
+        constructs=("compile_option",),
     ),
 )

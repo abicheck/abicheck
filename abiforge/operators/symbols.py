@@ -53,6 +53,7 @@ _POINTEE_QUALIFIERS = (
         expected=frozenset({"FUNC_RETURN_POINTEE_QUALIFIER_REMOVED"}),
         **_RISK,
         **_HEADERS,
+        edit_classes=("function/return_pointee_cv",),
     ),
     _op(
         "return_deep_pointee_const_removed",
@@ -69,6 +70,7 @@ _POINTEE_QUALIFIERS = (
         expected=frozenset({"FUNC_RETURN_POINTEE_QUALIFIER_CHANGED"}),
         **_SOURCE_BREAK,
         **_HEADERS,
+        edit_classes=("function/return_pointee_cv",),
     ),
     _op(
         "param_pointee_const_to_volatile",
@@ -83,6 +85,7 @@ _POINTEE_QUALIFIERS = (
         expected=frozenset({"PARAM_POINTEE_QUALIFIER_CHANGED"}),
         **_SOURCE_BREAK,
         **_HEADERS,
+        edit_classes=("function/param_pointee_cv",),
     ),
     _op(
         "var_alignment_raised",
@@ -95,6 +98,7 @@ _POINTEE_QUALIFIERS = (
         "aligned(16) -> aligned(64): a consumer's copy-relocated g_al keeps the "
         "old alignment while the library may now assume 64",
         expected=frozenset({"VAR_ALIGNMENT_CHANGED"}),
+        edit_classes=("variable/alignment_change",),
     ),
 )
 
@@ -135,6 +139,8 @@ _EXPORTS = (
         ),
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE_WITH_RISK",
+        constructs=("variable",),
+        edit_classes=("variable/export_declaration_mismatch",),
     ),
 )
 
@@ -161,6 +167,7 @@ _CONVENTIONS = (
         expected=frozenset({"CALLING_CONVENTION_CHANGED"}),
         precondition=_x86_64_gnu,
         **_HEADERS,
+        edit_classes=("function/calling_convention_change",),
     ),
     _op(
         "func_contract_attribute_added",
@@ -176,6 +183,7 @@ _CONVENTIONS = (
         expected=frozenset({"FUNC_CONTRACT_ATTRIBUTE_ADDED"}),
         **_RISK,
         **_HEADERS,
+        edit_classes=("function/attribute_change",),
     ),
     _op(
         "func_contract_attribute_removed",
@@ -189,6 +197,7 @@ _CONVENTIONS = (
         expected=frozenset({"FUNC_CONTRACT_ATTRIBUTE_REMOVED"}),
         **_RISK,
         **_HEADERS,
+        edit_classes=("function/attribute_change",),
     ),
     _op(
         "func_exception_spec_widened",
@@ -214,6 +223,7 @@ _CONVENTIONS = (
         ),
         **_RISK,
         **_HEADERS,
+        edit_classes=("function/exception_spec_change",),
     ),
 )
 
@@ -239,6 +249,7 @@ _EXPORT_GAINED = (
         ),
         **_COMPAT_ONLY,
         **_HEADERS,
+        edit_classes=("function/export_declaration_mismatch",),
     ),
     _op(
         "inline_function_outlined",
@@ -253,6 +264,7 @@ _EXPORT_GAINED = (
         expected=frozenset({"FUNC_LOST_INLINE"}),
         **_COMPAT_ONLY,
         **_HEADERS,
+        edit_classes=("function/became_out_of_line",),
     ),
 )
 
@@ -271,6 +283,7 @@ _VA_LIST = (
         "now reads a va_list through it",
         expected=frozenset({"PARAM_BECAME_VA_LIST"}),
         **_HEADERS,
+        edit_classes=("function/param_retyped",),
     ),
     _op(
         "param_lost_va_list",
@@ -285,6 +298,7 @@ _VA_LIST = (
         "no longer reads the caller's va_list through it",
         expected=frozenset({"PARAM_LOST_VA_LIST"}),
         **_HEADERS,
+        edit_classes=("function/param_retyped",),
     ),
 )
 
@@ -301,6 +315,8 @@ _VALUES_AND_NAMES = (
         "now decodes as WIDGET_B, and old callers pass the old values",
         expected=frozenset({"SERIALIZATION_TAG_CHANGED", "ENUM_MEMBER_VALUE_CHANGED"}),
         **_HEADERS,
+        constructs=("enum",),
+        edit_classes=("enum/enumerator_values_swapped",),
     ),
     _op(
         "symbols_prefixed_batch",
@@ -334,6 +350,7 @@ _VALUES_AND_NAMES = (
                 "is paired as a likely rename from symbols alone",
             ),
         ),
+        edit_classes=("function/function_renamed",),
     ),
     _op(
         "internal_table_grown",
@@ -346,6 +363,8 @@ _VALUES_AND_NAMES = (
         "a reserved-name exported array doubles: a consumer's copy relocation "
         "reserves the old 16 bytes, and the library now writes 32 there",
         expected=frozenset({"SYMBOL_SIZE_CHANGED_INTERNAL"}),
+        constructs=("variable",),
+        edit_classes=("variable/size_grows",),
     ),
 )
 

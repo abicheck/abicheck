@@ -45,6 +45,7 @@ VARIABLE_OPERATORS: tuple[EditOp, ...] = (
         "long long -> int: the object shrinks 8 -> 4 bytes, but a consumer's "
         "copy relocation and every access it compiled still use 8",
         any_of=(frozenset({"VAR_TYPE_CHANGED", "SYMBOL_SIZE_CHANGED"}),),
+        edit_classes=("variable/size_shrinks",),
     ),
     _op(
         "object_retyped_same_size",
@@ -58,6 +59,7 @@ VARIABLE_OPERATORS: tuple[EditOp, ...] = (
         "int -> unsigned: the size and symbol stay, but the value range old "
         "code reads and writes changes",
         expected=frozenset({"VAR_TYPE_CHANGED"}),
+        edit_classes=("variable/retyped_same_size",),
     ),
     _op(
         "object_became_weak",
@@ -85,6 +87,7 @@ VARIABLE_OPERATORS: tuple[EditOp, ...] = (
             ),
         ),
         **_AT_MOST_RISK,
+        edit_classes=("variable/binding_change",),
     ),
     _op(
         "object_renamed",
@@ -97,6 +100,7 @@ VARIABLE_OPERATORS: tuple[EditOp, ...] = (
         ),
         "g_vold becomes g_vnew: consumers referencing g_vold fail to load",
         any_of=(_REMOVED,),
+        edit_classes=("variable/variable_renamed",),
     ),
     _op(
         "object_became_inline_variable",
@@ -135,6 +139,7 @@ VARIABLE_OPERATORS: tuple[EditOp, ...] = (
             ),
         ),
         **_AT_MOST_RISK,
+        edit_classes=("variable/became_inline",),
     ),
     _op(
         "object_moved_version_node",
@@ -150,5 +155,6 @@ VARIABLE_OPERATORS: tuple[EditOp, ...] = (
         "against the old library asks for g_obj@LIBEDIT_1.0 and fails to load",
         roles=("build.vscript", "elf.obj"),
         expected=frozenset({"SYMBOL_MOVED_VERSION_NODE"}),
+        edit_classes=("variable/version_change",),
     ),
 )

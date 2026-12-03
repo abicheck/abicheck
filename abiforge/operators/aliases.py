@@ -37,6 +37,7 @@ _TYPEDEFS = (
         "tds_use(TdS) re-mangles from tds_use(int) to tds_use(unsigned), so old "
         "callers' symbol is gone",
         **_REMANGLED,
+        edit_classes=("typedef/retarget_same_size",),
     ),
     _op(
         "typedef_added",
@@ -48,6 +49,7 @@ _TYPEDEFS = (
         "a new typedef is declared: nothing existing changes",
         verdict_min="NO_CHANGE",
         verdict_max="COMPATIBLE",
+        edit_classes=("typedef/typedef_added",),
     ),
     _op(
         "typedef_respelled_as_alias",
@@ -57,6 +59,7 @@ _TYPEDEFS = (
         "name, so nothing changes",
         verdict_min="NO_CHANGE",
         verdict_max="NO_CHANGE",
+        edit_classes=("typedef/respelled",),
     ),
 )
 
@@ -69,6 +72,7 @@ _TEMPLATES = (
         "nothing existing changes",
         verdict_min="NO_CHANGE",
         verdict_max="COMPATIBLE",
+        edit_classes=("template/template_added",),
     ),
     _op(
         "template_param_added_defaulted",
@@ -82,6 +86,7 @@ _TEMPLATES = (
         "compiles, but it is now TpA<int, int>, so tpa_use re-mangles and old "
         "callers' symbol is gone",
         **_REMANGLED,
+        edit_classes=("template/param_added_defaulted",),
     ),
     _op(
         "template_param_removed",
@@ -94,6 +99,7 @@ _TEMPLATES = (
         "TpR loses its defaulted parameter: TpR<int> was TpR<int, int>, so "
         "tpr_use re-mangles and old callers' symbol is gone",
         **_REMANGLED,
+        edit_classes=("template/param_removed",),
     ),
     _op(
         "template_nontype_param_retyped",
@@ -106,6 +112,7 @@ _TEMPLATES = (
         "TpK's non-type parameter becomes long: TpK<2> mangles its argument as "
         "a long, so tpk_use re-mangles and old callers' symbol is gone",
         **_REMANGLED,
+        edit_classes=("template/param_retyped",),
     ),
     _op(
         "template_instantiation_added",
@@ -124,6 +131,7 @@ _TEMPLATES = (
         expected=frozenset({"FUNC_ADDED"}),
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE",
+        edit_classes=("template/instantiation_added",),
     ),
     _op(
         "template_specialization_added",
@@ -144,6 +152,7 @@ _TEMPLATES = (
         "copy of the primary, so tps<int> behaves differently on each side",
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE_WITH_RISK",
+        edit_classes=("template/specialization_added",),
     ),
     _op(
         "template_specialization_removed",
@@ -157,6 +166,7 @@ _TEMPLATES = (
         "the explicit specialization tpz<int> goes: old consumers that called "
         "it hold an undefined reference to its symbol and fail to load",
         any_of=(_REMOVED,),
+        edit_classes=("template/specialization_removed",),
     ),
 )
 

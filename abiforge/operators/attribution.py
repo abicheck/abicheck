@@ -107,6 +107,7 @@ ATTRIBUTION_OPERATORS: tuple[EditOp, ...] = (
         rules=(_PRIVACY_UNSEEN,),
         claims=_S_PRIVATE,
         witnesses=1,
+        edit_classes=("struct/insert_middle_shifts",),
     ),
     EditOp(
         "public_record_grew",
@@ -125,6 +126,7 @@ ATTRIBUTION_OPERATORS: tuple[EditOp, ...] = (
             ),
         ),
         witnesses=1,
+        edit_classes=("struct/insert_middle_shifts",),
     ),
     EditOp(
         "func_removed_and_private_record_grew",
@@ -151,5 +153,6 @@ ATTRIBUTION_OPERATORS: tuple[EditOp, ...] = (
             *_S_PRIVATE,
         ),
         witnesses=1,
+        edit_classes=("function/function_removed", "struct/insert_middle_shifts"),
     ),
 )
