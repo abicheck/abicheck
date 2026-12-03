@@ -23,9 +23,10 @@ first cohort has to be one ``SemanticIR`` already covers *completely* rather
 than one that would need new extraction work to migrate. Typedefs are the
 only family where the IR carries the whole of what the detector needs and
 nothing it does not: identity (``EntityId``, resolved by both header-AST
-backends since Phase 2's twelfth slice) plus exactly one payload fact
+backends since Phase 2's twelfth slice) plus its underlying type spelling
 (``CanonicalEntity.canonical_spelling`` -- for a typedef, its resolved
-underlying type, which is precisely the value this detector compares).
+underlying type). A CastXML occurrence can also carry Clang's observation
+of its target's ref and exception qualifiers.
 Records carry layout facts the IR does not yet model; functions need a
 canonical signature spelling whose cross-backend agreement is its own open
 question; constants' payload is a value literal, not a type spelling. Each
@@ -55,6 +56,7 @@ from ..diff_helpers import (
     typedef_flat_map_is_dwarf_qualified,
     typedef_side_trusts_qualified,
 )
+from ..model.availability import FactStatus
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarator_qualifiers import canonicalize_literal_exception_suffix
 from ..model.fact import Fact
@@ -409,6 +411,19 @@ def diff_typedefs(
             else:
                 old_type = _underlying(old_index, shared_id)
                 new_type = _underlying(new_index, shared_id)
+                old_suffix = old_index.ir.occurrences[shared_id].callable_alias_suffix
+                new_suffix = new_index.ir.occurrences[shared_id].callable_alias_suffix
+                # An older snapshot or a failed join cannot establish an empty suffix.
+                if (
+                    old_suffix.status is FactStatus.PRESENT
+                    and old_suffix.value is not None
+                    and new_suffix.status is FactStatus.PRESENT
+                    and new_suffix.value is not None
+                    and old_type != _UNRESOLVED_TYPE_SENTINEL
+                    and new_type != _UNRESOLVED_TYPE_SENTINEL
+                ):
+                    old_type += old_suffix.value
+                    new_type += new_suffix.value
                 description = (
                     f"Typedef base type changed: {bare_alias}{qualified_suffix}"
                 )

@@ -16,6 +16,11 @@ from xml.etree.ElementTree import Element, SubElement
 
 import pytest
 
+from abicheck.extract.headers.castxml.callable_alias_suffixes import (
+    callable_alias_candidates,
+    decode_callable_alias_suffixes,
+    resolve_callable_alias_suffixes,
+)
 from abicheck.extract.headers.castxml.clang_semantics import (
     SEMANTICS_ATTR,
     CastxmlClangSemantics,
@@ -357,3 +362,70 @@ def test_call_traits_join_only_when_the_slot_can_use_it(layout, argument, needs_
         + "</Function></CastXML>"
     )
     assert has_exported_record_argument(root, frozenset({"api"})) is needs_traits
+
+
+def test_castxml_callable_alias_join_requires_one_scoped_target() -> None:
+    root = Element("CastXML")
+    SubElement(root, "Namespace", id="_global", name="::")
+    SubElement(root, "Namespace", id="_anonymous", context="_global")
+    SubElement(root, "Function", id="_local", context="_global")
+    SubElement(root, "FunctionType", id="_function")
+    SubElement(root, "PointerType", id="_pointer", type="_function")
+    for name, id_, context, target in (
+        ("Plain", "_plain", "_global", "_pointer"),
+        ("DuplicateXML", "_duplicate1", "_global", "_pointer"),
+        ("DuplicateXML", "_duplicate2", "_global", "_pointer"),
+        ("DuplicateClang", "_ambiguous", "_global", "_pointer"),
+        ("Hidden", "_hidden", "_anonymous", "_pointer"),
+        ("Local", "_nested", "_local", "_pointer"),
+        ("Derived", "_derived", "_global", "_plain"),
+    ):
+        SubElement(
+            root, "Typedef", id=id_, name=name, context=context, type=target, file="api"
+        )
+
+    def declaration(name: str, spelling: str, **proto_fields) -> dict:
+        proto = {
+            "kind": "FunctionProtoType",
+            "cc": "cdecl",
+            "type": {"qualType": spelling},
+        }
+        proto.update(proto_fields)
+        return {
+            "kind": "TypeAliasDecl",
+            "name": name,
+            "inner": [{"kind": "PointerType", "inner": [proto]}],
+        }
+
+    candidates = callable_alias_candidates(root, {"api"})
+    assert candidates == {
+        ("Plain",): ("_plain", "PointerType"),
+        ("DuplicateClang",): ("_ambiguous", "PointerType"),
+    }
+    proto = declaration("Plain", "int (int)")
+    clang = {
+        "inner": [
+            {
+                "kind": "LinkageSpecDecl",
+                "inner": [
+                    proto,
+                    declaration("Hidden", "int (int)"),
+                    declaration("DuplicateClang", "int (int)"),
+                    declaration(
+                        "DuplicateClang", "int (int) noexcept", exceptionSpec="noexcept"
+                    ),
+                ],
+            }
+        ]
+    }
+    assert resolve_callable_alias_suffixes(clang, candidates) == {"_plain": ""}
+    proto["inner"][0]["inner"][0].update(
+        exceptionSpec="noexcept", type={"qualType": "int (int) noexcept"}
+    )
+    assert resolve_callable_alias_suffixes(clang, candidates) == {"_plain": " noexcept"}
+    proto["inner"][0]["inner"][0]["type"]["qualType"] = (
+        "int (int) noexcept(sizeof(int) > 0)"
+    )
+    assert resolve_callable_alias_suffixes(clang, candidates) == {}
+    assert decode_callable_alias_suffixes({"_plain": None}) is None
+    assert decode_callable_alias_suffixes({"_plain": ""}) == {"_plain": ""}

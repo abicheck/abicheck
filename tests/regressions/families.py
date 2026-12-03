@@ -372,6 +372,7 @@ FAMILIES: dict[str, Family] = {
             harness_tests=(
                 "tests/test_type_spelling_differential_matrix.py",
                 "tests/test_parameter_interactions.py",
+                "tests/test_callable_aliases.py",
             ),
             planned_reason="",
         ),

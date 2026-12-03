@@ -77,8 +77,12 @@ a `const &` member function pointer and an `&&` member function pointer.
 Each profile checks all 36 ordered pairs of absent, `noexcept(false)`,
 `noexcept(0)`, bare `noexcept`, `noexcept(true)` and `noexcept(1)`.
 GCC 14 and Clang 19 each compile an exact type equality assertion for
-every pair. The Clang header backend compares the alias declarations
-with one stable ELF export. Separate edits change the pointer's own
+every pair. The Clang and CastXML header backends compare the alias
+declarations with one stable ELF export. CastXML records the ref and
+exception qualifier observations through a Clang AST joined to the
+scoped alias declaration. A saved snapshot with no observation can
+still establish a change through the ordinary typedef target spelling.
+Separate edits change the pointer's own
 `const`, the receiver's `const` or ref qualifier, the owning class or the
 argument type.
 
@@ -86,12 +90,22 @@ The [Lean theorem](../../../formal/lean/AbiLean/CallableAliases.lean)
 proves a minimum of four pairs per profile to preserve both ordered
 exception type states. The reduced replay still runs the ten other edits
 and the full reference replay still checks every producer spelling.
-CastXML alias target qualifiers, nested callable types and general
-constant expressions in exception specifications remain open.
+
+For each member pointer alias form, the joint matrix crosses absent,
+`&` and `&&` receiver ref qualifiers with the six literal spellings.
+It checks 324 ordered pairs. The same Lean module proves that 36 are
+necessary and sufficient to retain the ordered pair of receiver and
+exception states. The native CastXML replay checks both schedules.
+The C++11 and C++14 replay measures the receiver ref qualifier alone.
+All nine ordered pairs are needed for that observation.
+Alias chains, nested callable types, general constant expressions and
+aliases that the two frontends cannot join uniquely remain open.
 
 ```sh
 python -m abiforge.run.callable_aliases aliases-full.json --std c++23 --cc clang++
 python -m abiforge.run.callable_aliases aliases-reduced.json --std c++23 --cc clang++ --reduced
+python -m abiforge.run.callable_aliases members-full.json --std c++23 --cc clang++ --backend castxml --member-combinations
+python -m abiforge.run.callable_aliases members-reduced.json --std c++23 --cc clang++ --backend castxml --member-combinations --reduced
 ```
 
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),

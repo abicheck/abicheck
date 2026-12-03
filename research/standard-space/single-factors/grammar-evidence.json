@@ -439,6 +439,22 @@
         "reference": 36,
         "minimum": 4
       }
+    ],
+    "callable-member-aliases": [
+      {
+        "proof": "formal/lean/AbiLean/CallableAliases.lean#minimum_member_rows",
+        "observation": "Ordered receiver ref qualifiers and exception type states for each fixed member pointer alias form",
+        "reference": 324,
+        "minimum": 36
+      }
+    ],
+    "callable-member-aliases-ref-only": [
+      {
+        "proof": "formal/lean/AbiLean/CallableAliases.lean#minimum_ref_only_rows",
+        "observation": "Ordered receiver ref qualifiers for each fixed member pointer alias form before C++17",
+        "reference": 9,
+        "minimum": 9
+      }
     ]
   },
   "replays": [
@@ -573,6 +589,222 @@
         "clang++ 19.1.7 compiler oracle / Clang 19.1.7 headers"
       ],
       "schedule": "callable-alias-noexcept"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "typedef-name",
+        "ref-qualifier",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml",
+        "--member-combinations"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / CastXML with Clang 19.1.7",
+        "clang++ 19.1.7 / CastXML with Clang 19.1.7"
+      ],
+      "schedule": "callable-member-aliases-ref-only"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "typedef-name",
+        "ref-qualifier",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml",
+        "--member-combinations"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / CastXML with Clang 19.1.7",
+        "clang++ 19.1.7 / CastXML with Clang 19.1.7"
+      ],
+      "schedule": "callable-member-aliases-ref-only"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "typedef-name",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / CastXML with Clang 19.1.7",
+        "clang++ 19.1.7 / CastXML with Clang 19.1.7"
+      ],
+      "schedule": "callable-alias-noexcept"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "typedef-name",
+        "noexcept-specifier",
+        "ref-qualifier",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml",
+        "--member-combinations"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / CastXML with Clang 19.1.7",
+        "clang++ 19.1.7 / CastXML with Clang 19.1.7"
+      ],
+      "schedule": "callable-member-aliases"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "typedef-name",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / CastXML with Clang 19.1.7",
+        "clang++ 19.1.7 / CastXML with Clang 19.1.7"
+      ],
+      "schedule": "callable-alias-noexcept"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "typedef-name",
+        "noexcept-specifier",
+        "ref-qualifier",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml",
+        "--member-combinations"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / CastXML with Clang 19.1.7",
+        "clang++ 19.1.7 / CastXML with Clang 19.1.7"
+      ],
+      "schedule": "callable-member-aliases"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "typedef-name",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / CastXML with Clang 19.1.7",
+        "clang++ 19.1.7 / CastXML with Clang 19.1.7"
+      ],
+      "schedule": "callable-alias-noexcept"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "typedef-name",
+        "noexcept-specifier",
+        "ref-qualifier",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml",
+        "--member-combinations"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / CastXML with Clang 19.1.7",
+        "clang++ 19.1.7 / CastXML with Clang 19.1.7"
+      ],
+      "schedule": "callable-member-aliases"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "typedef-name",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / CastXML with Clang 19.1.7",
+        "clang++ 19.1.7 / CastXML with Clang 19.1.7"
+      ],
+      "schedule": "callable-alias-noexcept"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "typedef-name",
+        "noexcept-specifier",
+        "ref-qualifier",
+        "ptr-operator"
+      ],
+      "runner": "abiforge/run/callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml",
+        "--member-combinations"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / CastXML with Clang 19.1.7",
+        "clang++ 19.1.7 / CastXML with Clang 19.1.7"
+      ],
+      "schedule": "callable-member-aliases"
     },
     {
       "edition": "c++14",

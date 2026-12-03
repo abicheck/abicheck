@@ -290,6 +290,7 @@ def _add_occurrence(
     layout: tuple[Fact[int], Fact[int]] | None = None,
     disambiguator: str = "",
     resolved_literal_value: int | str | list[int] | None = None,
+    callable_alias_suffix: str | None = None,
 ) -> None:
     """Record one occurrence, first-observation-wins on a key collision.
 
@@ -337,6 +338,11 @@ def _add_occurrence(
             if isinstance(resolved_literal_value, str)
             else Fact.not_collected()
         ),
+        callable_alias_suffix=(
+            Fact.not_collected()
+            if callable_alias_suffix is None
+            else Fact.present(callable_alias_suffix, producer="clang")
+        ),
         resolved_string_bytes=(
             Fact.present(bytes(resolved_literal_value).hex())
             if isinstance(resolved_literal_value, list)
@@ -358,6 +364,7 @@ def normalize_header_ast(
     constant_entity_ids: Mapping[str, EntityId] = {},
     resolved_literal_constants: Mapping[str, int | str | list[int]] = {},
     disambiguate_by_source_location: bool = False,
+    callable_alias_suffixes: Mapping[str, str] = {},
 ) -> SemanticIR:
     """Build a :class:`SemanticIR` from one header-AST backend's already-
     parsed output.
@@ -438,7 +445,13 @@ def normalize_header_ast(
             if has_unresolved_component(underlying)
             else Fact.present(underlying)
         )
-        _add_occurrence(occurrences, entity_id, spelling_fact, producer=producer)
+        _add_occurrence(
+            occurrences,
+            entity_id,
+            spelling_fact,
+            producer=producer,
+            callable_alias_suffix=callable_alias_suffixes.get(qualified_name),
+        )
     for fn in functions:
         # Every function is normalized unconditionally, synthetic-ctor/dtor-
         # keyed ones (`model.synthetic_key`) and compiler-generated ones

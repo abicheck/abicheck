@@ -2,6 +2,10 @@ import AbiLean.CallableAliases
 
 open AbiLean.CallableAliases
 
-def main : IO Unit := do
-  for (old, new) in canonical do
-    IO.println s!"{old.val},{new.val}"
+def main (args : List String) : IO Unit := do
+  if args == ["member"] then
+    for ((oldRef, oldSpec), (newRef, newSpec)) in memberCanonical do
+      IO.println s!"{oldRef.val},{oldSpec.val},{newRef.val},{newSpec.val}"
+  else
+    for (old, new) in canonical do
+      IO.println s!"{old.val},{new.val}"

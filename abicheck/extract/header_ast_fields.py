@@ -162,6 +162,7 @@ class HeaderAstFields(ClangAstTables):
     resolved_literal_constants: dict[str, int | str | list[int]] = field(
         default_factory=dict, kw_only=True
     )
+    callable_alias_suffixes: dict[str, str] = field(default_factory=dict, kw_only=True)
     typedef_entity_ids: dict[str, EntityId]
     constant_entity_ids: dict[str, EntityId]
     semantic_ir: SemanticIR
@@ -431,6 +432,9 @@ def _parse_header_ast_legacy(
         enum_using_bindings=_enum_using_bindings(parser, producer),
         module_reexports=getattr(parser, "_abicheck_module_reexports", None),
         typedef_entity_ids=typedef_entity_ids,
+        callable_alias_suffixes=getattr(
+            parser, "parse_callable_alias_suffixes", dict
+        )(),
         typedef_abi_facts=parser.parse_typedef_abi_facts(),
         constant_entity_ids=constant_entity_ids,
         # Replaced before this private intermediate leaves this module.
@@ -468,4 +472,5 @@ def _normalize_header_ast_fields(
         constants=fields.constants,
         constant_entity_ids=fields.constant_entity_ids,
         resolved_literal_constants=fields.resolved_literal_constants,
+        callable_alias_suffixes=fields.callable_alias_suffixes,
     )

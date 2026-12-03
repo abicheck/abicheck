@@ -619,6 +619,16 @@ class _CastxmlParser:
                 facts[self._qualified_name(el)] = fact
         return facts
 
+    def parse_callable_alias_suffixes(self) -> dict[str, str]:
+        suffixes = self._ctx.clang_semantics.callable_alias_suffixes
+        if not suffixes:
+            return {}
+        return {
+            self._qualified_name(el): suffixes[identity]
+            for el in self._typedef_els
+            if (identity := el.get("id")) is not None and identity in suffixes
+        }
+
     def parse_typedef_entity_ids(self) -> dict[str, EntityId]:
         """``EntityId`` sidecar for :meth:`parse_typedefs_qualified` (ADR-063
         Phase 2), keyed identically and built from the same element pass. The

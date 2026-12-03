@@ -214,6 +214,10 @@ class CanonicalEntity:
     #: a typedef's canonical underlying type), after anonymous-marker,
     #: closure-identity and namespace-join canonicalization.
     canonical_spelling: Fact[str]
+    #: CastXML omits ref and exception qualifiers on direct callable pointer
+    #: typedef targets. The Clang join supplies their suffix; an empty string
+    #: confirms no ref qualifier and a potentially throwing type.
+    callable_alias_suffix: Fact[str] = field(default=_NOT_COLLECTED, kw_only=True)
     #: The canonical, ordered template-argument spellings, empty for a
     #: non-template declaration (``Fact.present(())``, which is a *confirmed*
     #: absence — distinct from ``Fact.not_collected()``).

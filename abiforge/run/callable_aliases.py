@@ -14,7 +14,7 @@ from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.run.single_factors import inspect, run
 from abiforge.run.toolchains import std_flag_for_driver
 
-EDITIONS = ("c++17", "c++20", "c++23", "c++26")
+EDITIONS = ("c++11", "c++14", "c++17", "c++20", "c++23", "c++26")
 SPELLINGS = (
     "",
     "noexcept(false)",
@@ -31,6 +31,7 @@ PROFILES = (
 SCHEDULE = Path(__file__).resolve().parents[2] / "formal/fixtures/callable_aliases.csv"
 ALIAS_FINDINGS = {"TYPEDEF_BASE_CHANGED", "HANDLE_TYPE_CHANGED"}
 SYMBOL = "stable_alias_surface"
+RECEIVERS = ("", "&", "&&")
 
 
 def _pointer(form, name, owner, receiver, spec, *, outer="", param="int"):
@@ -59,6 +60,41 @@ def _cases(pairs):
             (old < 3) != (new < 3),
             profile != "free",
         )
+
+
+def _member_pairs(reduced, exception_types):
+    if not exception_types:
+        return [
+            (old, 0, new, 0)
+            for old, new in itertools.product(range(len(RECEIVERS)), repeat=2)
+        ]
+    if not reduced:
+        states = tuple(itertools.product(range(len(RECEIVERS)), range(len(SPELLINGS))))
+        return [
+            (*before, *after) for before, after in itertools.product(states, repeat=2)
+        ]
+    with SCHEDULE.with_name("callable_member_aliases.csv").open(
+        encoding="utf-8", newline=""
+    ) as table:
+        return [tuple(map(int, row)) for row in csv.reader(table)]
+
+
+def _member_cases(pairs):
+    for form, (old_ref, old_spec, new_ref, new_spec) in itertools.product(
+        ("using", "typedef"), pairs
+    ):
+        name = f"Alias_{form}_member_{old_ref}_{old_spec}_{new_ref}_{new_spec}"
+        yield (
+            name,
+            _pointer(form, name, "Owner::", RECEIVERS[old_ref], SPELLINGS[old_spec]),
+            _pointer(form, name, "Owner::", RECEIVERS[new_ref], SPELLINGS[new_spec]),
+            (old_ref, old_spec < 3) != (new_ref, new_spec < 3),
+            True,
+        )
+
+
+def _controls(exception_types):
+    old_spec = "noexcept(false)" if exception_types else ""
     for form in ("using", "typedef"):
         for axis, old, new in (
             ("pointer_cv", ("", "", "const", "int"), ("", "", "", "int")),
@@ -74,9 +110,7 @@ def _cases(pairs):
             name = f"Control_{form}_{axis}"
             yield (
                 name,
-                _pointer(
-                    form, name, *old[:2], "noexcept(false)", outer=old[2], param=old[3]
-                ),
+                _pointer(form, name, *old[:2], old_spec, outer=old[2], param=old[3]),
                 _pointer(form, name, *new[:2], "", outer=new[2], param=new[3]),
                 True,
                 bool(old[0]),
@@ -120,13 +154,37 @@ def _build(root, cc, flag, statements):
     return library, header
 
 
-def replay(root: Path, cc: str, edition: str, *, reduced: bool) -> dict:
-    standard = std_flag_for_driver(cc, STANDARD_BY_NAME[edition])
+def replay(
+    root: Path,
+    cc: str,
+    edition: str,
+    *,
+    reduced: bool,
+    backend: str = "clang",
+    member_combinations: bool = False,
+) -> dict:
+    config = STANDARD_BY_NAME[edition]
+    exception_types = config.year >= 2017
+    if not (exception_types or member_combinations):
+        raise ValueError(
+            f"{edition} requires --member-combinations for ref-qualifier coverage"
+        )
+    standard = std_flag_for_driver(cc, config)
     if standard is None:
         raise ValueError(f"{cc} does not support {edition}")
     flag = f"-std={standard}"
-    pairs = _spec_pairs(reduced)
-    cases = list(_cases(pairs))
+    if member_combinations:
+        pairs = _member_pairs(reduced, exception_types)
+        cases = [*_member_cases(pairs), *_controls(exception_types)]
+        profiles = 2
+        reference_pairs = (
+            len(RECEIVERS) * (len(SPELLINGS) if exception_types else 1)
+        ) ** 2
+    else:
+        pairs = _spec_pairs(reduced)
+        cases = [*_cases(pairs), *_controls(exception_types)]
+        profiles = len(PROFILES) * 2
+        reference_pairs = len(SPELLINGS) ** 2
     (root / "owners.hpp").write_text(
         "#pragma once\nstruct Owner {};\nstruct Other {};\n", encoding="utf-8"
     )
@@ -146,23 +204,24 @@ def replay(root: Path, cc: str, edition: str, *, reduced: bool) -> dict:
         root,
         "\n".join(client),
     )
-    old_snap, new_snap = (inspect(*release, "clang", [flag]) for release in (old, new))
+    old_snap, new_snap = (inspect(*release, backend, [flag]) for release in (old, new))
     if any(
-        not snap.from_headers or snap.ast_producer != "clang"
+        not snap.from_headers or snap.ast_producer != backend
         for snap in (old_snap, new_snap)
     ):
-        raise ValueError("Clang header evidence unavailable")
+        raise ValueError(f"{backend} header evidence unavailable")
     verdict, _, _, findings = judged(old_snap, new_snap)
     if verdict == "REFUSED":
         raise ValueError("abicheck refused the comparison")
+    kinds = ALIAS_FINDINGS if backend == "clang" else {"TYPEDEF_BASE_CHANGED"}
     by_alias = {name: set() for name, *_ in cases}
     for finding in findings:
-        if finding.symbol in by_alias and finding.kind in ALIAS_FINDINGS:
+        if finding.symbol in by_alias and finding.kind in kinds:
             by_alias[finding.symbol].add(finding.kind)
     rows = []
     for name, _, _, changed, member in cases:
         expected = {"TYPEDEF_BASE_CHANGED"} if changed else set()
-        if changed and member:
+        if backend == "clang" and changed and member:
             expected.add("HANDLE_TYPE_CHANGED")
         rows.append(
             dict(
@@ -174,11 +233,13 @@ def replay(root: Path, cc: str, edition: str, *, reduced: bool) -> dict:
         )
     return dict(
         edition=edition,
+        backend=backend,
         compiler=run([cc, "--version"], root).stdout.splitlines()[0],
         clang=run(["clang++", "--version"], root).stdout.splitlines()[0],
-        reference_pairs_per_profile=len(SPELLINGS) ** 2,
+        member_combinations=member_combinations,
+        reference_pairs_per_profile=reference_pairs,
         scheduled_pairs_per_profile=len(pairs),
-        profiles=len(PROFILES) * 2,
+        profiles=profiles,
         stable_c_export=SYMBOL,
         rows=rows,
     )
@@ -190,9 +251,18 @@ def main() -> None:
     parser.add_argument("--std", choices=EDITIONS, default="c++17")
     parser.add_argument("--cc", default="g++")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--member-combinations", action="store_true")
+    parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="abiforge-callable-") as work:
-        report = replay(Path(work), args.cc, args.std, reduced=args.reduced)
+        report = replay(
+            Path(work),
+            args.cc,
+            args.std,
+            reduced=args.reduced,
+            backend=args.backend,
+            member_combinations=args.member_combinations,
+        )
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if any(row["expected"] != row["found"] for row in report["rows"]):
         raise SystemExit(
