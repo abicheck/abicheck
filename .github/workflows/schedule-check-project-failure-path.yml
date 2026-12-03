@@ -139,8 +139,18 @@ jobs:
           # genuinely stuck run; the job's own timeout-minutes above is the
           # actual backstop (Codex review).
           status=""
-          for _ in $(seq 1 400); do
-            status=$(gh run view "$run_id" --repo "$REPO" --json status --jq .status)
+          for attempt in $(seq 1 400); do
+            if ! result=$(gh run view "$run_id" --repo "$REPO" --json status --jq .status 2>&1); then
+              # The list endpoint can expose the dispatched run before its
+              # detail endpoint can read it. Retry only early 404 responses.
+              if [[ "$result" == *"HTTP 404"* ]] && (( attempt <= 10 )); then
+                sleep 30
+                continue
+              fi
+              echo "::error::Could not read run ${run_id}: ${result}"
+              exit 1
+            fi
+            status="$result"
             if [ "$status" = "completed" ]; then
               break
             fi

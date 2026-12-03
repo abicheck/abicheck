@@ -27,7 +27,9 @@ pytestmark = [
 
 
 def test_renamed_module_survives_saved_compare(tmp_path):
-    compiler = "clang++"
+    # The witness needs Clang's omission of an unused module initializer,
+    # which the distro Clang 18 still references in a passive importer.
+    compiler = shutil.which("clang++-19") or "clang++"
     passive, passive_obs = build(tmp_path / "passive", (0, False, 0), "c++20", compiler)
     active, active_obs = build(tmp_path / "active", (0, True, 1), "c++20", compiler)
     renamed, new_obs = build(tmp_path / "renamed", (3, False, 3), "c++20", compiler)

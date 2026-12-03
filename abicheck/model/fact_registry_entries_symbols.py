@@ -340,7 +340,7 @@ SYMBOL_FACTS: list[FactDefinition] = [
         owner="Function",
         field="is_compiler_generated",
         value_type="bool | None",
-        producing_backends=("castxml",),
+        producing_backends=("castxml", "clang"),
         persisted=True,
         identity_relevant=False,
         comparable=True,
@@ -348,21 +348,9 @@ SYMBOL_FACTS: list[FactDefinition] = [
         reportable=True,
         lifecycle=FactLifecycle.PERSISTED,
         notes=(
-            "True when a declaration was never written by the user "
-            "(compiler-synthesized implicit special member). Same "
-            "shape as is_explicit -- plain case (b) conversion. "
-            "clang is deliberately NOT listed (Codex review raised "
-            "this; investigated and declined): extract/headers/clang/"
-            "functions.py does construct every retained Function with "
-            "is_compiler_generated=False, but backend_capabilities.py's "
-            "own AST-verified matrix (test_matrix_claims_match_parser_"
-            "source) draws a real, established, load-bearing "
-            "distinction between a real extracted expression and a "
-            "hardcoded literal -- clang's own AST walk skips "
-            "`isImplicit` nodes entirely, so False here is structurally "
-            "guaranteed, never derived per-declaration, matching that "
-            "row's own NONE/clang claim. Listing 'clang' here would "
-            "contradict that already-tested convention, not correct it."
+            "CastXML reads its artificial attribute. Clang recognizes synthesized "
+            "equality declarations, including deleted defaulted hidden friends "
+            "retained by the AST walk. Other implicit declarations are omitted."
         ),
     ),
     _E(

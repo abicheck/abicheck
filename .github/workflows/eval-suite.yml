@@ -128,7 +128,8 @@ jobs:
        contains(github.event.pull_request.labels.*.name, 'eval'))
       && github.event.inputs.tier != 'binary'
       && github.event.inputs.tier != 'header'
-    runs-on: ubuntu-latest
+    # The pinned CastXML superbuild has an Ubuntu 24.04 asset.
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
@@ -205,7 +206,8 @@ jobs:
       && github.event.inputs.tier != 'binary'
       && github.event.inputs.tier != 'source'
     continue-on-error: true
-    runs-on: ubuntu-latest
+    # The pinned CastXML superbuild has an Ubuntu 24.04 asset.
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5

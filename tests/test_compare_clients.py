@@ -229,7 +229,7 @@ def test_matrix_reports_other_clients_when_archive_member_is_missing(
     assert "with 1 worker(s)" in result.output
     assert "Expected a single file named 'absent.bundlefacts.zip'" in result.output
     assert not stale.exists()
-    rendered = summary.read_text()
+    rendered = summary.read_text(encoding="utf-8")
     assert "| gcc | 1/1 | complete | BREAKING | 4 (abi_break) |" in rendered
     assert (
         "| clang | — | unavailable | — | 125 (comparison did not produce JSON) |"
@@ -528,7 +528,7 @@ def test_mixed_compiler_matrix_shares_two_sycl_captures(tmp_path):
     result = run_step(step, workspace=tmp_path, env=env)
     assert result.returncode == 0, result.stderr
     results = {}
-    rendered = summary.read_text()
+    rendered = summary.read_text(encoding="utf-8")
     for host in ("gcc", "clang"):
         assert f"| {host} | 6/6 | complete | NO_CHANGE | 0 (clean) |" in rendered
         assert (reports / f"{host}.md").is_file()
@@ -557,7 +557,7 @@ def test_mixed_compiler_matrix_shares_two_sycl_captures(tmp_path):
     summary.unlink()
     result = run_step(step, workspace=tmp_path, env=env)
     assert result.returncode == 16, result.stderr
-    rendered = summary.read_text()
+    rendered = summary.read_text(encoding="utf-8")
     assert "| gcc | 2/6 |" in rendered
     assert "| clang | 6/6 | complete | NO_CHANGE | 0 (clean) |" in rendered
     report = json.loads((reports / "gcc.json").read_text())

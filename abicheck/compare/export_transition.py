@@ -81,7 +81,7 @@ def requires_export_only_comparison(f_old: Function, f_new: Function) -> bool:
     # ``ELF_ONLY`` declaration, a legacy record with a real return type) is
     # not a stub even where the legacy enum alone would call it one.
     return any(
-        is_recovered_deleted_comparison(f)
+        (f.is_deleted and is_recovered_deleted_comparison(f))
         or (
             f.return_type == EXPORT_STUB_TYPE
             and not f.params
@@ -92,14 +92,14 @@ def requires_export_only_comparison(f_old: Function, f_new: Function) -> bool:
 
 
 def unexported_deleted_comparison(fn: Function) -> bool:
-    return is_export_confirmed_absent(fn) and (
-        is_recovered_deleted_comparison(fn)
-        or is_clang_deleted_defaulted_comparison(fn)
-        or (
-            fn.is_deleted
-            and fn.is_compiler_generated is True
-            and fn.name == "operator=="
+    return (
+        fn.is_deleted
+        and (
+            is_recovered_deleted_comparison(fn)
+            or is_clang_deleted_defaulted_comparison(fn)
+            or (fn.is_compiler_generated is True and fn.name == "operator==")
         )
+        and is_export_confirmed_absent(fn)
     )
 
 

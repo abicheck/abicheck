@@ -31,6 +31,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tarfile
@@ -301,7 +302,14 @@ class TestStageBaseline:
             "realpath",
         )
         if not explicit_python:
-            tools += ("python3", "pip")
+            tools += ("pip",)
+            # Invoking the original interpreter path preserves virtualenv lookup.
+            python3 = scratch_bin / "python3"
+            python3.write_text(
+                f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n',
+                encoding="utf-8",
+            )
+            python3.chmod(0o755)
         for tool in tools:
             resolved = shutil.which(tool)
             if resolved is not None:

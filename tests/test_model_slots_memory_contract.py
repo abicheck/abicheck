@@ -267,11 +267,13 @@ class TestSlottingDidNotChangeBehaviour:
         # abicheck.final_member_functions extension fact, not a record key.
         # 57: `member_kind_fact` (extractor generation 85), a fact_codec key.
         # 58: schema v70 added `return_by_value_fact` (same encode rule).
-        assert len(dataclasses.fields(Function)) == 59
+        # 60: module_export is carried by the declarations section extension.
+        assert len(dataclasses.fields(Function)) == 60
         # 9: ADR-063 Phase 10 retired `is_va_list` to an InitVar view.
         # 10: schema v54 added `type_identities_fact`, same encode rule.
         # 11: schema v69 added `type_abi_fact`, same encode rule.
-        assert len(dataclasses.fields(Param)) == 12
+        # 13: resolved_pack_index_type is carried by the declarations section extension.
+        assert len(dataclasses.fields(Param)) == 13
         assert len(dataclasses.fields(Fact)) == 4
 
 

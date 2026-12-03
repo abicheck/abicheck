@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
+__all__ = ["MODULE_REEXPORTS"]
+
 
 def _decode(value: object) -> dict[str, tuple[str, ...] | None]:
     if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
