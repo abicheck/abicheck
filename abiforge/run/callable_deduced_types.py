@@ -42,12 +42,16 @@ PROFILES = (
 )
 
 
-def type_spelling_pairs(reduced: bool) -> list[tuple[State, State]]:
+def type_spelling_pairs(
+    reduced: bool, *, representative: int = 2
+) -> list[tuple[State, State]]:
     if reduced:
         with SCHEDULE.open(encoding="utf-8", newline="") as stream:
             rows = (tuple(map(int, record)) for record in csv.reader(stream))
-            # Use the third spelling for the canonical four type states.
-            return [(State(*row[:2], 2), State(*row[3:5], 2)) for row in rows]
+            return [
+                (State(*row[:2], representative), State(*row[3:5], representative))
+                for row in rows
+            ]
     states = [State(*values) for values in product((0, 1), (0, 1), range(3))]
     return list(product(states, repeat=2))
 

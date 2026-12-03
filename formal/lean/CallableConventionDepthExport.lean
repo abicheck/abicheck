@@ -21,4 +21,7 @@ def main (args : List String) : IO Unit := do
   | ["preservation"] =>
     for (old, new) in Preservation.canonical do
       IO.println s!"{encodeConvention old},{encodeConvention new}"
-  | _ => throw (IO.userError "expected depth, convention or preservation")
+  | ["swift-and-preserve-none"] =>
+    for (old, new) in SwiftAndPreserveNone.canonical do
+      IO.println s!"{encodeConvention old},{encodeConvention new}"
+  | _ => throw (IO.userError "expected depth, convention, preservation or swift-and-preserve-none")

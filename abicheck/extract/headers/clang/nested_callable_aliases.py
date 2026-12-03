@@ -22,6 +22,7 @@ _RESOLVED_WRAPPERS = _TYPE_WRAPPERS | {
     "TemplateSpecializationType",
     "UnaryTransformType",
 }
+_SWIFT_CONVENTIONS = ("swiftcall", "swiftasynccall")
 _EXPLICIT_CONVENTIONS = (
     "ms_abi",
     "sysv_abi",
@@ -29,6 +30,8 @@ _EXPLICIT_CONVENTIONS = (
     "regcall",
     "preserve_most",
     "preserve_all",
+    "preserve_none",
+    *_SWIFT_CONVENTIONS,
 )
 _CONVENTION_ATTRIBUTE_SUFFIXES = tuple(
     f" __attribute__(({name}))" for name in _EXPLICIT_CONVENTIONS
@@ -80,15 +83,17 @@ def _unwrap(node: dict[str, Any]) -> tuple[dict[str, Any], tuple[str, ...]]:
                 return {}, ()
             children = children[1:]
         elif kind == "UnaryTransformType":
-            # Clang emits the enum operand followed by the resolved integer type.
-            spelling = (node.get("type") or {}).get("qualType")
-            if (
-                not isinstance(spelling, str)
-                or not spelling.startswith("__underlying_type(")
-                or len(children) != 2
-                or children[1].get("kind") != "BuiltinType"
-            ):
+            # Clang records the original type followed by the concrete result.
+            if len(children) != 2:
                 return {}, ()
+            if node.get("transformKind") != "remove_reference_t":
+                spelling = (node.get("type") or {}).get("qualType")
+                if (
+                    not isinstance(spelling, str)
+                    or not spelling.startswith("__underlying_type(")
+                    or children[1].get("kind") != "BuiltinType"
+                ):
+                    return {}, ()
             children = children[1:]
         elif kind == "AttributedType":
             spelling = (node.get("type") or {}).get("qualType")
@@ -127,11 +132,17 @@ def _prototype_suffix(proto: dict[str, Any]) -> str | None:
     spec = proto.get("exceptionSpec")
     if ref not in ("", "&", "&&") or spec not in (None, "noexcept"):
         return None
-    if proto.get("cc") not in ("cdecl", *_EXPLICIT_CONVENTIONS) or any(
+    convention = proto.get("cc")
+    if convention not in ("cdecl", *_EXPLICIT_CONVENTIONS) or any(
         attribute in proto
         for attribute in ("restrict", "noreturn", "producesResult", "regParm")
     ):
         return None
+    if convention in _SWIFT_CONVENTIONS:
+        # Swift parameter roles appear in the prototype spelling, beyond its child types.
+        spelling = (proto.get("type") or {}).get("qualType")
+        if not isinstance(spelling, str) or "__attribute__((swift_" in spelling:
+            return None
     # Clang emits this Boolean for both evaluated exception states. A bare
     # noexcept carries the exception kind without a condition.
     value = proto.get("conditionEvaluatesTo", True)

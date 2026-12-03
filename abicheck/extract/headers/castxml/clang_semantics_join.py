@@ -113,7 +113,7 @@ __all__ = [
 ]
 
 #: Version 50 resolves template specialization types and vectorcall in callable aliases.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v52"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v53"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,

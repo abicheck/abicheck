@@ -162,4 +162,50 @@ theorem minimum_preservation_rows (schedule : List Row)
   exact minimumRows shape representatives schedule (by decide) covered
 
 end Preservation
+
+namespace SwiftAndPreserveNone
+
+-- The spellings are default followed by the plain and underscore attributes
+-- for swiftcall, swiftasynccall, and preserve_none.
+abbrev State := Fin 7 × Bool × Bool
+abbrev Row := State × State
+abbrev Shape := Fin 4 × Bool
+
+def convention (spelling : Fin 7) : Fin 4 :=
+  if spelling == 0 then 0 else
+  if spelling.val ≤ 2 then 1 else
+  if spelling.val ≤ 4 then 2 else 3
+
+def shape (state : State) : Shape := (convention state.1, state.2.1)
+
+def referenceStates : List State :=
+  ([0, 1, 2, 3, 4, 5, 6] : List (Fin 7)).flatMap fun spelling =>
+    ThreeCallableLevels.bits.flatMap fun prototype => ThreeCallableLevels.bits.map (spelling, prototype, ·)
+
+def representatives : List State :=
+  ([0, 1, 3, 5] : List (Fin 7)).flatMap fun spelling =>
+    ThreeCallableLevels.bits.map (spelling, ·, true)
+
+def canonical : List Row := pairs representatives
+def reference : List Row := pairs referenceStates
+def observe (row : Row) : Shape × Shape := observePair shape row
+
+theorem reference_size : reference.length = 784 := by rw [reference, pairs_length]; decide
+theorem canonical_size : canonical.length = 64 := by rw [canonical, pairs_length]; decide
+theorem canonical_covers (row : Row) : observe row ∈ canonical.map observe := by
+  apply covers
+  rintro ⟨spelling, prototype, named⟩
+  change (convention spelling, prototype) ∈ representatives.map shape
+  unfold convention
+  split
+  · cases prototype <;> decide
+  · split
+    · cases prototype <;> decide
+    · split <;> cases prototype <;> decide
+
+theorem minimum_swift_and_preserve_none_rows (schedule : List Row)
+    (covered : ∀ row, observe row ∈ schedule.map observe) : 64 ≤ schedule.length := by
+  exact minimumRows shape representatives schedule (by decide) covered
+
+end SwiftAndPreserveNone
 end AbiLean.CallableConventionDepth

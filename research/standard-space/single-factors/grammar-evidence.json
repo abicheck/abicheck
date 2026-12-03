@@ -651,6 +651,22 @@
         "reference": 400,
         "minimum": 36
       }
+    ],
+    "callable-reference-removal": [
+      {
+        "proof": "formal/lean/AbiLean/CallableDeducedTypes.lean#minimum_deduced_rows",
+        "observation": "Ordered reference-removed result and callback types from direct, intrinsic and standard trait spellings per fixed callable profile",
+        "reference": 144,
+        "minimum": 16
+      }
+    ],
+    "callable-x86-64-swift-and-preserve-none": [
+      {
+        "proof": "formal/lean/AbiLean/CallableConventionDepth.lean#minimum_swift_and_preserve_none_rows",
+        "observation": "Ordered prototype and default, swiftcall, swiftasynccall or preserve_none convention types without Swift parameter roles on Clang x86-64 Linux",
+        "reference": 784,
+        "minimum": 64
+      }
     ]
   },
   "replays": [
@@ -658,6 +674,98 @@
       "edition": "c++11",
       "heads": [
         "alias-declaration",
+        "parameter-declaration",
+        "ptr-operator",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-reference-removal"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "ptr-operator",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-reference-removal"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang",
+        "--conventions"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-swift-and-preserve-none"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml",
+        "--conventions"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-swift-and-preserve-none"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
         "enum-base",
         "enum-specifier",
         "parameter-declaration",
@@ -1575,6 +1683,98 @@
         "g++ / clang"
       ],
       "schedule": "user-literals"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "ptr-operator",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-reference-removal"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "ptr-operator",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-reference-removal"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang",
+        "--conventions"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-swift-and-preserve-none"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml",
+        "--conventions"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-swift-and-preserve-none"
     },
     {
       "edition": "c++14",
@@ -2578,6 +2778,102 @@
       "edition": "c++17",
       "heads": [
         "alias-declaration",
+        "parameter-declaration",
+        "ptr-operator",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-reference-removal"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "ptr-operator",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-reference-removal"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang",
+        "--conventions"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-swift-and-preserve-none"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml",
+        "--conventions"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-swift-and-preserve-none"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
         "enum-base",
         "enum-specifier",
         "parameter-declaration",
@@ -3660,6 +3956,102 @@
       "edition": "c++20",
       "heads": [
         "alias-declaration",
+        "parameter-declaration",
+        "ptr-operator",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-reference-removal"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "ptr-operator",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-reference-removal"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang",
+        "--conventions"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-swift-and-preserve-none"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml",
+        "--conventions"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-swift-and-preserve-none"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
         "enum-base",
         "enum-specifier",
         "parameter-declaration",
@@ -4742,6 +5134,102 @@
       "edition": "c++23",
       "heads": [
         "alias-declaration",
+        "parameter-declaration",
+        "ptr-operator",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-reference-removal"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "ptr-operator",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-reference-removal"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang",
+        "--conventions"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-swift-and-preserve-none"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml",
+        "--conventions"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-swift-and-preserve-none"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
         "enum-base",
         "enum-specifier",
         "parameter-declaration",
@@ -5819,6 +6307,102 @@
         "clang++ 19.1.7 / castxml with Clang 19.1.7"
       ],
       "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "ptr-operator",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-reference-removal"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "ptr-operator",
+        "qualified-id",
+        "simple-template-id",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-reference-removal"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang",
+        "--conventions"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-swift-and-preserve-none"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_reference_transform_and_conventions.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml",
+        "--conventions"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-swift-and-preserve-none"
     },
     {
       "edition": "c++26",

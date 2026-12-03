@@ -440,6 +440,33 @@ python -m abiforge.run.callable_underlying_and_preservation underlying.json --st
 python -m abiforge.run.callable_underlying_and_preservation preservation.json --std c++17 --backend castxml --preservation --reduced
 ```
 
+### Reference removal and Swift calling conventions in callable aliases
+
+Both header readers follow the concrete Clang `__remove_reference_t`
+result type. The replay removes an lvalue reference from const scalar
+types or an rvalue reference from function pointer types. It compares
+that intrinsic with a direct spelling and the standard library trait
+inside parameter and return slots of free and member function pointers.
+The reduced schedule uses the intrinsic and needs 16 of 144 pairs per
+fixed profile to preserve the ordered resolved operand and callback types.
+[Operand proof](../../../formal/lean/AbiLean/CallableDeducedTypes.lean)
+
+On Clang x86-64 Linux, default, `swiftcall`, `swiftasynccall` and
+`preserve_none` produce distinct function types. Both GNU spellings of
+each attribute produce the same type. The reduced schedule needs 64 of
+784 pairs per fixed profile to preserve ordered normalized conventions
+and prototype types. The live and saved CLI witness checks a joint
+reference removal and calling convention edit and recompiles the report's
+types. Swift parameter roles such as `swift_context` remain open. A
+native test confirms that the structural extractor leaves the role-bearing
+type unresolved.
+[Convention proof](../../../formal/lean/AbiLean/CallableConventionDepth.lean)
+
+```sh
+python -m abiforge.run.callable_reference_transform_and_conventions reference.json --std c++17 --backend clang
+python -m abiforge.run.callable_reference_transform_and_conventions conventions.json --std c++17 --backend castxml --conventions --reduced
+```
+
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),
 the basis of the C++26 Draft International Standard identified in the
 [N5051 editor's report](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/n5051.html).

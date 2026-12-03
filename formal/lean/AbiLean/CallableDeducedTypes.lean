@@ -44,6 +44,19 @@ theorem minimum_deduced_rows (schedule : List DeducedRow)
     exact covered row
   simpa [canonical_size] using PackIndexing.required_length _ _ unique subset
 
+-- Reference removal uses the intrinsic as its representative spelling.
+def intrinsicCanonical : List DeducedRow :=
+  NestedCallableAliases.canonical.map fun (old, new) =>
+    ((old.1, old.2.1, 1), (new.1, new.2.1, 1))
+
+theorem intrinsic_canonical_size : intrinsicCanonical.length = 16 := by decide
+
+theorem intrinsic_covered (row : DeducedRow) :
+    observeDeduced row ∈ intrinsicCanonical.map observeDeduced := by
+  have same : intrinsicCanonical.map observeDeduced = canonical.map observeDeduced := by decide
+  rw [same]
+  exact deduced_covered row
+
 abbrev RegcallRow := CallableConventionDepth.Conventions.Row
 
 -- Clang x86-64 Linux identifies the keyword and attribute with the same convention.

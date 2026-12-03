@@ -756,8 +756,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "PI plugin ELF extraction now includes piext exports in the entry point list and inferred interface version. Replay older DPC++ host AST jobs. No spelling rewrite."
     ),
     94: GenerationSpellingChange(
-        "DWARF signature completeness: declaration-only records add extraction limitations. "
-        "Stored type and symbol spellings are unchanged."
+        "DWARF signature completeness: declaration-only records add extraction limitations. Stored type and symbol spellings are unchanged."
     ),
     95: GenerationSpellingChange(
         "C++ record parameters gain a header-derived call-triviality fact. Older parameters retain unknown passing semantics. No spelling rewrite."
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     121: GenerationSpellingChange("Re-dump for template types and vectorcall."),
     122: GenerationSpellingChange("Re-dump callable aliases for decltype and regcall."),
     123: GenerationSpellingChange("Re-dump for enum bases and preserve_most/all."),
+    124: GenerationSpellingChange("Re-dump for ref removal and Swift/none."),
 }
