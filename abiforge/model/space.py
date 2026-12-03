@@ -182,7 +182,9 @@ CONSTRUCTS: tuple[Construct, ...] = (
     Construct("enum_class", _CXX, "enum_class"),
     Construct("typedef", _BOTH),
     Construct("function", _BOTH),
-    Construct("inline_function", _BOTH, "inline"),
+    # The C89 fixtures use __inline__, which both corpus compilers accept.
+    # Operators spelling the ISO keyword still require the inline feature.
+    Construct("inline_function", _BOTH),
     Construct("variable", _BOTH),
     Construct("visibility_block", _BOTH),
     Construct("class_virtual", _CXX),
@@ -384,7 +386,9 @@ GATE_ROLES = frozenset(
 
 # Language feature an operator needs -> the construct it exercises.
 FEATURE_CONSTRUCT: dict[str, str] = {
-    c.feature: c.name for c in CONSTRUCTS if c.feature is not None
+    # ISO inline edits map here even though GNU __inline__ widens coverage.
+    "inline": "inline_function",
+    **{c.feature: c.name for c in CONSTRUCTS if c.feature is not None},
 }
 
 

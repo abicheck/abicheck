@@ -127,6 +127,7 @@ virtual_base_offset_changed      DH
 virtual_method_added             DH
 vptr_introduced                  DH
 # -- types: declaration-only facts (H) -------------------------------------
+aggregate_designator_order_changed H
 base_class_access_narrowed       H
 default_template_arg_changed      H
 enum_became_scoped               H
@@ -147,6 +148,8 @@ func_static_changed              H
 inline_body_references_renamed_member H
 inline_namespace_version_bumped  H
 mandatory_template_param_added   H
+module_reexport_added           H
+module_reexport_removed         H
 polymorphic_type_non_virtual_dtor H
 removed_const_overload           H
 source_level_kind_changed        H
@@ -279,6 +282,7 @@ wchar_model_changed              DBD  # plan A3
 abi_relevant_build_flag_changed  DBD
 # -- build / source: declaration-only (H), header and export (BH) ---------
 concept_constraint_changed       H
+concept_removed                 H
 concept_tightened               H
 constexpr_value_changed          H
 default_argument_changed         H    # plan A2.4

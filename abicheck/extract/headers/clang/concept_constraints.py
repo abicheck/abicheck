@@ -93,6 +93,11 @@ _TEMPLATE_PARAM_KINDS = frozenset(
 )
 
 
+def _is_template_parameter_pack(node: dict[str, Any]) -> bool:
+    """Clang's JSON dumper emits isParameterPack only for template packs."""
+    return node.get("isParameterPack") is True
+
+
 def _is_expression(node: Any) -> bool:
     kind = node.get("kind", "") if isinstance(node, dict) else ""
     return kind.endswith(("Expr", "Operator"))
@@ -317,7 +322,9 @@ class _Collector:
         ):
             return
         packs = [
-            i for i, param in enumerate(parameters) if param.get("isParameterPack")
+            i
+            for i, param in enumerate(parameters)
+            if _is_template_parameter_pack(param)
         ]
         if packs and packs != [len(parameters) - 1]:
             return
@@ -348,8 +355,8 @@ class _Collector:
             if not isinstance(child, dict):
                 continue
             if child.get("kind") in _TEMPLATE_PARAM_KINDS:
-                from_pack = pack_header is not None and bool(
-                    child.get("isParameterPack")
+                from_pack = pack_header is not None and _is_template_parameter_pack(
+                    child
                 )
                 constraints.extend(
                     (c, from_pack)

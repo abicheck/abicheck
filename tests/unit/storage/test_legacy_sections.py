@@ -22,67 +22,17 @@ from abicheck.storage.legacy_sections import (
     split_legacy_document,
 )
 from abicheck.storage.package import SECTION_KINDS
+from abicheck.storage.snapshot_runtime_only import RUNTIME_ONLY_SNAPSHOT_FIELDS
 
-#: The three keys `serialization.snapshot_to_dict()` never assigns to a
-#: legacy section — `semantic_ir`/`semantic_ir_conflicts` (their own DTO)
-#: and `schema_version` (`StorageVersions.source_schema_version`) — plus
-#: `AbiSnapshot`'s own runtime-only fields, which `snapshot_to_dict()`
-#: strips before a document is ever built (`serialization.py`'s own
-#: `d.pop(...)` calls): the three lazy lookup caches and
-#: `from_headers_inferred` and `live_source_evidence`.
-#:
-#: `live_source_evidence` is runtime-only *by design and not merely by
-#: omission*: it is the source-read licence, and persisting it would let a
-#: stored snapshot grant itself permission to re-read whatever now lives at the
-#: `source_header` paths it records — the defect
-#: `buildsource/source_inputs.py`'s contract exists to forbid. Its absence from
-#: every section is therefore the invariant, not an oversight, which is why it
-#: belongs here rather than in a section allowlist. So does
-#: `live_preprocessor_clang_bin`: the compiler a live side's pre-scan runs is a
-#: fact of this run's configuration, not of the stored snapshot. And
-#: `load_notices`: what *this run's* loader said about the package it read.
-#: And `static_archive` (ADR-086): this run read the export table from a
-#: static archive's symbol index; never serialized. And
-#: `header_declaration_ids`: the L2 declaration ids a depth projection kept;
-#: `projection_unavailable`: the facts it cleared; `projection_evidence_gaps`:
-#: the debug-info evidence it could not rebuild. `unreadable_sections`: the
-#: stored sections this run's load could not use (ADR-062 D14), and `wire_extensions` their carriers;
-#: `section_availability` their per-section status (D15, stored as the
-#: document's `section_availability` table, not as a section field). `spellings_generation` is
-#: persisted only inside the `fact_generations` stamp, never as its own key.
+#: Legacy omissions outside the flat encoder's runtime-only field inventory.
 _NEVER_IN_A_DOCUMENT = (
-    "semantic_ir",
-    "semantic_ir_conflicts",
-    "binary_purity",
-    "from_headers_inferred",
-    "live_source_evidence",
-    "live_preprocessor_clang_bin",
-    "load_notices",
-    "static_archive",
-    "header_declaration_ids",
-    "projection_unavailable",
     "projection_evidence_gaps",
-    "unreadable_sections",
-    "section_availability",
-    # Stored as the debug section's extension fact, never a document key.
-    "cxx_concept_header_scan",
-    # Stored as the debug section's extension fact, never a document key.
-    "cxx_concept_header_scan",
-    "cxx_concept_constraints",
-    "cu_stack_protector",
-    "cxx_template_defaults",
-    "class_template_min_args",
-    # Stored as the binary section's extension fact (ADR-090 D1(c) identity).
-    "binary_sha256",
-    # Stored as the declarations section's extension fact (ADR-015 origin).
-    "typedef_origins",
-    "std_reexports",
-    "wire_extensions",
     "spellings_generation",
     "_func_by_mangled",
     "_var_by_mangled",
     "_type_by_name",
 )
+
 
 #: Keys `_SECTION_FIELDS` assigns that are *not* `AbiSnapshot` dataclass
 #: fields at all. `evidence_pack`: the pre-schema-v8 spelling of
@@ -115,6 +65,7 @@ class TestSectionFieldsCompleteness:
         accounted = (
             assigned
             | set(_NEVER_IN_A_DOCUMENT)
+            | set(RUNTIME_ONLY_SNAPSHOT_FIELDS)
             | {"semantic_ir", "semantic_ir_conflicts"}
             | set(_DOCUMENT_ONLY_KEYS)
         )

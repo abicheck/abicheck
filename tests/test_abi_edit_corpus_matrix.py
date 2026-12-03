@@ -294,6 +294,43 @@ def test_array_shrink_needs_a_size_change_only_where_packing_removes_tail_paddin
     assert names_size is size_required
 
 
+@pytest.mark.parametrize(
+    ("op", "field_edit"),
+    [
+        ("field_removed_into_tail_padding", "TYPE_FIELD_REMOVED"),
+        ("struct_array_shrink_in_padding", "TYPE_FIELD_TYPE_CHANGED"),
+    ],
+)
+def test_packed_member_edit_requires_size_only_with_build_evidence(
+    op: str, field_edit: str
+) -> None:
+    config = _cfg("c++", flags=Flags(pack=1))
+    edit = OP_BY_NAME[op]
+    headers = edit.expect(config.with_(stripped=True))
+    debug = edit.expect(config)
+    assert headers.any_of == (frozenset({field_edit}),)
+    assert debug.any_of == (*headers.any_of, frozenset({"TYPE_SIZE_CHANGED"}))
+    assert headers.verdict_min == debug.verdict_min == "BREAKING"
+
+
+def test_32bit_stripped_packing_requires_both_layout_changes() -> None:
+    op = OP_BY_NAME["record_became_packed"]
+    stripped = _cfg(flags=Flags(bits=32), stripped=True)
+    expected = op.expect(stripped)
+    assert expected.verdict_min == "BREAKING"
+    assert expected.any_of == (
+        frozenset({"TYPE_FIELD_OFFSET_CHANGED"}),
+        frozenset({"TYPE_SIZE_CHANGED"}),
+    )
+    assert (
+        "STRUCT_PACKING_CHANGED"
+        in op.expect(stripped.with_(flags=Flags(bits=64))).expected
+    )
+    assert op.expect(stripped.with_(flags=Flags(bits=32, pack=1))).verdict_max == (
+        "COMPATIBLE"
+    )
+
+
 def test_no_unique_address_rule_names_the_msvc_abi_not_every_pe_target() -> None:
     std20 = STANDARD_BY_NAME["c++20"]
     pe = ("win32", "pe")

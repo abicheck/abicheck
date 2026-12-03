@@ -67,8 +67,8 @@ def _first_keys(root):
     return {node: found[0] for node, found in castxml_declaration_keys(root).items()}
 
 
-def test_the_three_unimplemented_classes_are_the_ones_castxml_cannot_name() -> None:
-    assert frozenset({"Vector", "Complex", "BitInt"}) == UNEXPRESSIBLE_TYPE_CLASSES
+def test_castxml_unimplemented_classes_recovered_by_the_clang_join() -> None:
+    assert {"Vector", "Complex", "BitInt", "PackIndexing"} == UNEXPRESSIBLE_TYPE_CLASSES
 
 
 _CASTXML_COMPLEX = """\

@@ -300,6 +300,16 @@ def _effective_on_host(flag: str) -> bool:
     return result.returncode == 0 and _macros(result.stdout) != _gxx_macros(None)
 
 
+def _nondefault_standard_flag() -> str:
+    """Select a supported flag that changes the compiler's __cplusplus value."""
+    default = _gxx_macros(None)["__cplusplus"]
+    for flag in ("-std=c++20", "-std=gnu++14"):
+        result = _gxx_output(flag)
+        if result.returncode == 0 and _macros(result.stdout)["__cplusplus"] != default:
+            return flag
+    raise AssertionError("g++ has no non-default C++ standard among the oracle flags")
+
+
 def _castxml_macros(castxml: str, flag: str, tmp_path: Path) -> dict[str, str]:
     """Preprocess an empty header through abicheck's own castxml command."""
     from abicheck.dumper import _build_castxml_command
@@ -340,7 +350,7 @@ def test_oracle_flags_really_change_a_watched_macro() -> None:
     be effective on any one host.
     """
     effective = [flag for flag in _ORACLE_FLAGS if _effective_on_host(flag)]
-    assert "-std=c++20" in effective
+    assert _nondefault_standard_flag() in effective
     assert len(effective) >= len(_ORACLE_FLAGS) // 2, effective
 
 
@@ -364,17 +374,18 @@ def test_negative_control_flag_outside_group_disagrees(tmp_path: Path) -> None:
     """The pre-fix command shape, run for real, reports the wrong standard.
 
     Proves the oracle test above can fail: without the group, g++ reports
-    its default standard even though the parser was given ``-std=c++20``.
+    its default standard even though the parser was given another standard.
     """
     castxml = _castxml_bin()
     assert castxml is not None
+    flag = _nondefault_standard_flag()
     header = tmp_path / "empty.hpp"
     header.write_text("\n")
     old_shape = [
         castxml,
         "--castxml-cc-gnu",
         "g++",
-        "-std=c++20",
+        flag,
         "-E",
         "-dM",
         str(header),
@@ -382,7 +393,8 @@ def test_negative_control_flag_outside_group_disagrees(tmp_path: Path) -> None:
     macros = _macros(
         subprocess.run(old_shape, capture_output=True, text=True, check=True).stdout  # nosec B603 - fixed argv, no shell
     )
-    assert macros.get("__cplusplus") != _gxx_macros("-std=c++20")["__cplusplus"]
+    assert macros["__cplusplus"] == _gxx_macros(None)["__cplusplus"]
+    assert macros["__cplusplus"] != _gxx_macros(flag)["__cplusplus"]
 
 
 @pytest.mark.integration

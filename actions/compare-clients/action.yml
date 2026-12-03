@@ -20,11 +20,22 @@ inputs:
     default: '6'
   new-label:
     description: Candidate revision
+  python-version:
+    description: 'Python version for setup-python.'
+    default: '3.14'
 runs:
   using: composite
   steps:
+    - name: Set up Python for abicheck
+      id: python
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      with:
+        python-version: ${{ inputs.python-version }}
+        update-environment: false
     - shell: bash
       env:
+        BASE_PYTHON: ${{ steps.python.outputs.python-path }}
+        PYTHON_VERSION: ${{ steps.python.outputs.python-version }}
         SDK: ${{ inputs.sdk }}
         MATRIX: ${{ inputs.matrix }}
         REPORTS: ${{ inputs.reports }}
@@ -34,8 +45,23 @@ runs:
         LABEL: ${{ inputs.new-label }}
       run: |
         root="$GITHUB_ACTION_PATH/../.."
-        bash "$root/action/install-abicheck.sh" "$root"
+        # Distinct interpreter builds can report the same version.
+        python_key="$("$BASE_PYTHON" -I -c 'import hashlib, sys; print(hashlib.sha256(sys.executable.encode()).hexdigest()[:16])')"
+        venv="$RUNNER_TEMP/abicheck-compare-clients-$PYTHON_VERSION-$python_key"
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          python="$venv/Scripts/python.exe"
+        else
+          python="$venv/bin/python"
+        fi
+        # Client workers run sys.executable -I, which skips user site-packages.
+        if [[ ! -f "$venv/.ready" || ! -x "$python" ]]; then
+          "$BASE_PYTHON" -I -m venv "$venv"
+          touch "$venv/.ready"
+        fi
+        PIP_USER=0 bash "$root/action/install-abicheck.sh" "$root" "$python"
+        # Keep caller-provided tools ahead of the wheel's CastXML fallback.
+        export PATH="$PATH:$(cd "${python%/*}" && pwd)"
         args=()
         if [[ -n "$POLICY" ]]; then args+=(--policy "$POLICY"); fi
         if [[ -n "$LABEL" ]]; then args+=(--new-label "$LABEL"); fi
-        abicheck compare-clients "$SDK" "$MATRIX" --reports "$REPORTS" --jobs "$JOBS" --job-memory-gib "$JOB_MEMORY_GIB" ${args[@]+"${args[@]}"}
+        "$python" -I -m abicheck compare-clients "$SDK" "$MATRIX" --reports "$REPORTS" --jobs "$JOBS" --job-memory-gib "$JOB_MEMORY_GIB" ${args[@]+"${args[@]}"}

@@ -29,9 +29,13 @@ def test_deduced_lambda_form_survives_saved_compare(
         shutil.which(tool) for tool in tools
     ):
         pytest.skip("requires Linux x86-64 and the header frontend")
+    # Clang 18 accepts the syntax but gives the specialized call operator
+    # a member-pointer type. Use the same compiler as the formal witnesses
+    # when the versioned driver is available.
+    compiler = shutil.which("clang++-19") or "clang++"
     result = subprocess.run(
         [
-            "clang++",
+            compiler,
             "-std=c++23",
             "-pedantic-errors",
             "-fsyntax-only",
@@ -39,13 +43,21 @@ def test_deduced_lambda_form_survives_saved_compare(
             "c++",
             "-",
         ],
-        input="using T = decltype([](this auto&&) {});\n",
+        input=(
+            "#include <type_traits>\n"
+            "struct Receiver {};\n"
+            "using Callback = decltype([](this auto&&, int n) { return n; });\n"
+            "static_assert(std::is_same_v<decltype("
+            "&Callback::operator()<Receiver&>), int (*)(Receiver&, int)>);\n"
+        ),
         text=True,
         capture_output=True,
         timeout=15,
     )
     if result.returncode:
-        pytest.skip("requires Clang with C++23 explicit object parameters")
+        pytest.skip(
+            "requires a compiler that produces plain pointers for explicit-object lambda specializations"
+        )
 
     paths = {}
     for label, state in (
@@ -53,7 +65,7 @@ def test_deduced_lambda_form_survives_saved_compare(
         ("placeholder", (True, False)),
         ("named", (True, True)),
     ):
-        snapshot, _ = build(tmp_path / label, "clang++", "-std=c++23", backend, state)
+        snapshot, _ = build(tmp_path / label, compiler, "-std=c++23", backend, state)
         paths[label] = tmp_path / f"{label}.json"
         save_snapshot(snapshot, paths[label])
         restored = load_snapshot(paths[label])
@@ -72,7 +84,7 @@ def test_deduced_lambda_form_survives_saved_compare(
     )
     api, library = build_release(
         tmp_path / "instantiated",
-        "clang++",
+        compiler,
         "-std=c++23",
         header((True, False)) + instantiation,
     )

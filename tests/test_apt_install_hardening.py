@@ -898,6 +898,8 @@ class TestUpdateFailureAbsorptionPredicate:
         """
         require_bash()
         executable = form.replace("CMD2", "false").replace("CMD", "false")
+        # Model the CI runner's sudo true without requiring host privileges.
+        executable = 'sudo() { command "$@"; }\n' + executable
         real_exit = subprocess.run(
             [bash_executable(), "-c", executable], capture_output=True
         ).returncode

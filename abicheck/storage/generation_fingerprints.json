@@ -142,7 +142,7 @@
       "abicheck/extract/headers/clang/attributes.py": "4f35afe72ef319265695d3e199e10c9ef0076db4a5238161b33a076fd3a599fe",
       "abicheck/extract/headers/clang/backend.py": "5e6d652d32dc82cc1f1baba5a9caca14bd9cf7ea9bc1c5f4d9749a5ba6ca92fa",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
-      "abicheck/extract/headers/clang/concept_constraints.py": "d497e0e421510ce9f455b819e8130e15a43fdd28604888f0788c8314c35170c4",
+      "abicheck/extract/headers/clang/concept_constraints.py": "963cdd2adee8e5ec2efab8ed0e7709ebefe91058075abb87cca9337e1b03dac4",
       "abicheck/extract/headers/clang/constraints.py": "a983103fce6534b18ec8694dd8152c95f1c0626908db92c6698c1082560ffa74",
       "abicheck/extract/headers/clang/context.py": "f4256aadc6bc2ed1cee1cb7b2ad23f2607bdff5eefda8eddabf27f2fe9dd058d",
       "abicheck/extract/headers/clang/deleted_comparisons.py": "51ad9e5a9e293536269dc3fe320b2c38bf7a88497ceec2e6c3378e980e058766",
@@ -266,9 +266,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "8c413b827c6cfb30c1a653dadf792a0c2b64f7f4d6289edab391a6eca6442ec0",
+    "fingerprint": "1f406c5fb3aec6b67bf2b33132612b610b72c40c18cb128d729184ca3b5e97bc",
     "generation": 108,
-    "reason": "Capture direct named C++ module re-exports and canonical qualified interface names from Clang header evidence."
+    "reason": "Clang emits isParameterPack only with the boolean value true. The helper reads that marker explicitly and preserves extraction for the present and omitted cases."
   },
   "resolver": {
     "files": {

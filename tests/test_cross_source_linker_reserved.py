@@ -138,11 +138,11 @@ def test_export_readers_drop_reserved_names_on_elf_only():
 
 
 def _gold_available() -> bool:
-    return all(shutil.which(t) for t in ("gcc", "ld.gold", "clang"))
+    return all(shutil.which(t) for t in ("ld.gold", "clang"))
 
 
 @pytest.mark.integration
-@pytest.mark.skipif(not _gold_available(), reason="needs gcc + ld.gold + clang")
+@pytest.mark.skipif(not _gold_available(), reason="needs ld.gold + clang")
 def test_gold_linked_additive_change_reports_no_linker_symbols(
     tmp_path: Path, monkeypatch
 ):
@@ -165,7 +165,7 @@ def test_gold_linked_additive_change_reports_no_linker_symbols(
     for side, inc in (("old", old_inc), ("new", new_inc)):
         subprocess.run(
             [
-                "gcc",
+                "clang",
                 "-shared",
                 "-fPIC",
                 "-fuse-ld=gold",

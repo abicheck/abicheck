@@ -91,7 +91,8 @@ jobs:
 
   full:
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    # The pinned CastXML superbuild has an Ubuntu 24.04 asset.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6

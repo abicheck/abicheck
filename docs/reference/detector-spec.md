@@ -213,8 +213,8 @@ One row per `ChangeKind` (445 total). Columns fuse the verdict partition (`check
 | `macos_deployment_target_raised` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `macos_deployment_target_raised` | — |
 | `mandatory_template_param_added` | api_break | `API_BREAK` | `warning` | unspecified | `mandatory_template_param_added` | — |
 | `method_access_changed` | api_break | `API_BREAK` | `warning` | L2 | `method_access_changed` | [case34](examples/case34_access_level.md) |
-| `module_reexport_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | unspecified | `module_reexport_added` | — |
-| `module_reexport_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | unspecified | `module_reexport_removed` | — |
+| `module_reexport_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `module_reexport_added` | — |
+| `module_reexport_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `module_reexport_removed` | — |
 | `musllinux_glibc_dependency_detected` | breaking | `BREAKING` | `error` | L0 | `musllinux_glibc_dependency_detected` | — |
 | `needed_added` | quality | `COMPATIBLE` | `warning` | L0 | `needed_added` | [case138](examples/case138_needed_added.md) |
 | `needed_order_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `needed_order_changed` | — |

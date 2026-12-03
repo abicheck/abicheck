@@ -68,6 +68,7 @@ DIALECT_OPERATORS: tuple[EditOp, ...] = (
         "undefined",
         any_of=(_RENAMED,),
         touches=("build.cflags",),
+        consumer_uses_baseline_standards=True,
         standards=(
             StdRange(
                 "c++",
@@ -96,6 +97,7 @@ DIALECT_OPERATORS: tuple[EditOp, ...] = (
         "and an old consumer's reference to it is undefined",
         any_of=(_RENAMED,),
         touches=("build.cflags",),
+        consumer_uses_baseline_standards=True,
         standards=(
             StdRange(
                 "c++",
@@ -118,7 +120,8 @@ DIALECT_OPERATORS: tuple[EditOp, ...] = (
     EditOp(
         "dialect_rebuild_cxx23_control",
         ("dl.gate", "build.cflags"),
-        _std("-std=c++23"),
+        # Clang 16 accepts the draft spelling of this same standard.
+        _std("-std=c++2b"),
         "the library is rebuilt as C++23 from identical source on a C++20 or "
         "newer baseline: no declaration's type differs between these "
         "revisions (dl_take is already char8_t, dl_register's noexcept is "
@@ -127,6 +130,7 @@ DIALECT_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="NO_CHANGE",
         verdict_max="COMPATIBLE",
         touches=("build.cflags",),
+        consumer_uses_baseline_standards=True,
         standards=(
             StdRange(
                 "c++",

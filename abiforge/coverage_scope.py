@@ -470,6 +470,13 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
             }
         ),
     ),
+    ScopeBucket(
+        "cxx_named_modules",
+        False,
+        "needs a C++20 module interface and its compiled import graph; "
+        "the language-witness lane builds those separately from the edit corpus",
+        names=frozenset({"module_reexport_added", "module_reexport_removed"}),
+    ),
     # --- module buckets: the module's kinds no named bucket claims
     ScopeBucket("elf_symbols", True, _ELF_ONE_LIBRARY, module="symbols"),
     ScopeBucket("elf_types", True, _ELF_ONE_LIBRARY, module="types"),

@@ -319,6 +319,9 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "field_bitfield_changed": "L1",
     "field_renamed": "L1",
     "aggregate_designator_order_changed": "L2",
+    # Clang reads these edges from C++20 named-module interface units.
+    "module_reexport_added": "L2",
+    "module_reexport_removed": "L2",
     "flexible_array_member_changed": "L1",
     "enum_member_value_changed": "L1",
     "enum_member_removed": "L1",

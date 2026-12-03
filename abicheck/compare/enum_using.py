@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from functools import cache
 
 from ..diff_helpers import make_change
 from ..model.change import Change
@@ -75,18 +74,20 @@ def enum_import_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     if before is None or after is None:
         return []
 
-    @cache
-    def shared_owners() -> set[str]:
-        # Require both declarations to distinguish a redirected import from
-        # an enum rename or a different spelling.
-        return {enum.qualified_name or enum.name for enum in old.declarations.enums} & {
-            enum.qualified_name or enum.name for enum in new.declarations.enums
-        }
+    shared_owners: set[str] | None = None
 
     def retargeted(target: str, replacement: str) -> bool:
+        nonlocal shared_owners
         old_owner = target.rpartition("::")[0]
         new_owner = replacement.rpartition("::")[0]
-        return old_owner != new_owner and {old_owner, new_owner} <= shared_owners()
+        if old_owner == new_owner:
+            return False
+        if shared_owners is None:
+            # Require both declarations to distinguish retargeting from a rename.
+            shared_owners = {
+                enum.qualified_name or enum.name for enum in old.declarations.enums
+            } & {enum.qualified_name or enum.name for enum in new.declarations.enums}
+        return {old_owner, new_owner} <= shared_owners
 
     changes = []
     for scope, original in sorted(before.items()):

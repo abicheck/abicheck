@@ -51,7 +51,7 @@ subtly wrong and impossible to notice when wrong.
 | `max-entries` | `2000` | Maximum entries. |
 | `max-ratio` | `200` | Maximum uncompressed-to-compressed expansion ratio. |
 | `github-token` | *(required)* | Token with `actions: read`. |
-| `python-version` | `3.13` | For `actions/setup-python`. |
+| `python-version` | `3.14` | For `actions/setup-python`. |
 | `abicheck-version` | *(empty)* | PyPI version to install instead of this Action's own checkout. |
 
 ## Outputs

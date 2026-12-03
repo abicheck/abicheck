@@ -7,6 +7,8 @@ from typing import Any
 
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
+__all__ = ["LAMBDA_CALL_KINDS", "LAMBDA_CALL_STATIC"]
+
 
 def _bool_map(value: Any) -> dict[str, bool]:
     if not isinstance(value, dict) or not all(

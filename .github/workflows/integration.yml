@@ -106,6 +106,8 @@ jobs:
         # test_pe_macho_header_binding_integration.py cross-build PE (MSVC ABI)
         # and Mach-O from the same sources as its ELF oracle. Routed through the shared action, which owns
         # the "tolerate a flaky pre-baked third-party apt repo" rule.
+        # clang-19 compiles explicit-object lambda address witnesses correctly.
+        # The distro Clang remains the header extractor for this lane.
         # The 32-bit, x32 and libc++ packages make the edit corpus's
         # rebuild_m32, rebuild_x32, time_bits_64 and rebuild_against_libcxx
         # cells available here: without them they are capability gaps, and the
@@ -117,7 +119,7 @@ jobs:
         # `collect2: ld returned 1` without it).
         uses: ./.github/actions/install-system-deps
         with:
-          packages: gcc g++ cmake clang lld llvm abi-compliance-checker zlib1g-dev curl ca-certificates gcc-multilib g++-multilib libc6-dev-i386 libc6-x32 libx32gcc-13-dev libx32stdc++-13-dev gcc-14-multilib g++-14-multilib lib32gcc-14-dev libx32gcc-14-dev libx32stdc++-14-dev libc++-dev libc++abi-dev
+          packages: gcc g++ cmake clang clang-19 lld llvm abi-compliance-checker zlib1g-dev curl ca-certificates gcc-multilib g++-multilib libc6-dev-i386 libc6-x32 libx32gcc-13-dev libx32stdc++-13-dev gcc-14-multilib g++-14-multilib lib32gcc-14-dev libx32gcc-14-dev libx32stdc++-14-dev libc++-dev libc++abi-dev
       - name: Install abidiff (Linux)
         if: runner.os == 'Linux'
         # Spelled `abigail-tools` on some releases, `libabigail-tools` on

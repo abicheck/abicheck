@@ -229,7 +229,7 @@ def test_matrix_reports_other_clients_when_archive_member_is_missing(
     assert "with 1 worker(s)" in result.output
     assert "Expected a single file named 'absent.bundlefacts.zip'" in result.output
     assert not stale.exists()
-    rendered = summary.read_text()
+    rendered = summary.read_text(encoding="utf-8")
     assert "| gcc | 1/1 | complete | BREAKING | 4 (abi_break) |" in rendered
     assert (
         "| clang | — | unavailable | — | 125 (comparison did not produce JSON) |"
@@ -282,24 +282,63 @@ def test_reference_mode_preserves_client_order_and_exit_codes(tmp_path, monkeypa
 
 def _compare_clients_action(tmp_path, cli_script):
     source = Path(__file__).resolve().parents[1] / "actions/compare-clients/action.yml"
-    step = yaml.safe_load(source.read_text(encoding="utf-8"))["runs"]["steps"][0]
+    steps = yaml.safe_load(source.read_text(encoding="utf-8"))["runs"]["steps"]
+    step = next(step for step in steps if "run" in step)
     root = tmp_path / "repo"
     (root / "action").mkdir(parents=True)
-    (root / "action/install-abicheck.sh").write_bytes(b"exit 0\n")
+    shutil.copyfile(
+        source.parents[2] / "action/install-abicheck.sh",
+        root / "action/install-abicheck.sh",
+    )
+    (root / "pyproject.toml").touch()
+    (root / "abicheck").mkdir()
     action = root / "actions/compare-clients"
     action.mkdir(parents=True)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    abicheck = bin_dir / "abicheck"
-    abicheck.write_bytes(f"#!/bin/bash\n{cli_script}\n".encode())
-    abicheck.chmod(0o755)
+    ambient = bin_dir / "abicheck"
+    ambient.write_bytes(b"#!/bin/bash\necho 'No module named abicheck' >&2\nexit 1\n")
+    ambient.chmod(0o755)
+    cli = tmp_path / "venv-python"
+    cli.write_bytes(
+        (
+            "#!/bin/bash -e\n"
+            'case "$1 $2 $3" in\n'
+            '  "-I -m pip") [[ "$PIP_USER" == 0 && "$4" == install ]]; '
+            'touch "$0.installed"; exit ;;\n'
+            '  "-I -c import abicheck") [[ -f "$0.installed" ]]; exit ;;\n'
+            '  "-I -c import sys; print(sys.version)") echo "$PYTHON_VERSION"; exit ;;\n'
+            '  "-I -m abicheck") [[ -f "$0.installed" ]]; shift 3 ;;\n'
+            "  *) exit 64 ;;\n"
+            "esac\n"
+            f"{cli_script}\n"
+        ).encode()
+    )
+    cli.chmod(0o755)
+    base_python = tmp_path / "setup python"
+    base_python.write_bytes(
+        b"#!/bin/bash -e\n"
+        b'if [[ "$1 $2" == "-I -c" ]]; then printf "%s\\n" "$0" | cksum | cut -d " " -f 1; exit; fi\n'
+        b'[[ "$1 $2 $3" == "-I -m venv" ]]\n'
+        b'if [[ "$RUNNER_OS" == Windows ]]; then bin="$4/Scripts"; exe=python.exe; '
+        b'else bin="$4/bin"; exe=python; fi\n'
+        b'mkdir -p "$bin"\ncp "$VENV_PYTHON" "$bin/$exe"\n'
+    )
+    base_python.chmod(0o755)
     return step, {
         "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
         "GITHUB_ACTION_PATH": str(action),
+        "BASE_PYTHON": str(base_python),
+        "PYTHON_VERSION": "3.14.10",
+        "RUNNER_OS": "Windows" if sys.platform == "win32" else "Linux",
+        "RUNNER_TEMP": str(tmp_path / "runner temp"),
+        "PIP_USER": "1",
+        "VENV_PYTHON": str(cli),
     }
 
 
-def test_composite_action_forwards_job_value_as_one_argument(tmp_path):
+@pytest.mark.parametrize("pip_user", [None, "0", "1"], ids=["unset", "off", "on"])
+def test_composite_action_forwards_job_value_as_one_argument(tmp_path, pip_user):
     step, action_env = _compare_clients_action(
         tmp_path, 'printf "%s\\n" "$@" > "$CAPTURE"'
     )
@@ -316,11 +355,41 @@ def test_composite_action_forwards_job_value_as_one_argument(tmp_path):
         JOBS=hostile,
         JOB_MEMORY_GIB="6",
     )
+    if pip_user is None:
+        env.pop("PIP_USER")
+    else:
+        env["PIP_USER"] = pip_user
     result = run_step(step, workspace=tmp_path, env=env)
     assert result.returncode == 0, result.stderr
     args = capture.read_text().splitlines()
     assert args[args.index("--jobs") + 1] == hostile
     assert not (tmp_path / "injected").exists()
+
+
+def test_composite_action_separates_builds_with_the_same_version(tmp_path):
+    step, env = _compare_clients_action(tmp_path, 'printf "%s\\n" "$0" >> "$CAPTURE"')
+    capture = tmp_path / "interpreters"
+    base = Path(env["BASE_PYTHON"])
+    alternate = base.with_name("alternate python")
+    shutil.copy2(base, alternate)
+    env.update(
+        CAPTURE=str(capture),
+        SDK="sdk",
+        MATRIX="matrix.yml",
+        REPORTS="reports",
+        POLICY="",
+        LABEL="",
+        JOBS="1",
+        JOB_MEMORY_GIB="6",
+    )
+    for selected in (base, alternate, base):
+        result = run_step(
+            step, workspace=tmp_path, env={**env, "BASE_PYTHON": str(selected)}
+        )
+        assert result.returncode == 0, result.stderr
+    first, second, third = capture.read_text().splitlines()
+    assert first != second
+    assert first == third
 
 
 @pytest.mark.integration
@@ -459,7 +528,7 @@ def test_mixed_compiler_matrix_shares_two_sycl_captures(tmp_path):
     result = run_step(step, workspace=tmp_path, env=env)
     assert result.returncode == 0, result.stderr
     results = {}
-    rendered = summary.read_text()
+    rendered = summary.read_text(encoding="utf-8")
     for host in ("gcc", "clang"):
         assert f"| {host} | 6/6 | complete | NO_CHANGE | 0 (clean) |" in rendered
         assert (reports / f"{host}.md").is_file()
@@ -488,7 +557,7 @@ def test_mixed_compiler_matrix_shares_two_sycl_captures(tmp_path):
     summary.unlink()
     result = run_step(step, workspace=tmp_path, env=env)
     assert result.returncode == 16, result.stderr
-    rendered = summary.read_text()
+    rendered = summary.read_text(encoding="utf-8")
     assert "| gcc | 2/6 |" in rendered
     assert "| clang | 6/6 | complete | NO_CHANGE | 0 (clean) |" in rendered
     report = json.loads((reports / "gcc.json").read_text())

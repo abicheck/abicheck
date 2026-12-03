@@ -84,7 +84,16 @@ def _build_split_debug_lib(tmp_path: Path, name: str, source: str) -> tuple[Path
     c_file.write_text(source, encoding="utf-8")
     so_path = src_dir / "libfoo.so"
     subprocess.run(
-        ["gcc", "-shared", "-fPIC", "-g", "-o", str(so_path), str(c_file)],
+        [
+            "gcc",
+            "-shared",
+            "-fPIC",
+            "-g",
+            "-Wl,--build-id",
+            "-o",
+            str(so_path),
+            str(c_file),
+        ],
         check=True,
         capture_output=True,
     )
