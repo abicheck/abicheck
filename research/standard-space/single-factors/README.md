@@ -380,12 +380,37 @@ spellings, and the CLI witness combines a specialization change with a
 `vectorcall` change and checks the reported types against the compiler.
 [Vectorcall proof](../../../formal/lean/AbiLean/CallableSpecializationTypes.lean)
 
-Callable operands spelled through `decltype` and conventions such as
-`regcall` remain open.
-
 ```sh
 python -m abiforge.run.callable_specializations_and_vectorcall class-specializations.json --std c++17 --cc g++ --backend clang
 python -m abiforge.run.callable_specializations_and_vectorcall vectorcall.json --std c++17 --backend castxml --vectorcall --reduced
+```
+
+### Concrete `decltype` and regcall in callable aliases
+
+Both header readers follow the compiler's resolved `decltype` type. The
+replay varies value, lvalue reference and function pointer operands. It
+uses direct spelling, `decltype` of an id-expression and `decltype` of a
+call. The reference profile parenthesizes the id-expression so that the
+compiler yields an lvalue reference. Each operand can be an argument or
+a result in a free or member function pointer with a second callback type.
+The full schedule uses 144 ordered pairs per fixed profile. Lean proves
+16 are necessary and sufficient to preserve the ordered operand and
+callback types. The compiler checks that the discarded spelling factor
+preserves those types for the measured operand profiles.
+[Decltype proof](../../../formal/lean/AbiLean/CallableDeducedTypes.lean)
+
+On Clang x86-64 Linux, the `regcall` keyword and GNU attribute produce the
+same convention and both differ from the target default. The `regcall`
+schedule needs 16 of 144 ordered pairs to preserve the normalized
+convention and prototype types per fixed profile. A live and saved CLI
+witness changes `vectorcall` to `regcall` inside a `decltype` operand and
+checks the reported types with the compiler. Dependent expressions and
+anonymous or local result types remain open.
+[Regcall proof](../../../formal/lean/AbiLean/CallableDeducedTypes.lean)
+
+```sh
+python -m abiforge.run.callable_deduced_types decltype.json --std c++17 --cc g++ --backend clang
+python -m abiforge.run.callable_deduced_types regcall.json --std c++17 --backend castxml --regcall --reduced
 ```
 
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),

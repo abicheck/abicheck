@@ -17,10 +17,11 @@ _ARRAYS = {"ConstantArrayType", "IncompleteArrayType"}
 _INDIRECTIONS = _PREFIXES.keys() | _ARRAYS | _POINTER_ARITY.keys()
 _RESOLVED_WRAPPERS = _TYPE_WRAPPERS | {
     "AttributedType",
+    "DecltypeType",
     "SubstTemplateTypeParmType",
     "TemplateSpecializationType",
 }
-_EXPLICIT_CONVENTIONS = ("ms_abi", "sysv_abi", "vectorcall")
+_EXPLICIT_CONVENTIONS = ("ms_abi", "sysv_abi", "vectorcall", "regcall")
 _CONVENTION_ATTRIBUTE_SUFFIXES = tuple(
     f" __attribute__(({name}))" for name in _EXPLICIT_CONVENTIONS
 )
@@ -65,6 +66,11 @@ def _unwrap(node: dict[str, Any]) -> tuple[dict[str, Any], tuple[str, ...]]:
                 != "ClassTemplateSpecializationDecl"
             ):
                 return {}, ()
+        elif kind == "DecltypeType":
+            # A concrete decltype carries the operand expression followed by its type.
+            if len(children) != 2:
+                return {}, ()
+            children = children[1:]
         elif kind == "AttributedType":
             spelling = (node.get("type") or {}).get("qualType")
             if (

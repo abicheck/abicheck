@@ -44,6 +44,7 @@ from abiforge.run.nested_callable_aliases import (
 )
 from abiforge.run.single_factors import inspect, run
 from tests._abicheck_subprocess import abicheck_command
+from tests._callable_alias_reports import assert_callable_alias_reports
 
 
 @pytest.mark.parametrize(
@@ -713,7 +714,7 @@ def test_composed_declarators_preserve_qualifiers_and_report_valid_types(
     )
     assert findings & checked == expected
 
-    _assert_composed_alias_reports(tmp_path, backend, expected, checked)
+    assert_callable_alias_reports(tmp_path, backend, expected, checked)
 
 
 @pytest.mark.integration
@@ -782,7 +783,7 @@ def test_function_reference_and_data_member_reports_compile(tmp_path, backend):
         dict.fromkeys(expected, True) | dict.fromkeys(equivalent, False),
     )
     assert findings & checked == expected
-    _assert_composed_alias_reports(tmp_path, backend, expected, checked)
+    assert_callable_alias_reports(tmp_path, backend, expected, checked)
 
 
 @pytest.mark.integration
@@ -862,7 +863,7 @@ def test_template_array_and_third_callable_level_reports_compile(tmp_path, backe
         dict.fromkeys(expected, True) | dict.fromkeys(equivalent, False),
     )
     assert findings & checked == expected
-    _assert_composed_alias_reports(tmp_path, backend, expected, checked)
+    assert_callable_alias_reports(tmp_path, backend, expected, checked)
 
 
 @pytest.mark.integration
@@ -931,7 +932,7 @@ def test_calling_convention_and_fourth_level_reported_types_compile(tmp_path, ba
         dict.fromkeys(expected, True) | dict.fromkeys(equivalent, False),
     )
     assert findings & checked == expected
-    _assert_composed_alias_reports(tmp_path, backend, expected, checked)
+    assert_callable_alias_reports(tmp_path, backend, expected, checked)
 
 
 def test_callable_renderer_uses_a_work_stack_at_1200_levels():
@@ -1007,7 +1008,7 @@ def test_deep_callable_reports_compile_with_multiple_prototype_operands(
         dict.fromkeys(expected, True) | {"Stable": False},
     )
     assert findings & checked == expected
-    _assert_composed_alias_reports(tmp_path, backend, expected, checked)
+    assert_callable_alias_reports(tmp_path, backend, expected, checked)
 
 
 @pytest.mark.integration
@@ -1099,63 +1100,4 @@ def test_specialization_and_vectorcall_reported_types_compile(
         dict.fromkeys(expected, True) | dict.fromkeys(equivalent, False),
     )
     assert findings & checked == expected
-    _assert_composed_alias_reports(tmp_path, backend, expected, checked, cc=cc)
-
-
-def _assert_composed_alias_reports(tmp_path, backend, expected, checked, *, cc="g++"):
-    libraries = [tmp_path / side / "libaliases.so" for side in ("old", "new")]
-    headers = [library.with_name("api.hpp") for library in libraries]
-    frozen = []
-    for library, header in zip(libraries, headers, strict=True):
-        path = library.with_name("snapshot.json")
-        save_snapshot(inspect(library, header, backend, ["-std=c++17"]), path)
-        frozen.append(path)
-    live = [
-        *libraries,
-        "-H",
-        f"old={headers[0]}",
-        "-H",
-        f"new={headers[1]}",
-        "--set",
-        f"compile.frontend={backend}",
-        "--set",
-        "compile.std=c++17",
-    ]
-    for index, inputs in enumerate((live, frozen)):
-        output = tmp_path / f"composed-changes-{index}.json"
-        proc = subprocess.run(
-            abicheck_command("compare", *inputs, "-o", f"json={output}"),
-            capture_output=True,
-            text=True,
-            timeout=90,
-        )
-        assert proc.returncode == 4, proc.stderr
-        changes = {
-            row["symbol"]: row
-            for row in json.loads(output.read_text())["changes"]
-            if row["kind"] == "typedef_base_changed" and row["symbol"] in checked
-        }
-        assert set(changes) == expected
-        statements = [
-            '#include "owners.hpp"',
-            'namespace before {\n#include "old/api.hpp"\n}',
-            'namespace after {\n#include "new/api.hpp"\n}',
-            *(
-                f"static_assert(__is_same({side}::{name}, {change[field]}));"
-                for name, change in sorted(changes.items())
-                for side, field in (("before", "old_value"), ("after", "new_value"))
-            ),
-        ]
-        run(
-            [
-                cc,
-                "-std=c++17",
-                "-pedantic-errors",
-                "-fsyntax-only",
-                "-x",
-                "c++",
-                "-",
-            ],
-            tmp_path,
-            "\n".join(statements),
-        )
+    assert_callable_alias_reports(tmp_path, backend, expected, checked, cc=cc)

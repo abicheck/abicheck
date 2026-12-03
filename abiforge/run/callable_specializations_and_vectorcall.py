@@ -31,10 +31,9 @@ template<template<class> class T> struct Binder {};
 template<class T, unsigned N = 2> struct Defaulted {};
 }
 """
-VECTORCALL_FIXTURE = (
+CONVENTION_FIXTURE = (
     Path(__file__).resolve().parents[2] / "formal/fixtures/callable_conventions.csv"
 )
-VECTORCALL_SPELLINGS = ("", "__vectorcall ", "__attribute__((vectorcall)) ")
 
 
 class Profile(NamedTuple):
@@ -127,17 +126,18 @@ def _template_cases(exception_types: bool, *, reduced: bool) -> Iterator[Case]:
             )
 
 
-def _vectorcall_pairs(reduced: bool) -> list[tuple[State, State]]:
+def _convention_pairs(reduced: bool) -> list[tuple[State, State]]:
     if reduced:
-        with VECTORCALL_FIXTURE.open(encoding="utf-8", newline="") as stream:
+        with CONVENTION_FIXTURE.open(encoding="utf-8", newline="") as stream:
             rows = (tuple(map(int, record)) for record in csv.reader(stream))
             return [(State(*row[:3]), State(*row[3:])) for row in rows]
     states = [State(*values) for values in product(range(3), (0, 1), (0, 1))]
     return list(product(states, repeat=2))
 
 
-def _vectorcall_declarations(
+def _convention_declarations(
     name: str,
+    spellings: tuple[str, str, str],
     returns_leaf: bool,
     member: bool,
     exception_types: bool,
@@ -146,7 +146,7 @@ def _vectorcall_declarations(
     spot = f"Leaf_{name}"
     pointer, receiver = ("Owner::*", " const &") if member else ("*", "")
     arg, exception = _prototype_state(exception_types, state.callback)
-    leaf = f"int ({VECTORCALL_SPELLINGS[state.sibling]}{pointer})({arg}){receiver}{exception}"
+    leaf = f"int ({spellings[state.sibling]}{pointer})({arg}){receiver}{exception}"
     slot = spot if state.named else leaf
     target = (
         f"auto ({pointer})(short){receiver} -> {slot}"
@@ -156,16 +156,23 @@ def _vectorcall_declarations(
     return f"using {spot} = {leaf};", f"using {name} = {target};"
 
 
-def _vectorcall_cases(exception_types: bool, *, reduced: bool) -> Iterator[Case]:
+def convention_cases(
+    convention: str, exception_types: bool, *, reduced: bool
+) -> Iterator[Case]:
+    spellings = ("", f"__{convention} ", f"__attribute__(({convention})) ")
     for returns_leaf, member, (index, (old, new)) in product(
-        (False, True), (False, True), enumerate(_vectorcall_pairs(reduced))
+        (False, True), (False, True), enumerate(_convention_pairs(reduced))
     ):
-        name = f"Alias_vectorcall_{int(returns_leaf)}_{int(member)}_{index}"
+        name = f"Alias_{convention}_{int(returns_leaf)}_{int(member)}_{index}"
         yield Case(
             name,
-            "vectorcall",
-            _vectorcall_declarations(name, returns_leaf, member, exception_types, old),
-            _vectorcall_declarations(name, returns_leaf, member, exception_types, new),
+            convention,
+            _convention_declarations(
+                name, spellings, returns_leaf, member, exception_types, old
+            ),
+            _convention_declarations(
+                name, spellings, returns_leaf, member, exception_types, new
+            ),
             (bool(old.sibling), old.callback) != (bool(new.sibling), new.callback),
         )
 
@@ -194,8 +201,12 @@ def replay(
     standard = std_flag_for_driver(cc, config)
     if standard is None:
         raise ValueError(f"{cc} does not support {edition}")
-    selected = _vectorcall_cases if vectorcall else _template_cases
-    cases = list(selected(config.year >= 2017, reduced=reduced))
+    exception_types = config.year >= 2017
+    cases = list(
+        convention_cases("vectorcall", exception_types, reduced=reduced)
+        if vectorcall
+        else _template_cases(exception_types, reduced=reduced)
+    )
     (root / "owners.hpp").write_text(OWNERS, encoding="utf-8")
     found = check_alias_replay(
         root,

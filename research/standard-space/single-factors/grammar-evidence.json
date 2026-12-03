@@ -619,6 +619,22 @@
         "reference": 144,
         "minimum": 16
       }
+    ],
+    "callable-concrete-decltype": [
+      {
+        "proof": "formal/lean/AbiLean/CallableDeducedTypes.lean#minimum_deduced_rows",
+        "observation": "Ordered concrete operand and callback types from direct, id-expression and call spellings per fixed callable profile",
+        "reference": 144,
+        "minimum": 16
+      }
+    ],
+    "callable-x86-64-regcall": [
+      {
+        "proof": "formal/lean/AbiLean/CallableDeducedTypes.lean#minimum_regcall_rows",
+        "observation": "Ordered prototype and default or regcall convention types on Clang x86-64 Linux",
+        "reference": 144,
+        "minimum": 16
+      }
     ]
   },
   "replays": [
@@ -626,6 +642,94 @@
       "edition": "c++11",
       "heads": [
         "alias-declaration",
+        "decltype-specifier",
+        "parameter-declaration",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-concrete-decltype"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "decltype-specifier",
+        "parameter-declaration",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-concrete-decltype"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang",
+        "--regcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-regcall"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml",
+        "--regcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-regcall"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
         "nested-name-specifier",
         "parameter-declaration",
         "ptr-operator",
@@ -1361,6 +1465,94 @@
         "g++ / clang"
       ],
       "schedule": "user-literals"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "decltype-specifier",
+        "parameter-declaration",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-concrete-decltype"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "decltype-specifier",
+        "parameter-declaration",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-concrete-decltype"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang",
+        "--regcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-regcall"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml",
+        "--regcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-regcall"
     },
     {
       "edition": "c++14",
@@ -2182,6 +2374,98 @@
       "edition": "c++17",
       "heads": [
         "alias-declaration",
+        "decltype-specifier",
+        "parameter-declaration",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-concrete-decltype"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "decltype-specifier",
+        "parameter-declaration",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-concrete-decltype"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang",
+        "--regcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-regcall"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml",
+        "--regcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-regcall"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
         "nested-name-specifier",
         "parameter-declaration",
         "ptr-operator",
@@ -3074,6 +3358,98 @@
       "edition": "c++20",
       "heads": [
         "alias-declaration",
+        "decltype-specifier",
+        "parameter-declaration",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-concrete-decltype"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "decltype-specifier",
+        "parameter-declaration",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-concrete-decltype"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang",
+        "--regcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-regcall"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml",
+        "--regcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-regcall"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
         "nested-name-specifier",
         "parameter-declaration",
         "ptr-operator",
@@ -3966,6 +4342,98 @@
       "edition": "c++23",
       "heads": [
         "alias-declaration",
+        "decltype-specifier",
+        "parameter-declaration",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-concrete-decltype"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "decltype-specifier",
+        "parameter-declaration",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-concrete-decltype"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang",
+        "--regcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-regcall"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml",
+        "--regcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-regcall"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
         "nested-name-specifier",
         "parameter-declaration",
         "ptr-operator",
@@ -4853,6 +5321,98 @@
         "clang++ 19.1.7 / castxml with Clang 19.1.7"
       ],
       "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "decltype-specifier",
+        "parameter-declaration",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-concrete-decltype"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "decltype-specifier",
+        "parameter-declaration",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-concrete-decltype"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang",
+        "--regcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-regcall"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_deduced_types.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml",
+        "--regcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-regcall"
     },
     {
       "edition": "c++26",

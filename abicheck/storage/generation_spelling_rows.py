@@ -764,8 +764,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "C++ record parameters gain a header-derived call-triviality fact. Older parameters retain unknown passing semantics. No spelling rewrite."
     ),
     96: GenerationSpellingChange(
-        "ELF consumers now record undefined symbol bindings and version requirements, "
-        "including references from relocatable objects. Stored symbol spellings need no rewrite."
+        "ELF consumers now record undefined symbol bindings and version requirements, including references from relocatable objects. Stored symbol spellings need no rewrite."
     ),
     97: GenerationSpellingChange("Record IDs and callback ABI; no rewrite."),
     98: GenerationSpellingChange(
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     119: GenerationSpellingChange("Re-dump for calling conventions and four levels."),
     120: GenerationSpellingChange("Re-dump for deeper structural callable aliases."),
     121: GenerationSpellingChange("Re-dump for template types and vectorcall."),
+    122: GenerationSpellingChange("Re-dump callable aliases for decltype and regcall."),
 }
