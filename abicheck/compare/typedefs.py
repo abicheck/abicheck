@@ -56,6 +56,7 @@ from ..diff_helpers import (
     typedef_side_trusts_qualified,
 )
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.declarator_qualifiers import canonicalize_literal_exception_suffix
 from ..model.fact import Fact
 from ..model.identity import Anonymous, EntityId, EntityKind
 from ..model.identity_stability import entity_id_is_cross_snapshot_stable
@@ -411,7 +412,9 @@ def diff_typedefs(
                 description = (
                     f"Typedef base type changed: {bare_alias}{qualified_suffix}"
                 )
-            if old_type == new_type:
+            if canonicalize_literal_exception_suffix(
+                old_type
+            ) == canonicalize_literal_exception_suffix(new_type):
                 continue
             changes.append(
                 make_change(
@@ -445,18 +448,20 @@ def diff_typedefs(
         for i in old_ids:
             if i in shared_id_set:
                 continue
-            old_by_value.setdefault(_underlying(old_index, i), []).append(i)
+            key = canonicalize_literal_exception_suffix(_underlying(old_index, i))
+            old_by_value.setdefault(key, []).append(i)
         new_by_value: dict[str, list[OccurrenceId]] = {}
         for i in new_ids:
             if i in shared_id_set:
                 continue
-            new_by_value.setdefault(_underlying(new_index, i), []).append(i)
+            key = canonicalize_literal_exception_suffix(_underlying(new_index, i))
+            new_by_value.setdefault(key, []).append(i)
         removed_occurrences: list[tuple[str, OccurrenceId | None, str | None]] = []
         for value, ids_for_value in old_by_value.items():
             excess = len(ids_for_value) - len(new_by_value.get(value, ()))
             if excess > 0:
                 removed_occurrences.extend(
-                    (value, i, synth)
+                    (value if i is None else _underlying(old_index, i), i, synth)
                     for i, synth in _attribute_residuals(ids_for_value, excess)
                 )
         added_occurrences: list[tuple[str, OccurrenceId | None, str | None]] = []
@@ -464,7 +469,7 @@ def diff_typedefs(
             excess = len(ids_for_value) - len(old_by_value.get(value, ()))
             if excess > 0:
                 added_occurrences.extend(
-                    (value, i, synth)
+                    (value if i is None else _underlying(new_index, i), i, synth)
                     for i, synth in _attribute_residuals(ids_for_value, excess)
                 )
         if not removed_occurrences and not added_occurrences:

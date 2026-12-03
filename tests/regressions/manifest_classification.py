@@ -982,6 +982,7 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_abi_equivalent_retype.py",
             "tests/test_abi_retype_lanes.py",
             "tests/test_restrict_lanes.py",
+            "tests/test_callable_aliases.py",
         ),
         axes={"frontend": ("castxml", "clang")},
         known_gaps=(

@@ -69,6 +69,31 @@ arguments alongside the compiler and checker profile used in the replay.
 Run both schedules before indexing a reduction and cite the theorem for
 the exact observation. A later-edition replay belongs in a separate group.
 
+### Literal exception specifications on callable aliases
+
+C++17 through C++26 have one reference schedule for each of six profiles.
+The profiles cross `using` and `typedef` with a free function pointer,
+a `const &` member function pointer and an `&&` member function pointer.
+Each profile checks all 36 ordered pairs of absent, `noexcept(false)`,
+`noexcept(0)`, bare `noexcept`, `noexcept(true)` and `noexcept(1)`.
+GCC 14 and Clang 19 each compile an exact type equality assertion for
+every pair. The Clang header backend compares the alias declarations
+with one stable ELF export. Separate edits change the pointer's own
+`const`, the receiver's `const` or ref qualifier, the owning class or the
+argument type.
+
+The [Lean theorem](../../../formal/lean/AbiLean/CallableAliases.lean)
+proves a minimum of four pairs per profile to preserve both ordered
+exception type states. The reduced replay still runs the ten other edits
+and the full reference replay still checks every producer spelling.
+CastXML alias target qualifiers, nested callable types and general
+constant expressions in exception specifications remain open.
+
+```sh
+python -m abiforge.run.callable_aliases aliases-full.json --std c++23 --cc clang++
+python -m abiforge.run.callable_aliases aliases-reduced.json --std c++23 --cc clang++ --reduced
+```
+
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),
 the basis of the C++26 Draft International Standard identified in the
 [N5051 editor's report](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/n5051.html).

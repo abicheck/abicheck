@@ -50,6 +50,7 @@ import AbiLean.StringLiteralArrays
 import AbiLean.EmbedResources
 import AbiLean.CharacterLiteralValues
 import AbiLean.ElaboratedEnumParameters
+import AbiLean.CallableAliases
 import AbiLean.PreprocessingOperator
 import AbiLean.SizeSuffix
 import AbiLean.Labels

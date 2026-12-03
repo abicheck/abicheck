@@ -60,6 +60,7 @@ from .idioms import (
 from .model import AbiSnapshot
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.declarator_qualifiers import canonicalize_literal_exception_suffix
 from .model.evidence_status import EvidenceTier, ReachabilityState
 from .policy.classification import Verdict
 from .policy.public_use_index import (
@@ -434,7 +435,9 @@ def _emit_lost_invariants(
             continue
         old_target = old.declarations.typedefs[alias].strip()
         new_target = new.declarations.typedefs[alias].strip()
-        if old_target == new_target:
+        if canonicalize_literal_exception_suffix(
+            old_target
+        ) == canonicalize_literal_exception_suffix(new_target):
             continue
         key = (ChangeKind.HANDLE_TYPE_CHANGED, alias)
         if key in existing:

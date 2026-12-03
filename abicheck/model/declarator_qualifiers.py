@@ -47,6 +47,7 @@ __all__ = [
     "_find_member_pointer_qualifier",
     "_split_at_trailing_param_list",
     "_canonicalize_member_qualifiers",
+    "canonicalize_literal_exception_suffix",
 ]
 
 _CV_WORD_RE = re.compile(r"\b(?:const|volatile)\b")
@@ -309,6 +310,26 @@ def _canonicalize_noexcept(s: str) -> str:
     else:
         return s
     return re.sub(r"\s+", " ", s[: m.start()] + replacement + s[m.end() :]).strip()
+
+
+def canonicalize_literal_exception_suffix(spelling: str) -> str:
+    """Key for an unadjusted type carrying a terminal literal exception spec.
+
+    Preserve the preceding type verbatim, including top-level pointer cv
+    (significant for an alias), member cv/ref qualifiers and argument types.
+    A nested specifier or a general constant expression stays as written.
+    """
+    prefix, keyword, tail = spelling.rpartition(" noexcept")
+    if not keyword or not tail:
+        return spelling
+    suffix = keyword.lstrip() + tail
+    match = _NOEXCEPT_RE.fullmatch(suffix)
+    if match is None or match[1] is None:
+        return spelling
+    canonical = _canonicalize_noexcept(suffix)
+    if canonical == suffix:
+        return spelling
+    return f"{prefix} {canonical}" if canonical else prefix
 
 
 def _canonicalize_member_qualifiers(s: str) -> str:

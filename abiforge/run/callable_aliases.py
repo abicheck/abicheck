@@ -1,0 +1,204 @@
+"""Replay literal exception specs on standalone function and member pointer aliases."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import itertools
+import json
+import tempfile
+from pathlib import Path
+
+from abiforge.checkers.abicheck import judged
+from abiforge.model.config import STANDARD_BY_NAME
+from abiforge.run.single_factors import inspect, run
+from abiforge.run.toolchains import std_flag_for_driver
+
+EDITIONS = ("c++17", "c++20", "c++23", "c++26")
+SPELLINGS = (
+    "",
+    "noexcept(false)",
+    "noexcept(0)",
+    "noexcept",
+    "noexcept(true)",
+    "noexcept(1)",
+)
+PROFILES = (
+    ("free", "", ""),
+    ("lvalue", "Owner::", "const &"),
+    ("rvalue", "Owner::", "&&"),
+)
+SCHEDULE = Path(__file__).resolve().parents[2] / "formal/fixtures/callable_aliases.csv"
+ALIAS_FINDINGS = {"TYPEDEF_BASE_CHANGED", "HANDLE_TYPE_CHANGED"}
+SYMBOL = "stable_alias_surface"
+
+
+def _pointer(form, name, owner, receiver, spec, *, outer="", param="int"):
+    declarator_name = "" if form == "using" else f" {name}"
+    declarator = f"int ({owner}*{outer}{declarator_name})({param})"
+    target = " ".join(part for part in (declarator, receiver, spec) if part)
+    return f"using {name} = {target};" if form == "using" else f"typedef {target};"
+
+
+def _spec_pairs(reduced):
+    if not reduced:
+        return list(itertools.product(range(len(SPELLINGS)), repeat=2))
+    with SCHEDULE.open(encoding="utf-8", newline="") as table:
+        return [tuple(map(int, row)) for row in csv.reader(table)]
+
+
+def _cases(pairs):
+    for form, (profile, owner, receiver), (old, new) in itertools.product(
+        ("using", "typedef"), PROFILES, pairs
+    ):
+        name = f"Alias_{form}_{profile}_{old}_{new}"
+        yield (
+            name,
+            _pointer(form, name, owner, receiver, SPELLINGS[old]),
+            _pointer(form, name, owner, receiver, SPELLINGS[new]),
+            (old < 3) != (new < 3),
+            profile != "free",
+        )
+    for form in ("using", "typedef"):
+        for axis, old, new in (
+            ("pointer_cv", ("", "", "const", "int"), ("", "", "", "int")),
+            (
+                "member_cv",
+                ("Owner::", "const &", "", "int"),
+                ("Owner::", "&", "", "int"),
+            ),
+            ("receiver_ref", ("Owner::", "&", "", "int"), ("Owner::", "&&", "", "int")),
+            ("member_owner", ("Owner::", "&", "", "int"), ("Other::", "&", "", "int")),
+            ("argument", ("", "", "", "int"), ("", "", "", "long")),
+        ):
+            name = f"Control_{form}_{axis}"
+            yield (
+                name,
+                _pointer(
+                    form, name, *old[:2], "noexcept(false)", outer=old[2], param=old[3]
+                ),
+                _pointer(form, name, *new[:2], "", outer=new[2], param=new[3]),
+                True,
+                bool(old[0]),
+            )
+
+
+def _build(root, cc, flag, statements):
+    root.mkdir()
+    header, library = root / "api.hpp", root / "libaliases.so"
+    header.write_text(
+        "\n".join(
+            [
+                '#include "../owners.hpp"',
+                *statements,
+                f'extern "C" int {SYMBOL}();',
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    run(
+        [
+            cc,
+            flag,
+            "-pedantic-errors",
+            "-shared",
+            "-fPIC",
+            "-s",
+            "-x",
+            "c++",
+            "-",
+            "-o",
+            library,
+        ],
+        root,
+        f'#include "api.hpp"\nint {SYMBOL}() {{ return 0; }}\n',
+    )
+    exports = run(["nm", "-D", "--defined-only", "--format=posix", library], root)
+    if [line.split()[0] for line in exports.stdout.splitlines()] != [SYMBOL]:
+        raise ValueError(f"{root}: unexpected ELF exports")
+    return library, header
+
+
+def replay(root: Path, cc: str, edition: str, *, reduced: bool) -> dict:
+    standard = std_flag_for_driver(cc, STANDARD_BY_NAME[edition])
+    if standard is None:
+        raise ValueError(f"{cc} does not support {edition}")
+    flag = f"-std={standard}"
+    pairs = _spec_pairs(reduced)
+    cases = list(_cases(pairs))
+    (root / "owners.hpp").write_text(
+        "#pragma once\nstruct Owner {};\nstruct Other {};\n", encoding="utf-8"
+    )
+    old = _build(root / "old", cc, flag, [before for _, before, _, _, _ in cases])
+    new = _build(root / "new", cc, flag, [after for _, _, after, _, _ in cases])
+    client = [
+        '#include "owners.hpp"',
+        'namespace before {\n#include "old/api.hpp"\n}',
+        'namespace after {\n#include "new/api.hpp"\n}',
+    ]
+    client.extend(
+        f'static_assert(__is_same(before::{name}, after::{name}) == {str(not changed).lower()}, "{name}");'
+        for name, _, _, changed, _ in cases
+    )
+    run(
+        [cc, flag, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
+        root,
+        "\n".join(client),
+    )
+    old_snap, new_snap = (inspect(*release, "clang", [flag]) for release in (old, new))
+    if any(
+        not snap.from_headers or snap.ast_producer != "clang"
+        for snap in (old_snap, new_snap)
+    ):
+        raise ValueError("Clang header evidence unavailable")
+    verdict, _, _, findings = judged(old_snap, new_snap)
+    if verdict == "REFUSED":
+        raise ValueError("abicheck refused the comparison")
+    by_alias = {name: set() for name, *_ in cases}
+    for finding in findings:
+        if finding.symbol in by_alias and finding.kind in ALIAS_FINDINGS:
+            by_alias[finding.symbol].add(finding.kind)
+    rows = []
+    for name, _, _, changed, member in cases:
+        expected = {"TYPEDEF_BASE_CHANGED"} if changed else set()
+        if changed and member:
+            expected.add("HANDLE_TYPE_CHANGED")
+        rows.append(
+            dict(
+                alias=name,
+                compiler_type_changed=changed,
+                expected=sorted(expected),
+                found=sorted(by_alias[name]),
+            )
+        )
+    return dict(
+        edition=edition,
+        compiler=run([cc, "--version"], root).stdout.splitlines()[0],
+        clang=run(["clang++", "--version"], root).stdout.splitlines()[0],
+        reference_pairs_per_profile=len(SPELLINGS) ** 2,
+        scheduled_pairs_per_profile=len(pairs),
+        profiles=len(PROFILES) * 2,
+        stable_c_export=SYMBOL,
+        rows=rows,
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--std", choices=EDITIONS, default="c++17")
+    parser.add_argument("--cc", default="g++")
+    parser.add_argument("--reduced", action="store_true")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="abiforge-callable-") as work:
+        report = replay(Path(work), args.cc, args.std, reduced=args.reduced)
+    args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if any(row["expected"] != row["found"] for row in report["rows"]):
+        raise SystemExit(
+            "Callable alias findings disagree with the compiler type oracle"
+        )
+
+
+if __name__ == "__main__":
+    main()

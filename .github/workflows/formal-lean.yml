@@ -229,6 +229,8 @@ jobs:
           diff -u ../fixtures/character_literal_values.csv "$RUNNER_TEMP/character-literal-values.csv"
           lake env lean --run ElaboratedEnumParametersExport.lean > "$RUNNER_TEMP/elaborated-enum-parameters.csv"
           diff -u ../fixtures/elaborated_enum_parameters.csv "$RUNNER_TEMP/elaborated-enum-parameters.csv"
+          lake env lean --run CallableAliasesExport.lean > "$RUNNER_TEMP/callable-aliases.csv"
+          diff -u ../fixtures/callable_aliases.csv "$RUNNER_TEMP/callable-aliases.csv"
           lake env lean --run PreprocessingOperatorExport.lean > "$RUNNER_TEMP/preprocessing-operator.csv"
           diff -u ../fixtures/preprocessing_operator.csv "$RUNNER_TEMP/preprocessing-operator.csv"
           lake env lean --run SizeSuffixExport.lean > "$RUNNER_TEMP/size-suffix.csv"
