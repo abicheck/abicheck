@@ -75,11 +75,11 @@ asymmetry is realistic and is exactly what surfaces the most severe issues.
 
 | Pair | Library | Old → New | Mode (old→new) | Expectation | Why chosen |
 |---|---|---|---|---|---|
-| T1 | oneTBB | 2021.5.0 → 2021.9.0 | dwarf→dwarf | compatible | same `libtbb.so.12`; oneDAL-relevant |
+| T1 | oneTBB | 2021.5.0 → 2021.9.0 | dwarf→dwarf | breaking for the opt-in preview API | invalid task-handle error path changes with the same `libtbb.so.12` |
 | T2 | oneTBB | 2021.9.0 → 2022.0.0 | dwarf→sym | compatible | series bump, ABI retained; **mixed mode** |
 | T3 | oneTBB | 2022.0.0 → 2022.3.0 | sym→sym | compatible | patch within 2022 |
-| P1 | Protobuf | 6.33.2 → 6.33.5 | sym→sym | compatible | patch, same SONAME 33 |
-| P2 | Protobuf | 6.33.5 → 7.34.1 | sym→sym | breaking | major SONAME bump 6→7 |
+| P1 | Protobuf | 6.33.2 → 6.33.5 | sym→sym | breaking for in-place replacement | conda changes the full SONAME within the patch series |
+| P2 | Protobuf | 6.33.5 → 7.34.1 | sym→sym | breaking | major release and SONAME change from `.33.5.0` to `.34.1.0` |
 | O1 | OpenSSL | 3.5.4 → 3.5.6 | sym→sym | compatible | patch within 3.5 |
 | O2 | OpenSSL | 3.5.6 → 3.6.0 | sym→sym | compatible | minor, OpenSSL3 ABI-stable |
 | I1 | ICU | 73.2 → 75.1 | sym→sym | breaking | major; versioned-symbol suffix change |
@@ -153,7 +153,10 @@ Evidence excerpts: `skills-src/evaluation/validation/data/false_positive_evidenc
 
 **Case:** oneTBB 2021.5.0 → 2021.9.0, `libtbb.so.12` (dwarf→dwarf).
 **Reported:** verdict `BREAKING`, **216 breaking** (marked public=206), 2.7 % compatible.
-**Reality:** ABI-compatible minor bump, same SONAME.
+**Reality:** The retained SONAME and passing stable task-group controls
+provide no evidence for the internal removals below. Separately, the unchanged
+opt-in preview client crashes in the invalid task-handle error path after
+upgrading. [Runtime witness](data/witnesses/tbb-2021-5-preview-task-handle.cpp)
 
 Namespace breakdown of the 216 "breaking" findings:
 
@@ -199,16 +202,19 @@ After FP-1 suppression, the 2 remaining "breaking" findings are also false:
 
 **Case:** Protobuf 6.33.2 → 6.33.5, `libprotobuf` (sym→sym).
 **Reported:** `BREAKING`, 6 `var_removed`.
-**Reality:** patch release, same SONAME 33; ABI-compatible.
+**Reality:** The RTTI changes are incidental. The conda builds independently
+change the full SONAME within the patch series. An unchanged client searching
+for `libutf8_range.so.33.2.0` fails with the newer package. Providing the old
+loader name as an alias restores the client. [Runtime witness](data/witnesses/protobuf-6-33-2-utf8-range-soname.c)
 
 All six "removed variables" are `_ZTI…`/`_ZTS…` (typeinfo / typeinfo-name)
 symbols for **anonymous lambdas** nested in
 `google::protobuf::io::Printer::WithDefs/WithVars`. These RTTI symbols churn
 across builds (lambda identity is not stable) and are not part of the documented
 ABI. Notably the existing `rtti_churn` classifier did **not** catch them — they
-were scored as public `var_removed` and drove a `BREAKING` verdict. (Compare:
-`libprotobuf-lite`/`libprotoc` in the same pair correctly returned
-COMPATIBLE_WITH_RISK.)
+were scored as public `var_removed` and drove a `BREAKING` verdict.
+The `libprotobuf-lite` and `libprotoc` comparisons returned
+COMPATIBLE_WITH_RISK, which reflects the generic policy for a changed SONAME.
 
 ### FP-4 — Mixed DWARF↔stripped produces a phantom-removal avalanche
 

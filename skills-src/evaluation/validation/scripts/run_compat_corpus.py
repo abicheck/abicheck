@@ -28,8 +28,10 @@ pair, and gates the run:
   unproven, ``gate_contribution`` 0) is still counted, under
   ``<kind> (not evaluated)``, but as a non-breaking count: re-deriving a
   break from the kind alone overrules the product's own decision;
-* a known-**incompatible** pair fails unless a BREAKING finding is reported
-  (and every documented ``expected_break_kinds`` entry appears);
+* a known-**incompatible** pair requires a BREAKING finding and every
+  documented ``expected_break_kinds`` entry. A cited in-place loader break can
+  instead be demonstrated by its explicitly required SONAME change. The
+  comparison still records the product's ordinary policy decision for it.
 * a pair that could not be evaluated fails -- a run that compared nothing is
   never a clean pass;
 * against ``data/compat_corpus_baseline.json`` (per-pair, per-kind counts of
@@ -306,13 +308,16 @@ def evaluate_gate(
                     f"{tot['breaking']} BREAKING / {tot['api_break']} API_BREAK findings"
                 )
         else:
-            if not tot["breaking"]:
+            expected_kinds = set(entry["expected_break_kinds"])
+            observed_kinds = set(tot["kinds_seen"])
+            # For a witnessed in-place replacement, the missing SONAME can
+            # break the loader even if the new library exports the same API.
+            loader_break = "soname_changed" in expected_kinds & observed_kinds
+            if not tot["breaking"] and not loader_break:
                 out.failures.append(
                     f"{pid}: known-incompatible pair reported no BREAKING finding"
                 )
-            missing = sorted(
-                set(entry["expected_break_kinds"]) - set(tot["kinds_seen"])
-            )
+            missing = sorted(expected_kinds - observed_kinds)
             if missing:
                 out.failures.append(f"{pid}: documented break kinds absent: {missing}")
         if baseline is not None:

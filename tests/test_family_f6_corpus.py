@@ -84,6 +84,25 @@ def test_compatible_pair_with_api_break_fails() -> None:
     assert not gate.passed
 
 
+@pytest.mark.parametrize(
+    ("expected_kinds", "seen_kind", "passed"),
+    [
+        (["soname_changed"], "soname_changed", True),
+        ([], "soname_changed", False),
+        (["soname_changed"], "runtime_floor_raised", False),
+        (["soname_changed"], "soname_changed (not evaluated)", False),
+        (["soname_changed", "func_removed"], "soname_changed", False),
+    ],
+)
+def test_only_a_witnessed_and_observed_soname_change_counts_as_a_loader_break(
+    expected_kinds: list[str], seen_kind: str, passed: bool
+) -> None:
+    entry = _entry("p", "BREAKING", expected_kinds)
+    gate = rcc.evaluate_gate([entry], {"p": _result(libx={seen_kind: 1})}, None)
+
+    assert gate.passed is passed, gate.failures
+
+
 def test_clean_compatible_pair_passes_without_baseline_report_only() -> None:
     res = {"p": _result(libx={"func_added": 400, "exported_not_public": 900})}
     gate = rcc.evaluate_gate([_entry("p")], res, None)

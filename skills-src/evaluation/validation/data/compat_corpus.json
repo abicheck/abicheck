@@ -68,10 +68,10 @@
       "new_ver": "6.33.5",
       "old_file": "libprotobuf-6.33.2-he382b67_0.conda",
       "new_file": "libprotobuf-6.33.5-h2b00c02_0.conda",
-      "expected": "COMPATIBLE",
-      "expected_break_kinds": [],
-      "ground_truth_source": "data/manifest.json[pair=P1_protobuf_patch].expectation",
-      "ground_truth_note": "patch, same SONAME",
+      "expected": "BREAKING",
+      "expected_break_kinds": ["soname_changed"],
+      "ground_truth_source": "data/manifest.json[pair=P1_protobuf_patch].expectation and data/witnesses/protobuf-6-33-2-utf8-range-soname.c",
+      "ground_truth_note": "The replacement removes the libutf8_range.so.33.2.0 loader name recorded by unchanged clients. Both package-matched clients work, and an old-name alias restores the old client.",
       "prior_observation": "data/results.json: 5 libraries, 6 breaking findings in the recorded run_matrix.v2 run"
     },
     {
@@ -85,7 +85,7 @@
       "expected": "BREAKING",
       "expected_break_kinds": [],
       "ground_truth_source": "data/manifest.json[pair=P2_protobuf_major].expectation",
-      "ground_truth_note": "major SONAME bump 6->7",
+      "ground_truth_note": "major release with libprotobuf SONAME change from libprotobuf.so.33.5.0 to libprotobuf.so.34.1.0",
       "prior_observation": "data/results.json: 5 libraries, 108 breaking findings in the recorded run_matrix.v2 run"
     },
     {

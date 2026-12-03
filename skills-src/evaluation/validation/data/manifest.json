@@ -38,8 +38,8 @@
     "pkg": "libprotobuf",
     "old_ver": "6.33.2",
     "new_ver": "6.33.5",
-    "expectation": "COMPATIBLE",
-    "note": "patch, same SONAME",
+    "expectation": "BREAKING",
+    "note": "in-place loader break verified by witnesses/protobuf-6-33-2-utf8-range-soname.c",
     "old_file": "libprotobuf-6.33.2-he382b67_0.conda",
     "new_file": "libprotobuf-6.33.5-h2b00c02_0.conda"
   },
@@ -50,7 +50,7 @@
     "old_ver": "6.33.5",
     "new_ver": "7.34.1",
     "expectation": "BREAKING",
-    "note": "major SONAME bump 6->7",
+    "note": "major release with libprotobuf SONAME change from libprotobuf.so.33.5.0 to libprotobuf.so.34.1.0",
     "old_file": "libprotobuf-6.33.5-h2b00c02_0.conda",
     "new_file": "libprotobuf-7.34.1-h612f066_0.conda"
   },
