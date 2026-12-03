@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Resolve concrete pack-index aliases used as C-linkage parameters."""
+"""Resolve concrete pack-index aliases used in C-linkage signatures."""
 
 from __future__ import annotations
 
@@ -7,13 +7,19 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from ....model.fundamental_type import is_fundamental_type_spelling
+from ..pack_index_returns import PackIndexReturn, wrap_pack_index_return
 from .context import _Decl, qualified_name
-from .typedefs import pack_index_alias_target
+from .pack_index_callback_returns import resolve_callback_return
+from .typedefs import decorated_pack_return_alias, pack_index_alias_target
 
 _QUALIFIED = r"((?:::)?(?:[A-Za-z_]\w*::)+[A-Za-z_]\w*)"
 _POINTER = re.compile(rf"{_QUALIFIED}\s*\*")
 _ARRAY_REF = re.compile(rf"{_QUALIFIED}\s*\(&\)\[(\d+)\]")
 _CALLBACK = re.compile(rf"void \(\*\)\({_QUALIFIED}\)")
+_RETURN = re.compile(
+    rf"((?:(?:const|volatile)\s+)*){_QUALIFIED}((?:\s+(?:const|volatile))*)\s*(&&|[&*])?"
+)
 
 
 class PackIndexAliases:
@@ -24,13 +30,33 @@ class PackIndexAliases:
     def __init__(self, aliases: Sequence[_Decl]) -> None:
         self.by_id: dict[str, str] = {}
         self.by_name: dict[str, str] = {}
+        self.direct_returns: dict[str, str | PackIndexReturn] = {}
         for alias in aliases:
             target = pack_index_alias_target(alias.node)
             if target is None:
+                if decorated := decorated_pack_return_alias(alias.node):
+                    self.direct_returns[qualified_name(alias)] = decorated
+                continue
+            name = qualified_name(alias)
+            self.direct_returns[name] = target
+            if alias.node.get("kind") != "TypeAliasDecl":
+                continue
+            if not is_fundamental_type_spelling(target):
                 continue
             if isinstance(node_id := alias.node.get("id"), str):
                 self.by_id[node_id] = target
-            self.by_name[qualified_name(alias)] = target
+            self.by_name[name] = target
+
+    def resolve_return(self, spelling: str) -> str | None:
+        """Resolve a qualified pack alias or a supported return declarator."""
+        if not self.direct_returns:
+            return None
+        if match := _RETURN.fullmatch(spelling):
+            before, name, after, operator = match.groups()
+            target = self.direct_returns.get(name.removeprefix("::"))
+            qualifiers = tuple(before.split() + after.split())
+            return wrap_pack_index_return(target, operator or "", qualifiers)
+        return resolve_callback_return(spelling, self.by_name)
 
     def resolve(self, param: Mapping[str, Any], *, global_scope: bool) -> str | None:
         if not self.by_id:

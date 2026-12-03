@@ -112,8 +112,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: Version 50 resolves template specialization types and vectorcall in callable aliases.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v58"
+#: Version 59 combines callable alias, qualifier and pack-index evidence.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v59"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,

@@ -108,6 +108,7 @@ def signature_of(entity: CanonicalEntity | None) -> FunctionSignature:
         exception_spec=value(entity.exception_spec),
         vtable_index=value(entity.vtable_index),
         resolved_pack_index_types=value(entity.resolved_pack_index_types),
+        resolved_pack_index_return=value(entity.resolved_pack_index_return),
     )
 
 
@@ -315,7 +316,9 @@ def _return_changes(
     is_llp64: bool,
 ) -> list[Change]:
     r_old, r_new = old.return_spelling, new.return_spelling
-    if old.resolved_return_spelling and new.resolved_return_spelling:
+    if old.resolved_pack_index_return and new.resolved_pack_index_return:
+        r_old, r_new = old.resolved_pack_index_return, new.resolved_pack_index_return
+    elif old.resolved_return_spelling and new.resolved_return_spelling:
         r_old, r_new = old.resolved_return_spelling, new.resolved_return_spelling
     if r_old is None or r_new is None:
         # Not established on a side: declined, not a confirmed "unchanged".
@@ -330,6 +333,8 @@ def _return_changes(
     ):
         if bool(old.resolved_return_spelling) != bool(new.resolved_return_spelling):
             _decline(mangled, "contextual return type", False)
+        if bool(old.resolved_pack_index_return) != bool(new.resolved_pack_index_return):
+            _decline(mangled, "pack-indexed return type", False)
         return []
     return [
         make_change(

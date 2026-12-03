@@ -31,6 +31,7 @@ from ....model.abi_fundamental import AbiFundamental
 from ....model.fact import Fact
 from ....model.fundamental_type import is_fundamental_type_spelling
 from ...builtin_abi import builtin_type_fact
+from ..pack_index_returns import AliasReturnModifier, PackIndexReturn, ReturnIndirection
 from .ast_inner import ast_inner
 from .context import _Decl, is_builtin_file
 from .qualifiers import desugared_qualtype
@@ -68,16 +69,16 @@ def typedef_underlying(node: dict[str, Any]) -> str:
 
 
 def pack_index_alias_target(node: dict[str, Any]) -> str | None:
-    """Read a named alias's concrete fundamental type from Clang's own AST.
+    """Read a concrete pack-index target supported by the header readers.
 
     Follow only transparent type wrappers. A pack index in an ordinary
     template argument is a different type from that of the alias itself.
     """
-    if node.get("kind") != "TypeAliasDecl":
+    if node.get("kind") not in {"TypeAliasDecl", "TypedefDecl"}:
         return None
     type_obj = node.get("type")
     target = type_obj.get("desugaredQualType") if isinstance(type_obj, dict) else None
-    if not isinstance(target, str) or not is_fundamental_type_spelling(target):
+    if not isinstance(target, str) or not target:
         return None
     stack = list(ast_inner(node))
     while stack:
@@ -86,10 +87,99 @@ def pack_index_alias_target(node: dict[str, Any]) -> str | None:
             continue
         kind = child.get("kind")
         if kind == "PackIndexingType":
-            return target
-        if kind in {"ElaboratedType", "TemplateSpecializationType", "TypedefType"}:
+            if is_fundamental_type_spelling(target) or _selects_callable_pointer(child):
+                return target
+        if kind in _PACK_ALIAS_WRAPPERS:
             stack.extend(ast_inner(child))
     return None
+
+
+_PACK_ALIAS_WRAPPERS = {"ElaboratedType", "TemplateSpecializationType", "TypedefType"}
+_RETURN_ALIAS_INDIRECTION: dict[str, ReturnIndirection] = {
+    "PointerType": "*",
+    "LValueReferenceType": "&",
+    "RValueReferenceType": "&&",
+}
+_RETURN_ALIAS_MODIFIERS = {
+    "QualType",
+    "ConstantArrayType",
+} | _RETURN_ALIAS_INDIRECTION.keys()
+
+
+def decorated_pack_return_alias(node: dict[str, Any]) -> PackIndexReturn | None:
+    """Read the ordered modifiers between a return alias and its selected callable."""
+    if node.get("kind") not in {"TypeAliasDecl", "TypedefDecl"}:
+        return None
+    pending: list[tuple[Any, tuple[AliasReturnModifier, ...]]] = [
+        (child, ()) for child in ast_inner(node)
+    ]
+    while pending:
+        child, modifiers = pending.pop()
+        if not isinstance(child, dict):
+            continue
+        kind = child.get("kind")
+        if (
+            kind == "PackIndexingType"
+            and modifiers
+            and _selects_callable_pointer(child)
+        ):
+            spelling = (child.get("type") or {}).get("qualType")
+            if isinstance(spelling, str) and spelling:
+                return PackIndexReturn(spelling, tuple(reversed(modifiers)))
+        if kind in _PACK_ALIAS_WRAPPERS:
+            pending.extend((n, modifiers) for n in ast_inner(child))
+        elif kind in _RETURN_ALIAS_MODIFIERS:
+            if (modifier := _return_alias_modifier(child)) is not None:
+                pending.extend((n, (*modifiers, modifier)) for n in ast_inner(child))
+    return None
+
+
+def _return_alias_modifier(node: dict[str, Any]) -> AliasReturnModifier | None:
+    kind = node.get("kind")
+    if isinstance(kind, str) and (indirection := _RETURN_ALIAS_INDIRECTION.get(kind)):
+        return indirection
+    if kind == "ConstantArrayType":
+        extent = node.get("size")
+        return extent if type(extent) is int and extent > 0 else None
+    spelling = node.get("qualifiers")
+    qualifiers = tuple(spelling.split()) if isinstance(spelling, str) else ()
+    if qualifiers and set(qualifiers) <= {"const", "volatile"}:
+        return qualifiers
+    return None
+
+
+_SELECTION_WRAPPERS = {
+    "ElaboratedType",
+    "ParenType",
+    "QualType",
+    "SubstTemplateTypeParmType",
+    "TypedefType",
+}
+_POINTER_CHILDREN = {"PointerType": 1, "MemberPointerType": 2}
+
+
+def _selected_type(node: dict[str, Any]) -> dict[str, Any]:
+    while node.get("kind") in _SELECTION_WRAPPERS:
+        children = ast_inner(node)
+        if len(children) != 1 or not isinstance(children[0], dict):
+            return {}
+        node = children[0]
+    return node
+
+
+def _selects_callable_pointer(pack: dict[str, Any]) -> bool:
+    # The pack and the index precede the selected type. A dependent index
+    # has only the first two children, so its possible elements prove nothing.
+    children = ast_inner(pack)
+    if len(children) != 3 or not isinstance(children[-1], dict):
+        return False
+    pointer = _selected_type(children[-1])
+    pointees = ast_inner(pointer)
+    return (
+        len(pointees) == _POINTER_CHILDREN.get(pointer.get("kind", ""))
+        and isinstance(pointees[-1], dict)
+        and _selected_type(pointees[-1]).get("kind") == "FunctionProtoType"
+    )
 
 
 def typedef_abi_facts(parser: TypedefSource) -> dict[str, Fact[AbiFundamental]]:

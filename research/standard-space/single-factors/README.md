@@ -3225,6 +3225,229 @@ python -m abiforge.run.callable_pack_index_slots pack-slots.json --backend clang
 python -m abiforge.run.callable_pack_index_slots pack-slots-compact.json --backend castxml --reduced
 ```
 
+#### Pack selection of a whole callable pointer
+
+The `pack_index_callable` replay selects entire function pointers and
+member-function pointers that return a named record. The four profiles vary
+the return type, a nested callback parameter, the member reference qualifier
+or the exception specification. Clang checks the selected type and rejects
+identity with the other type in each profile. Both header frontends report
+`typedef_base_changed` for changed selections. The live and saved CLI
+comparisons recompile the reported old and new types against each release.
+Repeated elements and an alias template that ignores its indexed argument
+serve as unchanged controls.
+
+The compiler establishes that the two selected types are distinct within each
+profile and independent of the index spelling. The [Lean schedule proof](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+therefore gives **four ordered pairs per profile**, or **16 of 64 scenarios**,
+when the projection retains the profile, ordered types and alias finding. The
+compact replay compiles all four release states and compares 16 rows per
+frontend. This covers concrete whole-pointer selections on Linux x86-64
+with Clang 22.1.8. Selections inside a callable return or parameter declarator
+need separate witnesses.
+
+```sh
+python -m abiforge.run.pack_index_callable pack-callable-clang.json --backend clang
+python -m abiforge.run.pack_index_callable pack-callable-castxml.json --backend castxml
+python -m abiforge.run.pack_index_callable pack-callable-compact.json --backend castxml --reduced
+```
+
+#### Pack-indexed C export returns
+
+The `pack_index_returns` replay uses a qualified pack alias in a file-scope
+C-linkage return declaration. It covers scalar value, pointer, lvalue
+reference and rvalue reference returns. Both header frontends retain the
+resolved return alongside the written type and compare it when both operands
+recorded it. Live and saved CLI tests compile the reported old and new
+types. A same-named alias in a different namespace supplies a stable control.
+
+Clang 19.1.7 and 22.1.8 verify every release state on Linux x86-64. The
+[Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+preserves the return shape, ordered resolved types and return finding with
+**16 of 64 comparisons per frontend**. The compiler still checks all four
+release states in the compact replay.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-returns.json --backend clang
+python -m abiforge.run.pack_index_returns pack-returns-compact.json --backend castxml --reduced
+```
+
+With `--callbacks`, the replay checks C exports that return a function
+pointer. Four signatures place the selected scalar type in the inner result,
+the inner parameter, both slots, and both slots with a literal `noexcept`.
+CastXML uses the Clang type spelling when its XML return graph reaches a
+pack-index slot. The live and saved CLI comparisons compile the reported
+pointer types, including their exception specifications. The same-named
+alias in the control namespace selects a fixed type.
+
+The same [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+gives **16 of 64 comparisons per frontend** for the tagged callback
+signature, ordered resolved return types and return finding. Clang
+19.1.7 and 22.1.8 validate those four profiles.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-callback-returns.json --callbacks --backend clang
+python -m abiforge.run.pack_index_returns pack-callback-returns-compact.json --callbacks --backend castxml --reduced
+```
+
+With `--selected-callbacks`, the return alias selects the entire callable
+pointer. The four profiles change the result of a free function pointer, a
+nested callback parameter, the reference qualifier of a member function
+pointer, and its exception specification. A same-named alias in a separate
+namespace selects an identical pointer in both releases. Both frontends
+retain the compiler's selected type for the exact alias. Live and saved CLI
+comparisons compile the printed old and new types. Clang 19.1.7 and 22.1.8
+verify all four profiles on Linux x86-64. The
+[Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 comparisons per frontend** for these four profiles, the
+ordered concrete return types, and `FUNC_RETURN_CHANGED`. All four release
+states still go through the compiler. Lean enumerates both index spellings
+independently in the two releases and proves that each reference row has
+a canonical row with the same observations.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-selected-callbacks.json --selected-callbacks --backend clang
+python -m abiforge.run.pack_index_returns pack-selected-callbacks-compact.json --selected-callbacks --backend castxml --reduced
+```
+
+With `--wrapped-callbacks`, the export adds one pointer, lvalue-reference
+or rvalue-reference layer around the selected callable pointer. The four
+profiles cover pointer and lvalue-reference returns of free function
+pointers, an rvalue-reference return with a nested callback parameter and
+an lvalue-reference return of a member function pointer whose `noexcept`
+changes. Both header readers retain the full callable declaration. Clang
+19.1.7 and 22.1.8 verify the four release states. The
+[Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for these profiles, the ordered
+return types, and `FUNC_RETURN_CHANGED`. The checker compares four release
+pairs in the compact replay and sixteen in the reference replay.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-wrapped-callbacks.json --wrapped-callbacks --backend clang
+python -m abiforge.run.pack_index_returns pack-wrapped-callbacks-compact.json --wrapped-callbacks --backend castxml --reduced
+```
+
+With `--cv-callbacks`, the four profiles cover a const pointer under an
+lvalue reference, a volatile pointer chosen directly from the pack under an
+lvalue reference, a const volatile member function pointer under an rvalue
+reference, and a const pointer returned by value. Both frontends retain the
+qualifiers on the pointer itself and the separate qualifiers on the member
+function. Clang 19.1.7 and 22.1.8 check the declared export type with
+`decltype(&export)`. Separate assertions check that `decltype(export())`
+drops the const on the by-value result and retains it under an lvalue
+reference. A change confined to const and volatile on the same control
+pointer preserves the checker's return verdict.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for the profile, declared old
+and new return types, and `FUNC_RETURN_CHANGED`. Dependent callbacks and
+multiple added declarator layers remain open.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-cv-callbacks.json --cv-callbacks --backend clang
+python -m abiforge.run.pack_index_returns pack-cv-callbacks-compact.json --cv-callbacks --backend castxml --reduced
+```
+
+With `--template-owners`, pack indexing selects a pointer to a member of
+a class-template specialization. Four profiles use a direct owner, a
+namespace-qualified nested owner, an owner with a nested function-pointer
+template argument, and an owner with a character non-type template
+argument. Both header readers preserve the owner, the pointer's qualifiers,
+and the method signature through a pointer or reference return. Clang 19.1.7
+and 22.1.8 verify the declared export type. A fixed owner in a separate
+namespace supplies the control.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for these four profiles, the
+ordered declared return types, and `FUNC_RETURN_CHANGED`. The checker
+compares sixteen release pairs in the full run and four in the compact run.
+Both runs still compile every release state.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-template-owners.json --template-owners --backend clang
+python -m abiforge.run.pack_index_returns pack-template-owners-compact.json --template-owners --backend castxml --reduced
+```
+
+With `--alias-chains`, the return alias reaches the selected callable
+through a chain of `using` and `typedef` declarations. The four profiles
+cover a pointer returned by value, a pointer to a selected pointer, a const
+lvalue reference with a nested callback parameter, and an rvalue reference
+to a member function pointer. CastXML follows typedef and elaborated type
+nodes by identity to the joined pack selection. Both frontends recognize
+traditional typedef declarations. A same-named chain in another namespace
+retains a fixed callback.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for these four profiles, the
+ordered declared return types, and `FUNC_RETURN_CHANGED`. Clang 19.1.7 and
+22.1.8 verify all four release states. Live and saved comparisons
+recompile the exact reported types.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-alias-chains.json --alias-chains --backend clang
+python -m abiforge.run.pack_index_returns pack-alias-chains-compact.json --alias-chains --backend castxml --reduced
+```
+
+With `--decorated-aliases`, an intermediate alias contributes one type
+modifier. Four profiles cover a const-qualified callback pointer returned
+by reference, an aliased pointer to the selected callback pointer, and
+reference and pointer returns through a fixed-size array alias. Both
+readers compose the modifier with the selected type, placing outer
+indirection inside parentheses before the array bound. A separate
+namespace provides an unchanged callback array as a control.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for these four profiles, the
+ordered declared return types, and `FUNC_RETURN_CHANGED`. Clang 19.1.7 and
+22.1.8 compile all four release states. Live and saved comparisons
+recompile the exact return spellings.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-decorated-aliases.json --decorated-aliases --backend clang
+python -m abiforge.run.pack_index_returns pack-decorated-aliases-compact.json --decorated-aliases --backend castxml --reduced
+```
+
+With `--stacked-aliases`, two intermediate modifiers are applied in alias
+order. Four profiles distinguish a pointer to a const-qualified pointer
+from a const-qualified outer pointer, and an array of pointers from a
+pointer to an array. The compiler checks the declared export type, including
+the placement of qualifiers and array bounds. Live and saved comparisons
+recompile the exact checker spellings. A same-named alias in a separate
+namespace supplies an unchanged pointer to a callback array.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for the four modifier orders,
+the ordered declared return types, and `FUNC_RETURN_CHANGED`. The full and
+compact runs both compile every release state. Other modifier orders and
+dependent or incomplete array bounds have separate coverage obligations.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-stacked-aliases.json --stacked-aliases --backend clang
+python -m abiforge.run.pack_index_returns pack-stacked-aliases-compact.json --stacked-aliases --backend castxml --reduced
+```
+
+With `--reference-aliases`, the written return names an alias containing
+references to a pack-selected callback. The four profiles cover every
+inner and outer lvalue or rvalue reference pair. The lvalue-lvalue
+profile uses a fixed callback array and verifies the parentheses before
+its bound. Clang and CastXML retain the compiler's collapsed reference
+kind. A same-named alias in a separate namespace supplies an unchanged
+rvalue reference. Live and saved comparisons recompile each reported
+type against the declaration.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for the tagged reference
+profiles, the ordered declared return types, and `FUNC_RETURN_CHANGED`.
+Both schedules compile every release state. The four profile tags retain
+each written reference pair even where they yield the same reference
+kind. Other contexts, including C++-linkage overloads and dependent or
+incomplete array bounds, have separate coverage obligations.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-reference-aliases.json --reference-aliases --backend clang
+python -m abiforge.run.pack_index_returns pack-reference-aliases-compact.json --reference-aliases --backend castxml --reduced
+```
+
 ### C++26 pack-index expressions
 
 The `pack-index-expression` fixture changes the index in a direct

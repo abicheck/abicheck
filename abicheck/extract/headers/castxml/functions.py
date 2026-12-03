@@ -71,7 +71,7 @@ from .names import (
     _ref_qualifier_from_mangled,
 )
 from .out_of_line_inline import declared_inline_out_of_line
-from .pack_index_parameters import pack_index_parameter_type
+from .pack_index_parameters import pack_index_parameter_type, pack_index_return_type
 from .return_by_value import castxml_return_by_value_fact, parameter_call_trait
 from .scope import scope_path
 from .type_resolution import (
@@ -653,6 +653,11 @@ def parse_function_element(
         name=name,
         mangled=mangled,
         return_type=ret_type,
+        resolved_pack_index_return=pack_index_return_type(
+            ctx, ret_id, symbol=name if mangled == name else ""
+        )
+        if is_extern_c and is_global_scope(ctx, el)
+        else None,
         return_type_identities_fact=Fact.present(
             type_identities(ctx, ret_id) if ret_id else ()
         ),

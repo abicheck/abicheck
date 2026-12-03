@@ -751,6 +751,94 @@
         "reference": 256,
         "minimum": 16
       }
+    ],
+    "indexed-callable-pointers": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
+        "observation": "Callable profile, ordered resolved pointer types, and typedef base change",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
+    "indexed-callback-returns": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
+        "observation": "Callback signature profile, ordered returned pointer types and C-linkage return finding",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
+    "indexed-selected-callback-returns": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
+        "observation": "Whole callable pointer profile, ordered returned pointer types and C-linkage return finding",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
+    "indexed-wrapped-callback-returns": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
+        "observation": "Wrapped callable pointer profile, ordered returned types and C-linkage return finding",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
+    "indexed-cv-callback-returns": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
+        "observation": "Callable cv profile, ordered declared return types and C-linkage return finding",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
+    "indexed-template-owner-returns": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
+        "observation": "Template owner return profile, ordered declared return types and C-linkage return finding",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
+    "indexed-alias-chain-returns": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
+        "observation": "Return alias chain profile, ordered declared types and C-linkage return finding",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
+    "indexed-decorated-alias-returns": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
+        "observation": "Modified return alias profile, ordered declared types and C-linkage return finding",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
+    "indexed-stacked-alias-returns": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
+        "observation": "Ordered alias modifiers, ordered declared return types and C-linkage return finding",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
+    "indexed-reference-alias-returns": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
+        "observation": "Reference alias profile, ordered compiler-declared return types and C-linkage return finding",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
+    "indexed-return-types": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
+        "observation": "Return shape, ordered resolved types and C-linkage return finding",
+        "reference": 64,
+        "minimum": 16
+      }
     ]
   },
   "replays": [
@@ -10953,6 +11041,187 @@
         "x86_64-linux-gnu-g++-15 (Debian 15.3.0-7) 15.3.0 / clang"
       ],
       "schedule": "indexed-types"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_index_callable.py",
+      "arguments": [],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "indexed-callable-pointers"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_index_returns.py",
+      "arguments": [],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "indexed-return-types"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_index_returns.py",
+      "arguments": [
+        "--callbacks"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "indexed-callback-returns"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_index_returns.py",
+      "arguments": [
+        "--selected-callbacks"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "indexed-selected-callback-returns"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_index_returns.py",
+      "arguments": [
+        "--wrapped-callbacks"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "indexed-wrapped-callback-returns"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_index_returns.py",
+      "arguments": [
+        "--cv-callbacks"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "indexed-cv-callback-returns"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_index_returns.py",
+      "arguments": [
+        "--template-owners"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "indexed-template-owner-returns"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_index_returns.py",
+      "arguments": [
+        "--alias-chains"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "indexed-alias-chain-returns"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_index_returns.py",
+      "arguments": [
+        "--decorated-aliases"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "indexed-decorated-alias-returns"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_index_returns.py",
+      "arguments": [
+        "--stacked-aliases"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "indexed-stacked-alias-returns"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_index_returns.py",
+      "arguments": [
+        "--reference-aliases"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "indexed-reference-alias-returns"
     },
     {
       "edition": "c++26",

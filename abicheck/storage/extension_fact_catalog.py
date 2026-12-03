@@ -82,6 +82,7 @@ __all__ = [
     "FINAL_MEMBER_FUNCTIONS",
     "RECORD_CALL_TRAITS",
     "RESOLVED_PACK_INDEX_PARAMETERS",
+    "RESOLVED_PACK_INDEX_RETURNS",
     "LEGACY_BITFIELD_UNITS",
     "EXTENSION_FACTS",
     "NOEXCEPT_UNOBSERVED",
@@ -568,6 +569,16 @@ RESOLVED_PACK_INDEX_PARAMETERS: ExtensionFact[dict[str, list[str | None] | None]
     )
 )
 
+RESOLVED_PACK_INDEX_RETURNS: ExtensionFact[dict[str, str]] = ExtensionFact(
+    name="abicheck.resolved_pack_index_returns",
+    section="declarations",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="no resolved pack-index return type was collected",
+    owner="ADR-062",
+    encode=_str_map,
+    decode=_str_map,
+)
+
 
 def _class_template_min_args(value: Any) -> dict[str, int]:
     if not isinstance(value, dict) or not all(
@@ -779,6 +790,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         MACHO_OBJECT_SIZES,
         NOEXCEPT_UNOBSERVED,
         RESOLVED_PACK_INDEX_PARAMETERS,
+        RESOLVED_PACK_INDEX_RETURNS,
         MODULE_FUNCTION_EXPORTS,
         STD_REEXPORTS,
         TYPEDEF_ORIGINS,

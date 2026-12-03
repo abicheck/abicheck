@@ -306,6 +306,29 @@ def test_inventory_emits_edition_specific_receipts_and_scoped_proofs(
         == {(16, 256)}
         for entry in indexed_slots
     )
+    pack_proofs = [
+        entry
+        for entry in inventory["c++26"]["evidence"]["pack-index-specifier"]
+        if entry["source"]
+        in {"abiforge/run/pack_index_callable.py", "abiforge/run/pack_index_returns.py"}
+    ]
+    assert len(pack_proofs) == 11
+    assert {(entry["source"], tuple(entry["arguments"])) for entry in pack_proofs} == {
+        ("abiforge/run/pack_index_callable.py", ()),
+        ("abiforge/run/pack_index_returns.py", ()),
+        ("abiforge/run/pack_index_returns.py", ("--callbacks",)),
+        ("abiforge/run/pack_index_returns.py", ("--selected-callbacks",)),
+        ("abiforge/run/pack_index_returns.py", ("--wrapped-callbacks",)),
+        ("abiforge/run/pack_index_returns.py", ("--cv-callbacks",)),
+        ("abiforge/run/pack_index_returns.py", ("--template-owners",)),
+        ("abiforge/run/pack_index_returns.py", ("--alias-chains",)),
+        ("abiforge/run/pack_index_returns.py", ("--decorated-aliases",)),
+        ("abiforge/run/pack_index_returns.py", ("--stacked-aliases",)),
+        ("abiforge/run/pack_index_returns.py", ("--reference-aliases",)),
+    }
+    for entry in pack_proofs:
+        [proof] = entry["certificates"]
+        assert (proof["reference"], proof["minimum"]) == (64, 16)
 
 
 def test_inventory_distinguishes_full_schedule_from_missing_certificate():

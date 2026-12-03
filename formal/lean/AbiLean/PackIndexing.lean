@@ -2,9 +2,11 @@ import AbiLean.ParameterInteractions
 
 namespace AbiLean.PackIndexing
 
-/-- The parameter shape and the two selected types, in release order.
+/-- The declarator shape and the two selected types, in release order.
     The compiler checks that each spelling denotes its chosen type. -/
 abbrev Key := Fin 4 × Bool × Bool
+
+/-- The cell carries the old spelling and the final Boolean carries the new one. -/
 abbrev Scenario := ParameterInteractions.Cell (fun _ : Key => 1) × Bool
 
 def observed (row : Scenario) : Key := row.1.1
@@ -33,6 +35,21 @@ theorem keys_complete (key : Key) : key ∈ keys := by
   have included : shape ∈ List.finRange 4 := by
     simpa using List.getElem_mem limit
   cases old <;> cases new <;> simp [keys, List.mem_flatMap, included]
+
+def referenceSchedule : List Scenario :=
+  keys.flatMap fun key => (List.finRange 2).flatMap fun oldSpelling =>
+    [(⟨key, oldSpelling⟩, false), (⟨key, oldSpelling⟩, true)]
+
+theorem reference_schedule_size : referenceSchedule.length = 64 := by decide
+
+theorem reference_schedule_covers (row : Scenario) : row ∈ referenceSchedule := by
+  obtain ⟨⟨key, oldSpelling⟩, newSpelling⟩ := row
+  have limit : oldSpelling.val < (List.finRange 2).length := by simp
+  have included : oldSpelling ∈ List.finRange 2 := by
+    simpa using List.getElem_mem limit
+  cases newSpelling <;>
+    exact List.mem_flatMap.mpr ⟨key, keys_complete key,
+      List.mem_flatMap.mpr ⟨oldSpelling, included, by simp⟩⟩
 
 theorem required_length
     {α : Type} [DecidableEq α] [BEq α] [LawfulBEq α]
@@ -69,5 +86,12 @@ theorem canonical_schedule_covers (key : Key) :
   exact List.mem_map.mpr ⟨canonical key, List.mem_map_of_mem canonical (keys_complete key), rfl⟩
 
 theorem canonical_schedule_size : (keys.map canonical).length = 16 := by decide
+
+/-- Every reference scenario has a canonical row with the same observations. -/
+theorem canonical_schedule_preserves (row : Scenario) :
+    ∃ retained ∈ keys.map canonical,
+      observed retained = observed row ∧ parameterChanged retained = parameterChanged row := by
+  exact ⟨compact row, List.mem_map_of_mem canonical (keys_complete (observed row)),
+    preserves row, preserves_parameter_change row⟩
 
 end AbiLean.PackIndexing

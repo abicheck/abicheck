@@ -410,6 +410,10 @@ class Function:
     module_export: tuple[str, bool] | None = field(
         default=None, kw_only=True, compare=False, metadata={"wire": False}
     )
+    # Concrete pack-index return type when the header frontend resolved it.
+    resolved_pack_index_return: str | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
     # The three facts ``Visibility`` conflated (see
     # ``model/surface_facts.py``, which owns every read of these): (a) a
     # header this run parsed declares this entity, (b) it belongs to the
