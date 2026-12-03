@@ -195,15 +195,17 @@ jobs:
             echo "| g++ | $(g++ --version | head -n 1) |"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "$version"
-      - name: Clang-sensitive tests
-        if: success() || failure()
+      - name: Clang-sensitive tests (system)
+        if: (success() || failure()) && matrix.leg == 'system'
         env:
-          # The non-slow tests in these files (1112 on clang 18); a floor well
-          # above any skip-only run catches a clang that failed to install.
           ABICHECK_MIN_EXECUTED: '800'
-          PYTEST_ADDOPTS: >-
-            -n auto --dist worksteal -rs
-            ${{ matrix.leg == 'latest' && '--cov=abicheck --cov-report=xml:coverage-clang.xml' || '' }}
+          PYTEST_ADDOPTS: -n auto --dist worksteal -rs
+        run: python scripts/verify.py --profile full --only clang-sensitive --require-complete
+      - name: Clang-sensitive tests (latest, with coverage)
+        if: (success() || failure()) && matrix.leg == 'latest'
+        env:
+          ABICHECK_MIN_EXECUTED: '800'
+          PYTEST_ADDOPTS: -n auto --dist worksteal -rs --cov=abicheck --cov-report=xml:coverage-clang.xml
         run: python scripts/verify.py --profile full --only clang-sensitive --require-complete
       - name: Upload latest Clang coverage to Codecov
         if: ${{ always() && matrix.leg == 'latest' }}
