@@ -140,7 +140,7 @@ pointer layer they qualify. The ordered release pairs check
 `func_return_changed` for each changed factory and the matching
 `BREAKING` or `NO_CHANGE` verdict. Regression tests also compare live
 ELF and saved snapshots. Array declarators and callbacks used as return
-types remain outside the scoped recovery.
+types have a [separate replay](#member-function-pointers-with-composed-returns).
 
 The shared [Lean certificate](../../../formal/lean/AbiLean/ReflectedMemberPointers.lean)
 proves that **five pairs** preserve no change and the two directions of
@@ -155,6 +155,36 @@ python -m formal.experiments.reflected_member_pointers indirect-full.json --cc g
 python -m formal.experiments.reflected_member_pointers indirect-isolated.json --cc g++ --indirections --isolated-findings
 python -m formal.experiments.reflected_member_pointers indirect-findings.json --cc g++ --indirections --findings-only
 python -m formal.experiments.reflected_member_pointers indirect-ordered.json --cc g++ --indirections --reduced
+```
+
+### Member function pointers with composed returns
+
+This C++20 replay combines a member function declarator with a callback
+return or a reference to a two-dimensional array. The callback parameter
+and array element select qualified types independently, with the same leaf
+name in each namespace. GCC and Clang verify the precise return types for
+direct spelling, aliases, `decltype` and macro-spelled `decltype`.
+They also reject the type with the array bounds swapped even though it
+has the same number of elements. All releases export the same factories.
+
+abicheck composes the declarator from DWARF, attaching function and array
+suffixes at the corresponding layer. This keeps the qualified record
+names, the member's own qualifiers and the array dimensions in their
+declared order. It reports only the changed factories on ELF and stored
+snapshots. This replay covers fixed C++ arrays and pointers to ordinary
+subroutines. Nonconstant DWARF bounds, vector types and nested
+pointers-to-members retain their existing fallback spelling.
+
+The [Lean certificate](../../../formal/lean/AbiLean/ReflectedMemberPointers.lean)
+requires **five pairs** for isolated findings, **nine** for the exact
+joint findings and **16** for ordered type evidence. Both compiler
+profiles check the full 256 pairs against the three schedules.
+
+```bash
+python -m formal.experiments.reflected_member_pointers composed-full.json --cc g++ --composed-returns
+python -m formal.experiments.reflected_member_pointers composed-isolated.json --cc g++ --composed-returns --isolated-findings
+python -m formal.experiments.reflected_member_pointers composed-findings.json --cc g++ --composed-returns --findings-only
+python -m formal.experiments.reflected_member_pointers composed-ordered.json --cc g++ --composed-returns --reduced
 ```
 
 ### Annotations and immediate blocks

@@ -20,6 +20,7 @@ from abiforge.model import (
     annotation_blocks,
     expansion_statements,
     member_signature_indirections,
+    member_signature_returns,
     reflected_member_pointers,
 )
 from abiforge.model.config import STANDARD_BY_NAME
@@ -79,6 +80,18 @@ INDIRECTIONS = Witness(
     member_signature_indirections.header((0, 0, 0))
     + "static_assert(__is_same(decltype(second()), "
     + member_signature_indirections.TYPES[1][1]
+    + "));\n",
+    "static assertion failed",
+    debug_flags=("-fvisibility-inlines-hidden",),
+    edition="c++20",
+)
+COMPOSED_RETURNS = Witness(
+    member_signature_returns.header,
+    member_signature_returns.TYPES,
+    member_signature_returns.TYPES,
+    member_signature_returns.header((0, 0, 0))
+    + "static_assert(__is_same(decltype(second()), "
+    + member_signature_returns.TYPES[1][0].replace("[2][3]", "[3][2]")
     + "));\n",
     "static assertion failed",
     debug_flags=("-fvisibility-inlines-hidden",),
@@ -318,6 +331,13 @@ def main() -> None:
         dest="witness",
         const=INDIRECTIONS,
         help="select types reached through a pointer or a callback parameter",
+    )
+    witness.add_argument(
+        "--composed-returns",
+        action="store_const",
+        dest="witness",
+        const=COMPOSED_RETURNS,
+        help="return callbacks and references to multidimensional arrays",
     )
     parser.set_defaults(witness=REFLECTION)
     args = parser.parse_args()

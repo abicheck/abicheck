@@ -50,6 +50,23 @@ def is_cc_attribute(token: str) -> bool:
     return token.split("(", 1)[0] in CC_ATTRIBUTE_BASES
 
 
+def function_type_suffix(
+    param_names: list[str],
+    *,
+    varargs: bool,
+    convention: str | None,
+    qualifiers: tuple[str, ...] = (),
+) -> str:
+    """Spell the parameter list and trailing parts of a function declarator."""
+    params = [*param_names, "..."] if varargs else param_names
+    result = f"({', '.join(params) if params else 'void'})"
+    if qualifiers:
+        result += " " + " ".join(qualifiers)
+    if convention:
+        result += f" __attribute__(({convention}))"
+    return result
+
+
 def function_type_text(
     return_name: str,
     param_names: list[str],
@@ -58,7 +75,6 @@ def function_type_text(
     pointer: bool,
     convention: str | None,
     member_owner: str | None = None,
-    declarator: str | None = None,
     qualifiers: tuple[str, ...] = (),
 ) -> str:
     """Spell a function type the way the header backends spell one.
@@ -69,16 +85,11 @@ def function_type_text(
     (castxml, clang, DWARF, PDB) spells a function type through this one shape,
     so a signature change reads the same whichever backend found it.
     """
-    params = [*param_names, "..."] if varargs else list(param_names)
-    params_text = ", ".join(params) if params else "void"
-    suffix = " " + " ".join(qualifiers) if qualifiers else ""
-    if convention:
-        suffix += f" __attribute__(({convention}))"
-    indirection = declarator
+    suffix = function_type_suffix(
+        param_names, varargs=varargs, convention=convention, qualifiers=qualifiers
+    )
     if member_owner:
-        indirection = f"{member_owner}::*"
-    if pointer and not indirection:
-        indirection = "*"
-    if indirection:
-        return f"{return_name} ({indirection})({params_text}){suffix}"
-    return f"{return_name} ({params_text}){suffix}"
+        return f"{return_name} ({member_owner}::*){suffix}"
+    if pointer:
+        return f"{return_name} (*){suffix}"
+    return f"{return_name} {suffix}"

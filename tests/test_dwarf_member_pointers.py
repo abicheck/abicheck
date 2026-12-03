@@ -17,9 +17,11 @@ from abiforge.model.reflected_member_pointers import DWARF_TYPES, PREAMBLE
 from abiforge.run.single_factors import run
 from formal.experiments.reflected_member_pointers import (
     ANNOTATIONS,
+    COMPOSED_RETURNS,
     EXPANSION,
     INDIRECTIONS,
     REFLECTION,
+    Witness,
     build,
     expected_changes,
 )
@@ -162,8 +164,13 @@ def test_member_function_signature_preserves_qualified_record_and_enum(
 
 
 @pytest.mark.parametrize("compiler", ("g++", "clang++"))
+@pytest.mark.parametrize(
+    "witness",
+    (INDIRECTIONS, COMPOSED_RETURNS),
+    ids=("indirect-parameter", "composed-return"),
+)
 def test_member_function_signature_preserves_scope_through_indirection(
-    tmp_path: Path, compiler: str
+    tmp_path: Path, compiler: str, witness: Witness
 ) -> None:
     if shutil.which(compiler) is None:
         pytest.skip(f"{compiler} unavailable")
@@ -174,7 +181,7 @@ def test_member_function_signature_preserves_scope_through_indirection(
             compiler,
             "-std=c++20",
             state,
-            witness=INDIRECTIONS,
+            witness=witness,
         )[0].parent
         for i, state in enumerate(
             ((0, 0, 0), (0, 0, 1), (1, 0, 2), (0, 1, 3), (1, 1, 0))
@@ -184,7 +191,7 @@ def test_member_function_signature_preserves_scope_through_indirection(
         old = releases[0, 0, 0] / name
         assert _compare(tmp_path, old, releases[0, 0, 1] / name) == (0, "NO_CHANGE", [])
         for new in ((1, 0, 2), (0, 1, 3), (1, 1, 0)):
-            findings = expected_changes((0, 0), new[:2], witness=INDIRECTIONS)
+            findings = expected_changes((0, 0), new[:2], witness=witness)
             assert _compare(tmp_path, old, releases[new] / name) == (
                 4,
                 "BREAKING",

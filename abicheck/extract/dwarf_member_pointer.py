@@ -9,14 +9,17 @@ from dataclasses import dataclass
 from typing import Any, TypeVar
 
 from ..dwarf_utils import (
+    array_extents,
     attr_str,
+    base_type_name,
+    has_unevaluable_bound,
     pointer_or_subroutine_spelling,
     resolve_die_ref,
     resolve_type_die,
     subroutine_calling_convention,
     unwrap_cv_typedef,
 )
-from ..model.cc_attributes import function_type_text
+from ..model.cc_attributes import function_type_suffix
 from .dwarf_member_functions import member_pointer_qualifiers
 
 _MEMBER_POINTER = "DW_TAG_ptr_to_member_type"
@@ -69,11 +72,17 @@ def _owner_name(die: Any, cu: Any) -> str | None:
     )
 
 
+def _with_postfix(declarator: str, suffix: str) -> str:
+    """Group a pointer or reference before appending an array or function suffix."""
+    if declarator.startswith(("*", "&")):
+        declarator = f"({declarator})"
+    return declarator + suffix
+
+
 @dataclass(frozen=True)
 class _SignatureTypes:
     cu: Any
     resolve_name: Callable[[Any], str | None]
-    allow_callbacks: bool = False
 
     def component(self, die: Any) -> str | None:
         return self.qualified(resolve_type_die(die, self.cu), 0) or self.resolve_name(
@@ -86,6 +95,8 @@ class _SignatureTypes:
         depth: int,
         declarator: str = "",
         qualifiers: tuple[str, ...] = (),
+        *,
+        scoped: bool = False,
     ) -> str | None:
         """Recover scoped nominal types, preserving the declarator's binding."""
         if target is None or depth > 8:
@@ -93,62 +104,74 @@ class _SignatureTypes:
         tag = target.tag
         if tag in _RECORD_TAGS or tag == _ENUM:
             name = _scoped_name(target)
-            if name and "::" in name:
+            if name and (scoped or "::" in name):
                 nominal = f"enum {name}" if tag == _ENUM else name
                 return " ".join((*qualifiers, nominal, declarator)).rstrip()
             return None
-        if (
-            self.allow_callbacks
-            and tag == "DW_TAG_subroutine_type"
-            and declarator
-            and not qualifiers
-        ):
-            return self.callback(target, depth, declarator)
+        if tag == "DW_TAG_base_type" and scoped:
+            return " ".join((*qualifiers, base_type_name(target), declarator)).rstrip()
+        if tag == "DW_TAG_subroutine_type" and declarator and not qualifiers:
+            return self.callback(target, depth, declarator, scoped=scoped)
         inner = resolve_type_die(target, self.cu)
+        if tag == "DW_TAG_array_type":
+            if "DW_AT_GNU_vector" in target.attributes or has_unevaluable_bound(target):
+                return None
+            extents = array_extents(target) or (None,)
+            bounds = "".join("[]" if n is None else f"[{n}]" for n in extents)
+            return self.qualified(
+                inner,
+                depth + 1,
+                _with_postfix(declarator, bounds),
+                qualifiers,
+                scoped=scoped,
+            )
         if tag == "DW_TAG_typedef":
-            return self.qualified(inner, depth + 1, declarator, qualifiers)
+            return self.qualified(
+                inner, depth + 1, declarator, qualifiers, scoped=scoped
+            )
         if qualifier := _SIGNATURE_QUALIFIERS.get(tag):
             return self.qualified(
-                inner, depth + 1, declarator, (*qualifiers, qualifier)
+                inner, depth + 1, declarator, (*qualifiers, qualifier), scoped=scoped
             )
         if operator := _SIGNATURE_INDIRECTIONS.get(tag):
             pointer = " ".join((operator, *qualifiers, declarator)).rstrip()
-            return self.qualified(inner, depth + 1, pointer)
+            if "DW_AT_type" not in target.attributes and operator == "*" and scoped:
+                return f"void {pointer}"
+            return self.qualified(inner, depth + 1, pointer, scoped=scoped)
         return None
 
-    def callback(self, die: Any, depth: int, declarator: str) -> str | None:
+    def callback(
+        self, die: Any, depth: int, declarator: str, *, scoped: bool
+    ) -> str | None:
         """Rebuild an indirect subroutine when it contains scoped nominal evidence."""
-        return_types = _SignatureTypes(self.cu, self.resolve_name)
-        ret = return_types.qualified(resolve_type_die(die, self.cu), depth + 1)
-        found = ret is not None
         params = []
         varargs = False
         for child in die.iter_children():
             if child.tag == "DW_TAG_formal_parameter":
                 name = self.qualified(resolve_type_die(child, self.cu), depth + 1)
-                found |= name is not None
+                scoped |= name is not None
                 params.append(name or self.resolve_name(child) or "?")
             elif child.tag == "DW_TAG_unspecified_parameters":
                 varargs = True
-        if not found:
-            return None
-        returns = (
-            ret
-            or self.resolve_name(die)
-            or ("?" if "DW_AT_type" in die.attributes else "void")
-        )
-        # A callback returning another callable or an array reference needs
-        # the outer declarator inserted inside that return type.
-        if any(token in returns for token in ("(", "[")):
-            return None
-        return function_type_text(
-            returns,
+        suffix = function_type_suffix(
             params,
-            pointer=False,
             varargs=varargs,
             convention=subroutine_calling_convention(die),
-            declarator=declarator,
         )
+        declarator = _with_postfix(declarator, suffix)
+        if "DW_AT_type" not in die.attributes:
+            return f"void {declarator}" if scoped else None
+        result = self.qualified(
+            resolve_type_die(die, self.cu), depth + 1, declarator, scoped=scoped
+        )
+        if result is not None or not scoped:
+            return result
+        # Preserve an opaque, already printable return type when inserting the
+        # declarator cannot move type operators inside a suffix.
+        opaque = self.resolve_name(die) or "?"
+        if "(" in opaque or "[" in opaque:
+            return None
+        return f"{opaque} {declarator}"
 
 
 def indirect_type_name(
@@ -177,7 +200,7 @@ def _function_pointer_name(
     if signature is None:
         return _MEMBER_POINTER
     implicit, qualifiers = signature
-    parameter_types = _SignatureTypes(cu, resolve_name, allow_callbacks=True)
+    types = _SignatureTypes(cu, resolve_name)
 
     params = []
     object_seen = varargs = False
@@ -186,21 +209,24 @@ def _function_pointer_name(
             if child.offset == implicit.offset:
                 object_seen = True
             else:
-                params.append(parameter_types.component(child) or "?")
+                params.append(types.component(child) or "?")
         elif child.tag == "DW_TAG_unspecified_parameters":
             varargs = True
     if not object_seen:
         return _MEMBER_POINTER
-    return_type = _SignatureTypes(cu, resolve_name).component(member)
-    return function_type_text(
-        return_type or ("?" if "DW_AT_type" in member.attributes else "void"),
+    suffix = function_type_suffix(
         params,
-        pointer=True,
         varargs=varargs,
         convention=subroutine_calling_convention(member),
-        member_owner=owner,
         qualifiers=qualifiers,
     )
+    declarator = f"({owner}::*){suffix}"
+    if result := types.qualified(resolve_type_die(member, cu), 0, declarator):
+        return result
+    result = resolve_name(member) or (
+        "?" if "DW_AT_type" in member.attributes else "void"
+    )
+    return f"{result} {declarator}"
 
 
 def typedef_info(
