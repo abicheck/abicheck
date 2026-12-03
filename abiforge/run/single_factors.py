@@ -76,6 +76,10 @@ from abiforge.model.embed_resources import (
     HEADS as EMBED_HEADS,
     MIN_EDITION as EMBED_EDITION,
 )
+from abiforge.model.expansion_statements import (
+    HEADS as EXPANSION_STATEMENT_HEADS,
+    MIN_EDITION as EXPANSION_STATEMENT_EDITION,
+)
 from abiforge.model.floating_user_literal import (
     HEAD as FLOATING_USER_LITERAL_HEAD,
     MIN_EDITION as FLOATING_USER_LITERAL_EDITION,
@@ -302,6 +306,8 @@ def grammar_inventory():
             registered.update(REFLECTED_MEMBER_POINTER_HEADS)
         if edition.year >= CONTRACT_ASSERTION_EDITION:
             registered.update(CONTRACT_ASSERTION_HEADS)
+        if edition.year >= EXPANSION_STATEMENT_EDITION:
+            registered.update(EXPANSION_STATEMENT_HEADS)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:

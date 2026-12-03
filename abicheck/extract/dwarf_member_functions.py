@@ -64,6 +64,7 @@ __all__ = [
     "is_pure_virtual_declaration",
     "linkage_name",
     "member_declaration",
+    "member_pointer_qualifiers",
     "member_qualifiers",
     "parameter_dies",
     "vtable_slot",
@@ -390,45 +391,50 @@ def _strip_cv(die: Any | None, CU: Any) -> tuple[Any | None, set[str]]:
     return die, seen
 
 
-def member_qualifiers(decl: Any, CU: Any) -> MemberQualifiers:
-    """cv- and ref-qualifiers of the member declared by *decl*.
-
-    The ``this`` parameter is ``T cv *`` (a definition's copy may add a
-    top-level ``const``, ignored here); no ``this`` means a static member.
-    DWARF 5 marks a ref-qualified member with ``DW_AT_reference`` or
-    ``DW_AT_rvalue_reference``.
-    """
-    ref = (
+def _ref_qualifier(decl: Any) -> str:
+    return (
         "&&"
         if attr_bool(decl, "DW_AT_rvalue_reference")
         else "&"
         if attr_bool(decl, "DW_AT_reference")
         else ""
     )
-    this = _object_parameter(decl, CU)
-    if this is None:
-        return MemberQualifiers(has_this=False, ref_qualifier=ref)
-    if "DW_AT_type" not in this.attributes:
-        # An object parameter whose type is unrecorded: still a ``this``.
-        return MemberQualifiers(has_this=True, ref_qualifier=ref)
+
+
+def _object_cv(this: Any, CU: Any) -> tuple[Any | None, set[str]]:
     try:
         pointer, _ = _strip_cv(resolve_die_ref(this, "DW_AT_type", CU), CU)
         if pointer is None or pointer.tag != "DW_TAG_pointer_type":
-            return MemberQualifiers(has_this=True, ref_qualifier=ref)
-        pointee = (
-            resolve_die_ref(pointer, "DW_AT_type", CU)
-            if "DW_AT_type" in pointer.attributes
-            else None
-        )
-        _, quals = _strip_cv(pointee, CU)
-    except Exception:  # noqa: BLE001 -- unreadable qualifiers stay unqualified
-        return MemberQualifiers(has_this=True, ref_qualifier=ref)
+            return None, set()
+        return _strip_cv(resolve_die_ref(pointer, "DW_AT_type", CU), CU)
+    except Exception:  # noqa: BLE001 -- the absence of readable evidence stays unknown
+        return None, set()
+
+
+def member_qualifiers(decl: Any, CU: Any) -> MemberQualifiers:
+    """Read cv- and ref-qualifiers of a member declaration's implicit object."""
+    this = _object_parameter(decl, CU)
+    _, quals = _object_cv(this, CU) if this is not None else (None, set())
     return MemberQualifiers(
-        has_this=True,
+        has_this=this is not None,
         is_const="const" in quals,
         is_volatile="volatile" in quals,
-        ref_qualifier=ref,
+        ref_qualifier=_ref_qualifier(decl),
     )
+
+
+def member_pointer_qualifiers(decl: Any, CU: Any) -> tuple[Any, tuple[str, ...]] | None:
+    """The implicit object parameter and established qualifiers of a member type."""
+    this = _object_parameter(decl, CU)
+    if this is None:
+        return None
+    pointee, cv = _object_cv(this, CU)
+    if pointee is None:
+        return None
+    words = [word for word in ("const", "volatile") if word in cv]
+    if ref := _ref_qualifier(decl):
+        words.append(ref)
+    return this, tuple(words)
 
 
 @dataclass(frozen=True)

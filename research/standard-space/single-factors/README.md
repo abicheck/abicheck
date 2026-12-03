@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 400 / 407 | 400 | 156 | 7 |
+| C++26 | 403 / 407 | 403 | 159 | 4 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -66,7 +66,7 @@ resources, deleted function bodies, static assertion messages, class
 property sequences, structured bindings, condition declarations, friend type lists, simple
 template names, template-argument names, nested nofun declarators, type,
 variable and concept template-template defaults, reflected member
-pointers and contract assertions at that exact edition.
+pointers, contract assertions and expansion statements at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -84,8 +84,8 @@ attribute, module line directive, keyword, Unicode identifier,
 embedded-resource, deleted-body, static assertion message, class property
 sequence, structured binding, condition declaration, friend type list, deduced return and
 template-argument name, nofun declarator, type, variable and concept
-template-template default, reflected member pointer and contract assertion
-projections.
+template-template default, reflected member pointer, contract assertion
+and expansion statement projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -104,11 +104,41 @@ static lambdas add two. The C++26
 `final`, which used the `class-virt-specifier` head through C++23.
 Regenerate the C++26 column from the pinned source with
 `python research/standard-space/single-factors/import_grammar.py --cxx26-source PATH_TO_DRAFT/source`.
-The C++26 open list includes annotations, immediate blocks, expansion
-statements and the pack-index template name. A registered head
+The C++26 open list includes annotations, immediate blocks and the
+pack-index template name. A registered head
 can also have open alternatives or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+### Expansion statements
+
+The C++26 witness covers `expansion-statement`, `expansion-initializer`
+and `expansion-init-list`. A compile-time expansion chooses the parameter
+type of one member function pointer and the qualified owner of another.
+Four forms exercise an enumerating list, a trailing comma, a
+destructuring expression and a macro-spelled list with a separate empty
+expansion. GCC 16 accepts one exact candidate type per factory and
+rejects a scalar as the expansion initializer.
+
+abicheck reads the member subroutine and its qualified owner from
+DWARF. It uses the implicit object's type for `const` and `volatile`
+and removes that hidden argument from the parameter list. Both live
+binary and saved comparisons produce `func_return_changed` and
+`BREAKING` when the chosen signature changes with the same ELF
+exports. Separate GCC and Clang controls check variadic parameters,
+the member's rvalue qualifier and an outer pointer qualifier.
+The witness covers emitted DWARF. Header extraction of `template for`
+and member pointer exception specifications remain open.
+
+The shared [Lean certificate](../../../formal/lean/AbiLean/ReflectedMemberPointers.lean)
+proves a minimum of **16 of 256** pairs for both ordered pointer types
+and **nine** for the exact findings. Both schedules build all 16
+releases and test 12 spelling pairs.
+
+```bash
+python -m formal.experiments.reflected_member_pointers expansion-full.json --cc g++-16 --expansion
+python -m formal.experiments.reflected_member_pointers expansion-compact.json --cc g++-16 --expansion --reduced
+```
 
 ### Contract assertions
 

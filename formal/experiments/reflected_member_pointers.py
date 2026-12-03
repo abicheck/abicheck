@@ -1,4 +1,4 @@
-"""Compare GCC's reflected data-member pointers through saved DWARF snapshots."""
+"""Compare GCC's compile-time member pointer selections through DWARF."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from abicheck.workflows.compare.execute import run_compare_request
 from abicheck.workflows.request_inputs import InputSpec
 from abicheck.workflows.service_requests import CompareRequest
 from abiforge.checkers.abicheck import snapshot
+from abiforge.model import expansion_statements
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.reflected_member_pointers import DWARF_TYPES, TYPES, header
 from abiforge.model.simple_template_names import FACTORIES, STATES, SYMBOLS, State
@@ -31,19 +32,24 @@ def build(
     state: State,
     *,
     source: str | None = None,
+    expansion: bool = False,
 ) -> tuple[Path, Selection]:
     root.mkdir()
     api = root / "api.hpp"
     library = root / "libmembers.so"
-    api.write_text(header(state) if source is None else source, encoding="utf-8")
+    make_header = expansion_statements.header if expansion else header
+    types_by_function = expansion_statements.TYPES if expansion else TYPES
+    dwarf_types = expansion_statements.DWARF_TYPES if expansion else DWARF_TYPES
+    api.write_text(make_header(state) if source is None else source, encoding="utf-8")
     flags = [cc, flag, "-pedantic-errors", "-x", "c++"]
-    if source is None:
+    if source is None and not expansion:
         flags.insert(2, "-freflection")
     run(
         [
             *flags,
             "-g",
             "-fno-eliminate-unused-debug-types",
+            *(["-fvisibility-inlines-hidden"] if expansion else []),
             "-shared",
             "-fPIC",
             "-",
@@ -58,7 +64,9 @@ def build(
         raise ValueError((root, exports))
 
     observed = []
-    for fn, types, expected in zip(FACTORIES, TYPES, state[:2], strict=True):
+    for fn, types, expected in zip(
+        FACTORIES, types_by_function, state[:2], strict=True
+    ):
         accepted = []
         for i, cpp_type in enumerate(types):
             check = run(
@@ -80,9 +88,13 @@ def build(
     )
     if evidence.from_headers or evidence.declarations.debug_layout is None:
         raise ValueError(f"{root}: expected DWARF without headers")
-    recorded = {fn.mangled: fn.return_type for fn in evidence.declarations.functions}
+    recorded = {
+        fn.mangled: fn.return_type
+        for fn in evidence.declarations.functions
+        if fn.mangled in SYMBOLS
+    }
     selected = dict(
-        zip(SYMBOLS, (DWARF_TYPES[0][first], DWARF_TYPES[1][second]), strict=True)
+        zip(SYMBOLS, (dwarf_types[0][first], dwarf_types[1][second]), strict=True)
     )
     if recorded != selected:
         raise ValueError((root, recorded, selected))
@@ -91,17 +103,22 @@ def build(
     return stored, (first, second)
 
 
-def expected_changes(old: Selection, new: Selection) -> list[tuple[str, str, str, str]]:
+def expected_changes(
+    old: Selection, new: Selection, *, expansion: bool = False
+) -> list[tuple[str, str, str, str]]:
+    dwarf_types = expansion_statements.DWARF_TYPES if expansion else DWARF_TYPES
     return sorted(
         ("func_return_changed", symbol, choices[before], choices[after])
         for symbol, choices, before, after in zip(
-            SYMBOLS, DWARF_TYPES, old, new, strict=True
+            SYMBOLS, dwarf_types, old, new, strict=True
         )
         if before != after
     )
 
 
-def replay(root: Path, cc: str, *, reduced: bool) -> dict[str, object]:
+def replay(
+    root: Path, cc: str, *, reduced: bool, expansion: bool = False
+) -> dict[str, object]:
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME["c++26"])
     if standard is None:
         raise ValueError(f"{cc} cannot select C++26")
@@ -110,7 +127,7 @@ def replay(root: Path, cc: str, *, reduced: bool) -> dict[str, object]:
         [
             cc,
             flag,
-            "-freflection",
+            *([] if expansion else ["-freflection"]),
             "-pedantic-errors",
             "-fsyntax-only",
             "-x",
@@ -118,17 +135,21 @@ def replay(root: Path, cc: str, *, reduced: bool) -> dict[str, object]:
             "-",
         ],
         root,
-        "namespace scope {}\nusing Invalid = [:^^scope:];\n",
+        (
+            "void invalid(){ template for (auto item : 42) { (void)item; } }\n"
+            if expansion
+            else "namespace scope {}\nusing Invalid = [:^^scope:];\n"
+        ),
         check=False,
     )
     if (
         invalid.returncode != 1
-        or "type" not in invalid.stderr
+        or ("decompose" if expansion else "type") not in invalid.stderr
         or "error:" not in invalid.stderr
     ):
         raise ValueError((cc, invalid.stderr))
     releases = {
-        state: build(root / f"release-{i}", cc, flag, state)
+        state: build(root / f"release-{i}", cc, flag, state, expansion=expansion)
         for i, state in enumerate(STATES)
     }
     canonical = {
@@ -160,7 +181,7 @@ def replay(root: Path, cc: str, *, reduced: bool) -> dict[str, object]:
         findings = sorted(
             (c.kind.value, c.symbol, c.old_value, c.new_value) for c in diff.changes
         )
-        expected = expected_changes(before, after)
+        expected = expected_changes(before, after, expansion=expansion)
         verdict = "BREAKING" if expected else "NO_CHANGE"
         if (diff.verdict.name, findings) != (verdict, expected):
             raise ValueError((old, new, verdict, expected, diff.verdict.name, findings))
@@ -188,9 +209,16 @@ def main() -> None:
     parser.add_argument("output", type=Path)
     parser.add_argument("--cc", default="g++-16")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument(
+        "--expansion",
+        action="store_true",
+        help="use template expansion to select member function pointers",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="abiforge-reflected-member-") as work:
-        receipt = replay(Path(work), args.cc, reduced=args.reduced)
+        receipt = replay(
+            Path(work), args.cc, reduced=args.reduced, expansion=args.expansion
+        )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
 

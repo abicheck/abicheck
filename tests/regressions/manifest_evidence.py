@@ -1087,7 +1087,7 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_nofun_declarators.py",
             "tests/test_type_template_defaults.py",
             "tests/test_template_default_header_backends.py",
-            "tests/test_dwarf_data_member_pointers.py",
+            "tests/test_dwarf_member_pointers.py",
         ),
         public_surfaces=("cli",),
         axes={

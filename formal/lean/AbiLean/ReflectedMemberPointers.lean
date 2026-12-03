@@ -4,7 +4,7 @@ namespace AbiLean.ReflectedMemberPointers
 
 abbrev Row := ModuleExports.Row
 
-/-- The first bit selects the member type and the second selects its owner. -/
+/-- The first bit selects the member type or signature and the second selects its owner. -/
 abbrev selectedTypes := ModuleExports.observe
 
 /-- The two report slots name different factories and retain both selected types. -/

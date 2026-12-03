@@ -57,6 +57,8 @@ def function_type_text(
     varargs: bool,
     pointer: bool,
     convention: str | None,
+    member_owner: str | None = None,
+    qualifiers: tuple[str, ...] = (),
 ) -> str:
     """Spell a function type the way the header backends spell one.
 
@@ -68,7 +70,11 @@ def function_type_text(
     """
     params = [*param_names, "..."] if varargs else list(param_names)
     params_text = ", ".join(params) if params else "void"
-    suffix = f" __attribute__(({convention}))" if convention else ""
+    suffix = " " + " ".join(qualifiers) if qualifiers else ""
+    if convention:
+        suffix += f" __attribute__(({convention}))"
+    if member_owner:
+        return f"{return_name} ({member_owner}::*)({params_text}){suffix}"
     if pointer:
         return f"{return_name} (*)({params_text}){suffix}"
     return f"{return_name} ({params_text}){suffix}"

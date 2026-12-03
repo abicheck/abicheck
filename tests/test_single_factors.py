@@ -15,6 +15,7 @@ from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.contract_assertions import HEADS as CONTRACT_ASSERTION_HEADS
 from abiforge.model.deleted_function_bodies import HEADS as DELETED_BODY_HEADS
 from abiforge.model.embed_resources import HEADS as EMBED_HEADS
+from abiforge.model.expansion_statements import HEADS as EXPANSION_STATEMENT_HEADS
 from abiforge.model.friend_type_lists import HEADS as FRIEND_TYPE_LIST_HEADS
 from abiforge.model.module_line_directives import HEADS as MODULE_LINE_DIRECTIVE_HEADS
 from abiforge.model.nofun_declarators import HEADS as NOFUN_HEADS
@@ -77,7 +78,7 @@ def test_inventory_counts_registered_grammar_in_each_edition():
     assert inventory["c++17"]["registered"] == inventory["c++17"]["heads"] == 274
     assert inventory["c++17"]["missing"] == []
     cxx26 = inventory["c++26"]
-    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 400)
+    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 403)
     assert {
         *EMBED_HEADS,
         *MODULE_LINE_DIRECTIVE_HEADS,
@@ -94,6 +95,7 @@ def test_inventory_counts_registered_grammar_in_each_edition():
         *VARIABLE_CONCEPT_TEMPLATE_HEADS,
         *REFLECTED_MEMBER_POINTER_HEADS,
         *CONTRACT_ASSERTION_HEADS,
+        *EXPANSION_STATEMENT_HEADS,
     }.isdisjoint(cxx26["missing"])
     assert inventory["c++20"]["registered"] == inventory["c++20"]["heads"] == 332
     assert inventory["c++20"]["missing"] == []

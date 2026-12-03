@@ -48,8 +48,8 @@
       "abicheck/extract/dwarf_decl_file.py": "a585b6e38dc879b04db4b3d70a8b7131774a8b735df1068e6baafcaac934af42",
       "abicheck/extract/dwarf_export_gaps.py": "ed04bbe774a14bc4b1c695f05ceb6a1da8e376cce001d780d63ccb9a9a52b412",
       "abicheck/extract/dwarf_layout_backfill.py": "b8b51921415365a6f3695aa7183c45e27ae83fde35b3c915999e302157624f6f",
-      "abicheck/extract/dwarf_member_functions.py": "a7a0b00a5583fc35322efcbe18ef1ba95f11b970651006edb291b7efefff3213",
-      "abicheck/extract/dwarf_member_pointer.py": "4b7bd651ed8ec32bf49e1a93c5b4248e6930d40a2b275cd247d6969ae38abe32",
+      "abicheck/extract/dwarf_member_functions.py": "3137906ab1d893cc6e4867ba96ae9476c4cb5d499a117e51afd2319561acf61e",
+      "abicheck/extract/dwarf_member_pointer.py": "b188a87c982daee0cad5fbc4e1108796fca3bec0239a3f7570a244c564cef754",
       "abicheck/extract/dwarf_producer.py": "4b85d88dd77f7dca39669cceb2f494e58c81063ebd35bf59674bbee8504cac5f",
       "abicheck/extract/dwarf_records.py": "d111b54a8a532c67e0942f99a6e93d646631d600fd7373fbe26820cd3b4949d2",
       "abicheck/extract/dwarf_scope.py": "1800757661a850338d8cb96d715995ffa8f79354047f68b1ce5e248a72819b20",
@@ -270,9 +270,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "34c3200dc4a05dee138956bce851b0966e0e3065c42396f8e49930e90b47a1f1",
+    "fingerprint": "7d0ad82e9b7adeb98430a2bce8a26a98c7bae4f29415a362f0fedc159e59e9f3",
     "generation": 109,
-    "reason": "Preserve C++ declaration evidence and decode DWARF data-member pointers"
+    "reason": "Preserve C++ declaration evidence and decode DWARF member pointers"
   },
   "resolver": {
     "files": {
