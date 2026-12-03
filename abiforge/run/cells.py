@@ -23,6 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from abiforge.known import Known
 from abiforge.model.config import (
     Config,
     Consumer,
@@ -36,15 +37,14 @@ from abiforge.model.expect import (
     Expectation,
     PairTruth,
     Reconciled,
-    reconcile,
 )
 from abiforge.model.finding import Finding
 from abiforge.model.seeds import Seed
 from abiforge.model.space import seed_constructs, seed_flags_conflict
 from abiforge.operators import EditOp
-from abiforge.run.binfacts import binary_facts
 from abiforge.run.exec import Blocked, ExecutionOracle
 from abiforge.run.harness import BaselineCache, NewBuildCache, abicheck_judgement
+from abiforge.run.judge import judge_cell
 from abiforge.run.toolchains import (
     capability_gap,
     consumer_unavailable,
@@ -54,7 +54,6 @@ from abiforge.run.toolchains import (
     unavailable,
     uses_libstdcxx,
 )
-from abiforge.run.witness import with_witnesses
 
 
 @dataclass
@@ -90,6 +89,8 @@ class CellResult:
     reconciled: Reconciled | None = None
     # Each finding with the entity it is attributed to (``model.finding``).
     findings: tuple[Finding, ...] = ()
+    # The recorded gap covering this mismatch's exact signature, if any.
+    known: Known | None = None
 
     @property
     def cls(self) -> str:
@@ -292,47 +293,37 @@ def run_cell(op: EditOp, seed: Seed, config: Config, ctx: CellContext) -> CellRe
     new = ctx.new_cache.get(op, seed, config)
     # The verdict depends on the library pair alone, never on the consumers.
     judgement = abicheck_judgement(old, new)
-    verdict, kinds, disclosed = judgement.verdict, judgement.kinds, judgement.disclosed
-    # Structured findings (kind + entity), each attributed to its entity.
-    findings = judgement.findings
-    # The licences read the built pair with binutils, never abicheck's answer.
-    # Read the pair only when the operator licenses something: most cells never
-    # need binutils, and the reader is ELF-or-Mach-O (see run/binfacts.py).
-    facts = binary_facts(old.so, new.so) if op.licences else {}
-    exp = op.expect(config, facts)
-    exp = with_witnesses(exp, op, seed, old.so, new.so)
     if ctx.execute:
-        truth = ctx.oracle.truth(
-            seed,
-            config,
-            old,
-            new,
-            op.edit(seed.roles),
-            op.new_flags(config.flags),
-            op.name,
-            blocked,
-        )
+
+        def truth() -> ExecTruth:
+            return ctx.oracle.truth(
+                seed,
+                config,
+                old,
+                new,
+                op.edit(seed.roles),
+                op.new_flags(config.flags),
+                op.name,
+                blocked,
+            )
     else:
-        truth = ExecTruth(available=False, reason="execution disabled for this run")
+
+        def truth() -> ExecTruth:
+            return ExecTruth(available=False, reason="execution disabled for this run")
+
+    judged = judge_cell(op, seed, config, (old.so, new.so), judgement, truth)
     return CellResult(
         op.name,
         seed.name,
         config,
         "ran",
-        verdict=verdict,
-        kinds=kinds,
-        expectation=exp,
-        exec_truth=truth,
-        reconciled=reconcile(
-            truth,
-            exp,
-            verdict,
-            kinds,
-            disclosed=disclosed,
-            evidence=config.evidence_set.atoms,
-            findings=findings,
-        ),
-        findings=findings or (),
+        verdict=judgement.verdict,
+        kinds=judgement.kinds,
+        expectation=judged.expectation,
+        exec_truth=judged.truth,
+        reconciled=judged.reconciled,
+        findings=judgement.findings,
+        known=judged.known,
     )
 
 

@@ -33,9 +33,10 @@ from abiforge.model.config import (
     Toolchain,
     default_config,
 )
+from abiforge.model.expect import ExecTruth
 from abiforge.model.seeds import BuildArgs, RoleText, Seed
 from abiforge.operators import EditOp
-from abiforge.run.binfacts import binary_facts
+from abiforge.run.judge import judge_cell
 from abiforge.run.toolchains import std_flag
 
 # compiler label -> (C driver, C++ driver): the base PR's two fixed lanes.
@@ -514,6 +515,10 @@ def abicheck_answer(old: Built, new: Built) -> tuple[str, frozenset[str]]:
     return checker.answer(old.snapshot, new.snapshot)
 
 
+def _no_oracle() -> ExecTruth:
+    return ExecTruth(available=False, reason="execution disabled for this run")
+
+
 def run_operator(
     op: EditOp, seed: Seed, config: Config | str, cache: BaselineCache, root: Path
 ) -> Outcome:
@@ -522,15 +527,11 @@ def run_operator(
     old = cache.get(seed, cfg)
     new = build_new(op, seed, cfg, root)
     judgement = abicheck_judgement(old, new)
-    verdict, kinds, findings = judgement.verdict, judgement.kinds, judgement.findings
-    # The same binary facts run_cell reads: a licensed edit is judged alike on both paths.
-    facts = binary_facts(old.so, new.so) if op.licences else {}
-    exp = op.expect(cfg, facts)
-    # ... and the same entity claims, witnesses included.
-    from abiforge.run.witness import with_witnesses
-
-    exp = with_witnesses(exp, op, seed, old.so, new.so)
-    failures = tuple(exp.problems(verdict, kinds, findings))
+    # The same expectation run_cell judges by (facts, witnesses), without the
+    # execution oracle: the failures are the expectation's problems either way.
+    judged = judge_cell(op, seed, cfg, (old.so, new.so), judgement, _no_oracle)
+    verdict, kinds = judgement.verdict, judgement.kinds
+    failures = judged.reconciled.problems
     if not failures:
         return Outcome(verdict=verdict, kinds=kinds, failures=failures)
     return Outcome(
