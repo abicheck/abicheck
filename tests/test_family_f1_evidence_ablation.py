@@ -279,6 +279,14 @@ UNCOVERED: dict[str, str] = {
     "CanonicalEntity.parameter_type_spellings": _DECLARATION_PROJECTION,
     "CanonicalEntity.parameter_va_list": _DECLARATION_PROJECTION,
     "CanonicalEntity.ref_qualifier": _DECLARATION_PROJECTION,
+    "CanonicalEntity.callable_alias_suffix": (
+        "the H1 corpus has no callable typedef with a recorded terminal qualifier; "
+        "test_callable_aliases.py exercises comparisons with unobserved CastXML suffixes"
+    ),
+    "CanonicalEntity.callable_alias_target": (
+        "the H1 corpus has no callable typedef chain with a resolved target; "
+        "test_callable_aliases.py exercises saved operands with and without this target"
+    ),
     "CanonicalEntity.resolved_pack_index_types": _DECLARATION_PROJECTION,
     "CanonicalEntity.return_pointer_depth": _DECLARATION_PROJECTION,
     "CanonicalEntity.return_type_spelling": _DECLARATION_PROJECTION,

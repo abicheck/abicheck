@@ -268,6 +268,32 @@ def test_callable_alias_chain_preserves_top_level_pointer_cv(tmp_path, backend):
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_callable_alias_comparison_preserves_opaque_handle_changes(tmp_path, backend):
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in ("g++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, GCC, nm and {backend}")
+    (tmp_path / "owners.hpp").write_text(
+        "struct OldToken;\nstruct NewToken;\n", encoding="utf-8"
+    )
+    flag = "-std=c++17"
+    old, new = (
+        inspect(
+            *_build(tmp_path / side, "g++", flag, [f"using Handle = {token} *;"]),
+            backend,
+            [flag],
+        )
+        for side, token in (("old", "OldToken"), ("new", "NewToken"))
+    )
+    assert [
+        c.symbol
+        for c in compare(old, new, pattern_verdicts=True).changes
+        if c.kind.name == "HANDLE_TYPE_CHANGED"
+    ] == ["Handle"]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
 def test_older_snapshot_does_not_supply_callable_chain_evidence(tmp_path, backend):
     if sys.platform != "linux" or not all(
         shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
