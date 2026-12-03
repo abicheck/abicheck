@@ -76,6 +76,16 @@ _RANK = {"public": 0, "protected": 1, "private": 2}
 CLANG_VARIABLE_ACCESS_GENERATION = 54
 
 
+def records_finality(snapshot: AbiSnapshot, *, method: bool) -> bool:
+    """Whether CastXML separates the final specifier from annotation text."""
+    generations = snapshot.fact_generations
+    return (
+        snapshot.ast_producer not in {"castxml", "hybrid"}
+        or generations is None
+        or generations[0] >= (110 if method else 109)
+    )
+
+
 def records_variable_access(snapshot: AbiSnapshot) -> bool:
     """Whether *snapshot*'s header backend recorded each variable's access.
 

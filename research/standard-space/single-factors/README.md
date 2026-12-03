@@ -98,6 +98,32 @@ forms. The seventh, `pack-index-template-name`, remains open in the
 N5054 delta. GCC 16.2 and Clang 22.1 reject
 `template<template<class> class... T> using X = T...[0]<int>;`.
 
+### Virtual exception specifications and finality
+
+The replay holds the finality profile fixed across each release pair. Its
+three profiles cover an open virtual method, a `final` method and a virtual
+method on a `final` class. Each release compiles a direct call and checks the
+evaluated exception specification. A second probe tries the same throwing
+override against both releases. Every release exports the same method symbol.
+GCC 14.2 with CastXML and Clang 19.1.7 with the Clang header backend replay
+these observations from C++11 through C++26. abicheck reports the override
+break only where the old header accepted that client and the new header
+rejects it upon adding `noexcept`.
+
+The [Lean certificate](../../../formal/lean/AbiLean/NoexceptOverrides.lean)
+proves that **12 ordered pairs** cover the three profiles and the four ordered
+values of the exception specification. Both spellings of each value give a
+full schedule of **48 pairs**. The certificate preserves the two evaluated
+specifications and acceptance of the fixed override on both sides, with a
+distinct observation for each finality profile. Changing finality between
+releases and clients that use exception specifications as function types
+remain outside this schedule.
+
+```sh
+python -m formal.experiments.noexcept_overrides reference.json --cc g++ --backend castxml --std c++17
+python -m formal.experiments.noexcept_overrides reduced.json --cc g++ --backend castxml --std c++17 --reduced
+```
+
 ### Member function pointers with indirect signature types
 
 This C++20 replay exercises two interactions between `ptr-operator`

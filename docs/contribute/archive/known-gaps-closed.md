@@ -16,6 +16,15 @@ re-verification status line (2026-10-09, `456989f`). Do not re-open an
 entry from here without reproducing it on current `main`; record a new
 gap on the main page instead.
 
+### Added `noexcept` on an already `final` method reports a lost override
+
+**Status (2026-12-03): CLOSED.** The comparison uses the old method and its
+declaring class to establish whether clients could override the method.
+The `func_noexcept_added` finding remains visible. CastXML extractor
+generation 110 distinguishes method specifiers from annotation text, and
+the comparison ignores unreliable positive method facts in older CastXML
+snapshots. [Compiler and CLI regression](../../../tests/test_noexcept_final_overrides.py)
+
 ### A failed bundle snapshot build is reported but does not floor the exit code (closed 2026-11-21)
 
 **Status (2026-11-21): CLOSED** by the [ADR-071 2026-11-21 amendment](../adr/071-release-analysis-assurance-fold.md#amendment-2026-11-21-a-failed-bundle-analysis-lowers-release-assurance). A directory/package `compare` whose bundle (cross-library) analysis failed -- non-empty `BundleDiffResult.analysis_errors` from a raising bundle snapshot build, a raising `compare_bundle`, or a raising signature-evidence check -- now has lowered analysis assurance: the release exit resolver (`policy/release_exit_decision.resolve_release_exit_decision_for_report`) folds `1` into the `ANALYSIS_ASSURANCE` axis with `max`, unconditionally, so a clean release exits `1` and a higher code is never lowered. The JSON `exit` block, the `--output-dir` summary, the Markdown "Bundle Analysis Warnings" section and a stderr notice all state it. Regression tests: `tests/test_fail_closed_error_paths.py::test_failed_bundle_axis_floors_the_release_exit_code` (public CLI, all three producers x clean/breaking release) and `::test_bundle_failure_floor_is_max_folded`. [Full write-up](../known-gaps/a-failed-bundle-snapshot-build-does-not-floor-the-exit-code.md)

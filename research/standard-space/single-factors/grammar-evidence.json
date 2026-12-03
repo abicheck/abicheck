@@ -320,6 +320,14 @@
         "minimum": 16
       }
     ],
+    "noexcept-overrides": [
+      {
+        "proof": "formal/lean/AbiLean/NoexceptOverrides.lean#minimum_rows",
+        "observation": "Fixed finality profile, ordered evaluated exception specifications and ordered acceptance of one throwing override",
+        "reference": 48,
+        "minimum": 12
+      }
+    ],
     "ordered-member-types": [
       {
         "proof": "formal/lean/AbiLean/ReflectedMemberPointers.lean#minimum_ordered_types",
@@ -465,6 +473,25 @@
       "schedule": "user-literals"
     },
     {
+      "edition": "c++11",
+      "heads": [
+        "class-virt-specifier",
+        "exception-specification",
+        "virt-specifier",
+        "virt-specifier-seq"
+      ],
+      "runner": "formal/experiments/noexcept_overrides.py",
+      "arguments": [
+        "--std",
+        "c++11"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "noexcept-overrides"
+    },
+    {
       "edition": "c++14",
       "heads": [
         "asm-definition"
@@ -514,6 +541,25 @@
         "g++ / castxml"
       ],
       "schedule": "modern-pairwise"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "class-virt-specifier",
+        "exception-specification",
+        "virt-specifier",
+        "virt-specifier-seq"
+      ],
+      "runner": "formal/experiments/noexcept_overrides.py",
+      "arguments": [
+        "--std",
+        "c++14"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "noexcept-overrides"
     },
     {
       "edition": "c++17",
@@ -639,6 +685,25 @@
         "g++ / castxml"
       ],
       "schedule": "modern-preserving"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "class-virt-specifier",
+        "noexcept-specifier",
+        "virt-specifier",
+        "virt-specifier-seq"
+      ],
+      "runner": "formal/experiments/noexcept_overrides.py",
+      "arguments": [
+        "--std",
+        "c++17"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "noexcept-overrides"
     },
     {
       "edition": "c++20",
@@ -1278,6 +1343,25 @@
         "g++ / clang"
       ],
       "schedule": "narrow-strings"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "class-virt-specifier",
+        "noexcept-specifier",
+        "virt-specifier",
+        "virt-specifier-seq"
+      ],
+      "runner": "formal/experiments/noexcept_overrides.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "noexcept-overrides"
     },
     {
       "edition": "c++23",
@@ -1932,6 +2016,25 @@
         "g++ / clang"
       ],
       "schedule": "conditional-escapes"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "class-virt-specifier",
+        "noexcept-specifier",
+        "virt-specifier",
+        "virt-specifier-seq"
+      ],
+      "runner": "formal/experiments/noexcept_overrides.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "noexcept-overrides"
     },
     {
       "edition": "c++26",
@@ -3234,6 +3337,25 @@
         "Debian clang version 22.1.8 (4) / clang"
       ],
       "schedule": "type-defaults"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "class-property-specifier",
+        "noexcept-specifier",
+        "virt-specifier",
+        "virt-specifier-seq"
+      ],
+      "runner": "formal/experiments/noexcept_overrides.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "noexcept-overrides"
     }
   ]
 }

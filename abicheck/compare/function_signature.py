@@ -73,6 +73,7 @@ if TYPE_CHECKING:
     from ..model.declarations import Function
     from ..model.entities import EnumType
     from ..model.identity import EntityId
+    from ..model.snapshot import AbiSnapshot
 
 __all__ = [
     "FunctionSignature",
@@ -740,6 +741,7 @@ def function_signature_changes(
     entity_id: EntityId | None,
     params_unconfirmed: bool = False,
     is_llp64: bool = False,
+    old_declaration: tuple[Function, AbiSnapshot | None] | None = None,
 ) -> list[Change]:
     """Every signature and qualifier change for one matched pair, in the
     order the findings were historically emitted (return, params,
@@ -760,9 +762,11 @@ def function_signature_changes(
         mangled, name, old, new, entity_id, params_unconfirmed, is_llp64
     )
     changes += _ref_qualifier_changes(mangled, name, old, new, entity_id)
+    changes += _check_linkage_change(mangled, name, old, new, entity_id)
+    changes += noexcept_changes(
+        mangled, name, old, new, entity_id, old_declaration=old_declaration
+    )
     for check in (
-        _check_linkage_change,
-        noexcept_changes,
         _check_virtual_change,
         hidden_friend_changes,
         _check_explicit_change,

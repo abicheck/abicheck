@@ -736,10 +736,11 @@ def parse_function_element(
             if el.tag in ("Method", "Destructor", "Converter", "OperatorMethod")
             else Fact.not_applicable()
         ),
-        # The `final` virt-specifier, from the same compound `attributes`;
-        # known for a virtual member function only.
+        # GetDeclAttributes appends final before the optional override token.
+        # An annotation payload can contain a whitespace-delimited `final`.
         is_final=(
-            "final" in el.get("attributes", "").split()
+            el.get("attributes", "").removesuffix(" override").rsplit(" ", 1)[-1]
+            == "final"
             if el.get("virtual") == "1"
             else None
         ),
