@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import sys
 from dataclasses import replace
 
 import pytest
@@ -23,11 +24,15 @@ from formal.experiments.static_assert_messages import build, check_pair
 from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = pytest.mark.integration
+_REQUIRES_ELF = pytest.mark.skipif(
+    sys.platform != "linux", reason="builds ELF providers"
+)
 
 
 @pytest.mark.parametrize(
     ("profile", "diagnostic_format"), (("json", "json"), ("sarif", "sarif-stderr"))
 )
+@_REQUIRES_ELF
 def test_gcc_structured_diagnostic_preserves_friend_access_rejection(
     tmp_path, profile, diagnostic_format
 ):
@@ -159,6 +164,7 @@ def test_gcc_structured_diagnostic_preserves_friend_access_rejection(
         assert not diff_matrix(old[2], legacy)
 
 
+@_REQUIRES_ELF
 def test_gcc26_contracts_report_each_new_consumer_rejection(tmp_path):
     compiler = "g++-16"
     if not all(shutil.which(tool) for tool in (compiler, "nm")):
@@ -296,6 +302,7 @@ def test_unmatched_or_failed_measurement_is_not_client_regression(tmp_path, diff
 
 
 @pytest.mark.parametrize("compiler", ("clang++", "g++"))
+@_REQUIRES_ELF
 def test_colored_static_assert_message_retains_source_rejection(tmp_path, compiler):
     standard = std_flag_for_driver(compiler, STANDARD_BY_NAME["c++26"])
     if standard is None or shutil.which("nm") is None:
@@ -374,17 +381,15 @@ def test_colored_static_assert_message_retains_source_rejection(tmp_path, compil
     assert "\x1b" not in description
 
 
+@_REQUIRES_ELF
 def test_shared_parameter_artifact_retains_distinct_clients(tmp_path):
-    import sys
     from pathlib import Path
 
     from abicheck.probe_harness import load_probe_spec
     from abiforge.model.single_factors import PARAMETERS
     from abiforge.run.single_factors import parameter_campaign
 
-    if sys.platform != "linux" or not all(
-        shutil.which(tool) for tool in ("g++", "nm", "castxml")
-    ):
+    if not all(shutil.which(tool) for tool in ("g++", "nm", "castxml")):
         pytest.skip("needs the Linux ELF single-factor toolchain")
     edits = tuple(e for e in PARAMETERS if e.name in {"bool", "alias"})
     broken, compatible = parameter_campaign(
