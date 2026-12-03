@@ -156,6 +156,8 @@ def test_binding_attributes_preserve_source_body_evidence(
         binding_packs.CaptureMode.VALUE_PACKS,
         binding_packs.CaptureMode.VALUE_INDEX,
         binding_packs.CaptureMode.REFERENCE_INDEX,
+        binding_packs.CaptureMode.VALUE_INIT,
+        binding_packs.CaptureMode.REFERENCE_INIT,
     ),
     ids=(
         "block",
@@ -166,6 +168,8 @@ def test_binding_attributes_preserve_source_body_evidence(
         "value-packs",
         "value-index",
         "reference-index",
+        "value-init",
+        "reference-init",
     ),
 )
 def test_binding_pack_size_uses_keep_local_identity(
@@ -183,9 +187,12 @@ def test_binding_pack_size_uses_keep_local_identity(
         pytest.skip("Clang lacks structured binding packs")
     if isinstance(context, binding_packs.CaptureMode):
         spelling = partial(binding_packs.capture_header, mode=context)
-        legacy_version = (
-            "0.27" if context in binding_packs.INDEX_CAPTURE_MODES else "0.26"
-        )
+        if context in binding_packs.INIT_CAPTURE_MODES:
+            legacy_version = "0.28"
+        elif context in binding_packs.INDEX_CAPTURE_MODES:
+            legacy_version = "0.27"
+        else:
+            legacy_version = "0.26"
     elif isinstance(context, binding_packs.ControlScope):
         spelling = partial(binding_packs.control_header, scope=context)
         legacy_version = "0.25"

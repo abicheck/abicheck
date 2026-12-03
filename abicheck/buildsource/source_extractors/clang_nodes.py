@@ -48,7 +48,13 @@ from ...model.name_decoration.macho_underscore import (
     strip_darwin_itanium_decoration,
 )
 from .clang_labels import Position, normalize_labels
-from .clang_lambda_scope import is_lambda_record, lambda_binding_scope
+from .clang_lambda_scope import (
+    CAPTURE_ALIAS_PREFIX,
+    CaptureSource,
+    is_capture_pack_reference,
+    is_lambda_record,
+    lambda_binding_scope,
+)
 
 #: Literal nodes whose ``value`` is a stable, human-meaningful constexpr value.
 _LITERAL_NODE_KINDS = frozenset(
@@ -231,6 +237,7 @@ def _canonical_children(
     amap: dict[str, str],
     labels: dict[str, Position],
     binding_names: dict[str, str] | None,
+    source: CaptureSource | None,
 ) -> list[Any]:
     if kind == "CompoundStmt" or kind in _CONTROL_DECLARATION_STATEMENTS:
         scope = dict(binding_names or ())
@@ -251,12 +258,14 @@ def _canonical_children(
             )
         children = []
         for index, statement in enumerate(inner):
-            children.append(_canonical(statement, amap, labels, scope))
+            children.append(_canonical(statement, amap, labels, scope, source))
             if index in declarations:
                 _remember_bindings(statement, scope, amap)
         return children
     if kind == "LambdaExpr":
-        amap, binding_names = lambda_binding_scope(inner, amap, binding_names)
+        amap, binding_names = lambda_binding_scope(
+            node, inner, amap, binding_names, source
+        )
     # Declared packs are visible through ordinary initializers and operands.
     # Other constructs can introduce declarations outside the block walk.
     elif binding_names and (
@@ -270,7 +279,19 @@ def _canonical_children(
         )
     ):
         binding_names = None
-    return [_canonical(child, amap, labels, binding_names) for child in inner]
+    return [_canonical(child, amap, labels, binding_names, source) for child in inner]
+
+
+def _capture_alias_ref(ref: dict[str, Any], scope: dict[str, str] | None) -> str:
+    # Pack indexing retains a reference to the init-capture VarDecl but omits
+    # that declaration from the JSON tree. The pack type excludes ordinary
+    # locals with the same spelling.
+    name = ref.get("name")
+    if scope and isinstance(name, str) and is_capture_pack_reference(ref):
+        slot = scope.get(name, "")
+        if slot.startswith(CAPTURE_ALIAS_PREFIX):
+            return slot
+    return ""
 
 
 def _canonical(
@@ -278,6 +299,7 @@ def _canonical(
     amap: dict[str, str],
     labels: dict[str, Position],
     binding_names: dict[str, str] | None = None,
+    source: CaptureSource | None = None,
 ) -> Any:
     """Reduce a clang AST node to a build-root-stable structural form for hashing.
 
@@ -343,7 +365,8 @@ def _canonical(
     if isinstance(ref, dict):
         rid = ref.get("id")
         ref_placeholder = amap.get(rid) if isinstance(rid, str) else None
-        if ref_placeholder is not None:
+        ref_placeholder = ref_placeholder or _capture_alias_ref(ref, binding_names)
+        if ref_placeholder:
             out["ref"] = ref_placeholder
         elif ref.get("name"):
             out["ref"] = checkout_stable_spelling(str(ref["name"]))
@@ -359,7 +382,9 @@ def _canonical(
             if not (isinstance(child, dict) and child.get("kind") == "UnusedAttr")
         ] or None
     if isinstance(inner, list):
-        children = _canonical_children(node, kind, inner, amap, labels, binding_names)
+        children = _canonical_children(
+            node, kind, inner, amap, labels, binding_names, source
+        )
         # Commutative-operator normalization (ADR-030 #6): the operands of a
         # commutative binary operator (`a + b` vs `b + a`, `x == y` vs `y == x`)
         # are sorted into a canonical order so a pure reordering does not change
@@ -376,7 +401,9 @@ def _canonical(
     return out
 
 
-def _subtree_hash(node: dict[str, Any], param_ids: tuple[str, ...] = ()) -> str:
+def _subtree_hash(
+    node: dict[str, Any], param_ids: tuple[str, ...] = (), *, file: str = ""
+) -> str:
     """Alpha-equivalence-normalized structural fingerprint of a clang subtree.
 
     ``param_ids`` are the clang ids of the enclosing function's parameters (in
@@ -388,8 +415,10 @@ def _subtree_hash(node: dict[str, Any], param_ids: tuple[str, ...] = ()) -> str:
         normalize_labels(node) if node.get("kind") == "CompoundStmt" else (node, {})
     )
     amap = _alpha_rename_map(node, param_ids)
+    source = CaptureSource(file) if file else None
     return _hash(
-        "clang-ast", json.dumps(_canonical(node, amap, labels), sort_keys=True)
+        "clang-ast",
+        json.dumps(_canonical(node, amap, labels, source=source), sort_keys=True),
     )
 
 

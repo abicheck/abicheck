@@ -17,7 +17,85 @@
 
 from __future__ import annotations
 
+from functools import cached_property
+from pathlib import Path
 from typing import Any
+
+CAPTURE_ALIAS_PREFIX = "@lambda-capture."
+
+
+def is_capture_pack_reference(ref: dict[str, Any]) -> bool:
+    """Clang represents an init-capture pack as a local VarDecl with a pack type."""
+    type_obj = ref.get("type")
+    return (
+        ref.get("kind") == "VarDecl"
+        and isinstance(type_obj, dict)
+        and str(type_obj.get("qualType", "")).endswith("...")
+    )
+
+
+class CaptureSource:
+    """Use direct source tokens to identify init-captures omitted by the AST."""
+
+    def __init__(self, file: str) -> None:
+        self.file = file
+        self.slots: dict[str, int] = {}
+
+    @cached_property
+    def data(self) -> bytes:
+        try:
+            return Path(self.file).read_bytes()
+        except (OSError, ValueError):
+            return b""
+
+    def alias(
+        self, start: Any, location: Any, initializer: Any, reference: dict[str, Any]
+    ) -> str | None:
+        points = (start, location, initializer)
+        if not all(isinstance(p, dict) for p in points):
+            return None
+        if any(
+            p.get("file", self.file) != self.file
+            or p.get("includedFrom") != start.get("includedFrom")
+            for p in points
+        ):
+            return None
+        first, name, rhs = map(_token, points)
+        if (
+            first is None
+            or name is None
+            or rhs is None
+            or reference.get("kind") != "BindingDecl"
+        ):
+            return None
+        begin, (offset, width), (value, length) = first[0], name, rhs
+        if (
+            not 0
+            <= begin
+            < offset
+            < offset + width
+            <= value
+            < value + length
+            <= len(self.data)
+        ):
+            return None
+        if self.data[begin : begin + 1] != b"[" or not self.data[
+            begin:offset
+        ].rstrip().endswith(b"..."):
+            return None
+        if self.data[offset + width : value].strip() != b"=":
+            return None
+        binding = reference.get("name")
+        if not isinstance(binding, str) or self.data[
+            value : value + length
+        ] != binding.encode("utf-8"):
+            return None
+        token = self.data[offset : offset + width]
+        return (
+            token.decode("ascii")
+            if token.isascii() and token.decode("ascii").isidentifier()
+            else None
+        )
 
 
 def is_lambda_record(node: Any) -> bool:
@@ -68,9 +146,13 @@ def _implicit_capture(
     )
 
 
-def _simple_capture(
-    field: dict[str, Any], initializer: Any, body: Any
-) -> dict[str, Any] | None:
+def _capture(
+    field: dict[str, Any],
+    initializer: Any,
+    body: Any,
+    start: Any,
+    source: CaptureSource | None,
+) -> tuple[dict[str, Any], str | None] | None:
     # In JSON, captures are unnamed fields paired with initializers. For a
     # simple capture the field and its DeclRefExpr occupy the same token.
     # For an init-capture they point to the alias and the RHS, respectively.
@@ -99,11 +181,17 @@ def _simple_capture(
     if (
         field_loc == initializer_loc and _token(field_loc) is not None
     ) or _implicit_capture(field_loc, initializer_loc, body):
-        return reference
+        return reference, None
+    if source is not None:
+        alias = source.alias(start, field_loc, initializer_loc, reference)
+        if alias is not None:
+            return reference, alias
     return None
 
 
-def _lambda_capture_refs(inner: list[Any]) -> list[dict[str, Any]] | None:
+def _lambda_captures(
+    inner: list[Any], start: Any, source: CaptureSource | None
+) -> list[tuple[dict[str, Any], str | None]] | None:
     if len(inner) < 2 or not is_lambda_record(inner[0]):
         return None
     members = [c for c in (inner[0].get("inner") or ()) if isinstance(c, dict)]
@@ -121,26 +209,33 @@ def _lambda_capture_refs(inner: list[Any]) -> list[dict[str, Any]] | None:
         return None
     refs = []
     for field, capture in zip(fields, inner[1:-1], strict=True):
-        reference = _simple_capture(field, capture, inner[-1])
-        if reference is None:
+        entry = _capture(field, capture, inner[-1], start, source)
+        if entry is None:
             return None
-        refs.append(reference)
+        refs.append(entry)
     return refs
 
 
 def lambda_binding_scope(
-    inner: list[Any], amap: dict[str, str], binding_names: dict[str, str] | None
+    node: dict[str, Any],
+    inner: list[Any],
+    amap: dict[str, str],
+    binding_names: dict[str, str] | None,
+    source: CaptureSource | None,
 ) -> tuple[dict[str, str], dict[str, str] | None]:
     if not binding_names:
         return amap, None
-    refs = _lambda_capture_refs(inner)
+    span = node.get("range")
+    start = span.get("begin") if isinstance(span, dict) else None
+    refs = _lambda_captures(inner, start, source)
     if refs is None:
         return amap, None
 
     # Concrete captures can reference expanded BindingDecls that are absent
     # from the JSON declaration tree.
     expanded: dict[str, str] = {}
-    for index, reference in enumerate(refs):
+    aliases: dict[str, str] = {}
+    for index, (reference, alias) in enumerate(refs):
         name, identifier = reference.get("name"), reference.get("id")
         if (
             reference.get("kind") == "BindingDecl"
@@ -150,4 +245,12 @@ def lambda_binding_scope(
             and identifier not in amap
         ):
             expanded.setdefault(identifier, f"{binding_names[name]}.{index}")
-    return (amap | expanded if expanded else amap), binding_names
+        if alias is not None:
+            if source is None or not isinstance(node.get("id"), str):
+                return amap, None
+            scope = source.slots.setdefault(node["id"], len(source.slots))
+            aliases.setdefault(alias, f"{CAPTURE_ALIAS_PREFIX}{scope}.{index}")
+    return (
+        amap | expanded if expanded else amap,
+        binding_names | aliases if aliases else binding_names,
+    )

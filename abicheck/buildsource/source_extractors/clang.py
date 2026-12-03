@@ -179,8 +179,8 @@ from .launcher_env import effective_directory
 #: initializer. In comparisons with older L4 facts, the raw spelling
 #: remains available.
 #: 0.22 records jumps, 0.23–0.24 ignore unused binding attributes, 0.25 resolves local packs.
-#: 0.26 handles control scopes and implicit declarations. 0.27–0.28 handle lambda captures.
-CLANG_EXTRACTOR_VERSION = "0.28"
+#: 0.26 handles control scopes and implicit declarations. 0.27–0.29 handle lambda captures.
+CLANG_EXTRACTOR_VERSION = "0.29"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -536,7 +536,7 @@ def _emit_function(
                 relations=relations | inline_asm_relation(body, file),
                 ownership=_entity_ownership(visibility, origin),
                 # Normalize parameters together with the body (ADR-030 #6).
-                body_hash=_subtree_hash(body, _param_ids(node)),
+                body_hash=_subtree_hash(body, _param_ids(node), file=file),
                 source_location=loc,
                 visibility=visibility,
                 api_relevant=True,
@@ -562,7 +562,7 @@ def _emit_template(
             id=_hash("template", name),
             kind="template",
             qualified_name=name,
-            body_hash=_subtree_hash(node),
+            body_hash=_subtree_hash(node, file=file),
             names=_entity_names(name),
             relations=template_relations(node, params),
             ownership=_entity_ownership(visibility, origin),

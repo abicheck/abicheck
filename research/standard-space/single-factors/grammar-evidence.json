@@ -35,13 +35,13 @@
     "binding-pack-reports": [
       {
         "proof": "formal/lean/AbiLean/StructuredBindings.lean#minimum_output_pairs",
-        "observation": "Both ordered branch outputs for local binding pack sizes",
+        "observation": "Ordered client outputs for one fixed binding pack fixture",
         "reference": 256,
         "minimum": 16
       },
       {
         "proof": "formal/lean/AbiLean/StructuredBindings.lean#minimum_report_pairs",
-        "observation": "Exact verdict, finding kind, and symbol for local binding pack size edits",
+        "observation": "Exact verdict, finding kind, and symbol for one fixed binding pack fixture",
         "reference": 256,
         "minimum": 2
       }
@@ -3147,6 +3147,56 @@
       "arguments": [
         "--pack-capture",
         "reference-index"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "capture",
+        "capture-list",
+        "init-capture",
+        "lambda-capture",
+        "lambda-expression",
+        "lambda-introducer",
+        "pack-index-expression",
+        "sb-identifier",
+        "sb-identifier-list",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-capture",
+        "value-init"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "capture",
+        "capture-list",
+        "init-capture",
+        "lambda-capture",
+        "lambda-expression",
+        "lambda-introducer",
+        "pack-index-expression",
+        "sb-identifier",
+        "sb-identifier-list",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-capture",
+        "reference-init"
       ],
       "profiles": [
         "Debian clang version 22.1.8 (4) / clang-source",

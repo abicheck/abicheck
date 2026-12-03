@@ -27,14 +27,24 @@ class CaptureMode(StrEnum):
     REFERENCE_PACKS = "reference-packs"
     VALUE_INDEX = "value-index"
     REFERENCE_INDEX = "reference-index"
+    VALUE_INIT = "value-init"
+    REFERENCE_INIT = "reference-init"
 
 
 INDEX_CAPTURE_MODES = (CaptureMode.VALUE_INDEX, CaptureMode.REFERENCE_INDEX)
+INIT_CAPTURE_MODES = (CaptureMode.VALUE_INIT, CaptureMode.REFERENCE_INIT)
 
 
 def capture_header(state: State, mode: CaptureMode) -> str:
     first, second, form = state
     small, large = ("shorter", "longer") if form & 1 else ("small", "large")
+    if mode in INIT_CAPTURE_MODES:
+        aliases = ("local_short", "local_long") if form & 2 else ("large", "small")
+        ref = "&" if mode == CaptureMode.REFERENCE_INIT else ""
+        capture = f"{ref}...{aliases[0]} = {small}, {ref}...{aliases[1]} = {large}"
+        return _pack_pair_header(
+            small, large, "", _init_capture_body(first, second, aliases, capture)
+        )
     attr = " [[maybe_unused]]" if form & 2 else ""
     capture = {
         CaptureMode.EMPTY: "",
@@ -56,6 +66,17 @@ def capture_header(state: State, mode: CaptureMode) -> str:
 
     body = f"        if (other) return 2 + {evaluate(second)};\n        return {evaluate(first)};\n"
     return _pack_pair_header(small, large, attr, body)
+
+
+def _init_capture_body(
+    first: int, second: int, aliases: tuple[str, str], capture: str
+) -> str:
+    def evaluate(selection: int) -> str:
+        selected = aliases[selection]
+        expr = f"2 * int(sizeof...({selected})) - {selected}...[0] + 1"
+        return f"[{capture}] {{ return {expr}; }}()"
+
+    return f"        if (other) return 2 + {evaluate(second)};\n        return {evaluate(first)};\n"
 
 
 def _pack_pair_header(small: str, large: str, attr: str, body: str) -> str:
@@ -93,13 +114,15 @@ def capture_shadow(*, evaluate: bool) -> str:
     )
 
 
-def indexed_capture_control() -> str:
+def indexed_capture_control(*, init: bool = False) -> str:
+    copy, reference = ("...copies = items", "&...refs = items") if init else ("=", "&")
+    copy_pack, ref_pack = ("copies", "refs") if init else ("items", "items")
     return (
         "struct Pair { int a, b; };\n"
         "template<class = void> constexpr int mutate() {\n"
         "    auto [head, ...items] = Pair{1, 2};\n"
-        "    int copy = [=]() mutable { return items...[0] += 5; }();\n"
-        "    int reference = [&] { return items...[0] += 1; }();\n"
+        f"    int copy = [{copy}]() mutable {{ return {copy_pack}...[0] += 5; }}();\n"
+        f"    int reference = [{reference}] {{ return {ref_pack}...[0] += 1; }}();\n"
         "    return copy * 100 + reference * 10 + items...[0];\n"
         "}\n"
         "static_assert(mutate<>() == 733);\n"

@@ -107,6 +107,8 @@ def replay(
         run(syntax, root, binding_packs.capture_shadow(evaluate=False))
         if pack_capture in binding_packs.INDEX_CAPTURE_MODES:
             run(syntax, root, binding_packs.indexed_capture_control())
+        if pack_capture in binding_packs.INIT_CAPTURE_MODES:
+            run(syntax, root, binding_packs.indexed_capture_control(init=True))
         rejected = run(
             syntax,
             root,

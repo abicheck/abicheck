@@ -47,7 +47,7 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
         invariant=(
             "Renaming a local structured binding pack preserves the inline body "
             "fingerprint for sizeof... in its block, control statement, or lambda scope "
-            "with a simple or defaulted capture. "
+            "with a simple or defaulted capture, or a direct pack init-capture. "
             "Retargeting the size expression to another binding preserves a body change. "
             "A same-spelled binding resolves to its own declaration until that scope ends."
         ),
@@ -66,6 +66,7 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
                 "range-for",
                 "lambda",
                 "indexed default capture",
+                "by-value and by-reference init-capture",
             ),
         },
     ),
@@ -83,6 +84,17 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
         ),
         public_surfaces=("cli",),
         axes={"reference": ("capture", "argument", "nested call")},
+    ),
+    BugClass(
+        id="graph.pack_init_capture_appears_as_external_reference",
+        invariant=(
+            "An indexed init-capture retains its body identity without "
+            "becoming a declaration dependency in the source graph."
+        ),
+        fixed_by=(2211,),
+        seed_tests=("tests/test_structured_bindings.py",),
+        public_surfaces=("cli",),
+        axes={"capture": ("by value", "by reference"), "input": ("live", "stored")},
     ),
     BugClass(
         id="evidence.provenance_requires_exports_for_implicit_functions",

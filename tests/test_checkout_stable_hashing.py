@@ -13,9 +13,11 @@ from __future__ import annotations
 
 import itertools
 import random
+from pathlib import Path
 
 import pytest
 
+from abicheck.buildsource.source_extractors.clang_lambda_scope import CaptureSource
 from abicheck.buildsource.source_extractors.clang_nodes import (
     _signature,
     _subtree_hash,
@@ -43,6 +45,24 @@ def _binding_decl(name: str, identifier: str, *, storage: str = "auto") -> dict:
 
 def _return_pack_size(name: str) -> dict:
     return {"kind": "ReturnStmt", "inner": [{"kind": "SizeOfPackExpr", "name": name}]}
+
+
+def test_pack_init_capture_reads_only_direct_tokens_in_its_source(
+    tmp_path: Path,
+) -> None:
+    header = tmp_path / "bindings.hpp"
+    source = "// λ\n[&...local = items]".encode()
+    header.write_bytes(source)
+    capture_source = CaptureSource(str(header))
+    opening = {"offset": source.index(b"["), "tokLen": 1}
+    alias = {"offset": source.index(b"local"), "tokLen": 5}
+    initializer = {"offset": source.index(b"items"), "tokLen": 5}
+    reference = {"kind": "BindingDecl", "name": "items"}
+    assert capture_source.alias(opening, alias, initializer, reference) == "local"
+    foreign = {**alias, "file": "other.hpp"}
+    expanded = {**alias, "spellingLoc": alias}
+    assert capture_source.alias(opening, foreign, initializer, reference) is None
+    assert capture_source.alias(opening, expanded, initializer, reference) is None
 
 
 def test_binding_pack_size_fingerprint_preserves_lexical_scope() -> None:

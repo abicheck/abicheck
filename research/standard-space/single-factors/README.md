@@ -663,8 +663,8 @@ distinct when extracting call edges from the same AST.
 Strict compiler controls distinguish an outer pack from a same-named
 init-capture and from a same-named generic lambda parameter. They also
 reject evaluated indexing of the outer pack in a lambda with no captures.
-Normalization of init-capture aliases, generic parameters and ambiguous
-macro locations remains open.
+Normalization of generic parameters and ambiguous macro locations remains
+open.
 
 GCC 16 and Clang 22 run 256 pairs for each introducer. For a fixed
 introducer, the [Lean certificate](../../../formal/lean/AbiLean/StructuredBindings.lean)
@@ -705,6 +705,37 @@ the schedule claim.
 python -m formal.experiments.structured_bindings lambda-index-full.json --cc g++-16 --pack-capture value-index
 python -m formal.experiments.structured_bindings lambda-index-ordered.json --cc clang++ --pack-capture value-index --reduced
 python -m formal.experiments.structured_bindings lambda-index-findings.json --cc clang++ --pack-capture value-index --findings-only
+```
+
+### Binding pack init-captures
+
+The C++26 `value-init` and `reference-init` modes create aliases with
+`[...alias = pack]` and `[&...alias = pack]`. The two client branches
+combine `sizeof...` and `pack...[0]` to choose independently between
+aliases. Four spellings cross renames of the source packs and aliases.
+In the unrenamed fixture each alias shadows the other source pack's name.
+
+Clang JSON omits the alias name from the closure field. abicheck reads its
+direct token in the header and uses the capture position and lexical scope
+to associate it with the size or index operand. Local alias references
+stay out of the source dependency graph. A rename yields `NO_CHANGE` on
+live and stored comparisons. Selecting the other capture yields
+`inline_body_changed` on `fixture::compute`.
+
+GCC 16 and Clang 22 execute all 256 pairs for each fixed capture mode and
+confirm with an independent control that writes affect the copy or original
+binding according to the capture mode. The [Lean schedules](../../../formal/lean/AbiLean/StructuredBindings.lean)
+need 16 pairs for ordered client outputs and two for the verdict, finding
+kind and symbol. Each run also checks 12 spelling controls.
+
+The checker resolves direct identifier initializers with matching source
+tokens. Other initializer expressions, macro-generated aliases and
+transitions between capture modes remain outside this experiment.
+
+```bash
+python -m formal.experiments.structured_bindings lambda-init-full.json --cc g++-16 --pack-capture value-init
+python -m formal.experiments.structured_bindings lambda-init-ordered.json --cc clang++ --pack-capture value-init --reduced
+python -m formal.experiments.structured_bindings lambda-init-findings.json --cc clang++ --pack-capture value-init --findings-only
 ```
 
 ### Class property sequences
