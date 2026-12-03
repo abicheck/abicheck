@@ -16,7 +16,7 @@ from itertools import product
 from pathlib import Path
 
 from abiforge import coverage
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 from abiforge.model.config import default_config
 from abiforge.model.exact import Bits, Bytes, ExactRow, FindingAssertion, FindingScope
 from abiforge.operators import OP_BY_NAME, matrix
@@ -232,7 +232,7 @@ def run(cc, cxx, work, reduced):
 
     for family, old, new in pairs:
         for lane in LANES:
-            verdict, kinds, _, findings = judged(
+            verdict, kinds, _, findings = CHECKER.judge(
                 snap(family, old, lane), snap(family, new, lane)
             )
             if verdict == "REFUSED":

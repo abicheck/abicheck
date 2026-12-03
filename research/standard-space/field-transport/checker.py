@@ -3,7 +3,7 @@
 import os
 import subprocess
 
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 from abiforge.run.map_probe import run_probe
 
 # At entry SysV passes the adjacent-float layout as SSE + INTEGER,
@@ -94,7 +94,13 @@ def measure(root, backend):
                 env={**os.environ, "LD_LIBRARY_PATH": str(path)},
             )
             expected = f"{1 - old} {old} {int(old == new)}"
-            verdict, _, _, findings = judged(before, after)
+            _judgement = CHECKER.judge(before, after)
+            verdict, _, _, findings = (
+                _judgement.verdict,
+                _judgement.kinds,
+                _judgement.disclosed,
+                _judgement.findings,
+            )
             row = dict(
                 old=old,
                 new=new,

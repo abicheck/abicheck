@@ -121,7 +121,7 @@ def main():
     from pathlib import Path
     from unittest.mock import patch
 
-    from abiforge.checkers.abicheck import judged, snapshot
+    from abiforge.checkers.abicheck import CHECKER, snapshot
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -160,12 +160,24 @@ def main():
             old, new = case["old"], case["new"]
             for backend in ("castxml", "clang"):
                 a, b = extract(*before, backend), extract(*after, backend)
-                verdict, _, _, findings = judged(a, b)
+                _judgement = CHECKER.judge(a, b)
+                verdict, _, _, findings = (
+                    _judgement.verdict,
+                    _judgement.kinds,
+                    _judgement.disclosed,
+                    _judgement.findings,
+                )
                 correct = matches(old, new, verdict, findings)
                 with patch(
                     "abicheck.diff_types_vtable._moved_entries", return_value=[]
                 ):
-                    mutated, _, _, mutant_findings = judged(a, b)
+                    _judgement = CHECKER.judge(a, b)
+                    mutated, _, _, mutant_findings = (
+                        _judgement.verdict,
+                        _judgement.kinds,
+                        _judgement.disclosed,
+                        _judgement.findings,
+                    )
                 killed = not matches(old, new, mutated, mutant_findings)
                 witness = case["clients"][0]
                 row = dict(
@@ -187,7 +199,7 @@ def main():
         report["adjustments"] = []
         for old, new, before, after, actual in adjustment_cases(driver, Path(temp)):
             for backend in ("castxml", "clang"):
-                verdict, kinds, _, findings = judged(
+                verdict, kinds, _, findings = CHECKER.judge(
                     extract(*before, backend), extract(*after, backend)
                 )
                 expected = f"{int(old == new)} 1 1 1 1"

@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 
 # A fixed assembly entry records the SysV argument registers and the words
 # immediately above the return address. The caller reserves an extra stack
@@ -167,7 +167,13 @@ def main():
         for old, new in itertools.product(states, repeat=2):
             if old[2] != new[2]:
                 continue
-            verdict, _, _, findings = judged(evidence[old][0], evidence[new][0])
+            _judgement = CHECKER.judge(evidence[old][0], evidence[new][0])
+            verdict, _, _, findings = (
+                _judgement.verdict,
+                _judgement.kinds,
+                _judgement.disclosed,
+                _judgement.findings,
+            )
             comparisons.append(
                 dict(
                     old=old,
