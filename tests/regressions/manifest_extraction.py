@@ -15,9 +15,8 @@
 
 """Bug classes about *what a header-AST backend lets into the snapshot*.
 
-A themed sibling of `manifest.py` (see there for what this registry is and
-is not), split out because `manifest.py` sits at its `architecture/debt.yaml`
-`no_growth` baseline. The classes here are about a backend's declaration
+A themed sibling of `manifest.py`, split out at the `no_growth` baseline.
+The classes here are about a backend's declaration
 lists admitting something that is not part of the parsed surface -- a wrong
 answer that shows up as a fabricated identity or a refused dump, not as a
 wrong computation over the right declarations.
