@@ -580,6 +580,16 @@ jobs:
                 python -m formal.experiments.callback_noexcept "$RUNNER_TEMP/language/callback-noexcept-$std.json" \
                   --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
             fi
+            if [[ "$std" == c++17 ]]; then
+              for alias in using typedef; do
+                PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+                  python -m formal.experiments.callback_noexcept "$RUNNER_TEMP/language/callback-noexcept-$alias-$std.json" \
+                    --cc "$CXX" --backend "$modern_backend" --std "$std" --alias "$alias" --reduced
+                PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+                  python -m formal.experiments.member_pointer_qualifiers "$RUNNER_TEMP/language/member-pointer-qualifiers-$alias-$std.json" \
+                    --cc "$CXX" --backend "$modern_backend" --std "$std" --alias "$alias" --reduced
+              done
+            fi
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.asm_declaration "$RUNNER_TEMP/language/asm-declaration-$std.json" \
                 --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}

@@ -54,6 +54,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..model.vocabulary import ScopeOrigin
+from .callable_alias_parameters import RESOLVED_CALLABLE_PARAMETERS
 from .callback_noexcept_specs import CALLBACK_NOEXCEPT_SPECS, MEMBER_POINTER_SPECS
 from .debug_extension_values import (
     char_encodings as _char_encodings,
@@ -782,6 +783,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         NOEXCEPT_UNOBSERVED,
         CALLBACK_NOEXCEPT_SPECS,
         MEMBER_POINTER_SPECS,
+        RESOLVED_CALLABLE_PARAMETERS,
         RESOLVED_PACK_INDEX_PARAMETERS,
         MODULE_FUNCTION_EXPORTS,
         STD_REEXPORTS,

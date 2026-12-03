@@ -20,6 +20,7 @@ from abiforge.model.parameter_interactions import (
     BOUNDARIES,
     FORMS,
     callback_noexcept_case,
+    member_pointer_case,
     parameter_cases,
 )
 from abiforge.run.parameter_interactions import _compile_release, replay
@@ -346,3 +347,70 @@ def test_member_pointer_ref_and_exception_qualifiers_match_compiler(tmp_path, ba
     assert joint["receiver_acceptance"] == ((True, False), (False, True))
     assert joint["throwing_acceptance"] == (True, False)
     assert joint["c_findings"] == ["FUNC_PARAMS_CHANGED"]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ("castxml", "clang"))
+@pytest.mark.parametrize("alias", ("using", "typedef"))
+def test_saved_callable_aliases_attribute_type_changes_to_stable_exports(
+    tmp_path, backend, alias
+):
+    _require_linux_tools("g++", "nm", "clang++")
+    if backend == "castxml":
+        _require_linux_tools("castxml")
+
+    cases = (
+        callback_noexcept_case((False, False), (True, False)),
+        member_pointer_case((1, False, False), (2, True, False)),
+        callback_noexcept_case((True, False), (True, True)),
+    )
+    symbols = {f"c_{case.name.replace('-', '_')}": case for case in cases}
+    flags = ["-std=c++17"]
+    files = []
+    for side in ("old", "new"):
+        old = side == "old"
+        library, header = _compile_release(
+            tmp_path / side, "g++", flags, cases, old=old, alias=alias
+        )
+        path = tmp_path / f"{side}.json"
+        save_snapshot(inspect(library, header, backend, flags), path)
+        stored = load_snapshot(path)
+        for symbol, case in symbols.items():
+            parameter = stored.function_map[symbol].params[0]
+            assert parameter.type.endswith(f"Alias_{symbol}")
+            assert parameter.resolved_callable_type == (
+                case.old if old else case.canonical
+            )
+        files.append(path)
+
+    differences = tmp_path / "changes.json"
+    comparison = run(
+        abicheck_command("compare", *files, "-o", f"json={differences}"),
+        tmp_path,
+        check=False,
+    )
+    assert comparison.returncode == 4, comparison.stderr
+    changes = json.loads(differences.read_text())["changes"]
+    symbols_changed = {symbol for symbol, case in symbols.items() if not case.same_type}
+    assert {
+        c["symbol"]
+        for c in changes
+        if c["kind"] == "func_params_changed" and c["symbol"] in symbols
+    } == symbols_changed
+
+    old_document = json.loads(files[0].read_text())
+    del old_document["sections"]["declarations"]["extensions"][
+        "abicheck.resolved_callable_parameters"
+    ]
+    files[0].write_text(json.dumps(old_document))
+    mixed = compare(*(load_snapshot(path) for path in files))
+    assert (
+        not {c.symbol for c in mixed.changes if c.kind.value == "func_params_changed"}
+        & symbols.keys()
+    )
+    assert symbols_changed <= {
+        entity
+        for report in mixed.detector_results
+        for entity, reason in report.declined
+        if "callable parameter alias target" in reason
+    }

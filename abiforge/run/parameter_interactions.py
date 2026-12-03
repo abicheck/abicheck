@@ -33,7 +33,7 @@ def _names(case: ParameterCase) -> tuple[str, str]:
     return f"c_{suffix}", f"cpp_{suffix}"
 
 
-def _compile_release(work, cc, flags, cases, *, old):
+def _compile_release(work, cc, flags, cases, *, old, alias=None):
     work.mkdir()
     header = work / "api.hpp"
     library = work / "libparameters.so"
@@ -42,8 +42,19 @@ def _compile_release(work, cc, flags, cases, *, old):
     for case in cases:
         c_name, cpp_name = _names(case)
         spelling = case.old if old else case.new
+        parameter = spelling
+        if alias is not None:
+            parameter = f"Alias_{c_name}"
+            if alias == "using":
+                declarations.append(f"using {parameter} = {spelling};")
+            elif alias == "typedef":
+                declarations.append(
+                    f"typedef {spelling.replace('*)', f'*{parameter})', 1)};"
+                )
+            else:
+                raise ValueError(f"Unknown alias declaration {alias}")
         for linkage, name in (('extern "C" ', c_name), ("", cpp_name)):
-            signature = f"{linkage}int {name}({spelling})"
+            signature = f"{linkage}int {name}({parameter})"
             declarations.append(signature + ";")
             source.append(signature + " { return 0; }")
         cpp_type = f"decltype({cpp_name})"
@@ -142,14 +153,19 @@ def replay_cases(
     domain: tuple[ParameterCase, ...],
     *,
     reference: bool,
+    alias: str | None = None,
 ) -> dict:
     cases = tuple(case for case in domain if reference or case.selected)
     language_flag = std_flag_for_driver(cc, STANDARD_BY_NAME[std])
     if language_flag is None:
         raise ValueError(f"{cc} cannot select {std}")
     flags = [f"-std={language_flag}"]
-    old_lib, old_hdr = _compile_release(work / "old", cc, flags, cases, old=True)
-    new_lib, new_hdr = _compile_release(work / "new", cc, flags, cases, old=False)
+    old_lib, old_hdr = _compile_release(
+        work / "old", cc, flags, cases, old=True, alias=alias
+    )
+    new_lib, new_hdr = _compile_release(
+        work / "new", cc, flags, cases, old=False, alias=alias
+    )
     old_exports, new_exports = map(_exports_by_name, (old_lib, new_lib))
 
     old = inspect(old_lib, old_hdr, backend, flags)

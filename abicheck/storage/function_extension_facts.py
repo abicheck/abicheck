@@ -5,6 +5,11 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from ..model.declarations import Function
+from .callable_alias_parameters import (
+    RESOLVED_CALLABLE_PARAMETERS,
+    capture_callable_parameters,
+    restore_callable_parameters,
+)
 from .callback_noexcept_specs import (
     CALLBACK_NOEXCEPT_SPECS,
     MEMBER_POINTER_SPECS,
@@ -55,5 +60,11 @@ FUNCTION_FACTS: tuple[_FunctionFact, ...] = (
         capture_member_pointer_specs,
         restore_member_pointer_specs,
         "member function pointer qualifiers",
+    ),
+    (
+        RESOLVED_CALLABLE_PARAMETERS,
+        capture_callable_parameters,
+        restore_callable_parameters,
+        "resolved callable alias parameters",
     ),
 )

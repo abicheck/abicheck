@@ -44,6 +44,7 @@ from ....model.source_contract_evidence import CASTXML_CONVERSION_SPECIFIER
 from ...surface_fact_producers import header_ast_surface_facts
 from ..member_kind import castxml_member_kind
 from .abi_fundamental import castxml_type_abi_fact
+from .callback_noexcept import callback_parameter_evidence
 from .calling_convention import (
     contract_attributes_with_source as _contract_attributes_with_source_cc,
 )
@@ -283,10 +284,11 @@ def parse_function_params(
                 if ctx.clang_semantics.callback_noexcept
                 else None
             )
-            if callback_spec is True:
-                p_type += " noexcept"
-            elif isinstance(callback_spec, str):
-                p_type += callback_spec
+            suffix, observed, alias = (
+                callback_parameter_evidence(callback_spec)
+                if callback_spec is not None
+                else ("", False, None)
+            )
             p_depth = pointer_depth(ctx, p_type_id)
             _, _, p_restrict = resolve_cv_restrict(ctx, p_type_id)
             # CastXML preserves a default expression when the declaration has one.
@@ -294,8 +296,9 @@ def parse_function_params(
             params.append(
                 Param(
                     name=p_name,
-                    type=p_type,
-                    callback_noexcept_observed=callback_spec is not None,
+                    type=p_type + suffix,
+                    callback_noexcept_observed=observed,
+                    resolved_callable_type=alias,
                     # See top_level_param_kind's own docstring: real,
                     # structural evidence from castxml's type graph, not a
                     # spelling heuristic. Previously never set at all, so

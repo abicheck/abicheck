@@ -15,9 +15,8 @@
 
 """Bug classes about *what a header-AST backend lets into the snapshot*.
 
-A themed sibling of `manifest.py` (see there for what this registry is and
-is not), split out because `manifest.py` sits at its `architecture/debt.yaml`
-`no_growth` baseline. The classes here are about a backend's declaration
+A themed sibling of `manifest.py`, split out at the `no_growth` baseline.
+The classes here are about a backend's declaration
 lists admitting something that is not part of the parsed surface -- a wrong
 answer that shows up as a fabricated identity or a refused dump, not as a
 wrong computation over the right declarations.
@@ -82,7 +81,8 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "typedef, struct field or return. Member pointers retain the owning "
             "class and the member type, including member cv and array extent. "
             "Direct member function pointer parameters retain observed ref "
-            "qualifiers and literal exception specifications."
+            "qualifiers and literal exception specifications. A parameter "
+            "written through a callable alias retains its resolved pointer type."
         ),
         fixed_by=(1796,),
         seed_tests=(
@@ -103,7 +103,13 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
                 "ref",
                 "noexcept",
             ),
-            "site": ("inline_param", "pointer_to_fp", "typedef", "field"),
+            "site": (
+                "inline_param",
+                "pointer_to_fp",
+                "typedef",
+                "field",
+                "alias_parameter",
+            ),
         },
     ),
     BugClass(

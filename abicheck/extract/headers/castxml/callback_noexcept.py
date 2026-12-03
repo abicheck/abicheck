@@ -7,12 +7,14 @@ from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
 
 from ....model.callback_noexcept import (
+    MEMBER_POINTER_SUFFIXES,
     CallableQualifier,
     direct_callback_exception_spec,
     direct_member_pointer_qualifiers,
 )
 from ....model.name_decoration.macho_underscore import strip_darwin_itanium_decoration
 from ..clang.ast_inner import ast_inner
+from ..clang.callable_alias import callable_alias_target
 from ..clang.context import has_explicit_asm_label
 from .vector_spellings import _castxml_function_key, _castxml_scope
 
@@ -52,7 +54,11 @@ def _clang_parameters(
                 slot = owner, key, i
                 kind = keys.get(slot)
                 if kind is not None:
-                    spelling = param.get("type", {}).get("qualType", "")
+                    info = param.get("type", {})
+                    if kind == "Typedef":
+                        yield slot, callable_alias_target(param)
+                        continue
+                    spelling = info.get("qualType", "")
                     spec = (
                         direct_member_pointer_qualifiers(spelling)
                         if kind == "MethodType"
@@ -74,7 +80,11 @@ def _callback_parameters(
             continue
         for i, argument in enumerate(fn.iterfind("Argument")):
             pointer = index.get(argument.get("type", ""))
-            if pointer is not None and pointer.tag == "CvQualifiedType":
+            aliased = False
+            for _ in range(12):
+                if pointer is None or pointer.tag not in {"CvQualifiedType", "Typedef"}:
+                    break
+                aliased |= pointer.tag == "Typedef"
                 pointer = index.get(pointer.get("type", ""))
             if pointer is None or pointer.tag != "PointerType":
                 continue
@@ -87,7 +97,7 @@ def _callback_parameters(
                 yield (
                     f"{fn.get('id')}:{i}",
                     (_castxml_scope(fn, index), _castxml_function_key(fn, index), i),
-                    target.tag,
+                    "Typedef" if aliased else target.tag,
                 )
 
 
@@ -126,3 +136,13 @@ def resolve_callback_noexcept(
             if value is not None:
                 joined[slot] = value
     return joined
+
+
+def callback_parameter_evidence(
+    value: CallableQualifier,
+) -> tuple[str, bool, str | None]:
+    if isinstance(value, bool):
+        return (" noexcept" if value else ""), True, None
+    if value in MEMBER_POINTER_SUFFIXES:
+        return value, True, None
+    return "", False, value
