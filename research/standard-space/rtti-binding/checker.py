@@ -2,7 +2,7 @@
 
 import subprocess
 
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 from abiforge.run.map_probe import run_probe
 
 HEADER = """
@@ -80,7 +80,13 @@ def measure(root, backend):
             baseline = current
             compile(PLUGIN, root / "plugin.so", ["-shared", "-fPIC"])
             compile(CLIENT, root / "client", ["-ldl"])
-        verdict, _, _, findings = judged(baseline, current)
+        _judgement = CHECKER.judge(baseline, current)
+        verdict, _, _, findings = (
+            _judgement.verdict,
+            _judgement.kinds,
+            _judgement.disclosed,
+            _judgement.findings,
+        )
         for first in (False, True):
             dsos = [root / "plugin.so", so] if first else [so, root / "plugin.so"]
             actual = subprocess.check_output(

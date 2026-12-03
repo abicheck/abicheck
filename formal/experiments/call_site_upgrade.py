@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 from abiforge.model.call_site_upgrade import CALLS, client, library
 from formal.experiments.language_scenarios import TABLE
 from formal.experiments.linux_l2_contracts import compile_artifact
@@ -79,7 +79,13 @@ def replay(root, family, cases, cxx):
             )
             for header, lib, _ in artifacts
         ]
-        verdict, _, _, findings = judged(*snaps)
+        _judgement = CHECKER.judge(*snaps)
+        verdict, _, _, findings = (
+            _judgement.verdict,
+            _judgement.kinds,
+            _judgement.disclosed,
+            _judgement.findings,
+        )
         if family == "virtual":
             correct = verdict == "COMPATIBLE" and [
                 (f.kind, f.symbol, f.old_value, f.new_value) for f in findings

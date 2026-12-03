@@ -9,7 +9,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from abiforge.checkers.abicheck import judged
+from abiforge.checkers.abicheck import CHECKER
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.run.single_factors import inspect, run
 from abiforge.run.toolchains import std_flag_for_driver
@@ -210,12 +210,12 @@ def replay(
         for snap in (old_snap, new_snap)
     ):
         raise ValueError(f"{backend} header evidence unavailable")
-    verdict, _, _, findings = judged(old_snap, new_snap)
-    if verdict == "REFUSED":
+    judgement = CHECKER.judge(old_snap, new_snap)
+    if judgement.verdict == "REFUSED":
         raise ValueError("abicheck refused the comparison")
     kinds = ALIAS_FINDINGS if backend == "clang" else {"TYPEDEF_BASE_CHANGED"}
     by_alias = {name: set() for name, *_ in cases}
-    for finding in findings:
+    for finding in judgement.findings:
         if finding.symbol in by_alias and finding.kind in kinds:
             by_alias[finding.symbol].add(finding.kind)
     rows = []

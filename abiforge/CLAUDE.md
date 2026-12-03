@@ -10,8 +10,17 @@ Purpose and claims: `README.md`.
 - abiforge imports neither `tests` nor `pytest`; pytest glue lives in
   `tests/_abiforge_pytest.py`.
 - Only `checkers/` imports `abicheck`. Core code reaches the checker through
-  `checkers/abicheck.py` (`snapshot`, `answer`, `kind_names`, `kind_catalog`,
-  `header_backend_problem`).
+  three seams in `checkers/`, enforced by `tests/test_abiforge_boundaries.py`:
+  - `protocol.py` — `Checker.judge(old, new) -> Judgement` (verdict, kinds,
+    disclosed kinds, entity-attributed findings). `run/` depends on this;
+    `checkers/abicheck.py` implements it as `CHECKER`.
+  - `kind_catalog.py` — taxonomy facts (`default_verdict`, `observable_at`,
+    `binary_gated_kind_names`, `kind_names`, `kind_catalog`). `model/` and
+    `operators/` may import this module and nothing else from `checkers/`.
+  - `checkers/abicheck.py` — `snapshot`, `header_backend_problem` and the
+    failing-cell diagnostics (`answer`, `function_findings`,
+    `debug_evidence`). The ELF/PE export readers the oneDAL audits compare
+    against binutils live in `checkers/abicheck_readers.py`.
 - Third-party tools have their own adapters in `checkers/`: `abidiff.py`
   (libabigail; exit-status bits plus report text), `abicc.py` (ABI Dumper ->
   ABICC on dumps, and ABICC on two input XML descriptors; binary and source

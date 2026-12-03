@@ -51,7 +51,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
-from abiforge.checkers import abicheck as checker
+from abiforge.checkers import kind_catalog as checker
 from abiforge.coverage_scope import (
     HEADER_VISIBLE_SOURCE_KINDS as HEADER_VISIBLE_SOURCE_KINDS,
     SCOPE_BUCKET_BY_ID,

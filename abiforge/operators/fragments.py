@@ -34,7 +34,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from abiforge.checkers.abicheck import default_verdict
+from abiforge.checkers.kind_catalog import default_verdict
 from abiforge.model.config import Config, Flags
 from abiforge.model.exact import (
     Bits,

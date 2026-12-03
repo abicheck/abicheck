@@ -9,7 +9,7 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 
-from abiforge.checkers.abicheck import pe_export_names
+from abiforge.checkers.abicheck_readers import pe_export_names
 
 
 def audit(path, reader):

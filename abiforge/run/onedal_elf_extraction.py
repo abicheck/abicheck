@@ -5,7 +5,7 @@ import argparse
 import json
 from pathlib import Path
 
-from abiforge.checkers.abicheck import elf_export_names
+from abiforge.checkers.abicheck_readers import elf_export_names
 
 from .onedal_export_surface import surface, validate_release_labels
 

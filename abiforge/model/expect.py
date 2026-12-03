@@ -46,7 +46,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 
-from abiforge.checkers.abicheck import default_verdict, observable_at
+from abiforge.checkers.kind_catalog import default_verdict, observable_at
 from abiforge.model.config import Config
 from abiforge.model.exact import FindingAssertion
 from abiforge.model.finding import EntityClaim, Finding
@@ -372,7 +372,7 @@ def binary_depth_cap(exp: Expectation, config: Config) -> Expectation:
     every observed kind of the edit is ``BINARY_GATED`` and no ``H`` or ``S``
     atom is in the configuration. A header-gated kind keeps its verdict.
     """
-    from abiforge.checkers.abicheck import binary_gated_kind_names
+    from abiforge.checkers.kind_catalog import binary_gated_kind_names
 
     if not exp.observable or exp.verdict_min != "API_BREAK":
         return exp

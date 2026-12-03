@@ -4,7 +4,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 from abiforge.run.map_probe import run_probe
 
 HERE = Path(__file__).resolve().parent
@@ -79,7 +79,13 @@ def measure(root, backend):
         env = {**os.environ, "LD_LIBRARY_PATH": str(path)}
         actual = subprocess.check_output([frozen], env=env, text=True)
         control = subprocess.check_output([client], env=env, text=True)
-        verdict, _, _, findings = judged(baseline, current)
+        _judgement = CHECKER.judge(baseline, current)
+        verdict, _, _, findings = (
+            _judgement.verdict,
+            _judgement.kinds,
+            _judgement.disclosed,
+            _judgement.findings,
+        )
         observed = {(f.kind, f.symbol) for f in findings}
         row = dict(
             stage=stage,
