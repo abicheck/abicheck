@@ -32,6 +32,20 @@
         "minimum": 16
       }
     ],
+    "binding-pack-reports": [
+      {
+        "proof": "formal/lean/AbiLean/StructuredBindings.lean#minimum_output_pairs",
+        "observation": "Both ordered branch outputs for local binding pack sizes",
+        "reference": 256,
+        "minimum": 16
+      },
+      {
+        "proof": "formal/lean/AbiLean/StructuredBindings.lean#minimum_report_pairs",
+        "observation": "Exact verdict, finding kind, and symbol for local binding pack size edits",
+        "reference": 256,
+        "minimum": 2
+      }
+    ],
     "builtin-floats": [
       {
         "proof": "formal/lean/AbiLean/BuiltinFloatingLiteral.lean#minimum_with_half",
@@ -2777,6 +2791,23 @@
         "x86_64-linux-gnu-g++-15 (Debian 15.3.0-7) 15.3.0 / clang-source"
       ],
       "schedule": "binding-outputs"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "sb-identifier",
+        "sb-identifier-list",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--packs"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
     },
     {
       "edition": "c++26",

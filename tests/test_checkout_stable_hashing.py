@@ -28,6 +28,83 @@ from abicheck.workflows.ownership_request import (
 _PREFIXES = ["/w/old", "/home/u/src/new tree", "/mnt/cached/a/b/c", "/tmp/x"]
 
 
+def _binding_decl(name: str, identifier: str, *, storage: str = "auto") -> dict:
+    return {
+        "kind": "DeclStmt",
+        "inner": [
+            {
+                "kind": "DecompositionDecl",
+                "storageClass": storage,
+                "inner": [{"kind": "BindingDecl", "id": identifier, "name": name}],
+            }
+        ],
+    }
+
+
+def _return_pack_size(name: str) -> dict:
+    return {"kind": "ReturnStmt", "inner": [{"kind": "SizeOfPackExpr", "name": name}]}
+
+
+def test_binding_pack_size_fingerprint_preserves_lexical_scope() -> None:
+    def body(outer: str, inner: str) -> dict:
+        return {
+            "kind": "CompoundStmt",
+            "inner": [
+                _binding_decl(outer, "0x1"),
+                {
+                    "kind": "CompoundStmt",
+                    "inner": [_binding_decl(inner, "0x2"), _return_pack_size(inner)],
+                },
+                _return_pack_size(outer),
+            ],
+        }
+
+    assert _subtree_hash(body("items", "items")) == _subtree_hash(body("left", "right"))
+
+
+def test_static_binding_pack_shadows_renameable_binding() -> None:
+    def body(outer: str) -> dict:
+        return {
+            "kind": "CompoundStmt",
+            "inner": [
+                _binding_decl(outer, "0x1"),
+                {
+                    "kind": "CompoundStmt",
+                    "inner": [
+                        _binding_decl("items", "0x2", storage="static"),
+                        _return_pack_size("items"),
+                    ],
+                },
+                _return_pack_size(outer),
+            ],
+        }
+
+    assert _subtree_hash(body("items")) == _subtree_hash(body("renamed"))
+
+
+def test_binding_pack_size_keeps_foreign_and_distinct_operands() -> None:
+    def body(first: str, operand: str, foreign: str) -> dict:
+        return {
+            "kind": "CompoundStmt",
+            "inner": [
+                _binding_decl(first, "0x1"),
+                _binding_decl("second", "0x2"),
+                {
+                    "kind": "LambdaExpr",
+                    "inner": [
+                        {"kind": "CompoundStmt", "inner": [_return_pack_size(foreign)]}
+                    ],
+                },
+                _return_pack_size(operand),
+            ],
+        }
+
+    old = _subtree_hash(body("pack", "pack", "pack"))
+    assert old == _subtree_hash(body("renamed", "renamed", "pack"))
+    assert old != _subtree_hash(body("pack", "second", "pack"))
+    assert old != _subtree_hash(body("pack", "pack", "different"))
+
+
 def _spelling(
     prefix: str, marker: str, rel: str, line: int, col: int, wrap: str
 ) -> str:

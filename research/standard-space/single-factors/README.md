@@ -515,7 +515,7 @@ The C++26 witness covers `structured-binding-declaration`,
 select one of two elements. Each release uses one of four spellings obtained
 by crossing local renaming with `[[maybe_unused]]` on individual names.
 The compiler also accepts a one-name reference binding with an attribute.
-Binding packs remain open.
+Binding packs have a [separate replay](#structured-binding-pack-sizes).
 
 The C++26 `condition-declaration` witness independently changes the
 result of the contextual Boolean conversion for each decomposition.
@@ -564,6 +564,37 @@ The certificate covers these outputs and findings.
 ```bash
 python -m formal.experiments.structured_bindings bindings-full.json --cc g++-15
 python -m formal.experiments.structured_bindings bindings-compact.json --cc clang++ --reduced
+```
+
+### Structured binding pack sizes
+
+The C++26 replay combines leading and trailing binding packs with
+`sizeof...`. The two branches of an inline factory independently
+choose a pack of length one or two. Four forms cross a local rename
+with `[[maybe_unused]]` on the pack declarations. Each release checks
+the deduced public return type and the two frozen client outputs with
+the same ELF export. Separate compiler controls accept a middle pack
+and an empty pack, then reject indexing the empty pack.
+
+Clang JSON supplies the operand's name for `sizeof...` without a
+declaration ID. abicheck binds it to a preceding local decomposition
+in the visible compound-statement scope. Renaming that local pack
+produces `NO_CHANGE` on live and saved source comparisons. Replacing
+the operand with the other pack reports `inline_body_changed` and
+`COMPATIBLE_WITH_RISK`. Template parameters and pack uses through
+scopes such as lambda captures keep their existing spelling evidence.
+Older Clang source recipes have incomplete comparable body evidence.
+
+GCC 16 and Clang 22 run the full 256 pairs and both scoped schedules.
+The [Lean certificate](../../../formal/lean/AbiLean/StructuredBindings.lean)
+requires **16** pairs for both ordered branch outputs and **two** for
+the exact verdict, finding kind and symbol. Every run still builds
+all 16 releases and checks 12 spelling controls.
+
+```bash
+python -m formal.experiments.structured_bindings packs-full.json --cc g++-16 --packs
+python -m formal.experiments.structured_bindings packs-compact.json --cc clang++ --packs --reduced
+python -m formal.experiments.structured_bindings packs-findings.json --cc clang++ --packs --findings-only
 ```
 
 ### Class property sequences

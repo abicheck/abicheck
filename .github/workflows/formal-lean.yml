@@ -237,6 +237,8 @@ jobs:
           diff -u ../fixtures/labels.csv "$RUNNER_TEMP/labels.csv"
           lake env lean --run ModuleExportsExport.lean > "$RUNNER_TEMP/module-exports.csv"
           diff -u ../fixtures/module_exports.csv "$RUNNER_TEMP/module-exports.csv"
+          lake env lean --run StructuredBindingReportsExport.lean > "$RUNNER_TEMP/structured-binding-reports.csv"
+          diff -u ../fixtures/structured_binding_reports.csv "$RUNNER_TEMP/structured-binding-reports.csv"
           lake env lean --run MemberPointerFindingsExport.lean > "$RUNNER_TEMP/member-pointer-findings.csv"
           diff -u ../fixtures/member_pointer_findings.csv "$RUNNER_TEMP/member-pointer-findings.csv"
           lake env lean --run MemberPointerFindingsExport.lean isolated > "$RUNNER_TEMP/member-pointer-isolated.csv"

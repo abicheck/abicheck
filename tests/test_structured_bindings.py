@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -11,7 +12,7 @@ import pytest
 
 from abicheck.serialization import load_snapshot
 from abicheck.storage.snapshot_codec import save_snapshot
-from abiforge.model import condition_declarations
+from abiforge.model import binding_packs, condition_declarations
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.structured_bindings import State, header, observation
 from abiforge.run.single_factors import run
@@ -28,6 +29,52 @@ pytestmark = [
         reason="requires Clang and binutils",
     ),
 ]
+
+
+def _compare_source(
+    tmp_path: Path, *operands: str | Path
+) -> tuple[str, list[tuple[str, str]]]:
+    report = tmp_path / "report.json"
+    run(
+        abicheck_command(
+            "compare",
+            *operands,
+            "--depth",
+            "source",
+            "--contract",
+            "all",
+            "-o",
+            f"json={report}",
+        ),
+        tmp_path,
+    )
+    data = json.loads(report.read_text(encoding="utf-8"))
+    return data["verdict"], [
+        (change["kind"], change["symbol"]) for change in data["changes"]
+    ]
+
+
+def _compare_live(tmp_path: Path, before: Path, after: Path):
+    operands: list[str | Path] = [before / "libprobe.so", after / "libprobe.so"]
+    for side, root in (("old", before), ("new", after)):
+        operands.extend(
+            (
+                "--header",
+                f"{side}={root / 'api.hpp'}",
+                "--sources",
+                f"{side}={root}",
+                "--build-info",
+                f"{side}={root / 'compile_commands.json'}",
+            )
+        )
+    return _compare_source(
+        tmp_path,
+        *operands,
+        "--set",
+        "compile.frontend=clang",
+        "--set",
+        "compile.std=c++26",
+    )
 
 
 @pytest.mark.parametrize("condition", (False, True), ids=("binding", "condition"))
@@ -73,50 +120,17 @@ def test_binding_attributes_preserve_source_body_evidence(
     name = "a" if condition else "left"
     assert f"'{name}' is deprecated" in diagnostic.stderr
 
-    def compare(*operands: str | Path) -> tuple[str, list[tuple[str, str]]]:
-        report = tmp_path / "report.json"
-        run(
-            abicheck_command(
-                "compare",
-                *operands,
-                "--depth",
-                "source",
-                "--contract",
-                "all",
-                "-o",
-                f"json={report}",
-            ),
-            tmp_path,
-        )
-        data = json.loads(report.read_text(encoding="utf-8"))
-        return data["verdict"], [
-            (change["kind"], change["symbol"]) for change in data["changes"]
-        ]
-
     changed = "COMPATIBLE_WITH_RISK", [("inline_body_changed", "fixture::compute")]
-    assert compare(original, annotated) == ("NO_CHANGE", [])
-    assert compare(annotated, selection_changed) == changed
-    assert compare(annotated, deprecated) == changed
-
-    def compare_releases(before: Path, after: Path):
-        operands: list[str | Path] = [before / "libprobe.so", after / "libprobe.so"]
-        for side, root in (("old", before), ("new", after)):
-            operands.extend(
-                (
-                    "--header",
-                    f"{side}={root / 'api.hpp'}",
-                    "--sources",
-                    f"{side}={root}",
-                    "--build-info",
-                    f"{side}={root / 'compile_commands.json'}",
-                )
-            )
-        return compare(
-            *operands, "--set", "compile.frontend=clang", "--set", "compile.std=c++26"
-        )
-
-    assert compare_releases(original.parent, annotated.parent) == ("NO_CHANGE", [])
-    assert compare_releases(annotated.parent, selection_changed.parent) == changed
+    assert _compare_source(tmp_path, original, annotated) == ("NO_CHANGE", [])
+    assert _compare_source(tmp_path, annotated, selection_changed) == changed
+    assert _compare_source(tmp_path, annotated, deprecated) == changed
+    assert _compare_live(tmp_path, original.parent, annotated.parent) == (
+        "NO_CHANGE",
+        [],
+    )
+    assert (
+        _compare_live(tmp_path, annotated.parent, selection_changed.parent) == changed
+    )
 
     old = load_snapshot(original)
     assert old.build_source is not None and old.build_source.source_abi is not None
@@ -125,6 +139,46 @@ def test_binding_attributes_preserve_source_body_evidence(
     )
     legacy = tmp_path / "legacy.json"
     save_snapshot(old, legacy)
-    _, findings = compare(legacy, annotated)
+    _, findings = _compare_source(tmp_path, legacy, annotated)
+    assert "source_fact_coverage_incomplete" in {kind for kind, _ in findings}
+    assert "inline_body_changed" not in {kind for kind, _ in findings}
+
+
+def test_binding_pack_size_uses_keep_local_identity(tmp_path: Path) -> None:
+    standard = std_flag_for_driver("clang++", STANDARD_BY_NAME["c++26"])
+    if standard is None:
+        pytest.skip("Clang has no C++26 mode")
+    macros = run(
+        ["clang++", f"-std={standard}", "-dM", "-E", "-x", "c++", "-"], tmp_path, ""
+    ).stdout
+    feature = re.search(r"^#define __cpp_structured_bindings (\d+)L?$", macros, re.M)
+    if feature is None or int(feature[1]) < 202411:
+        pytest.skip("Clang lacks structured binding packs")
+    original, renamed, updated = (
+        build(
+            tmp_path / name,
+            binding_packs.header(state),
+            observation(state),
+            standard,
+            "clang++",
+        )[0]
+        for name, state in (
+            ("original", (0, 0, 0)),
+            ("renamed", (0, 0, 3)),
+            ("updated", (1, 1, 3)),
+        )
+    )
+    changed = "COMPATIBLE_WITH_RISK", [("inline_body_changed", "fixture::compute")]
+    assert _compare_source(tmp_path, original, renamed) == ("NO_CHANGE", [])
+    assert _compare_source(tmp_path, renamed, updated) == changed
+    assert _compare_live(tmp_path, original.parent, renamed.parent) == ("NO_CHANGE", [])
+    assert _compare_live(tmp_path, renamed.parent, updated.parent) == changed
+
+    old = load_snapshot(original)
+    assert old.build_source is not None and old.build_source.source_abi is not None
+    old.build_source.source_abi.coverage["fact_set"]["producer_version"] = "0.24"
+    legacy = tmp_path / "legacy-packs.json"
+    save_snapshot(old, legacy)
+    _, findings = _compare_source(tmp_path, legacy, renamed)
     assert "source_fact_coverage_incomplete" in {kind for kind, _ in findings}
     assert "inline_body_changed" not in {kind for kind, _ in findings}

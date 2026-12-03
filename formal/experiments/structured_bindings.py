@@ -9,7 +9,7 @@ import tempfile
 from itertools import product
 from pathlib import Path
 
-from abiforge.model import condition_declarations
+from abiforge.model import binding_packs, condition_declarations
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.structured_bindings import STATES, State, header, observation
 from abiforge.run.single_factors import run
@@ -18,6 +18,7 @@ from abiforge.run.toolchains import std_flag_for_driver
 from .labels import build, check_pair
 
 TABLE = Path(__file__).resolve().parents[1] / "fixtures/module_exports.csv"
+REPORT_TABLE = TABLE.with_name("structured_binding_reports.csv")
 
 
 def condition_flags(root: Path, cc: str, std: str) -> tuple[str, ...]:
@@ -35,12 +36,23 @@ def condition_flags(root: Path, cc: str, std: str) -> tuple[str, ...]:
 
 
 def replay(
-    root: Path, cc: str, *, reduced: bool, condition: bool = False
+    root: Path,
+    cc: str,
+    *,
+    reduced: bool,
+    condition: bool = False,
+    packs: bool = False,
+    findings_only: bool = False,
 ) -> dict[str, object]:
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME["c++26"])
     if standard is None:
         raise ValueError(f"{cc} cannot select C++26")
-    spelling = condition_declarations.header if condition else header
+    if condition:
+        spelling = condition_declarations.header
+    elif packs:
+        spelling = binding_packs.header
+    else:
+        spelling = header
     flags = condition_flags(root, cc, standard) if condition else ()
     releases = {
         state: build(
@@ -70,6 +82,19 @@ def replay(
         rejected = run(syntax, root, invalid, check=False)
         if rejected.returncode != 1 or "bool" not in rejected.stderr:
             raise ValueError((cc, rejected.stderr))
+    elif packs:
+        run(syntax, root, binding_packs.middle_pack_control(index_empty=False))
+        rejected = run(
+            syntax,
+            root,
+            binding_packs.middle_pack_control(index_empty=True),
+            check=False,
+        )
+        empty_pack_error = "cannot index an empty pack" in rejected.stderr or (
+            "invalid index" in rejected.stderr and "of size 0" in rejected.stderr
+        )
+        if rejected.returncode != 1 or not empty_pack_error:
+            raise ValueError((cc, rejected.stderr))
     else:
         run(
             syntax,
@@ -81,17 +106,28 @@ def replay(
     canonical = {
         outcome: state for state, (_, outcome) in releases.items() if state[-1] == 0
     }
-    with TABLE.open() as file:
+    table = REPORT_TABLE if findings_only else TABLE
+    with table.open() as file:
         schedule = [
             ((1 + a, 3 + b), (1 + c, 3 + d))
             for a, b, c, d in (map(int, row) for row in csv.reader(file))
         ]
     reference = list(product(STATES, repeat=2))
     outcomes = {(releases[a][1], releases[b][1]) for a, b in reference}
-    if set(schedule) != outcomes or len(schedule) != len(outcomes):
-        raise ValueError("Lean schedule differs from the ordered client outputs")
+    expected = (
+        {before != after for before, after in outcomes} if findings_only else outcomes
+    )
+    observed = (
+        {before != after for before, after in schedule}
+        if findings_only
+        else set(schedule)
+    )
+    if observed != expected or len(schedule) != len(expected):
+        raise ValueError(f"{table.name} differs from the compiler-observed projection")
     selection = (
-        [(canonical[a], canonical[b]) for a, b in schedule] if reduced else reference
+        [(canonical[a], canonical[b]) for a, b in schedule]
+        if reduced or findings_only
+        else reference
     )
 
     def compare(a: State, b: State) -> dict[str, object]:
@@ -103,6 +139,7 @@ def replay(
         edition="c++26",
         compiler=run([cc, "--version"], root).stdout.splitlines()[0],
         **(dict(condition=True, compiler_flags=flags) if condition else {}),
+        **(dict(packs=True) if packs else {}),
         backend="clang-source",
         reference_scenarios=len(reference),
         executed_scenarios=len(selection),
@@ -120,12 +157,21 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--cc", default="clang++")
-    parser.add_argument("--condition", action="store_true")
-    parser.add_argument("--reduced", action="store_true")
+    variant = parser.add_mutually_exclusive_group()
+    variant.add_argument("--condition", action="store_true")
+    variant.add_argument("--packs", action="store_true")
+    schedule = parser.add_mutually_exclusive_group()
+    schedule.add_argument("--reduced", action="store_true")
+    schedule.add_argument("--findings-only", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="abiforge-bindings-") as work:
         receipt = replay(
-            Path(work), args.cc, reduced=args.reduced, condition=args.condition
+            Path(work),
+            args.cc,
+            reduced=args.reduced,
+            condition=args.condition,
+            packs=args.packs,
+            findings_only=args.findings_only,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 

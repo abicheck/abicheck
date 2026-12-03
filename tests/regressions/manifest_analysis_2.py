@@ -43,6 +43,22 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
         },
     ),
     BugClass(
+        id="identity.local_binding_pack_operand_matched_by_spelling",
+        invariant=(
+            "Renaming a local structured binding pack preserves the inline body "
+            "fingerprint for sizeof... in its ordinary block scope. Retargeting "
+            "the size expression to another binding preserves a body change, "
+            "and a same-spelled binding in a nested block resolves to its own declaration."
+        ),
+        fixed_by=(2211,),
+        seed_tests=(
+            "tests/test_checkout_stable_hashing.py",
+            "tests/test_structured_bindings.py",
+        ),
+        public_surfaces=("cli",),
+        axes={"operand": ("local rename", "scope shadow", "retarget")},
+    ),
+    BugClass(
         id="policy.disposition_conservation",
         invariant=(
             "A policy disposition (suppression, scope exclusion, "

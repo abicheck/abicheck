@@ -319,7 +319,7 @@
       "abicheck/buildsource/source_extractors/android.py": "61dbcff2cb35c7d2ad1bb4a7e441acc43ec0791e1905ef7e4eb65a202ceaeb7b",
       "abicheck/buildsource/source_extractors/base.py": "6e58567edf53d8883f749828e0ab12be61ed2a3a18369023e6e5ba38d5e3c1ce",
       "abicheck/buildsource/source_extractors/castxml.py": "0fe1e2577c93cd6e34011a08726f6115970e8be15dc5d18fc97a13f86b4c131c",
-      "abicheck/buildsource/source_extractors/clang.py": "f716400d05dd6e6c758bf3127a1fdae7e9668d77d435ab411a44364c70310af4",
+      "abicheck/buildsource/source_extractors/clang.py": "02a8622069ba6b1970cd1f822885b94864c8b2a039ab230c1307c53e20d8bf70",
       "abicheck/buildsource/source_extractors/clang_command.py": "14b13960280ae7f8e30ef03ee175e45be8668cf89fc1db08836a0d544048151e",
       "abicheck/buildsource/source_extractors/clang_dump_errors.py": "ddb47a07d6258b83da0986248ece68fc6e737eb25dc7d90a141d4e1833dc1dd7",
       "abicheck/buildsource/source_extractors/clang_inline_asm.py": "ec530d3c83e98da282689c7e41f433c6a513b4c8647f9de66791038c321343d9",
@@ -327,7 +327,7 @@
       "abicheck/buildsource/source_extractors/clang_literals.py": "a6ad271a7f5098af429adf8b43eee136fc43d050d8b4d2835b2812711b65f89b",
       "abicheck/buildsource/source_extractors/clang_macros.py": "346708b8f370e164cae49a07788ba6babacaf6077602c89698737a561aba857c",
       "abicheck/buildsource/source_extractors/clang_node_predicates.py": "81693b56490679a96262bc802cdab93d04ef57fdf611ae0e1d3b3333ffffe131",
-      "abicheck/buildsource/source_extractors/clang_nodes.py": "9de490902a75a0ffecfcc7bf98f90ad4144ae49b387f9df8492508e5e2ebe1a4",
+      "abicheck/buildsource/source_extractors/clang_nodes.py": "9991abbd7cc9e7fa2bfba293c368367ec3cc906e3462526bcc2c2ef869106ebf",
       "abicheck/buildsource/source_extractors/clang_projection.py": "7d731ca0551bec84372d4c57bdb31af143220e99bbf04e7417cc34a9f851fc6f",
       "abicheck/buildsource/source_extractors/clang_public_roots.py": "c1752f2798886c97716c2361c2fe772defa2b6170104b8486871ecbc7beb3ba3",
       "abicheck/buildsource/source_extractors/clang_source_edges.py": "c9b8c3daacd02c4913b486a6ac658b435744243ed4433f14792588f67ef800e9",
@@ -349,8 +349,8 @@
       "abicheck/buildsource/type_graph.py": "7f9b20e7762f67eeedd598989d0cfd7abce20763526cf2246b5d9068083985d9",
       "abicheck/buildsource/type_graph_index.py": "20142a0ef7bcae6c923406c6ee41b933f20e1d1dda851ec5704d8d2d4119ae7c"
     },
-    "fingerprint": "eed35a0494ebcf2e1e4e0a80ca0aff8f1813d43ec68db6b187b7140f1a25883e",
+    "fingerprint": "a81e42a52e563f4e3c3992e9ac5b218cc5760699c5288f2b5fc3b29692716a11",
     "generation": 20,
-    "reason": "Normalize unused attributes on structured binding names and whole decomposition declarations"
+    "reason": "Normalize structured binding attributes and resolve local pack size operands"
   }
 }

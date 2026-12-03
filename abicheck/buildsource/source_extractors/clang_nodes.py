@@ -66,6 +66,12 @@ _LITERAL_NODE_KINDS = frozenset(
 #: dropped so the hash is stable across builds/checkouts (mirrors the build-root
 #: independence of ``SourceEntity.identity()``).
 _FINGERPRINT_SCALAR_KEYS = ("kind", "name", "value", "opcode", "castKind")
+_PACK_USE_STATEMENTS = frozenset(
+    {"DeclStmt", "DecompositionDecl", "VarDecl", "ReturnStmt", "CoreturnStmt"}
+)
+_PACK_SCOPE_BOUNDARIES = frozenset(
+    {"LambdaExpr", "BlockExpr", "CXXDefaultArgExpr", "CXXDefaultInitExpr"}
+)
 
 
 def _hash(*parts: str) -> str:
@@ -176,7 +182,62 @@ def _alpha_rename_map(
     return {nid: f"${i}" for i, nid in enumerate(order)}
 
 
-def _canonical(node: Any, amap: dict[str, str], labels: dict[str, Position]) -> Any:
+def _remember_bindings(
+    statement: Any, scope: dict[str, str], amap: dict[str, str]
+) -> None:
+    if not isinstance(statement, dict) or statement.get("kind") != "DeclStmt":
+        return
+    for decl in statement.get("inner") or ():
+        if not isinstance(decl, dict) or decl.get("kind") != "DecompositionDecl":
+            continue
+        renameable = decl.get("storageClass") not in _NON_RENAMEABLE_STORAGE
+        for binding in decl.get("inner") or ():
+            if isinstance(binding, dict) and binding.get("kind") == "BindingDecl":
+                name = binding.get("name")
+                if not isinstance(name, str):
+                    continue
+                identifier = binding.get("id")
+                slot = (
+                    amap.get(identifier)
+                    if renameable and isinstance(identifier, str)
+                    else None
+                )
+                if slot is None:
+                    scope.pop(name, None)
+                else:
+                    scope[name] = slot
+
+
+def _canonical_children(
+    kind: str,
+    inner: list[Any],
+    amap: dict[str, str],
+    labels: dict[str, Position],
+    binding_names: dict[str, str] | None,
+) -> list[Any]:
+    if kind == "CompoundStmt":
+        scope = dict(binding_names or ())
+        children = []
+        for statement in inner:
+            children.append(_canonical(statement, amap, labels, scope))
+            _remember_bindings(statement, scope, amap)
+        return children
+    # Declared packs are visible through ordinary initializers and operands.
+    # Other constructs can introduce declarations outside the block walk.
+    if binding_names and (
+        kind in _PACK_SCOPE_BOUNDARIES
+        or not (kind in _PACK_USE_STATEMENTS or kind.endswith(("Expr", "Operator")))
+    ):
+        binding_names = None
+    return [_canonical(child, amap, labels, binding_names) for child in inner]
+
+
+def _canonical(
+    node: Any,
+    amap: dict[str, str],
+    labels: dict[str, Position],
+    binding_names: dict[str, str] | None = None,
+) -> Any:
     """Reduce a clang AST node to a build-root-stable structural form for hashing.
 
     Keeps only structural scalars (``kind``/``name``/``value``/``opcode``/
@@ -191,6 +252,7 @@ def _canonical(node: Any, amap: dict[str, str], labels: dict[str, Position]) -> 
     """
     if not isinstance(node, dict):
         return node
+    kind = str(node.get("kind") or "")
     out: dict[str, Any] = {}
     if node.get("kind") == "GotoStmt" and labels:
         target = node.get("targetLabelDeclId")
@@ -204,6 +266,15 @@ def _canonical(node: Any, amap: dict[str, str], labels: dict[str, Position]) -> 
             value = node[key]
             if key == "name" and placeholder is not None:
                 value = placeholder
+            elif (
+                key == "name"
+                and kind == "SizeOfPackExpr"
+                and binding_names
+                and isinstance(value, str)
+            ):
+                # Clang emits only the name of this operand. A matching
+                # visible binding has already been resolved as a pack by Clang.
+                value = binding_names.get(value, value)
             elif key == "name" and isinstance(value, str):
                 value = checkout_stable_spelling(value)
             out[key] = value
@@ -247,7 +318,7 @@ def _canonical(node: Any, amap: dict[str, str], labels: dict[str, Position]) -> 
             if not (isinstance(child, dict) and child.get("kind") == "UnusedAttr")
         ] or None
     if isinstance(inner, list):
-        children = [_canonical(child, amap, labels) for child in inner]
+        children = _canonical_children(kind, inner, amap, labels, binding_names)
         # Commutative-operator normalization (ADR-030 #6): the operands of a
         # commutative binary operator (`a + b` vs `b + a`, `x == y` vs `y == x`)
         # are sorted into a canonical order so a pure reordering does not change
