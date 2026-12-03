@@ -796,7 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     114: GenerationSpellingChange("Re-dump for ordinary callable slot types."),
     115: GenerationSpellingChange("Re-dump for callable pointer and reference slots."),
     116: GenerationSpellingChange("Re-dump for composed callable slot declarators."),
-    117: GenerationSpellingChange(
-        "Re-dump for function references and member data slots."
-    ),
+    117: GenerationSpellingChange("Re-dump for function references and member slots."),
 }
