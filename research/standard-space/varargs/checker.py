@@ -3,7 +3,7 @@
 import os
 import subprocess
 
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 from abiforge.run.map_probe import run_probe
 
 CLIENT = """
@@ -104,7 +104,13 @@ def measure(root, backend):
             env={**os.environ, "LD_LIBRARY_PATH": str(path)},
         ).strip()
         expected = " ".join([f"{-(1 << 34) if wide else -7}/17/1"] * 2)
-        verdict, _, _, findings = judged(baseline, current)
+        _judgement = CHECKER.judge(baseline, current)
+        verdict, _, _, findings = (
+            _judgement.verdict,
+            _judgement.kinds,
+            _judgement.disclosed,
+            _judgement.findings,
+        )
         row = dict(
             mode=mode,
             actual=actual,

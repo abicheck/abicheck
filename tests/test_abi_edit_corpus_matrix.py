@@ -861,7 +861,7 @@ def _config_satisfying(k) -> Config:
                         stripped=stripped,
                         header_backend=backend,
                     )
-                    if k.when(cfg):
+                    if k.when.matches(cfg):
                         return cfg
     raise AssertionError(f"no grid config satisfies the when of {k.op}")
 

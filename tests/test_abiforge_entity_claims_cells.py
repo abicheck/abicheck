@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from abiforge.checkers.protocol import Judgement
 from abiforge.model.config import default_config
 from abiforge.model.finding import Finding
 from abiforge.model.seeds import SEED_BY_NAME
@@ -36,9 +37,13 @@ def _run(op: str, seed: str, tmp: Path, inject: tuple[Finding, ...] = ()):
     real = cells.abicheck_judgement
 
     def judged(old, new):
-        verdict, kinds, disclosed, findings = real(old, new)
-        findings = findings + inject
-        return verdict, kinds | {f.kind for f in inject}, disclosed, findings
+        j = real(old, new)
+        return Judgement(
+            j.verdict,
+            j.kinds | {f.kind for f in inject},
+            j.disclosed,
+            j.findings + inject,
+        )
 
     cells.abicheck_judgement = judged
     try:

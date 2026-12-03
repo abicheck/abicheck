@@ -10,7 +10,7 @@ from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from abiforge.checkers.abicheck import judged
+from abiforge.checkers.abicheck import CHECKER
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.using_enum import MEMBERS, RETARGET_ACCESS, TARGETS
 from abiforge.run.single_factors import run
@@ -50,7 +50,8 @@ def _check(
         for name in MEMBERS
         if narrowed or old_owners[name] != new_owners[name]
     ]
-    verdict, _, _, findings = judged(old_snap, new_snap)
+    judgement = CHECKER.judge(old_snap, new_snap)
+    verdict, findings = judgement.verdict, judgement.findings
     actual = [(f.kind, f.symbol, f.old_value, f.new_value) for f in findings]
     if sorted(actual) != sorted(expected) or verdict != (
         "API_BREAK" if expected else "NO_CHANGE"

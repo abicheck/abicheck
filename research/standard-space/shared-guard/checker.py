@@ -4,7 +4,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 from abiforge.run.map_probe import run_probe
 
 HEADER = """
@@ -113,7 +113,13 @@ def measure(root, backend):
             },
         )
         expected = "ARAA0DD" if stage == "isolated" else "ARA1D"
-        verdict, _, _, findings = judged(baseline, snap)
+        _judgement = CHECKER.judge(baseline, snap)
+        verdict, _, _, findings = (
+            _judgement.verdict,
+            _judgement.kinds,
+            _judgement.disclosed,
+            _judgement.findings,
+        )
         row = dict(
             stage=stage,
             actual=actual,

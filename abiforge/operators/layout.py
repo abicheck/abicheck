@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from abiforge.checkers.abicheck import default_verdict
+from abiforge.checkers.kind_catalog import default_verdict
 from abiforge.model.expect import Rule
 from abiforge.model.finding import EntityClaim, EntityRef
 from abiforge.model.opkit import (
