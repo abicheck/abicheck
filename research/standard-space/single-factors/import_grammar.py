@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 DRAFTS = ("n3337", "n4140", "n4659", "n4861", "n4950")
-WORKING_DRAFT = "n5054"
+WORKING_DRAFT = "n5050"
 GRAMMAR = Path(__file__).with_name("grammar.csv")
 
 
@@ -30,7 +30,9 @@ def productions(document):
 
 def draft_source_productions(source):
     """Mirror the draft's bnf copy into std-gram.ext and its Annex A prelude."""
-    if WORKING_DRAFT.upper() not in (source / "config.tex").read_text():
+    config = (source / "config.tex").read_text()
+    draft = re.search(r"^\\newcommand\{\\docno\}\{([^}]+)\}", config, re.M)
+    if draft is None or draft[1] != WORKING_DRAFT.upper():
         raise ValueError(f"expected the {WORKING_DRAFT} source configuration")
     chapters = re.findall(
         r"^\\include\{([^}]+)\}", (source / "std.tex").read_text(), re.M
@@ -59,7 +61,7 @@ if __name__ == "__main__":
         "--cxx26-source",
         type=Path,
         required=True,
-        help="source/ in the WG21 n5054 checkout",
+        help=f"source/ in the WG21 {WORKING_DRAFT} checkout",
     )
     args = parser.parse_args()
     if args.directory:

@@ -25,30 +25,68 @@ INDIRECT_TYPE_TAGS = frozenset(
 _RECORD_TAGS = frozenset(
     {"DW_TAG_structure_type", "DW_TAG_class_type", "DW_TAG_union_type"}
 )
+_SCOPE_TAGS = _RECORD_TAGS | {"DW_TAG_namespace"}
+_ENUM = "DW_TAG_enumeration_type"
 _ROOT_TAGS = frozenset(
     {"DW_TAG_compile_unit", "DW_TAG_partial_unit", "DW_TAG_type_unit"}
 )
+_SIGNATURE_QUALIFIERS = {
+    "DW_TAG_const_type": "const",
+    "DW_TAG_volatile_type": "volatile",
+}
+_SIGNATURE_REFERENCES = {
+    "DW_TAG_reference_type": "&",
+    "DW_TAG_rvalue_reference_type": "&&",
+}
 _ARRAY_BOUNDS = re.compile(r"(?:\[\d*\])+$")
 _Size = TypeVar("_Size")
+
+
+def _scoped_name(die: Any) -> str | None:
+    try:
+        components: list[str] = []
+        while die is not None and die.tag not in _ROOT_TAGS:
+            if components and die.tag not in _SCOPE_TAGS:
+                return None
+            if not (name := attr_str(die, "DW_AT_name")):
+                return None
+            components.append(name)
+            die = die.get_parent()
+    except Exception:  # noqa: BLE001 - incomplete parent links are unknown
+        return None
+    return "::".join(reversed(components))
 
 
 def _owner_name(die: Any, cu: Any) -> str | None:
     try:
         owner = resolve_die_ref(die, "DW_AT_containing_type", cu)
-        if owner.tag not in _RECORD_TAGS:
-            return None
-        components = []
-        while owner is not None and owner.tag not in _ROOT_TAGS:
-            name = attr_str(owner, "DW_AT_name")
-            if not name or (
-                owner.tag not in _RECORD_TAGS and owner.tag != "DW_TAG_namespace"
-            ):
-                return None
-            components.append(name)
-            owner = owner.get_parent()
     except Exception:  # noqa: BLE001 - incomplete owner links are unknown
         return None
-    return "::".join(reversed(components))
+    return (
+        _scoped_name(owner) if owner is not None and owner.tag in _RECORD_TAGS else None
+    )
+
+
+def _qualified_signature_component(target: Any, cu: Any, depth: int) -> str | None:
+    """Qualify a named record or enum through aliases, cv and references."""
+    if target is None or depth > 8:
+        return None
+    tag = target.tag
+    if tag in _RECORD_TAGS or tag == _ENUM:
+        name = _scoped_name(target)
+        if name and "::" in name:
+            return f"enum {name}" if tag == _ENUM else name
+        return None
+    qualifier = _SIGNATURE_QUALIFIERS.get(tag)
+    ref = _SIGNATURE_REFERENCES.get(tag)
+    if not (qualifier or ref or tag == "DW_TAG_typedef"):
+        return None
+    inner = _qualified_signature_component(resolve_type_die(target, cu), cu, depth + 1)
+    if inner is None:
+        return None
+    if qualifier:
+        return f"{qualifier} {inner}"
+    return f"{inner} {ref}" if ref else inner
 
 
 def indirect_type_name(
@@ -77,6 +115,12 @@ def _function_pointer_name(
     if signature is None:
         return _MEMBER_POINTER
     implicit, qualifiers = signature
+
+    def component(die: Any) -> str | None:
+        return _qualified_signature_component(resolve_type_die(die, cu), cu, 0) or (
+            resolve_name(die)
+        )
+
     params = []
     object_seen = varargs = False
     for child in member.iter_children():
@@ -84,13 +128,13 @@ def _function_pointer_name(
             if child.offset == implicit.offset:
                 object_seen = True
             else:
-                params.append(resolve_name(child) or "?")
+                params.append(component(child) or "?")
         elif child.tag == "DW_TAG_unspecified_parameters":
             varargs = True
     if not object_seen:
         return _MEMBER_POINTER
     return function_type_text(
-        resolve_name(member) or ("?" if "DW_AT_type" in member.attributes else "void"),
+        component(member) or ("?" if "DW_AT_type" in member.attributes else "void"),
         params,
         pointer=True,
         varargs=varargs,

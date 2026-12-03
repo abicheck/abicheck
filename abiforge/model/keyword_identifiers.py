@@ -7,7 +7,7 @@ from itertools import product
 HEAD = "keyword"
 MIN_EDITION = 2020
 
-# [lex.key], through C++23. N5054 adds contract_assert to this table.
+# [lex.key], through C++23. N5050 adds contract_assert to this table.
 KEYWORDS = tuple(
     """
     alignas alignof asm auto bool break case catch char char16_t char32_t char8_t

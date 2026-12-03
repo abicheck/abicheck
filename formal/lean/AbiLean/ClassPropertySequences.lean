@@ -2,7 +2,7 @@ import AbiLean.ModuleExports
 
 namespace AbiLean.ClassPropertySequences
 
-/-- N5054 [class.pre] lists only `final` and forbids repeated properties. -/
+/-- N5050 [class.pre] lists only `final` and forbids repeated properties. -/
 inductive Property where
   | final
   deriving DecidableEq

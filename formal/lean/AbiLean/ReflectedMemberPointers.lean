@@ -4,11 +4,17 @@ namespace AbiLean.ReflectedMemberPointers
 
 abbrev Row := ModuleExports.Row
 
-/-- The first bit selects the member type or signature and the second selects its owner. -/
+/-- Each bit chooses one of two distinct types for its factory. The
+    alternatives may vary the member's type, the owner or a signature component. -/
 abbrev selectedTypes := ModuleExports.observe
 
 /-- The two report slots name different factories and retain both selected types. -/
 abbrev returnFindings := TypeTemplateDefaults.report
+abbrev findingSchedule := TypeTemplateDefaults.reportSchedule
+
+theorem finding_schedule_covers (row : Row) :
+    returnFindings row ∈ findingSchedule.map returnFindings :=
+  TypeTemplateDefaults.report_schedule_covers row
 
 theorem canonical_preserves_types_and_findings (row : Row) :
     ∃ representative ∈ ModuleExports.canonical,
@@ -23,7 +29,7 @@ theorem minimum_ordered_types (schedule : List Row)
 
 theorem minimum_findings (schedule : List Row)
     (covered : ∀ row, returnFindings row ∈ schedule.map returnFindings) :
-    TypeTemplateDefaults.reportSchedule.length = 9 ∧ 9 ≤ schedule.length :=
+    findingSchedule.length = 9 ∧ 9 ≤ schedule.length :=
   TypeTemplateDefaults.minimum_report_pairs schedule covered
 
 end AbiLean.ReflectedMemberPointers

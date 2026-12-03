@@ -45,7 +45,7 @@ earlier campaign.
 | C++17 | 274 / 274 | 274 | 32 | 0 |
 | C++20 | 332 / 332 | 332 | 86 | 0 |
 | C++23 | 351 / 351 | 351 | 107 | 0 |
-| C++26 | 403 / 407 | 403 | 159 | 4 |
+| C++26 | 400 / 400 | 400 | 156 | 0 |
 
 Regenerate the per-edition lists with
 `python -m abiforge.run.single_factors inventory.json --inventory`.
@@ -63,10 +63,11 @@ global module fragment, private module fragment, complete module files with
 conditional private fragments, namespaced module exports, primary module
 attributes, module line directives, keywords, Unicode identifiers, embedded
 resources, deleted function bodies, static assertion messages, class
-property sequences, structured bindings, condition declarations, friend type lists, simple
-template names, template-argument names, nested nofun declarators, type,
+property sequences, structured bindings, condition declarations, friend type lists,
+template-argument names, type,
 variable and concept template-template defaults, reflected member
-pointers, contract assertions and expansion statements at that exact edition.
+pointers, contract assertions, expansion statements and annotation-driven
+immediate blocks at that exact edition.
 It counts recorded compiler
 outcomes and checker observations, including missed static findings. The
 certificate column covers the acceptance, coroutine, conditional branches,
@@ -82,10 +83,10 @@ conditional module preprocessor fragment schedule, the complete module file
 schedule and the private fragment, namespaced module export, primary module
 attribute, module line directive, keyword, Unicode identifier,
 embedded-resource, deleted-body, static assertion message, class property
-sequence, structured binding, condition declaration, friend type list, deduced return and
-template-argument name, nofun declarator, type, variable and concept
-template-template default, reflected member pointer, contract assertion
-and expansion statement projections.
+sequence, structured binding, condition declaration, friend type list,
+template-argument name, type, variable and concept
+template-template default, reflected member pointer, contract assertion,
+expansion statement and annotation-driven immediate block projections.
 The explicit-object
 lambda certificates cover
 additional alternatives of the already counted `lambda-declarator`,
@@ -93,22 +94,69 @@ additional alternatives of the already counted `lambda-declarator`,
 `fold-expression` heads in C++23 and C++26. Annex A heads can have
 several alternatives with distinct semantic effects.
 
-C++26 is pinned to the [WG21 N5054 source](https://github.com/cplusplus/draft/tree/45b03900ecb77e8964ba0c8e5ae1063387c2b7de/source).
+C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),
+the basis of the C++26 Draft International Standard identified in the
+[N5051 editor's report](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/n5051.html).
 The C++26 lane replays 330 registered edits across 299 heads using GCC 14.2
 and Clang 19.1.7 for the frozen clients. The independent pack-index type and
 expression lanes add two heads, the enum-import lane adds two, and the GNU
 line-marker and conditional-explicit lanes add one each. The aggregate
-designator lane adds three in C++26, three-way comparison adds two, and
+designator lane adds two, three-way comparison adds two, and
 static lambdas add two. The C++26
 `class-property-specifier` witness exercises
 `final`, which used the `class-virt-specifier` head through C++23.
 Regenerate the C++26 column from the pinned source with
 `python research/standard-space/single-factors/import_grammar.py --cxx26-source PATH_TO_DRAFT/source`.
-The C++26 open list includes annotations, immediate blocks and the
-pack-index template name. A registered head
-can also have open alternatives or checker gaps.
+All N5050 heads have a registered witness. Many heads still have open
+alternatives, interaction cases or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+The [N5055 editor's report](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/n5055.html)
+places N5054 in C++29. Its Annex A adds seven heads to N5050.
+Six have registered witnesses, compiler and checker observations and
+scoped reductions from earlier replay work. These are
+`designated-only-initializer-list`, `nofun-declarator`,
+`nofun-type-id`, `noptr-nofun-declarator`, `ptr-nofun-declarator`
+and `simple-template-name`. Their existing replays use C++26-compatible
+forms. The seventh, `pack-index-template-name`, remains open in the
+N5054 delta. GCC 16.2 and Clang 22.1 reject
+`template<template<class> class... T> using X = T...[0]<int>;`.
+
+### Annotations and immediate blocks
+
+The C++26 witness covers `annotation`, `annotation-list` and
+`consteval-block-declaration`. Two annotations on one function each
+encode a type reflection. An immediate block reads those annotations
+and defines an aggregate with two member pointer fields. The witness
+uses one annotation list, consecutive attributes, annotations across
+two declarations, and a macro-spelled list in the same translation unit.
+GCC 16 accepts exactly one candidate type per factory and rejects the
+block when an integer annotation is extracted as a reflection.
+
+The two factory types differ independently in a record return or an
+enum reference parameter within the member function signature. Both
+record candidates and both enum candidates have the same leaf name,
+and every release exports the same two ELF symbols. abicheck resolves
+the qualified type from DWARF through aliases, cv qualifiers and
+references. The report contains the exact `func_return_changed`
+findings and `BREAKING` for genuine changes. GCC and Clang regression
+controls compare live ELF and saved snapshots with direct and aliased
+signature components. Annotation and block semantics are witnessed
+through their emitted effects. Header extraction and reflection across
+translation units are open. Refresh both DWARF snapshots to recover
+scope information from binaries dumped by an older extractor.
+
+The shared [Lean certificate](../../../formal/lean/AbiLean/ReflectedMemberPointers.lean)
+requires **16 of 256** pairs to retain the ordered type evidence or
+**nine** to retain the exact checker findings. Both reductions build
+all 16 releases and check 12 equivalent spelling pairs independently.
+
+```bash
+python -m formal.experiments.reflected_member_pointers annotations-full.json --cc g++-16 --annotations
+python -m formal.experiments.reflected_member_pointers annotations-compact.json --cc g++-16 --annotations --reduced
+python -m formal.experiments.reflected_member_pointers annotations-findings.json --cc g++-16 --annotations --findings-only
+```
 
 ### Expansion statements
 
@@ -273,8 +321,9 @@ python -m formal.experiments.type_template_defaults variable-concept-compact.jso
 
 ### Nested nofun declarators
 
-The C++26 witness covers `nofun-type-id`, `nofun-declarator`,
-`ptr-nofun-declarator` and `noptr-nofun-declarator`. Each of two exported
+The C++26-mode witness uses nested trailing-return syntax mapped to
+`nofun-type-id`, `nofun-declarator`, `ptr-nofun-declarator` and
+`noptr-nofun-declarator` in N5054. Each of two exported
 factories independently returns a pointer or a reference to a function.
 That function uses its own trailing return to name a pointer to an
 array. Four spellings vary the inner parameter names and how they spell
@@ -337,7 +386,8 @@ Two C++26 deduction guides name the same class template and independently
 select `Box<int>` or `Box<long>` for two factory functions. The factories
 cross four call spellings, including braces and macro expansion. Strict GCC
 and Clang consumers test both candidate return types of each factory with
-`static_assert`. The ELF export names remain stable.
+`static_assert`. The ELF export names remain stable. N5054 gives the
+guide's template name its own `simple-template-name` head.
 
 CastXML leaves these deduced specializations unresolved in its XML. abicheck
 now joins the Clang return observation by mangled function name and reuses
@@ -447,7 +497,7 @@ python -m formal.experiments.structured_bindings bindings-compact.json --cc clan
 
 ### Class property sequences
 
-N5054 allows one class property, `final`, and forbids repetitions. The
+N5050 allows one class property, `final`, and forbids repetitions. The
 [Lean certificate](../../../formal/lean/AbiLean/ClassPropertySequences.lean)
 proves that a valid class head has zero or one such properties. A Boolean
 therefore determines its full property sequence.
@@ -1359,9 +1409,8 @@ Every release pair needs a successful client. The twelve nonidentity
 pairs also need one rejected client. AbiForge checks all 16 release
 pairs independently for exact checker findings. This covers
 `designator` and `designated-initializer-list` from C++20 onward,
-and the pure `designated-only-initializer-list` alternative in the
-C++26 draft's grammar. C++26 mixed positional and designated forms
-remain open.
+and the pure `designated-only-initializer-list` alternative in N5054.
+Mixed positional and designated forms in that draft remain open.
 
 ```sh
 python -m abiforge.run.aggregate_designators designators-full.json --std c++20

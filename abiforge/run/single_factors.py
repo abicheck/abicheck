@@ -22,9 +22,12 @@ from abiforge.checkers.abicheck import (
     try_profile_snapshot,
 )
 from abiforge.model.aggregate_designators import (
-    CXX26_HEAD as CXX26_DESIGNATOR_HEAD,
     HEADS as DESIGNATOR_HEADS,
     MIN_EDITION as DESIGNATOR_EDITION,
+)
+from abiforge.model.annotation_blocks import (
+    HEADS as ANNOTATION_BLOCK_HEADS,
+    MIN_EDITION as ANNOTATION_BLOCK_EDITION,
 )
 from abiforge.model.asm_declaration import HEAD as ASM_HEAD, MIN_EDITION as ASM_EDITION
 from abiforge.model.builtin_floating_literal import (
@@ -138,10 +141,6 @@ from abiforge.model.namespaced_module_exports import (
     HEADS as NAMESPACED_MODULE_HEADS,
     MIN_EDITION as NAMESPACED_MODULE_EDITION,
 )
-from abiforge.model.nofun_declarators import (
-    HEADS as NOFUN_HEADS,
-    MIN_EDITION as NOFUN_EDITION,
-)
 from abiforge.model.pack_indexing import (
     EDITION as PACK_INDEX_EDITION,
     EXPRESSION_GRAMMAR_HEAD,
@@ -170,10 +169,6 @@ from abiforge.model.private_module_fragment import (
 from abiforge.model.reflected_member_pointers import (
     HEADS as REFLECTED_MEMBER_POINTER_HEADS,
     MIN_EDITION as REFLECTED_MEMBER_POINTER_EDITION,
-)
-from abiforge.model.simple_template_names import (
-    HEAD as SIMPLE_TEMPLATE_NAME_HEAD,
-    MIN_EDITION as SIMPLE_TEMPLATE_NAME_EDITION,
 )
 from abiforge.model.single_factor_reduction import (
     COLOR_ALIASES,
@@ -240,7 +235,7 @@ DRAFT = {
     "c++17": "n4659",
     "c++20": "n4861",
     "c++23": "n4950",
-    "c++26": "n5054",
+    "c++26": "n5050",
 }
 
 
@@ -292,12 +287,8 @@ def grammar_inventory():
             registered.add(CONDITION_DECLARATION_HEAD)
         if edition.year >= FRIEND_TYPE_LIST_EDITION:
             registered.update(FRIEND_TYPE_LIST_HEADS)
-        if edition.year >= SIMPLE_TEMPLATE_NAME_EDITION:
-            registered.add(SIMPLE_TEMPLATE_NAME_HEAD)
         if edition.year >= TEMPLATE_ARGUMENT_NAME_EDITION:
             registered.add(TEMPLATE_ARGUMENT_NAME_HEAD)
-        if edition.year >= NOFUN_EDITION:
-            registered.update(NOFUN_HEADS)
         if edition.year >= TYPE_TEMPLATE_DEFAULT_EDITION:
             registered.update(TYPE_TEMPLATE_DEFAULT_HEADS)
         if edition.year >= VARIABLE_CONCEPT_TEMPLATE_EDITION:
@@ -308,6 +299,8 @@ def grammar_inventory():
             registered.update(CONTRACT_ASSERTION_HEADS)
         if edition.year >= EXPANSION_STATEMENT_EDITION:
             registered.update(EXPANSION_STATEMENT_HEADS)
+        if edition.year >= ANNOTATION_BLOCK_EDITION:
+            registered.update(ANNOTATION_BLOCK_HEADS)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:
@@ -358,8 +351,6 @@ def grammar_inventory():
             registered.update(NAMED_UNICODE_HEADS)
         if edition.year >= LAMBDA_STATIC_EDITION:
             registered.update(LAMBDA_STATIC_HEADS)
-        if edition.year >= 2026:
-            registered.add(CXX26_DESIGNATOR_HEAD)
         if edition.year >= MIN_EDITION:
             registered.add(DECLARATION)
         if edition.year >= 2023:

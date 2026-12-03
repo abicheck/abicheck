@@ -1087,7 +1087,6 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_nofun_declarators.py",
             "tests/test_type_template_defaults.py",
             "tests/test_template_default_header_backends.py",
-            "tests/test_dwarf_member_pointers.py",
         ),
         public_surfaces=("cli",),
         axes={
@@ -1115,6 +1114,7 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_unversioned_exported_symbol.py",
             "tests/test_family_f1_evidence_ablation.py",
             "tests/test_class_property_sequences.py",
+            "tests/test_dwarf_member_pointers.py",
         ),
         public_surfaces=("cli",),
         axes={

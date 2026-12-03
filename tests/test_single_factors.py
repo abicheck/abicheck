@@ -3,12 +3,15 @@
 import csv
 import json
 import platform
+import runpy
 import shutil
 import subprocess
 import sys
 
 import pytest
 
+from abiforge.model.aggregate_designators import N5054_HEAD as LATER_DESIGNATOR_HEAD
+from abiforge.model.annotation_blocks import HEADS as ANNOTATION_BLOCK_HEADS
 from abiforge.model.class_property_sequences import HEAD as CLASS_PROPERTY_SEQUENCE_HEAD
 from abiforge.model.condition_declarations import HEAD as CONDITION_DECLARATION_HEAD
 from abiforge.model.config import STANDARD_BY_NAME
@@ -78,7 +81,7 @@ def test_inventory_counts_registered_grammar_in_each_edition():
     assert inventory["c++17"]["registered"] == inventory["c++17"]["heads"] == 274
     assert inventory["c++17"]["missing"] == []
     cxx26 = inventory["c++26"]
-    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 403)
+    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5050", 400, 400)
     assert {
         *EMBED_HEADS,
         *MODULE_LINE_DIRECTIVE_HEADS,
@@ -88,15 +91,15 @@ def test_inventory_counts_registered_grammar_in_each_edition():
         CONDITION_DECLARATION_HEAD,
         *STRUCTURED_BINDING_HEADS,
         *FRIEND_TYPE_LIST_HEADS,
-        SIMPLE_TEMPLATE_NAME_HEAD,
         TEMPLATE_ARGUMENT_NAME_HEAD,
-        *NOFUN_HEADS,
         *TYPE_TEMPLATE_DEFAULT_HEADS,
         *VARIABLE_CONCEPT_TEMPLATE_HEADS,
         *REFLECTED_MEMBER_POINTER_HEADS,
         *CONTRACT_ASSERTION_HEADS,
         *EXPANSION_STATEMENT_HEADS,
+        *ANNOTATION_BLOCK_HEADS,
     }.isdisjoint(cxx26["missing"])
+    assert cxx26["missing"] == []
     assert inventory["c++20"]["registered"] == inventory["c++20"]["heads"] == 332
     assert inventory["c++20"]["missing"] == []
     assert "elaborated-enum-specifier" not in inventory["c++20"]["missing"]
@@ -187,7 +190,6 @@ def test_inventory_counts_registered_grammar_in_each_edition():
         & set(inventory[std]["missing"])
         for std in ("c++20", "c++23", "c++26")
     )
-    assert "designated-only-initializer-list" not in cxx26["missing"]
     assert all(
         "explicit-specifier" not in inventory[std]["missing"]
         for std in ("c++20", "c++23", "c++26")
@@ -204,12 +206,43 @@ def test_inventory_counts_registered_grammar_in_each_edition():
         "using-enum-declarator" not in inventory[std]["missing"]
         for std in ("c++23", "c++26")
     )
-    assert {"pack-index-specifier", "pack-index-expression"} <= {
+    cxx26_heads = {
         row["production"]
         for row in csv.DictReader(single_factors.MAP.read_text().splitlines())
-        if row["n5054"] == "1"
-    } - set(cxx26["missing"])
-    assert "pack-index-template-name" in cxx26["missing"]
+        if row["n5050"] == "1"
+    }
+    assert {
+        "pack-index-specifier",
+        "pack-index-expression",
+        *ANNOTATION_BLOCK_HEADS,
+    } <= (cxx26_heads - set(cxx26["missing"]))
+    assert {
+        "pack-index-template-name",
+        LATER_DESIGNATOR_HEAD,
+        SIMPLE_TEMPLATE_NAME_HEAD,
+        *NOFUN_HEADS,
+    }.isdisjoint(cxx26_heads)
+
+
+def test_cxx26_grammar_import_requires_its_document_number(tmp_path):
+    importer = runpy.run_path(str(single_factors.MAP.with_name("import_grammar.py")))
+    source = importer["draft_source_productions"]
+    config = tmp_path / "config.tex"
+    config.write_text(
+        r"\newcommand{\docno}{N5054}"
+        "\n"
+        r"\newcommand{\prevdocno}{N5050}",
+        encoding="utf-8",
+    )
+    (tmp_path / "std.tex").write_text(r"\include{grammar}", encoding="utf-8")
+    (tmp_path / "grammar.tex").write_text(
+        r"\begin{ncbnf}\nontermdef{translation-unit}\end{ncbnf}", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="expected the n5050 source"):
+        source(tmp_path)
+
+    config.write_text(r"\newcommand{\docno}{N5050}", encoding="utf-8")
+    assert source(tmp_path) == {"translation-unit"}
 
 
 @pytest.mark.integration

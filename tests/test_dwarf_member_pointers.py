@@ -12,10 +12,16 @@ import pytest
 from abicheck.serialization import load_snapshot
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.checkers.abicheck import snapshot
-from abiforge.model import expansion_statements
+from abiforge.model import annotation_blocks, expansion_statements
 from abiforge.model.reflected_member_pointers import DWARF_TYPES, PREAMBLE
 from abiforge.run.single_factors import run
-from formal.experiments.reflected_member_pointers import build, expected_changes
+from formal.experiments.reflected_member_pointers import (
+    ANNOTATIONS,
+    EXPANSION,
+    REFLECTION,
+    build,
+    expected_changes,
+)
 from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = [
@@ -28,12 +34,34 @@ pytestmark = [
 ]
 
 
+def _compare(
+    root: Path, old: Path, new: Path
+) -> tuple[int, str, list[tuple[str, str, str, str]]]:
+    report = root / "report.json"
+    report.unlink(missing_ok=True)
+    result = run(
+        abicheck_command(
+            "compare", old, new, "--depth", "binary", "-o", f"json={report}"
+        ),
+        root,
+        check=False,
+    )
+    assert report.is_file(), result.stderr
+    document = json.loads(report.read_text(encoding="utf-8"))
+    findings = sorted(
+        (c["kind"], c["symbol"], c["old_value"], c["new_value"])
+        for c in document["changes"]
+    )
+    return result.returncode, document["verdict"], findings
+
+
 @pytest.mark.parametrize("method", (False, True), ids=("data", "function"))
 def test_dwarf_returns_preserve_member_pointer_types_and_owners(
     tmp_path: Path, method: bool
 ) -> None:
     preamble = expansion_statements.PREAMBLE if method else PREAMBLE
     dwarf_types = expansion_statements.DWARF_TYPES if method else DWARF_TYPES
+    witness = EXPANSION if method else REFLECTION
     small, large = ("small", "large") if method else ("n", "m")
 
     def source(first_type: str, second_type: str, *, change: bool = False) -> str:
@@ -55,7 +83,7 @@ def test_dwarf_returns_preserve_member_pointer_types_and_owners(
             "-std=c++20",
             state,
             source=header,
-            expansion=method,
+            witness=witness,
         )[0]
         for release, state, header in (
             ("original", (0, 0, 0), direct),
@@ -64,32 +92,16 @@ def test_dwarf_returns_preserve_member_pointer_types_and_owners(
         )
     )
 
-    def compare(
-        old: Path, new: Path
-    ) -> tuple[int, str, list[tuple[str, str, str, str]]]:
-        report = tmp_path / "report.json"
-        report.unlink(missing_ok=True)
-        result = run(
-            abicheck_command(
-                "compare", old, new, "--depth", "binary", "-o", f"json={report}"
-            ),
-            tmp_path,
-            check=False,
-        )
-        assert report.is_file(), result.stderr
-        document = json.loads(report.read_text(encoding="utf-8"))
-        findings = sorted(
-            (c["kind"], c["symbol"], c["old_value"], c["new_value"])
-            for c in document["changes"]
-        )
-        return result.returncode, document["verdict"], findings
-
-    findings = expected_changes((0, 0), (1, 1), expansion=method)
+    findings = expected_changes((0, 0), (1, 1), witness=witness)
     for name in ("snapshot.json", "libmembers.so"):
         old = original.parent / name
-        assert compare(old, equivalent.parent / name) == (0, "NO_CHANGE", [])
-        assert compare(equivalent.parent / name, old) == (0, "NO_CHANGE", [])
-        assert compare(old, updated.parent / name) == (4, "BREAKING", findings)
+        assert _compare(tmp_path, old, equivalent.parent / name) == (0, "NO_CHANGE", [])
+        assert _compare(tmp_path, equivalent.parent / name, old) == (0, "NO_CHANGE", [])
+        assert _compare(tmp_path, old, updated.parent / name) == (
+            4,
+            "BREAKING",
+            findings,
+        )
 
     stale = load_snapshot(original)
     for fn in stale.declarations.functions:
@@ -98,9 +110,54 @@ def test_dwarf_returns_preserve_member_pointer_types_and_owners(
             fn.return_type = "DW_TAG_ptr_to_member_type"
     legacy = tmp_path / "legacy.json"
     save_snapshot(stale, legacy)
-    status, verdict, findings = compare(legacy, updated)
+    status, verdict, findings = _compare(tmp_path, legacy, updated)
     assert status == 0 and verdict in ("NO_CHANGE", "COMPATIBLE")
     assert {kind for kind, *_ in findings} <= {"public_surface_grew"}
+
+
+@pytest.mark.parametrize("compiler", ("g++", "clang++"))
+def test_member_function_signature_preserves_qualified_record_and_enum(
+    tmp_path: Path, compiler: str
+) -> None:
+    if shutil.which(compiler) is None:
+        pytest.skip(f"{compiler} unavailable")
+
+    def source(side: str, *, alias: bool) -> str:
+        direct = f"boxes::{side}"
+        value, code = (
+            ("Result", "Input") if alias else (f"{direct}::Value", f"{direct}::Code")
+        )
+        return (
+            annotation_blocks.PREAMBLE
+            + f"using Result = {direct}::Value; using Input = {direct}::Code;\n"
+            f"auto first() -> {value} (boxes::Owner::*)() const {{ return &boxes::Owner::first_{side}; }}\n"
+            f"auto second() -> int (boxes::Owner::*)(const {code} &) const {{ return &boxes::Owner::second_{side}; }}\n"
+        )
+
+    original, equivalent, updated = (
+        build(
+            tmp_path / release,
+            compiler,
+            "-std=c++20",
+            (choice, choice, 0),
+            source=source(side, alias=alias),
+            witness=ANNOTATIONS,
+        )[0]
+        for choice, release, side, alias in (
+            (0, "original", "left", False),
+            (0, "equivalent", "left", True),
+            (1, "changed", "right", True),
+        )
+    )
+    findings = expected_changes((0, 0), (1, 1), witness=ANNOTATIONS)
+    for name in ("snapshot.json", "libmembers.so"):
+        old = original.parent / name
+        assert _compare(tmp_path, old, equivalent.parent / name) == (0, "NO_CHANGE", [])
+        assert _compare(tmp_path, old, updated.parent / name) == (
+            4,
+            "BREAKING",
+            findings,
+        )
 
 
 def test_dwarf_data_member_array_keeps_outer_qualification(tmp_path: Path) -> None:
