@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from abiforge.checkers.abicheck import (
-    judged,
+    CHECKER,
     snapshot,
     snapshot_input_digest,
     try_profile_snapshot,
@@ -410,7 +410,8 @@ def inspect(
 
 
 def answer(old, new):
-    verdict, _, _, findings = judged(old, new)
+    judgement = CHECKER.judge(old, new)
+    verdict, findings = judgement.verdict, judgement.findings
     return {
         "verdict": verdict,
         "findings": sorted({(f.kind, f.symbol) for f in findings}),

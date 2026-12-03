@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from abiforge.checkers.abicheck import observable_at
+from abiforge.checkers.kind_catalog import observable_at
 from abiforge.model.config import Config
 from abiforge.model.expect import _LANGUAGE_NAME, ADVISORY_KINDS
 from abiforge.model.opkit import EditOp

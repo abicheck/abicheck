@@ -70,7 +70,7 @@ def test_binary_depth_cap_matches_the_hand_table(kind: str) -> None:
 
 
 def test_the_oracle_rows_are_the_policy_gated_set() -> None:
-    from abiforge.checkers.abicheck import binary_gated_kind_names
+    from abiforge.checkers.kind_catalog import binary_gated_kind_names
 
     gated = {k for k in ORACLE if k in binary_gated_kind_names()}
     assert gated == {k for k in ORACLE if ORACLE[k][0] == "COMPATIBLE_WITH_RISK"}
