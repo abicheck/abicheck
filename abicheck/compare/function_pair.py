@@ -27,12 +27,19 @@ if TYPE_CHECKING:
     from ..model.snapshot import AbiSnapshot
 
 
+_MEMBER_QUALIFIER_COMPONENTS = {
+    ref + (" noexcept" if nonthrowing else ""): (ref, nonthrowing)
+    for ref in ("", " &", " &&")
+    for nonthrowing in (False, True)
+}
+
+
 def _qualifier_difference_is_observed(
     a: str | bool, b: str | bool, left_observed: bool, right_observed: bool
 ) -> bool:
     if isinstance(a, str) and isinstance(b, str):
-        old = (a.removesuffix(" noexcept"), a.endswith(" noexcept"))
-        new = (b.removesuffix(" noexcept"), b.endswith(" noexcept"))
+        old = _MEMBER_QUALIFIER_COMPONENTS[a]
+        new = _MEMBER_QUALIFIER_COMPONENTS[b]
         return any(
             left != right and (left or left_observed) and (right or right_observed)
             for left, right in zip(old, new, strict=True)

@@ -15,6 +15,8 @@ from abicheck.extract.headers.castxml import clang_semantics_join
 from abicheck.extract.headers.castxml.callback_noexcept import resolve_callback_noexcept
 from abicheck.extract.headers.clang.pointer_depth import _pointer_depth
 from abicheck.serialization import load_snapshot, save_snapshot
+from abicheck.storage import SECTIONS_KEY
+from abicheck.storage.callable_alias_parameters import RESOLVED_CALLABLE_PARAMETERS
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.parameter_interactions import (
     BOUNDARIES,
@@ -399,9 +401,8 @@ def test_saved_callable_aliases_attribute_type_changes_to_stable_exports(
     } == symbols_changed
 
     old_document = json.loads(files[0].read_text())
-    del old_document["sections"]["declarations"]["extensions"][
-        "abicheck.resolved_callable_parameters"
-    ]
+    fact = RESOLVED_CALLABLE_PARAMETERS
+    del old_document[SECTIONS_KEY][fact.section]["extensions"][fact.name]
     files[0].write_text(json.dumps(old_document))
     mixed = compare(*(load_snapshot(path) for path in files))
     assert (
