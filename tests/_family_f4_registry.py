@@ -169,7 +169,7 @@ EXEMPTION_REASONS: dict[str, str] = {
 #: exemption category (maintained by hand -- the completeness test says what
 #: to add or drop).
 HEURISTICS: dict[str, str] = {
-    "abicheck.diff_build_config::detect_consumer_probe_rejected::affix.startswith:'compilation failed (rc=1):'": "own_format",
+    "abicheck.diff_build_config::detect_consumer_probe_rejected::affix.startswith:prefix": "own_format",
     "abicheck.diff_build_config::detect_consumer_probe_rejected::re:':\\\\d+(?::\\\\d+)?: error:'": "platform",
     # A member function's Itanium scope, naming the record whose members
     # still exist (compare/live_member_scopes): mangling grammar.
