@@ -10,7 +10,7 @@ from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from abiforge.checkers.abicheck import judged
+from abiforge.checkers.abicheck import CHECKER
 from abiforge.model.aggregate_designators import (
     CLIENTS,
     State,
@@ -87,7 +87,8 @@ def _check(before: AbiSnapshot, after: AbiSnapshot, old: State, new: State) -> N
                 ", ".join((*order(new), "value")),
             )
         ]
-    verdict, _, _, findings = judged(before, after)
+    judgement = CHECKER.judge(before, after)
+    verdict, findings = judgement.verdict, judgement.findings
     actual = [(f.kind, f.symbol, f.old_value, f.new_value) for f in findings]
     if actual != expected or verdict != ("API_BREAK" if expected else "NO_CHANGE"):
         raise ValueError(f"{old} to {new}: {verdict} {actual}, expected {expected}")

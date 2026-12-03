@@ -292,10 +292,9 @@ def run_cell(op: EditOp, seed: Seed, config: Config, ctx: CellContext) -> CellRe
     new = ctx.new_cache.get(op, seed, config)
     # The verdict depends on the library pair alone, never on the consumers.
     judgement = abicheck_judgement(old, new)
-    verdict, kinds, disclosed = judgement[:3]
-    # Structured findings (kind + entity); an adapter that gives only kinds
-    # leaves the entity claims unjudged, never passed by default.
-    findings = judgement[3] if len(judgement) > 3 else None
+    verdict, kinds, disclosed = judgement.verdict, judgement.kinds, judgement.disclosed
+    # Structured findings (kind + entity), each attributed to its entity.
+    findings = judgement.findings
     # The licences read the built pair with binutils, never abicheck's answer.
     # Read the pair only when the operator licenses something: most cells never
     # need binutils, and the reader is ELF-or-Mach-O (see run/binfacts.py).

@@ -10,7 +10,7 @@ from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from abiforge.checkers.abicheck import judged
+from abiforge.checkers.abicheck import CHECKER
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.lambda_deduced_object import (
     ALIAS,
@@ -110,7 +110,8 @@ def check_transition(
     *,
     forms: tuple[str, ...] = (*DECLARATION_FORMS, CONST_LVALUE_FORM),
 ) -> None:
-    verdict, _, _, findings = judged(old, new)
+    judgement = CHECKER.judge(old, new)
+    verdict, findings = judgement.verdict, judgement.findings
     exact = [
         (f.symbol, f.old_value, f.new_value)
         for f in findings

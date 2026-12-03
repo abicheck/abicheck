@@ -24,6 +24,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from abiforge.checkers import abicheck as checker
+from abiforge.checkers.abicheck import CHECKER
+from abiforge.checkers.protocol import Judgement
 from abiforge.model.config import (
     Config,
     Flags,
@@ -31,7 +33,6 @@ from abiforge.model.config import (
     Toolchain,
     default_config,
 )
-from abiforge.model.finding import Finding
 from abiforge.model.seeds import BuildArgs, RoleText, Seed
 from abiforge.operators import EditOp
 from abiforge.run.binfacts import binary_facts
@@ -501,11 +502,10 @@ def build_new(
 REFUSED = "REFUSED"
 
 
-def abicheck_judgement(
-    old: Built, new: Built
-) -> tuple[str, frozenset[str], frozenset[str], tuple[Finding, ...]]:
-    """(verdict, kinds, disclosed kinds, structured findings) from the checker adapter."""
-    return checker.judged(old.snapshot, new.snapshot)
+def abicheck_judgement(old: Built, new: Built) -> Judgement:
+    """The checker's judgement of the pair: verdict, kinds, disclosed kinds and
+    structured findings, from the checker adapter."""
+    return CHECKER.judge(old.snapshot, new.snapshot)
 
 
 def abicheck_answer(old: Built, new: Built) -> tuple[str, frozenset[str]]:
@@ -521,7 +521,8 @@ def run_operator(
     cfg = _as_config(seed, config)
     old = cache.get(seed, cfg)
     new = build_new(op, seed, cfg, root)
-    verdict, kinds, _disclosed, findings = abicheck_judgement(old, new)
+    judgement = abicheck_judgement(old, new)
+    verdict, kinds, findings = judgement.verdict, judgement.kinds, judgement.findings
     # The same binary facts run_cell reads: a licensed edit is judged alike on both paths.
     facts = binary_facts(old.so, new.so) if op.licences else {}
     exp = op.expect(cfg, facts)
