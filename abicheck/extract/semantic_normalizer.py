@@ -450,7 +450,11 @@ def normalize_header_ast(
             entity_id,
             spelling_fact,
             producer=producer,
-            callable_alias_suffix=callable_alias_suffixes.get(qualified_name),
+            callable_alias_suffix=(
+                callable_alias_suffixes.get(qualified_name)
+                if spelling_fact.is_present
+                else None
+            ),
         )
     for fn in functions:
         # Every function is normalized unconditionally, synthetic-ctor/dtor-

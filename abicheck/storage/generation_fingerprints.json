@@ -242,7 +242,7 @@
       "abicheck/extract/public_root_ownership.py": "c5c72f76093e4dedfcc6d6d838b0ca2df47ce44dcbb81d65469ccf8b1dc857f2",
       "abicheck/extract/quoted_include_expansion.py": "d26085d7fdde4ce88a5245e00af377d0431d24e651c9274ad70a457bf8bde762",
       "abicheck/extract/semantic_ir_merge.py": "250830d3bd6a06c18bcd79abb90011cceaabe875581172047c2b20688edbc203",
-      "abicheck/extract/semantic_normalizer.py": "1c8221208ca7e1d9669b16cfe1d713e60b098524cbe2601183bf579fcbf48ad7",
+      "abicheck/extract/semantic_normalizer.py": "8a9acdf6117636b756e62b0f50ecf95dd4c2dd6a965df17e1179a3bcb183ca30",
       "abicheck/extract/semantic_normalizer_dwarf.py": "d092c309a8e349f9b699e5931456188485670ef05a8048783496d915fe7a7a83",
       "abicheck/extract/semantic_normalizer_template_args.py": "9e07ae6b02395411ad22cbd02e2acbe3f9d70b5a33283b606a9296ba9d55b1b2",
       "abicheck/extract/stdlib_local_origin.py": "c489a6ff7e3e66f09f9f50835d7a2e909bb77b8c86ea7571e15d1b15bee216a7",
@@ -272,7 +272,7 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "2baecf2d73d4fbda3c922c3063ba667084560574123ae44a17391f80c2b6ec30",
+    "fingerprint": "671d714cc16d938931a9ebd25e5b4110fd1d232272ed24cd395500d2d15caeeb",
     "generation": 110,
     "reason": "CastXML joins direct callable alias target qualifiers from Clang by scoped declarations."
   },
