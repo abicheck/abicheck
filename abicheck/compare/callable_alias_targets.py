@@ -26,7 +26,11 @@ def paired_alias_targets(
     old_entity: CanonicalEntity,
     new_entity: CanonicalEntity,
 ) -> tuple[str, str]:
-    """Use resolved targets or suffixes when the pair supplies the same evidence."""
+    """Use the strongest callable evidence backed by both operands."""
+    old_signature = _observed(old_entity.nested_callable_alias_signature)
+    new_signature = _observed(new_entity.nested_callable_alias_signature)
+    if old_signature is not None and new_signature is not None:
+        return old_signature, new_signature
     old_target = _observed(old_entity.callable_alias_target)
     new_target = _observed(new_entity.callable_alias_target)
     if old_target is not None and new_target is not None:

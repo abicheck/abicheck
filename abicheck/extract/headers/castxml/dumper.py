@@ -620,13 +620,22 @@ class _CastxmlParser:
         return facts
 
     def parse_callable_alias_suffixes(self) -> dict[str, str]:
-        suffixes = self._ctx.clang_semantics.callable_alias_suffixes
-        if not suffixes:
+        return self._qualified_alias_evidence(
+            self._ctx.clang_semantics.callable_alias_suffixes
+        )
+
+    def parse_nested_callable_alias_signatures(self) -> dict[str, str]:
+        return self._qualified_alias_evidence(
+            self._ctx.clang_semantics.nested_callable_alias_signatures
+        )
+
+    def _qualified_alias_evidence(self, evidence: dict[str, str]) -> dict[str, str]:
+        if not evidence:
             return {}
         return {
-            self._qualified_name(el): suffixes[identity]
+            self._qualified_name(el): evidence[identity]
             for el in self._typedef_els
-            if (identity := el.get("id")) is not None and identity in suffixes
+            if (identity := el.get("id")) is not None and identity in evidence
         }
 
     def parse_typedef_entity_ids(self) -> dict[str, EntityId]:

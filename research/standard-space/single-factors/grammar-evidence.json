@@ -471,6 +471,14 @@
         "reference": 36,
         "minimum": 4
       }
+    ],
+    "nested-callable-aliases": [
+      {
+        "proof": "formal/lean/AbiLean/NestedCallableAliases.lean#minimum_rows",
+        "observation": "Old and new pairs of outer and inner exception states for one fixed nested callable profile",
+        "reference": 64,
+        "minimum": 16
+      }
     ]
   },
   "replays": [
@@ -614,6 +622,50 @@
       "edition": "c++17",
       "heads": [
         "alias-declaration",
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-declarator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/nested_callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "nested-callable-aliases"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-declarator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/nested_callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "nested-callable-aliases"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
         "typedef-name",
         "noexcept-specifier",
         "constant-expression",
@@ -698,6 +750,50 @@
       "edition": "c++20",
       "heads": [
         "alias-declaration",
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-declarator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/nested_callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "nested-callable-aliases"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-declarator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/nested_callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "nested-callable-aliases"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
         "typedef-name",
         "noexcept-specifier",
         "constant-expression",
@@ -782,6 +878,50 @@
       "edition": "c++23",
       "heads": [
         "alias-declaration",
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-declarator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/nested_callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "nested-callable-aliases"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-declarator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/nested_callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "nested-callable-aliases"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
         "typedef-name",
         "noexcept-specifier",
         "constant-expression",
@@ -861,6 +1001,50 @@
         "clang++ 19.1.7 / castxml with Clang 19.1.7"
       ],
       "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-declarator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/nested_callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "nested-callable-aliases"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-declarator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/nested_callable_aliases.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "nested-callable-aliases"
     },
     {
       "edition": "c++26",

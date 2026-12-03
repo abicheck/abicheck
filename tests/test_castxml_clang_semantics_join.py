@@ -19,7 +19,7 @@ import pytest
 from abicheck.extract.headers.castxml.callable_alias_suffixes import (
     callable_alias_candidates,
     decode_callable_alias_suffixes,
-    resolve_callable_alias_suffixes,
+    resolve_callable_alias_evidence,
 )
 from abicheck.extract.headers.castxml.clang_semantics import (
     SEMANTICS_ATTR,
@@ -419,14 +419,21 @@ def test_castxml_callable_alias_join_requires_one_scoped_target() -> None:
             }
         ]
     }
-    assert resolve_callable_alias_suffixes(clang, candidates) == {"_plain": ""}
+    assert resolve_callable_alias_evidence(clang, candidates)[
+        "callable_alias_suffixes"
+    ] == {"_plain": ""}
     proto["inner"][0]["inner"][0].update(
         exceptionSpec="noexcept", type={"qualType": "int (int) noexcept"}
     )
-    assert resolve_callable_alias_suffixes(clang, candidates) == {"_plain": " noexcept"}
+    assert resolve_callable_alias_evidence(clang, candidates)[
+        "callable_alias_suffixes"
+    ] == {"_plain": " noexcept"}
     proto["inner"][0]["inner"][0]["type"]["qualType"] = (
         "int (int) noexcept(sizeof(int) > 0)"
     )
-    assert resolve_callable_alias_suffixes(clang, candidates) == {}
+    assert (
+        resolve_callable_alias_evidence(clang, candidates)["callable_alias_suffixes"]
+        == {}
+    )
     assert decode_callable_alias_suffixes({"_plain": None}) is None
     assert decode_callable_alias_suffixes({"_plain": ""}) == {"_plain": ""}

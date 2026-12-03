@@ -3,13 +3,14 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypedDict
 
 from ..clang.callable_alias_types import (
     callable_pointer_prototype,
     callable_pointer_qualifiers,
     named_aliases,
 )
+from ..clang.nested_callable_aliases import nested_callable_signature
 
 if TYPE_CHECKING:
     from xml.etree.ElementTree import Element
@@ -18,6 +19,11 @@ if TYPE_CHECKING:
 _XML_SCOPES = {"Namespace", "Class", "Struct", "Union"}
 _XML_TARGET_KIND = {"FunctionType": "PointerType", "MethodType": "MemberPointerType"}
 _SUFFIXES = {"", " &", " &&", " noexcept", " & noexcept", " && noexcept"}
+
+
+class CallableAliasEvidence(TypedDict):
+    callable_alias_suffixes: dict[str, str]
+    nested_callable_alias_signatures: dict[str, str]
 
 
 def _xml_scope(el: Element, index: dict[str, Element]) -> tuple[str, ...] | None:
@@ -82,35 +88,38 @@ def callable_alias_candidates(
     return candidates
 
 
-def _resolved_suffix(node: dict[str, Any], pointer_kind: str) -> str | None:
-    callable_type = callable_pointer_prototype(node)
-    if callable_type is None or callable_type[0] != pointer_kind:
-        return None
-    proto = callable_type[1]
-    if proto.get("cc") != "cdecl":
-        return None
-    qualifiers = callable_pointer_qualifiers(proto)
-    return qualifiers.suffix if qualifiers is not None else None
-
-
-def resolve_callable_alias_suffixes(
+def resolve_callable_alias_evidence(
     root: dict[str, Any], candidates: dict[tuple[str, ...], tuple[str, str]]
-) -> dict[str, str]:
+) -> CallableAliasEvidence:
+    evidence = CallableAliasEvidence(
+        callable_alias_suffixes={}, nested_callable_alias_signatures={}
+    )
     if not candidates:
-        return {}
+        return evidence
     seen: set[str] = set()
-    values: dict[str, str] = {}
+    suffixes = evidence["callable_alias_suffixes"]
+    signatures = evidence["nested_callable_alias_signatures"]
     for key, node in named_aliases(root):
         candidate = candidates.get(key)
         if candidate is None:
             continue
         identity, pointer_kind = candidate
         if identity in seen:
-            values.pop(identity, None)
-        elif (suffix := _resolved_suffix(node, pointer_kind)) is not None:
-            values[identity] = suffix
+            suffixes.pop(identity, None)
+            signatures.pop(identity, None)
+        elif (pointer := callable_pointer_prototype(node)) is not None and pointer[
+            0
+        ] == pointer_kind:
+            proto = pointer[1]
+            if (
+                proto.get("cc") == "cdecl"
+                and (qualifiers := callable_pointer_qualifiers(proto)) is not None
+            ):
+                suffixes[identity] = qualifiers.suffix
+            if (signature := nested_callable_signature(node)) is not None:
+                signatures[identity] = signature
         seen.add(identity)
-    return values
+    return evidence
 
 
 def decode_callable_alias_suffixes(payload: Any) -> dict[str, str] | None:
@@ -120,3 +129,22 @@ def decode_callable_alias_suffixes(payload: Any) -> dict[str, str] | None:
     ):
         return payload
     return None
+
+
+def decode_callable_alias_evidence(
+    payload: dict[str, Any],
+) -> CallableAliasEvidence | None:
+    suffixes = decode_callable_alias_suffixes(payload.get("callable_alias_suffixes"))
+    signatures = payload.get("nested_callable_alias_signatures")
+    if (
+        suffixes is None
+        or not isinstance(signatures, dict)
+        or not all(
+            isinstance(key, str) and isinstance(value, str) and value
+            for key, value in signatures.items()
+        )
+    ):
+        return None
+    return CallableAliasEvidence(
+        callable_alias_suffixes=suffixes, nested_callable_alias_signatures=signatures
+    )

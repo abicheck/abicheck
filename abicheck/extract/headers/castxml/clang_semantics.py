@@ -52,6 +52,7 @@ class CastxmlClangSemantics:
         "deduced_returns",
         "lambda_aliases",
         "callable_alias_suffixes",
+        "nested_callable_alias_signatures",
         "concepts",
         "constexpr",
         "mention_files",
@@ -82,8 +83,10 @@ class CastxmlClangSemantics:
         literal_values: dict[str, int | str | list[int]] | None = None,
         deduced_returns: dict[str, str] | None = None,
         callable_alias_suffixes: dict[str, str] | None = None,
+        nested_callable_alias_signatures: dict[str, str] | None = None,
     ) -> None:
         self.callable_alias_suffixes = callable_alias_suffixes or {}
+        self.nested_callable_alias_signatures = nested_callable_alias_signatures or {}
         self.class_template_arities = class_template_arities
         self.constexpr = constexpr or {}
         self.deleted_comparisons = deleted_comparisons or []
@@ -191,6 +194,7 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
         literal_values=loaded.get("literal_values"),
         deduced_returns=loaded.get("deduced_returns"),
         callable_alias_suffixes=loaded.get("callable_alias_suffixes"),
+        nested_callable_alias_signatures=loaded.get("nested_callable_alias_signatures"),
         enum_using_rows=loaded.get("enum_using_rows"),
         class_template_arities=loaded.get("class_template_arities"),
         record_call_traits=loaded.get("record_call_traits"),

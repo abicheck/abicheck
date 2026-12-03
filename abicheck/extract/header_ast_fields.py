@@ -71,6 +71,9 @@ from .headers.castxml.clang_semantics import (
 from .headers.clang.callable_alias_types import resolved_callable_alias_targets
 from .headers.clang.concept_constraints import collect_cxx_concept_constraints
 from .headers.clang.module_exports import stamp_module_exports
+from .headers.clang.nested_callable_aliases import (
+    clang_nested_callable_alias_signatures,
+)
 from .headers.clang.template_default_entries import (
     public_class_template_arities,
     public_template_defaults,
@@ -165,6 +168,9 @@ class HeaderAstFields(ClangAstTables):
     )
     callable_alias_suffixes: dict[str, str] = field(default_factory=dict, kw_only=True)
     callable_alias_targets: dict[str, str] = field(default_factory=dict, kw_only=True)
+    nested_callable_alias_signatures: dict[str, str] = field(
+        default_factory=dict, kw_only=True
+    )
     typedef_entity_ids: dict[str, EntityId]
     constant_entity_ids: dict[str, EntityId]
     semantic_ir: SemanticIR
@@ -443,6 +449,11 @@ def _parse_header_ast_legacy(
         callable_alias_suffixes=getattr(
             parser, "parse_callable_alias_suffixes", dict
         )(),
+        nested_callable_alias_signatures=(
+            clang_nested_callable_alias_signatures(root)
+            if producer == "clang" and isinstance(root, dict)
+            else getattr(parser, "parse_nested_callable_alias_signatures", dict)()
+        ),
         typedef_abi_facts=parser.parse_typedef_abi_facts(),
         constant_entity_ids=constant_entity_ids,
         # Replaced before this private intermediate leaves this module.
@@ -482,4 +493,5 @@ def _normalize_header_ast_fields(
         resolved_literal_constants=fields.resolved_literal_constants,
         callable_alias_suffixes=fields.callable_alias_suffixes,
         callable_alias_targets=fields.callable_alias_targets,
+        nested_callable_alias_signatures=fields.nested_callable_alias_signatures,
     )

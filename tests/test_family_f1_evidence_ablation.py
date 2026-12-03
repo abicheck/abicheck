@@ -282,6 +282,7 @@ UNCOVERED: dict[str, str] = {
     # test_callable_aliases.py covers these facts through saved operands.
     "CanonicalEntity.callable_alias_suffix": "H1 lacks terminal qualifier evidence.",
     "CanonicalEntity.callable_alias_target": "H1 lacks resolved callable chains.",
+    "CanonicalEntity.nested_callable_alias_signature": "H1 lacks nested callables.",
     "CanonicalEntity.resolved_pack_index_types": _DECLARATION_PROJECTION,
     "CanonicalEntity.return_pointer_depth": _DECLARATION_PROJECTION,
     "CanonicalEntity.return_type_spelling": _DECLARATION_PROJECTION,

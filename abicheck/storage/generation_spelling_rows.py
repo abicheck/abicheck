@@ -154,12 +154,11 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "clang snapshot keeps the colliding/split identities it recorded"
     ),
     26: GenerationSpellingChange(
-        "castxml compiler emulation keeps a joined -xc/-xc++ language flag "
-        "(only the separate -x c form was carried), so a dump whose compile "
-        "flags spell the language joined now probes the emulated compiler in "
-        "that language; a malformed clang AST 'inner' is refused instead of "
-        "read as no children. No type or name spelling changes, so no rewrite "
-        "is needed"
+        "castxml compiler emulation keeps a joined -xc/-xc++ language flag (only the "
+        "separate -x c form was carried), so a dump whose compile flags spell the "
+        "language joined now probes the emulated compiler in that language; a "
+        "malformed clang AST 'inner' is refused instead of read as no children. No "
+        "type or name spelling changes, so no rewrite is needed"
     ),
     27: GenerationSpellingChange(
         "castxml compiler emulation keeps a separate --target <triple> and "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     110: GenerationSpellingChange("Re-dump for callable alias qualifiers."),
     111: GenerationSpellingChange("Re-dump for callable alias chains."),
     112: GenerationSpellingChange("Re-dump for evaluated callable exceptions."),
+    113: GenerationSpellingChange("Re-dump for nested callable aliases."),
 }

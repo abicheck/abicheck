@@ -14,7 +14,8 @@ from abicheck.model import AbiSnapshot
 from abicheck.storage.snapshot_codec import decode_snapshot, save_snapshot
 from abiforge.run.callable_alias_chains import replay as replay_chains
 from abiforge.run.callable_aliases import ALIAS_FINDINGS, _build, replay
-from abiforge.run.single_factors import inspect
+from abiforge.run.nested_callable_aliases import replay as replay_nested
+from abiforge.run.single_factors import inspect, run
 from tests._abicheck_subprocess import abicheck_command
 
 
@@ -352,3 +353,86 @@ def test_older_snapshot_does_not_supply_callable_chain_evidence(
     legacy, _ = decode_snapshot(document)
     assert not changed_outer(legacy, after)
     assert not changed_outer(after, legacy)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+def test_nested_callable_types_follow_the_compiler(tmp_path, backend, reduced):
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, GCC, Clang, nm and {backend}")
+    report = replay_nested(tmp_path, "g++", "c++17", backend, reduced=reduced)
+    assert report["scheduled_pairs_per_profile"] == (16 if reduced else 64)
+    assert len(report["rows"]) == (128 if reduced else 512)
+    assert not [row for row in report["rows"] if row["found"] != row["expected"]]
+    if reduced:
+        return
+
+    names = {row["alias"] for row in report["rows"]}
+    expected = {row["alias"] for row in report["rows"] if row["expected"]}
+    frozen = []
+    snapshots = []
+    for side in ("old", "new"):
+        directory = tmp_path / side
+        snapshot = inspect(
+            directory / "libaliases.so", directory / "api.hpp", backend, ["-std=c++17"]
+        )
+        path = directory / "snapshot.json"
+        save_snapshot(snapshot, path)
+        frozen.append(path)
+        snapshots.append(snapshot)
+    output = tmp_path / "nested-changes.json"
+    proc = subprocess.run(
+        abicheck_command("compare", *frozen, "-o", f"json={output}"),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 4, proc.stderr
+    changes = {
+        change["symbol"]: change
+        for change in json.loads(output.read_text())["changes"]
+        if change["kind"] == "typedef_base_changed" and change["symbol"] in names
+    }
+    assert set(changes) == expected
+    displayed_types = [
+        '#include "owners.hpp"',
+        'namespace old {\n#include "old/api.hpp"\n}',
+        'namespace newer {\n#include "new/api.hpp"\n}',
+    ]
+    for name, change in changes.items():
+        displayed_types.extend(
+            (
+                f"static_assert(__is_same(old::{name}, {change['old_value']}));",
+                f"static_assert(__is_same(newer::{name}, {change['new_value']}));",
+            )
+        )
+    run(
+        ["g++", "-std=c++17", "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
+        tmp_path,
+        "\n".join(displayed_types),
+    )
+
+    document = json.loads(frozen[0].read_text())
+    occurrences = document["sections"]["semantic_ir"]["payload"]["semantic_ir"][
+        "occurrences"
+    ]
+    for row in occurrences:
+        row["entity"].pop("nested_callable_alias_signature", None)
+    legacy, _ = decode_snapshot(document)
+    nested_only = {
+        row["alias"]
+        for row in report["rows"]
+        if row["expected"]
+        and row["old"][0] == row["new"][0]
+        and row["old"][2] == row["new"][2] == 1
+    }
+    assert len(nested_only) == 32
+    for old, new in ((legacy, snapshots[1]), (snapshots[1], legacy)):
+        assert nested_only.isdisjoint(
+            change.symbol
+            for change in compare(old, new).changes
+            if change.kind.name == "TYPEDEF_BASE_CHANGED"
+        )

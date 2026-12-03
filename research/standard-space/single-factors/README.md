@@ -98,8 +98,7 @@ necessary and sufficient to retain the ordered pair of receiver and
 exception states. The native CastXML replay checks both schedules.
 The C++11 and C++14 replay measures the receiver ref qualifier alone.
 All nine ordered pairs are needed for that observation.
-Nested callable types and aliases that the two frontends cannot join
-uniquely remain open.
+Aliases that the two frontends cannot join uniquely remain open.
 
 ```sh
 python -m abiforge.run.callable_aliases aliases-full.json --std c++23 --cc clang++
@@ -151,11 +150,36 @@ replay still checks compiler-evaluated evidence. The reference replay
 checks the literal and compound expressions and their mixed transitions.
 Additional controls vary pointer cv, member cv and ref qualifiers, owner
 and parameter type while exercising a computed exception specification.
-Dependent expressions and nested callable signatures remain open.
+Dependent expressions remain open.
 
 ```sh
 python -m abiforge.run.callable_aliases evaluated.json --std c++23 --cc clang++ --backend castxml --evaluated-noexcept
 python -m abiforge.run.callable_aliases evaluated-compact.json --std c++23 --cc clang++ --backend castxml --evaluated-noexcept --reduced
+```
+
+### Nested callable pointer aliases
+
+In C++17–26, the checker compares one level of free or member function
+pointer types in a parameter or return slot of another callable alias.
+Both frontends retain a structural spelling from Clang's typed AST.
+The comparison uses that spelling when both operands supply it.
+
+The reference matrix varies the outer exception state, inner exception
+state, and direct or named spelling on each side. The eight fixed profiles
+cross parameter and return placement with free and member pointers at
+both levels. Every comparison holds the C export fixed and uses the
+compiler's exact type equality as the oracle.
+
+The [Lean schedule](../../../formal/lean/AbiLean/NestedCallableAliases.lean)
+requires 16 of 64 pairs per profile for the ordered outer and inner states.
+The compact schedule uses named inner types throughout. The reference
+matrix also checks direct spellings and their transitions to named types.
+Deeper nesting, unsupported sibling types or calling conventions, and
+transitions to states without a nested callable remain open for this proof.
+
+```sh
+python -m abiforge.run.nested_callable_aliases nested.json --std c++23 --cc clang++ --backend castxml
+python -m abiforge.run.nested_callable_aliases nested-compact.json --std c++23 --cc clang++ --backend castxml --reduced
 ```
 
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),

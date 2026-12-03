@@ -92,9 +92,10 @@ from ..concept_scan import concept_header_scan
 from ..using_enum import EnumUsingRows, enum_using_rows, valid_enum_using_rows
 from .abi_fundamental import probe_target_triple
 from .callable_alias_suffixes import (
+    CallableAliasEvidence,
     callable_alias_candidates,
-    decode_callable_alias_suffixes,
-    resolve_callable_alias_suffixes,
+    decode_callable_alias_evidence,
+    resolve_callable_alias_evidence,
 )
 from .clang_semantics import SEMANTICS_ATTR, valid_template_default_entries
 from .deduced_returns import clang_deduced_returns, deduced_return_targets
@@ -111,8 +112,8 @@ __all__ = [
     "special_member_key",
 ]
 
-#: Version 25 also observes parenthesized Boolean initializers of binary folds.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v41"
+#: Version 42 also carries signatures for a nested callable pointer.
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v42"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -363,7 +364,7 @@ _Sidecar = tuple[
     LambdaAliasRows,
     dict[str, LiteralValue],
     dict[str, str],
-    dict[str, str],
+    CallableAliasEvidence,
 ]
 
 
@@ -371,10 +372,8 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
     if not isinstance(payload, dict):
         return None
     deduced_returns = payload.get("deduced_returns")
-    alias_suffixes = decode_callable_alias_suffixes(
-        payload.get("callable_alias_suffixes")
-    )
-    if alias_suffixes is None:
+    alias_evidence = decode_callable_alias_evidence(payload)
+    if alias_evidence is None:
         return None
     if not isinstance(deduced_returns, dict) or not all(
         isinstance(k, str) and isinstance(v, str) for k, v in deduced_returns.items()
@@ -470,7 +469,7 @@ def _valid_sidecar(payload: Any) -> _Sidecar | None:
         lambdas,
         literal_values,
         deduced_returns,
-        alias_suffixes,
+        alias_evidence,
     )
 
 
@@ -491,7 +490,7 @@ def _with_semantics(
     lambdas: LambdaAliasRows | None = None,
     literal_values: dict[str, LiteralValue] | None = None,
     deduced_returns: dict[str, str] | None = None,
-    alias_suffixes: dict[str, str] | None = None,
+    alias_evidence: CallableAliasEvidence | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -513,7 +512,7 @@ def _with_semantics(
                 "lambda_aliases": lambdas,
                 "literal_values": literal_values,
                 "deduced_returns": deduced_returns,
-                "callable_alias_suffixes": alias_suffixes,
+                **(alias_evidence or {}),
             },
             sort_keys=True,
         ),
@@ -672,7 +671,7 @@ def join_clang_semantics(
             lambdas,
             literal_values,
             deduced_returns,
-            alias_suffixes,
+            alias_evidence,
         ) = cached
         return _with_semantics(
             root,
@@ -691,7 +690,7 @@ def join_clang_semantics(
             lambdas,
             literal_values,
             deduced_returns,
-            alias_suffixes,
+            alias_evidence,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -743,7 +742,7 @@ def join_clang_semantics(
             probe_target_triple(compiler, gcc_path, gcc_prefix, ())
         )
     deduced_returns = clang_deduced_returns(clang_root, deduced_targets, target_triple)
-    alias_suffixes = resolve_callable_alias_suffixes(clang_root, alias_candidates)
+    alias_evidence = resolve_callable_alias_evidence(clang_root, alias_candidates)
     enum_using = enum_using_rows(clang_root) if cxx else None
     orders = designator_orders(clang_root) if cxx else {}
     deleted = deleted_comparison_rows(clang_root) if cxx else []
@@ -767,7 +766,7 @@ def join_clang_semantics(
                 "lambda_aliases": lambdas,
                 "literal_values": literal_values,
                 "deduced_returns": deduced_returns,
-                "callable_alias_suffixes": alias_suffixes,
+                **alias_evidence,
             },
             (),
         )
@@ -788,5 +787,5 @@ def join_clang_semantics(
         lambdas,
         literal_values,
         deduced_returns,
-        alias_suffixes,
+        alias_evidence,
     )

@@ -221,6 +221,10 @@ class CanonicalEntity:
     #: Clang's resolved target of a direct callable pointer alias. The
     #: declaration's written target remains in canonical_spelling.
     callable_alias_target: Fact[str] = field(default=_NOT_COLLECTED, kw_only=True)
+    #: Structural spelling of a supported callable target with a nested pointer.
+    nested_callable_alias_signature: Fact[str] = field(
+        default=_NOT_COLLECTED, kw_only=True
+    )
     #: The canonical, ordered template-argument spellings, empty for a
     #: non-template declaration (``Fact.present(())``, which is a *confirmed*
     #: absence — distinct from ``Fact.not_collected()``).
