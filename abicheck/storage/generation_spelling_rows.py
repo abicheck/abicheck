@@ -57,9 +57,8 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "scan) -- previously absent, not respelled"
     ),
     10: GenerationSpellingChange(
-        "1fc6c46c5 (#1720): ElfSymbol.origin_lib attributes std template "
-        "local statics to the C++ runtime -- a symbol attribute, no stored "
-        "type spelling changed"
+        "1fc6c46c5 (#1720): ElfSymbol.origin_lib attributes std template local statics "
+        "to the C++ runtime -- a symbol attribute, no stored type spelling changed"
     ),
     11: GenerationSpellingChange(
         "34c66d618 (#1745): clang records non-type and template-template "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     112: GenerationSpellingChange("Re-dump pack-indexed callback returns."),
     113: GenerationSpellingChange("Re-dump pack-selected callable returns."),
     114: GenerationSpellingChange("Re-dump wrapped pack-selected returns."),
+    115: GenerationSpellingChange("Re-dump cv-qualified pack-selected returns."),
 }

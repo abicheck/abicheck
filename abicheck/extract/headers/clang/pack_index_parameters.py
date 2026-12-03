@@ -17,7 +17,9 @@ _QUALIFIED = r"((?:::)?(?:[A-Za-z_]\w*::)+[A-Za-z_]\w*)"
 _POINTER = re.compile(rf"{_QUALIFIED}\s*\*")
 _ARRAY_REF = re.compile(rf"{_QUALIFIED}\s*\(&\)\[(\d+)\]")
 _CALLBACK = re.compile(rf"void \(\*\)\({_QUALIFIED}\)")
-_RETURN = re.compile(rf"{_QUALIFIED}\s*(&&|[&*])?")
+_RETURN = re.compile(
+    rf"((?:(?:const|volatile)\s+)*){_QUALIFIED}((?:\s+(?:const|volatile))*)\s*(&&|[&*])?"
+)
 
 
 class PackIndexAliases:
@@ -46,9 +48,10 @@ class PackIndexAliases:
         if not self.direct_returns:
             return None
         if match := _RETURN.fullmatch(spelling):
-            name = match[1].removeprefix("::")
-            target = self.direct_returns.get(name)
-            return wrap_pack_index_return(target, match[2]) if match[2] else target
+            before, name, after, operator = match.groups()
+            target = self.direct_returns.get(name.removeprefix("::"))
+            qualifiers = tuple(before.split() + after.split())
+            return wrap_pack_index_return(target, operator or "", qualifiers)
         return resolve_callback_return(spelling, self.by_name)
 
     def resolve(self, param: Mapping[str, Any], *, global_scope: bool) -> str | None:

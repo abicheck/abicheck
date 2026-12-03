@@ -2777,13 +2777,32 @@ changes. Both header readers retain the full callable declaration. Clang
 [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
 retains **16 of 64 per-export observations** for these profiles, the ordered
 return types, and `FUNC_RETURN_CHANGED`. The checker compares four release
-pairs in the compact replay and sixteen in the reference replay. Dependent
-callbacks, cv-qualified callable pointers, and multiple added layers
-remain open.
+pairs in the compact replay and sixteen in the reference replay.
 
 ```sh
 python -m abiforge.run.pack_index_returns pack-wrapped-callbacks.json --wrapped-callbacks --backend clang
 python -m abiforge.run.pack_index_returns pack-wrapped-callbacks-compact.json --wrapped-callbacks --backend castxml --reduced
+```
+
+With `--cv-callbacks`, the four profiles cover a const pointer under an
+lvalue reference, a volatile pointer chosen directly from the pack under an
+lvalue reference, a const volatile member function pointer under an rvalue
+reference, and a const pointer returned by value. Both frontends retain the
+qualifiers on the pointer itself and the separate qualifiers on the member
+function. Clang 19.1.7 and 22.1.8 check the declared export type with
+`decltype(&export)`. Separate assertions check that `decltype(export())`
+drops the const on the by-value result and retains it under an lvalue
+reference. A change confined to const and volatile on the same control
+pointer preserves the checker's return verdict.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for the profile, declared old
+and new return types, and `FUNC_RETURN_CHANGED`. Dependent callbacks and
+multiple added declarator layers remain open.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-cv-callbacks.json --cv-callbacks --backend clang
+python -m abiforge.run.pack_index_returns pack-cv-callbacks-compact.json --cv-callbacks --backend castxml --reduced
 ```
 
 ### C++26 pack-index expressions

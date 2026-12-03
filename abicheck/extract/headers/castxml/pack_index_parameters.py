@@ -77,10 +77,11 @@ def pack_index_return_type(
     if not ctx.vector_spellings:
         return None
     node = ctx.resolve(type_id)
-    operator = _RETURN_INDIRECTION.get(node.tag, "") if node is not None else ""
-    if node is None or not operator:
-        return _pack_target(ctx, type_id)
-    type_id = node.get("type", "")
+    if node is None:
+        return None
+    operator = _RETURN_INDIRECTION.get(node.tag, "")
+    if operator:
+        type_id = node.get("type", "")
     if operator == "*" and (joined := ctx.pack_callback_returns.get(symbol)):
         # The sidecar preserves the callback's exception specification.
         # Confirm that the XML return actually contains a pack-index slot.
@@ -96,4 +97,13 @@ def pack_index_return_type(
             )
         ):
             return joined
-    return wrap_pack_index_return(_pack_target(ctx, type_id), operator)
+    qualifiers: tuple[str, ...] = ()
+    qualified = ctx.resolve(type_id)
+    if qualified is not None and qualified.tag == "CvQualifiedType":
+        if qualified.get("restrict") == "1":
+            return None
+        qualifiers = tuple(q for q in ("const", "volatile") if qualified.get(q) == "1")
+        if not qualifiers:
+            return None
+        type_id = qualified.get("type", "")
+    return wrap_pack_index_return(_pack_target(ctx, type_id), operator, qualifiers)

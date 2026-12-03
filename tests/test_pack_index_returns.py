@@ -13,6 +13,7 @@ from abicheck.model.declarations import Function
 from abicheck.storage.pack_index_parameters import capture_pack_index_returns
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.run.pack_index_returns import (
+    CONTROL,
     ReturnMode,
     compile_release,
     replay,
@@ -27,7 +28,7 @@ from tests.test_pack_index_callable import _standard
     ("target", "expected"),
     [
         ("void (**)(int (*)(char))", None),
-        ("int (*const)(char)", None),
+        ("int (*const)(char)", "int (*const &)(char)"),
         ("Box<int (*)(char)> *", None),
         ("Box<int (*)(char)> (*)(short)", "Box<int (*)(char)> (*&)(short)"),
         ("int (Owner::*)(char) const", "int (Owner::*&)(char) const"),
@@ -37,6 +38,17 @@ def test_wrapped_pack_index_returns_use_the_outer_pointer(
     target: str, expected: str | None
 ) -> None:
     assert wrap_pack_index_return(target, "&") == expected
+
+
+def test_pack_index_return_combines_pointer_qualifiers_without_changing_method_cv() -> (
+    None
+):
+    assert (
+        wrap_pack_index_return(
+            "int (Owner::*volatile)(char) const noexcept", "&&", ("const", "volatile")
+        )
+        == "int (Owner::*const volatile &&)(char) const noexcept"
+    )
 
 
 def test_pack_index_return_extension_discards_conflicting_declarations() -> None:
@@ -58,7 +70,8 @@ def test_pack_index_return_extension_discards_conflicting_declarations() -> None
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize(
-    "mode", ["scalar", "callbacks", "selected-callbacks", "wrapped-callbacks"]
+    "mode",
+    ["scalar", "callbacks", "selected-callbacks", "wrapped-callbacks", "cv-callbacks"],
 )
 def test_pack_index_return_compact_schedule(
     tmp_path: Path, backend: str, mode: ReturnMode
@@ -76,7 +89,8 @@ def test_pack_index_return_compact_schedule(
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize(
-    "mode", ["scalar", "callbacks", "selected-callbacks", "wrapped-callbacks"]
+    "mode",
+    ["scalar", "callbacks", "selected-callbacks", "wrapped-callbacks", "cv-callbacks"],
 )
 def test_pack_index_returns_survive_live_and_saved_comparison(
     tmp_path: Path, backend: str, mode: ReturnMode
@@ -94,6 +108,12 @@ def test_pack_index_returns_survive_live_and_saved_comparison(
         snapshot = compile_release(
             root, "clang++", flag, backend, index, spelling, mode=mode
         )
+        if mode == "cv-callbacks":
+            qualifier = ("const", "volatile")[index]
+            control = next(
+                f for f in snapshot.declarations.functions if f.name == CONTROL
+            )
+            assert control.resolved_pack_index_return == f"void (*{qualifier} &)(short)"
         save_snapshot(snapshot, path)
         if index == spelling == 0:
             for function in snapshot.declarations.functions:
@@ -145,7 +165,8 @@ def test_pack_index_returns_survive_live_and_saved_comparison(
                     actual = changes[symbol][field]
                     assert actual == profile.concrete[index]
                     checks.append(
-                        f"static_assert(__is_same(decltype({symbol}()), {actual}));"
+                        f"using Reported_{symbol} = {actual};\n"
+                        f"static_assert(__is_same(decltype(&{symbol}), Reported_{symbol} (*)()));"
                     )
                 run(
                     [

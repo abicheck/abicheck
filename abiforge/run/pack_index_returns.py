@@ -36,7 +36,9 @@ CALLBACK_SHAPES = {
 }
 TABLE = Path(__file__).resolve().parents[2] / "formal/fixtures/pack_indexing.csv"
 CONTROL = "control_return"
-ReturnMode = Literal["scalar", "callbacks", "selected-callbacks", "wrapped-callbacks"]
+ReturnMode = Literal[
+    "scalar", "callbacks", "selected-callbacks", "wrapped-callbacks", "cv-callbacks"
+]
 
 
 class ReturnProfile(NamedTuple):
@@ -46,6 +48,32 @@ class ReturnProfile(NamedTuple):
 
 
 def return_profiles(mode: ReturnMode) -> dict[str, ReturnProfile]:
+    if mode == "cv-callbacks":
+        return {
+            "const_lvalue": ReturnProfile(
+                "api::Free const&",
+                ("Result (*const &)(char)", "OtherResult (*const &)(char)"),
+                "static api::Free value; return value;",
+            ),
+            "volatile_lvalue": ReturnProfile(
+                "api::Volatile &",
+                ("Result (*volatile &)(char)", "OtherResult (*volatile &)(char)"),
+                "static api::Volatile value; return value;",
+            ),
+            "const_volatile_rvalue": ReturnProfile(
+                "const volatile api::Exception &&",
+                (
+                    "Result (Owner::*const volatile &&)(char) const",
+                    "Result (Owner::*const volatile &&)(char) const noexcept",
+                ),
+                "static api::Exception value; return static_cast<const volatile api::Exception &&>(value);",
+            ),
+            "const_value": ReturnProfile(
+                "const api::Free",
+                ("Result (*const)(char)", "OtherResult (*const)(char)"),
+                "return nullptr;",
+            ),
+        }
     if mode == "wrapped-callbacks":
         return {
             "pointer": ReturnProfile(
@@ -103,7 +131,7 @@ def compile_release(
     library = root / "libprobe.so"
     expr = (str(index), f"0 + {index}")[spelling]
     profiles = return_profiles(mode)
-    if mode in {"selected-callbacks", "wrapped-callbacks"}:
+    if mode in {"selected-callbacks", "wrapped-callbacks", "cv-callbacks"}:
         aliases = [
             "struct Owner {};",
             "struct Result {};",
@@ -118,14 +146,27 @@ def compile_release(
             "using Free = Pick<Index, void (*)(short), void (*)(short)>;",
             "}",
         ]
-        control_written, control_concrete = (
-            ("control::Free *", "void (**)(short)")
-            if mode == "wrapped-callbacks"
-            else ("control::Free", "void (*)(short)")
-        )
-        control = ReturnProfile(
-            control_written, (control_concrete, control_concrete), "return nullptr;"
-        )
+        if mode == "cv-callbacks":
+            aliases.append(
+                "namespace api { using Volatile = Pick<Index, "
+                "Result (*volatile)(char), OtherResult (*volatile)(char)>; }"
+            )
+            cv = ("const", "volatile")[index]
+            stable = f"void (*{cv} &)(short)"
+            control = ReturnProfile(
+                f"control::Free {cv}&",
+                (stable, stable),
+                "static control::Free value; return value;",
+            )
+        else:
+            control_written, control_concrete = (
+                ("control::Free *", "void (**)(short)")
+                if mode == "wrapped-callbacks"
+                else ("control::Free", "void (*)(short)")
+            )
+            control = ReturnProfile(
+                control_written, (control_concrete, control_concrete), "return nullptr;"
+            )
     else:
         aliases = [
             "namespace api { using Selected = Pick<Index, int, long>; }",
@@ -161,12 +202,22 @@ def compile_release(
         encoding="utf-8",
     )
     assertions = [
-        f"static_assert(__is_same(decltype({symbol}()), {profile.concrete[index]}));"
+        f"using Expected_{symbol} = {profile.concrete[index]};\n"
+        f"static_assert(__is_same(decltype(&{symbol}), Expected_{symbol} (*)()));"
         for symbol, profile in exports.items()
     ] + [
-        f"static_assert(!__is_same(decltype(probe_{name}()), {profile.concrete[1 - index]}));"
+        f"using Other_probe_{name} = {profile.concrete[1 - index]};\n"
+        f"static_assert(!__is_same(decltype(&probe_{name}), Other_probe_{name} (*)()));"
         for name, profile in profiles.items()
     ]
+    if mode == "cv-callbacks":
+        assertions.extend(
+            (
+                "static_assert(__is_same(decltype(probe_const_value()), api::Free));",
+                "static_assert(!__is_same(decltype(probe_const_value()), Expected_probe_const_value));",
+                "static_assert(__is_same(decltype(probe_const_lvalue()), Expected_probe_const_lvalue));",
+            )
+        )
     definitions = [
         f'extern "C" auto {symbol}() -> {profile.written} {{ {profile.body} }}'
         for symbol, profile in exports.items()
@@ -287,6 +338,9 @@ def main() -> None:
         dest="mode",
         action="store_const",
         const="wrapped-callbacks",
+    )
+    modes.add_argument(
+        "--cv-callbacks", dest="mode", action="store_const", const="cv-callbacks"
     )
     parser.set_defaults(mode="scalar")
     args = parser.parse_args()
