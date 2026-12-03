@@ -51,9 +51,11 @@ _EXPLICIT_CONVENTIONS = (
     "preserve_none",
     *_SWIFT_CONVENTIONS,
 )
-_CONVENTION_ATTRIBUTE_SUFFIXES = tuple(
-    f" __attribute__(({name}))" for name in _EXPLICIT_CONVENTIONS
+_CONVENTION_ATTRIBUTES = tuple(
+    f"__attribute__(({name}))" for name in _EXPLICIT_CONVENTIONS
 )
+_CONVENTION_ATTRIBUTE_PREFIXES = tuple(f"{attr} " for attr in _CONVENTION_ATTRIBUTES)
+_CONVENTION_ATTRIBUTE_SUFFIXES = tuple(f" {attr}" for attr in _CONVENTION_ATTRIBUTES)
 
 
 class _Rendered(NamedTuple):
@@ -127,7 +129,10 @@ def _unwrap(node: dict[str, Any]) -> tuple[dict[str, Any], tuple[str, ...]]:
             spelling = (node.get("type") or {}).get("qualType")
             if (
                 not isinstance(spelling, str)
-                or not spelling.endswith(_CONVENTION_ATTRIBUTE_SUFFIXES)
+                or not (
+                    spelling.startswith(_CONVENTION_ATTRIBUTE_PREFIXES)
+                    or spelling.endswith(_CONVENTION_ATTRIBUTE_SUFFIXES)
+                )
                 or len(children) not in (1, 2)
             ):
                 return {}, ()
