@@ -44,7 +44,7 @@ own bookkeeping:
 from __future__ import annotations
 
 import shutil
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -444,8 +444,11 @@ def _binary_only_reason(finding: Finding, projected: Run, oracle: Run) -> str | 
     kind, sym = finding
     if kind in ONLY_BINARY_DUMP:
         return ONLY_BINARY_DUMP[kind]
-    # The re-kinded form of a func/var/typedef retype (ABI-equal, schema v69): same DWARF-declaration evidence; a record field must agree.
-    if kind == "abi_equivalent_type_changed" and not _record_field_subject(sym, oracle):
+    # Specialized signature changes need the same unretained DWARF
+    # declarations as a generic retype. Record layouts must still agree.
+    if kind in {"abi_equivalent_type_changed", "bit_int_width_changed"} and not (
+        _record_field_subject(sym, oracle)
+    ):
         return _DEBUG_DECLARATIONS
     if finding in projected.out_of_surface:
         return _SURFACE_SCOPE
@@ -565,6 +568,19 @@ def _run(
 
 _FIELD: Finding = ("struct_field_type_changed", "S")
 _RETARGET_T: Finding = ("typedef_base_changed", "T")
+
+
+@pytest.mark.parametrize(
+    ("symbol", "record_field"), [("acc_add", False), ("S::i", True)]
+)
+def test_bit_int_residual_requires_discarded_declaration_evidence(
+    symbol: str, record_field: bool
+) -> None:
+    finding = ("bit_int_width_changed", symbol)
+    oracle = replace(_run({finding}), types=(frozenset({"S"}), frozenset({"S"})))
+
+    expected = [finding] if record_field else []
+    assert _unexplained(_run(set()), oracle)["only_binary_dump"] == expected
 
 
 @pytest.mark.parametrize(

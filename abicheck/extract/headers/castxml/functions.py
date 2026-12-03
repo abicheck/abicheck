@@ -41,6 +41,7 @@ from ....model import AccessLevel, Fact, Function, Param, Visibility
 from ....model.export_index import ExportMatch
 from ....model.identity import entity_id_for_function
 from ....model.source_contract_evidence import CASTXML_CONVERSION_SPECIFIER
+from ....name_classification import contains_anonymous_type_marker
 from ...surface_fact_producers import header_ast_surface_facts
 from ..member_kind import castxml_member_kind
 from .abi_fundamental import castxml_type_abi_fact
@@ -378,7 +379,7 @@ def function_mangled_name(
         # non-namespaced class again collapses to the pre-existing
         # "~Class" form.
         return f"~{qualified_scope}"
-    return name  # C functions: use plain name
+    return name  # No ABI symbol was supplied.
 
 
 def function_source_location(
@@ -497,12 +498,9 @@ def parse_function_element(
     )
 
     # Real ELF export evidence overrides castxml's language-mode guess:
-    # castxml ALWAYS emits a pseudo-Itanium `mangled` attribute, even for
-    # a plain C function parsed in ambiguous/C++ mode (confirmed
-    # empirically — the "C functions: use plain name" fallback in
-    # function_mangled_name is otherwise dead code, since raw_mangled is
-    # never actually empty). When that guessed mangling matches no real
-    # exported symbol at all while the function's bare declared name
+    # castxml can emit a pseudo-Itanium `mangled` attribute even for a plain
+    # C function parsed in ambiguous/C++ mode. When that guessed mangling
+    # matches no real exported symbol while the function's bare declared name
     # *is* a real export, that's strong, low-false-positive-risk
     # evidence the function actually has C linkage — a genuine C++
     # function's real compiled export would essentially never coincide
@@ -741,9 +739,9 @@ def parse_function_element(
             else None
         ),
         is_compiler_generated=el.get("artificial") == "1",
-        # ADR-063 Phase 2. castxml ALWAYS emits a pseudo-Itanium `mangled`
-        # attribute, even for a plain C function (see the extern-"C"
-        # override above), so a genuine mangling is only offered when this
+        # CastXML can emit a pseudo-Itanium `mangled` attribute even for a
+        # plain C function (see the extern-"C" override above). A genuine
+        # mangling is only offered when this
         # element's own linkage says it is one -- otherwise the C-linkage
         # case routes through `is_extern_c`, the same order
         # `finding_identity.resolve_function_identity` applies.
@@ -766,8 +764,24 @@ def parse_functions(ctx: CastxmlParserContext) -> list[Function]:
     hidden_friend_owner_by_id = build_hidden_friend_ids(ctx)
     for el in ctx.function_els:
         func = parse_function_element(ctx, el, hidden_friend_owner_by_id)
-        if func is not None:
-            parsed.append((el, func))
+        if func is None:
+            continue
+        # CastXML omits the symbol of inline dependency instantiations over
+        # unnamed types. Their bare source name is not an entry point.
+        if (
+            el.get("inline") == "1"
+            and not el.get("mangled")
+            and func.mangled == func.name
+            and func.name not in ctx.exported_dynamic
+            and func.name not in ctx.exported_static
+            and (
+                contains_anonymous_type_marker(func.return_type)
+                or any(contains_anonymous_type_marker(p.type) for p in func.params)
+            )
+            and decl_is_system_dependency(ctx, el)
+        ):
+            continue
+        parsed.append((el, func))
     # System headers declare some entities twice under one key (glibc's cv
     # overloads, libstdc++'s copy ctor + same-signature converting template);
     # keep one record instead of handing the index a duplicate.

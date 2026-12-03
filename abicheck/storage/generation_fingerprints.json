@@ -112,7 +112,7 @@
       "abicheck/extract/headers/castxml/enums.py": "e616c768543061d71812378dd92cbcb7b8d00afbb734bcb7b4b5334ee34042aa",
       "abicheck/extract/headers/castxml/explicit_instantiation.py": "02efd130ec0654aa7e4fb684b83c2be6c2273c85d58a6b6ca8fd1c90221e1616",
       "abicheck/extract/headers/castxml/function_type_cc.py": "629328f9a0e9c3842ef43c05e11ef3f781b9f5c351e3f14638ce54b91e36405a",
-      "abicheck/extract/headers/castxml/functions.py": "2624e3d9ffb6806b5b1532c560943a01f8f27424b2ac71bdf0b67a8f5c03fa7f",
+      "abicheck/extract/headers/castxml/functions.py": "2c03d3d5886466f140e0b6d8c5500d7557b75d62fc83f1456753718bc2e61286",
       "abicheck/extract/headers/castxml/hidden_declarations.py": "500abf62faa042e1c33a3ef3897557e263f0c7b1060b60c323d8d34895f5b057",
       "abicheck/extract/headers/castxml/inline_variables.py": "60ee92e7a810d81f113a6f5fb4f218ea6287258948dc9a838fbdef37ef37ea32",
       "abicheck/extract/headers/castxml/location.py": "c986049bdd15b4d3319991abac468eb7c34ef812a9b10495f72fb52fba6c1d8a",
@@ -266,9 +266,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "2f449c805337901615ba5f526d673469ecd8d3c5fdf6ec68fa33259020866cae",
+    "fingerprint": "e2d2dfd72e11f806d0e37a0b58d3ac2a60391cbdf1dfce4bb2254418047340d6",
     "generation": 109,
-    "reason": "Correct cross-version DWARF layout, CastXML GNU emulation, transparent comparator ownership and standalone DT_SYMBOLIC layout facts."
+    "reason": "Record normalized DWARF layouts and discard CastXML inline system instantiations without a symbol or named type."
   },
   "resolver": {
     "files": {
