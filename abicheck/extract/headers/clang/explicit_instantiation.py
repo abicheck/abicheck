@@ -48,7 +48,27 @@ from typing import Any
 
 from ....model import Fact
 from ....model.explicit_instantiation import ExplicitInstantiation
+from ... import cache_dep_manifest
+from ...extraction_limitations import note_parser_limitation
 from .ast_inner import ast_inner
+
+#: The limitation a failed explicit-instantiation text pass leaves on the parse.
+EXPLICIT_INSTANTIATION_GAP = (
+    "explicit template instantiations and specializations: the clang text AST "
+    "pass failed, so removing one from a header is judged only by its export"
+)
+
+
+def apply_explicit_instantiations(
+    parser: Any, facts: dict[int, Fact[ExplicitInstantiation]] | None
+) -> None:
+    """Give *parser* the text pass's *facts*; ``None`` (a failed pass) leaves
+    them unset, names the gap and keeps the dump out of the snapshot cache."""
+    if facts is None:
+        note_parser_limitation(parser, EXPLICIT_INSTANTIATION_GAP)
+        cache_dep_manifest.note_uncacheable()
+    parser.explicit_instantiations = facts or {}
+
 
 #: ``extern template`` and ``template <decl>;`` (no ``<`` after the keyword),
 #: and ``template<>`` (an explicit specialization). A template declaration

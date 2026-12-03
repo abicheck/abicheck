@@ -67,7 +67,6 @@ from ...compiler_driver import (
     resolve_clang_bin,
     resolve_dpcpp_acquisition,
 )
-from ...extraction_limitations import note_parser_limitation
 from ...path_aliases import absolutize_include_roots
 from ..ast_config import (
     _build_clang_header_command,
@@ -87,6 +86,8 @@ from .abi_target import with_binary_abi_target
 from .enum_probe import probe_enum_types
 from .error_header_retry import retry_excluding_error_headers
 from .explicit_instantiation import (
+    EXPLICIT_INSTANTIATION_GAP as EXPLICIT_INSTANTIATION_GAP,
+    apply_explicit_instantiations as _apply_explicit_instantiations,
     explicit_instantiation_facts,
     may_hold_explicit_instantiation,
     parse_explicit_dump,
@@ -99,12 +100,6 @@ from .module_reexports import collect_module_reexports
 # The orchestrator's logger name, kept from before the move so callers and
 # tests capturing "abicheck.dumper" logging see no change.
 log = logging.getLogger("abicheck.dumper")
-
-#: The limitation a failed explicit-instantiation text pass leaves on the parse.
-EXPLICIT_INSTANTIATION_GAP = (
-    "explicit template instantiations and specializations: the clang text AST "
-    "pass failed, so removing one from a header is judged only by its export"
-)
 
 ClangAstRunner = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -543,17 +538,6 @@ def clang_header_dump(
         agg_path.unlink(missing_ok=True)
         for _p in _ast_paths:
             _p.unlink(missing_ok=True)
-
-
-def _apply_explicit_instantiations(
-    parser: Any, facts: dict[int, Fact[ExplicitInstantiation]] | None
-) -> None:
-    """Give *parser* the text pass's *facts*; ``None`` (a failed pass) leaves
-    them unset, names the gap and keeps the dump out of the snapshot cache."""
-    if facts is None:
-        note_parser_limitation(parser, EXPLICIT_INSTANTIATION_GAP)
-        cache_dep_manifest.note_uncacheable()
-    parser.explicit_instantiations = facts or {}
 
 
 def _explicit_instantiation_facts(

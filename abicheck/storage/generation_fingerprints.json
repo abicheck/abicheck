@@ -142,7 +142,7 @@
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "f695f5bb01048fa924a1b67acbbcc29630c871607f1a3b4329ec781133f296f8",
       "abicheck/extract/headers/clang/attributes.py": "4f35afe72ef319265695d3e199e10c9ef0076db4a5238161b33a076fd3a599fe",
-      "abicheck/extract/headers/clang/backend.py": "b33e537edd6fcca41ef33fa5096469041292c776bc07594f6f93a24564eff9d2",
+      "abicheck/extract/headers/clang/backend.py": "121d6461870bffe9c0815373efd52129c4e7c61b7ada5400dd30b08efd7e57b2",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/concept_constraints.py": "963cdd2adee8e5ec2efab8ed0e7709ebefe91058075abb87cca9337e1b03dac4",
       "abicheck/extract/headers/clang/constraints.py": "a983103fce6534b18ec8694dd8152c95f1c0626908db92c6698c1082560ffa74",
@@ -151,7 +151,7 @@
       "abicheck/extract/headers/clang/enum_probe.py": "5a4113f4dcee331562f0cc2802001ea2919e80cff40d4ceb6123e31b5ed609ea",
       "abicheck/extract/headers/clang/enums.py": "a4fbea7a29a7aa0f79a992ab954502358873995cdd0d5655ae58ff9c1f9c56e8",
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
-      "abicheck/extract/headers/clang/explicit_instantiation.py": "dc932604b7a001facb81c845cd182a63a206125119dd3fb0992d12d04e09b1fb",
+      "abicheck/extract/headers/clang/explicit_instantiation.py": "eec14a71abb073af259f2283e3ade1fabf84b3610af359c8a1bdf81d89fe2e74",
       "abicheck/extract/headers/clang/explicit_specialization_records.py": "c321bbe6c6bd1bd60f91f8096b5a73269966609c6eec80b993aa1793f1a93c66",
       "abicheck/extract/headers/clang/explicit_specifier.py": "f4046b43deadd4af7da2e13717039b84cfdb56685c5b871005d31cb625e8a8db",
       "abicheck/extract/headers/clang/expr.py": "da2554d914f005f8525e0a411b36e93e3dd3dc80957cc7597245c9257b875994",
@@ -206,7 +206,7 @@
       "abicheck/extract/headers/manifest.py": "945aff62d6f21eeda5892c3030734a3c57e1e91f4def520d460939a44dda7641",
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
       "abicheck/extract/headers/preprocessor_branches.py": "d3a409d126b0dd1b19a634d4aad25660d372dad931b310cfbaaefc9d769b244d",
-      "abicheck/extract/headers/scope_segments.py": "d413edec257eb1334c829263770b66dc2eda3d263c765f699eac9f7e3ace9e65",
+      "abicheck/extract/headers/scope_segments.py": "f6be78c0a606746f5aebdb581db941098e0b72a501c3bf67421d23c44d0080c7",
       "abicheck/extract/headers/source_identifiers.py": "4f897638d051d17965250cbcdecfb6de2a37adfab10ca397cbf02a8de5190df6",
       "abicheck/extract/headers/std_reexports.py": "fc9a3aa7123707b327837a06ee3e6ba461f007b734b0a745446ad9e26ac3aac4",
       "abicheck/extract/headers/sysinc.py": "dc49cdc90e7bbb731bc502e9bcc3ab5825707a775ddedddbe4dcb89efb301915",
@@ -270,9 +270,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "d73036beeb332113f9348b741fb799df235383964ff1d51528a9aaad2fed5769",
+    "fingerprint": "975829f088979477bbe76d83ca30bd1640afe42d1427037de71e2c689e30fef5",
     "generation": 109,
-    "reason": "Preserve named-module modes, header spelling and Darwin return evidence."
+    "reason": "Preserve C++ declarations, named modules, header spelling and DWARF member pointers."
   },
   "resolver": {
     "files": {

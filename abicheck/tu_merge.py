@@ -64,6 +64,9 @@ from .extract.headers.castxml.dumper import (
     _mangled_name_is_local_linkage as _mangled_name_is_local_linkage,
     entity_is_record_member as entity_is_record_member,
 )
+from .extract.headers.scope_segments import (
+    entity_id_is_extern_c as _entity_id_is_extern_c,
+)
 from .model import (
     EnumType,
     Function,
@@ -251,23 +254,6 @@ def _looks_itanium_mangled(mangled: str) -> bool:
     if mangled.startswith("__Z"):
         mangled = mangled[1:]
     return mangled.startswith("_Z")
-
-
-def _entity_id_is_extern_c(entity_id: EntityId | None) -> bool:
-    """Whether *entity_id* was built via the ``is_extern_c`` branch of
-    :func:`~abicheck.model.identity.entity_id_for_function`/
-    :func:`~abicheck.model.identity.entity_id_for_variable` (``extra ==
-    ("extern_c",)``).
-
-    :class:`Variable` carries no ``is_extern_c`` field of its own the way
-    :class:`Function` does, so this is the one Darwin-safe signal
-    :func:`_variable_key` has available -- both header-AST backends already
-    route their Darwin-aware ``is_extern_c`` determination (leading-
-    underscore-tolerant, unlike a raw ``mangled == name`` comparison)
-    through this same constructor argument when building a variable's
-    entity id, so reading it back here costs no new computation.
-    """
-    return entity_id is not None and entity_id.extra == ("extern_c",)
 
 
 def _function_key(tu_name: str, fn: Function) -> tuple[str, str]:
