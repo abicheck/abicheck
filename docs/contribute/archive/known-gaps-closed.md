@@ -23,7 +23,7 @@ declaring class to establish whether clients could override the method.
 The `func_noexcept_added` finding remains visible. CastXML extractor
 generation 110 distinguishes method specifiers from annotation text, and
 the comparison ignores unreliable positive method facts in older CastXML
-snapshots. [Compiler and CLI regression](../../../tests/test_noexcept_final_overrides.py)
+snapshots. `tests/test_noexcept_final_overrides.py` covers the compiler and CLI.
 
 ### A failed bundle snapshot build is reported but does not floor the exit code (closed 2026-11-21)
 
