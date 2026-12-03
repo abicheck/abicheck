@@ -19,6 +19,8 @@ from .module_function_exports import (
 )
 from .pack_index_parameters import capture_pack_index_types, restore_pack_index_types
 
+__all__ = ["FUNCTION_FACTS"]
+
 _FunctionFact = tuple[
     ExtensionFact[Any],
     Callable[[Iterable[Function]], Any],
