@@ -20,6 +20,7 @@ from abiforge.model import (
     annotation_blocks,
     expansion_statements,
     member_signature_indirections,
+    member_signature_nested,
     member_signature_returns,
     reflected_member_pointers,
 )
@@ -93,6 +94,17 @@ COMPOSED_RETURNS = Witness(
     + "static_assert(__is_same(decltype(second()), "
     + member_signature_returns.TYPES[1][0].replace("[2][3]", "[3][2]")
     + "));\n",
+    "static assertion failed",
+    debug_flags=("-fvisibility-inlines-hidden",),
+    edition="c++20",
+)
+NESTED_MEMBERS = Witness(
+    member_signature_nested.header,
+    member_signature_nested.TYPES,
+    member_signature_nested.TYPES,
+    member_signature_nested.header((0, 0, 0))
+    + "static_assert(__is_same(decltype(second()), "
+    + "int (boxes::left::Owner::* (boxes::Owner::*)(void) const &)(int) volatile &&));\n",
     "static assertion failed",
     debug_flags=("-fvisibility-inlines-hidden",),
     edition="c++20",
@@ -338,6 +350,13 @@ def main() -> None:
         dest="witness",
         const=COMPOSED_RETURNS,
         help="return callbacks and references to multidimensional arrays",
+    )
+    witness.add_argument(
+        "--nested-members",
+        action="store_const",
+        dest="witness",
+        const=NESTED_MEMBERS,
+        help="return pointers to data members and member functions",
     )
     parser.set_defaults(witness=REFLECTION)
     args = parser.parse_args()

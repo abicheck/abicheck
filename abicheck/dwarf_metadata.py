@@ -687,7 +687,9 @@ def _compute_qualified_type_info(
     if inner is None:
         return (qualifier, None)
     inner_name, size = inner
-    if member := _member_pointer.qualify_member_pointer(die, CU, inner_name, qualifier):
+    if member := _member_pointer.qualify_member_pointer(
+        die, CU, inner_name, lambda d: _resolve_inner_type_name(d, CU, depth, cache)
+    ):
         return (member, size)
     return (f"{qualifier} {inner_name}", size)
 

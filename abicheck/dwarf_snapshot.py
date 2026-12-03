@@ -1601,11 +1601,9 @@ class _DwarfSnapshotBuilder:
             return (f"{inner} &&" if inner else "? &&", size)
 
         if tag in ("DW_TAG_const_type", "DW_TAG_volatile_type", "DW_TAG_restrict_type"):
-            qualifier = tag.split("_")[2].lower()
-            inner_info = self._resolve_inner_info(die, CU, depth)
-            if inner_info is None:
-                return (qualifier, 0)
-            return _format_qualified_type_name(qualifier, inner_info, die, CU)
+            return _format_qualified_type_name(
+                die, CU, lambda d: self._resolve_inner_info(d, CU, depth)
+            )
 
         if tag == "DW_TAG_atomic_type":
             # Spelled "_Atomic" (not the generic tag.split() lowercase form) so

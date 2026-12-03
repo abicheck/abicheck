@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.dwarf_metadata import parse_dwarf_metadata
 from abicheck.serialization import load_snapshot
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.checkers.abicheck import snapshot
@@ -20,6 +21,7 @@ from formal.experiments.reflected_member_pointers import (
     COMPOSED_RETURNS,
     EXPANSION,
     INDIRECTIONS,
+    NESTED_MEMBERS,
     REFLECTION,
     Witness,
     build,
@@ -166,8 +168,8 @@ def test_member_function_signature_preserves_qualified_record_and_enum(
 @pytest.mark.parametrize("compiler", ("g++", "clang++"))
 @pytest.mark.parametrize(
     "witness",
-    (INDIRECTIONS, COMPOSED_RETURNS),
-    ids=("indirect-parameter", "composed-return"),
+    (INDIRECTIONS, COMPOSED_RETURNS, NESTED_MEMBERS),
+    ids=("indirect-parameter", "composed-return", "nested-members"),
 )
 def test_member_function_signature_preserves_scope_through_indirection(
     tmp_path: Path, compiler: str, witness: Witness
@@ -262,3 +264,51 @@ def test_dwarf_member_function_retains_object_and_pointer_qualifiers(
     assert {v.name: v.type for v in saved.declarations.variables} == {
         "exported": f"int (api::Owner::* const)({param}, ...) volatile &&",
     }
+
+
+@pytest.mark.parametrize("compiler", ("g++", "clang++"))
+def test_repeated_member_owner_keeps_outer_const_on_its_own_pointer(
+    tmp_path: Path, compiler: str
+) -> None:
+    if shutil.which(compiler) is None:
+        pytest.skip(f"{compiler} unavailable")
+    library = tmp_path / "libnested.so"
+    expected = (
+        "int (api::Owner::* (api::Owner::* const)(void) volatile &&)(int) const &"
+    )
+    run(
+        [
+            compiler,
+            "-std=c++20",
+            "-pedantic-errors",
+            "-g",
+            "-shared",
+            "-fPIC",
+            "-x",
+            "c++",
+            "-",
+            "-o",
+            library,
+        ],
+        tmp_path,
+        "namespace api { struct Owner {\n"
+        "int inner(int n) const & { return n; }\n"
+        "using Inner = int (Owner::*)(int) const &;\n"
+        "Inner outer() volatile && { return &Owner::inner; }\n"
+        "}; }\n"
+        "using Pointer = decltype(&api::Owner::outer);\n"
+        'extern "C" Pointer const exported;\n'
+        'extern "C" Pointer const exported = &api::Owner::outer;\n'
+        "struct Holder { Pointer const member; };\n"
+        'extern "C" { Holder record{&api::Owner::outer}; }\n'
+        f"static_assert(__is_same(decltype(exported), {expected}));\n",
+    )
+    saved = snapshot(
+        library, [], version="1", is_cxx=True, backend="clang", gcc_options="-std=c++20"
+    )
+    variables = {v.name: v.type for v in saved.declarations.variables}
+    assert variables["exported"] == expected
+    layout = parse_dwarf_metadata(library).structs["Holder"]
+    assert [(field.name, field.type_name) for field in layout.fields] == [
+        ("member", expected)
+    ]

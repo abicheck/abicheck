@@ -172,8 +172,9 @@ suffixes at the corresponding layer. This keeps the qualified record
 names, the member's own qualifiers and the array dimensions in their
 declared order. It reports only the changed factories on ELF and stored
 snapshots. This replay covers fixed C++ arrays and pointers to ordinary
-subroutines. Nonconstant DWARF bounds, vector types and nested
-pointers-to-members retain their existing fallback spelling.
+subroutines. Nonconstant DWARF bounds and vector types retain their
+existing fallback spelling. Nested pointers to members have a
+[separate replay](#member-function-pointers-returning-pointers-to-members).
 
 The [Lean certificate](../../../formal/lean/AbiLean/ReflectedMemberPointers.lean)
 requires **five pairs** for isolated findings, **nine** for the exact
@@ -185,6 +186,37 @@ python -m formal.experiments.reflected_member_pointers composed-full.json --cc g
 python -m formal.experiments.reflected_member_pointers composed-isolated.json --cc g++ --composed-returns --isolated-findings
 python -m formal.experiments.reflected_member_pointers composed-findings.json --cc g++ --composed-returns --findings-only
 python -m formal.experiments.reflected_member_pointers composed-ordered.json --cc g++ --composed-returns --reduced
+```
+
+### Member function pointers returning pointers to members
+
+Two C++20 factories return member function pointers. One member returns
+a pointer to a data member whose record type selects one of two
+namespaces. The other returns a pointer to a member function whose
+owning class selects one of two namespaces. The outer class is fixed.
+The two choices vary independently across direct declarations, aliases,
+`decltype` and macro-spelled `decltype`. GCC and Clang test the exact
+types and reject swapping the inner and outer object qualifiers.
+
+abicheck reads each owner and qualifier at its own DWARF node. It keeps
+the data member's qualified type and the nested function declarator in
+their source-level positions. A separate compiler control uses the same
+class at both levels and verifies the outer pointer's `const` on both
+an exported variable and a record member. The exact findings are checked
+on live ELF and stored snapshots. Unresolved owner or implicit-object
+links still limit what the DWARF reader can recover.
+
+The [Lean certificate](../../../formal/lean/AbiLean/ReflectedMemberPointers.lean)
+requires **five pairs** for isolated changes, **nine** for exact joint
+findings and **16** for preserving ordered types. The full reference
+contains 256 pairs and every schedule checks 12 spelling controls.
+The repeated-owner qualifier control is checked separately.
+
+```bash
+python -m formal.experiments.reflected_member_pointers nested-full.json --cc g++ --nested-members
+python -m formal.experiments.reflected_member_pointers nested-isolated.json --cc g++ --nested-members --isolated-findings
+python -m formal.experiments.reflected_member_pointers nested-findings.json --cc g++ --nested-members --findings-only
+python -m formal.experiments.reflected_member_pointers nested-ordered.json --cc g++ --nested-members --reduced
 ```
 
 ### Annotations and immediate blocks
