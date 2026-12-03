@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
-from abiforge.checkers.abicheck import judged
+from abiforge.checkers.abicheck import CHECKER
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.run.callable_aliases import EDITIONS, _build
 from abiforge.run.single_factors import inspect, run
@@ -132,11 +132,13 @@ def replay(root: Path, cc: str, edition: str, backend: str, *, reduced: bool) ->
     snapshots = [inspect(*release, backend, [flag]) for release in (old, new)]
     if any(not snap.from_headers or snap.ast_producer != backend for snap in snapshots):
         raise ValueError(f"{backend} header evidence unavailable")
-    verdict, _, _, findings = judged(*snapshots)
-    if verdict == "REFUSED":
+    judgement = CHECKER.judge(*snapshots)
+    if judgement.verdict == "REFUSED":
         raise ValueError("abicheck refused the comparison")
     changed = {
-        change.symbol for change in findings if change.kind == "TYPEDEF_BASE_CHANGED"
+        change.symbol
+        for change in judgement.findings
+        if change.kind == "TYPEDEF_BASE_CHANGED"
     }
     return dict(
         edition=edition,
