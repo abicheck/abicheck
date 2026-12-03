@@ -68,7 +68,7 @@ def _prototype_state(exception_types: bool, state: int) -> tuple[str, str]:
     return ("char", "long")[state], ""
 
 
-def _declarations(
+def callable_declarations(
     name: str,
     profile: Profile,
     bits: tuple[int, ...],
@@ -105,8 +105,8 @@ def _cases(exception_types: bool, *, reduced: bool) -> Iterator[Case]:
         yield Case(
             name,
             profile.name,
-            _declarations(name, profile, old[:-1], old[-1], exception_types, 0),
-            _declarations(name, profile, new[:-1], new[-1], exception_types, 0),
+            callable_declarations(name, profile, old[:-1], old[-1], exception_types, 0),
+            callable_declarations(name, profile, new[:-1], new[-1], exception_types, 0),
             old[:-1] != new[:-1],
         )
     convention_pairs = list(
@@ -120,10 +120,10 @@ def _cases(exception_types: bool, *, reduced: bool) -> Iterator[Case]:
         yield Case(
             name,
             profile.name,
-            _declarations(
+            callable_declarations(
                 name, profile, (*parents, old[1]), old[2], exception_types, old[0]
             ),
-            _declarations(
+            callable_declarations(
                 name, profile, (*parents, new[1]), new[2], exception_types, new[0]
             ),
             (old[0] == 2, old[1]) != (new[0] == 2, new[1]),

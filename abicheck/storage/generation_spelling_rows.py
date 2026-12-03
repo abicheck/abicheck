@@ -283,15 +283,14 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "and fields as changes; it is re-dumped"
     ),
     38: GenerationSpellingChange(
-        "no stored spelling changes: a -H directory now expands its headers in "
-        "the header-order canonical order (resolved path as a string, so foo.h "
-        "before foo/bar.h; header_utils.iter_directory_headers). Generation 37 "
-        "sorted by pathlib.Path components (foo/bar.h first), so for a tree "
-        "with a foo.h beside a foo/ directory the aggregate TU included the "
-        "headers in a different order, header_sequence recorded that order, and "
-        "the header-order witness re-dumped in canonical order. Types and "
-        "declarations keep their spellings; only the declared order of such "
-        "trees changes"
+        "no stored spelling changes: a -H directory now expands its headers in the "
+        "header-order canonical order (resolved path as a string, so foo.h before "
+        "foo/bar.h; header_utils.iter_directory_headers). Generation 37 sorted by "
+        "pathlib.Path components (foo/bar.h first), so for a tree with a foo.h "
+        "beside a foo/ directory the aggregate TU included the headers in a "
+        "different order, header_sequence recorded that order, and the header-order "
+        "witness re-dumped in canonical order. Types and declarations keep their "
+        "spellings; only the declared order of such trees changes"
     ),
     39: GenerationSpellingChange(
         "no type or name spelling changes. (1) The castxml backend stores a base "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     117: GenerationSpellingChange("Re-dump for function references and member slots."),
     118: GenerationSpellingChange("Re-dump for template arrays and deeper callables."),
     119: GenerationSpellingChange("Re-dump for calling conventions and four levels."),
+    120: GenerationSpellingChange("Re-dump for deeper structural callable aliases."),
 }

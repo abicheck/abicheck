@@ -323,13 +323,41 @@ as the same convention on that target. Lean requires 16 of 144 pairs
 to preserve the ordered leaf prototype and convention types for each
 fixed profile. Both schedules verify exact compiler type equality and
 fixed ELF exports. The inventory credits the callable declarator
-productions exercised by these GNU extension witnesses. A fifth
-callable level and other non-default conventions remain open.
+productions exercised by these GNU extension witnesses. Other
+non-default conventions remain open.
 [Lean proof](../../../formal/lean/AbiLean/CallableConventionDepth.lean)
 
 ```sh
 python -m abiforge.run.callable_conventions_and_depth convention-depth.json --std c++17 --cc g++ --backend clang
 python -m abiforge.run.callable_conventions_and_depth convention-depth-compact.json --std c++17 --cc g++ --backend clang --reduced
+```
+
+### Deep callable aliases and single prototype edits
+
+The structural renderer uses a work stack for callable parameters and
+return types. It can follow supported declarators past four callable
+levels. The compiler replay checks depths five and eight with free
+function pointer parameters and member function pointers using both
+parameter and return slots. The CLI witness embeds a 32-level chain in a
+signature with a second callback parameter and a callback return. It also
+compiles the types shown in the report for live and saved operands. A
+synthetic AST checks 1,200 levels in the renderer itself.
+
+For depth `d`, the one-edit observation has `2d + 1` values. There is one
+equality control and one row in each direction at each level, with the
+other prototypes held in their fixed default state. Lean proves this
+minimum for every `d`. The reference schedule has `4(2d + 1)` rows per
+profile because it also crosses the old and new leaf spelling. The
+reduced schedules use 11 of 44 rows at depth five and 17 of 68 at depth
+eight. Both schedules also compile selected joint edits that sit outside
+this single-edit observation. [Lean proof](../../../formal/lean/AbiLean/CallableSingleEdits.lean)
+
+Class template specializations in callable slots and conventions such as
+`vectorcall` remain open.
+
+```sh
+python -m abiforge.run.deep_callable_aliases deep-callables.json --std c++17 --cc g++ --backend clang
+python -m abiforge.run.deep_callable_aliases deep-callables-compact.json --std c++17 --cc g++ --backend clang --reduced
 ```
 
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),

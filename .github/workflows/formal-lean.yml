@@ -247,6 +247,8 @@ jobs:
           diff -u ../fixtures/four_callable_levels.csv "$RUNNER_TEMP/four-callable-levels.csv"
           lake env lean --run CallableConventionDepthExport.lean convention > "$RUNNER_TEMP/callable-conventions.csv"
           diff -u ../fixtures/callable_conventions.csv "$RUNNER_TEMP/callable-conventions.csv"
+          lake env lean --run CallableSingleEditsExport.lean > "$RUNNER_TEMP/deep-callable-single-edits.csv"
+          diff -u ../fixtures/deep_callable_single_edits.csv "$RUNNER_TEMP/deep-callable-single-edits.csv"
           lake env lean --run MixedCallableSlotsExport.lean > "$RUNNER_TEMP/mixed-callable-slots.csv"
           diff -u ../fixtures/mixed_callable_slots.csv "$RUNNER_TEMP/mixed-callable-slots.csv"
           lake env lean --run PreprocessingOperatorExport.lean > "$RUNNER_TEMP/preprocessing-operator.csv"

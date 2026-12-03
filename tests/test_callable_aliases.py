@@ -11,6 +11,9 @@ import sys
 import pytest
 
 from abicheck.checker import compare
+from abicheck.extract.headers.clang.nested_callable_aliases import (
+    nested_callable_signature,
+)
 from abicheck.model import AbiSnapshot
 from abicheck.storage.snapshot_codec import decode_snapshot, save_snapshot
 from abiforge.run.callable_alias_chains import replay as replay_chains
@@ -20,6 +23,8 @@ from abiforge.run.callable_composed_declarators import (
     replay as replay_composed,
 )
 from abiforge.run.callable_conventions_and_depth import (
+    Profile,
+    callable_declarations,
     replay as replay_conventions_depth,
 )
 from abiforge.run.callable_sibling_indirections import replay as replay_siblings
@@ -27,6 +32,7 @@ from abiforge.run.callable_template_arrays_and_depth import (
     OWNERS as TEMPLATE_OWNERS,
     replay as replay_template_depth,
 )
+from abiforge.run.deep_callable_aliases import replay as replay_deep
 from abiforge.run.mixed_callable_slots import replay as replay_mixed
 from abiforge.run.nested_callable_aliases import (
     check_alias_replay,
@@ -919,6 +925,82 @@ def test_calling_convention_and_fourth_level_reported_types_compile(tmp_path, ba
         before,
         after,
         dict.fromkeys(expected, True) | dict.fromkeys(equivalent, False),
+    )
+    assert findings & checked == expected
+    _assert_composed_alias_reports(tmp_path, backend, expected, checked)
+
+
+def test_callable_renderer_uses_a_work_stack_at_1200_levels():
+    depth = 1200
+    result = {"kind": "BuiltinType", "type": {"qualType": "int"}}
+    node: dict[str, object] = {"kind": "BuiltinType", "type": {"qualType": "long"}}
+    for _ in range(depth):
+        node = {
+            "kind": "PointerType",
+            "inner": [
+                {"kind": "FunctionProtoType", "cc": "cdecl", "inner": [result, node]}
+            ],
+        }
+    alias = {"kind": "TypeAliasDecl", "inner": [node]}
+    assert nested_callable_signature(alias) == "int (*)(" * depth + "long" + ")" * depth
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+def test_deep_callable_aliases_follow_the_compiler(tmp_path, backend, reduced):
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, GCC, Clang, nm and {backend}")
+    report = replay_deep(tmp_path, "g++", "c++17", backend, reduced=reduced)
+    for depth in (5, 8):
+        depth_rows = [row for row in report["rows"] if row["depth"] == depth]
+        assert sum(not row["joint"] for row in depth_rows) == 2 * (2 * depth + 1) * (
+            1 if reduced else 4
+        )
+        assert sum(row["joint"] for row in depth_rows) == 8
+    assert not [row for row in report["rows"] if row["found"] != row["expected"]]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_deep_callable_reports_compile_with_multiple_prototype_operands(
+    tmp_path, backend
+):
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, GCC, Clang, nm and {backend}")
+    (tmp_path / "owners.hpp").write_text(
+        "#pragma once\nstruct Owner {};\n", encoding="utf-8"
+    )
+    depth = 32
+    profile = Profile(
+        "alternating", tuple(level % 2 == 0 for level in range(depth - 1)), False
+    )
+    common = (
+        "using Stable = int (*)(long);",
+        "using Branch = auto (Owner::*)(short, Stable, Chain) const & -> Stable;",
+    )
+    before = [
+        *callable_declarations("Chain", profile, (0,) * depth, 1, True, 0),
+        *common,
+    ]
+    after = [
+        *callable_declarations("Chain", profile, (0,) * (depth - 1) + (1,), 1, True, 0),
+        *common,
+    ]
+    expected = {"Chain", "Branch"}
+    checked = expected | {"Stable"}
+    findings = check_alias_replay(
+        tmp_path,
+        "g++",
+        "-std=c++17",
+        backend,
+        before,
+        after,
+        dict.fromkeys(expected, True) | {"Stable": False},
     )
     assert findings & checked == expected
     _assert_composed_alias_reports(tmp_path, backend, expected, checked)
