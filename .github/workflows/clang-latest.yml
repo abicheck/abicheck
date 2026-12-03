@@ -43,10 +43,12 @@ on:
     paths:
       - 'abicheck/extract/**'
       - 'abicheck/dumper*.py'
+      - 'abicheck/buildsource/source_extractors/clang*.py'
       - 'tests/*clang*'
       - 'tests/test_family_f8_target_parity.py'
       - 'tests/test_family_f8_catalog_backend_parity.py'
       - 'tests/test_header_backend_parity_probes_integration.py'
+      - 'tests/test_structured_bindings.py'
       - 'tests/conftest.py'
       - 'tests/validate_examples.py'
       - 'tests/_validate_examples_cli.py'
@@ -64,10 +66,12 @@ on:
     paths:
       - 'abicheck/extract/**'
       - 'abicheck/dumper*.py'
+      - 'abicheck/buildsource/source_extractors/clang*.py'
       - 'tests/*clang*'
       - 'tests/test_family_f8_target_parity.py'
       - 'tests/test_family_f8_catalog_backend_parity.py'
       - 'tests/test_header_backend_parity_probes_integration.py'
+      - 'tests/test_structured_bindings.py'
       - 'tests/conftest.py'
       - 'tests/validate_examples.py'
       - 'tests/_validate_examples_cli.py'
@@ -99,6 +103,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      id-token: write  # Codecov OIDC upload (latest toolchain)
     strategy:
       fail-fast: false
       matrix:
@@ -196,8 +201,18 @@ jobs:
           # The non-slow tests in these files (1112 on clang 18); a floor well
           # above any skip-only run catches a clang that failed to install.
           ABICHECK_MIN_EXECUTED: '800'
-          PYTEST_ADDOPTS: -n auto --dist worksteal -rs
+          PYTEST_ADDOPTS: >-
+            -n auto --dist worksteal -rs
+            ${{ matrix.leg == 'latest' && '--cov=abicheck --cov-report=xml:coverage-clang.xml' || '' }}
         run: python scripts/verify.py --profile full --only clang-sensitive --require-complete
+      - name: Upload latest Clang coverage to Codecov
+        if: ${{ always() && matrix.leg == 'latest' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7
+        with:
+          use_oidc: true
+          files: coverage-clang.xml
+          flags: integration
+          fail_ci_if_error: false
       - name: Catalog subset (built and checked with this clang)
         if: success() || failure()
         env:

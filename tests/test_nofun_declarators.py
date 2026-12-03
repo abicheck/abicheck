@@ -116,7 +116,7 @@ def test_noexcept_before_arrow_belongs_to_the_factory(tmp_path: Path) -> None:
             root,
             (int(inner), 0, 0),
             "clang++",
-            "-std=c++2c",
+            "-std=c++17",
             "clang",
             make_header=lambda _: contents,
             types=types,
@@ -130,7 +130,7 @@ def test_noexcept_before_arrow_belongs_to_the_factory(tmp_path: Path) -> None:
         run(
             [
                 "clang++",
-                "-std=c++2c",
+                "-std=c++17",
                 "-pedantic-errors",
                 "-fsyntax-only",
                 "-x",
@@ -147,7 +147,7 @@ def test_noexcept_before_arrow_belongs_to_the_factory(tmp_path: Path) -> None:
             version=root.name,
             is_cxx=True,
             backend="castxml",
-            gcc_options="-std=c++2c",
+            gcc_options="-std=c++17",
         )
         assert castxml.ast_producer == "castxml"
         for recorded in (clang, castxml):

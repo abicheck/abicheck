@@ -37,9 +37,10 @@ pytestmark = [
 def test_reports_qualified_default_changes_from_live_and_stored_headers(
     tmp_path: Path, backend: str, variable_and_concept: bool
 ) -> None:
-    std = std_flag_for_driver("clang++", STANDARD_BY_NAME["c++26"])
+    edition = "c++17" if backend == "castxml" else "c++26"
+    std = std_flag_for_driver("clang++", STANDARD_BY_NAME[edition])
     if std is None:
-        pytest.skip("Clang has no C++26 mode")
+        pytest.skip(f"Clang has no {edition} mode")
     if variable_and_concept and not supports_variable_and_concept_templates(
         tmp_path, "clang++", f"-std={std}"
     ):
@@ -100,7 +101,7 @@ def test_reports_qualified_default_changes_from_live_and_stored_headers(
                 "--set",
                 f"compile.frontend={backend}",
                 "--set",
-                "compile.std=c++26",
+                f"compile.std={edition}",
             )
             == expected
         )

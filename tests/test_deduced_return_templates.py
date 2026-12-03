@@ -49,7 +49,7 @@ def test_deduced_return_join_respects_target_and_asm_label(
 )
 def test_ctad_returns_survive_castxml_comparison(tmp_path: Path) -> None:
     old, equivalent, new = [
-        build(tmp_path / label, state, "clang++", "-std=c++2c", "castxml")[0]
+        build(tmp_path / label, state, "clang++", "-std=c++17", "castxml")[0]
         for label, state in (
             ("old", (1, 0, 0)),
             ("equivalent", (1, 0, 3)),
@@ -97,7 +97,7 @@ def test_ctad_returns_survive_castxml_comparison(tmp_path: Path) -> None:
             "--set",
             "compile.frontend=castxml",
             "--set",
-            "compile.std=c++26",
+            "compile.std=c++17",
         )
         == expected
     )

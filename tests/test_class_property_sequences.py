@@ -36,12 +36,12 @@ def test_annotation_final_text_preserves_derivation(tmp_path: Path) -> None:
         ("sealed", (True, False, 3), False),
     ):
         api, library = build_release(
-            tmp_path / label, "clang++", "-std=c++2c", header(state)
+            tmp_path / label, "clang++", "-std=c++17", header(state)
         )
         consumer = subprocess.run(
             [
                 "clang++",
-                "-std=c++2c",
+                "-std=c++17",
                 "-pedantic-errors",
                 "-include",
                 str(api),
@@ -66,7 +66,7 @@ def test_annotation_final_text_preserves_derivation(tmp_path: Path) -> None:
                 version=label,
                 is_cxx=True,
                 backend="castxml",
-                gcc_options="-std=c++2c",
+                gcc_options="-std=c++17",
             ),
             stored,
         )
@@ -90,7 +90,7 @@ def test_annotation_final_text_preserves_derivation(tmp_path: Path) -> None:
                 "--set",
                 "compile.frontend=castxml",
                 "--set",
-                "compile.std=c++26",
+                "compile.std=c++17",
             ),
         ):
             report = tmp_path / "report.json"

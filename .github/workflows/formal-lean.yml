@@ -508,7 +508,7 @@ jobs:
   language-scenarios:
     name: Language and upgrade witnesses (${{ matrix.cc }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       matrix:
         include:
@@ -738,11 +738,33 @@ jobs:
           python -m formal.experiments.mixed_upgrade --cc "$CC" > "$RUNNER_TEMP/language/upgrades.json"
           python -m formal.experiments.language_evidence "$RUNNER_TEMP/language/evidence.json" --cc "$CC" --cxx "$CXX" --family "$CC" --operator-records "$RUNNER_TEMP/language/records" ${selection[@]+"${selection[@]}"}
           python -m abiforge.coverage report "$RUNNER_TEMP/language/records" --check-floor language-scenarios
-      - name: Replay enum imports and C++26 pack indexing
-        if: github.event_name == 'pull_request' && matrix.cc == 'clang'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: always()
+        with:
+          name: language-scenarios-${{ matrix.cc }}
+          path: ${{ runner.temp }}/language/
+
+  cxx26-witnesses:
+    name: C++26 language witnesses
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-system-deps
+        with:
+          packages: clang-19 g++-14 binutils
+      - uses: ./.github/actions/setup-castxml
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - name: Replay C++26 language witnesses
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/clang-19"
+          mkdir -p "$RUNNER_TEMP/language" "$RUNNER_TEMP/clang-19"
           ln -s "$(command -v clang-19)" "$RUNNER_TEMP/clang-19/clang"
           ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/clang-19/clang++"
           ln -s "$(command -v g++-14)" "$RUNNER_TEMP/clang-19/g++"
@@ -898,7 +920,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
         with:
-          name: language-scenarios-${{ matrix.cc }}
+          name: language-scenarios-cxx26
           path: ${{ runner.temp }}/language/
 
   registered-client-audit:

@@ -22,6 +22,7 @@ from abicheck.buildsource.source_extractors.clang_nodes import (
     _signature,
     _subtree_hash,
 )
+from abicheck.model.execution_cache import REFERENCE_MODE_ENV_VAR, cache_stats
 from abicheck.model.graph_entity_identity import signature_key
 from abicheck.workflows.ownership_request import (
     with_target_roots,
@@ -49,6 +50,7 @@ def _return_pack_size(name: str) -> dict:
 
 def test_pack_init_capture_reads_only_direct_tokens_in_its_source(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     header = tmp_path / "bindings.hpp"
     source = "// λ\n[&...local = items]".encode()
@@ -58,7 +60,16 @@ def test_pack_init_capture_reads_only_direct_tokens_in_its_source(
     alias = {"offset": source.index(b"local"), "tokLen": 5}
     initializer = {"offset": source.index(b"items"), "tokLen": 5}
     reference = {"kind": "BindingDecl", "name": "items"}
+    name = f"{CaptureSource.__module__}.CaptureSource.data"
+    monkeypatch.delenv(REFERENCE_MODE_ENV_VAR, raising=False)
+    before = cache_stats()[name]
     assert capture_source.alias(opening, alias, initializer, reference) == "local"
+    assert capture_source.alias(opening, alias, initializer, reference) == "local"
+    warmed = cache_stats()[name]
+    assert warmed["hits"] > before["hits"]
+    monkeypatch.setenv(REFERENCE_MODE_ENV_VAR, "1")
+    assert capture_source.alias(opening, alias, initializer, reference) == "local"
+    assert cache_stats()[name]["bypasses"] > warmed["bypasses"]
     foreign = {**alias, "file": "other.hpp"}
     expanded = {**alias, "spellingLoc": alias}
     assert capture_source.alias(opening, foreign, initializer, reference) is None
