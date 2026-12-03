@@ -3,12 +3,18 @@
 abiforge's core (the space model, the edit operators, their declared ground
 truth, the compiler/execution oracle and the coverage accounting) is written
 from the C/C++ language and platform ABI rules, not from any checker. A
-checker under test plugs in through an adapter that answers four questions:
+checker under test plugs in through an adapter in ``checkers/``. Three seams
+keep the rest of abiforge free of abicheck's types:
 
-* ``snapshot`` -- what the checker records for one built library;
-* ``answer`` -- its verdict and finding kinds for an old/new pair;
-* ``kind_catalog`` -- the finding vocabulary it can report (for coverage);
-* ``header_backend_problem`` -- why one of its header backends cannot run here.
+* ``protocol.Checker`` -- ``judge(old, new) -> Judgement``: the verdict, finding
+  kinds and entity-attributed findings for an old/new pair. The harness and the
+  run modules depend on this seam only; ``CHECKER`` here implements it;
+* ``kind_catalog`` -- the taxonomy facts (default verdicts, ``observable_at``,
+  binary-gated kinds, the finding vocabulary) that ``model/`` and ``operators/``
+  read;
+* ``snapshot``, ``header_backend_problem`` and the diagnostics (``answer``,
+  ``function_findings``, ``debug_evidence``) -- building a snapshot, probing a
+  backend, and explaining a failing cell.
 
 The operators' expectations are spelled in abicheck's ``ChangeKind``
 vocabulary today; a second checker needs a translation of that vocabulary
@@ -22,11 +28,11 @@ from __future__ import annotations
 
 import os
 import subprocess
-from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from abiforge.checkers.protocol import Checker, Judgement
 from abiforge.model.finding import Finding
 
 if TYPE_CHECKING:
@@ -40,27 +46,6 @@ REFUSED = "REFUSED"
 #: Run the checker's full public dump workflow instead of its library entry
 #: point (record-layout enrichment included).
 PUBLIC_DUMP_ENV = "ABICHECK_EDIT_CORPUS_PUBLIC_DUMP"
-
-
-def elf_export_names(path: Path) -> tuple[str, set[str]]:
-    """The reader's SONAME and versioned dynamic exports."""
-    from abicheck.elf_metadata import parse_elf_metadata
-
-    metadata = parse_elf_metadata(path)
-    names = set()
-    for symbol in metadata.symbols:
-        name = symbol.name
-        if symbol.version:
-            name += ("@@" if symbol.is_default else "@") + symbol.version
-        names.add(name)
-    return metadata.soname, names
-
-
-def pe_export_names(path: Path) -> list[tuple[str, int]]:
-    """Return name and ordinal together, retaining aliases and nameless exports."""
-    from abicheck.pe_metadata import parse_pe_metadata
-
-    return [(entry.name, entry.ordinal) for entry in parse_pe_metadata(path).exports]
 
 
 def snapshot(
@@ -243,14 +228,13 @@ def _judge(old: AbiSnapshot, new: AbiSnapshot) -> DiffResult:
     return compare_snapshots(old, new, extra_changes=extra)
 
 
-def judged(
-    old: AbiSnapshot, new: AbiSnapshot
-) -> tuple[str, frozenset[str], frozenset[str], tuple[Finding, ...]]:
-    """(verdict name, ChangeKind names, kinds whose ADR-084 downgrade is
-    disclosed, each finding with the entity it is attributed to).
+def _judge_pair(old: AbiSnapshot, new: AbiSnapshot) -> Judgement:
+    """abicheck's judgement of an old/new pair: its verdict, the kinds it reports,
+    the kinds whose ADR-084 downgrade is disclosed, and each finding with the
+    entity it is attributed to.
 
-    ``REFUSED`` plus the error type on refusal, with nothing disclosed and no
-    findings.
+    A refusal (``AbicheckError``, e.g. a profile mismatch) is abicheck's answer:
+    ``REFUSED`` plus the error type, with nothing disclosed and no findings.
     """
     from abicheck.errors import AbicheckError
     from abicheck.policy.binary_gate_marker import BINARY_GATE_RULE_ID
@@ -259,14 +243,25 @@ def judged(
     try:
         result = _judge(old, new)
     except AbicheckError as exc:
-        return REFUSED, frozenset({type(exc).__name__}), frozenset(), ()
+        return Judgement(REFUSED, frozenset({type(exc).__name__}), frozenset(), ())
     kinds = frozenset(ch.kind.name for ch in result.changes)
     disclosed = frozenset(
         ch.kind.name
         for ch in result.changes
         if ch.modulation_rule == BINARY_GATE_RULE_ID
     )
-    return result.verdict.name, kinds, disclosed, _findings(result)
+    return Judgement(result.verdict.name, kinds, disclosed, _findings(result))
+
+
+class AbicheckChecker:
+    """The abicheck adapter, as abiforge's ``Checker`` protocol."""
+
+    def judge(self, old: AbiSnapshot, new: AbiSnapshot) -> Judgement:
+        return _judge_pair(old, new)
+
+
+#: The one abicheck adapter instance the harness and the run modules judge with.
+CHECKER: Checker[AbiSnapshot] = AbicheckChecker()
 
 
 def _findings(result: DiffResult) -> tuple[Finding, ...]:
@@ -307,8 +302,8 @@ def answer(old: AbiSnapshot, new: AbiSnapshot) -> tuple[str, frozenset[str]]:
     A refusal (``abicheck.errors.AbicheckError``, e.g. a profile mismatch) is
     abicheck's answer, not a harness failure: it is neither clean nor a break.
     """
-    verdict, kinds, _disclosed, _findings_ = judged(old, new)
-    return verdict, kinds
+    judgement = CHECKER.judge(old, new)
+    return judgement.verdict, judgement.kinds
 
 
 def debug_evidence(snap: AbiSnapshot) -> str:
@@ -365,45 +360,6 @@ def _build_data_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change] | No
     return list(extra or ())
 
 
-def kind_names() -> tuple[str, ...]:
-    """Every finding kind abicheck can report (``ChangeKind`` names)."""
-    from abicheck.model.change_catalog.kinds import ChangeKind
-
-    return tuple(k.name for k in ChangeKind)
-
-
-def kind_catalog() -> Iterator[tuple[str, str, str]]:
-    """(name, value, taxonomy module) for every ``ChangeKind``.
-
-    The taxonomy module is the catalog file that declares the kind
-    (``build``, ``platform``, ``symbols``, ``types``, ...), which the coverage
-    report uses to place a kind in a scope bucket.
-    """
-    from abicheck.model.change_catalog import (
-        build,
-        disposition,
-        platform,
-        source,
-        source_graph_risk,
-        symbols,
-        types,
-    )
-    from abicheck.model.change_catalog.kinds import ChangeKind
-
-    modules = {
-        "build": build.BUILD_ENTRIES,
-        "disposition": disposition.DISPOSITION_ENTRIES,
-        "platform": platform.PLATFORM_ENTRIES,
-        "source": source.SOURCE_ENTRIES,
-        "source_graph_risk": source_graph_risk.SOURCE_GRAPH_RISK_ENTRIES,
-        "symbols": symbols.SYMBOLS_ENTRIES,
-        "types": types.TYPES_ENTRIES,
-    }
-    module_of = {e.kind: mod for mod, entries in modules.items() for e in entries}
-    for k in ChangeKind:
-        yield k.name, k.value, module_of[k.value]
-
-
 def header_backend_problem(backend: str, driver: str, lang: str) -> str | None:
     """Why abicheck's *backend* header backend cannot run on this host, or None.
 
@@ -420,91 +376,3 @@ def header_backend_problem(backend: str, driver: str, lang: str) -> str | None:
     except (SnapshotError, OSError, subprocess.SubprocessError) as exc:
         return f"gcc header backend: {str(exc).splitlines()[0]}"
     return None
-
-
-@dataclass(frozen=True)
-class ObservableSpec:
-    """One ``Observability`` of a kind: its minimal evidence configurations.
-
-    ``alternatives`` are frozensets of evidence atoms (``"B"``, ``"D"``, ``"H"``,
-    ``"BD"``, ``"S"``, ``"G"``), an antichain. ``platform`` and ``language``
-    restrict the spec to some values of those axes (``None`` = every value).
-    """
-
-    alternatives: frozenset[frozenset[str]]
-    platform: frozenset[str] | None = None
-    language: frozenset[str] | None = None
-    arch: frozenset[str] | None = None
-
-
-def default_verdict(kind_name: str) -> str | None:
-    """The catalog's ``default_verdict`` of ``ChangeKind`` *kind_name*, or None."""
-    from abicheck.model.change_catalog.assembled import REGISTRY
-    from abicheck.model.change_catalog.kinds import ChangeKind
-
-    meta = REGISTRY.get(ChangeKind[kind_name].value)
-    return None if meta is None else meta.default_verdict.name
-
-
-def binary_gated_kind_names() -> frozenset[str]:
-    """The kinds ADR-084 caps to COMPATIBLE_WITH_RISK at binary or DWARF depth.
-
-    The policy's own set (``BINARY_GATED``): a binary-producible kind whose
-    API_BREAK verdict needs header or source evidence to be backed.
-    """
-    from abicheck.policy.binary_gated_contract import BINARY_GATED
-
-    return frozenset(k.name for k in BINARY_GATED)
-
-
-def observable_at(kind_name: str) -> tuple[ObservableSpec, ...] | None:
-    """The ``observable_at`` of ``ChangeKind`` *kind_name*, or None when UNCLASSIFIED.
-
-    None is a value, not an empty answer: the kind has no declared minimal
-    configuration, so a cell cannot be built for it from its metadata.
-    """
-    from abicheck.model.change_catalog.assembled import REGISTRY
-    from abicheck.model.change_catalog.kinds import ChangeKind
-
-    meta = REGISTRY.get(ChangeKind[kind_name].value)
-    if meta is None or not isinstance(meta.observable_at, tuple):
-        return None
-    return tuple(
-        ObservableSpec(
-            alternatives=frozenset(
-                frozenset(str(s.value) for s in alt) for alt in obs.alternatives
-            ),
-            platform=(
-                None
-                if obs.condition is None or obs.condition.platform is None
-                else frozenset(str(p.value) for p in obs.condition.platform)
-            ),
-            language=(
-                None
-                if obs.condition is None or obs.condition.language is None
-                else frozenset(str(x.value) for x in obs.condition.language)
-            ),
-            arch=(
-                None
-                if obs.condition is None or obs.condition.arch is None
-                else frozenset(str(a.value) for a in obs.condition.arch)
-            ),
-        )
-        for obs in meta.observable_at
-    )
-
-
-def record_return_exports(path: Path, exports: set[str], record_name: str) -> set[str]:
-    """Read compiler-confirmed by-value returns from a stored checker snapshot."""
-    from abicheck.serialization import load_snapshot
-
-    return {
-        f.mangled
-        for f in load_snapshot(path).declarations.functions
-        if f.mangled in exports
-        and f.return_by_value_fact is not None
-        and f.return_by_value_fact.value is True
-        and f.return_type_identities_fact is not None
-        and f.return_type_identities_fact.is_present
-        and record_name in (f.return_type_identities_fact.value or ())
-    }

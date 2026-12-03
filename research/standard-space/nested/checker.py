@@ -3,7 +3,7 @@
 import os
 import subprocess
 
-from abiforge.checkers.abicheck import judged, snapshot
+from abiforge.checkers.abicheck import CHECKER, snapshot
 from abiforge.run.map_probe import run_probe
 
 
@@ -62,7 +62,13 @@ def measure(root, backend):
             env={**os.environ, "LD_LIBRARY_PATH": str(path)},
         )
         expected = "11 29 47" if width <= 4 else "11 0 29" if width <= 8 else "11 0 0"
-        verdict, _, _, findings = judged(baseline, snap)
+        _judgement = CHECKER.judge(baseline, snap)
+        verdict, _, _, findings = (
+            _judgement.verdict,
+            _judgement.kinds,
+            _judgement.disclosed,
+            _judgement.findings,
+        )
         observed = {(f.kind, f.symbol) for f in findings}
         row = dict(
             width=width,

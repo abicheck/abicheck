@@ -11,7 +11,7 @@ from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from abiforge.checkers.abicheck import judged
+from abiforge.checkers.abicheck import CHECKER
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.line_markers import FILES, GRAMMAR_HEAD, LINES, header
 from abiforge.run.single_factors import inspect, run
@@ -106,7 +106,8 @@ def _check(
         )
         if a != b
     )
-    verdict, _, _, findings = judged(old, new)
+    judgement = CHECKER.judge(old, new)
+    verdict, findings = judgement.verdict, judgement.findings
     actual = Counter((f.kind, f.symbol, f.old_value, f.new_value) for f in findings)
     if actual != expected or verdict != ("API_BREAK" if expected else "NO_CHANGE"):
         raise ValueError(
