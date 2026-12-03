@@ -53,21 +53,15 @@ from .extension_fact_catalog import (
     PACK_INDEX_CONSTANT_VALUES,
     PLAIN_CHAR_ENCODINGS,
     RECORD_CALL_TRAITS,
-    RESOLVED_PACK_INDEX_PARAMETERS,
     STD_REEXPORTS,
     TYPEDEF_ORIGINS,
     ExtensionFact,
     ExtensionFactRegistry,
     ReaderSemantics,
 )
+from .function_extension_values import FUNCTION_EXTENSION_FACTS
 from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
-from .module_function_exports import (
-    MODULE_FUNCTION_EXPORTS,
-    capture_module_exports,
-    restore_module_exports,
-)
 from .module_reexports import MODULE_REEXPORTS
-from .pack_index_parameters import capture_pack_index_types, restore_pack_index_types
 from .record_extension_values import capture_record_values
 from .wire_extensions import (
     EXTENSIONS_KEY,
@@ -407,18 +401,14 @@ def sync_model_extension_facts(snap: Any) -> None:
     _sync_bitfield_units(snap)
     encode_noexcept_unobserved(snap)
     _sync_final_member_functions(snap)
-    if _blocked_reason(snap, MODULE_FUNCTION_EXPORTS.section) is None:
-        module_exports = capture_module_exports(snap.declarations.functions)
-        if module_exports:
-            write_extension_fact(snap, MODULE_FUNCTION_EXPORTS, module_exports)
-        else:
-            _drop_extension_fact(snap, MODULE_FUNCTION_EXPORTS)
-    if _blocked_reason(snap, RESOLVED_PACK_INDEX_PARAMETERS.section) is None:
-        rows = capture_pack_index_types(snap.declarations.functions)
+    for descriptor, capture, _, _ in FUNCTION_EXTENSION_FACTS:
+        if _blocked_reason(snap, descriptor.section) is not None:
+            continue
+        rows = capture(snap.declarations.functions)
         if rows:
-            write_extension_fact(snap, RESOLVED_PACK_INDEX_PARAMETERS, rows)
+            write_extension_fact(snap, descriptor, rows)
         else:
-            _drop_extension_fact(snap, RESOLVED_PACK_INDEX_PARAMETERS)
+            _drop_extension_fact(snap, descriptor)
     for attr, descriptor in _RECORD_FACTS:
         if _blocked_reason(snap, descriptor.section) is not None:
             continue
@@ -705,20 +695,15 @@ def apply_model_extension_facts(snap: Any) -> None:
     _apply_stack_protector_census(snap)
     decode_noexcept_unobserved(snap)
     _apply_final_member_functions(snap)
-    module_exports = read_extension_fact(snap, MODULE_FUNCTION_EXPORTS)
-    if module_exports.is_present and module_exports.value is not None:
-        restore_module_exports(snap.declarations.functions, module_exports.value)
-    elif (
-        module_exports.status is FactStatus.FAILED
-        and _blocked_reason(snap, MODULE_FUNCTION_EXPORTS.section) is None
-    ):
-        raise SnapshotError("unreadable module function exports")
-    pack_parameters = read_extension_fact(snap, RESOLVED_PACK_INDEX_PARAMETERS)
-    if pack_parameters.is_present and pack_parameters.value is not None:
-        restore_pack_index_types(snap.declarations.functions, pack_parameters.value)
-    elif pack_parameters.status == FactStatus.FAILED:
-        if _blocked_reason(snap, RESOLVED_PACK_INDEX_PARAMETERS.section) is None:
-            raise SnapshotError("unreadable pack-index parameter types")
+    for descriptor, _, restore, label in FUNCTION_EXTENSION_FACTS:
+        value = read_extension_fact(snap, descriptor)
+        if value.is_present and value.value is not None:
+            restore(snap.declarations.functions, value.value)
+        elif (
+            value.status is FactStatus.FAILED
+            and _blocked_reason(snap, descriptor.section) is None
+        ):
+            raise SnapshotError(f"unreadable {label}")
     for attr, descriptor in _RECORD_FACTS:
         traits = read_extension_fact(snap, descriptor)
         if traits.is_present and traits.value is not None:

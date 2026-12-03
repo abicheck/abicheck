@@ -105,6 +105,7 @@ def canonical_cv_qualification(spellings: Iterable[str]) -> tuple[str, ...]:
 #: declaration order. Defined here because that module imports this one.
 SIGNATURE_FIELDS = (
     "return_type_spelling",
+    "resolved_pack_index_return",
     "parameter_type_spellings",
     "resolved_pack_index_types",
     "parameter_kinds",
@@ -237,6 +238,7 @@ class CanonicalEntity:
     #: one ``ParamKind`` value per parameter, ``""`` where the producer did not
     #: establish that parameter's kind. See ``model/semantic_ir_function_signature.py``.
     return_type_spelling: Fact[str] = _NOT_COLLECTED
+    resolved_pack_index_return: Fact[str] = _NOT_COLLECTED
     parameter_type_spellings: Fact[tuple[str, ...]] = _NOT_COLLECTED
     resolved_pack_index_types: Fact[tuple[str | None, ...]] = _NOT_COLLECTED
     parameter_kinds: Fact[tuple[str, ...]] = _NOT_COLLECTED

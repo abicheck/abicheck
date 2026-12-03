@@ -280,14 +280,20 @@ def test_inventory_emits_edition_specific_receipts_and_scoped_proofs(
     sources = inventory["c++11"]["evidence"]["simple-type-specifier"]
     assert any("paired-client-results.csv#L" in entry["source"] for entry in sources)
     assert "simple-type-specifier" not in inventory["c++11"]["reduced_heads"]
-    callable_pack = [
+    pack_proofs = [
         entry
         for entry in inventory["c++26"]["evidence"]["pack-index-specifier"]
-        if entry["source"] == "abiforge/run/pack_index_callable.py"
+        if entry["source"]
+        in {"abiforge/run/pack_index_callable.py", "abiforge/run/pack_index_returns.py"}
     ]
-    assert len(callable_pack) == 1
-    [proof] = callable_pack[0]["certificates"]
-    assert (proof["reference"], proof["minimum"]) == (64, 16)
+    assert len(pack_proofs) == 2
+    assert {entry["source"] for entry in pack_proofs} == {
+        "abiforge/run/pack_index_callable.py",
+        "abiforge/run/pack_index_returns.py",
+    }
+    for entry in pack_proofs:
+        [proof] = entry["certificates"]
+        assert (proof["reference"], proof["minimum"]) == (64, 16)
 
 
 def test_inventory_distinguishes_full_schedule_from_missing_certificate():

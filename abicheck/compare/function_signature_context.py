@@ -35,6 +35,7 @@ class FunctionSignature:
     resolved_pack_index_types: tuple[str | None, ...] | None = None
     resolved_enum_types: tuple[str | None, ...] | None = None
     resolved_return_spelling: str | None = None
+    resolved_pack_index_return: str | None = None
 
 
 def contextual_signature(

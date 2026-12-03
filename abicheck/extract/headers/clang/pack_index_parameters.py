@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Resolve concrete pack-index aliases used as C-linkage parameters."""
+"""Resolve concrete pack-index aliases used in C-linkage signatures."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ _QUALIFIED = r"((?:::)?(?:[A-Za-z_]\w*::)+[A-Za-z_]\w*)"
 _POINTER = re.compile(rf"{_QUALIFIED}\s*\*")
 _ARRAY_REF = re.compile(rf"{_QUALIFIED}\s*\(&\)\[(\d+)\]")
 _CALLBACK = re.compile(rf"void \(\*\)\({_QUALIFIED}\)")
+_RETURN = re.compile(rf"{_QUALIFIED}\s*(&&|[&*])?")
 
 
 class PackIndexAliases:
@@ -32,6 +33,14 @@ class PackIndexAliases:
             if isinstance(node_id := alias.node.get("id"), str):
                 self.by_id[node_id] = target
             self.by_name[qualified_name(alias)] = target
+
+    def resolve_return(self, spelling: str) -> str | None:
+        """Resolve a qualified scalar alias with at most one outer indirection."""
+        if self.by_name and (match := _RETURN.fullmatch(spelling)):
+            target = self.by_name.get(match[1].removeprefix("::"))
+            if target and not any(char in target for char in "*&()[]"):
+                return f"{target} {match[2]}" if match[2] else target
+        return None
 
     def resolve(self, param: Mapping[str, Any], *, global_scope: bool) -> str | None:
         if not self.by_id:

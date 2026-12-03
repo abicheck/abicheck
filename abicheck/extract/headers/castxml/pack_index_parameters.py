@@ -1,10 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Render the resolved pack-index leaf of supported parameter declarators."""
+"""Render the resolved pack-index leaf of supported signature declarators."""
 
 from __future__ import annotations
 
 from ....model.fundamental_type import is_fundamental_type_spelling
 from .context import CastxmlParserContext
+
+_RETURN_INDIRECTION = {
+    "PointerType": "*",
+    "ReferenceType": "&",
+    "RValueReferenceType": "&&",
+}
 
 
 def _target(ctx: CastxmlParserContext, type_id: str) -> str | None:
@@ -54,4 +60,18 @@ def pack_index_parameter_type(ctx: CastxmlParserContext, type_id: str) -> str | 
         return None
     if target := _target(ctx, nested[0].get("type", "")):
         return f"void (*)({target})"
+    return None
+
+
+def pack_index_return_type(ctx: CastxmlParserContext, type_id: str) -> str | None:
+    """Resolve a scalar alias under at most one pointer or reference."""
+    if not ctx.vector_spellings:
+        return None
+    node = ctx.resolve(type_id)
+    operator = _RETURN_INDIRECTION.get(node.tag, "") if node is not None else ""
+    if node is not None and operator:
+        type_id = node.get("type", "")
+    target = _target(ctx, type_id)
+    if target and not any(char in target for char in "*&()[]"):
+        return f"{target} {operator}" if operator else target
     return None

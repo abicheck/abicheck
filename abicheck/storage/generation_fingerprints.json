@@ -114,13 +114,13 @@
       "abicheck/extract/headers/castxml/enums.py": "e616c768543061d71812378dd92cbcb7b8d00afbb734bcb7b4b5334ee34042aa",
       "abicheck/extract/headers/castxml/explicit_instantiation.py": "02efd130ec0654aa7e4fb684b83c2be6c2273c85d58a6b6ca8fd1c90221e1616",
       "abicheck/extract/headers/castxml/function_type_cc.py": "629328f9a0e9c3842ef43c05e11ef3f781b9f5c351e3f14638ce54b91e36405a",
-      "abicheck/extract/headers/castxml/functions.py": "e5e27c23973c8e4908062c051a11234eb3d8889ee4fb08b2e6832da72a9a6826",
+      "abicheck/extract/headers/castxml/functions.py": "5a0da0fc6d00874489ab91414b93099faa47f6753986ba13d83fb3cb1f7f9427",
       "abicheck/extract/headers/castxml/hidden_declarations.py": "500abf62faa042e1c33a3ef3897557e263f0c7b1060b60c323d8d34895f5b057",
       "abicheck/extract/headers/castxml/inline_variables.py": "60ee92e7a810d81f113a6f5fb4f218ea6287258948dc9a838fbdef37ef37ea32",
       "abicheck/extract/headers/castxml/location.py": "c986049bdd15b4d3319991abac468eb7c34ef812a9b10495f72fb52fba6c1d8a",
       "abicheck/extract/headers/castxml/names.py": "038abc55f72f11185c0a5ec48d57bff95a1ab894380f7978b6187cd76b044796",
       "abicheck/extract/headers/castxml/out_of_line_inline.py": "79be984938819c77feb6ed867552f99e0245f0ff0fce78cf57b2cb7198730246",
-      "abicheck/extract/headers/castxml/pack_index_parameters.py": "0b8bdd99fbb4ed6c989a1e3b0c6b59e00c1d547b1fda86757d959e62f827854b",
+      "abicheck/extract/headers/castxml/pack_index_parameters.py": "28be8d396bce2c4c3d9d16182d1a05ca9b64da88a1f26e3a8c1d6551a4e765f6",
       "abicheck/extract/headers/castxml/policy.py": "b27a307ee46d795782c19935581f69cda9f092e89225e2a2582043147967daa5",
       "abicheck/extract/headers/castxml/preprocessed_text.py": "b6c1eb071848ae231e5f0190b36ef73fdcc025f8714203f86c262a92156cb1bc",
       "abicheck/extract/headers/castxml/probe.py": "525ded3c75b147300cfaa460ce8acd62f87533859ff152e2b1f76c4302999bb0",
@@ -156,7 +156,7 @@
       "abicheck/extract/headers/clang/explicit_specifier.py": "f4046b43deadd4af7da2e13717039b84cfdb56685c5b871005d31cb625e8a8db",
       "abicheck/extract/headers/clang/expr.py": "da2554d914f005f8525e0a411b36e93e3dd3dc80957cc7597245c9257b875994",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
-      "abicheck/extract/headers/clang/functions.py": "a25e34af666d502581ab5e84e9e2966e0bdf06996a8c7a41d46614320fd97228",
+      "abicheck/extract/headers/clang/functions.py": "96508d1baffa15fff84fc6ec4a0cfd86b768918ab273d048c4b6261ab2fa4375",
       "abicheck/extract/headers/clang/inline_semantics.py": "8284b543b4fa45da23c50fee0f16fd11dab8c43cf43f1cf07334572a822ad04d",
       "abicheck/extract/headers/clang/integer_literal_value.py": "182acfb8c638ca34708ceea2e2c7c45f3019a03c573d93e299c9ee4eec612729",
       "abicheck/extract/headers/clang/lambda_aliases.py": "cf5e277c87f013e70324553cc79efd5f386f281762981c703f8a742333a427d5",
@@ -169,7 +169,7 @@
       "abicheck/extract/headers/clang/module_import_targets.py": "a4dbaeff5b7f1e6741a0df22cfc5787cdcf320c81b67dc81344b69304fba88d6",
       "abicheck/extract/headers/clang/module_reexports.py": "59ec48c05f10f20d113799a75a77e8079397612bd781383dc46839c8ee200b01",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
-      "abicheck/extract/headers/clang/pack_index_parameters.py": "f4bc37337cc4b06b64f1fb1eb26ab0dd0f3a3ed9f3e405a93c5603a7b4ef8680",
+      "abicheck/extract/headers/clang/pack_index_parameters.py": "09196de2228ce329fb64de22623f67c0f1116e7c3134c36ddd78db6e81c0e421",
       "abicheck/extract/headers/clang/pack_index_values.py": "8be87ea50ada5dbf9f209a3a4821a911f72be0a65137e771c7056ddebb403e7d",
       "abicheck/extract/headers/clang/param_kind.py": "5f23882fce9965286398d2cf89d02e845051179dd5774a448c700d0498373fca",
       "abicheck/extract/headers/clang/pointer_depth.py": "b7bb9bae15cb5a09fdd31c5ecbe5961de31ab91120c61e6884a32c903b432995",
@@ -271,9 +271,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "f32ba54f174d6b874c39d28e4a881dddbb297087ad9a3ef04c68baa09eb32f9c",
-    "generation": 110,
-    "reason": "Re-dump headers for whole callable types selected by C++26 pack indexing"
+    "fingerprint": "e78bc82249fe7ef4444b4fcbcc65516d8a1a7912a2f2f7eaf83d520e813fde4c",
+    "generation": 111,
+    "reason": "Re-dump headers for C++26 pack-indexed C return types"
   },
   "resolver": {
     "files": {

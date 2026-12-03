@@ -168,6 +168,7 @@ def _signature_inputs(fn: Function) -> tuple[Any, ...]:
         tuple(_flag(p.is_va_list_fact) for p in params),
         int(fn.return_pointer_depth),
         fn.return_type,
+        fn.resolved_pack_index_return,
         tuple(p.type for p in params),
         tuple(p.resolved_pack_index_type for p in params),
         tuple(_param_kind(p) for p in params),
@@ -199,6 +200,7 @@ def _facts_from_inputs(inputs: tuple[Any, ...]) -> dict[str, Any]:
         va_list,
         return_depth,
         return_type,
+        pack_index_return,
         types,
         pack_index_types,
         kinds,
@@ -229,6 +231,7 @@ def _facts_from_inputs(inputs: tuple[Any, ...]) -> dict[str, Any]:
         "parameter_va_list": _present(va_list),
         "return_pointer_depth": _present(return_depth),
         "return_type_spelling": _present(return_type),
+        "resolved_pack_index_return": _optional(pack_index_return),
         "parameter_type_spellings": _present(types),
         "resolved_pack_index_types": _present(pack_index_types)
         if any(pack_index_types)

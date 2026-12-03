@@ -593,9 +593,10 @@ def parse_functions(
                 name=name,
                 mangled=mangled,
                 return_type=ret_type,
-                return_type_identities_fact=rt["return_type_identities_fact"],
-                return_type_abi_fact=rt["return_type_abi_fact"],
-                return_by_value_fact=rt["return_by_value_fact"],
+                resolved_pack_index_return=pack_index_aliases.resolve_return(ret_type)
+                if is_extern_c and not entry.scope and pack_index_aliases
+                else None,
+                **rt,
                 params=params,
                 visibility=vis,
                 **surface_facts,

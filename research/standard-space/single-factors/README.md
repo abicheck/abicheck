@@ -2709,6 +2709,27 @@ python -m abiforge.run.pack_index_callable pack-callable-castxml.json --backend 
 python -m abiforge.run.pack_index_callable pack-callable-compact.json --backend castxml --reduced
 ```
 
+#### Pack-indexed C export returns
+
+The `pack_index_returns` replay uses a qualified pack alias in a file-scope
+C-linkage return declaration. It covers scalar value, pointer, lvalue
+reference and rvalue reference returns. Both header frontends retain the
+resolved return alongside the written type and compare it when both operands
+recorded it. Live and saved CLI tests compile the reported old and new
+types. A same-named alias in a different namespace supplies a stable control.
+
+Clang 19.1.7 and 22.1.8 verify every release state on Linux x86-64. The
+[Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+preserves the return shape, ordered resolved types and return finding with
+**16 of 64 comparisons per frontend**. The compiler still checks all four
+release states in the compact replay. Returns of callable pointers and
+arbitrary dependent returns require separate coverage.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-returns.json --backend clang
+python -m abiforge.run.pack_index_returns pack-returns-compact.json --backend castxml --reduced
+```
+
 ### C++26 pack-index expressions
 
 The `pack-index-expression` fixture changes the index in a direct
