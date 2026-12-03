@@ -180,7 +180,7 @@ def nested_callable_signature(
         return None
     node, cv = _unwrap(children[0])
     slots = ast_inner(node)
-    if len(slots) != _POINTER_ARITY.get(node.get("kind")):
+    if len(slots) != _POINTER_ARITY.get(node.get("kind", "")):
         return None
     target, qualifiers = _unwrap(slots[-1])
     if target.get("kind") != "FunctionProtoType" or qualifiers:

@@ -170,7 +170,7 @@
       "abicheck/extract/headers/clang/module_exports.py": "b7b15ed1485ef32d4b9f0e288d119691d774ad5839eb89e0cf01a4a134f9896b",
       "abicheck/extract/headers/clang/module_import_targets.py": "a4dbaeff5b7f1e6741a0df22cfc5787cdcf320c81b67dc81344b69304fba88d6",
       "abicheck/extract/headers/clang/module_reexports.py": "59ec48c05f10f20d113799a75a77e8079397612bd781383dc46839c8ee200b01",
-      "abicheck/extract/headers/clang/nested_callable_aliases.py": "dfa8477945d7f901a5dcf85936c0aae81c74685113f0b3a2d3f571cbe1346a26",
+      "abicheck/extract/headers/clang/nested_callable_aliases.py": "556f9498e2639e97426e4ce7dbb705c9e033c0b527faada515161ee72006c6b5",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_parameters.py": "7b5ce87d3f9f584b535c560fb8d4361017b5cbd4645ac690680239622dc02a5c",
       "abicheck/extract/headers/clang/pack_index_values.py": "8be87ea50ada5dbf9f209a3a4821a911f72be0a65137e771c7056ddebb403e7d",
@@ -275,9 +275,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "1986ce2a90c9e739f651df8df3a4f9e1a3d6b617f75f0e41f2ebba33ed80b847",
+    "fingerprint": "0c86df5b378ba4b9fec20b0f091c79a9b321af92373fdbb08e9122d753c2e6df",
     "generation": 117,
-    "reason": "Preserve bare function references and data-member pointer types in callable slots"
+    "reason": "Handle an absent AST kind with a typed default in the callable alias guard"
   },
   "resolver": {
     "files": {
