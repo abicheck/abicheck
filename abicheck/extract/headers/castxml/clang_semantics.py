@@ -46,6 +46,7 @@ class CastxmlClangSemantics:
     """The joined facts as the castxml parser reads them."""
 
     __slots__ = (
+        "callback_noexcept",
         "record_call_traits",
         "designator_orders",
         "deleted_comparisons",
@@ -80,7 +81,9 @@ class CastxmlClangSemantics:
         lambda_aliases: LambdaAliasRows | None = None,
         literal_values: dict[str, int | str | list[int]] | None = None,
         deduced_returns: dict[str, str] | None = None,
+        callback_noexcept: dict[str, bool] | None = None,
     ) -> None:
+        self.callback_noexcept = callback_noexcept or {}
         self.class_template_arities = class_template_arities
         self.constexpr = constexpr or {}
         self.deleted_comparisons = deleted_comparisons or []
@@ -178,6 +181,7 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
     concepts = loaded.get("concepts")
     alignment = loaded.get("variable_alignment")
     return CastxmlClangSemantics(
+        callback_noexcept=loaded.get("callback_noexcept"),
         constexpr=loaded.get("constexpr"),
         designator_orders=loaded.get("designator_orders"),
         deleted_comparisons=decode_deleted_comparison_rows(

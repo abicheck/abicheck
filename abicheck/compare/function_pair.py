@@ -3,10 +3,15 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from ..model.callback_noexcept import direct_callback_exception_spec
+from ..name_classification import canonicalize_type_name
 from . import export_transition as _export_transition
+from .declined_comparisons import record_declined
 from .function_signature import (
+    FunctionSignature,
     FunctionSignatureIndex,
     function_signature_changes,
     function_signature_index,
@@ -18,6 +23,59 @@ if TYPE_CHECKING:
     from ..model.snapshot import AbiSnapshot
 
 
+def _contextual_callback_signatures(
+    mangled: str,
+    left: tuple[FunctionSignature, Function, AbiSnapshot],
+    right: tuple[FunctionSignature, Function, AbiSnapshot],
+) -> tuple[FunctionSignature, FunctionSignature]:
+    old, f_old, old_snapshot = left
+    new, f_new, new_snapshot = right
+    old_types, new_types = old.param_types, new.param_types
+    if old_types is None or new_types is None or old_types == new_types:
+        return old, new
+    old_castxml = old_snapshot.ast_producer in ("castxml", "hybrid")
+    new_castxml = new_snapshot.ast_producer in ("castxml", "hybrid")
+    if not (old_castxml or new_castxml):
+        return old, new
+    restored: list[str] | None = None
+    for i, (a, b, pa, pb) in enumerate(
+        zip(old_types, new_types, f_old.params, f_new.params)
+    ):
+        if (
+            a == b
+            or "(*" not in a
+            or "(*" not in b
+            or not ("noexcept" in a or "noexcept" in b)
+        ):
+            continue
+        spec_a, spec_b = (
+            direct_callback_exception_spec(a),
+            direct_callback_exception_spec(b),
+        )
+        if (
+            spec_a is None
+            or spec_b is None
+            or canonicalize_type_name(spec_a[0]) != canonicalize_type_name(spec_b[0])
+        ):
+            continue
+        lost = spec_a[1] and not spec_b[1]
+        gained = not spec_a[1] and spec_b[1]
+        if (old_castxml and gained and not pa.callback_noexcept_observed) or (
+            new_castxml and lost and not pb.callback_noexcept_observed
+        ):
+            record_declined(
+                mangled, "callback exception specification not established on one side"
+            )
+            if restored is None:
+                restored = list(new_types)
+            restored[i] = a
+    return (
+        (old, replace(new, param_types=tuple(restored)))
+        if restored is not None
+        else (old, new)
+    )
+
+
 def compare_function_pair(
     mangled: str,
     f_old: Function,
@@ -26,7 +84,7 @@ def compare_function_pair(
     params_unconfirmed: bool = False,
     is_llp64: bool = False,
     signatures: tuple[FunctionSignatureIndex, FunctionSignatureIndex] | None = None,
-    old_snapshot: AbiSnapshot | None = None,
+    snapshots: tuple[AbiSnapshot, AbiSnapshot] | None = None,
 ) -> list[Change]:
     """Compare the matched declarations through their IR views when available.
 
@@ -40,15 +98,21 @@ def compare_function_pair(
             function_signature_index(None, [f_old]),
             function_signature_index(None, [f_new]),
         )
+    old = signatures[0].signature_for(f_old)
+    new = signatures[1].signature_for(f_new)
+    if snapshots is not None:
+        old, new = _contextual_callback_signatures(
+            mangled, (old, f_old, snapshots[0]), (new, f_new, snapshots[1])
+        )
     changes = function_signature_changes(
         mangled,
         f_old.name,
-        signatures[0].signature_for(f_old),
-        signatures[1].signature_for(f_new),
+        old,
+        new,
         entity_id=f_old.entity_id or f_new.entity_id,
         params_unconfirmed=params_unconfirmed,
         is_llp64=is_llp64,
-        old_declaration=(f_old, old_snapshot),
+        old_declaration=(f_old, snapshots[0] if snapshots is not None else None),
     )
     changes.extend(_export_transition.check_function(mangled, f_old, f_new))
     return _export_transition.regrade_unexported_params(changes, f_old, f_new)

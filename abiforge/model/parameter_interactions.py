@@ -96,6 +96,35 @@ class ParameterCase:
         return self.name == self.representative or self.spelling_control
 
 
+def callback_noexcept_case(
+    before: tuple[bool, bool], after: tuple[bool, bool]
+) -> ParameterCase:
+    """One pair of callback spellings, compiled under both linkage kinds."""
+
+    def spelling(state: tuple[bool, bool]) -> str:
+        value, alternate = state
+        suffix = (
+            f" noexcept({str(value).lower()})"
+            if alternate
+            else " noexcept"
+            if value
+            else ""
+        )
+        return "int (*)(int)" + suffix
+
+    old, new = int(before[0]), int(after[0])
+    return ParameterCase(
+        f"callback-noexcept-{old}{new}-{int(before[1])}{int(after[1])}",
+        "callback-noexcept",
+        spelling(before),
+        spelling(after),
+        spelling((after[0], False)),
+        old == new,
+        f"callback-noexcept-{old}{new}-00",
+        False,
+    )
+
+
 def parameter_cases(year: int) -> tuple[ParameterCase, ...]:
     """Enumerate one fixed old signature per form and the boundary transitions."""
     rows = []

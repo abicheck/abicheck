@@ -192,6 +192,8 @@ def decode_declaration_lists(
                 Param(
                     name=p.get("name", ""),
                     type=p.get("type", ""),
+                    callback_noexcept_observed=p.get("callback_noexcept_observed")
+                    is True,
                     kind=_ParamKind(p.get("kind", "value")),
                     default=p.get("default", None),
                     pointer_depth=p.get("pointer_depth", 0),

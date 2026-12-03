@@ -124,6 +124,31 @@ python -m formal.experiments.noexcept_overrides reference.json --cc g++ --backen
 python -m formal.experiments.noexcept_overrides reduced.json --cc g++ --backend castxml --std c++17 --reduced
 ```
 
+### Exception specifications on callback parameters
+
+Each pair compares the same direct callback parameter under C and C++
+linkage. GCC and Clang verify the exact types and whether each function can
+accept a throwing callback. A nonthrowing callback works in every release.
+The C-linkage symbol stays stable. The C++ symbol changes when the
+pointed-to function's exception specification changes. Clang and CastXML
+header snapshots both report `func_params_changed` for the stable export
+when the type changes and retain an unchanged verdict for literal spelling
+variants of the same type. The CastXML join preserves evidence of which
+parameters were observed, including across saved snapshots.
+
+The [Lean certificate](../../../formal/lean/AbiLean/CallbackNoexcept.lean)
+proves that **four ordered pairs** suffice for the ordered specification
+values, throwing-client acceptance and symbol stability under both linkages.
+The full schedule replays **16 pairs** using two spellings of each value on
+each side. This replay covers C++17 through C++26. Alias declarations,
+member pointers, nested callback declarators and nonliteral exception
+expressions have separate obligations.
+
+```sh
+python -m formal.experiments.callback_noexcept reference.json --cc g++ --backend castxml --std c++17
+python -m formal.experiments.callback_noexcept reduced.json --cc g++ --backend castxml --std c++17 --reduced
+```
+
 ### Member function pointers with indirect signature types
 
 This C++20 replay exercises two interactions between `ptr-operator`

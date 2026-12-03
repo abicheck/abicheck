@@ -16,6 +16,7 @@ from abiforge.model.parameter_interactions import (
     parameter_cases,
 )
 from abiforge.run.single_factors import DRAFT, inspect, run
+from abiforge.run.toolchains import std_flag_for_driver
 
 _TYPE_CHANGES = {
     "data-member",
@@ -31,10 +32,11 @@ _TYPE_CHANGES = {
     "method-variadic",
     "inner-extent",
     "array-reference-extent",
+    "callback-noexcept",
     "callback-variadic",
     "callback-ellipsis-only",
 }
-_CLANG_BOUNDARIES = {"callback-noexcept", "method-noexcept", "method-ref"}
+_CLANG_BOUNDARIES = {"method-noexcept", "method-ref"}
 _PARAMETER_FINDINGS = {
     "FUNC_PARAMS_CHANGED",
     "PARAM_POINTER_LEVEL_CHANGED",
@@ -114,9 +116,30 @@ def _exports_by_name(library):
 
 
 def replay(work: Path, cc: str, std: str, backend: str, *, reference: bool) -> dict:
-    domain = parameter_cases(STANDARD_BY_NAME[std].year)
+    return replay_cases(
+        work,
+        cc,
+        std,
+        backend,
+        parameter_cases(STANDARD_BY_NAME[std].year),
+        reference=reference,
+    )
+
+
+def replay_cases(
+    work: Path,
+    cc: str,
+    std: str,
+    backend: str,
+    domain: tuple[ParameterCase, ...],
+    *,
+    reference: bool,
+) -> dict:
     cases = tuple(case for case in domain if reference or case.selected)
-    flags = [f"-std={std}"]
+    language_flag = std_flag_for_driver(cc, STANDARD_BY_NAME[std])
+    if language_flag is None:
+        raise ValueError(f"{cc} cannot select {std}")
+    flags = [f"-std={language_flag}"]
     old_lib, old_hdr = _compile_release(work / "old", cc, flags, cases, old=True)
     new_lib, new_hdr = _compile_release(work / "new", cc, flags, cases, old=False)
     old_exports, new_exports = map(_exports_by_name, (old_lib, new_lib))

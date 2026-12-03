@@ -257,6 +257,8 @@ def encode_fact_fields(d: dict[str, Any]) -> None:
         for param_dict in func_dict.get("params", []):
             # Stored in the optional declarations-section extension table.
             param_dict.pop("resolved_pack_index_type", None)
+            if not param_dict.get("callback_noexcept_observed"):
+                param_dict.pop("callback_noexcept_observed", None)
             if param_dict.get("trivial_for_calls_fact") is None:
                 param_dict.pop("trivial_for_calls_fact", None)
             for fact_key in _PARAM_FACT_KEYS:

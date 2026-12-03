@@ -7,12 +7,19 @@ import subprocess
 
 import pytest
 
+from abicheck.errors import SnapshotError
+from abicheck.extract.headers.castxml import clang_semantics_join
 from abicheck.extract.headers.clang.pointer_depth import _pointer_depth
-from abicheck.serialization import save_snapshot
+from abicheck.serialization import load_snapshot, save_snapshot
 from abiforge.model.config import STANDARD_BY_NAME
-from abiforge.model.parameter_interactions import BOUNDARIES, FORMS, parameter_cases
+from abiforge.model.parameter_interactions import (
+    BOUNDARIES,
+    FORMS,
+    parameter_cases,
+)
 from abiforge.run.parameter_interactions import _compile_release, replay
-from abiforge.run.single_factors import DRAFT, inspect
+from abiforge.run.single_factors import DRAFT, inspect, run
+from formal.experiments.callback_noexcept import replay as replay_callback_noexcept
 from tests._abicheck_subprocess import abicheck_command
 
 
@@ -66,7 +73,9 @@ def test_grouped_declarator_follows_a_parenthesized_type_specifier(spelling, dep
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ("castxml", "clang"))
 def test_compact_interactions_preserve_parameter_findings(tmp_path, backend):
-    _require_linux_tools("g++", "nm", "castxml" if backend == "castxml" else "clang++")
+    _require_linux_tools("g++", "nm", "clang++")
+    if backend == "castxml":
+        _require_linux_tools("castxml")
     report = replay(tmp_path, "g++", "c++23", backend, reference=False)
     by_case = {row["case"]: row for row in report["rows"]}
     assert not {
@@ -77,25 +86,29 @@ def test_compact_interactions_preserve_parameter_findings(tmp_path, backend):
     for case in ("member-owner-0", "member-array-extent-0", "method-variadic-1"):
         assert by_case[case]["static"] == "matched"
         assert by_case[case]["c_findings"] == ["FUNC_PARAMS_CHANGED"]
-    for case in ("callback-variadic-0", "callback-variadic-1"):
+    for case in (
+        "callback-variadic-0",
+        "callback-variadic-1",
+        "callback-noexcept-0",
+        "callback-noexcept-1",
+    ):
         assert by_case[case]["c_findings"] == ["FUNC_PARAMS_CHANGED"]
     unsupported = {
         r["family"] for r in by_case.values() if r["static"] == "unsupported"
     }
     assert unsupported == (
-        {"callback-noexcept", "method-noexcept", "method-ref"}
-        if backend == "castxml"
-        else set()
+        {"method-noexcept", "method-ref"} if backend == "castxml" else set()
     )
 
 
 @pytest.mark.integration
 def test_saved_castxml_parameter_changes_are_attributed_to_stable_exports(tmp_path):
-    _require_linux_tools("g++", "castxml")
+    _require_linux_tools("g++", "castxml", "clang++")
     examples = {
         "method-owner-1": "c_method_owner_1",
         "method-cv-0": "c_method_cv_0",
         "member-array-extent-0": "c_member_array_extent_0",
+        "callback-noexcept-0": "c_callback_noexcept_0",
     }
     cases = tuple(
         case
@@ -126,3 +139,70 @@ def test_saved_castxml_parameter_changes_are_attributed_to_stable_exports(tmp_pa
         for change in changes
         if change["symbol"].startswith("c_") and change["kind"] == "func_params_changed"
     } == set(examples.values())
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ("castxml", "clang"))
+def test_direct_callback_literal_spellings_preserve_type(tmp_path, backend):
+    _require_linux_tools("g++", "nm", "clang++")
+    if backend == "castxml":
+        _require_linux_tools("castxml")
+    result = replay_callback_noexcept(tmp_path, "g++", "c++17", backend, reduced=False)
+    assert result["scheduled_cells"] == 16
+    assert sum(row["exact_old_type"] for row in result["rows"]) == 8
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("missing", ("old", "new"))
+def test_missing_castxml_callback_specification_is_declined(
+    tmp_path, monkeypatch, missing
+):
+    _require_linux_tools("g++", "castxml", "clang++")
+    flags = ["-std=c++17"]
+    stable = "install"
+    builds = []
+    for side, spec in (("old", "noexcept(true)"), ("new", "noexcept")):
+        work = tmp_path / side
+        work.mkdir()
+        header, library = work / "api.hpp", work / "libapi.so"
+        signature = f'extern "C" int install(int (*callback)(int) {spec})'
+        header.write_text(f"{signature};\n", encoding="utf-8")
+        run(
+            ["g++", *flags, "-fPIC", "-shared", "-x", "c++", "-", "-o", library],
+            work,
+            f'#include "api.hpp"\n{signature} {{ return callback(42); }}\n',
+        )
+        builds.append((library, header))
+
+    def unavailable(*args, **kwargs):
+        raise SnapshotError("clang callback evidence unavailable")
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    files = tmp_path / "baseline.json", tmp_path / "fresh.json"
+    for side, path, build in zip(("old", "new"), files, builds, strict=True):
+        observed = side != missing
+        with monkeypatch.context() as patch:
+            if not observed:
+                patch.setattr(clang_semantics_join, "clang_header_dump", unavailable)
+            snapshot = inspect(*build, "castxml", flags)
+        save_snapshot(snapshot, path)
+        param = load_snapshot(path).function_map[stable].params[0]
+        assert param.callback_noexcept_observed is observed
+        assert param.type.endswith(" noexcept") is observed
+
+    report = tmp_path / "changes.json"
+    comparison = subprocess.run(
+        abicheck_command("compare", *files, "-o", f"json={report}"),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert comparison.returncode == 0, comparison.stderr
+    data = json.loads(report.read_text())
+    assert data["changes"] == []
+    assert any(
+        decline["entity"] == stable
+        and "callback exception specification" in decline["reason"]
+        for detector in data["detectors"]
+        for decline in detector["declined"]
+    )

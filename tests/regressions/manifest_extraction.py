@@ -860,6 +860,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             # of the same header; without clang they read not observed.
             "tests/test_noexcept_header_backends.py",
             "tests/test_noexcept_final_overrides.py",
+            "tests/test_parameter_interactions.py",
             "tests/test_castxml_clang_semantics_join.py",
         ),
         public_surfaces=("cli", "python-api"),

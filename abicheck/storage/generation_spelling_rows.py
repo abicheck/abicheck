@@ -796,5 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     107: GenerationSpellingChange("Re-dump headers for class-template arity."),
     108: GenerationSpellingChange("Re-dump C++ declarators, explicitness and <=>."),
     109: GenerationSpellingChange("Module exports, class finality, return evidence."),
-    110: GenerationSpellingChange("Re-dump CastXML for annotated method finality."),
+    110: GenerationSpellingChange("Re-dump CastXML for finality and callback types."),
 }

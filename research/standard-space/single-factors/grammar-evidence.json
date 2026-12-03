@@ -54,6 +54,14 @@
         "minimum": 36
       }
     ],
+    "callback-noexcept": [
+      {
+        "proof": "formal/lean/AbiLean/CallbackNoexcept.lean#minimum_rows",
+        "observation": "Ordered direct callback exception specifications, acceptance of the throwing callback and symbol stability under both linkages",
+        "reference": 16,
+        "minimum": 4
+      }
+    ],
     "character-values": [
       {
         "proof": "formal/lean/AbiLean/CharacterLiteralValues.lean#minimum_rows",
@@ -704,6 +712,24 @@
         "Clang 19.1.7 / Clang"
       ],
       "schedule": "noexcept-overrides"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator"
+      ],
+      "runner": "formal/experiments/callback_noexcept.py",
+      "arguments": [
+        "--std",
+        "c++17"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "callback-noexcept"
     },
     {
       "edition": "c++20",
@@ -1362,6 +1388,24 @@
         "Clang 19.1.7 / Clang"
       ],
       "schedule": "noexcept-overrides"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator"
+      ],
+      "runner": "formal/experiments/callback_noexcept.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "callback-noexcept"
     },
     {
       "edition": "c++23",
@@ -2035,6 +2079,24 @@
         "Clang 19.1.7 / Clang"
       ],
       "schedule": "noexcept-overrides"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator"
+      ],
+      "runner": "formal/experiments/callback_noexcept.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "callback-noexcept"
     },
     {
       "edition": "c++26",
@@ -3356,6 +3418,24 @@
         "Clang 19.1.7 / Clang"
       ],
       "schedule": "noexcept-overrides"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "noexcept-specifier",
+        "parameters-and-qualifiers",
+        "ptr-operator"
+      ],
+      "runner": "formal/experiments/callback_noexcept.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "GCC 14.2 / CastXML",
+        "Clang 19.1.7 / Clang"
+      ],
+      "schedule": "callback-noexcept"
     }
   ]
 }

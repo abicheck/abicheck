@@ -275,6 +275,15 @@ def parse_function_params(
             p_name = arg.get("name", "")
             p_type_id = arg.get("type", "")
             p_type = type_name(ctx, p_type_id)
+            callback_spec = (
+                ctx.clang_semantics.callback_noexcept.get(
+                    f"{el.get('id')}:{len(params)}"
+                )
+                if ctx.clang_semantics.callback_noexcept
+                else None
+            )
+            if callback_spec is True:
+                p_type += " noexcept"
             p_depth = pointer_depth(ctx, p_type_id)
             _, _, p_restrict = resolve_cv_restrict(ctx, p_type_id)
             # CastXML preserves a default expression when the declaration has one.
@@ -283,6 +292,7 @@ def parse_function_params(
                 Param(
                     name=p_name,
                     type=p_type,
+                    callback_noexcept_observed=callback_spec is not None,
                     # See top_level_param_kind's own docstring: real,
                     # structural evidence from castxml's type graph, not a
                     # spelling heuristic. Previously never set at all, so

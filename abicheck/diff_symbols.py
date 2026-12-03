@@ -459,7 +459,7 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         ),
     )
     check_signature = functools.partial(
-        _check_function_signature, signatures=signatures, old_snapshot=old
+        _check_function_signature, signatures=signatures, snapshots=(old, new)
     )
 
     ctor_dtor_consumed_old, ctor_dtor_consumed_new, ctor_dtor_changes = (
