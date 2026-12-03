@@ -74,13 +74,19 @@
     },
     "T1_tbb_minor": {
       "enum_last_member_value_changed": 1,
-      "imported_symbol_added": 5,
-      "imported_symbol_removed": 3,
+      "enum_member_added": 6,
+      "enum_member_renamed": 5,
+      "imported_symbol_added": 4,
+      "imported_symbol_removed": 4,
+      "public_surface_grew": 1,
+      "public_surface_shrank": 1,
       "runtime_floor_raised": 1,
-      "soname_bump_recommended": 2,
+      "soname_bump_recommended": 1,
       "symbol_version_required_added": 1,
-      "type_added": 1,
-      "type_field_added_compatible": 3
+      "type_added": 6,
+      "type_field_added_compatible": 3,
+      "type_removed": 2,
+      "typedef_removed": 1
     },
     "T2_tbb_series": {
       "dwarf_info_missing": 4,
@@ -99,9 +105,7 @@
       "imported_symbol_added": 15,
       "imported_symbol_removed": 1,
       "public_surface_grew": 1,
-      "public_surface_shrank": 1,
       "runtime_floor_raised": 1,
-      "soname_bump_recommended": 1,
       "symbol_version_required_added": 1,
       "visibility_leak": 3
     },

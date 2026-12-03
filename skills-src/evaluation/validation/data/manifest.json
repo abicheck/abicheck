@@ -5,8 +5,8 @@
     "pkg": "tbb",
     "old_ver": "2021.5.0",
     "new_ver": "2021.9.0",
-    "expectation": "COMPATIBLE",
-    "note": "minor within oneTBB 2021 series (libtbb.so.12)",
+    "expectation": "BREAKING",
+    "note": "The opt-in preview task_handle error path breaks across these packages despite the retained libtbb.so.12 SONAME. The unchanged client in witnesses/tbb-2021-5-preview-task-handle.cpp catches the invalid-handle exception on 2021.5 and receives SIGSEGV on 2021.9.",
     "old_file": "tbb-2021.5.0-h4bd325d_0.tar.bz2",
     "new_file": "tbb-2021.9.0-hf52228f_0.conda"
   },

@@ -1,6 +1,6 @@
 {
   "schema": "compat_corpus.v1",
-  "description": "H6/F6 real-library compatibility corpus. Every pair's ground truth is copied from data/manifest.json (the curated validation matrix) and cites that field; nothing here is invented. expected_break_kinds is empty for every BREAKING pair because the manifest documents the break (SONAME/major bump) but not specific ChangeKinds. The plan's oneDNN/oneCCL/MKL/oneDAL/SVS/pvxs pairs are absent because no repository data records ground truth for them yet; add one only with a cited source.",
+  "description": "H6/F6 real-library compatibility corpus. Each pair cites the curated validation matrix in data/manifest.json. expected_break_kinds names a specific ChangeKind when the cited evidence identifies one. The plan's oneDNN/oneCCL/MKL/oneDAL/SVS/pvxs pairs require a cited source before they can be added.",
   "pairs": [
     {
       "pair": "T1_tbb_minor",
@@ -10,10 +10,10 @@
       "new_ver": "2021.9.0",
       "old_file": "tbb-2021.5.0-h4bd325d_0.tar.bz2",
       "new_file": "tbb-2021.9.0-hf52228f_0.conda",
-      "expected": "COMPATIBLE",
-      "expected_break_kinds": [],
-      "ground_truth_source": "data/manifest.json[pair=T1_tbb_minor].expectation",
-      "ground_truth_note": "minor within oneTBB 2021 series (libtbb.so.12)",
+      "expected": "BREAKING",
+      "expected_break_kinds": ["enum_member_removed"],
+      "ground_truth_source": "data/manifest.json[pair=T1_tbb_minor].expectation and data/witnesses/tbb-2021-5-preview-task-handle.cpp",
+      "ground_truth_note": "The old caller's preview task_handle error path reaches the runtime's removed exception ID despite the unchanged libtbb.so.12 SONAME. The embedded witness exercises the opt-in preview path.",
       "prior_observation": "data/results.json: 3 libraries, 351 breaking findings in the recorded run_matrix.v2 run",
       "suppressions": [
         {
