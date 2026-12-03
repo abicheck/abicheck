@@ -9,10 +9,42 @@ import sys
 
 import pytest
 
+from abicheck.checker import compare
+from abicheck.model import AbiSnapshot
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.run.callable_aliases import ALIAS_FINDINGS, replay
 from abiforge.run.single_factors import inspect
 from tests._abicheck_subprocess import abicheck_command
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "changed"),
+    [
+        ("int (*)(int) noexcept(0)", "int (*)(int)", False),
+        ("int (Owner::*)(int) & noexcept(1)", "int (Owner::*)(int) & noexcept", False),
+        ("int (*const)(int) noexcept(false)", "int (*)(int)", True),
+        ("int (*)(int) noexcept(1)", "int (*)(int) noexcept(0)", True),
+        (
+            "int (*)(int) noexcept(sizeof(int) > 0)",
+            "int (*)(int) noexcept(sizeof(int) == 0)",
+            True,
+        ),
+        ("int (*)(int (*)() noexcept(1))", "int (*)(int (*)())", True),
+    ],
+)
+def test_callable_aliases_from_legacy_snapshots(old, new, changed):
+    before, after = (
+        AbiSnapshot(
+            library="libaliases.so", version="1", typedefs={"Callback": spelling}
+        )
+        for spelling in (old, new)
+    )
+    findings = compare(before, after).changes
+    assert [
+        (c.old_value, c.new_value)
+        for c in findings
+        if c.kind.name == "TYPEDEF_BASE_CHANGED"
+    ] == ([(old, new)] if changed else [])
 
 
 @pytest.mark.integration
