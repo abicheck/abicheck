@@ -15,10 +15,14 @@ _REFERENCES = {"LValueReferenceType": "&", "RValueReferenceType": "&&"}
 _PREFIXES = {"PointerType": "*", **_REFERENCES}
 _ARRAYS = {"ConstantArrayType", "IncompleteArrayType"}
 _INDIRECTIONS = _PREFIXES.keys() | _ARRAYS | _POINTER_ARITY.keys()
-_RESOLVED_WRAPPERS = _TYPE_WRAPPERS | {"AttributedType", "SubstTemplateTypeParmType"}
-_GNU_CONVENTIONS = ("ms_abi", "sysv_abi")
-_GNU_CONVENTION_SUFFIXES = tuple(
-    f" __attribute__(({name}))" for name in _GNU_CONVENTIONS
+_RESOLVED_WRAPPERS = _TYPE_WRAPPERS | {
+    "AttributedType",
+    "SubstTemplateTypeParmType",
+    "TemplateSpecializationType",
+}
+_EXPLICIT_CONVENTIONS = ("ms_abi", "sysv_abi", "vectorcall")
+_CONVENTION_ATTRIBUTE_SUFFIXES = tuple(
+    f" __attribute__(({name}))" for name in _EXPLICIT_CONVENTIONS
 )
 
 
@@ -47,20 +51,25 @@ class _FinishPrototype(NamedTuple):
 
 def _unwrap(node: dict[str, Any]) -> tuple[dict[str, Any], tuple[str, ...]]:
     qualifiers: set[str] = set()
-    while (kind := node.get("kind")) in _RESOLVED_WRAPPERS or (
-        kind == "TemplateSpecializationType" and node.get("isAlias") is True
-    ):
+    while (kind := node.get("kind")) in _RESOLVED_WRAPPERS:
         children = ast_inner(node)
         if kind == "TemplateSpecializationType":
-            # Clang places the instantiated aliased type after its template arguments.
+            # Clang emits the substituted alias target or canonical record after the arguments.
             children = [
                 child for child in children if child.get("kind") != "TemplateArgument"
             ]
+            if node.get("isAlias") is not True and (
+                len(children) != 1
+                or children[0].get("kind") != "RecordType"
+                or (children[0].get("decl") or {}).get("kind")
+                != "ClassTemplateSpecializationDecl"
+            ):
+                return {}, ()
         elif kind == "AttributedType":
             spelling = (node.get("type") or {}).get("qualType")
             if (
                 not isinstance(spelling, str)
-                or not spelling.endswith(_GNU_CONVENTION_SUFFIXES)
+                or not spelling.endswith(_CONVENTION_ATTRIBUTE_SUFFIXES)
                 or len(children) not in (1, 2)
             ):
                 return {}, ()
@@ -93,7 +102,7 @@ def _prototype_suffix(proto: dict[str, Any]) -> str | None:
     spec = proto.get("exceptionSpec")
     if ref not in ("", "&", "&&") or spec not in (None, "noexcept"):
         return None
-    if proto.get("cc") not in ("cdecl", *_GNU_CONVENTIONS) or any(
+    if proto.get("cc") not in ("cdecl", *_EXPLICIT_CONVENTIONS) or any(
         attribute in proto
         for attribute in ("restrict", "noreturn", "producesResult", "regParm")
     ):
@@ -192,7 +201,7 @@ def _prepare_prototype(proto: dict[str, Any], declarator: str) -> _Prototype | N
         return None
 
     convention = proto["cc"]
-    if convention in _GNU_CONVENTIONS:
+    if convention in _EXPLICIT_CONVENTIONS:
         declarator = f"__attribute__(({convention})) {declarator}"
     return _Prototype(
         declarator, suffix, types[1:], types[0], proto.get("variadic") is True

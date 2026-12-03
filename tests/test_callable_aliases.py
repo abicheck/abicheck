@@ -28,6 +28,10 @@ from abiforge.run.callable_conventions_and_depth import (
     replay as replay_conventions_depth,
 )
 from abiforge.run.callable_sibling_indirections import replay as replay_siblings
+from abiforge.run.callable_specializations_and_vectorcall import (
+    OWNERS as SPECIALIZATION_OWNERS,
+    replay as replay_specializations,
+)
 from abiforge.run.callable_template_arrays_and_depth import (
     OWNERS as TEMPLATE_OWNERS,
     replay as replay_template_depth,
@@ -1006,7 +1010,99 @@ def test_deep_callable_reports_compile_with_multiple_prototype_operands(
     _assert_composed_alias_reports(tmp_path, backend, expected, checked)
 
 
-def _assert_composed_alias_reports(tmp_path, backend, expected, checked):
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize(
+    "vectorcall", [False, True], ids=["specializations", "vectorcall"]
+)
+@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+def test_specialization_and_vectorcall_follow_the_compiler(
+    tmp_path, backend, vectorcall, reduced
+):
+    cc = "clang++" if vectorcall else "g++"
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in (cc, "clang++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, {cc}, Clang, nm and {backend}")
+    if vectorcall and platform.machine() != "x86_64":
+        pytest.skip("vectorcall oracle requires x86-64 Linux")
+    report = replay_specializations(
+        tmp_path, cc, "c++17", backend, reduced=reduced, vectorcall=vectorcall
+    )
+    full, compact = (576, 64) if vectorcall else (1280, 272)
+    assert len(report["rows"]) == (compact if reduced else full)
+    assert not [row for row in report["rows"] if row["found"] != row["expected"]]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize(
+    "vectorcall", [False, True], ids=["specializations", "vectorcall"]
+)
+def test_specialization_and_vectorcall_reported_types_compile(
+    tmp_path, backend, vectorcall
+):
+    cc = "clang++" if vectorcall else "g++"
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in (cc, "clang++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, {cc}, Clang, nm and {backend}")
+    if vectorcall and platform.machine() != "x86_64":
+        pytest.skip("vectorcall oracle requires x86-64 Linux")
+    (tmp_path / "owners.hpp").write_text(SPECIALIZATION_OWNERS, encoding="utf-8")
+    shared = [
+        "using Callback = int (*)(char);",
+        "using Operand = void (*)(Callback, Slot);",
+        "using MemberOwner = auto (*)(Callback) -> OwnerSlot;",
+        "using TemplateArgument = auto (*)(Callback) -> BinderSlot *;",
+        "using SameDefault = void (*)(Callback, DefaultSlot);",
+    ]
+    before = [
+        "using Slot = api::Box<api::Signed> const &;",
+        "using OwnerSlot = int api::Box<int>::*;",
+        "using BinderSlot = api::Binder<api::First>;",
+        "using DefaultSlot = api::Defaulted<int>;",
+        *shared,
+    ]
+    after = [
+        "using Slot = api::Box<long> const &;",
+        "using OwnerSlot = int api::Box<long>::*;",
+        "using BinderSlot = api::Binder<api::Second>;",
+        "using DefaultSlot = api::Defaulted<int, 2>;",
+        *shared,
+    ]
+    expected = {"Operand", "MemberOwner", "TemplateArgument"}
+    equivalent = {"SameDefault"}
+    if vectorcall:
+        before += [
+            "using VectorLeaf = int (Owner::*)(char) const & noexcept;",
+            "using VectorOperand = void (*)(VectorLeaf, Slot);",
+            "using Root = auto (*)(Callback) -> api::Box<int> *;",
+            "using SameVector = void (*)(int (__vectorcall *)(char) noexcept);",
+        ]
+        after += [
+            "using VectorLeaf = int (__attribute__((vectorcall)) Owner::*)(char) const & noexcept;",
+            "using VectorOperand = void (*)(VectorLeaf, Slot);",
+            "using Root = auto (__attribute__((vectorcall)) *)(Callback) -> api::Box<int> *;",
+            "using SameVector = void (*)(int (__attribute__((vectorcall)) *)(char) noexcept);",
+        ]
+        expected.update(("VectorOperand", "Root"))
+        equivalent.add("SameVector")
+    checked = expected | equivalent
+    findings = check_alias_replay(
+        tmp_path,
+        cc,
+        "-std=c++17",
+        backend,
+        before,
+        after,
+        dict.fromkeys(expected, True) | dict.fromkeys(equivalent, False),
+    )
+    assert findings & checked == expected
+    _assert_composed_alias_reports(tmp_path, backend, expected, checked, cc=cc)
+
+
+def _assert_composed_alias_reports(tmp_path, backend, expected, checked, *, cc="g++"):
     libraries = [tmp_path / side / "libaliases.so" for side in ("old", "new")]
     headers = [library.with_name("api.hpp") for library in libraries]
     frozen = []
@@ -1052,7 +1148,7 @@ def _assert_composed_alias_reports(tmp_path, backend, expected, checked):
         ]
         run(
             [
-                "g++",
+                cc,
                 "-std=c++17",
                 "-pedantic-errors",
                 "-fsyntax-only",

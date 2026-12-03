@@ -59,6 +59,7 @@ import AbiLean.CallableParameterAdjustment
 import AbiLean.ThreeCallableLevels
 import AbiLean.CallableConventionDepth
 import AbiLean.CallableSingleEdits
+import AbiLean.CallableSpecializationTypes
 import AbiLean.MixedCallableSlots
 import AbiLean.PreprocessingOperator
 import AbiLean.SizeSuffix

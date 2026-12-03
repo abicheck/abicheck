@@ -427,13 +427,12 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     ),
     53: GenerationSpellingChange(
         "no type or name spelling changes. A castxml variable's alignment is "
-        "recorded as a lower bound (Fact PARTIAL) when its file, or the file "
-        "of a typedef its type names, spells an alignment specifier in its "
-        "preprocessed code (castxml writes none for a variable); a DWARF 5 "
-        "variable without DW_AT_alignment records its type's default "
-        "alignment where DWARF states it; no rewrite is needed -- an older "
-        "snapshot reads the castxml value as declared and a DWARF default as "
-        "not recorded, as before"
+        "recorded as a lower bound (Fact PARTIAL) when its file, or the file of a "
+        "typedef its type names, spells an alignment specifier in its preprocessed "
+        "code (castxml writes none for a variable); a DWARF 5 variable without "
+        "DW_AT_alignment records its type's default alignment where DWARF states it; "
+        "no rewrite is needed -- an older snapshot reads the castxml value as "
+        "declared and a DWARF default as not recorded, as before"
     ),
     54: GenerationSpellingChange(
         "the clang header backend records a variable's member access (a "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     118: GenerationSpellingChange("Re-dump for template arrays and deeper callables."),
     119: GenerationSpellingChange("Re-dump for calling conventions and four levels."),
     120: GenerationSpellingChange("Re-dump for deeper structural callable aliases."),
+    121: GenerationSpellingChange("Re-dump for template types and vectorcall."),
 }

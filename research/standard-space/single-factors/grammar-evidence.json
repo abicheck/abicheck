@@ -595,6 +595,30 @@
         "reference": 68,
         "minimum": 17
       }
+    ],
+    "callable-class-template-specializations": [
+      {
+        "proof": "formal/lean/AbiLean/NestedCallableAliases.lean#minimum_rows",
+        "observation": "Ordered concrete class specialization and callback types per fixed declarator profile",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
+    "callable-class-template-defaults": [
+      {
+        "proof": "formal/lean/AbiLean/CallableSpecializationTypes.lean#minimum_default_argument_rows",
+        "observation": "Ordered callback types when omitted and explicit default arguments name the same specialization",
+        "reference": 64,
+        "minimum": 4
+      }
+    ],
+    "callable-x86-64-vectorcall": [
+      {
+        "proof": "formal/lean/AbiLean/CallableSpecializationTypes.lean#minimum_vectorcall_rows",
+        "observation": "Ordered prototype and default or vectorcall states on Clang x86-64 Linux",
+        "reference": 144,
+        "minimum": 16
+      }
     ]
   },
   "replays": [
@@ -602,6 +626,152 @@
       "edition": "c++11",
       "heads": [
         "alias-declaration",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-specializations"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-specializations"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-defaults"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-defaults"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang",
+        "--vectorcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-vectorcall"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml",
+        "--vectorcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-vectorcall"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
         "parameter-declaration",
         "parameters-and-qualifiers",
         "ptr-abstract-declarator",
@@ -1191,6 +1361,152 @@
         "g++ / clang"
       ],
       "schedule": "user-literals"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-specializations"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-specializations"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-defaults"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-defaults"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang",
+        "--vectorcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-vectorcall"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml",
+        "--vectorcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-vectorcall"
     },
     {
       "edition": "c++14",
@@ -1866,6 +2182,154 @@
       "edition": "c++17",
       "heads": [
         "alias-declaration",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-specializations"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-specializations"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-defaults"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-defaults"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang",
+        "--vectorcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-vectorcall"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml",
+        "--vectorcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-vectorcall"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
         "parameter-declaration",
         "parameters-and-qualifiers",
         "ptr-abstract-declarator",
@@ -2610,6 +3074,154 @@
       "edition": "c++20",
       "heads": [
         "alias-declaration",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-specializations"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-specializations"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-defaults"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-defaults"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang",
+        "--vectorcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-vectorcall"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml",
+        "--vectorcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-vectorcall"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
         "parameter-declaration",
         "parameters-and-qualifiers",
         "ptr-abstract-declarator",
@@ -3354,6 +3966,154 @@
       "edition": "c++23",
       "heads": [
         "alias-declaration",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-specializations"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-specializations"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-defaults"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-defaults"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang",
+        "--vectorcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-vectorcall"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml",
+        "--vectorcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-vectorcall"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
         "parameter-declaration",
         "parameters-and-qualifiers",
         "ptr-abstract-declarator",
@@ -4093,6 +4853,154 @@
         "clang++ 19.1.7 / castxml with Clang 19.1.7"
       ],
       "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-specializations"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "nested-name-specifier",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-specializations"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-defaults"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-argument-list",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-class-template-defaults"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang",
+        "--vectorcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-vectorcall"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_specializations_and_vectorcall.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml",
+        "--vectorcall"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-x86-64-vectorcall"
     },
     {
       "edition": "c++26",

@@ -352,12 +352,40 @@ reduced schedules use 11 of 44 rows at depth five and 17 of 68 at depth
 eight. Both schedules also compile selected joint edits that sit outside
 this single-edit observation. [Lean proof](../../../formal/lean/AbiLean/CallableSingleEdits.lean)
 
-Class template specializations in callable slots and conventions such as
-`vectorcall` remain open.
-
 ```sh
 python -m abiforge.run.deep_callable_aliases deep-callables.json --std c++17 --cc g++ --backend clang
 python -m abiforge.run.deep_callable_aliases deep-callables-compact.json --std c++17 --cc g++ --backend clang --reduced
+```
+
+### Class template specializations and vectorcall in callable aliases
+
+Both header readers use Clang's canonical named record for concrete class
+template specializations. The replay varies type, integer and template
+template arguments and the specialized owner of a pointer to a data
+member. It places the operand in a parameter or return slot of a free or
+member function pointer alongside another callable type. In the default
+argument profile, `Defaulted<int>` and `Defaulted<int, 2>` compile to the
+same specialization. The ordered slot and callback types require 16 of
+64 pairs per distinct profile. The default argument profile needs four.
+[Ordered type proof](../../../formal/lean/AbiLean/NestedCallableAliases.lean)
+and [default argument proof](../../../formal/lean/AbiLean/CallableSpecializationTypes.lean).
+
+The separate Clang x86-64 Linux replay compares the default convention
+with `__vectorcall` and `__attribute__((vectorcall))`. The two decorated
+spellings compile to the same type. The replay also changes the prototype
+type and varies a direct or named leaf in parameter and return positions.
+Lean requires 16 of 144 pairs to preserve the ordered convention and
+prototype types. The reference schedule exercises both decorated
+spellings, and the CLI witness combines a specialization change with a
+`vectorcall` change and checks the reported types against the compiler.
+[Vectorcall proof](../../../formal/lean/AbiLean/CallableSpecializationTypes.lean)
+
+Callable operands spelled through `decltype` and conventions such as
+`regcall` remain open.
+
+```sh
+python -m abiforge.run.callable_specializations_and_vectorcall class-specializations.json --std c++17 --cc g++ --backend clang
+python -m abiforge.run.callable_specializations_and_vectorcall vectorcall.json --std c++17 --backend castxml --vectorcall --reduced
 ```
 
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),
