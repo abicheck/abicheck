@@ -104,7 +104,7 @@
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "0112a29041a1b8f8971972719bcec31bb5e12251dae2584fcb405cb82344de9d",
       "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
       "abicheck/extract/headers/castxml/clang_semantics.py": "aa930367728ea0a7a7e536322c68dac8676ddf4a2907bb06f40566ac56c575e9",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "640d5f7d4047ad4e2d84c90fbffef88bd5b1418fbb2d2636c8c54506ec6439b8",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "c3dfd0d8953c8eb31ef1afa5ca0dab9fb2db390b6d2dff9a965f40bf894c7044",
       "abicheck/extract/headers/castxml/context.py": "9825e80628d568a0ed79a67046aba2b4ecc1ec79c27f32d63ba724c57249e9f2",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "1480218726fc8db4dd5aa7bb925920f1427b6571f74dcc8b43a5657d87eedc9c",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -170,7 +170,7 @@
       "abicheck/extract/headers/clang/module_exports.py": "b7b15ed1485ef32d4b9f0e288d119691d774ad5839eb89e0cf01a4a134f9896b",
       "abicheck/extract/headers/clang/module_import_targets.py": "a4dbaeff5b7f1e6741a0df22cfc5787cdcf320c81b67dc81344b69304fba88d6",
       "abicheck/extract/headers/clang/module_reexports.py": "59ec48c05f10f20d113799a75a77e8079397612bd781383dc46839c8ee200b01",
-      "abicheck/extract/headers/clang/nested_callable_aliases.py": "7222ae0369c94c46ba72b3ab5ec50c837d0e63f2206310146b2411bd79cc8771",
+      "abicheck/extract/headers/clang/nested_callable_aliases.py": "c24eb219d1c303a22c4ba3726f2dc553ddbf645106b4c884d79b1a3c39246c8e",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_parameters.py": "7b5ce87d3f9f584b535c560fb8d4361017b5cbd4645ac690680239622dc02a5c",
       "abicheck/extract/headers/clang/pack_index_values.py": "8be87ea50ada5dbf9f209a3a4821a911f72be0a65137e771c7056ddebb403e7d",
@@ -275,9 +275,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "777f529602bd00fd8750a6023aa0236b43072b0249882da07f89a3729bd944e8",
-    "generation": 114,
-    "reason": "bumped to 114 for a semantic change"
+    "fingerprint": "52e8fe0662d5e6094948d697a1e3c5bbdbb2b791cb3178321e05929c25271ebb",
+    "generation": 115,
+    "reason": "Make the reference lookup total for missing AST kinds."
   },
   "resolver": {
     "files": {

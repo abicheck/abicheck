@@ -14,6 +14,7 @@ from abicheck.model import AbiSnapshot
 from abicheck.storage.snapshot_codec import decode_snapshot, save_snapshot
 from abiforge.run.callable_alias_chains import replay as replay_chains
 from abiforge.run.callable_aliases import ALIAS_FINDINGS, _build, replay
+from abiforge.run.callable_sibling_indirections import replay as replay_siblings
 from abiforge.run.mixed_callable_slots import replay as replay_mixed
 from abiforge.run.nested_callable_aliases import replay as replay_nested
 from abiforge.run.single_factors import inspect, run
@@ -500,6 +501,111 @@ def test_mixed_callable_slots_follow_the_compiler(tmp_path, backend, reduced):
         if row["alias"].startswith("Alias_0_0_")
         and row["old"] == (0, 1)
         and row["new"] == (3, 1)
+    )
+    document = json.loads(frozen[0].read_text())
+    occurrences = document["sections"]["semantic_ir"]["payload"]["semantic_ir"][
+        "occurrences"
+    ]
+    for row in occurrences:
+        row["entity"].pop("nested_callable_alias_signature", None)
+    legacy, _ = decode_snapshot(document)
+    for old, new in ((legacy, snapshots[1]), (snapshots[1], legacy)):
+        assert name not in {
+            change.symbol
+            for change in compare(old, new).changes
+            if change.kind.name == "TYPEDEF_BASE_CHANGED"
+        }
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+def test_callable_sibling_indirections_follow_the_compiler(tmp_path, backend, reduced):
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, GCC, Clang, nm and {backend}")
+    report = replay_siblings(tmp_path, "g++", "c++17", backend, reduced=reduced)
+    assert report["scheduled_pairs_per_profile"] == {
+        "lvalue": 16 if reduced else 64,
+        "rvalue": 16 if reduced else 64,
+        "reference_category": 16 if reduced else 64,
+        "pointee_cv": 16 if reduced else 64,
+        "pointer_reference": 16 if reduced else 64,
+        "parameter_cv": 4 if reduced else 64,
+    }
+    assert len(report["rows"]) == (336 if reduced else 1536)
+    assert not [row for row in report["rows"] if row["found"] != row["expected"]]
+    if reduced:
+        return
+
+    libraries = [tmp_path / side / "libaliases.so" for side in ("old", "new")]
+    headers = [library.with_name("api.hpp") for library in libraries]
+    frozen = []
+    snapshots = []
+    for library, header in zip(libraries, headers, strict=True):
+        snapshot = inspect(library, header, backend, ["-std=c++17"])
+        snapshots.append(snapshot)
+        path = library.with_name("snapshot.json")
+        save_snapshot(snapshot, path)
+        frozen.append(path)
+    live = [
+        *libraries,
+        "-H",
+        f"old={headers[0]}",
+        "-H",
+        f"new={headers[1]}",
+        "--set",
+        f"compile.frontend={backend}",
+        "--set",
+        "compile.std=c++17",
+    ]
+    names = {row["alias"] for row in report["rows"]}
+    expected = {row["alias"] for row in report["rows"] if row["expected"]}
+    for index, inputs in enumerate((live, frozen)):
+        output = tmp_path / f"sibling-changes-{index}.json"
+        proc = subprocess.run(
+            abicheck_command("compare", *inputs, "-o", f"json={output}"),
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+        assert proc.returncode == 4, proc.stderr
+        changes = {
+            change["symbol"]: change
+            for change in json.loads(output.read_text())["changes"]
+            if change["kind"] == "typedef_base_changed" and change["symbol"] in names
+        }
+        assert set(changes) == expected
+
+    displayed = [
+        '#include "owners.hpp"',
+        'namespace old {\n#include "old/api.hpp"\n}',
+        'namespace newer {\n#include "new/api.hpp"\n}',
+    ]
+    for prefix in report["scheduled_pairs_per_profile"]:
+        name = next(
+            name for name in sorted(changes) if name.startswith(f"Alias_{prefix}_")
+        )
+        change = changes[name]
+        displayed.extend(
+            (
+                f"static_assert(__is_same(old::{name}, {change['old_value']}));",
+                f"static_assert(__is_same(newer::{name}, {change['new_value']}));",
+            )
+        )
+    run(
+        ["g++", "-std=c++17", "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
+        tmp_path,
+        "\n".join(displayed),
+    )
+
+    name = next(
+        row["alias"]
+        for row in report["rows"]
+        if row["alias"].startswith("Alias_lvalue_0_0_")
+        and row["old"] == (1, 0, 1)
+        and row["new"] == (1, 1, 1)
     )
     document = json.loads(frozen[0].read_text())
     occurrences = document["sections"]["semantic_ir"]["payload"]["semantic_ir"][

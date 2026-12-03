@@ -11,6 +11,7 @@ from .callable_alias_types import _POINTER_ARITY, _TYPE_WRAPPERS, named_aliases
 
 _QUALIFIERS = ("const", "volatile")
 _LEAVES = {"BuiltinType", "EnumType", "RecordType"}
+_REFERENCES = {"LValueReferenceType": "&", "RValueReferenceType": "&&"}
 
 
 class _Rendered(NamedTuple):
@@ -67,6 +68,35 @@ def _prototype_suffix(proto: dict[str, Any]) -> str | None:
     return " " + " ".join(parts) if parts else ""
 
 
+def _pointer_declarator(prefix: str, cv: tuple[str, ...], declarator: str) -> str:
+    pointer = prefix + " ".join(cv)
+    if cv and declarator:
+        return f"{pointer} {declarator}"
+    return pointer + declarator
+
+
+def _render_object_type(
+    node: dict[str, Any], cv: tuple[str, ...], declarator: str
+) -> str | None:
+    """Render a leaf with an optional data pointer and outer reference."""
+    reference = _REFERENCES.get(node.get("kind", ""))
+    if reference is not None:
+        children = ast_inner(node)
+        if cv or len(children) != 1:
+            return None
+        declarator = reference + declarator
+        node, cv = _unwrap(children[0])
+    if node.get("kind") == "PointerType":
+        children = ast_inner(node)
+        if len(children) != 1:
+            return None
+        declarator = _pointer_declarator("*", cv, declarator)
+        node, cv = _unwrap(children[0])
+    if node.get("kind") not in _LEAVES or (spelling := _leaf_spelling(node)) is None:
+        return None
+    return " ".join((*cv, spelling, declarator)).rstrip()
+
+
 def _render_type(
     node: dict[str, Any], declarator: str, depth: int, *, parameter: bool = False
 ) -> _Rendered | None:
@@ -75,8 +105,8 @@ def _render_type(
         # The top-level cv of a by-value parameter is erased in a function type.
         cv = ()
     kind = node.get("kind")
-    if kind in _LEAVES and (spelling := _leaf_spelling(node)) is not None:
-        return _Rendered(" ".join((*cv, spelling, declarator)).rstrip(), 0)
+    if (spelling := _render_object_type(node, cv, declarator)) is not None:
+        return _Rendered(spelling, 0)
     if depth and kind in _POINTER_ARITY:
         return _render_pointer(node, declarator, depth, cv)
     return None
@@ -114,9 +144,7 @@ def _render_pointer(
         max_depth = max(max_depth, rendered.callable_depth)
     if proto.get("variadic") is True:
         args.append("...")
-    pointer = f"{owner}*{' '.join(cv)}"
-    if declarator:
-        pointer += f" {declarator}" if cv else declarator
+    pointer = _pointer_declarator(f"{owner}*", cv, declarator)
     declaration = f"({pointer})({', '.join(args)}){suffix}"
     result = _render_type(types[0], declaration, depth - 1)
     if result is None:
