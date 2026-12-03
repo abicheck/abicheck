@@ -18,24 +18,6 @@ from abiforge.model.parameter_interactions import (
 from abiforge.run.single_factors import DRAFT, inspect, run
 from abiforge.run.toolchains import std_flag_for_driver
 
-_TYPE_CHANGES = {
-    "data-member",
-    "data-member-reference",
-    "array-member",
-    "method-member",
-    "method-member-pointer",
-    "member-owner",
-    "member-element-cv",
-    "member-array-extent",
-    "method-owner",
-    "method-cv",
-    "method-variadic",
-    "inner-extent",
-    "array-reference-extent",
-    "callback-noexcept",
-    "callback-variadic",
-    "callback-ellipsis-only",
-}
 _CLANG_BOUNDARIES = {"method-noexcept", "method-ref"}
 _PARAMETER_FINDINGS = {
     "FUNC_PARAMS_CHANGED",
@@ -126,6 +108,35 @@ def replay(work: Path, cc: str, std: str, backend: str, *, reference: bool) -> d
     )
 
 
+def _parameter_result(case: ParameterCase, backend: str, findings: set[str]) -> str:
+    observed = _PARAMETER_FINDINGS.intersection(findings)
+    if case.same_type:
+        return "mismatch" if observed else "matched"
+    if case.family in _CLANG_BOUNDARIES and backend != "clang":
+        return "unsupported"
+    if (
+        case.family == "value"
+        and case.canonical == "Scoped"
+        and "ABI_EQUIVALENT_TYPE_CHANGED" in findings
+    ):
+        return "matched"
+
+    expected = "FUNC_PARAMS_CHANGED"
+    if case.family in ("member-element-cv", "pointee-cv"):
+        expected = (
+            "PARAM_POINTEE_QUALIFIER_ADDED"
+            if case.name.endswith("-0")
+            else "PARAM_POINTEE_QUALIFIER_CHANGED"
+        )
+    elif case.family in {
+        "intermediate-cv",
+        "reference-to-const-pointer",
+        "reference-to-const-member-pointer",
+    }:
+        expected = "PARAM_POINTEE_QUALIFIER_CHANGED"
+    return "matched" if observed == {expected} else "mismatch"
+
+
 def replay_cases(
     work: Path,
     cc: str,
@@ -147,6 +158,7 @@ def replay_cases(
     old = inspect(old_lib, old_hdr, backend, flags)
     new = inspect(new_lib, new_hdr, backend, flags)
     verdict, _, _, findings = judged(old, new)
+    have_headers = verdict != "REFUSED" and old.from_headers and new.from_headers
     notes = defaultdict(set)
     broken_imports = set()
     for finding in findings:
@@ -165,49 +177,11 @@ def replay_cases(
         ):
             raise ValueError(f"Unexpected linkage in {case.name}")
         c_findings = notes[c_name]
-        parameter_findings = _PARAMETER_FINDINGS.intersection(c_findings)
-        if verdict == "REFUSED" or not old.from_headers or not new.from_headers:
-            static = "unavailable"
-        elif case.same_type:
-            static = "matched" if not parameter_findings else "mismatch"
-        elif case.family in ("member-element-cv", "pointee-cv"):
-            expected = (
-                "PARAM_POINTEE_QUALIFIER_ADDED"
-                if case.name.endswith("-0")
-                else "PARAM_POINTEE_QUALIFIER_CHANGED"
-            )
-            static = "matched" if parameter_findings == {expected} else "mismatch"
-        elif case.family in {
-            "intermediate-cv",
-            "reference-to-const-pointer",
-            "reference-to-const-member-pointer",
-        }:
-            static = (
-                "matched"
-                if parameter_findings == {"PARAM_POINTEE_QUALIFIER_CHANGED"}
-                else "mismatch"
-            )
-        elif case.family in _TYPE_CHANGES or (
-            backend == "clang" and case.family in _CLANG_BOUNDARIES
-        ):
-            static = (
-                "matched"
-                if parameter_findings == {"FUNC_PARAMS_CHANGED"}
-                else "mismatch"
-            )
-        elif case.family in _CLANG_BOUNDARIES:
-            static = "unsupported"
-        else:
-            static = (
-                "matched"
-                if parameter_findings == {"FUNC_PARAMS_CHANGED"}
-                or (
-                    case.family == "value"
-                    and case.canonical == "Scoped"
-                    and "ABI_EQUIVALENT_TYPE_CHANGED" in c_findings
-                )
-                else "mismatch"
-            )
+        static = (
+            _parameter_result(case, backend, c_findings)
+            if have_headers
+            else "unavailable"
+        )
         rows.append(
             dict(
                 case=case.name,

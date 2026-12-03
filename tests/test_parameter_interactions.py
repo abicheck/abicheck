@@ -3,11 +3,10 @@
 import json
 import platform
 import shutil
-import subprocess
 from dataclasses import replace
-from xml.etree.ElementTree import fromstring
 
 import pytest
+from defusedxml.ElementTree import parse
 
 from abicheck.checker import compare
 from abicheck.dumper import dump
@@ -132,11 +131,10 @@ def test_saved_castxml_parameter_changes_are_attributed_to_stable_exports(tmp_pa
         save_snapshot(inspect(lib, header, "castxml", flags), path)
         files.append(path)
     report = tmp_path / "changes.json"
-    comparison = subprocess.run(
+    comparison = run(
         abicheck_command("compare", *files, "-o", f"json={report}"),
-        capture_output=True,
-        text=True,
-        timeout=60,
+        tmp_path,
+        check=False,
     )
     assert comparison.returncode == 4, comparison.stderr
     changes = json.loads(report.read_text())["changes"]
@@ -215,11 +213,10 @@ def test_missing_castxml_callback_specification_is_declined(
         return
 
     report = tmp_path / "changes.json"
-    comparison = subprocess.run(
+    comparison = run(
         abicheck_command("compare", *files, "-o", f"json={report}"),
-        capture_output=True,
-        text=True,
-        timeout=60,
+        tmp_path,
+        check=False,
     )
     assert comparison.returncode == 0, comparison.stderr
     data = json.loads(report.read_text())
@@ -302,7 +299,7 @@ def test_callback_join_uses_target_symbol_spelling(tmp_path, target):
     )
     xml_path = tmp_path / "api.xml"
     run(["castxml", "--castxml-output=1", *flags, "-o", xml_path], tmp_path)
-    xml = fromstring(xml_path.read_text(encoding="utf-8"))
+    xml = parse(xml_path).getroot()
     local_ids = {el.get("id") for el in xml.iterfind("File")}
     slots = {el.get("name"): f"{el.get('id')}:0" for el in xml.iterfind("Function")}
     found = resolve_callback_noexcept(xml, json.loads(clang.stdout), local_ids, target)
