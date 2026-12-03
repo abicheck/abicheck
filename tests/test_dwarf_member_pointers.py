@@ -30,7 +30,6 @@ from formal.experiments.reflected_member_pointers import (
 from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = [
-    pytest.mark.integration,
     pytest.mark.skipif(sys.platform != "linux", reason="builds ELF libraries"),
     pytest.mark.skipif(
         any(shutil.which(tool) is None for tool in ("g++", "nm")),

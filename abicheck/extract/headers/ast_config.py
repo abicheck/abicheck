@@ -317,6 +317,18 @@ def clang_aggregate_text(headers: Sequence[Path]) -> str:
     return "".join(f'#include "{h.resolve()}"\n' for h in headers)
 
 
+MODULE_INTERFACE_SUFFIXES = frozenset(
+    {".cppm", ".ixx", ".mpp", ".cxxm", ".ccm", ".c++m"}
+)
+
+
+def clang_module_input(headers: Sequence[Path]) -> Path | None:
+    """A standalone module unit must be Clang's main source file."""
+    if len(headers) == 1 and headers[0].suffix.lower() in MODULE_INTERFACE_SUFFIXES:
+        return headers[0].resolve()
+    return None
+
+
 def _invocation_digest(
     backend: str,
     tool: tuple[str, ...],
@@ -340,12 +352,13 @@ def _invocation_digest(
     agg = Path("<abicheck-aggregate>" + (".hpp" if force_cpp else ".h"))
     if backend == "clang":
         clang_bin, cc_id, multi, host = tool
-        text = clang_aggregate_text(headers)
+        module_input = clang_module_input(headers)
+        text = clang_aggregate_text(headers) if module_input is None else ""
         argv = _build_clang_header_command(
             clang_bin,
             cc_id,
             list(extra_includes),
-            agg,
+            module_input or agg,
             sysroot=sysroot,
             nostdinc=nostdinc,
             gcc_options=gcc_options,
@@ -380,7 +393,9 @@ def _invocation_digest(
 
 
 # C++ file extensions that unambiguously indicate C++ content.
-_CPP_EXTENSIONS = frozenset({".hpp", ".hxx", ".hh", ".h++", ".tpp"})
+_CPP_EXTENSIONS = (
+    frozenset({".hpp", ".hxx", ".hh", ".h++", ".tpp"}) | MODULE_INTERFACE_SUFFIXES
+)
 
 # ``extern "C"`` is special: it appears in *valid C* headers (guarded by
 # ``#ifdef __cplusplus``), so its presence means "castxml parses in C++ mode" but
@@ -603,11 +618,20 @@ def _exported_symbols_indicate_cpp(
     msvc_candidates = tuple(f"?{name}@" for name in declared_identifiers)
     for sym in exported_symbols:
         if sym.startswith("_Z") or sym.startswith("__Z"):
-            if any(token in sym for token in itanium_candidates):
+            if any(_has_source_name_prefix(sym, token) for token in itanium_candidates):
                 return True
         elif sym.startswith("?"):
             if any(token in sym for token in msvc_candidates):
                 return True
+    return False
+
+
+def _has_source_name_prefix(symbol: str, token: str) -> bool:
+    index = symbol.find(token)
+    while index != -1:
+        if index == 0 or symbol[index - 1] not in "0123456789":
+            return True
+        index = symbol.find(token, index + 1)
     return False
 
 

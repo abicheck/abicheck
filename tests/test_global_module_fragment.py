@@ -29,6 +29,7 @@ pytestmark = [
 
 def _compare(tmp_path, a, b, *, depth="headers"):
     report = tmp_path / "report.json"
+    report.unlink(missing_ok=True)
     result = run(
         abicheck_command(
             "compare",
@@ -70,7 +71,7 @@ def test_global_fragment_keeps_export_and_value_independent(tmp_path, form):
     alternate = None
     if form == FragmentForm.LITERAL:
         alternate = interface((True, True, 1)).replace(
-            " # include", "#include <stddef.h>\n # include"
+            " # include", "#if(1)\n#include<stddef.h>\n#endif\n # include"
         )
     value_only, with_value = build(
         tmp_path / "value-only",

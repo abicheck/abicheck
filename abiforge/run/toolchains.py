@@ -309,9 +309,23 @@ _CRASH = re.compile(
 )
 
 
+def resolve_driver(driver: str) -> str:
+    """Keep the executable and driver mode stable across working directories."""
+    found = shutil.which(driver)
+    return os.path.abspath(found) if found is not None else driver
+
+
 def compiler_crashed(proc: subprocess.CompletedProcess[str]) -> bool:
     """A compiler that died on a signal or printed a crash report crashed."""
     return proc.returncode < 0 or _CRASH.search(proc.stderr) is not None
+
+
+def compiler_diagnostics(
+    stderr: str, *, include_notes: bool = False
+) -> tuple[str, ...]:
+    """Return GCC and Clang diagnostic messages without echoed source lines."""
+    kinds = r"(?:fatal error|error|note)" if include_notes else r"(?:fatal error|error)"
+    return tuple(re.findall(rf"^\S.*?:[ \t]+{kinds}:[ \t]*(.*)$", stderr, re.MULTILINE))
 
 
 @functools.cache

@@ -13,6 +13,7 @@ import pytest
 from abicheck.extract.headers.clang.template_default_spelling import (
     _qualified_template_name,
 )
+from abicheck.extract.headers.source_identifiers import identifier_tokens
 from abicheck.serialization import load_snapshot, save_snapshot
 from abiforge.model.named_unicode import header
 from abiforge.run.lambda_static import build_release
@@ -29,12 +30,18 @@ from tests._abicheck_subprocess import abicheck_command
         (r"api::\N{UNKNOWN CHARACTER}", None),
         (r"api\u003A\u003Aβ", None),
         (r"api::\U00110000", None),
+        (r"api::\UFFFFFFFF", None),
         (r"api::\N{KEYCAP NUMBER SIGN}", None),
         (r"api:: β", None),
     ),
 )
 def test_qualified_unicode_template_name(source: str, expected: str | None) -> None:
     assert _qualified_template_name(source) == expected
+
+
+def test_identifier_scan_recovers_after_oversized_escape() -> None:
+    content = rb"int \UFFFFFFFF(int); int \u03b1;"
+    assert list(identifier_tokens(content)) == ["int", "int", "int", "α"]
 
 
 @pytest.mark.integration

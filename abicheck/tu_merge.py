@@ -479,15 +479,19 @@ def _variable_key(tu_name: str, var: Variable) -> tuple[str, str]:
     :func:`_has_local_linkage_mangling`'s own direct read instead of
     trusting :func:`_entity_id_is_extern_c`.
     """
+    name = (
+        f"{tu_name}::{var.mangled}" if variable_has_local_linkage(var) else var.mangled
+    )
+    return entity_key("variable", name)
+
+
+def variable_has_local_linkage(var: Variable) -> bool:
     if var.mangled == var.name or (
         _entity_id_is_extern_c(var.entity_id)
         and not _looks_itanium_mangled(var.mangled)
     ):
-        is_local = var.is_static and not entity_is_record_member(var.entity_id)
-    else:
-        is_local = _has_local_linkage_mangling(var.mangled)
-    name = f"{tu_name}::{var.mangled}" if is_local else var.mangled
-    return entity_key("variable", name)
+        return var.is_static and not entity_is_record_member(var.entity_id)
+    return _has_local_linkage_mangling(var.mangled)
 
 
 def merge_fragments(

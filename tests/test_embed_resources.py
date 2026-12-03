@@ -17,7 +17,6 @@ from abiforge.run.single_factors import run
 from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = [
-    pytest.mark.integration,
     pytest.mark.skipif(sys.platform != "linux", reason="builds ELF releases"),
     pytest.mark.skipif(
         any(shutil.which(tool) is None for tool in ("clang", "clang++", "nm")),

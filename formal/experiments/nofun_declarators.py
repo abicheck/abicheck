@@ -16,7 +16,12 @@ from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.nofun_declarators import CASTXML_TYPES, TYPES, header
 from abiforge.model.simple_template_names import STATES, SYMBOLS, State
 from abiforge.run.single_factors import run
-from abiforge.run.toolchains import std_flag_for_driver
+from abiforge.run.toolchains import (
+    compiler_crashed,
+    compiler_diagnostics,
+    resolve_driver,
+    std_flag_for_driver,
+)
 
 from .simple_template_names import ReturnTypes, build
 
@@ -50,6 +55,7 @@ def compare(
 
 
 def replay(root: Path, cc: str, backend: str, *, reduced: bool) -> dict[str, object]:
+    cc = resolve_driver(cc)
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME["c++26"])
     if standard is None:
         raise ValueError(f"{cc} cannot select C++26")
@@ -60,7 +66,15 @@ def replay(root: Path, cc: str, backend: str, *, reduced: bool) -> dict[str, obj
         "auto invalid() -> int(int);\n",
         check=False,
     )
-    if invalid.returncode != 1 or "error:" not in invalid.stderr:
+    if (
+        invalid.returncode != 1
+        or compiler_crashed(invalid)
+        or not any(
+            "function cannot return function type" in error
+            or "declared as function returning a function" in error
+            for error in compiler_diagnostics(invalid.stderr)
+        )
+    ):
         raise ValueError((cc, invalid.stderr))
     releases = {
         state: build(

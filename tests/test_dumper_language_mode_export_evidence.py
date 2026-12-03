@@ -66,6 +66,21 @@ def test_member_virtual_specifiers_indicate_cpp(
 
 
 class TestResolveForceCppExportedSymbolEvidence:
+    @pytest.mark.parametrize(
+        ("identifier", "unrelated", "matching"),
+        (
+            ("final", "_Z15finalize_widgetv", "_Z5finalv"),
+            ("override", "_Z18override_singletonv", "_Z8overridev"),
+        ),
+    )
+    def test_contextual_identifier_requires_complete_length_prefix(
+        self, tmp_path, identifier, unrelated, matching
+    ):
+        h = tmp_path / "h.h"
+        h.write_text(f"struct options {{ int {identifier}; int new; }};\n")
+        assert not _resolve_force_cpp(None, [h], None, (), frozenset({unrelated}))
+        assert _resolve_force_cpp(None, [h], None, (), frozenset({matching}))
+
     def test_plain_header_stays_c_with_no_export_evidence(self, tmp_path):
         """No signal anywhere (no C++ syntax, no export evidence, e.g. a
         genuine header-only comparison with no binary at all) -- still C,

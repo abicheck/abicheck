@@ -83,6 +83,11 @@ def test_inventory_counts_registered_grammar_in_each_edition():
     assert inventory["c++17"]["missing"] == []
     cxx26 = inventory["c++26"]
     assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5050", 400, 400)
+    cxx26_heads = {
+        row["production"]
+        for row in csv.DictReader(single_factors.MAP.read_text().splitlines())
+        if row["n5050"] == "1"
+    }
     assert {
         *EMBED_HEADS,
         *MODULE_LINE_DIRECTIVE_HEADS,
@@ -99,7 +104,7 @@ def test_inventory_counts_registered_grammar_in_each_edition():
         *CONTRACT_ASSERTION_HEADS,
         *EXPANSION_STATEMENT_HEADS,
         *ANNOTATION_BLOCK_HEADS,
-    }.isdisjoint(cxx26["missing"])
+    } <= cxx26_heads - set(cxx26["missing"])
     assert cxx26["missing"] == []
     assert inventory["c++20"]["registered"] == inventory["c++20"]["heads"] == 332
     assert inventory["c++20"]["missing"] == []
@@ -207,11 +212,6 @@ def test_inventory_counts_registered_grammar_in_each_edition():
         "using-enum-declarator" not in inventory[std]["missing"]
         for std in ("c++23", "c++26")
     )
-    cxx26_heads = {
-        row["production"]
-        for row in csv.DictReader(single_factors.MAP.read_text().splitlines())
-        if row["n5050"] == "1"
-    }
     assert {
         "pack-index-specifier",
         "pack-index-expression",

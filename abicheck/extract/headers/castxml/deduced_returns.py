@@ -6,7 +6,9 @@ from __future__ import annotations
 from typing import Any
 from xml.etree.ElementTree import Element
 
+from ....model.name_decoration.macho_underscore import strip_darwin_itanium_decoration
 from ..clang.ast_inner import ast_inner
+from ..clang.context import has_explicit_asm_label
 from ..clang.return_type import return_type
 from .context import CastxmlParserContext
 from .type_resolution import qualified_type_name
@@ -34,7 +36,7 @@ def deduced_return_targets(root: Element) -> frozenset[str]:
 
 
 def clang_deduced_returns(
-    root: dict[str, Any], targets: frozenset[str]
+    root: dict[str, Any], targets: frozenset[str], target_triple: str | None = None
 ) -> dict[str, str]:
     """Read the Clang return type for each exact free-function symbol."""
     if not targets:
@@ -45,6 +47,13 @@ def clang_deduced_returns(
         node = pending.pop()
         if node.get("kind") == "FunctionDecl":
             name = node.get("mangledName")
+            if isinstance(name, str) and name not in targets:
+                name = strip_darwin_itanium_decoration(
+                    name,
+                    name,
+                    target_triple,
+                    has_asm_label=has_explicit_asm_label(node),
+                )
             if name in targets and not node.get("isImplicit"):
                 qualtype = node.get("type") or {}
                 spelling = return_type(

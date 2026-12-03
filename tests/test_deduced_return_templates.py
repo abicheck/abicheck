@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.extract.headers.castxml.deduced_returns import clang_deduced_returns
 from abicheck.model import Fact
 from abicheck.serialization import load_snapshot
 from abicheck.storage.snapshot_codec import save_snapshot
@@ -16,16 +17,36 @@ from abiforge.run.single_factors import run
 from formal.experiments.simple_template_names import build
 from tests._abicheck_subprocess import abicheck_command
 
-pytestmark = [
-    pytest.mark.integration,
-    pytest.mark.skipif(sys.platform != "linux", reason="builds ELF providers"),
-    pytest.mark.skipif(
-        any(shutil.which(tool) is None for tool in ("clang++", "castxml", "nm")),
-        reason="requires Clang, CastXML and binutils",
+
+@pytest.mark.parametrize(
+    ("triple", "asm_label", "symbol", "expected"),
+    (
+        ("x86_64-apple-darwin", False, "__Z5firstv", {"_Z5firstv": "Box<int>"}),
+        ("x86_64-apple-darwin", True, "__Z5firstv", {}),
+        ("x86_64-unknown-linux-gnu", False, "__Z5firstv", {}),
+        ("x86_64-unknown-linux-gnu", False, "_Z5firstv", {"_Z5firstv": "Box<int>"}),
     ),
-]
+)
+def test_deduced_return_join_respects_target_and_asm_label(
+    triple, asm_label, symbol, expected
+) -> None:
+    declaration = {
+        "kind": "FunctionDecl",
+        "mangledName": symbol,
+        "type": {"qualType": "Box<int> ()"},
+        "inner": [{"kind": "AsmLabelAttr"}] if asm_label else [],
+    }
+    assert (
+        clang_deduced_returns(declaration, frozenset({"_Z5firstv"}), triple) == expected
+    )
 
 
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="builds ELF providers")
+@pytest.mark.skipif(
+    any(shutil.which(tool) is None for tool in ("clang++", "castxml", "nm")),
+    reason="requires Clang, CastXML and binutils",
+)
 def test_ctad_returns_survive_castxml_comparison(tmp_path: Path) -> None:
     old, equivalent, new = [
         build(tmp_path / label, state, "clang++", "-std=c++2c", "castxml")[0]

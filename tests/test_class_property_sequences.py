@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,9 @@ from abiforge.run.lambda_static import build_release
 from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = [
+    pytest.mark.skipif(
+        sys.platform != "linux", reason="requires the ELF release builder"
+    ),
     pytest.mark.integration,
     pytest.mark.skipif(
         any(shutil.which(cc) is None for cc in ("clang++", "castxml")),

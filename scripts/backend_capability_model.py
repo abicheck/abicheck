@@ -75,6 +75,7 @@ class FactRow:
     #: (see the generated "not inherited" note and the doc's Known gaps).
     hybrid_backfilled: bool = False
     note: str = ""
+    castxml_attached_after_construction: bool = False
 
     def __post_init__(self) -> None:
         """Reject a row that contradicts itself before it can be published."""

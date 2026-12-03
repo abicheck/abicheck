@@ -49,6 +49,7 @@ from .model.execution_cache import request_key
 from .model.execution_cache_scoped import ScopedCache
 from .model.surface_facts import in_public_surface, is_binary_exported
 from .model.type_identifiers import type_identifiers as _type_identifiers
+from .tu_merge import variable_has_local_linkage
 
 if TYPE_CHECKING:
     from .model.identity import EntityId
@@ -620,7 +621,13 @@ def compute_surface_metrics(
         {f.mangled for f in functions if _is_public(f, public_entity_ids)}
     )
     public_variables = len(
-        {v.mangled for v in variables if _is_public(v, public_entity_ids)}
+        {
+            # TU merging has already coalesced local redeclarations, but
+            # the remaining declarations can share an EntityId across TUs.
+            id(v) if variable_has_local_linkage(v) else v.entity_id or v.mangled
+            for v in variables
+            if _is_public(v, public_entity_ids)
+        }
     )
     # Iterate canonical record names (each real record once, by full name) so a
     # namespaced record is not listed twice under both ``ns::A`` and ``A``.

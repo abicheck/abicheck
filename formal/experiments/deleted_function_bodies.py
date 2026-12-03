@@ -25,11 +25,32 @@ from abiforge.model.deleted_function_bodies import (
 )
 from abiforge.run.lambda_static import build_release
 from abiforge.run.single_factors import run
-from abiforge.run.toolchains import std_flag_for_driver
+from abiforge.run.toolchains import (
+    compiler_crashed,
+    compiler_diagnostics,
+    resolve_driver,
+    std_flag_for_driver,
+)
 
 TABLE = Path(__file__).resolve().parents[1] / "fixtures/module_exports.csv"
 INVALID_MESSAGES = (r'"forge \x41"', r'"forge \e"', 'u8"forge"')
 Callability = tuple[bool, bool]
+
+
+def supports_deletion_messages(root: Path, compiler: str, flag: str) -> bool:
+    source = 'void f() = delete("probe");\n'
+    cmd = [compiler, flag, "-pedantic-errors", "-x", "c++", "-fsyntax-only", "-"]
+    result = run(cmd, root, source, check=False)
+    if result.returncode == 0:
+        return True
+    if not compiler_crashed(result) and any(
+        "expected ';' after delete" in diagnostic
+        or "expected ',' or ';' before '(' token" in diagnostic
+        or "deleted function with a message is a C++26 extension" in diagnostic
+        for diagnostic in compiler_diagnostics(result.stderr)
+    ):
+        return False
+    raise ValueError((cmd, source, result.stderr))
 
 
 def capture(root: Path, api: Path, library: Path, flag: str) -> Path:
@@ -56,11 +77,17 @@ def build(
             f'#include "api.hpp"\nint use() {{ return {expression}; }}\n',
             check=False,
         )
-        if result.returncode != (0 if available else 1) or (
-            not available
-            and (
-                "deleted" not in result.stderr
-                or message not in result.stderr.replace(r"\t", "\t")
+        errors = compiler_diagnostics(result.stderr)
+        diagnostics = compiler_diagnostics(result.stderr, include_notes=True)
+        if (
+            compiler_crashed(result)
+            or result.returncode != (0 if available else 1)
+            or (
+                not available
+                and (
+                    not any("deleted function" in error for error in errors)
+                    or not any(message in d.replace(r"\t", "\t") for d in diagnostics)
+                )
             )
         ):
             raise ValueError((state, expression, result.stderr))
@@ -106,10 +133,13 @@ def check_pair(
 
 
 def replay(root: Path, compiler: str, *, reduced: bool) -> dict[str, object]:
+    compiler = resolve_driver(compiler)
     standard = std_flag_for_driver(compiler, STANDARD_BY_NAME["c++26"])
     if standard is None:
         raise ValueError(f"{compiler} cannot select C++26")
     flag = f"-std={standard}"
+    if not supports_deletion_messages(root, compiler, flag):
+        raise ValueError(f"{compiler} does not support C++26 deleted-function messages")
     for message in INVALID_MESSAGES:
         result = run(
             [compiler, flag, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
@@ -117,7 +147,11 @@ def replay(root: Path, compiler: str, *, reduced: bool) -> dict[str, object]:
             f"void rejected() = delete({message});\n",
             check=False,
         )
-        if result.returncode != 1 or "error:" not in result.stderr:
+        if (
+            result.returncode != 1
+            or compiler_crashed(result)
+            or not compiler_diagnostics(result.stderr)
+        ):
             raise ValueError((compiler, message, result.stderr))
     releases = {
         state: build(root / f"release-{index}", state, compiler, flag)

@@ -14,12 +14,36 @@ from abiforge.model import binding_packs, condition_declarations
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.structured_bindings import STATES, State, header, observation
 from abiforge.run.single_factors import run
-from abiforge.run.toolchains import std_flag_for_driver
+from abiforge.run.toolchains import (
+    compiler_crashed,
+    compiler_diagnostics,
+    resolve_driver,
+    std_flag_for_driver,
+)
 
 from .labels import build, check_pair
 
 TABLE = Path(__file__).resolve().parents[1] / "fixtures/module_exports.csv"
 REPORT_TABLE = TABLE.with_name("structured_binding_reports.csv")
+
+
+def supports_binding_attributes(root: Path, cc: str, std: str) -> bool:
+    source = (
+        "struct Single { int x; };\n"
+        "int f(Single v) { auto& [x [[maybe_unused]]] = v; return x; }\n"
+    )
+    cmd = [cc, f"-std={std}", "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"]
+    result = run(cmd, root, source, check=False)
+    if result.returncode == 0:
+        return True
+    if not compiler_crashed(result) and any(
+        "attribute list cannot appear here" in error
+        or "attributes on structured bindings are a C++26 extension" in error
+        or "expected ']'" in error
+        for error in compiler_diagnostics(result.stderr)
+    ):
+        return False
+    raise ValueError((cmd, source, result.stderr))
 
 
 def condition_flags(root: Path, cc: str, std: str) -> tuple[str, ...]:
@@ -47,9 +71,12 @@ def replay(
     pack_capture: binding_packs.CaptureMode | None = None,
     findings_only: bool = False,
 ) -> dict[str, object]:
+    cc = resolve_driver(cc)
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME["c++26"])
     if standard is None:
         raise ValueError(f"{cc} cannot select C++26")
+    if not supports_binding_attributes(root, cc, standard):
+        raise ValueError(f"{cc} does not support C++26 structured-binding attributes")
     if condition:
         spelling = condition_declarations.header
     elif pack_scope is not None:
@@ -134,14 +161,6 @@ def replay(
         )
         if rejected.returncode != 1 or not empty_pack_error:
             raise ValueError((cc, rejected.stderr))
-    else:
-        run(
-            syntax,
-            root,
-            "struct Single { int x; };\n"
-            "int f(Single v) { auto& [x [[maybe_unused]]] = v; return x; }\n",
-        )
-
     canonical = {
         outcome: state for state, (_, outcome) in releases.items() if state[-1] == 0
     }
@@ -174,6 +193,14 @@ def replay(
         new, after = releases[b]
         return dict(old=a, new=b, **check_pair(old, new, changed=before != after))
 
+    changed_spelling_controls = []
+    if reduced or findings_only:
+        old, new = next((a, b) for a, b in selection if a != b)
+        changed_spelling_controls = [
+            compare((old[0], old[1], spelling_index), new)
+            for spelling_index in (1, 2, 3)
+        ]
+
     return dict(
         edition="c++26",
         compiler=run([cc, "--version"], root).stdout.splitlines()[0],
@@ -186,6 +213,7 @@ def replay(
         executed_scenarios=len(selection),
         outcomes=[(state, outcome) for state, (_, outcome) in releases.items()],
         rows=[compare(a, b) for a, b in selection],
+        changed_spelling_controls=changed_spelling_controls,
         spelling_controls=[
             compare(canonical[outcome], state)
             for state, (_, outcome) in releases.items()

@@ -55,6 +55,7 @@ from pathlib import Path
 from typing import Any
 from xml.etree.ElementTree import Element
 
+from ...._compiler_options import explicit_target_triple
 from ....errors import SnapshotError
 from ....model.execution_cache import memoized
 from ....model.file_revision import content_witness
@@ -89,6 +90,7 @@ from ..clang.type_identity import record_call_traits
 from ..clang.var_alignment import clang_variable_alignment_map
 from ..concept_scan import concept_header_scan
 from ..using_enum import EnumUsingRows, enum_using_rows, valid_enum_using_rows
+from .abi_fundamental import probe_target_triple
 from .clang_semantics import SEMANTICS_ATTR, valid_template_default_entries
 from .deduced_returns import clang_deduced_returns, deduced_return_targets
 from .preprocessed_text import PreprocessedText, file_key, read_preprocessed_text
@@ -675,6 +677,15 @@ def join_clang_semantics(
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
+            # Use the binary's C++ ABI as the primary clang parse does.
+            clang_tokens = compile_binary_abi_tokens(
+                compiler,
+                gcc_path=gcc_path,
+                gcc_prefix=gcc_prefix,
+                gcc_options=gcc_options,
+                tokens=gcc_option_tokens,
+                exported=exported_symbols,
+            )
             clang_root, _kind, _force_cpp = clang_header_dump(
                 headers,
                 extra_includes,
@@ -682,17 +693,7 @@ def join_clang_semantics(
                 gcc_path=gcc_path,
                 gcc_prefix=gcc_prefix,
                 gcc_options=gcc_options,
-                # The binary's C++ ABI, as the primary clang parse uses
-                # (abi_target): a Windows clang's MSVC default cannot parse a
-                # MinGW library's headers.
-                gcc_option_tokens=compile_binary_abi_tokens(
-                    compiler,
-                    gcc_path=gcc_path,
-                    gcc_prefix=gcc_prefix,
-                    gcc_options=gcc_options,
-                    tokens=gcc_option_tokens,
-                    exported=exported_symbols,
-                ),
+                gcc_option_tokens=clang_tokens,
                 sysroot=sysroot,
                 nostdinc=nostdinc,
                 lang=lang,
@@ -718,7 +719,12 @@ def join_clang_semantics(
     traits = record_call_traits(clang_root)
     pack_values = pack_index_constant_values(clang_root)
     literal_values = clang_root.get(VALUES_KEY, {})
-    deduced_returns = clang_deduced_returns(clang_root, deduced_targets)
+    target_triple = None
+    if deduced_targets:
+        target_triple = explicit_target_triple(gcc_options, clang_tokens) or (
+            probe_target_triple(compiler, gcc_path, gcc_prefix, ())
+        )
+    deduced_returns = clang_deduced_returns(clang_root, deduced_targets, target_triple)
     enum_using = enum_using_rows(clang_root) if cxx else None
     orders = designator_orders(clang_root) if cxx else {}
     deleted = deleted_comparison_rows(clang_root) if cxx else []

@@ -16,7 +16,6 @@ from formal.experiments.module_exports import ModuleForm, build
 from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = [
-    pytest.mark.integration,
     pytest.mark.skipif(sys.platform != "linux", reason="uses ELF modules"),
     pytest.mark.skipif(
         any(shutil.which(tool) is None for tool in ("clang", "clang++", "nm")),

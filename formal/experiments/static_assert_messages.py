@@ -22,7 +22,7 @@ from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.static_assert_messages import PROBES, STATES, State, header, reason
 from abiforge.run.lambda_static import build_release
 from abiforge.run.single_factors import run
-from abiforge.run.toolchains import std_flag_for_driver
+from abiforge.run.toolchains import resolve_driver, std_flag_for_driver
 
 TABLE = Path(__file__).resolve().parents[1] / "fixtures/module_exports.csv"
 Acceptance = tuple[bool, bool]
@@ -54,6 +54,7 @@ def build(root: Path, state: State, compiler: str, flag: str) -> Release:
         version=root.name,
         work_dir=root / "probes",
         snapshot=False,
+        diagnostic_locale="C",
     )
     observed = []
     for probe, case, expected in zip(
@@ -124,6 +125,7 @@ def check_pair(old: Release, new: Release) -> dict[str, object]:
 
 
 def replay(root: Path, compiler: str, *, reduced: bool) -> dict[str, object]:
+    compiler = resolve_driver(compiler)
     standard = std_flag_for_driver(compiler, STANDARD_BY_NAME["c++26"])
     if standard is None:
         raise ValueError(f"{compiler} cannot select C++26")

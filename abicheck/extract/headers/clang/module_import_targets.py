@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from ... import cache_dep_manifest
-from ..ast_config import clang_aggregate_text
+from ..ast_config import clang_aggregate_text, clang_module_input
 from .ast_inner import ast_inner
 from .module_exports import primary_interface
 
@@ -97,11 +97,13 @@ def record_import_targets(
     outputs: list[Path] = []
     try:
         with tempfile.TemporaryDirectory(prefix="abicheck-module-imports-") as work:
-            aggregate = Path(work) / "aggregate.hpp"
-            aggregate.write_text(clang_aggregate_text(headers), encoding="utf-8")
+            input_path = clang_module_input(headers)
+            if input_path is None:
+                input_path = Path(work) / "aggregate.hpp"
+                input_path.write_text(clang_aggregate_text(headers), encoding="utf-8")
             cmd = [
                 "-ast-dump" if tok == "-ast-dump=json" else tok
-                for tok in command(aggregate)
+                for tok in command(input_path)
             ]
             result = run_ast(cmd, timeout=120, on_created=outputs.append)
             if (

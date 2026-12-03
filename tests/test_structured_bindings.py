@@ -19,7 +19,10 @@ from abiforge.model.structured_bindings import State, header, observation
 from abiforge.run.single_factors import run
 from abiforge.run.toolchains import std_flag_for_driver
 from formal.experiments.labels import build
-from formal.experiments.structured_bindings import condition_flags
+from formal.experiments.structured_bindings import (
+    condition_flags,
+    supports_binding_attributes,
+)
 from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = [
@@ -85,6 +88,8 @@ def test_binding_attributes_preserve_source_body_evidence(
     standard = std_flag_for_driver("clang++", STANDARD_BY_NAME["c++26"])
     if standard is None:
         pytest.skip("Clang has no C++26 mode")
+    if not supports_binding_attributes(tmp_path, "clang++", standard):
+        pytest.skip("Clang lacks C++26 structured-binding attributes")
     spelling = condition_declarations.header if condition else header
     flags = condition_flags(tmp_path, "clang++", standard) if condition else ()
     annotated_form = 3 if condition else 2
@@ -140,7 +145,7 @@ def test_binding_attributes_preserve_source_body_evidence(
     )
     legacy = tmp_path / "legacy.json"
     save_snapshot(old, legacy)
-    _, findings = _compare_source(tmp_path, legacy, annotated)
+    _, findings = _compare_source(tmp_path, legacy, selection_changed)
     assert "source_fact_coverage_incomplete" in {kind for kind, _ in findings}
     assert "inline_body_changed" not in {kind for kind, _ in findings}
 
@@ -226,6 +231,6 @@ def test_binding_pack_size_uses_keep_local_identity(
     )
     legacy = tmp_path / "legacy-packs.json"
     save_snapshot(old, legacy)
-    _, findings = _compare_source(tmp_path, legacy, renamed)
+    _, findings = _compare_source(tmp_path, legacy, updated)
     assert "source_fact_coverage_incomplete" in {kind for kind, _ in findings}
     assert "inline_body_changed" not in {kind for kind, _ in findings}

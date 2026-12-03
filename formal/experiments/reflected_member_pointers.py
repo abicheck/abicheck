@@ -27,7 +27,12 @@ from abiforge.model import (
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.simple_template_names import FACTORIES, STATES, SYMBOLS, State
 from abiforge.run.single_factors import run
-from abiforge.run.toolchains import std_flag_for_driver
+from abiforge.run.toolchains import (
+    compiler_crashed,
+    compiler_diagnostics,
+    resolve_driver,
+    std_flag_for_driver,
+)
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 ORDERED_TABLE = "module_exports.csv"
@@ -54,7 +59,7 @@ REFLECTION = Witness(
     reflected_member_pointers.TYPES,
     reflected_member_pointers.DWARF_TYPES,
     "namespace scope {}\nusing Invalid = [:^^scope:];\n",
-    "type",
+    "expected type-specifier before '[:' token",
     compiler_flags=("-freflection",),
 )
 EXPANSION = Witness(
@@ -204,6 +209,7 @@ def expected_changes(
 def replay(
     root: Path, cc: str, *, table: str | None, witness: Witness = REFLECTION
 ) -> dict[str, object]:
+    cc = resolve_driver(cc)
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME[witness.edition])
     if standard is None:
         raise ValueError(f"{cc} cannot select {witness.edition}")
@@ -225,8 +231,10 @@ def replay(
     )
     if (
         invalid.returncode != 1
-        or witness.rejection not in invalid.stderr
-        or "error:" not in invalid.stderr
+        or compiler_crashed(invalid)
+        or not any(
+            witness.rejection in error for error in compiler_diagnostics(invalid.stderr)
+        )
     ):
         raise ValueError((cc, invalid.stderr))
     releases = {

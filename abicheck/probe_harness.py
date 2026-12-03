@@ -285,6 +285,8 @@ def _compile_probe(
     probe: Probe,
     cfg: ProbeConfiguration,
     work_dir: Path,
+    *,
+    diagnostic_locale: str | None = None,
 ) -> tuple[Path | None, str | None]:
     """Compile one probe under one configuration. Returns (object_path, error)."""
     src_path = work_dir / f"{cfg.id}__{probe.name}.cpp"
@@ -314,6 +316,9 @@ def _compile_probe(
             capture_output=True,
             text=True,
             timeout=PROBE_HANG_TIMEOUT_S,
+            env={**os.environ, "LC_ALL": diagnostic_locale}
+            if diagnostic_locale
+            else None,
         )
     except subprocess.TimeoutExpired:
         return None, f"compilation timed out ({PROBE_HANG_TIMEOUT_S:g}s)"
@@ -387,12 +392,16 @@ def run_probe_matrix(
     version: str,
     work_dir: str | Path | None = None,
     snapshot: bool = True,
+    diagnostic_locale: str | None = None,
 ) -> MatrixSnapshot:
     """Compile every (configuration × probe) and return a MatrixSnapshot.
 
     When ``snapshot=False`` the .o files are kept but not run through
     the dumper — useful in tests that exercise compilation routing
     without paying the dumper cost.
+
+    Set ``diagnostic_locale`` to match the locale of separate compiler probes
+    when comparing diagnostic text across the two paths.
 
     Failures are captured per-result; an overall ``OSError`` is raised
     only if the work_dir cannot be created.
@@ -412,7 +421,9 @@ def run_probe_matrix(
             identity = _configuration_identity(cfg, spec.release_root)
             cxx_stds[cfg.id] = cfg.cxx_std
             for probe in spec.probes:
-                obj_path, err = _compile_probe(probe, cfg, work_dir_path)
+                obj_path, err = _compile_probe(
+                    probe, cfg, work_dir_path, diagnostic_locale=diagnostic_locale
+                )
                 snap = None
                 if obj_path is not None and snapshot:
                     try:

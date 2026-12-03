@@ -144,6 +144,7 @@ def _build_lib(src_dir: Path, out_so: Path) -> None:
     )
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="uses ELF export names and GNU nm")
 @_AST_FRONTENDS
 @pytest.mark.parametrize("unicode", [False, True], ids=["contextual", "unicode"])
 def test_identifier_spellings_preserve_exact_return_findings(

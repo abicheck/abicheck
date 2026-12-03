@@ -13,7 +13,12 @@ from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.deleted_function_bodies import SYMBOLS
 from abiforge.run.single_factors import run
 from abiforge.run.toolchains import std_flag_for_driver
-from formal.experiments.deleted_function_bodies import build, capture, check_pair
+from formal.experiments.deleted_function_bodies import (
+    build,
+    capture,
+    check_pair,
+    supports_deletion_messages,
+)
 from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = [
@@ -31,13 +36,7 @@ def test_saved_deleted_reason_reports_source_break_and_keeps_binary_break(tmp_pa
     if standard is None:
         pytest.skip("requires Clang C++26 mode")
     flag = f"-std={standard}"
-    capability = run(
-        ["clang++", flag, "-pedantic-errors", "-x", "c++", "-fsyntax-only", "-"],
-        tmp_path,
-        'void f() = delete("probe");\n',
-        check=False,
-    )
-    if capability.returncode:
+    if not supports_deletion_messages(tmp_path, "clang++", flag):
         pytest.skip("requires support for a message on a deleted function")
 
     old, before = build(tmp_path / "old", (True, True, 0), "clang++", flag)

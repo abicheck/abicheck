@@ -26,7 +26,7 @@ from abiforge.model.simple_template_names import (
     header,
 )
 from abiforge.run.single_factors import run
-from abiforge.run.toolchains import std_flag_for_driver
+from abiforge.run.toolchains import resolve_driver, std_flag_for_driver
 
 TABLE = Path(__file__).resolve().parents[1] / "fixtures/module_exports.csv"
 ReturnTypes = tuple[int, int]
@@ -121,6 +121,7 @@ def replay(
     reduced: bool,
     template_arguments: bool = False,
 ) -> dict[str, object]:
+    cc = resolve_driver(cc)
     std = std_flag_for_driver(cc, STANDARD_BY_NAME["c++26"])
     if std is None:
         raise ValueError(f"{cc} cannot select C++26")

@@ -12,7 +12,11 @@ import pytest
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.run.single_factors import run
 from abiforge.run.toolchains import std_flag_for_driver
-from formal.experiments.type_template_defaults import build, expected_changes
+from formal.experiments.type_template_defaults import (
+    build,
+    expected_changes,
+    supports_variable_and_concept_templates,
+)
 from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = [
@@ -36,23 +40,10 @@ def test_reports_qualified_default_changes_from_live_and_stored_headers(
     std = std_flag_for_driver("clang++", STANDARD_BY_NAME["c++26"])
     if std is None:
         pytest.skip("Clang has no C++26 mode")
-    if variable_and_concept:
-        feature = run(
-            [
-                "clang++",
-                f"-std={std}",
-                "-pedantic-errors",
-                "-fsyntax-only",
-                "-x",
-                "c++",
-                "-",
-            ],
-            tmp_path,
-            "template<template<class> auto V, template<class> concept C> struct S;",
-            check=False,
-        )
-        if feature.returncode:
-            pytest.skip("Clang lacks variable and concept template-template parameters")
+    if variable_and_concept and not supports_variable_and_concept_templates(
+        tmp_path, "clang++", f"-std={std}"
+    ):
+        pytest.skip("Clang lacks variable and concept template-template parameters")
     original, changed, equivalent = (
         build(
             tmp_path / side,

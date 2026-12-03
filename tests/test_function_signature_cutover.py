@@ -20,6 +20,7 @@ from _semantic_ir_persisted import persisted_view
 from hypothesis import given, settings, strategies as st
 
 from abicheck.checker import ChangeKind, compare
+from abicheck.compare.declined_comparisons import declined_scope
 from abicheck.compare.function_signature import (
     function_signature_changes,
     function_signature_index,
@@ -30,6 +31,7 @@ from abicheck.model import AbiSnapshot, Fact, Function, Param
 from abicheck.model.availability import FactStatus
 from abicheck.model.identity import EntityKind, entity_id_for_function
 from abicheck.model.occurrence import OccurrenceId
+from abicheck.model.return_evidence import CLANG_CONTEXTUAL_RETURN
 from abicheck.model.semantic_ir import CanonicalEntity, SemanticIR
 from abicheck.model.semantic_ir_declaration_facts import DECLARATION_FIELDS
 from abicheck.model.semantic_ir_function_signature import SIGNATURE_FIELDS
@@ -114,11 +116,28 @@ def _run(old: AbiSnapshot, new: AbiSnapshot) -> list[ChangeKind]:
     changes = function_signature_changes(
         o.mangled,
         o.name,
-        function_signature_index(old.canonical_ir, [o]).entity_for(o),
-        function_signature_index(new.canonical_ir, [n]).entity_for(n),
+        function_signature_index(old.canonical_ir, [o]).signature_for(o),
+        function_signature_index(new.canonical_ir, [n]).signature_for(n),
         entity_id=o.entity_id,
     )
     return [c.kind for c in changes]
+
+
+def test_one_sided_contextual_return_evidence_records_uncertainty() -> None:
+    old = _fn("Result", [], "", False)
+    old.return_type_identities_fact = Fact.present(
+        ("Box<int>",), producer=CLANG_CONTEXTUAL_RETURN
+    )
+    new = _fn("Result", [], "", False)
+    with declined_scope() as declined:
+        assert _run(_snap(old, with_ir=False), _snap(new, with_ir=False)) == []
+    assert [entry.reason for entry in declined] == [
+        "function contextual return type not established on one side"
+    ]
+    explicit = _fn("OtherResult", [], "", False)
+    assert _run(_snap(old, with_ir=False), _snap(explicit, with_ir=False)) == [
+        ChangeKind.FUNC_RETURN_CHANGED
+    ]
 
 
 @settings(max_examples=400, deadline=None)

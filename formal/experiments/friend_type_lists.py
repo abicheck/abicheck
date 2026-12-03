@@ -21,7 +21,7 @@ from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.friend_type_lists import PACK_CONTROL, PROBES, STATES, State, header
 from abiforge.run.lambda_static import build_release
 from abiforge.run.single_factors import run
-from abiforge.run.toolchains import std_flag_for_driver
+from abiforge.run.toolchains import resolve_driver, std_flag_for_driver
 
 TABLE = Path(__file__).resolve().parents[1] / "fixtures/module_exports.csv"
 CONFIGURATIONS = ("text", "json")
@@ -54,6 +54,7 @@ def build(root: Path, cc: str, flag: str, state: State) -> tuple[Path, Path, Acc
         version=root.name,
         work_dir=root / "probes",
         snapshot=False,
+        diagnostic_locale="C",
     )
     observed = {}
     for probe, accepts in zip(probes, (*state[:2], True), strict=True):
@@ -91,6 +92,7 @@ def build(root: Path, cc: str, flag: str, state: State) -> tuple[Path, Path, Acc
 
 
 def replay(root: Path, cc: str, *, reduced: bool) -> dict[str, object]:
+    cc = resolve_driver(cc)
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME["c++26"])
     if standard is None:
         raise ValueError(f"{cc} cannot select C++26")

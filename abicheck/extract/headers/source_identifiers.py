@@ -18,7 +18,10 @@ def decode_universal_character(match: re.Match[str]) -> str:
     name = match.group("name")
     if name is None:
         digits = match.group("delimited") or match.group("short") or match.group("long")
-        return chr(int(digits, 16))
+        value = int(digits, 16)
+        if value > 0x10FFFF:
+            raise ValueError("universal character name out of range")
+        return chr(value)
     character = unicodedata.lookup(name)
     if len(character) != 1:
         raise ValueError("a universal character name designates one character")

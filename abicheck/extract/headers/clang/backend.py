@@ -73,6 +73,7 @@ from ..ast_config import (
     _build_clang_header_command,
     _cache_key,
     clang_aggregate_text,
+    clang_module_input,
 )
 from ..backend_protocol import HeaderParseRequest
 from ..sysinc import _resolve_clang_system_includes, _resolve_probe_compiler
@@ -180,7 +181,9 @@ def resolve_clang_langmode(
     force_cpp = _resolve_force_cpp(
         lang, headers, gcc_options, gcc_option_tokens, exported_symbols
     )
-    force_cpp20 = force_cpp and _detect_cpp20_headers(headers)
+    force_cpp20 = force_cpp and (
+        clang_module_input(headers) is not None or _detect_cpp20_headers(headers)
+    )
     explicit_c_request = bool(lang) and not force_cpp
     cc_id = "msvc" if Path(clang_bin).name.lower() in ("cl", "cl.exe") else "gnu"
     return force_cpp, force_cpp20, explicit_c_request, cc_id
@@ -417,6 +420,7 @@ def clang_header_dump(
     with tempfile.NamedTemporaryFile(suffix=agg_ext, mode="w", delete=False) as agg:
         agg_path = Path(agg.name)
     active_headers = list(headers)
+    module_input = clang_module_input(headers)
 
     def _write_agg(hdrs: list[Path]) -> None:
         agg_path.write_text(clang_aggregate_text(hdrs), encoding="utf-8")
@@ -434,7 +438,7 @@ def clang_header_dump(
     def _run_clang(
         fcpp: bool, fcpp20: bool, sysinc: tuple[str, ...]
     ) -> subprocess.CompletedProcess[str]:
-        cmd = _command(agg_path, fcpp, fcpp20, sysinc)
+        cmd = _command(module_input or agg_path, fcpp, fcpp20, sysinc)
         cmd[-1:-1] = parse_deps.args()  # the aggregate header stays last
         try:
             return run_ast(cmd, timeout=120, on_created=_ast_paths.append)
@@ -595,19 +599,21 @@ def _explicit_instantiation_facts(
     ) as agg:
         agg.write(clang_aggregate_text(headers))
     agg_path = Path(agg.name)
+    module_input = clang_module_input(headers)
     dumps: list[Path] = []
     try:
         cmd = _build_clang_header_command(
             clang_bin,
             "gnu",
             extra_includes,
-            agg_path,
+            module_input or agg_path,
             sysroot=request.sysroot,
             nostdinc=request.nostdinc,
             gcc_options=request.gcc_options,
             gcc_option_tokens=request.gcc_option_tokens,
             force_cpp=force_cpp,
-            force_cpp20=force_cpp and _detect_cpp20_headers(headers),
+            force_cpp20=force_cpp
+            and (module_input is not None or _detect_cpp20_headers(headers)),
             system_includes=system_includes,
         )
         text_cmd = ["-ast-dump" if tok == "-ast-dump=json" else tok for tok in cmd]

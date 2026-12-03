@@ -9,9 +9,9 @@ from pathlib import Path
 from typing import Any
 
 from ....model.declarations import Function
+from ..ast_config import MODULE_INTERFACE_SUFFIXES
 from .ast_inner import ast_inner
 
-_INTERFACE_SUFFIXES = {".cppm", ".ixx", ".mpp", ".cxxm", ".ccm", ".c++m"}
 # Recognize literal attribute brackets with an argument-free token list.
 # Clang supplies declaration evidence and handles expansion inside the list.
 _INTERFACE = re.compile(
@@ -29,9 +29,9 @@ _LINE_DIRECTIVE = re.compile(
 )
 _LEADING_PREAMBLE = re.compile(rf"(?:(?:{_LINE_TRIVIA}|{_LINE_DIRECTIVE.pattern})\n)+")
 _GLOBAL_FRAGMENT = re.compile(rf"{_INLINE_GAP}module{_INLINE_GAP};{_LINE_TRIVIA}\n")
-_DIRECTIVE = re.compile(r"[ \t]*#[ \t]*([a-z]+)(?=[ \t]|$)", re.ASCII)
+_DIRECTIVE = re.compile(r"[ \t]*#[ \t]*([a-z]+)\b", re.ASCII)
 _LITERAL_INCLUDE = re.compile(
-    rf'[ \t]*#[ \t]*include[ \t]+(?:"[^"\\\r\n]+"|<[^>\\\r\n]+>){_LINE_TRIVIA}'
+    rf'[ \t]*#[ \t]*include[ \t]*(?:"[^"\\\r\n]+"|<[^>\\\r\n]+>){_LINE_TRIVIA}'
 )
 _OPEN_CONDITIONAL = {"if", "ifdef", "ifndef"}
 _CONTINUE_CONDITIONAL = {"elif", "elifdef", "elifndef", "else"}
@@ -71,7 +71,7 @@ def _after_global_fragment(text: str, offset: int) -> int | None:
 
 def primary_interface(file: Path) -> str | None:
     """Recognize the primary declaration in the physical interface file."""
-    if file.suffix not in _INTERFACE_SUFFIXES:
+    if file.suffix.lower() not in MODULE_INTERFACE_SUFFIXES:
         return None
     try:
         with file.open(encoding="utf-8-sig") as stream:

@@ -634,10 +634,11 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
         "resolved_pack_index_type",
         _NONE,
         _PARTIAL,
+        castxml_attached_after_construction=True,
         note=(
             "Clang's parameter constructor resolves supported concrete alias "
             "declarations for C-linkage functions. CastXML attaches the "
-            "resolved spelling after constructing the parameter."
+            "resolved spelling after constructing the parameter. Hybrid keeps CastXML's parameters on matched declarations."
         ),
     ),
     FactRow(

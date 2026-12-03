@@ -20,10 +20,30 @@ from abiforge.model.simple_template_names import STATES, State
 from abiforge.model.type_template_defaults import DEFAULTS, HOLDERS, header
 from abiforge.run.lambda_static import build_release
 from abiforge.run.single_factors import run
-from abiforge.run.toolchains import std_flag_for_driver
+from abiforge.run.toolchains import (
+    compiler_crashed,
+    compiler_diagnostics,
+    resolve_driver,
+    std_flag_for_driver,
+)
 
 TABLE = Path(__file__).resolve().parents[1] / "fixtures/module_exports.csv"
 Selection = tuple[int, int]
+
+
+def supports_variable_and_concept_templates(root: Path, cc: str, flag: str) -> bool:
+    source = "template<template<class> auto V, template<class> concept C> struct S;\n"
+    cmd = [cc, flag, "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"]
+    result = run(cmd, root, source, check=False)
+    if result.returncode == 0:
+        return True
+    if not compiler_crashed(result) and any(
+        "template template parameter requires 'class' or 'typename'" in error
+        or "expected 'class' or 'typename' before 'auto'" in error
+        for error in compiler_diagnostics(result.stderr)
+    ):
+        return False
+    raise ValueError((cmd, source, result.stderr))
 
 
 def build(
@@ -133,10 +153,18 @@ def replay(
     reduced: bool,
     variable_and_concept: bool = False,
 ) -> dict[str, object]:
+    cc = resolve_driver(cc)
     std = std_flag_for_driver(cc, STANDARD_BY_NAME["c++26"])
     if std is None:
         raise ValueError(f"{cc} cannot select C++26")
     flag = f"-std={std}"
+    if variable_and_concept and not supports_variable_and_concept_templates(
+        root, cc, flag
+    ):
+        raise ValueError(
+            f"{cc} does not support C++26 variable and concept template-template "
+            "parameters. Select a compiler with --cc, for example clang++-22."
+        )
     invalid_inputs = (
         (
             (
@@ -171,8 +199,10 @@ def replay(
         )
         if (
             invalid.returncode != 1
-            or diagnostic not in invalid.stderr
-            or "error:" not in invalid.stderr
+            or compiler_crashed(invalid)
+            or not any(
+                diagnostic in error for error in compiler_diagnostics(invalid.stderr)
+            )
         ):
             raise ValueError((cc, invalid.stderr))
 

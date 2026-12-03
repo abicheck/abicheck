@@ -324,9 +324,11 @@ def _return_changes(
     # RD2-5: a stripped side reports "?"; that is unknown, not a change --
     # unless the resolved structure around it already proves one.
     verdict = unresolved_pair_verdict(r_old, r_new, decay_arrays=False)
-    if verdict is False:
-        return []
-    if verdict is None and not _return_spellings_differ(r_old, r_new, is_llp64):
+    if verdict is False or (
+        verdict is None and not _return_spellings_differ(r_old, r_new, is_llp64)
+    ):
+        if bool(old.resolved_return_spelling) != bool(new.resolved_return_spelling):
+            _decline(mangled, "contextual return type", False)
         return []
     return [
         make_change(

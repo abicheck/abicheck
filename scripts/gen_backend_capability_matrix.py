@@ -76,7 +76,7 @@ _LEGEND = """| Cell | Meaning |
 | ✅ Yes | The backend's own parse populates this fact. |
 | ⚠️ Partial | Populated, but narrower or less precise than the sibling backend's value — the note says how. |
 | 🔧 Companion tool | Populated only when the optional LibTooling layout companion (`ABICHECK_CLANG_LAYOUT_TOOL`, G28 Phase 4) is configured; the plain `clang -ast-dump=json` parse computes no record layout. |
-| ❌ No | The declaration constructor leaves this field at its default. Notes describe values supplied by later passes. |
+| ❌ No | The backend omits this constructor keyword. Constructor bridges and later passes can still populate the field. |
 | — n/a | No header-AST backend populates it — another layer owns the fact (DWARF, the ELF symbol table, the provenance pass), or nothing does. |"""
 
 
@@ -84,7 +84,11 @@ def _hybrid_note(row: FactRow) -> str:
     """The one thing a reader cannot derive from the other three columns."""
     if not row.populated_by_any_backend or row.hybrid_backfilled:
         return ""
-    if row.clang is Capability.NONE or row.castxml is not Capability.NONE:
+    if (
+        row.clang is Capability.NONE
+        or row.castxml is not Capability.NONE
+        or row.castxml_attached_after_construction
+    ):
         return ""
     return (
         " *(hybrid keeps castxml's answer: the merge does not backfill this "

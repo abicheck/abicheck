@@ -136,8 +136,8 @@ LEADING_ROWS: tuple[FactRow, ...] = (
     FactRow(
         "Function",
         "module_export",
-        _OTHER,
-        _OTHER,
+        _NONE,
+        _PARTIAL,
         note="Clang's primary module interface pass stamps direct C-linkage import visibility after parsing declarations.",
     ),
     FactRow(
