@@ -223,6 +223,8 @@ jobs:
           diff -u ../fixtures/builtin_floating_literal.csv "$RUNNER_TEMP/builtin-floating-literal.csv"
           lake env lean --run StringLiteralArraysExport.lean > "$RUNNER_TEMP/string-literal-arrays.csv"
           diff -u ../fixtures/string_literal_arrays.csv "$RUNNER_TEMP/string-literal-arrays.csv"
+          lake env lean --run EmbedResourcesExport.lean > "$RUNNER_TEMP/embed-resources.csv"
+          diff -u ../fixtures/embed_resources.csv "$RUNNER_TEMP/embed-resources.csv"
           lake env lean --run CharacterLiteralValuesExport.lean > "$RUNNER_TEMP/character-literal-values.csv"
           diff -u ../fixtures/character_literal_values.csv "$RUNNER_TEMP/character-literal-values.csv"
           lake env lean --run ElaboratedEnumParametersExport.lean > "$RUNNER_TEMP/elaborated-enum-parameters.csv"
@@ -235,10 +237,22 @@ jobs:
           diff -u ../fixtures/labels.csv "$RUNNER_TEMP/labels.csv"
           lake env lean --run ModuleExportsExport.lean > "$RUNNER_TEMP/module-exports.csv"
           diff -u ../fixtures/module_exports.csv "$RUNNER_TEMP/module-exports.csv"
+          lake env lean --run StructuredBindingReportsExport.lean > "$RUNNER_TEMP/structured-binding-reports.csv"
+          diff -u ../fixtures/structured_binding_reports.csv "$RUNNER_TEMP/structured-binding-reports.csv"
+          lake env lean --run MemberPointerFindingsExport.lean > "$RUNNER_TEMP/member-pointer-findings.csv"
+          diff -u ../fixtures/member_pointer_findings.csv "$RUNNER_TEMP/member-pointer-findings.csv"
+          lake env lean --run MemberPointerFindingsExport.lean isolated > "$RUNNER_TEMP/member-pointer-isolated.csv"
+          diff -u ../fixtures/member_pointer_isolated.csv "$RUNNER_TEMP/member-pointer-isolated.csv"
+          lake env lean --run ContractAssertionsExport.lean > "$RUNNER_TEMP/contract-assertions.csv"
+          diff -u ../fixtures/contract_assertions.csv "$RUNNER_TEMP/contract-assertions.csv"
           lake env lean --run ModuleNamesExport.lean > "$RUNNER_TEMP/module-names.csv"
           diff -u ../fixtures/module_names.csv "$RUNNER_TEMP/module-names.csv"
           lake env lean --run ModuleReexportsExport.lean > "$RUNNER_TEMP/module-reexports.csv"
           diff -u ../fixtures/module_reexports.csv "$RUNNER_TEMP/module-reexports.csv"
+          lake env lean --run ModulePartitionsExport.lean > "$RUNNER_TEMP/module-partitions.csv"
+          diff -u ../fixtures/module_partitions.csv "$RUNNER_TEMP/module-partitions.csv"
+          lake env lean --run GlobalModuleFragmentExport.lean > "$RUNNER_TEMP/global-module-fragment.csv"
+          diff -u ../fixtures/global_module_fragment.csv "$RUNNER_TEMP/global-module-fragment.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
@@ -494,7 +508,7 @@ jobs:
   language-scenarios:
     name: Language and upgrade witnesses (${{ matrix.cc }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       matrix:
         include:
@@ -563,6 +577,11 @@ jobs:
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.string_literal_arrays "$RUNNER_TEMP/language/string-literal-arrays-$std.json" \
                 --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
+            if [[ "$std" == c++23 ]]; then
+              PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+                python -m formal.experiments.string_literal_arrays "$RUNNER_TEMP/language/conditional-string-escape-$std.json" \
+                  --cc "$CXX" --backend "$modern_backend" --std "$std" --conditional-escapes ${selection[@]+"${selection[@]}"}
+            fi
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.character_literal_values "$RUNNER_TEMP/language/character-literal-values-$std.json" \
                 --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
@@ -576,11 +595,47 @@ jobs:
               python -m formal.experiments.module_exports "$RUNNER_TEMP/language/module-exports-$std.json" \
                 --cc "$CXX" --std "$std" ${selection[@]+"${selection[@]}"}
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.keyword_identifiers "$RUNNER_TEMP/language/keyword-$std.json" \
+                --cc "$CXX" --std "$std" --backend "$modern_backend" ${selection[@]+"${selection[@]}"}
+            if [[ "$std" == c++23 ]]; then
+              PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+                python -m formal.experiments.keyword_identifiers "$RUNNER_TEMP/language/unicode-identifiers-$std.json" \
+                  --cc "$CXX" --std "$std" --backend "$modern_backend" --unicode ${selection[@]+"${selection[@]}"}
+              PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+                python -m formal.experiments.module_exports "$RUNNER_TEMP/language/namespaced-module-exports-$std.json" \
+                  --cc "$CXX" --std "$std" --namespaced ${selection[@]+"${selection[@]}"}
+            fi
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.module_exports "$RUNNER_TEMP/language/module-declaration-$std.json" \
+                --cc "$CXX" --std "$std" --declaration-attributes ${selection[@]+"${selection[@]}"}
+            if [[ "$CC" == clang ]]; then
+              PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+                python -m formal.experiments.module_exports "$RUNNER_TEMP/language/private-module-fragment-$std.json" \
+                  --cc "$CXX" --std "$std" --private-fragment ${selection[@]+"${selection[@]}"}
+            fi
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.module_names "$RUNNER_TEMP/language/module-names-$std.json" \
                 --cc "$CXX" --std "$std" ${selection[@]+"${selection[@]}"}
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.module_reexports "$RUNNER_TEMP/language/module-reexports-$std.json" \
                 --cc "$CXX" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.module_reexports "$RUNNER_TEMP/language/pp-import-$std.json" \
+                --cc "$CXX" --std "$std" --pp-import ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.module_partitions "$RUNNER_TEMP/language/module-partitions-$std.json" \
+                --cc "$CXX" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/global-module-fragment-$std.json" \
+                --cc "$CXX" --std "$std" ${selection[@]+"${selection[@]}"}
+            PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+              python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/pp-global-module-fragment-$std.json" \
+                --cc "$CXX" --std "$std" --conditional ${selection[@]+"${selection[@]}"}
+            if [[ "$CC" == clang ]]; then
+              PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
+                python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/pp-private-module-fragment-$std.json" \
+                  --cc "$CXX" --std "$std" --private ${selection[@]+"${selection[@]}"}
+            fi
           done
           PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
             python -m formal.experiments.size_suffix "$RUNNER_TEMP/language/size-suffix-c++23.json" \
@@ -683,24 +738,94 @@ jobs:
           python -m formal.experiments.mixed_upgrade --cc "$CC" > "$RUNNER_TEMP/language/upgrades.json"
           python -m formal.experiments.language_evidence "$RUNNER_TEMP/language/evidence.json" --cc "$CC" --cxx "$CXX" --family "$CC" --operator-records "$RUNNER_TEMP/language/records" ${selection[@]+"${selection[@]}"}
           python -m abiforge.coverage report "$RUNNER_TEMP/language/records" --check-floor language-scenarios
-      - name: Replay enum imports and C++26 pack indexing
-        if: github.event_name == 'pull_request' && matrix.cc == 'clang'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: always()
+        with:
+          name: language-scenarios-${{ matrix.cc }}
+          path: ${{ runner.temp }}/language/
+
+  cxx26-witnesses:
+    name: C++26 language witnesses
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-system-deps
+        with:
+          packages: clang-19 g++-14 binutils
+      - uses: ./.github/actions/setup-castxml
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - name: Replay C++26 language witnesses
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/clang-19"
+          mkdir -p "$RUNNER_TEMP/language" "$RUNNER_TEMP/clang-19"
           ln -s "$(command -v clang-19)" "$RUNNER_TEMP/clang-19/clang"
           ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/clang-19/clang++"
           ln -s "$(command -v g++-14)" "$RUNNER_TEMP/clang-19/g++"
           export PATH="$RUNNER_TEMP/clang-19:$PATH"
+          python -m formal.experiments.embed_resources "$RUNNER_TEMP/language/embed-resources-c++26.json" \
+            --cc clang++ --reduced
+          python -m formal.experiments.deleted_function_bodies "$RUNNER_TEMP/language/deleted-function-bodies-c++26.json" \
+            --cc clang++ --reduced
+          python -m formal.experiments.structured_bindings "$RUNNER_TEMP/language/structured-bindings-c++26.json" \
+            --cc clang++ --reduced
+          python -m formal.experiments.structured_bindings "$RUNNER_TEMP/language/condition-declarations-c++26.json" \
+            --cc clang++ --condition --reduced
+          python -m formal.experiments.module_exports "$RUNNER_TEMP/language/private-module-fragment-c++26.json" \
+            --cc clang++ --std c++26 --private-fragment --reduced
+          python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/pp-private-module-fragment-c++26.json" \
+            --cc clang++ --std c++26 --private --reduced
           for cc in g++ clang++; do
+            python -m formal.experiments.static_assert_messages "$RUNNER_TEMP/language/static-assert-messages-c++26-$cc.json" \
+              --cc "$cc" --reduced
+            for backend in castxml clang; do
+              python -m formal.experiments.class_property_sequences "$RUNNER_TEMP/language/class-properties-c++26-$cc-$backend.json" \
+                --cc "$cc" --backend "$backend" --reduced
+              python -m formal.experiments.simple_template_names "$RUNNER_TEMP/language/simple-template-names-c++26-$cc-$backend.json" \
+                --cc "$cc" --backend "$backend" --reduced
+              python -m formal.experiments.nofun_declarators "$RUNNER_TEMP/language/nofun-declarators-c++26-$cc-$backend.json" \
+                --cc "$cc" --backend "$backend" --reduced
+              python -m formal.experiments.type_template_defaults "$RUNNER_TEMP/language/type-template-defaults-c++26-$cc-$backend.json" \
+                --cc "$cc" --backend "$backend" --reduced
+            done
+            python -m formal.experiments.simple_template_names "$RUNNER_TEMP/language/template-argument-names-c++26-$cc.json" \
+              --cc "$cc" --backend clang --template-arguments --reduced
+            keyword_backend=clang
+            if [[ "$cc" == g++ ]]; then
+              keyword_backend=castxml
+            fi
+            python -m formal.experiments.keyword_identifiers "$RUNNER_TEMP/language/keyword-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --backend "$keyword_backend" --reduced
+            python -m formal.experiments.keyword_identifiers "$RUNNER_TEMP/language/unicode-identifiers-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --backend "$keyword_backend" --unicode --reduced
+            python -m formal.experiments.module_reexports "$RUNNER_TEMP/language/pp-import-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --pp-import --reduced
+            python -m formal.experiments.module_exports "$RUNNER_TEMP/language/module-declaration-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --declaration-attributes --reduced
             python -m formal.experiments.labels "$RUNNER_TEMP/language/labels-c++26-$cc.json" \
               --cc "$cc" --std c++26 --reduced
             python -m formal.experiments.module_exports "$RUNNER_TEMP/language/module-exports-c++26-$cc.json" \
               --cc "$cc" --std c++26 --reduced
+            python -m formal.experiments.module_exports "$RUNNER_TEMP/language/namespaced-module-exports-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --namespaced --reduced
+            python -m formal.experiments.module_exports "$RUNNER_TEMP/language/module-line-directives-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --line-directives --reduced
             python -m formal.experiments.module_names "$RUNNER_TEMP/language/module-names-c++26-$cc.json" \
               --cc "$cc" --std c++26 --reduced
             python -m formal.experiments.module_reexports "$RUNNER_TEMP/language/module-reexports-c++26-$cc.json" \
               --cc "$cc" --std c++26 --reduced
+            python -m formal.experiments.module_partitions "$RUNNER_TEMP/language/module-partitions-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --reduced
+            python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/global-module-fragment-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --reduced
+            python -m formal.experiments.global_module_fragment "$RUNNER_TEMP/language/pp-global-module-fragment-c++26-$cc.json" \
+              --cc "$cc" --std c++26 --conditional --reduced
           done
           for backend in castxml clang; do
             python -m abiforge.run.pack_indexing "$RUNNER_TEMP/language/pack-indexing-$backend.json" \
@@ -718,6 +843,8 @@ jobs:
                 --cc "$cc" --backend "$backend" --std c++26 --reduced
               python -m formal.experiments.string_literal_arrays "$RUNNER_TEMP/language/string-literal-arrays-c++26-$backend-$cc.json" \
                 --cc "$cc" --backend "$backend" --std c++26 --reduced
+              python -m formal.experiments.string_literal_arrays "$RUNNER_TEMP/language/conditional-string-escape-c++26-$backend-$cc.json" \
+                --cc "$cc" --backend "$backend" --std c++26 --conditional-escapes --reduced
               python -m formal.experiments.character_literal_values "$RUNNER_TEMP/language/character-literal-values-c++26-$backend-$cc.json" \
                 --cc "$cc" --backend "$backend" --std c++26 --reduced
               python -m formal.experiments.elaborated_enum_parameters "$RUNNER_TEMP/language/elaborated-enum-parameters-c++26-$backend-$cc.json" \
@@ -793,7 +920,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
         with:
-          name: language-scenarios-${{ matrix.cc }}
+          name: language-scenarios-cxx26
           path: ${{ runner.temp }}/language/
 
   registered-client-audit:

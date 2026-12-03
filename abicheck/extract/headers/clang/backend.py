@@ -29,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any, cast
 
@@ -66,12 +67,12 @@ from ...compiler_driver import (
     resolve_clang_bin,
     resolve_dpcpp_acquisition,
 )
-from ...extraction_limitations import note_parser_limitation
 from ...path_aliases import absolutize_include_roots
 from ..ast_config import (
     _build_clang_header_command,
     _cache_key,
     clang_aggregate_text,
+    clang_module_input,
 )
 from ..backend_protocol import HeaderParseRequest
 from ..sysinc import _resolve_clang_system_includes, _resolve_probe_compiler
@@ -85,23 +86,20 @@ from .abi_target import with_binary_abi_target
 from .enum_probe import probe_enum_types
 from .error_header_retry import retry_excluding_error_headers
 from .explicit_instantiation import (
+    EXPLICIT_INSTANTIATION_GAP as EXPLICIT_INSTANTIATION_GAP,
+    apply_explicit_instantiations as _apply_explicit_instantiations,
     explicit_instantiation_facts,
     may_hold_explicit_instantiation,
     parse_explicit_dump,
 )
 from .literal_constant_probe import record_literal_values
 from .locations import materialize_locations
+from .module_import_targets import record_import_targets
 from .module_reexports import collect_module_reexports
 
 # The orchestrator's logger name, kept from before the move so callers and
 # tests capturing "abicheck.dumper" logging see no change.
 log = logging.getLogger("abicheck.dumper")
-
-#: The limitation a failed explicit-instantiation text pass leaves on the parse.
-EXPLICIT_INSTANTIATION_GAP = (
-    "explicit template instantiations and specializations: the clang text AST "
-    "pass failed, so removing one from a header is judged only by its export"
-)
 
 ClangAstRunner = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -178,7 +176,9 @@ def resolve_clang_langmode(
     force_cpp = _resolve_force_cpp(
         lang, headers, gcc_options, gcc_option_tokens, exported_symbols
     )
-    force_cpp20 = force_cpp and _detect_cpp20_headers(headers)
+    force_cpp20 = force_cpp and (
+        clang_module_input(headers) is not None or _detect_cpp20_headers(headers)
+    )
     explicit_c_request = bool(lang) and not force_cpp
     cc_id = "msvc" if Path(clang_bin).name.lower() in ("cl", "cl.exe") else "gnu"
     return force_cpp, force_cpp20, explicit_c_request, cc_id
@@ -382,7 +382,7 @@ def clang_header_dump(
             dpcpp_host_context=dpcpp_host_context,
         )
 
-    def _read_literals(
+    def _read_probes(
         root: dict[str, Any],
         active: list[Path],
         fcpp: bool,
@@ -391,13 +391,9 @@ def clang_header_dump(
         manifest: cache_dep_manifest.DepManifest | None,
     ) -> None:
         if fcpp and resolved_kind is None and manifest is not None:
-            record_literal_values(
-                root,
-                active,
-                lambda path: _command(path, fcpp, fcpp20, sysinc),
-                run_ast,
-                manifest,
-            )
+            command = partial(_command, fcpp=fcpp, fcpp20=fcpp20, sysinc=sysinc)
+            record_literal_values(root, active, command, run_ast, manifest)
+            record_import_targets(root, active, command, run_ast, manifest)
 
     _memoize = resolve_request_memoization(memoize)
     _cached_result = load_cached_ast(
@@ -412,13 +408,14 @@ def clang_header_dump(
         manifest = cache_dep_manifest.recall(str(cached), cached)
         cache_dep_manifest.note(manifest)
         root = cast("dict[str, Any]", _cached_result)
-        _read_literals(root, headers, force_cpp, force_cpp20, system_includes, manifest)
+        _read_probes(root, headers, force_cpp, force_cpp20, system_includes, manifest)
         return root, resolved_kind, force_cpp
 
     agg_ext = ".hpp" if force_cpp else ".h"
     with tempfile.NamedTemporaryFile(suffix=agg_ext, mode="w", delete=False) as agg:
         agg_path = Path(agg.name)
     active_headers = list(headers)
+    module_input = clang_module_input(headers)
 
     def _write_agg(hdrs: list[Path]) -> None:
         agg_path.write_text(clang_aggregate_text(hdrs), encoding="utf-8")
@@ -436,7 +433,7 @@ def clang_header_dump(
     def _run_clang(
         fcpp: bool, fcpp20: bool, sysinc: tuple[str, ...]
     ) -> subprocess.CompletedProcess[str]:
-        cmd = _command(agg_path, fcpp, fcpp20, sysinc)
+        cmd = _command(module_input or agg_path, fcpp, fcpp20, sysinc)
         cmd[-1:-1] = parse_deps.args()  # the aggregate header stays last
         try:
             return run_ast(cmd, timeout=120, on_created=_ast_paths.append)
@@ -531,7 +528,7 @@ def clang_header_dump(
             if pruning_header_roots is not None
             else tuple(str(h) for h in headers),
         )
-        _read_literals(root, active_headers, cur_fcpp, cur_fcpp20, cur_sysinc, manifest)
+        _read_probes(root, active_headers, cur_fcpp, cur_fcpp20, cur_sysinc, manifest)
         if identities_stable and _memoize:
             # The graph handoff looks up the original pre-retry key.
             store_cached_ast(key, "clang", root)
@@ -541,17 +538,6 @@ def clang_header_dump(
         agg_path.unlink(missing_ok=True)
         for _p in _ast_paths:
             _p.unlink(missing_ok=True)
-
-
-def _apply_explicit_instantiations(
-    parser: Any, facts: dict[int, Fact[ExplicitInstantiation]] | None
-) -> None:
-    """Give *parser* the text pass's *facts*; ``None`` (a failed pass) leaves
-    them unset, names the gap and keeps the dump out of the snapshot cache."""
-    if facts is None:
-        note_parser_limitation(parser, EXPLICIT_INSTANTIATION_GAP)
-        cache_dep_manifest.note_uncacheable()
-    parser.explicit_instantiations = facts or {}
 
 
 def _explicit_instantiation_facts(
@@ -597,19 +583,21 @@ def _explicit_instantiation_facts(
     ) as agg:
         agg.write(clang_aggregate_text(headers))
     agg_path = Path(agg.name)
+    module_input = clang_module_input(headers)
     dumps: list[Path] = []
     try:
         cmd = _build_clang_header_command(
             clang_bin,
             "gnu",
             extra_includes,
-            agg_path,
+            module_input or agg_path,
             sysroot=request.sysroot,
             nostdinc=request.nostdinc,
             gcc_options=request.gcc_options,
             gcc_option_tokens=request.gcc_option_tokens,
             force_cpp=force_cpp,
-            force_cpp20=force_cpp and _detect_cpp20_headers(headers),
+            force_cpp20=force_cpp
+            and (module_input is not None or _detect_cpp20_headers(headers)),
             system_includes=system_includes,
         )
         text_cmd = ["-ast-dump" if tok == "-ast-dump=json" else tok for tok in cmd]

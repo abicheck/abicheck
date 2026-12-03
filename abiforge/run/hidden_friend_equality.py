@@ -116,9 +116,8 @@ def _check(
         },
         (State.ABSENT, State.CALLABLE): {"FUNC_ADDED", "HIDDEN_FRIEND_ADDED"},
     }.get((before, after), set())
-    loss = "BREAKING" if backend == "clang" and after is State.DELETED else "API_BREAK"
     expected_verdict = (
-        loss if before is State.CALLABLE and after is not before else None
+        "API_BREAK" if before is State.CALLABLE and after is not before else None
     )
     if before is after:
         expected_verdict = "NO_CHANGE"

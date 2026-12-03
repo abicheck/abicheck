@@ -22,9 +22,12 @@ from abiforge.checkers.abicheck import (
     try_profile_snapshot,
 )
 from abiforge.model.aggregate_designators import (
-    CXX26_HEAD as CXX26_DESIGNATOR_HEAD,
     HEADS as DESIGNATOR_HEADS,
     MIN_EDITION as DESIGNATOR_EDITION,
+)
+from abiforge.model.annotation_blocks import (
+    HEADS as ANNOTATION_BLOCK_HEADS,
+    MIN_EDITION as ANNOTATION_BLOCK_EDITION,
 )
 from abiforge.model.asm_declaration import HEAD as ASM_HEAD, MIN_EDITION as ASM_EDITION
 from abiforge.model.builtin_floating_literal import (
@@ -37,10 +40,22 @@ from abiforge.model.character_literal_values import (
     HEAD as CHARACTER_HEAD,
     MIN_EDITION as CHARACTER_EDITION,
 )
+from abiforge.model.class_property_sequences import (
+    HEAD as CLASS_PROPERTY_SEQUENCE_HEAD,
+    MIN_EDITION as CLASS_PROPERTY_SEQUENCE_EDITION,
+)
 from abiforge.model.compiler_inventory import optimizer_toggles, option_inventory
+from abiforge.model.condition_declarations import (
+    HEAD as CONDITION_DECLARATION_HEAD,
+    MIN_EDITION as CONDITION_DECLARATION_EDITION,
+)
 from abiforge.model.conditional_explicit import (
     GRAMMAR_HEAD as CONDITIONAL_EXPLICIT_HEAD,
     MIN_EDITION as CONDITIONAL_EXPLICIT_EDITION,
+)
+from abiforge.model.conditional_string_escape import (
+    HEADS as CONDITIONAL_STRING_HEADS,
+    MIN_EDITION as CONDITIONAL_STRING_EDITION,
 )
 from abiforge.model.config import STANDARD_BY_NAME, STANDARDS
 from abiforge.model.consumer_witnesses import (
@@ -48,15 +63,43 @@ from abiforge.model.consumer_witnesses import (
     parameter_client,
     probe_manifest,
 )
+from abiforge.model.contract_assertions import (
+    HEADS as CONTRACT_ASSERTION_HEADS,
+    MIN_EDITION as CONTRACT_ASSERTION_EDITION,
+)
+from abiforge.model.deleted_function_bodies import (
+    HEADS as DELETED_BODY_HEADS,
+    MIN_EDITION as DELETED_BODY_EDITION,
+)
 from abiforge.model.elaborated_enum_parameters import (
     EDITION as ELABORATED_ENUM_EDITION,
     HEAD as ELABORATED_ENUM_HEAD,
+)
+from abiforge.model.embed_resources import (
+    HEADS as EMBED_HEADS,
+    MIN_EDITION as EMBED_EDITION,
+)
+from abiforge.model.expansion_statements import (
+    HEADS as EXPANSION_STATEMENT_HEADS,
+    MIN_EDITION as EXPANSION_STATEMENT_EDITION,
 )
 from abiforge.model.floating_user_literal import (
     HEAD as FLOATING_USER_LITERAL_HEAD,
     MIN_EDITION as FLOATING_USER_LITERAL_EDITION,
 )
 from abiforge.model.fold_expanded_subsumption import LOGICAL_OPERATOR_HEAD
+from abiforge.model.friend_type_lists import (
+    HEADS as FRIEND_TYPE_LIST_HEADS,
+    MIN_EDITION as FRIEND_TYPE_LIST_EDITION,
+)
+from abiforge.model.global_module_fragment import (
+    HEAD as GLOBAL_MODULE_FRAGMENT_HEAD,
+    MIN_EDITION as GLOBAL_MODULE_FRAGMENT_EDITION,
+)
+from abiforge.model.keyword_identifiers import (
+    HEAD as KEYWORD_HEAD,
+    MIN_EDITION as KEYWORD_EDITION,
+)
 from abiforge.model.labels import HEADS as LABEL_HEADS, MIN_EDITION as LABEL_EDITION
 from abiforge.model.lambda_static import (
     HEADS as LAMBDA_STATIC_HEADS,
@@ -66,13 +109,25 @@ from abiforge.model.line_markers import (
     GRAMMAR_HEAD as LINE_MARKER_HEAD,
     MIN_EDITION as LINE_MARKER_EDITION,
 )
+from abiforge.model.module_declaration import (
+    HEADS as MODULE_DECLARATION_HEADS,
+    MIN_EDITION as MODULE_DECLARATION_EDITION,
+)
 from abiforge.model.module_exports import (
     HEAD as MODULE_EXPORT_HEAD,
     MIN_EDITION as MODULE_EXPORT_EDITION,
 )
+from abiforge.model.module_line_directives import (
+    HEADS as MODULE_LINE_DIRECTIVE_HEADS,
+    MIN_EDITION as MODULE_LINE_DIRECTIVE_EDITION,
+)
 from abiforge.model.module_names import (
     HEADS as MODULE_NAME_HEADS,
     MIN_EDITION as MODULE_NAME_EDITION,
+)
+from abiforge.model.module_partitions import (
+    HEAD as MODULE_PARTITION_HEAD,
+    MIN_EDITION as MODULE_PARTITION_EDITION,
 )
 from abiforge.model.module_reexports import (
     HEAD as MODULE_REEXPORT_HEAD,
@@ -82,14 +137,38 @@ from abiforge.model.named_unicode import (
     HEADS as NAMED_UNICODE_HEADS,
     MIN_EDITION as NAMED_UNICODE_EDITION,
 )
+from abiforge.model.namespaced_module_exports import (
+    HEADS as NAMESPACED_MODULE_HEADS,
+    MIN_EDITION as NAMESPACED_MODULE_EDITION,
+)
 from abiforge.model.pack_indexing import (
     EDITION as PACK_INDEX_EDITION,
     EXPRESSION_GRAMMAR_HEAD,
     GRAMMAR_HEAD as PACK_INDEX_HEAD,
 )
+from abiforge.model.pp_global_module_fragment import (
+    HEAD as PP_GLOBAL_MODULE_FRAGMENT_HEAD,
+    MIN_EDITION as PP_GLOBAL_MODULE_FRAGMENT_EDITION,
+)
+from abiforge.model.pp_import import (
+    HEAD as PP_IMPORT_HEAD,
+    MIN_EDITION as PP_IMPORT_EDITION,
+)
+from abiforge.model.pp_private_module_fragment import (
+    HEADS as PP_PRIVATE_MODULE_FRAGMENT_HEADS,
+    MIN_EDITION as PP_PRIVATE_MODULE_FRAGMENT_EDITION,
+)
 from abiforge.model.preprocessing_operator import (
     HEAD as PREPROCESSING_OPERATOR_HEAD,
     MIN_EDITION as PREPROCESSING_OPERATOR_EDITION,
+)
+from abiforge.model.private_module_fragment import (
+    HEAD as PRIVATE_MODULE_FRAGMENT_HEAD,
+    MIN_EDITION as PRIVATE_MODULE_FRAGMENT_EDITION,
+)
+from abiforge.model.reflected_member_pointers import (
+    HEADS as REFLECTED_MEMBER_POINTER_HEADS,
+    MIN_EDITION as REFLECTED_MEMBER_POINTER_EDITION,
 )
 from abiforge.model.single_factor_reduction import (
     COLOR_ALIASES,
@@ -109,15 +188,40 @@ from abiforge.model.size_suffix import (
     HEAD as SIZE_SUFFIX_HEAD,
     MIN_EDITION as SIZE_SUFFIX_EDITION,
 )
+from abiforge.model.static_assert_messages import (
+    HEAD as STATIC_ASSERT_MESSAGE_HEAD,
+    MIN_EDITION as STATIC_ASSERT_MESSAGE_EDITION,
+)
 from abiforge.model.string_literal_arrays import (
     HEADS as STRING_LITERAL_HEADS,
     MIN_EDITION as STRING_LITERAL_EDITION,
+)
+from abiforge.model.structured_bindings import (
+    HEADS as STRUCTURED_BINDING_HEADS,
+    MIN_EDITION as STRUCTURED_BINDING_EDITION,
+)
+from abiforge.model.template_argument_names import (
+    HEAD as TEMPLATE_ARGUMENT_NAME_HEAD,
+    MIN_EDITION as TEMPLATE_ARGUMENT_NAME_EDITION,
 )
 from abiforge.model.three_way_comparison import (
     HEADS as THREE_WAY_HEADS,
     MIN_EDITION as THREE_WAY_EDITION,
 )
+from abiforge.model.type_template_defaults import (
+    HEADS as TYPE_TEMPLATE_DEFAULT_HEADS,
+    MIN_EDITION as TYPE_TEMPLATE_DEFAULT_EDITION,
+)
+from abiforge.model.unicode_identifiers import (
+    HEADS as UNICODE_IDENTIFIER_HEADS,
+    MIN_EDITION as UNICODE_IDENTIFIER_EDITION,
+)
 from abiforge.model.using_enum import DECLARATION, DECLARATOR, MIN_EDITION
+from abiforge.model.variable_concept_template_defaults import (
+    HEADS as VARIABLE_CONCEPT_TEMPLATE_HEADS,
+    MIN_EDITION as VARIABLE_CONCEPT_TEMPLATE_EDITION,
+)
+from abiforge.run.grammar_evidence import describe_evidence, read_evidence
 
 if TYPE_CHECKING:
     from abiforge.checkers.abicheck import AbiSnapshot
@@ -132,14 +236,15 @@ DRAFT = {
     "c++17": "n4659",
     "c++20": "n4861",
     "c++23": "n4950",
-    "c++26": "n5054",
+    "c++26": "n5050",
 }
 
 
-def grammar_inventory():
+def grammar_inventory(*, include_evidence: bool = False):
     """Inventory registered single-factor witnesses against each Annex A."""
     with MAP.open() as file:
         productions = tuple(csv.DictReader(file))
+    evidence = read_evidence(MAP.parent, set(DRAFT)) if include_evidence else None
     editions = {}
     for edition in STANDARDS:
         if edition.lang != "c++":
@@ -168,6 +273,36 @@ def grammar_inventory():
             registered.update(BUILTIN_FLOATING_HEADS)
         if edition.year >= STRING_LITERAL_EDITION:
             registered.update(STRING_LITERAL_HEADS)
+        if edition.year >= CONDITIONAL_STRING_EDITION:
+            registered.update(CONDITIONAL_STRING_HEADS)
+        if edition.year >= EMBED_EDITION:
+            registered.update(EMBED_HEADS)
+        if edition.year >= DELETED_BODY_EDITION:
+            registered.update(DELETED_BODY_HEADS)
+        if edition.year >= STATIC_ASSERT_MESSAGE_EDITION:
+            registered.add(STATIC_ASSERT_MESSAGE_HEAD)
+        if edition.year >= CLASS_PROPERTY_SEQUENCE_EDITION:
+            registered.add(CLASS_PROPERTY_SEQUENCE_HEAD)
+        if edition.year >= STRUCTURED_BINDING_EDITION:
+            registered.update(STRUCTURED_BINDING_HEADS)
+        if edition.year >= CONDITION_DECLARATION_EDITION:
+            registered.add(CONDITION_DECLARATION_HEAD)
+        if edition.year >= FRIEND_TYPE_LIST_EDITION:
+            registered.update(FRIEND_TYPE_LIST_HEADS)
+        if edition.year >= TEMPLATE_ARGUMENT_NAME_EDITION:
+            registered.add(TEMPLATE_ARGUMENT_NAME_HEAD)
+        if edition.year >= TYPE_TEMPLATE_DEFAULT_EDITION:
+            registered.update(TYPE_TEMPLATE_DEFAULT_HEADS)
+        if edition.year >= VARIABLE_CONCEPT_TEMPLATE_EDITION:
+            registered.update(VARIABLE_CONCEPT_TEMPLATE_HEADS)
+        if edition.year >= REFLECTED_MEMBER_POINTER_EDITION:
+            registered.update(REFLECTED_MEMBER_POINTER_HEADS)
+        if edition.year >= CONTRACT_ASSERTION_EDITION:
+            registered.update(CONTRACT_ASSERTION_HEADS)
+        if edition.year >= EXPANSION_STATEMENT_EDITION:
+            registered.update(EXPANSION_STATEMENT_HEADS)
+        if edition.year >= ANNOTATION_BLOCK_EDITION:
+            registered.update(ANNOTATION_BLOCK_HEADS)
         if edition.year >= CHARACTER_EDITION:
             registered.add(CHARACTER_HEAD)
         if edition.year >= CHARACTER_ESCAPE_EDITION:
@@ -182,10 +317,32 @@ def grammar_inventory():
             registered.update(LABEL_HEADS)
         if edition.year >= MODULE_EXPORT_EDITION:
             registered.add(MODULE_EXPORT_HEAD)
+        if edition.year >= MODULE_LINE_DIRECTIVE_EDITION:
+            registered.update(MODULE_LINE_DIRECTIVE_HEADS)
         if edition.year >= MODULE_NAME_EDITION:
             registered.update(MODULE_NAME_HEADS)
         if edition.year >= MODULE_REEXPORT_EDITION:
             registered.add(MODULE_REEXPORT_HEAD)
+        if edition.year >= PP_IMPORT_EDITION:
+            registered.add(PP_IMPORT_HEAD)
+        if edition.year >= MODULE_PARTITION_EDITION:
+            registered.add(MODULE_PARTITION_HEAD)
+        if edition.year >= GLOBAL_MODULE_FRAGMENT_EDITION:
+            registered.add(GLOBAL_MODULE_FRAGMENT_HEAD)
+        if edition.year >= PP_GLOBAL_MODULE_FRAGMENT_EDITION:
+            registered.add(PP_GLOBAL_MODULE_FRAGMENT_HEAD)
+        if edition.year >= PRIVATE_MODULE_FRAGMENT_EDITION:
+            registered.add(PRIVATE_MODULE_FRAGMENT_HEAD)
+        if edition.year >= PP_PRIVATE_MODULE_FRAGMENT_EDITION:
+            registered.update(PP_PRIVATE_MODULE_FRAGMENT_HEADS)
+        if edition.year >= MODULE_DECLARATION_EDITION:
+            registered.update(MODULE_DECLARATION_HEADS)
+        if edition.year >= NAMESPACED_MODULE_EDITION:
+            registered.update(NAMESPACED_MODULE_HEADS)
+        if edition.year >= KEYWORD_EDITION:
+            registered.add(KEYWORD_HEAD)
+        if edition.year >= UNICODE_IDENTIFIER_EDITION:
+            registered.update(UNICODE_IDENTIFIER_HEADS)
         if edition.year >= FLOATING_USER_LITERAL_EDITION:
             registered.add(FLOATING_USER_LITERAL_HEAD)
         if edition.year >= THREE_WAY_EDITION:
@@ -196,8 +353,6 @@ def grammar_inventory():
             registered.update(NAMED_UNICODE_HEADS)
         if edition.year >= LAMBDA_STATIC_EDITION:
             registered.update(LAMBDA_STATIC_HEADS)
-        if edition.year >= 2026:
-            registered.add(CXX26_DESIGNATOR_HEAD)
         if edition.year >= MIN_EDITION:
             registered.add(DECLARATION)
         if edition.year >= 2023:
@@ -213,6 +368,12 @@ def grammar_inventory():
             registered=len(registered),
             missing=sorted(heads - registered),
         )
+        if evidence is not None:
+            editions[edition.name].update(
+                describe_evidence(
+                    edition.name, heads, registered, evidence[edition.name]
+                )
+            )
     return editions
 
 
@@ -621,7 +782,7 @@ def main():
     parser.add_argument(
         "--inventory",
         action="store_true",
-        help="write the registered and missing Annex A heads across editions without compiling",
+        help="write Annex A registration, indexed replays, reductions and gaps without compiling",
     )
     parser.add_argument(
         "--sweep-optimizers",
@@ -640,7 +801,9 @@ def main():
     )
     args = parser.parse_args()
     if args.inventory:
-        args.output.write_text(json.dumps(grammar_inventory(), indent=2) + "\n")
+        args.output.write_text(
+            json.dumps(grammar_inventory(include_evidence=True), indent=2) + "\n"
+        )
         return
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         parser.error("the option witness requires Linux x86-64 LP64")

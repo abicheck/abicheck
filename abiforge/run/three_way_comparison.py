@@ -105,7 +105,7 @@ def _check(
     verdict, _, _, findings = judged(old, new)
     if deleted:
         kind = "FUNC_DELETED"
-        expected_verdict = "BREAKING" if backend == "clang" else "API_BREAK"
+        expected_verdict = "API_BREAK"
         exact = [(f.kind, f.symbol) for f in findings if f.symbol in SYMBOLS]
         if (
             sorted(exact) != sorted((kind, symbol) for symbol in SYMBOLS)

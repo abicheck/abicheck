@@ -77,6 +77,8 @@ from .model.probe_matrix import (
     ProbeConfiguration,
     ProbeResult,
     ProbeSpec,
+    plain_probe_diagnostic,
+    structured_probe_error,
 )
 
 if TYPE_CHECKING:
@@ -114,7 +116,10 @@ _SAFE_FLAG_PREFIXES = (
 )
 _SAFE_FLAG_EXACT = {
     "-ansi",
+    "-fcontracts",
     "-fexceptions",
+    "-fdiagnostics-format=json",
+    "-fdiagnostics-format=sarif-stderr",
     "-fno-exceptions",
     "-frtti",
     "-fno-rtti",
@@ -280,6 +285,8 @@ def _compile_probe(
     probe: Probe,
     cfg: ProbeConfiguration,
     work_dir: Path,
+    *,
+    diagnostic_locale: str | None = None,
 ) -> tuple[Path | None, str | None]:
     """Compile one probe under one configuration. Returns (object_path, error)."""
     src_path = work_dir / f"{cfg.id}__{probe.name}.cpp"
@@ -309,6 +316,9 @@ def _compile_probe(
             capture_output=True,
             text=True,
             timeout=PROBE_HANG_TIMEOUT_S,
+            env={**os.environ, "LC_ALL": diagnostic_locale}
+            if diagnostic_locale
+            else None,
         )
     except subprocess.TimeoutExpired:
         return None, f"compilation timed out ({PROBE_HANG_TIMEOUT_S:g}s)"
@@ -317,11 +327,20 @@ def _compile_probe(
     if proc.returncode != 0:
         # GCC often ends with a caret and Clang with an error count. Keep
         # the actionable error (including its location) in the matrix.
-        lines = proc.stderr.strip().splitlines()
-        reason = next(
-            (line for line in lines if ": error:" in line or ": fatal error:" in line),
-            lines[-1] if lines else "",
-        )
+        diagnostic = plain_probe_diagnostic(proc.stderr).strip()
+        if structured := structured_probe_error(diagnostic):
+            format_name, headline = structured
+            reason = headline or f"no source-located {format_name} error"
+        else:
+            lines = diagnostic.splitlines()
+            reason = next(
+                (
+                    line
+                    for line in lines
+                    if ": error:" in line or ": fatal error:" in line
+                ),
+                lines[-1] if lines else "",
+            )
         return None, f"compilation failed (rc={proc.returncode}): {reason}"
     return obj_path, None
 
@@ -373,12 +392,16 @@ def run_probe_matrix(
     version: str,
     work_dir: str | Path | None = None,
     snapshot: bool = True,
+    diagnostic_locale: str | None = None,
 ) -> MatrixSnapshot:
     """Compile every (configuration × probe) and return a MatrixSnapshot.
 
     When ``snapshot=False`` the .o files are kept but not run through
     the dumper — useful in tests that exercise compilation routing
     without paying the dumper cost.
+
+    Set ``diagnostic_locale`` to match the locale of separate compiler probes
+    when comparing diagnostic text across the two paths.
 
     Failures are captured per-result; an overall ``OSError`` is raised
     only if the work_dir cannot be created.
@@ -398,7 +421,9 @@ def run_probe_matrix(
             identity = _configuration_identity(cfg, spec.release_root)
             cxx_stds[cfg.id] = cfg.cxx_std
             for probe in spec.probes:
-                obj_path, err = _compile_probe(probe, cfg, work_dir_path)
+                obj_path, err = _compile_probe(
+                    probe, cfg, work_dir_path, diagnostic_locale=diagnostic_locale
+                )
                 snap = None
                 if obj_path is not None and snapshot:
                     try:

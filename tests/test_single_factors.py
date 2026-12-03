@@ -3,13 +3,29 @@
 import csv
 import json
 import platform
+import runpy
 import shutil
 import subprocess
 import sys
 
 import pytest
 
+from abiforge.model.aggregate_designators import N5054_HEAD as LATER_DESIGNATOR_HEAD
+from abiforge.model.annotation_blocks import HEADS as ANNOTATION_BLOCK_HEADS
+from abiforge.model.class_property_sequences import HEAD as CLASS_PROPERTY_SEQUENCE_HEAD
+from abiforge.model.condition_declarations import HEAD as CONDITION_DECLARATION_HEAD
 from abiforge.model.config import STANDARD_BY_NAME
+from abiforge.model.contract_assertions import HEADS as CONTRACT_ASSERTION_HEADS
+from abiforge.model.deleted_function_bodies import HEADS as DELETED_BODY_HEADS
+from abiforge.model.embed_resources import HEADS as EMBED_HEADS
+from abiforge.model.expansion_statements import HEADS as EXPANSION_STATEMENT_HEADS
+from abiforge.model.friend_type_lists import HEADS as FRIEND_TYPE_LIST_HEADS
+from abiforge.model.module_line_directives import HEADS as MODULE_LINE_DIRECTIVE_HEADS
+from abiforge.model.nofun_declarators import HEADS as NOFUN_HEADS
+from abiforge.model.reflected_member_pointers import (
+    HEADS as REFLECTED_MEMBER_POINTER_HEADS,
+)
+from abiforge.model.simple_template_names import HEAD as SIMPLE_TEMPLATE_NAME_HEAD
 from abiforge.model.single_factors import (
     FUNDAMENTALS,
     HEADERS,
@@ -17,7 +33,15 @@ from abiforge.model.single_factors import (
     PARAMETERS,
     applies_in,
 )
+from abiforge.model.static_assert_messages import HEAD as STATIC_ASSERT_MESSAGE_HEAD
+from abiforge.model.structured_bindings import HEADS as STRUCTURED_BINDING_HEADS
+from abiforge.model.template_argument_names import HEAD as TEMPLATE_ARGUMENT_NAME_HEAD
+from abiforge.model.type_template_defaults import HEADS as TYPE_TEMPLATE_DEFAULT_HEADS
+from abiforge.model.variable_concept_template_defaults import (
+    HEADS as VARIABLE_CONCEPT_TEMPLATE_HEADS,
+)
 from abiforge.run import single_factors
+from abiforge.run.grammar_evidence import describe_evidence
 
 
 def test_each_edit_has_a_unique_id_and_a_production_in_every_applicable_edition():
@@ -57,12 +81,51 @@ def test_inventory_counts_registered_grammar_in_each_edition():
     assert inventory["c++14"]["missing"] == []
     assert inventory["c++17"]["registered"] == inventory["c++17"]["heads"] == 274
     assert inventory["c++17"]["missing"] == []
-    assert "module-declaration" in inventory["c++23"]["missing"]
     cxx26 = inventory["c++26"]
-    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5054", 407, 337)
-    assert inventory["c++20"]["registered"] == 322
+    assert (cxx26["draft"], cxx26["heads"], cxx26["registered"]) == ("n5050", 400, 400)
+    cxx26_heads = {
+        row["production"]
+        for row in csv.DictReader(single_factors.MAP.read_text().splitlines())
+        if row["n5050"] == "1"
+    }
+    assert {
+        *EMBED_HEADS,
+        *MODULE_LINE_DIRECTIVE_HEADS,
+        *DELETED_BODY_HEADS,
+        STATIC_ASSERT_MESSAGE_HEAD,
+        CLASS_PROPERTY_SEQUENCE_HEAD,
+        CONDITION_DECLARATION_HEAD,
+        *STRUCTURED_BINDING_HEADS,
+        *FRIEND_TYPE_LIST_HEADS,
+        TEMPLATE_ARGUMENT_NAME_HEAD,
+        *TYPE_TEMPLATE_DEFAULT_HEADS,
+        *VARIABLE_CONCEPT_TEMPLATE_HEADS,
+        *REFLECTED_MEMBER_POINTER_HEADS,
+        *CONTRACT_ASSERTION_HEADS,
+        *EXPANSION_STATEMENT_HEADS,
+        *ANNOTATION_BLOCK_HEADS,
+    } <= cxx26_heads - set(cxx26["missing"])
+    assert cxx26["missing"] == []
+    assert inventory["c++20"]["registered"] == inventory["c++20"]["heads"] == 332
+    assert inventory["c++20"]["missing"] == []
     assert "elaborated-enum-specifier" not in inventory["c++20"]["missing"]
-    assert inventory["c++23"]["registered"] == 334
+    assert inventory["c++23"]["registered"] == inventory["c++23"]["heads"] == 351
+    assert inventory["c++23"]["missing"] == []
+    assert {"name-declaration", "special-declaration"}.isdisjoint(cxx26["missing"])
+    assert all(
+        {
+            "basic-s-char",
+            "conditional-escape-sequence",
+            "conditional-escape-sequence-char",
+        }.isdisjoint(inventory[edition]["missing"])
+        for edition in ("c++23", "c++26")
+    )
+    assert all(
+        {"identifier-start", "identifier-continue"}.isdisjoint(
+            inventory[edition]["missing"]
+        )
+        for edition in ("c++23", "c++26")
+    )
     assert all(
         not {
             "preprocessing-operator",
@@ -70,6 +133,16 @@ def test_inventory_counts_registered_grammar_in_each_edition():
             "module-name",
             "module-name-qualifier",
             "module-import-declaration",
+            "module-partition",
+            "global-module-fragment",
+            "pp-global-module-fragment",
+            "private-module-fragment",
+            "module-declaration",
+            "pp-module",
+            "pp-import",
+            "module-file",
+            "pp-private-module-fragment",
+            "keyword",
         }
         & set(inventory[edition]["missing"])
         for edition in ("c++20", "c++23", "c++26")
@@ -123,7 +196,6 @@ def test_inventory_counts_registered_grammar_in_each_edition():
         & set(inventory[std]["missing"])
         for std in ("c++20", "c++23", "c++26")
     )
-    assert "designated-only-initializer-list" not in cxx26["missing"]
     assert all(
         "explicit-specifier" not in inventory[std]["missing"]
         for std in ("c++20", "c++23", "c++26")
@@ -140,12 +212,88 @@ def test_inventory_counts_registered_grammar_in_each_edition():
         "using-enum-declarator" not in inventory[std]["missing"]
         for std in ("c++23", "c++26")
     )
-    assert {"pack-index-specifier", "pack-index-expression"} <= {
-        row["production"]
-        for row in csv.DictReader(single_factors.MAP.read_text().splitlines())
-        if row["n5054"] == "1"
-    } - set(cxx26["missing"])
-    assert "pack-index-template-name" in cxx26["missing"]
+    assert {
+        "pack-index-specifier",
+        "pack-index-expression",
+        *ANNOTATION_BLOCK_HEADS,
+    } <= (cxx26_heads - set(cxx26["missing"]))
+    assert {
+        "pack-index-template-name",
+        LATER_DESIGNATOR_HEAD,
+        SIMPLE_TEMPLATE_NAME_HEAD,
+        *NOFUN_HEADS,
+    }.isdisjoint(cxx26_heads)
+
+
+def test_cxx26_grammar_import_requires_its_document_number(tmp_path):
+    importer = runpy.run_path(str(single_factors.MAP.with_name("import_grammar.py")))
+    source = importer["draft_source_productions"]
+    config = tmp_path / "config.tex"
+    config.write_text(
+        r"\newcommand{\docno}{N5054}"
+        "\n"
+        r"\newcommand{\prevdocno}{N5050}",
+        encoding="utf-8",
+    )
+    (tmp_path / "std.tex").write_text(r"\include{grammar}", encoding="utf-8")
+    (tmp_path / "grammar.tex").write_text(
+        r"\begin{ncbnf}\nontermdef{translation-unit}\end{ncbnf}", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="expected the n5050 source"):
+        source(tmp_path)
+
+    config.write_text(r"\newcommand{\docno}{N5050}", encoding="utf-8")
+    assert source(tmp_path) == {"translation-unit"}
+
+
+def test_inventory_emits_edition_specific_receipts_and_scoped_proofs(
+    tmp_path, monkeypatch
+):
+    output = tmp_path / "inventory.json"
+    monkeypatch.setattr(sys, "argv", ["single_factors", str(output), "--inventory"])
+    single_factors.main()
+    inventory = json.loads(output.read_text(encoding="utf-8"))
+
+    for edition in inventory.values():
+        registered = set(edition["registered_heads"])
+        verified = set(edition["verified_heads"])
+        reduced = set(edition["reduced_heads"])
+        certified = set(edition["certified_heads"])
+        heads = registered | set(edition["missing"])
+        assert reduced <= certified <= verified <= registered
+        assert len(registered) == edition["registered"]
+        assert len(verified) == edition["verified"]
+        assert len(reduced) == edition["reduced"]
+        assert edition["open"]["registration"] == edition["missing"]
+        assert set(edition["open"]["verification"]) == heads - verified
+        assert set(edition["open"]["without_schedule_certificate"]) == heads - certified
+
+    assert "annotation" not in inventory["c++23"]["evidence"]
+    for edition in ("c++11", "c++14", "c++17", "c++20", "c++23", "c++26"):
+        assert inventory[edition]["open"]["verification"] == []
+    annotation = inventory["c++26"]["evidence"]["annotation"]
+    assert len(annotation) == 1
+    assert annotation[0]["arguments"] == ["--annotations"]
+    assert {p["minimum"] for p in annotation[0]["certificates"]} == {9, 16}
+    assert all(p["reference"] == 256 for p in annotation[0]["certificates"])
+    assert all(".lean#L" in p["proof"] for p in annotation[0]["certificates"])
+    sources = inventory["c++11"]["evidence"]["simple-type-specifier"]
+    assert any("paired-client-results.csv#L" in entry["source"] for entry in sources)
+    assert "simple-type-specifier" not in inventory["c++11"]["reduced_heads"]
+
+
+def test_inventory_distinguishes_full_schedule_from_missing_certificate():
+    head = "type-id"
+    summary = describe_evidence(
+        "c++26",
+        {head},
+        {head},
+        {head: [{"certificates": [{"minimum": 4, "reference": 4}]}]},
+    )
+    assert summary["verified_heads"] == [head]
+    assert summary["certified_heads"] == [head]
+    assert summary["reduced_heads"] == []
+    assert summary["open"]["without_schedule_certificate"] == []
 
 
 @pytest.mark.integration

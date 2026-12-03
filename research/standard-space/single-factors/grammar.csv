@@ -1,4 +1,4 @@
-production,n3337,n4140,n4659,n4861,n4950,n5054
+production,n3337,n4140,n4659,n4861,n4950,n5050
 abstract-declarator,1,1,1,1,1,1
 abstract-pack-declarator,1,1,1,1,1,1
 access-specifier,1,1,1,1,1,1
@@ -104,7 +104,6 @@ delete-expression,1,1,1,1,1,1
 deleted-function-body,0,0,0,0,0,1
 designated-initializer-clause,0,0,0,1,1,1
 designated-initializer-list,0,0,0,1,1,1
-designated-only-initializer-list,0,0,0,0,0,1
 designator,0,0,0,1,1,1
 digit,1,1,1,1,1,1
 digit-sequence,1,1,1,1,1,1
@@ -268,8 +267,6 @@ nodeclspec-function-declaration,0,0,1,1,1,1
 noexcept-expression,1,1,1,1,1,1
 noexcept-specification,1,1,0,0,0,0
 noexcept-specifier,0,0,1,1,1,1
-nofun-declarator,0,0,0,0,0,1
-nofun-type-id,0,0,0,0,0,1
 non-directive,1,1,0,0,0,0
 nondigit,1,1,1,1,1,1
 nonzero-digit,1,1,1,1,1,1
@@ -277,7 +274,6 @@ noptr-abstract-declarator,1,1,1,1,1,1
 noptr-abstract-pack-declarator,1,1,1,1,1,1
 noptr-declarator,1,1,1,1,1,1
 noptr-new-declarator,1,1,1,1,1,1
-noptr-nofun-declarator,0,0,0,0,0,1
 numeric-escape-sequence,0,0,0,0,1,1
 octal-digit,1,1,1,1,1,1
 octal-escape-sequence,1,1,1,1,1,1
@@ -290,7 +286,6 @@ original-namespace-definition,1,1,0,0,0,0
 original-namespace-name,1,1,0,0,0,0
 pack-index-expression,0,0,0,0,0,1
 pack-index-specifier,0,0,0,0,0,1
-pack-index-template-name,0,0,0,0,0,1
 parameter-declaration,1,1,1,1,1,1
 parameter-declaration-clause,1,1,1,1,1,1
 parameter-declaration-list,1,1,1,1,1,1
@@ -319,7 +314,6 @@ private-module-fragment,0,0,0,1,1,1
 pseudo-destructor-name,1,1,1,0,0,0
 ptr-abstract-declarator,1,1,1,1,1,1
 ptr-declarator,1,1,1,1,1,1
-ptr-nofun-declarator,0,0,0,0,0,1
 ptr-operator,1,1,1,1,1,1
 pure-specifier,1,1,1,1,1,1
 q-char,1,1,1,1,1,1
@@ -357,7 +351,6 @@ simple-hexadecimal-digit-sequence,0,0,0,0,1,1
 simple-octal-digit-sequence,0,0,0,0,1,1
 simple-requirement,0,0,0,1,1,1
 simple-template-id,1,1,1,1,1,1
-simple-template-name,0,0,0,0,0,1
 simple-type-specifier,1,1,1,1,1,1
 size-suffix,0,0,0,0,1,1
 special-declaration,0,0,0,0,1,1

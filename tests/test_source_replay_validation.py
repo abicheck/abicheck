@@ -35,6 +35,7 @@ import pytest
 
 from abicheck.buildsource.source_abi import (
     EVIDENCE_TIER_L4,
+    IMPLICIT_FUNCTION_DECLARATION,
     SourceAbiSurface,
     SourceEntity,
     SourceLocation,
@@ -372,6 +373,29 @@ def test_provenance_fires_for_method_only_class_api() -> None:
     )
     kinds = [c.kind for c in diff_source_abi(_surface(), new)]
     assert ChangeKind.SOURCE_BINARY_PROVENANCE_MISMATCH in kinds
+
+
+@pytest.mark.parametrize("implicit", (False, True), ids=("explicit", "implicit"))
+def test_provenance_requires_exports_only_for_explicit_declarations(
+    implicit: bool,
+) -> None:
+    constructors = [
+        _ent("Widget::Widget", "constructor", mangled=f"_ZN6WidgetC1E{parameter}")
+        for parameter in ("v", "RK6Widget", "O6Widget", "i", "d")
+    ]
+    if implicit:
+        for constructor in constructors:
+            constructor.relations[IMPLICIT_FUNCTION_DECLARATION] = "true"
+    source = _surface(
+        roots={"exported_symbols": ["anchor"]},
+        reachable_declarations=[_ent("anchor", "function"), *constructors],
+    )
+    findings = diff_source_abi(source, source)
+    has_mismatch = any(
+        finding.kind is ChangeKind.SOURCE_BINARY_PROVENANCE_MISMATCH
+        for finding in findings
+    )
+    assert has_mismatch is (not implicit)
 
 
 def test_provenance_inert_for_unmangled_ctor_only_class() -> None:

@@ -27,6 +27,7 @@ from abicheck.model import (
     Variable,
     Visibility,
 )
+from abicheck.model.identity import entity_id_for_variable
 from abicheck.policy.public_surface_query import PublicSurfaceQuery
 from abicheck.surface_graph import (
     build_surface_graph,
@@ -174,6 +175,28 @@ def test_metrics_counts_and_undocumented_ratio() -> None:
     # 1 EXPORT_ONLY symbol out of 3 exported (2 fns + 1 var).
     assert m.undocumented_exports == 1
     assert abs(m.undocumented_export_ratio - (1 / 3)) < 1e-9
+
+
+def test_metrics_count_same_named_tu_local_variables_separately() -> None:
+    local_id = entity_id_for_variable((), "state", is_extern_c=True)
+    global_id = entity_id_for_variable((), "counter", is_extern_c=True)
+    locals_ = [
+        Variable("state", "state", "int", is_static=True, entity_id=local_id)
+        for _ in range(2)
+    ]
+    globals_ = [
+        Variable("counter", "counter", "int", entity_id=global_id) for _ in range(2)
+    ]
+    snap = AbiSnapshot(library="l", version="1", variables=[*locals_, *globals_])
+    assert (
+        _resolved_metrics(
+            snap, public_entity_ids=frozenset({local_id, global_id})
+        ).public_variables
+        == 3
+    )
+    for var in snap.declarations.variables:
+        var.entity_id = None
+    assert _resolved_metrics(snap).public_variables == 3
 
 
 def test_overloaded_functions_union_seed_types() -> None:
@@ -747,6 +770,29 @@ class TestPublicEntityIdsNarrowsPublicRoots:
 
 
 class TestComputeSurfaceMetricsThreading:
+    def test_redeclarations_count_once_and_overloads_stay_distinct(self) -> None:
+        f = Function(name="f", mangled="_Z1fv", return_type="void", source_header="a.h")
+        overload = Function(
+            name="f", mangled="_Z1fi", return_type="void", source_header="a.h"
+        )
+        variable = Variable(
+            name="shared", mangled="shared", type="int", source_header="a.h"
+        )
+        snap = AbiSnapshot(
+            library="l",
+            version="1",
+            functions=[f, overload, f],
+            variables=[variable, variable],
+        )
+
+        metrics = compute_surface_metrics(snap)
+        assert (
+            metrics.public_functions,
+            metrics.public_variables,
+            metrics.exported_symbols,
+        ) == (2, 1, 3)
+        assert [(h.declared, h.exported) for h in metrics.header_coverage] == [(5, 3)]
+
     def test_public_functions_counts_by_entity_id_membership(self) -> None:
         from abicheck.model.identity import entity_id_for_function
 

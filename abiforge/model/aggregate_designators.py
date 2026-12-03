@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 HEADS = ("designator", "designated-initializer-list")
-CXX26_HEAD = "designated-only-initializer-list"
+N5054_HEAD = "designated-only-initializer-list"
 MIN_EDITION = 2020
 CLIENTS = ("stable", "single", "list")
 State = tuple[bool, bool]

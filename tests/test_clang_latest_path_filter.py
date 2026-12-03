@@ -51,6 +51,7 @@ _LANE_INPUTS = (
     "tests/_validate_examples_cli.py",
     "catalog/ground_truth.json",
     "abicheck/extract/headers/clang/records.py",
+    "abicheck/buildsource/source_extractors/clang_lambda_scope.py",
     "abicheck/dumper_clang.py",
     "scripts/verify_clang_lane.py",
 )

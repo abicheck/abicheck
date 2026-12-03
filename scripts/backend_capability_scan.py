@@ -54,7 +54,7 @@ COVERED_MODEL_CLASSES: tuple[str, ...] = (
 class Evidence(str, Enum):
     """What a backend's source says about one field, structurally."""
 
-    #: The backend passes this keyword with a real expression.
+    #: The backend populates the field with a real expression.
     EXTRACTED = "extracted"
     #: The keyword is passed, but as a hardcoded literal (``None``/``False``/
     #: ``[]``), which is a placeholder rather than an extracted fact.
@@ -135,13 +135,9 @@ def scan_backend_evidence(
     attribute assignment (``field.access = ...``) as evidence, on the theory
     that a backend might finish a declaration after constructing it. Static
     analysis cannot tell *which* class such a target belongs to, so that
-    evidence was applied to every covered class carrying a same-named field —
-    real cross-class contamination (CodeRabbit review). It was also inert:
-    removing it changes no verdict for either backend today. Should a backend
-    start populating a field post-construction, this scanner reports the
-    constructor's answer and the row's claim fails
-    ``test_matrix_claims_match_parser_source`` — a loud, locatable failure
-    rather than a silently wrong published matrix.
+    evidence was applied to every covered class carrying a same-named field.
+    Backend-specific evidence functions handle known post-construction sites
+    with an established declaration owner.
     """
     paths = [module_paths] if isinstance(module_paths, Path) else list(module_paths)
     out: dict[str, dict[str, Evidence]] = {c: {} for c in COVERED_MODEL_CLASSES}
@@ -205,7 +201,23 @@ def castxml_evidence() -> dict[str, dict[str, Evidence]]:
 
 def clang_evidence() -> dict[str, dict[str, Evidence]]:
     """What ``dumper_clang.py`` and its split-out entity modules populate."""
-    return scan_backend_evidence(
-        [PKG_DIR / "dumper_clang.py"]
-        + _entity_module_paths(PKG_DIR / "extract" / "headers" / "clang")
+    directory = PKG_DIR / "extract" / "headers" / "clang"
+    evidence = scan_backend_evidence(
+        [PKG_DIR / "dumper_clang.py", *_entity_module_paths(directory)]
     )
+    # This Clang-only pass receives Function objects from the header parser.
+    # Limit assignment evidence to its known field and declaration owner.
+    module_exports = ast.parse(
+        (directory / "module_exports.py").read_text(encoding="utf-8")
+    )
+    if any(
+        isinstance(node, ast.Assign)
+        and not _is_placeholder_literal(node.value)
+        and any(
+            isinstance(target, ast.Attribute) and target.attr == "module_export"
+            for target in node.targets
+        )
+        for node in ast.walk(module_exports)
+    ):
+        evidence["Function"]["module_export"] = Evidence.EXTRACTED
+    return evidence

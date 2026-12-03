@@ -339,7 +339,11 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
         "cxx_designator_order",
         _PARTIAL,
         _PARTIAL,
-        note="Direct member order for verified aggregates, read from the Clang AST by both backends.",
+        note=(
+            "Clang reads direct member declaration order for supported C++ "
+            "aggregates. CastXML uses the Clang semantic join. Both leave "
+            "the value unknown for unsupported declarations."
+        ),
     ),
     FactRow(
         "RecordType",
@@ -625,6 +629,18 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
         ),
     ),
     FactRow("Param", "pointer_depth", _FULL, _FULL),
+    FactRow(
+        "Param",
+        "resolved_pack_index_type",
+        _NONE,
+        _PARTIAL,
+        castxml_attached_after_construction=True,
+        note=(
+            "Clang's parameter constructor resolves supported concrete alias "
+            "declarations for C-linkage functions. CastXML attaches the "
+            "resolved spelling after constructing the parameter. Hybrid keeps CastXML's parameters on matched declarations."
+        ),
+    ),
     FactRow(
         "Param",
         "is_restrict",

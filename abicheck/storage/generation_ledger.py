@@ -107,10 +107,9 @@ _RESOLVER_HEAD = GenerationStep(
 
 _SOURCE_HEAD = GenerationStep(
     GenerationAxis.SOURCE,
-    19,
-    "L4 public inline coroutine, direct basic assembly and evaluated literal "
-    "evidence, plus direct jump targets. L5 guard polarities for ordered "
-    "conditional branches.",
+    20,
+    "L4 normalizes unused structured-binding attributes and resolves pack sizes in "
+    "control scopes and lambda captures, including pack aliases. Clang marks implicit functions.",
 )
 
 #: Every declared generation step, all axes. Extractor steps come from the

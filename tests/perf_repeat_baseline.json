@@ -17,7 +17,7 @@
     "abicheck/compare/declined_comparisons.py(declined_scope)": 831,
     "abicheck/compare/dedup_key.py(hashable_value)": 1661,
     "abicheck/compare/detection_memo.py(detection_memo_scope)": 14,
-    "abicheck/compare/detection_memo.py(memoized)": 778,
+    "abicheck/compare/detection_memo.py(memoized)": 777,
     "abicheck/compare/edge_query.py(EdgeEvidence._records_record)": 28,
     "abicheck/compare/edge_query.py(EdgeEvidence.coverage_records)": 196,
     "abicheck/compare/edge_query.py(debug_coverage_record)": 104,
@@ -56,7 +56,7 @@
     "abicheck/compare/function_lifecycle.py(is_deleted)": 356,
     "abicheck/compare/function_signature.py(_format_params)": 186,
     "abicheck/compare/function_signature.py(_param_differs)": 450,
-    "abicheck/compare/function_signature.py(_return_spellings_differ)": 345,
+    "abicheck/compare/function_signature.py(_return_spellings_differ)": 343,
     "abicheck/compare/function_signature.py(signature_of.<locals>.value)": 716,
     "abicheck/compare/implicit_member_surface.py(_is_orphan_implicit_member)": 164,
     "abicheck/compare/implicit_member_surface.py(is_unexported_implicit_member)": 328,
@@ -220,7 +220,7 @@
     "abicheck/model/header_exclusion_record.py(excluded_headers_from_toolchain)": 28,
     "abicheck/model/header_parse_coverage.py(header_parse_excluded)": 208,
     "abicheck/model/identity.py(_packed)": 63,
-    "abicheck/model/int_spelling.py(canonical_int_spelling)": 687,
+    "abicheck/model/int_spelling.py(canonical_int_spelling)": 688,
     "abicheck/model/mangled_name.py(_itanium_strip_prefix)": 2238,
     "abicheck/model/mangled_name.py(_parse_source_name_component)": 2398,
     "abicheck/model/mangled_name.py(_step_next_component)": 2498,
@@ -323,5 +323,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 234930
+  "total": 234928
 }

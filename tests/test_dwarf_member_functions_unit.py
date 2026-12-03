@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from abicheck.extract import dwarf_member_functions as members
+from abicheck.extract.dwarf_member_pointer import indirect_type_name
 from abicheck.model.availability import FactStatus
 from abicheck.model.identity import Namespace, Record
 
@@ -155,6 +156,59 @@ def test_an_unreadable_this_reads_unqualified(pointee: str) -> None:
     assert (q.has_this, q.is_const, q.is_volatile) == (True, False, False)
     scoped = members.qualifiers_in_scope(decl, cu, (Record("C", "public"),))
     assert scoped.is_static is False
+
+
+@pytest.mark.parametrize(
+    ("case", "expected"),
+    (
+        ("complete", "void (api::Owner::*)(void)"),
+        ("unresolved-owner", "DW_TAG_ptr_to_member_type"),
+        ("non-record-owner", "DW_TAG_ptr_to_member_type"),
+        ("unnamed-owner", "DW_TAG_ptr_to_member_type"),
+        ("local-owner", "DW_TAG_ptr_to_member_type"),
+        ("missing-object", "DW_TAG_ptr_to_member_type"),
+        ("unreadable-object", "DW_TAG_ptr_to_member_type"),
+        ("object-outside-signature", "DW_TAG_ptr_to_member_type"),
+        ("unknown-target", "DW_TAG_ptr_to_member_type"),
+    ),
+)
+def test_member_pointer_requires_a_proven_owner_and_object(
+    case: str, expected: str
+) -> None:
+    cu = _CU()
+    unit = _die(cu, 5, "DW_TAG_compile_unit")
+    namespace = _die(cu, 6, "DW_TAG_namespace", {"DW_AT_name": "api"})
+    namespace.get_parent = lambda: unit
+    outer = _die(cu, 7, "DW_TAG_subprogram") if case == "local-owner" else namespace
+    this = _this_param(cu, 100, ())
+    owner = _die(
+        cu,
+        150,
+        "DW_TAG_base_type" if case == "non-record-owner" else "DW_TAG_class_type",
+        {} if case == "unnamed-owner" else {"DW_AT_name": "Owner"},
+    )
+    owner.get_parent = lambda: outer
+    if case == "unreadable-object":
+        this.attributes.pop("DW_AT_type")
+    attrs = (
+        {"DW_AT_object_pointer": _Ref(this.offset)}
+        if case == "object-outside-signature"
+        else {}
+    )
+    children = () if case in {"missing-object", "object-outside-signature"} else (this,)
+    _die(cu, 20, "DW_TAG_subroutine_type", attrs, children)
+    pointer = _die(
+        cu,
+        10,
+        "DW_TAG_ptr_to_member_type",
+        {
+            "DW_AT_containing_type": _Ref(
+                999 if case == "unresolved-owner" else owner.offset
+            ),
+            "DW_AT_type": _Ref(999 if case == "unknown-target" else 20),
+        },
+    )
+    assert indirect_type_name(pointer, cu, lambda _: "?") == expected
 
 
 def test_a_non_member_is_static_only_without_external_linkage() -> None:

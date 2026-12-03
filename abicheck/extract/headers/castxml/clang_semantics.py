@@ -49,6 +49,7 @@ class CastxmlClangSemantics:
         "record_call_traits",
         "designator_orders",
         "deleted_comparisons",
+        "deduced_returns",
         "lambda_aliases",
         "concepts",
         "constexpr",
@@ -78,10 +79,12 @@ class CastxmlClangSemantics:
         deleted_comparisons: DeletedComparisonRows | None = None,
         lambda_aliases: LambdaAliasRows | None = None,
         literal_values: dict[str, int | str | list[int]] | None = None,
+        deduced_returns: dict[str, str] | None = None,
     ) -> None:
         self.class_template_arities = class_template_arities
         self.constexpr = constexpr or {}
         self.deleted_comparisons = deleted_comparisons or []
+        self.deduced_returns = deduced_returns or {}
         self.lambda_aliases = lambda_aliases
         self.record_call_traits = record_call_traits or {}
         self.designator_orders = {
@@ -183,6 +186,7 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
         lambda_aliases=decode_lambda_alias_rows(loaded.get("lambda_aliases")),
         pack_index_values=loaded.get("pack_index_values"),
         literal_values=loaded.get("literal_values"),
+        deduced_returns=loaded.get("deduced_returns"),
         enum_using_rows=loaded.get("enum_using_rows"),
         class_template_arities=loaded.get("class_template_arities"),
         record_call_traits=loaded.get("record_call_traits"),

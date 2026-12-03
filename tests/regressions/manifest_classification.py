@@ -595,6 +595,7 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
         ),
         fixed_by=(1519,),
         seed_tests=(
+            "tests/test_deleted_function_bodies.py",
             "tests/test_source_contract_direction.py",
             "tests/test_family_f4_heuristics.py",
         ),
@@ -875,6 +876,28 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
                 "no public set",
             ),
             "frontend": ("castxml",),
+        },
+    ),
+    BugClass(
+        id="identity.surface_metric_counts_redeclarations",
+        invariant=(
+            "Public symbol counts and export counts count a symbol once. "
+            "Keeping a module interface declaration and defining the same "
+            "symbol in its private fragment does not change surface size. "
+            "Distinct mangled overloads continue to count separately."
+        ),
+        fixed_by=(2211,),
+        seed_tests=(
+            "tests/test_family_f3_identity.py",
+            "tests/test_private_module_fragment.py",
+            "tests/test_surface_graph.py",
+        ),
+        axes={
+            "declarations": (
+                "one definition",
+                "declaration and definition",
+                "overloads",
+            )
         },
     ),
     BugClass(

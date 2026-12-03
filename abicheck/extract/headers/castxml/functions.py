@@ -50,6 +50,7 @@ from .calling_convention import (
 from .clang_semantics_join import function_decl_key, special_member_key
 from .context import CastxmlParserContext
 from .cxx_header_evidence import cxx_only_files
+from .deduced_returns import deduced_return_id
 from .deleted_comparison_join import restore_deleted_comparisons
 from .duplicate_declarations import collapse_benign_duplicates
 from .explicit_instantiation import castxml_explicit_instantiation_fact
@@ -482,7 +483,7 @@ def parse_function_element(
     # reports verbatim regardless of target (Codex review, fresh
     # evidence).
     raw_mangled = el.get("mangled", "")
-    ret_id = el.get("returns", "")
+    ret_id = deduced_return_id(ctx, el)
     ret_type = type_name(ctx, ret_id) if ret_id else "void"
     ret_ptr_depth = pointer_depth(ctx, ret_id) if ret_id else 0
 
@@ -647,6 +648,7 @@ def parse_function_element(
     is_const = el.get("const") == "1"
     is_volatile = el.get("volatile") == "1"
     ref_qualifier = function_ref_qualifier(el, mangled)
+    explicit_fact = function_explicit_fact(ctx, el, loc_el)
     return Function(
         name=name,
         mangled=mangled,
@@ -689,7 +691,8 @@ def parse_function_element(
         access=access,
         return_pointer_depth=ret_ptr_depth,
         ref_qualifier=ref_qualifier,
-        is_explicit_fact=function_explicit_fact(ctx, el, loc_el),
+        is_explicit=explicit_fact.value if explicit_fact.is_present else None,
+        is_explicit_fact=explicit_fact,
         # Hidden-friend marker: castxml records the link via the
         # ``befriending`` attribute on the class element. We resolved
         # the referenced ids upfront and check membership here.

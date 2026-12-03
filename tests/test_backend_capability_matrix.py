@@ -137,9 +137,9 @@ def test_matrix_claims_match_parser_source(caps) -> None:
     """The whole point of generating this matrix rather than writing it.
 
     ``FULL``/``PARTIAL`` mean "this backend's own parse populates the fact",
-    so the backend must pass that keyword with a real expression. Every other
-    capability means it does not, so the keyword must be absent or a hardcoded
-    placeholder (``size_bits=None``, ``is_opaque=False``).
+    so the backend must pass a real expression at construction or populate it
+    in a known post-construction pass. Absent fields and hardcoded placeholders
+    (``size_bits=None``, ``is_opaque=False``) do not count as extraction.
     """
     assert _mismatches(caps, caps.FACT_ROWS) == []
 

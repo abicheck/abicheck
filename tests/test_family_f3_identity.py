@@ -194,6 +194,29 @@ def test_graph_edges_keep_role_distinct_relations_distinct() -> None:
     assert cat.edge_role_collisions() == []
 
 
+@pytest.mark.parametrize("repeat", [1, 3])
+def test_redeclaration_order_and_multiplicity_preserve_symbol_counts(
+    repeat: int,
+) -> None:
+    from abicheck.model import AbiSnapshot, Function, Variable
+    from abicheck.surface_graph import compute_surface_metrics
+
+    first = Function(name="f", mangled="_Z1fv", return_type="void")
+    overload = Function(name="f", mangled="_Z1fi", return_type="void")
+    variable = Variable(name="shared", mangled="shared", type="int")
+
+    for functions in ([first, overload], [overload, *([first] * (repeat + 1))]):
+        snapshot = AbiSnapshot(
+            library="lib",
+            version="1",
+            functions=functions,
+            variables=[variable] * (repeat + 1),
+        )
+        metrics = compute_surface_metrics(snapshot)
+        assert (metrics.public_functions, metrics.public_variables) == (2, 1)
+        assert metrics.exported_symbols == 3
+
+
 # ---------------------------------------------------------------------------
 # Snapshot level (default lane): load path + compare
 # ---------------------------------------------------------------------------

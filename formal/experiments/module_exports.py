@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import tempfile
+from enum import StrEnum
 from itertools import product
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from abicheck.workflows.compare.execute import run_compare_request
 from abicheck.workflows.request_inputs import InputSpec
 from abicheck.workflows.service_requests import CompareRequest
 from abiforge.model.config import STANDARD_BY_NAME
+from abiforge.model.module_declaration import interface as attributed_interface
 from abiforge.model.module_exports import (
     FUNCTIONS,
     INITIALIZER,
@@ -24,6 +26,12 @@ from abiforge.model.module_exports import (
     importer,
     interface,
 )
+from abiforge.model.module_line_directives import interface as line_directive_interface
+from abiforge.model.namespaced_module_exports import (
+    importer as namespaced_importer,
+    interface as namespaced_interface,
+)
+from abiforge.model.private_module_fragment import interface as private_interface
 from abiforge.run.single_factors import run
 from abiforge.run.toolchains import std_flag_for_driver
 
@@ -33,16 +41,38 @@ TABLE = Path(__file__).resolve().parents[1] / "fixtures/module_exports.csv"
 EDITIONS = ("c++20", "c++23", "c++26")
 
 
+class ModuleForm(StrEnum):
+    EXPORTS = "exports"
+    PRIVATE_FRAGMENT = "private-fragment"
+    ATTRIBUTED = "declaration-attributes"
+    NAMESPACED = "namespaced"
+    LINE_DIRECTIVES = "line-directives"
+
+
+_INTERFACES = {
+    ModuleForm.EXPORTS: interface,
+    ModuleForm.PRIVATE_FRAGMENT: private_interface,
+    ModuleForm.ATTRIBUTED: attributed_interface,
+    ModuleForm.NAMESPACED: namespaced_interface,
+    ModuleForm.LINE_DIRECTIVES: line_directive_interface,
+}
+
+
 def build(
-    root: Path, state: State, standard: str, compiler: str
+    root: Path,
+    state: State,
+    standard: str,
+    compiler: str,
+    *,
+    form: ModuleForm = ModuleForm.EXPORTS,
 ) -> tuple[Path, tuple[bool, bool]]:
     root.mkdir()
     source, library = root / "api.cppm", root / "libprobe.so"
-    source.write_text(interface(state))
+    source.write_text(_INTERFACES[form](state))
     flag = f"-std={standard}"
     flags = compile_interface(root, source, MODULE, standard, compiler)
     objects = ["provider.o"]
-    if state[2] == 2:
+    if state[2] == 2 and form == ModuleForm.EXPORTS:
         source_impl = root / "implementation.cpp"
         source_impl.write_text(implementation())
         run(
@@ -66,8 +96,9 @@ def build(
         "client.o",
     ]
     outcomes = []
+    client_source = namespaced_importer if form == ModuleForm.NAMESPACED else importer
     for name, required in zip(FUNCTIONS, state[:2], strict=True):
-        result = run(compile_client, root, importer(name), check=False)
+        result = run(compile_client, root, client_source(name), check=False)
         if result.returncode != (0 if required else 1) or (
             not required and name not in result.stderr
         ):
@@ -89,16 +120,22 @@ def build(
 
 
 def check_pair(
-    old: Path, new: Path, before: tuple[bool, bool], after: tuple[bool, bool]
+    old: Path,
+    new: Path,
+    before: tuple[bool, ...],
+    after: tuple[bool, ...],
+    *,
+    functions: tuple[str, ...] = FUNCTIONS,
+    initializer: str = INITIALIZER,
 ) -> dict:
     report = run_compare_request(
         CompareRequest(
             InputSpec(path=old), InputSpec(path=new), depth="headers", contract="all"
         )
     ).diff
-    expected = [("exported_not_public", INITIALIZER, None, INITIALIZER, None)]
+    expected = [("exported_not_public", initializer, None, initializer, None)]
     verdict = "NO_CHANGE"
-    for name, prior, current in zip(FUNCTIONS, before, after, strict=True):
+    for name, prior, current in zip(functions, before, after, strict=True):
         if prior and not current:
             verdict = "API_BREAK"
             expected.append(
@@ -130,14 +167,25 @@ def check_pair(
     return dict(verdict=verdict, findings=findings)
 
 
-def replay(root: Path, edition: str, compiler: str, *, reduced: bool) -> dict:
+def replay(
+    root: Path,
+    edition: str,
+    compiler: str,
+    *,
+    reduced: bool,
+    form: ModuleForm = ModuleForm.EXPORTS,
+) -> dict:
     standard = std_flag_for_driver(compiler, STANDARD_BY_NAME[edition])
     if standard is None:
         raise ValueError(f"{compiler} does not support {edition}")
     snapshots, outcomes = {}, {}
     for state in STATES:
         path, observed = build(
-            root / "-".join(str(int(x)) for x in state), state, standard, compiler
+            root / "-".join(str(int(x)) for x in state),
+            state,
+            standard,
+            compiler,
+            form=form,
         )
         snapshots[state], outcomes[state] = path, observed
     canonical = {outcomes[state]: state for state in STATES if state[-1] == 0}
@@ -160,6 +208,9 @@ def replay(root: Path, edition: str, compiler: str, *, reduced: bool) -> dict:
             **check_pair(snapshots[a], snapshots[b], outcomes[a], outcomes[b]),
         )
 
+    controls = [
+        compare(canonical[outcomes[state]], state) for state in STATES if state[-1]
+    ]
     return dict(
         edition=edition,
         compiler=compiler,
@@ -168,9 +219,11 @@ def replay(root: Path, edition: str, compiler: str, *, reduced: bool) -> dict:
         executed_scenarios=len(selected),
         outcomes=[(state, outcomes[state]) for state in STATES],
         rows=[compare(a, b) for a, b in selected],
-        spelling_controls=[
-            compare(canonical[outcomes[state]], state) for state in STATES if state[-1]
-        ],
+        **{
+            "placement_controls"
+            if form == ModuleForm.PRIVATE_FRAGMENT
+            else "spelling_controls": controls
+        },
     )
 
 
@@ -178,11 +231,29 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--std", choices=EDITIONS, default="c++20")
-    parser.add_argument("--cc", default="g++")
+    parser.add_argument("--cc")
     parser.add_argument("--reduced", action="store_true")
+    forms = parser.add_mutually_exclusive_group()
+    for form in (
+        ModuleForm.PRIVATE_FRAGMENT,
+        ModuleForm.ATTRIBUTED,
+        ModuleForm.NAMESPACED,
+        ModuleForm.LINE_DIRECTIVES,
+    ):
+        forms.add_argument(f"--{form}", dest="form", action="store_const", const=form)
+    parser.set_defaults(form=ModuleForm.EXPORTS)
     args = parser.parse_args()
+    compiler = args.cc or (
+        "clang++" if args.form == ModuleForm.PRIVATE_FRAGMENT else "g++"
+    )
     with tempfile.TemporaryDirectory(prefix="abiforge-module-exports-") as work:
-        receipt = replay(Path(work), args.std, args.cc, reduced=args.reduced)
+        receipt = replay(
+            Path(work),
+            args.std,
+            compiler,
+            reduced=args.reduced,
+            form=args.form,
+        )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
 

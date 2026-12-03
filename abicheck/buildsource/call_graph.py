@@ -174,13 +174,10 @@ def _function_identity(node: dict[str, Any], scope: list[str]) -> str:
 def _find_referenced_decl(
     node: dict[str, Any], member_index: Mapping[str, dict[str, Any]]
 ) -> dict[str, Any] | None:
-    """Depth-first search for the first ``referencedDecl``/``referencedMemberDecl``
-    under *node*.
+    """Find the callee through wrappers and the call's first operand.
 
-    clang stores the callee target on a ``DeclRefExpr`` (``referencedDecl``) or,
-    for member calls, on a ``MemberExpr`` (``referencedMemberDecl``). The call
-    expression's callee subtree is the first inner child, so a DFS finds it
-    without needing to model every wrapping cast/paren node.
+    A lambda literal has no resolved callee in its capture list or body.
+    ``DeclRefExpr`` carries a declaration and ``MemberExpr`` carries a member ID.
 
     ``referencedMemberDecl`` is **not** a nested compact-declaration dict the
     way ``referencedDecl`` is — real clang emits it as a bare node-id string
@@ -211,6 +208,8 @@ def _find_referenced_decl(
     work (see ``callback_graph.py``'s own docstring, which already
     documents this exact gap from the consuming side).
     """
+    if node.get("kind") == "LambdaExpr":
+        return None
     ref = node.get("referencedDecl")
     if isinstance(ref, dict):
         # Upgrade a compact stub to the FULL declaration node when one is
@@ -235,7 +234,8 @@ def _find_referenced_decl(
         return member_ref
     if isinstance(member_ref, str):
         return member_index.get(member_ref)
-    for child in node.get("inner", []) or []:
+    children = node.get("inner") or []
+    for child in children[:1] if node.get("kind") in _CALL_EXPR_KINDS else children:
         if isinstance(child, dict):
             found = _find_referenced_decl(child, member_index)
             if found is not None:

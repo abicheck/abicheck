@@ -25,6 +25,7 @@ Leaf module: depends only on ``dwarf_utils`` and ``model`` (allowed:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from ..dwarf_utils import (
@@ -37,6 +38,7 @@ from ..dwarf_utils import (
 )
 from ..model import AccessLevel, Visibility
 from ..model.fact import Fact
+from .dwarf_member_pointer import qualify_member_pointer
 
 __all__ = [
     "access_from_dwarf",
@@ -57,7 +59,9 @@ _DECLARATOR_TAGS = (
 
 
 def format_qualified_type_name(
-    qualifier: str, inner_info: tuple[str, int], die: Any, CU: Any
+    die: Any,
+    CU: Any,
+    resolve_inner: Callable[[Any], tuple[str, int] | None],
 ) -> tuple[str, int]:
     """Render a ``DW_TAG_const_type``/``DW_TAG_volatile_type``/
     ``DW_TAG_restrict_type`` node (*die*) as ``(name, byte_size)``, placing
@@ -78,7 +82,18 @@ def format_qualified_type_name(
     structural ``Variable.is_const``/``cv_qualification`` fields (see
     :func:`variable_is_const`) still carry it correctly.
     """
-    name, size = inner_info
+    qualifier = die.tag.split("_")[2].lower()
+    inner = resolve_inner(die)
+    if inner is None:
+        return qualifier, 0
+    name, size = inner
+
+    def resolve_name(child: Any) -> str | None:
+        info = resolve_inner(child)
+        return info[0] if info is not None else None
+
+    if member := qualify_member_pointer(die, CU, name, resolve_name):
+        return (member, size)
     if _qualifier_wraps_declarator(die, CU):
         return (f"{name} {qualifier}", size)
     return (f"{qualifier} {name}", size)

@@ -9,24 +9,87 @@ from pathlib import Path
 from typing import Any
 
 from ....model.declarations import Function
+from ..ast_config import MODULE_INTERFACE_SUFFIXES
 from .ast_inner import ast_inner
 
-_INTERFACE_SUFFIXES = {".cppm", ".ixx", ".mpp", ".cxxm", ".ccm", ".c++m"}
+# Recognize literal attribute brackets with an argument-free token list.
+# Clang supplies declaration evidence and handles expansion inside the list.
 _INTERFACE = re.compile(
-    r"\s*export\s+module\s+([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)\s*;", re.ASCII
+    r"\s*export\s+module\s+([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)\s*"
+    r"(?:\[\s*\[[\w\s,:]*\]\s*\]\s*)*;",
+    re.ASCII,
 )
+_LINE_BLOCK_COMMENT = r"/\*(?:[^*\n]|\*(?!/))*\*/"
+_INLINE_GAP = rf"(?:[ \t\f\v]|{_LINE_BLOCK_COMMENT})*"
+_LINE_TRIVIA = rf"{_INLINE_GAP}(?://[^\n]*)?"
+_COMMENT_ONLY = re.compile(_LINE_TRIVIA)
+_LINE_DIRECTIVE = re.compile(
+    rf"{_INLINE_GAP}#{_INLINE_GAP}line(?=[ \t\f\v]|/\*){_INLINE_GAP}[0-9]+"
+    rf'(?:{_INLINE_GAP}"[^"\\\r\n]*")?{_LINE_TRIVIA}'
+)
+_LEADING_PREAMBLE = re.compile(rf"(?:(?:{_LINE_TRIVIA}|{_LINE_DIRECTIVE.pattern})\n)+")
+_GLOBAL_FRAGMENT = re.compile(rf"{_INLINE_GAP}module{_INLINE_GAP};{_LINE_TRIVIA}\n")
+_DIRECTIVE = re.compile(r"[ \t]*#[ \t]*([a-z]+)\b", re.ASCII)
+_LITERAL_INCLUDE = re.compile(
+    rf'[ \t]*#[ \t]*include[ \t]*(?:"[^"\\\r\n]+"|<[^>\\\r\n]+>){_LINE_TRIVIA}'
+)
+_OPEN_CONDITIONAL = {"if", "ifdef", "ifndef"}
+_CONTINUE_CONDITIONAL = {"elif", "elifdef", "elifndef", "else"}
+_UNSAFE_DIRECTIVE = re.compile(r'\\|/\*|\?\?/|R"')
+_LINE_SPLICE = re.compile(r"(?:\\|\?\?/)[ \t\f\v]*\n")
+
+
+def _after_global_fragment(text: str, offset: int) -> int | None:
+    """Skip a directive-only preamble before an unconditional declaration."""
+    depth = 0
+    for line in text[offset:].split("\n"):
+        if (
+            not line.strip()
+            or _COMMENT_ONLY.fullmatch(line)
+            or _LINE_DIRECTIVE.fullmatch(line)
+        ):
+            offset += len(line) + 1
+            continue
+        match = _DIRECTIVE.match(line)
+        if match is None:
+            return offset if depth == 0 else None
+        # A splice, raw string, or comment can span the presumed declaration.
+        if _UNSAFE_DIRECTIVE.search(line) and _LITERAL_INCLUDE.fullmatch(line) is None:
+            return None
+        directive = match[1]
+        if directive in _OPEN_CONDITIONAL:
+            depth += 1
+        elif directive == "endif" and depth:
+            depth -= 1
+        elif directive not in {"include", "define", "undef"} and not (
+            depth and directive in _CONTINUE_CONDITIONAL
+        ):
+            return None
+        offset += len(line) + 1
+    return None
 
 
 def primary_interface(file: Path) -> str | None:
-    if file.suffix not in _INTERFACE_SUFFIXES:
+    """Recognize the primary declaration in the physical interface file."""
+    if file.suffix.lower() not in MODULE_INTERFACE_SUFFIXES:
         return None
     try:
         with file.open(encoding="utf-8-sig") as stream:
             text = stream.read(4096)
     except (OSError, UnicodeError):
         return None
-    match = _INTERFACE.match(text)
-    return "".join(match[1].split()) if match else None
+    # Included files cannot open or close a conditional in this file. The AST
+    # supplies visibility, and the literal module declaration must be outside
+    # any conditional group in the source preamble.
+    preamble = _LEADING_PREAMBLE.match(text)
+    offset = preamble.end() if preamble else 0
+    fragment = _GLOBAL_FRAGMENT.match(text, offset)
+    start = _after_global_fragment(text, fragment.end()) if fragment else offset
+    match = None if start is None else _INTERFACE.match(text, start)
+    # A splice can extend a comment past the physical line we matched.
+    if not match or _LINE_SPLICE.search(text, 0, match.end()):
+        return None
+    return "".join(match[1].split())
 
 
 def stamp_module_exports(root: Any, functions: Iterable[Function]) -> None:
@@ -68,7 +131,9 @@ def stamp_module_exports(root: Any, functions: Iterable[Function]) -> None:
         }:
             if (module := module_of(node)) is not None:
                 indirect_exports.add(module)
-        elif kind in {"TranslationUnitDecl", "ExportDecl", "LinkageSpecDecl"}:
+        elif kind in {"TranslationUnitDecl", "ExportDecl", "LinkageSpecDecl"} or (
+            kind == "NamespaceDecl" and node.get("name")
+        ):
             for child in ast_inner(node):
                 if isinstance(child, dict):
                     visit(child, exported or kind == "ExportDecl")

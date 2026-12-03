@@ -101,6 +101,18 @@ _SHAPES = (
         "static_assert(same<decltype(make()), int>::value);",
     ),
     Shape(
+        "class_template_template_macro_changed",
+        _P2 + "template<class A, class B> struct Other {};\n"
+        "#define SELECT P2\n"
+        "template<template<class, class> class C = SELECT> struct Holder "
+        "{ using type = C<int, int>; };",
+        _P2 + "template<class A, class B> struct Other {};\n"
+        "#define ID(x) x\n"
+        "template<template<class, class> class C = ID(Other)> struct Holder "
+        "{ using type = C<int, int>; };",
+        "static_assert(same<Holder<>::type, P2<int, int>>::value);",
+    ),
+    Shape(
         "member_function_template_changed",
         "struct S { template <class U = int> static U get() { return U(); } };",
         "struct S { template <class U = short> static U get() { return U(); } };",

@@ -37,11 +37,50 @@ already in ``_resolve_force_cpp`` found nothing.
 
 from __future__ import annotations
 
+import pytest
+
 from abicheck.dumper import _resolve_force_cpp
 from abicheck.extract.headers.ast_config import _header_declared_identifiers
 
 
+@pytest.mark.parametrize(
+    ("qualifiers", "return_type", "specifier"),
+    (
+        ("", "", "override"),
+        (" const &", "", "final"),
+        (" volatile &&", "", "override final"),
+        (" const volatile &&", " -> int", "final override"),
+        ("&&", "->int", "override"),
+    ),
+)
+def test_member_virtual_specifiers_indicate_cpp(
+    tmp_path, qualifiers: str, return_type: str, specifier: str
+) -> None:
+    header = tmp_path / "api.h"
+    result = "auto" if return_type else "int"
+    header.write_text(
+        f"struct Derived : Base {{ {result} f(){qualifiers}{return_type} {specifier}; }};\n",
+        encoding="utf-8",
+    )
+    assert _resolve_force_cpp(None, [header], None, ())
+
+
 class TestResolveForceCppExportedSymbolEvidence:
+    @pytest.mark.parametrize(
+        ("identifier", "unrelated", "matching"),
+        (
+            ("final", "_Z15finalize_widgetv", "_Z5finalv"),
+            ("override", "_Z18override_singletonv", "_Z8overridev"),
+        ),
+    )
+    def test_contextual_identifier_requires_complete_length_prefix(
+        self, tmp_path, identifier, unrelated, matching
+    ):
+        h = tmp_path / "h.h"
+        h.write_text(f"struct options {{ int {identifier}; int new; }};\n")
+        assert not _resolve_force_cpp(None, [h], None, (), frozenset({unrelated}))
+        assert _resolve_force_cpp(None, [h], None, (), frozenset({matching}))
+
     def test_plain_header_stays_c_with_no_export_evidence(self, tmp_path):
         """No signal anywhere (no C++ syntax, no export evidence, e.g. a
         genuine header-only comparison with no binary at all) -- still C,
@@ -134,6 +173,20 @@ class TestResolveForceCppExportedSymbolEvidence:
             _resolve_force_cpp(None, [h], None, (), frozenset({"_Z7computei"})) is True
         )
 
+    def test_contextual_override_needs_member_syntax_or_export_evidence(self, tmp_path):
+        h = tmp_path / "h.h"
+        h.write_text("int override(int);\n", encoding="utf-8")
+        assert _resolve_force_cpp(None, [h], None, (), frozenset({"override"})) is False
+        assert (
+            _resolve_force_cpp(None, [h], None, (), frozenset({"_Z8overridei"})) is True
+        )
+        h.write_text(
+            "struct Child : Parent { int f() const & override; };\n", encoding="utf-8"
+        )
+        assert _resolve_force_cpp(None, [h], None, ()) is True
+        h.write_text("struct Child final : Parent {};\n", encoding="utf-8")
+        assert _resolve_force_cpp(None, [h], None, ()) is True
+
     def test_coincidental_substring_without_length_prefix_does_not_correlate(
         self, tmp_path
     ):
@@ -206,6 +259,47 @@ class TestHeaderDeclaredIdentifiersExcludesInactiveText:
         h.write_text("#define MY_MACRO(compute) foo(compute)\n")
         ids = _header_declared_identifiers([h])
         assert {"MY_MACRO", "compute", "foo"} <= ids
+
+    def test_directive_name_is_excluded_only_at_the_directive_site(self, tmp_path):
+        h = tmp_path / "h.h"
+        h.write_text("#include <stddef.h>\n%:define LIMIT 8\nint final(int);\n")
+        assert {"final", "LIMIT"} <= _header_declared_identifiers([h])
+        assert {"include", "define"}.isdisjoint(_header_declared_identifiers([h]))
+        assert (
+            _resolve_force_cpp(None, [h], None, (), frozenset({"_Z7includei"})) is False
+        )
+        h.write_text("int include(int);\nint define(int);\n")
+        assert {"include", "define"} <= _header_declared_identifiers([h])
+        assert (
+            _resolve_force_cpp(None, [h], None, (), frozenset({"_Z7includei"})) is True
+        )
+
+    def test_unicode_tokens_keep_the_whole_name_and_match_utf8_lengths(self, tmp_path):
+        h = tmp_path / "h.h"
+        h.write_text("int élan(int);\nint r·n(int);\n", encoding="utf-8")
+        assert _header_declared_identifiers([h]) == {"élan", "r·n"}
+        assert _resolve_force_cpp(None, [h], None, (), frozenset({"_Z5élani"})) is True
+        assert _resolve_force_cpp(None, [h], None, (), frozenset({"_Z4r·ni"})) is True
+        assert (
+            _resolve_force_cpp(None, [h], None, (), frozenset({"_Z4élani", "_Z1ni"}))
+            is False
+        )
+
+    def test_unicode_ucns_and_inactive_regions_are_handled_before_correlation(
+        self, tmp_path
+    ):
+        h = tmp_path / "h.h"
+        h.write_text(
+            r"int \u{E9}lan(int); int r\N{MIDDLE DOT}n(int);"
+            "\n"
+            r"int \u00E9lan(int); int r\U000000B7n(int);"
+            "\n"
+            "#if 0\nint скрытый(int);\n#endif\n"
+            "/* 漏 */ int visible(int);\n"
+            'const char *s = "élan·literal";\n',
+            encoding="utf-8",
+        )
+        assert _header_declared_identifiers([h]) == {"élan", "r·n", "visible", "s"}
 
     def test_end_to_end_comment_only_match_does_not_force_cpp(self, tmp_path):
         """Full-stack regression through ``_resolve_force_cpp``: a comment

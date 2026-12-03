@@ -33,6 +33,52 @@ from abicheck.model.graph_vocabulary import (
 )
 
 
+def test_dependent_lambda_call_does_not_resolve_via_captures_or_arguments() -> None:
+    capture = {
+        "kind": "DeclRefExpr",
+        "referencedDecl": {"kind": "BindingDecl", "name": "items"},
+    }
+    argument = {
+        "kind": "DeclRefExpr",
+        "referencedDecl": {"kind": "ParmVarDecl", "name": "value"},
+    }
+    nested_call = {
+        "kind": "CallExpr",
+        "inner": [
+            {
+                "kind": "DeclRefExpr",
+                "referencedDecl": {"kind": "FunctionDecl", "mangledName": "_Z3logv"},
+            },
+        ],
+    }
+    ast = {
+        "kind": "FunctionDecl",
+        "name": "use",
+        "mangledName": "_Z3usei",
+        "inner": [
+            {
+                "kind": "CompoundStmt",
+                "inner": [
+                    {
+                        "kind": "CallExpr",
+                        "inner": [
+                            {
+                                "kind": "LambdaExpr",
+                                "inner": [
+                                    capture,
+                                    {"kind": "CompoundStmt", "inner": [nested_call]},
+                                ],
+                            },
+                            argument,
+                        ],
+                    },
+                ],
+            },
+        ],
+    }
+    assert [edge.callee for edge in parse_clang_ast_calls(ast)] == ["_Z3logv"]
+
+
 def _b_operator_call_ast(virtual: bool) -> dict:
     """``struct B { <virtual> void operator()(); }; void use(B &b) { b(); }``
     -- the real Clang 18 shape for a virtual overloaded-operator call

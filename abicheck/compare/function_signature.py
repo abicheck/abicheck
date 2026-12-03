@@ -35,7 +35,7 @@ with the caller's `SymbolIdentityIndex`.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -45,6 +45,7 @@ from ..model.cc_attributes import is_cc_attribute
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.fact import Fact
 from ..model.identity import EntityKind
+from ..model.return_evidence import CLANG_CONTEXTUAL_RETURN
 from ..model.semantic_ir import CanonicalEntity, SemanticIR
 from ..model.semantic_ir_function_signature import with_declaration_signature
 from ..model.semantic_ir_index import SemanticIRIndex
@@ -61,9 +62,10 @@ from ..name_classification import (
 )
 from .declined_comparisons import record_declined
 from .detection_memo import memoized
+from .function_signature_context import FunctionSignature, contextual_signature
 from .noexcept_change import noexcept_changes
 from .parameter_facts import ParameterView, parameter_view
-from .parameter_spellings import enum_parameter_spellings, paired_parameter_spellings
+from .parameter_spellings import paired_parameter_spellings
 from .typedef_respelling import all_respelled
 
 if TYPE_CHECKING:
@@ -80,29 +82,6 @@ __all__ = [
     "hidden_friend_changes",
     "signature_of",
 ]
-
-
-@dataclass(frozen=True)
-class FunctionSignature:
-    """One side's signature facts, read off its IR entity; ``None`` where the
-    entity does not establish a value."""
-
-    return_spelling: str | None
-    param_types: tuple[str, ...] | None
-    param_kinds: tuple[str, ...] | None
-    ref_qualifier: str | None
-    is_variadic: bool | None
-    is_extern_c: bool | None = None
-    is_noexcept: bool | None = None
-    is_virtual: bool | None = None
-    is_explicit: bool | None = None
-    is_hidden_friend: bool | None = None
-    hidden_friend_owner: str | None = None
-    contract_attributes: tuple[str, ...] | None = None
-    exception_spec: str | None = None
-    vtable_index: int | None = None
-    resolved_pack_index_types: tuple[str | None, ...] | None = None
-    resolved_enum_types: tuple[str | None, ...] | None = None
 
 
 def signature_of(entity: CanonicalEntity | None) -> FunctionSignature:
@@ -139,14 +118,11 @@ class FunctionSignatureIndex:
 
     index: SemanticIRIndex
     projected: dict[int, CanonicalEntity] = field(default_factory=dict)
-    #: ``id(entity) -> (entity, signature, parameter view)``, shared by every
+    #: ``id(entity) -> (entity, signature, parameter view, contextual views)``, shared by every
     #: index built in one ``detection_memo_scope`` so ~20 detectors read each
     #: function's views once; the entity is held so its ``id`` stays unique.
     views: dict[int, list[Any]] = field(default_factory=dict)
     enum_names: frozenset[str] = frozenset()
-    enum_views: dict[int, tuple[Function, FunctionSignature]] = field(
-        default_factory=dict
-    )
 
     def entity_for(self, fn: Function) -> CanonicalEntity | None:
         entity = self.projected.get(id(fn))
@@ -158,7 +134,7 @@ class FunctionSignatureIndex:
         entity = self.entity_for(fn)
         entry = self.views.get(id(entity))
         if entry is None or entry[0] is not entity:
-            entry = self.views[id(entity)] = [entity, None, None]
+            entry = self.views[id(entity)] = [entity, None, None, None]
         return entry
 
     def signature_for(self, fn: Function) -> FunctionSignature:
@@ -167,14 +143,22 @@ class FunctionSignatureIndex:
         if entry[1] is None:
             entry[1] = signature_of(entry[0])
         sig: FunctionSignature = entry[1]
-        if not self.enum_names or not fn.is_extern_c:
+        identities = fn.return_type_identities_fact
+        if not (self.enum_names and fn.is_extern_c) and (
+            identities is None or identities.producer != CLANG_CONTEXTUAL_RETURN
+        ):
             return sig
-        cached = self.enum_views.get(id(fn))
-        if cached is not None and cached[0] is fn:
+        if entry[3] is None:
+            entry[3] = {}
+        contextual_views: dict[
+            tuple[int, frozenset[str]], tuple[Function, FunctionSignature]
+        ] = entry[3]
+        key = (id(fn), self.enum_names)
+        cached = contextual_views.get(key)
+        if cached is not None:
             return cached[1]
-        if resolved := enum_parameter_spellings(fn, self.enum_names):
-            sig = replace(sig, resolved_enum_types=resolved)
-        self.enum_views[id(fn)] = (fn, sig)
+        sig = contextual_signature(sig, fn, self.enum_names)
+        contextual_views[key] = (fn, sig)
         return sig
 
     def parameters_for(self, fn: Function) -> ParameterView:
@@ -284,9 +268,6 @@ def function_signature_index(
         projected=projected,
         views=views,
         enum_names=enum_names,
-        enum_views=memoized("function_signature_enum_views", ir_used, enum_names, dict)
-        if enum_names
-        else {},
     )
 
 
@@ -310,8 +291,7 @@ def _format_params(types: tuple[str, ...]) -> str:
 
 
 def _return_spellings_differ(r_old: str, r_new: str, is_llp64: bool) -> bool:
-    """Whether two fully-resolved return spellings differ in an ABI-relevant
-    way."""
+    """Whether two resolved type spellings differ in an ABI-relevant way."""
     if canonicalize_type_name(r_old) == canonicalize_type_name(r_new):
         return False
     # A pointee/by-value cv change (``char *`` -> ``const char *``) keeps the
@@ -335,6 +315,8 @@ def _return_changes(
     is_llp64: bool,
 ) -> list[Change]:
     r_old, r_new = old.return_spelling, new.return_spelling
+    if old.resolved_return_spelling and new.resolved_return_spelling:
+        r_old, r_new = old.resolved_return_spelling, new.resolved_return_spelling
     if r_old is None or r_new is None:
         # Not established on a side: declined, not a confirmed "unchanged".
         _decline(mangled, "return type", r_old is None and r_new is None)
@@ -342,9 +324,12 @@ def _return_changes(
     # RD2-5: a stripped side reports "?"; that is unknown, not a change --
     # unless the resolved structure around it already proves one.
     verdict = unresolved_pair_verdict(r_old, r_new, decay_arrays=False)
-    if verdict is False:
-        return []
-    if verdict is None and not _return_spellings_differ(r_old, r_new, is_llp64):
+    if verdict is False or (
+        verdict is None
+        and (r_old == r_new or not _return_spellings_differ(r_old, r_new, is_llp64))
+    ):
+        if bool(old.resolved_return_spelling) != bool(new.resolved_return_spelling):
+            _decline(mangled, "contextual return type", False)
         return []
     return [
         make_change(
@@ -371,13 +356,7 @@ def _param_differs(
         return verdict
     if k_old and k_new and k_old != k_new:
         return True
-    if canonicalize_type_name(t_old) == canonicalize_type_name(t_new):
-        return False
-    if cv_qualifiers_only_differ(t_old, t_new):
-        return False
-    if func_signature_cv_only_differ(t_old, t_new):
-        return False
-    return not _abi_equivalent_scalar(t_old, t_new, is_llp64)
+    return t_old != t_new and _return_spellings_differ(t_old, t_new, is_llp64)
 
 
 def _params_changes(

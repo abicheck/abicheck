@@ -42,6 +42,7 @@ from .availability import FactStatus
 from .declarations import Function
 from .execution_cache import memoized
 from .fact import Fact
+from .member_kind import MemberKind
 from .semantic_ir import SIGNATURE_FIELDS, CanonicalEntity
 from .semantic_ir_declaration_facts import (
     declaration_facts_from_inputs,
@@ -134,6 +135,17 @@ def _signature_inputs(fn: Function) -> tuple[Any, ...]:
     )
     params = fn.params
     attrs = fn.contract_attributes
+    # A free function cannot have a ref-qualifier. Older Clang snapshots
+    # could copy a reference from the type after a trailing return arrow.
+    member = fn.member_kind_fact
+    ref_qualifier = fn.ref_qualifier
+    if (
+        ref_qualifier
+        and member is not None
+        and member.is_present
+        and member.value is MemberKind.FREE
+    ):
+        ref_qualifier = ""
     return (
         declaration_inputs(fn),
         bool(fn.is_extern_c),
@@ -159,7 +171,7 @@ def _signature_inputs(fn: Function) -> tuple[Any, ...]:
         tuple(p.type for p in params),
         tuple(p.resolved_pack_index_type for p in params),
         tuple(_param_kind(p) for p in params),
-        fn.ref_qualifier or "",
+        ref_qualifier or "",
         None if fn.is_variadic is None else bool(fn.is_variadic),
     )
 

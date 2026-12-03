@@ -31,12 +31,14 @@ from typing import Any, TypedDict
 from abicheck.model import Fact
 from abicheck.model.abi_fundamental import AbiFundamental
 from abicheck.model.identity_literals import quoted_literal_spans
+from abicheck.model.return_evidence import CLANG_CONTEXTUAL_RETURN
 
 from ...builtin_abi import BuiltinAbi, builtin_type_fact
+from .ast_inner import ast_inner
 from .context import qualtype_desugared
 from .type_identity import TypeIdentityIndex
 
-__all__ = ["return_type", "typedef_return_fact"]
+__all__ = ["return_type", "trailing_return_arrow_end", "typedef_return_fact"]
 
 
 def _literal_end_at(literal_spans: list[tuple[int, int]], i: int) -> int | None:
@@ -132,14 +134,12 @@ _LEADING_EXCEPTION_SPEC_RE = re.compile(r"^\s*\b(?:noexcept|throw)\b")
 _DECLTYPE_OPERAND_RE = re.compile(r"\bdecltype\s*$")
 
 
-def _find_top_level_arrow(s: str) -> int | None:
+def trailing_return_arrow_end(s: str) -> int | None:
     """Index just past a top-level ``->`` in *s* (paren depth 0 AND
-    bracket depth 0), or ``None``. A TRAILING return type's own arrow is
-    always at this depth -- never inside ``(...)``/``[...]``, or inside a
-    quoted string/char literal -- so this cannot be confused with an
-    unrelated ``->`` a nested type alias might spell (there is no
-    realistic construct where a *second*, nested trailing-return arrow
-    could appear at this same depth).
+    bracket depth 0), or ``None``. The first arrow at this depth belongs
+    to the function being parsed. A returned callable can spell another
+    arrow at the same depth, as in ``auto () -> auto (*)(int) -> int``.
+    Parenthesized expressions and quoted literals may also contain arrows.
 
     Bracket depth is only ever tracked while paren depth is ALSO zero, for
     the identical reason :func:`_top_level_paren_spans` tracks the two
@@ -341,7 +341,7 @@ def return_type(qualtype: str) -> str:
 
     1. **A TRAILING return type** (``auto f(T) -> typename T::x``) is
        checked FIRST, via a top-level ``->`` (see
-       :func:`_find_top_level_arrow`): everything after it is the return
+       :func:`trailing_return_arrow_end`): everything after it is the return
        type, taken verbatim, with no further group-parsing -- clang spells
        the leading part as the bare placeholder ``auto``, which is not the
        actual return type (confirmed by direct compilation: two overloads
@@ -420,7 +420,7 @@ def return_type(qualtype: str) -> str:
        (``int () noexcept(cond())``, whose own trailing group must not be
        mistaken for a second parameter list).
     """
-    arrow_idx = _find_top_level_arrow(qualtype)
+    arrow_idx = trailing_return_arrow_end(qualtype)
     if arrow_idx is not None:
         return qualtype[arrow_idx:].strip()
 
@@ -486,6 +486,41 @@ class ReturnTypeFacts(TypedDict):
     return_by_value_fact: Fact[bool] | None
 
 
+def _contextual_template_return(node: dict[str, Any], spelling: str) -> str | None:
+    """Use the compiler's type of a direct, contextually typed `return {...}`."""
+    if (
+        node.get("kind") != "FunctionDecl"
+        or "<" not in spelling
+        or not spelling.endswith(">")
+    ):
+        return None
+    for body in ast_inner(node):
+        if not isinstance(body, dict) or body.get("kind") != "CompoundStmt":
+            continue
+        statements = ast_inner(body)
+        if (
+            len(statements) != 1
+            or not isinstance(statements[0], dict)
+            or statements[0].get("kind") != "ReturnStmt"
+        ):
+            return None
+        expressions = ast_inner(statements[0])
+        if (
+            len(expressions) != 1
+            or not isinstance(expressions[0], dict)
+            or expressions[0].get("kind") != "InitListExpr"
+        ):
+            return None
+        observed = expressions[0].get("type", {})
+        # A braced list has no type of its own. Clang assigns the declared
+        # return type to this InitListExpr and can desugar its template names.
+        if isinstance(observed, dict) and observed.get("qualType") == spelling:
+            desugared = observed.get("desugaredQualType", spelling)
+            if isinstance(desugared, str) and desugared.endswith(">"):
+                return desugared
+    return None
+
+
 def return_type_facts(
     node: dict[str, Any],
     ret_type: str,
@@ -501,9 +536,14 @@ def return_type_facts(
     facts. Each fact is ``None`` (not collected) when there is no type
     identity index to answer it.
     """
-    desugared = return_type(qualtype_desugared(node))
+    contextual = _contextual_template_return(node, ret_type)
+    desugared = contextual or return_type(qualtype_desugared(node))
     return ReturnTypeFacts(
-        return_type_identities_fact=type_identities.resolve(ret_type, scope)
+        return_type_identities_fact=Fact.present(
+            (contextual,), producer=CLANG_CONTEXTUAL_RETURN
+        )
+        if contextual
+        else type_identities.resolve(ret_type, scope)
         if type_identities
         else None,
         return_type_abi_fact=typedef_return_fact(

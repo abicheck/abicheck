@@ -263,7 +263,8 @@ PROBES: dict[str, Probe] = {
     ),
     # -- HEADER_OR_SOURCE_GATED reached only with L3/L4 or a build matrix --
     "concept_removed": _inline(
-        "template <class T> concept Small = requires(T t) { t + t; };\nint f(int);",
+        "namespace lib { template <class T> concept Addable = requires(T t) { t + t; }; }\n"
+        "int f(int);",
         "int f(int);",
         "int f(int x) { return x; }",
         rich="sources",

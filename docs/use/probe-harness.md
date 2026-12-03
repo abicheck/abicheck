@@ -121,3 +121,9 @@ specify `-pedantic-errors` alongside its `-std=` flag. A failed compilation
 records the compiler's diagnostic with the source location in
 `ProbeResult.error` when available. A sibling probe that still compiles
 against both releases can isolate which client use the header change broke.
+
+GCC configurations can also specify `-fdiagnostics-format=json`. The
+harness retains the first source-located error as a readable diagnostic.
+Comparing a stored matrix can also decode a complete GCC JSON diagnostic.
+An older matrix that kept only the final line of a multi-line diagnostic
+needs a fresh probe run to recover the error.

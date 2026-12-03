@@ -26,6 +26,92 @@ __all__ = ["ANALYSIS_2_BUG_CLASSES"]
 
 ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
     BugClass(
+        id="identity.inline_body_includes_diagnostic_only_binding_attributes",
+        invariant=(
+            "An unused attribute on a binding or its decomposition does not "
+            "change the selected element or the inline body fingerprint. "
+            "Changing the selected element or a condition remains a body edit, and the deprecated "
+            "attribute remains evidence because using that binding can "
+            "fail under -Werror=deprecated-declarations."
+        ),
+        fixed_by=(2211,),
+        seed_tests=("tests/test_structured_bindings.py",),
+        public_surfaces=("cli",),
+        axes={
+            "binding edit": ("unused attribute", "deprecated attribute", "element"),
+            "fact set": ("matching", "previous producer version"),
+        },
+    ),
+    BugClass(
+        id="identity.local_binding_pack_operand_matched_by_spelling",
+        invariant=(
+            "Renaming a local structured binding pack preserves the inline body "
+            "fingerprint for sizeof... in its block, control statement, or lambda scope "
+            "with a simple or defaulted capture, or a direct pack init-capture. "
+            "Retargeting the size expression to another binding preserves a body change. "
+            "A same-spelled binding resolves to its own declaration until that scope ends."
+        ),
+        fixed_by=(2211,),
+        seed_tests=(
+            "tests/test_checkout_stable_hashing.py",
+            "tests/test_structured_bindings.py",
+        ),
+        public_surfaces=("cli",),
+        axes={
+            "operand": ("local rename", "scope shadow", "retarget"),
+            "context": (
+                "block",
+                "if condition",
+                "switch initializer",
+                "range-for",
+                "lambda",
+                "indexed default capture",
+                "by-value and by-reference init-capture",
+            ),
+        },
+    ),
+    BugClass(
+        id="graph.dependent_lambda_call_targets_capture",
+        invariant=(
+            "The graph resolves a lambda call from its callee operand. A reference "
+            "from a capture initializer or call argument cannot become its target. "
+            "Calls inside the lambda body remain independently visible."
+        ),
+        fixed_by=(2211,),
+        seed_tests=(
+            "tests/test_call_graph_extra.py",
+            "tests/test_structured_bindings.py",
+        ),
+        public_surfaces=("cli",),
+        axes={"reference": ("capture", "argument", "nested call")},
+    ),
+    BugClass(
+        id="graph.pack_init_capture_appears_as_external_reference",
+        invariant=(
+            "An indexed init-capture retains its body identity without "
+            "becoming a declaration dependency in the source graph."
+        ),
+        fixed_by=(2211,),
+        seed_tests=("tests/test_structured_bindings.py",),
+        public_surfaces=("cli",),
+        axes={"capture": ("by value", "by reference"), "input": ("live", "stored")},
+    ),
+    BugClass(
+        id="evidence.provenance_requires_exports_for_implicit_functions",
+        invariant=(
+            "Compiler-generated declarations remain part of the source surface. "
+            "Their absence from a provider does not count as a source-to-binary "
+            "provenance miss. Explicit declarations still contribute to the check."
+        ),
+        fixed_by=(2211,),
+        seed_tests=(
+            "tests/test_source_replay_validation.py",
+            "tests/test_structured_bindings.py",
+        ),
+        public_surfaces=("cli",),
+        axes={"declaration": ("explicit", "implicit"), "input": ("live", "saved")},
+    ),
+    BugClass(
         id="policy.disposition_conservation",
         invariant=(
             "A policy disposition (suppression, scope exclusion, "
@@ -220,7 +306,7 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
             "even one prefetched before the decision existed) follows the "
             "resolved mode rather than re-deciding from header text."
         ),
-        fixed_by=(1138, 1565),
+        fixed_by=(1138, 1565, 2211),
         seed_tests=(
             "tests/test_dumper_language_mode_export_evidence.py",
             "tests/test_crosscheck_language_mode_export_evidence.py",
@@ -236,9 +322,21 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
         public_surfaces=("python-api", "cli"),
         axes={
             "frontend": ("castxml", "clang", "hybrid"),
-            "declaration_shape": ("function", "ns_function", "extern_c", "variable"),
+            "declaration_shape": (
+                "function",
+                "ns_function",
+                "extern_c",
+                "variable",
+                "contextual_name",
+                "unicode_name",
+            ),
             "export_mangling": ("itanium", "macho_itanium", "msvc", "bare_c"),
-            "excluded_text_source": ("comment", "string_literal", "if_zero_block"),
+            "excluded_text_source": (
+                "comment",
+                "string_literal",
+                "if_zero_block",
+                "directive_name",
+            ),
             "consumer": ("primary_parse", "header_graph_parse"),
         },
         known_gaps=(

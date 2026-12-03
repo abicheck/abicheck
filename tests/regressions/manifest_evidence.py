@@ -844,20 +844,21 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_header_parse_coverage.py",
             "tests/test_release_member_export_read.py",
             "tests/test_l5_producer_coverage.py",
-            # header-origin seeding of the public surface
             "tests/test_surface_header_origin_unknown.py",
             "tests/test_family_f1_evidence_ablation.py",
-            # a never-serialized AST key read as a confirmed False/value
             "tests/test_extract_absent_key_as_value.py",
             "tests/test_clang_explicit_specifier.py",
             "tests/test_concept_constraint_direction.py",
             "tests/test_module_reexports.py",
-            # a failed optional header pass (castxml clang joins, clang text
-            # and layout passes) recorded as an extraction limitation
+            "tests/test_module_exports.py",
+            "tests/test_global_module_fragment.py",
+            "tests/test_string_literal_arrays.py",
+            "tests/test_embed_resources.py",
+            "tests/test_consumer_probe_rejected.py",
+            # Failed optional header passes surface an extraction limitation.
             "tests/test_header_extraction_limitations.py",
             "tests/test_castxml_clang_join_failure_integration.py",
-            # a corrupt PE/Mach-O/DWARF/storage-v2 input read as a smaller
-            # surface: the parser regressions and the CLI matrix
+            # Corrupt inputs cannot establish a smaller public surface.
             "tests/test_parser_fuzz_oracle.py",
             "tests/test_corrupt_input_matrix.py",
         ),
@@ -1073,20 +1074,19 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
         ),
         fixed_by=(1553,),
         seed_tests=(
-            # headers-only == L5 family edges, four C++ fixtures, whole-tree
-            # and streamed reader; family changes surface in the graph diff;
-            # a real v1 graph with the families stripped is a gap.
+            # L5 edges through whole-tree and streamed readers.
             "tests/test_header_graph_semantic_facts.py",
-            # compiler-free: a committed clang capture through the owner, the
-            # stream, the cache, and both routes (L5 dump replaced).
             "tests/test_semantic_fact_folds.py",
             # F2 harness cell: one header through both routes, plus a mutant.
             "tests/test_family_f2_route_parity.py",
-            # every family x {stored old, stored new, both looked, degraded/
-            # narrowed, unflagged legacy} against the family's own flags.
+            # Recorded, narrowed and legacy operands against each family's flags.
             "tests/test_source_graph_diff_semantic_coverage.py",
-            # the streamed reader equals the materialized whole-tree one.
             "tests/test_header_graph_ast_stream.py",
+            "tests/test_deduced_return_templates.py",
+            "tests/test_template_argument_names.py",
+            "tests/test_nofun_declarators.py",
+            "tests/test_type_template_defaults.py",
+            "tests/test_template_default_header_backends.py",
         ),
         public_surfaces=("cli",),
         axes={
@@ -1098,8 +1098,7 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
     BugClass(
         id="evidence.distinct_encoded_states_collapsed_to_one_value",
         invariant=(
-            "Two states a binary format encodes differently stay two states "
-            "in the model when a check reads the difference: an export bound "
+            "Distinct states in producer output stay distinct in the model. An export bound "
             "to a versioned ELF library's VER_FLG_BASE definition (index 1, "
             "objdump -T 'Base') and one with no version at all (no "
             ".gnu.version, or index 0) both left ElfSymbol.version empty, so "
@@ -1114,6 +1113,8 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
         seed_tests=(
             "tests/test_unversioned_exported_symbol.py",
             "tests/test_family_f1_evidence_ablation.py",
+            "tests/test_class_property_sequences.py",
+            "tests/test_dwarf_member_pointers.py",
         ),
         public_surfaces=("cli",),
         axes={

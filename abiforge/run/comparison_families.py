@@ -144,11 +144,7 @@ def _check(
     verdict, _, _, findings = judged(old, new)
     targets = frozenset((*symbols, *SUBOBJECT_SYMBOLS))
     exact = [(f.kind, f.symbol) for f in findings if f.symbol in targets]
-    expected_verdict = (
-        ("API_BREAK" if backend == "castxml" else "BREAKING")
-        if expected
-        else "NO_CHANGE"
-    )
+    expected_verdict = "API_BREAK" if expected else "NO_CHANGE"
     if verdict != expected_verdict or sorted(exact) != sorted(expected):
         raise ValueError(
             f"{backend} {before} -> {after}: {verdict} {exact}; expected {expected_verdict} {expected}"

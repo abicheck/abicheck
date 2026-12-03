@@ -38,58 +38,1143 @@ earlier campaign.
 
 ## Current grammar inventory
 
-| Edition | Registered heads / Annex A | Heads with compiler and checker replay | Heads with a scoped schedule certificate | Open registration gaps |
-| --- | ---: | ---: | ---: | ---: |
-| C++11 | 265 / 265 | 265 | 2 | 0 |
-| C++14 | 269 / 269 | 269 | 6 | 0 |
-| C++17 | 274 / 274 | 274 | 32 | 0 |
-| C++20 | 322 / 332 | 322 | 76 | 10 |
-| C++23 | 334 / 351 | 334 | 90 | 17 |
-| C++26 | 337 / 407 | 337 | 93 | 70 |
+Generate the evidence-linked inventory for C++11 through C++26.
 
-Regenerate the per-edition lists with
-`python -m abiforge.run.single_factors inventory.json --inventory`.
-The replay column takes the union of heads in the earlier
-[paired receipts](paired-client-results.csv) and the acceptance, coroutine,
-preprocessor, line-marker, conditional-explicit, aggregate designator,
-three-way comparison, defaulted equality, hidden-friend equality,
-static and explicit-object lambdas, pack-index, enum-import, alternative
-operator, named Unicode, basic assembly, floating user-defined literal,
-built-in floating literal, narrow string array, character literal, elaborated
-enum parameter, preprocessing-operator, size-suffix, label, direct module
-export, module name and named module import replays at that exact edition.
-It counts recorded compiler
-outcomes and checker observations, including missed static findings. The
-certificate column covers the acceptance, coroutine, conditional branches,
-line-marker, conditional-explicit, aggregate designator, three-way comparison,
-defaulted equality, hidden-friend equality, static and explicit-object lambdas,
-pack-index, enum-import, alternative operator, named Unicode, basic assembly,
-floating user-defined literal, built-in floating literal, narrow string array,
-character literal, elaborated enum parameter, preprocessing-operator,
-size-suffix, label, direct module export, module name and named module import
-schedules below. The explicit-object
-lambda certificates cover
-additional alternatives of the already counted `lambda-declarator`,
-`parameter-declaration`, `requires-clause`, `type-constraint` and
-`fold-expression` heads in C++23 and C++26. Annex A heads can have
-several alternatives with distinct semantic effects.
+```sh
+python -m abiforge.run.single_factors inventory.json --inventory
+jq 'to_entries[] | [.key, .value.registered, .value.verified, .value.reduced, (.value.open.verification | length)]' inventory.json
+jq '.["c++26"].evidence.annotation' inventory.json
+```
 
-C++26 is pinned to the [WG21 N5054 source](https://github.com/cplusplus/draft/tree/45b03900ecb77e8964ba0c8e5ae1063387c2b7de/source).
+Each edition lists its Annex A productions, registered witnesses, indexed
+compiler and checker replays, and scoped schedule certificates. The
+`evidence` map links each verified head to a line in the
+[paired receipts](paired-client-results.csv) or a runnable case in the
+[supplemental index](grammar-evidence.json). A supplemental case records
+the exact edition, profile, runner and arguments. A reduction names the
+Lean theorem, the observation it preserves, the reference size and the
+minimum. Cases observed only in one edition are credited to that edition.
+
+The `open` lists identify missing registration, missing indexed replay,
+and heads without a scoped certificate. A certificate may require the
+full reference schedule under its stated observation. An indexed replay records what the
+compiler and checker did, including any static finding the checker missed.
+An open entry reports an evidence indexing gap when a replay is described
+elsewhere but has yet to be added here. Annex A head coverage also leaves
+individual alternatives, toolchain profiles and combinations open.
+The witness sections below describe their exact scope.
+
+To add a supplemental group, record the runner and its edition-specific
+arguments alongside the compiler and checker profile used in the replay.
+Run both schedules before indexing a reduction and cite the theorem for
+the exact observation. A later-edition replay belongs in a separate group.
+
+C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),
+the basis of the C++26 Draft International Standard identified in the
+[N5051 editor's report](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/n5051.html).
 The C++26 lane replays 330 registered edits across 299 heads using GCC 14.2
 and Clang 19.1.7 for the frozen clients. The independent pack-index type and
 expression lanes add two heads, the enum-import lane adds two, and the GNU
 line-marker and conditional-explicit lanes add one each. The aggregate
-designator lane adds three in C++26, three-way comparison adds two, and
+designator lane adds two, three-way comparison adds two, and
 static lambdas add two. The C++26
 `class-property-specifier` witness exercises
 `final`, which used the `class-virt-specifier` head through C++23.
 Regenerate the C++26 column from the pinned source with
 `python research/standard-space/single-factors/import_grammar.py --cxx26-source PATH_TO_DRAFT/source`.
-The C++26 open list includes module interfaces, preprocessor imports, reflection and
-splicing, contracts, expansion statements, and the remaining pack-index
-forms. A registered head can also have open alternatives or checker gaps.
+All N5050 heads have a registered witness. Many heads still have open
+alternatives, interaction cases or checker gaps.
 See [how many scenarios a rule needs](#how-many-scenarios-a-rule-needs)
 for the counting method and the shared two-state models.
+
+The [N5055 editor's report](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/n5055.html)
+places N5054 in C++29. Its Annex A adds seven heads to N5050.
+Six have registered witnesses, compiler and checker observations and
+scoped reductions from earlier replay work. These are
+`designated-only-initializer-list`, `nofun-declarator`,
+`nofun-type-id`, `noptr-nofun-declarator`, `ptr-nofun-declarator`
+and `simple-template-name`. Their existing replays use C++26-compatible
+forms. The seventh, `pack-index-template-name`, remains open in the
+N5054 delta. GCC 16.2 and Clang 22.1 reject
+`template<template<class> class... T> using X = T...[0]<int>;`.
+
+### Member function pointers with indirect signature types
+
+This C++20 replay exercises two interactions between `ptr-operator`
+and `parameters-and-qualifiers` on already registered grammar heads.
+One member function takes a pointer to a const pointer to a named
+record. The other takes a callback whose parameter refers to a named
+record. In both cases, the candidate records share a leaf name and
+differ in namespace. The two choices vary independently. The compiler
+checks exact signature equality across direct spelling, aliases,
+`decltype` and macro-spelled `decltype`, with unchanged ELF exports.
+
+abicheck distinguishes both scopes in member pointer parameters using
+DWARF from GCC 14 and Clang 19. It retains cv qualifiers on the
+pointer layer they qualify. The ordered release pairs check
+`func_return_changed` for each changed factory and the matching
+`BREAKING` or `NO_CHANGE` verdict. Regression tests also compare live
+ELF and saved snapshots. Array declarators and callbacks used as return
+types have a [separate replay](#member-function-pointers-with-composed-returns).
+
+The shared [Lean certificate](../../../formal/lean/AbiLean/ReflectedMemberPointers.lean)
+proves that **five pairs** preserve no change and the two directions of
+each isolated change. The four simultaneous-change outcomes are needed
+when the contract requires the **exact joint report**, bringing that
+minimum to **nine**. Preserving **both ordered types** requires **16**.
+The full schedule has 256 pairs. Each compact schedule still compiles
+all 16 releases and checks 12 spelling controls.
+
+```bash
+python -m formal.experiments.reflected_member_pointers indirect-full.json --cc g++ --indirections
+python -m formal.experiments.reflected_member_pointers indirect-isolated.json --cc g++ --indirections --isolated-findings
+python -m formal.experiments.reflected_member_pointers indirect-findings.json --cc g++ --indirections --findings-only
+python -m formal.experiments.reflected_member_pointers indirect-ordered.json --cc g++ --indirections --reduced
+```
+
+### Member function pointers with composed returns
+
+This C++20 replay combines a member function declarator with a callback
+return or a reference to a two-dimensional array. The callback parameter
+and array element select qualified types independently, with the same leaf
+name in each namespace. GCC and Clang verify the precise return types for
+direct spelling, aliases, `decltype` and macro-spelled `decltype`.
+They also reject the type with the array bounds swapped even though it
+has the same number of elements. All releases export the same factories.
+
+abicheck composes the declarator from DWARF, attaching function and array
+suffixes at the corresponding layer. This keeps the qualified record
+names, the member's own qualifiers and the array dimensions in their
+declared order. It reports only the changed factories on ELF and stored
+snapshots. This replay covers fixed C++ arrays and pointers to ordinary
+subroutines. Nonconstant DWARF bounds and vector types retain their
+existing fallback spelling. Nested pointers to members have a
+[separate replay](#member-function-pointers-returning-pointers-to-members).
+
+The [Lean certificate](../../../formal/lean/AbiLean/ReflectedMemberPointers.lean)
+requires **five pairs** for isolated findings, **nine** for the exact
+joint findings and **16** for ordered type evidence. Both compiler
+profiles check the full 256 pairs against the three schedules.
+
+```bash
+python -m formal.experiments.reflected_member_pointers composed-full.json --cc g++ --composed-returns
+python -m formal.experiments.reflected_member_pointers composed-isolated.json --cc g++ --composed-returns --isolated-findings
+python -m formal.experiments.reflected_member_pointers composed-findings.json --cc g++ --composed-returns --findings-only
+python -m formal.experiments.reflected_member_pointers composed-ordered.json --cc g++ --composed-returns --reduced
+```
+
+### Member function pointers returning pointers to members
+
+Two C++20 factories return member function pointers. One member returns
+a pointer to a data member whose record type selects one of two
+namespaces. The other returns a pointer to a member function whose
+owning class selects one of two namespaces. The outer class is fixed.
+The two choices vary independently across direct declarations, aliases,
+`decltype` and macro-spelled `decltype`. GCC and Clang test the exact
+types and reject swapping the inner and outer object qualifiers.
+
+abicheck reads each owner and qualifier at its own DWARF node. It keeps
+the data member's qualified type and the nested function declarator in
+their source-level positions. A separate compiler control uses the same
+class at both levels and verifies the outer pointer's `const` on both
+an exported variable and a record member. The exact findings are checked
+on live ELF and stored snapshots. Unresolved owner or implicit-object
+links still limit what the DWARF reader can recover.
+
+The [Lean certificate](../../../formal/lean/AbiLean/ReflectedMemberPointers.lean)
+requires **five pairs** for isolated changes, **nine** for exact joint
+findings and **16** for preserving ordered types. The full reference
+contains 256 pairs and every schedule checks 12 spelling controls.
+The repeated-owner qualifier control is checked separately.
+
+```bash
+python -m formal.experiments.reflected_member_pointers nested-full.json --cc g++ --nested-members
+python -m formal.experiments.reflected_member_pointers nested-isolated.json --cc g++ --nested-members --isolated-findings
+python -m formal.experiments.reflected_member_pointers nested-findings.json --cc g++ --nested-members --findings-only
+python -m formal.experiments.reflected_member_pointers nested-ordered.json --cc g++ --nested-members --reduced
+```
+
+### Annotations and immediate blocks
+
+The C++26 witness covers `annotation`, `annotation-list` and
+`consteval-block-declaration`. Two annotations on one function each
+encode a type reflection. An immediate block reads those annotations
+and defines an aggregate with two member pointer fields. The witness
+uses one annotation list, consecutive attributes, annotations across
+two declarations, and a macro-spelled list in the same translation unit.
+GCC 16 accepts exactly one candidate type per factory and rejects the
+block when an integer annotation is extracted as a reflection.
+
+The two factory types differ independently in a record return or an
+enum reference parameter within the member function signature. Both
+record candidates and both enum candidates have the same leaf name,
+and every release exports the same two ELF symbols. abicheck resolves
+the qualified type from DWARF through aliases, cv qualifiers and
+references. The report contains the exact `func_return_changed`
+findings and `BREAKING` for genuine changes. GCC and Clang regression
+controls compare live ELF and saved snapshots with direct and aliased
+signature components. Annotation and block semantics are witnessed
+through their emitted effects. Header extraction and reflection across
+translation units are open. Refresh both DWARF snapshots to recover
+scope information from binaries dumped by an older extractor.
+
+The shared [Lean certificate](../../../formal/lean/AbiLean/ReflectedMemberPointers.lean)
+requires **16 of 256** pairs to retain the ordered type evidence or
+**nine** to retain the exact checker findings. Both reductions build
+all 16 releases and check 12 equivalent spelling pairs independently.
+
+```bash
+python -m formal.experiments.reflected_member_pointers annotations-full.json --cc g++-16 --annotations
+python -m formal.experiments.reflected_member_pointers annotations-compact.json --cc g++-16 --annotations --reduced
+python -m formal.experiments.reflected_member_pointers annotations-findings.json --cc g++-16 --annotations --findings-only
+```
+
+### Expansion statements
+
+The C++26 witness covers `expansion-statement`, `expansion-initializer`
+and `expansion-init-list`. A compile-time expansion chooses the parameter
+type of one member function pointer and the qualified owner of another.
+Four forms exercise an enumerating list, a trailing comma, a
+destructuring expression and a macro-spelled list with a separate empty
+expansion. GCC 16 accepts one exact candidate type per factory and
+rejects a scalar as the expansion initializer.
+
+abicheck reads the member subroutine and its qualified owner from
+DWARF. It uses the implicit object's type for `const` and `volatile`
+and removes that hidden argument from the parameter list. Both live
+binary and saved comparisons produce `func_return_changed` and
+`BREAKING` when the chosen signature changes with the same ELF
+exports. Separate GCC and Clang controls check variadic parameters,
+the member's rvalue qualifier and an outer pointer qualifier.
+The witness covers emitted DWARF. Header extraction of `template for`
+and member pointer exception specifications remain open.
+
+The shared [Lean certificate](../../../formal/lean/AbiLean/ReflectedMemberPointers.lean)
+proves a minimum of **16 of 256** pairs for both ordered pointer types
+and **nine** for the exact findings. Both schedules build all 16
+releases and test 12 spelling pairs.
+
+```bash
+python -m formal.experiments.reflected_member_pointers expansion-full.json --cc g++-16 --expansion
+python -m formal.experiments.reflected_member_pointers expansion-compact.json --cc g++-16 --expansion --reduced
+```
+
+### Contract assertions
+
+The C++26 witness covers `assertion-statement`, `attributed-identifier`,
+`function-contract-specifier`, `function-contract-specifier-seq`,
+`postcondition-specifier`, `precondition-specifier` and
+`result-name-introducer`. Three independently instantiated functions
+select a valid or missing member in a precondition, a postcondition or
+a statement assertion. GCC 16 compiles each frozen client in strict C++26
+with `-fcontracts`. The provider keeps the same ELF export. Four forms
+exercise the original names, renaming, parentheses and macro expansion.
+
+The checker records the first source-located error in stderr SARIF
+and reports `consumer_probe_rejected` with `API_BREAK` for each newly
+rejected client. The text and SARIF configurations identify the same
+failed clients. The comparison also reads SARIF already stored in a
+matrix. Warnings and errors without a source location yield no
+consumer rejection. This witness measures compile-time instantiation
+and uses the bare identifier alternative of `attributed-identifier`.
+Runtime enforcement, the attribute-bearing alternative and header
+backend extraction of contract expressions remain open.
+
+The [Lean certificate](../../../formal/lean/AbiLean/ContractAssertions.lean)
+proves a minimum of **64 of 1024** ordered pairs for both releases'
+three compiler outcomes. **Eight** pairs preserve the set of newly
+rejected clients and the verdict. The report projection omits diagnostic
+paths and columns. Both replay sizes build all 32 releases and run
+24 spelling comparisons.
+
+```bash
+python -m formal.experiments.contract_assertions contracts-full.json --cc g++-16
+python -m formal.experiments.contract_assertions contracts-compact.json --cc g++-16 --reduced
+```
+
+### Reflected data-member pointers
+
+The C++26 witness covers `computed-type-specifier`, `reflect-expression`,
+`reflection-name`, `splice-expression`, `splice-scope-specifier`,
+`splice-specialization-specifier`, `splice-specifier` and
+`splice-type-specifier`. The first exported factory independently
+selects an `int` or `long` member. The second selects an `int` member
+in either of two namespaces whose owning classes have the same leaf
+name. GCC 16 in strict C++26 mode with `-freflection` accepts exactly one
+candidate type per factory. It rejects a namespace reflection used
+as a type.
+
+The checker reads the member and its qualified owning class from the
+DWARF pointer-to-member entry. A typedef spelling or specialization
+that selects the same member pointer compares equally. The exact
+`func_return_changed` and `BREAKING` verdict survive a change to either
+component with unchanged ELF exports. Both live binary comparisons and
+saved snapshots use this evidence. Old snapshots that only contain the
+DWARF tag cannot establish a change. The witness measures the binary and
+DWARF path. Reflection syntax in header backends, pointers to member
+functions and older snapshots that only retain typedef names remain
+outside this observation.
+
+The [Lean certificate](../../../formal/lean/AbiLean/ReflectedMemberPointers.lean)
+proves a minimum of **16 of 256** pairs to preserve both types on both
+sides and **nine** to preserve the exact return-type findings. GCC 16
+replays all 256 pairs and the 16 ordered representatives, including
+the nine report representatives. Both runs check 12 spelling pairs.
+
+```bash
+python -m formal.experiments.reflected_member_pointers reflected-full.json --cc g++-16
+python -m formal.experiments.reflected_member_pointers reflected-compact.json --cc g++-16 --reduced
+```
+
+### Type template-template defaults
+
+The C++26 witness covers `type-tt-parameter` and
+`type-tt-parameter-default`. Each of two holders independently defaults
+to one of two class templates. The frozen clients instantiate each holder
+with its default and test the exact selected specialization.
+Four forms cross the parameter keyword, the optional `template`
+disambiguator, and spaces and comments within the qualified name. The
+compiler rejects a non-template in the same default position.
+
+Clang and the CastXML Clang join normalize the qualified name from the
+AST's source range. Both report an exact `template_param_default_changed`
+and `API_BREAK` when a default switches templates with the ELF export
+unchanged. Spelling-only pairs yield `NO_CHANGE` with the default recorded.
+Multi-token macro expansions and qualifiers that contain a template-id
+remain unrecorded when the AST gives only the source spelling.
+
+The [Lean certificate](../../../formal/lean/AbiLean/TypeTemplateDefaults.lean)
+requires 16 of the 256 ordered comparisons to preserve both selected
+defaults on both sides. This also preserves the direction and values of
+each finding. Both replays build all 16 releases and check 12 spelling
+controls. GCC and Clang each run with both header backends.
+
+```bash
+python -m formal.experiments.type_template_defaults type-template-defaults-full.json --cc g++ --backend castxml
+python -m formal.experiments.type_template_defaults type-template-defaults-compact.json --cc clang++ --reduced
+```
+
+### Variable and concept template-template defaults
+
+The C++26 witness covers `variable-tt-parameter` and
+`concept-tt-parameter`. Each of two holders independently selects a default
+and a frozen client checks its variable value or concept truth value.
+Four forms use a literal name, an object-like macro, an argument to a
+function-like macro and an object-like alias chain. Clang 22 compiles
+the releases and rejects using a concept as the variable template
+default or a variable template as the concept default.
+
+The Clang default reader uses the original spelling only when both ends
+of the AST range identify the same expansion and the same source token.
+Changing a default through any of the four forms reports the exact
+`template_param_default_changed` and `API_BREAK` with the ELF export
+unchanged. Spelling controls yield `NO_CHANGE` with both defaults
+recorded. The CastXML join shares the reader. A separate C++20 witness
+tests type defaults through both backends. The variable and concept
+witness uses the Clang header backend. Multi-token or synthesized
+macro spellings and overload identity between otherwise identical
+function templates of the three parameter categories remain open.
+
+The shared [Lean certificate](../../../formal/lean/AbiLean/TypeTemplateDefaults.lean)
+proves a minimum of **16 of 256** pairs for both ordered selections.
+There are **nine** distinct exact report outcomes. Each holder is
+unchanged, changes to its first template, or changes to its second,
+and the two holders are independent. The nine representatives are
+included in the 16-pair replay and have the same reports as the full
+run. Each replay also checks 12 spelling pairs.
+
+Select Clang 22 as `clang` and `clang++` to replay both schedules.
+
+```bash
+python -m formal.experiments.type_template_defaults variable-concept-full.json --cc clang++ --variable-and-concept
+python -m formal.experiments.type_template_defaults variable-concept-compact.json --cc clang++ --variable-and-concept --reduced
+```
+
+### Nested nofun declarators
+
+The C++26-mode witness uses nested trailing-return syntax mapped to
+`nofun-type-id`, `nofun-declarator`, `ptr-nofun-declarator` and
+`noptr-nofun-declarator` in N5054. Each of two exported
+factories independently returns a pointer or a reference to a function.
+That function uses its own trailing return to name a pointer to an
+array. Four spellings vary the inner parameter names and how they spell
+the array bound, including macro expansion. The compiler rejects a bare
+function as the factory's return type.
+
+abicheck reads the outer function's qualifiers before its first
+trailing-return arrow. A nested reference produces
+`func_return_changed` and `return_pointer_level_changed`. The factory's
+own ref-qualifier stays empty. Stored declarations with confirmed free
+function kind also exclude a ref-qualifier from the comparison. Separate
+compiler checks cross outer and callback `noexcept` for the Clang and
+CastXML outer-function observation. CastXML still omits the returned
+callback's own exception specification from its type spelling.
+
+The [Lean certificate](../../../formal/lean/AbiLean/NofunDeclarators.lean)
+requires 16 of 256 ordered comparisons to preserve the two return kinds
+and pointer depths on each side. GCC and Clang build all 16 releases
+and each header backend checks the exact report. The compact replay checks
+12 spelling controls. This certificate covers those type and depth
+observations.
+
+```bash
+python -m formal.experiments.nofun_declarators nofun-full.json --cc g++ --backend castxml
+python -m formal.experiments.nofun_declarators nofun-compact.json --cc clang++ --reduced
+```
+
+### Template-argument names
+
+Two factories independently select a class template as the argument to
+`Choice`. Each selection crosses four spellings. The typed client checks a
+qualified name, a namespace alias, a using-declaration and the `template`
+disambiguator. It validates both candidate return types for each exported
+function with unchanged ELF export names. A separate control selects an
+alias template whose resulting `Choice` specialization has a distinct
+identity and the same size as the original.
+
+Clang records the return type of a direct `return {};` in its contextual
+initializer. abicheck uses this exact specialization on both sides when
+available and keeps the declared spelling for comparisons that lack the
+new observation. Equivalent names yield `NO_CHANGE`. Changing the
+selected template yields both return-type findings with the complete
+types and a `BREAKING` verdict.
+
+The [Lean certificate](../../../formal/lean/AbiLean/TemplateArgumentNames.lean)
+retains 16 of the 256 ordered comparisons. It preserves both selected types
+on each side, so it also preserves the directional return findings. GCC and
+Clang build every release and the Clang header backend checks each exact
+report, including 12 spelling controls. This witness covers by-value
+free-function returns with a direct contextual list initializer.
+
+```bash
+python -m formal.experiments.simple_template_names template-arguments-full.json --cc g++ --backend clang --template-arguments
+python -m formal.experiments.simple_template_names template-arguments-compact.json --cc clang++ --backend clang --template-arguments --reduced
+```
+
+### Simple template names in deduction guides
+
+Two C++26 deduction guides name the same class template and independently
+select `Box<int>` or `Box<long>` for two factory functions. The factories
+cross four call spellings, including braces and macro expansion. Strict GCC
+and Clang consumers test both candidate return types of each factory with
+`static_assert`. The ELF export names remain stable. N5054 gives the
+guide's template name its own `simple-template-name` head.
+
+CastXML leaves these deduced specializations unresolved in its XML. abicheck
+now joins the Clang return observation by mangled function name and reuses
+the matching complete CastXML record. The live and saved header comparisons
+report the exact previous and current return types under
+`func_return_changed` and `template_return_type_changed`. An older
+CastXML snapshot with only the unresolved return tag reports a risk and
+identifies the evidence gap.
+
+The [Lean certificate](../../../formal/lean/AbiLean/SimpleTemplateNames.lean)
+requires 16 of the 256 ordered comparisons to preserve both compiler-observed
+return types on each side. The full and compact replays check verdicts,
+finding identities and both type spellings. Both build all 16 releases and
+check 12 spelling controls. This witness covers named, by-value class
+specializations on free functions.
+
+```bash
+python -m formal.experiments.simple_template_names simple-templates-full.json --cc g++
+python -m formal.experiments.simple_template_names simple-templates-compact.json --cc clang++ --backend clang --reduced
+```
+
+### Friend type lists
+
+The C++26 witness covers `friend-type-declaration`,
+`friend-type-specifier-list` and `friend-type-specifier`. It varies
+access for two independent classes and keeps an always-granted sibling.
+The four spellings use plain type names, elaborated types, qualified
+`typename` names and reversed list order. A separate pack-expansion control
+checks that the listed instantiation grants access and another rejects it.
+GCC 15 compiles each consumer independently in strict C++26 mode.
+
+The saved consumer matrices use text and GCC JSON diagnostics. abicheck
+reports the exact `consumer_probe_rejected` and `API_BREAK` when a matching
+client loses access to the private member and ELF exports are unchanged.
+The comparison also accepts a complete stored GCC JSON document. Warnings
+and errors without source locations carry no rejection finding.
+
+The [Lean certificate](../../../formal/lean/AbiLean/FriendTypeLists.lean)
+keeps 16 of 256 ordered comparisons to preserve both access bits on each
+side. The full and compact replays agree on verdicts and finding identities
+for both diagnostic formats. Both schedules build all 16 releases and check
+12 spelling controls. The certificate covers the declared consumers and
+their access transitions.
+
+```bash
+python -m formal.experiments.friend_type_lists friend-lists-full.json --cc g++-15
+python -m formal.experiments.friend_type_lists friend-lists-compact.json --cc g++-15 --reduced
+```
+
+### Structured bindings
+
+The C++26 witness covers `structured-binding-declaration`,
+`sb-identifier-list` and `sb-identifier`. Two binding lists independently
+select one of two elements. Each release uses one of four spellings obtained
+by crossing local renaming with `[[maybe_unused]]` on individual names.
+The compiler also accepts a one-name reference binding with an attribute.
+Binding packs have a [separate replay](#structured-binding-pack-sizes).
+
+The C++26 `condition-declaration` witness independently changes the
+result of the contextual Boolean conversion for each decomposition.
+Frozen clients observe which of two bound values each branch returns. Four forms cover
+the original names, a local rename, `[[maybe_unused]]` on a binding name
+and the same attribute on the whole decomposition. An independent probe
+removes the conversion and confirms that the compiler rejects the
+condition.
+
+The Clang source fingerprint keeps the initializer and other attributes
+while ignoring `UnusedAttr` on either binding representation. Renaming or
+adding the unused attribute yields `NO_CHANGE`. A changed branch yields
+`inline_body_changed` and `COMPATIBLE_WITH_RISK` with the same provider
+export. The replay uses strict GCC 15 and Clang 19 with its
+`-Wno-binding-in-condition` extension flag. Both use Clang source evidence.
+
+The shared [Lean certificate](../../../formal/lean/AbiLean/StructuredBindings.lean)
+proves that **16 of 256** pairs are necessary and sufficient to preserve
+the ordered branch outputs for the two clients. It also proves that
+**two pairs** are necessary and sufficient for this fixture's verdict and
+finding kind and symbol. One keeps both outputs and the other changes
+the second output. Both pairs occur in the 16-pair replay, which also
+checks 12 explicit spelling comparisons.
+
+```bash
+python -m formal.experiments.structured_bindings condition-full.json --cc g++-15 --condition
+python -m formal.experiments.structured_bindings condition-compact.json --cc clang++ --condition --reduced
+```
+
+The frozen client executes both branches of a public inline function.
+Clang source capture now ignores the binding's unused attribute in the
+body fingerprint. A change in the selected element still reports
+`inline_body_changed` and `COMPATIBLE_WITH_RISK` with unchanged ELF exports.
+A separate regression checks that a used `[[deprecated]]` binding still
+affects the source report and is rejected with
+`-Werror=deprecated-declarations`. Snapshots with an older Clang source
+recipe are reported as having incomplete comparable source evidence.
+
+The [Lean certificate](../../../formal/lean/AbiLean/StructuredBindings.lean)
+requires 16 of 256 ordered comparisons to cover both client outputs on both
+sides. GCC 15 and Clang 19 independently execute all 16 releases in C++26
+mode, and the full replay agrees with the compact schedule on exact verdicts
+and finding identities. The compact replay also checks 12 spelling controls.
+The certificate covers these outputs and findings.
+
+```bash
+python -m formal.experiments.structured_bindings bindings-full.json --cc g++-15
+python -m formal.experiments.structured_bindings bindings-compact.json --cc clang++ --reduced
+```
+
+### Structured binding pack sizes
+
+The C++26 replay combines leading and trailing binding packs with
+`sizeof...`. The two branches of an inline factory independently
+choose a pack of length one or two. Four forms cross a local rename
+with `[[maybe_unused]]` on the pack declarations. Each release checks
+the deduced public return type and the two frozen client outputs with
+the same ELF export. Separate compiler controls accept a middle pack
+and an empty pack, then reject indexing the empty pack.
+
+Clang JSON supplies the operand's name for `sizeof...` without a
+declaration ID. abicheck binds it to a preceding local decomposition
+in the visible compound-statement scope. Renaming that local pack
+produces `NO_CHANGE` on live and saved source comparisons. Replacing
+the operand with the other pack reports `inline_body_changed` and
+`COMPATIBLE_WITH_RISK`. Template parameters keep their spelling evidence.
+Older Clang source recipes have incomplete comparable body evidence.
+
+GCC 16 and Clang 22 run the full 256 pairs and both scoped schedules.
+The [Lean certificate](../../../formal/lean/AbiLean/StructuredBindings.lean)
+requires **16** pairs for both ordered branch outputs and **two** for
+the exact verdict, finding kind and symbol. Every run still builds
+all 16 releases and checks 12 spelling controls.
+
+```bash
+python -m formal.experiments.structured_bindings packs-full.json --cc g++-16 --packs
+python -m formal.experiments.structured_bindings packs-compact.json --cc clang++ --packs --reduced
+python -m formal.experiments.structured_bindings packs-findings.json --cc clang++ --packs --findings-only
+```
+
+### Structured binding packs in control statements
+
+The C++26 runner selects a control-statement form with `--pack-scope`.
+
+| Statement | Condition or range declaration | Init statement |
+| --- | --- | --- |
+| `if` | `if-condition` | `if-init` |
+| `switch` | `switch-condition` | `switch-init` |
+| `for` | `for-condition` | `for-init` |
+| Range-based `for` | `range-declaration` | `range-init` |
+| `while` | `while-condition` | |
+
+Each form crosses two branch selections with four spellings. The compiled
+consumer distinguishes an enclosing pack of length one from a control-scope
+pack of length two. The deduced public return type stays `int` and the ELF
+export stays the same. Separate strict compiler controls check shadowing
+and restoration of the outer binding, then reject an attempt to use an
+inner pack after the statement ends.
+
+abicheck preserves the binding past the declaration and through the
+rest of its scope, including switch labels and a range loop body.
+A rename keeps `NO_CHANGE`. A retarget to the other pack reports
+`inline_body_changed` on `fixture::compute` with `COMPATIBLE_WITH_RISK`.
+The by-value range loop makes Clang materialize implicit special members.
+Their declarations remain in the source facts. Missing exports for them
+are excluded from the source-to-binary provenance check.
+
+GCC 16 and Clang 22 compare all 256 pairs for each form. For a fixed
+form, the [Lean certificate](../../../formal/lean/AbiLean/StructuredBindings.lean)
+requires 16 pairs for all ordered client outputs and two for the exact
+verdict, finding kind and symbol. The runs also check 12 spelling controls
+per form. Edits between statement forms and lambda captures are outside
+this experiment.
+
+```bash
+python -m formal.experiments.structured_bindings switch-init-full.json --cc g++-16 --pack-scope switch-init
+python -m formal.experiments.structured_bindings switch-init-ordered.json --cc clang++ --pack-scope switch-init --reduced
+python -m formal.experiments.structured_bindings switch-init-findings.json --cc clang++ --pack-scope switch-init --findings-only
+```
+
+### Structured binding packs in lambdas
+
+The C++26 replay holds one lambda introducer fixed while the two client
+branches select between packs of length one and two.
+
+| Lambda introducer | Runner argument after `--pack-capture` |
+| --- | --- |
+| `[]` | `empty` |
+| `[=]` | `value-default` |
+| `[&]` | `reference-default` |
+| `[small..., large...]` | `value-packs` |
+| `[&small..., &large...]` | `reference-packs` |
+
+The `empty`, `value-default` and `reference-default` cases use the packs
+only in a size expression, which requires no capture. The two explicit
+forms capture both packs.
+Clang JSON identifies a simple capture through the common source token of
+its closure field and declaration reference. abicheck resolves size operands
+through that scope and records the identities of expanded capture elements
+in instantiated lambdas. Live and saved comparisons return `NO_CHANGE`
+for renames and `inline_body_changed` for changes of pack selection.
+The source graph keeps the callee, capture initializers and arguments
+distinct when extracting call edges from the same AST.
+
+Strict compiler controls distinguish an outer pack from a same-named
+init-capture and from a same-named generic lambda parameter. They also
+reject evaluated indexing of the outer pack in a lambda with no captures.
+Normalization of generic parameters and ambiguous macro locations remains
+open.
+
+GCC 16 and Clang 22 run 256 pairs for each introducer. For a fixed
+introducer, the [Lean certificate](../../../formal/lean/AbiLean/StructuredBindings.lean)
+requires 16 pairs for the ordered client outputs and two for verdict,
+finding kind and symbol. Every run checks 12 spelling controls. Edits that
+change the capture mode itself are outside the certified projection.
+
+```bash
+python -m formal.experiments.structured_bindings lambda-values-full.json --cc g++-16 --pack-capture value-packs
+python -m formal.experiments.structured_bindings lambda-values-ordered.json --cc clang++ --pack-capture value-packs --reduced
+python -m formal.experiments.structured_bindings lambda-values-findings.json --cc clang++ --pack-capture value-packs --findings-only
+```
+
+### Indexed binding packs in default lambda captures
+
+The C++26 `value-index` and `reference-index` cases evaluate
+`pack...[index]` under `[=]` and `[&]`, respectively. Both branches
+index two captured packs. Each branch independently selects index zero
+or one in the longer pack. Four spellings cross pack renames with
+`[[maybe_unused]]` on the binding declarations.
+
+Clang places the unnamed field for an implicit capture at its use in
+the body and the initializer at the capture default. abicheck uses
+that location evidence to preserve binding identity through both
+`sizeof...` and indexing. The run verifies `NO_CHANGE` for renames
+and `inline_body_changed` on `fixture::compute` for a changed index.
+An independent compiler control checks that a mutable by-value closure
+can change its copy while a reference closure changes the binding.
+
+GCC 16 and Clang 22 run all 256 ordered pairs per mode and both
+[Lean schedules](../../../formal/lean/AbiLean/StructuredBindings.lean).
+For one fixed capture mode, 16 pairs preserve the ordered client
+outputs and two preserve the verdict, finding kind and symbol.
+The mutation control and transitions between capture modes are outside
+the schedule claim.
+
+```bash
+python -m formal.experiments.structured_bindings lambda-index-full.json --cc g++-16 --pack-capture value-index
+python -m formal.experiments.structured_bindings lambda-index-ordered.json --cc clang++ --pack-capture value-index --reduced
+python -m formal.experiments.structured_bindings lambda-index-findings.json --cc clang++ --pack-capture value-index --findings-only
+```
+
+### Binding pack init-captures
+
+The C++26 `value-init` and `reference-init` modes create aliases with
+`[...alias = pack]` and `[&...alias = pack]`. The two client branches
+combine `sizeof...` and `pack...[0]` to choose independently between
+aliases. Four spellings cross renames of the source packs and aliases.
+In the unrenamed fixture each alias shadows the other source pack's name.
+
+Clang JSON omits the alias name from the closure field. abicheck reads its
+direct token in the header and uses the capture position and lexical scope
+to associate it with the size or index operand. Local alias references
+stay out of the source dependency graph. A rename yields `NO_CHANGE` on
+live and stored comparisons. Selecting the other capture yields
+`inline_body_changed` on `fixture::compute`.
+
+GCC 16 and Clang 22 execute all 256 pairs for each fixed capture mode and
+confirm with an independent control that writes affect the copy or original
+binding according to the capture mode. The [Lean schedules](../../../formal/lean/AbiLean/StructuredBindings.lean)
+need 16 pairs for ordered client outputs and two for the verdict, finding
+kind and symbol. Each run also checks 12 spelling controls.
+
+The checker resolves direct identifier initializers with matching source
+tokens. Other initializer expressions, macro-generated aliases and
+transitions between capture modes remain outside this experiment.
+
+```bash
+python -m formal.experiments.structured_bindings lambda-init-full.json --cc g++-16 --pack-capture value-init
+python -m formal.experiments.structured_bindings lambda-init-ordered.json --cc clang++ --pack-capture value-init --reduced
+python -m formal.experiments.structured_bindings lambda-init-findings.json --cc clang++ --pack-capture value-init --findings-only
+```
+
+### Class property sequences
+
+N5050 allows one class property, `final`, and forbids repetitions. The
+[Lean certificate](../../../formal/lean/AbiLean/ClassPropertySequences.lean)
+proves that a valid class head has zero or one such properties. A Boolean
+therefore determines its full property sequence.
+
+The witness crosses finality for two independent classes with four header
+spellings. One class is named `final` and the other has a base clause.
+Each class can use a literal or macro-expanded specifier, and the alternate
+header includes annotations containing the word `final`. GCC and Clang
+compile the two derived clients independently and reject duplicate specifiers
+in both a bare class head and one with a base clause. GCC ignores the Clang
+annotation and confirms the inheritance behavior of the class property.
+
+The Clang and CastXML header backends record the same finality bits. CastXML
+now reads the terminal record attribute so a literal `final` in annotation
+text preserves derivability. Adding the specifier reports `type_became_final`
+and `API_BREAK`. Its removal reports `type_lost_final` and
+`COMPATIBLE_WITH_RISK`. The ELF exports are identical in all releases.
+
+The Lean schedule needs 16 of 256 ordered comparisons to preserve both
+classes' old and new finality. The replay checks the exact verdict and
+finding identities. The compact schedule still compiles all 16 releases,
+checks 12 spelling controls and rejects the two malformed class heads.
+This certificate covers derivability and finality findings in this fixture.
+
+```bash
+python -m formal.experiments.class_property_sequences class-properties-full.json --cc g++
+python -m formal.experiments.class_property_sequences class-properties-compact.json --cc clang++ --backend clang --reduced
+```
+
+### Static assertion messages
+
+The C++26 `static_assert-message` witness instantiates two independent
+assertions with template-dependent conditions in frozen consumers. It crosses
+each acceptance state with a plain literal, a raw literal, a constant-expression
+object and a constexpr factory. GCC 14 and Clang 19 in strict C++26 mode check
+the expected message on rejection and accept a stable sibling probe.
+A separate declaration verifies rejection of a malformed message object.
+
+abicheck strips the color and erase-line sequences from the compiler
+diagnostic before selecting its source error. Comparing the saved matrices
+reports `consumer_probe_rejected` and `API_BREAK` when an unchanged
+consumer stops compiling. The ELF exports stay stable. Message-only edits
+preserve the verdict and finding set. A saved colored source error is also
+readable when the source headline was retained at capture time.
+
+The [Lean two-bit certificate](../../../formal/lean/AbiLean/ModuleExports.lean)
+requires 16 of 256 ordered comparisons to preserve the compiler acceptance
+of the two probes on each side. Both schedules check all 16 releases
+and 12 spelling controls. The source message text remains a separate
+compiler observation checked for every release.
+
+```bash
+python -m formal.experiments.static_assert_messages assert-messages-full.json --cc g++
+python -m formal.experiments.static_assert_messages assert-messages-compact.json --cc clang++ --reduced
+```
+
+### Deleted function bodies
+
+The C++26 witness registers `deleted-function-body`, `plain-string-literal`
+and `unevaluated-string`. Calls to one inline free function and one inline
+member function vary independently. Deletions use a bare `= delete`, a
+plain reason, a raw reason or a reason with a universal character name and
+a simple escape. GCC 15 and Clang 19 in strict C++26 mode compile both
+callers independently and check the reported reasons. Separate declaration
+probes reject encoding prefixes, numeric escapes and conditional escapes
+in these unevaluated strings.
+
+The Clang header lane compares saved abicheck snapshots with the same ELF
+exports. Removing callability emits `func_deleted` with `API_BREAK` when both
+complete tables and the declarations establish the absence of an export.
+Changing only the reason preserves the findings. A compiled client that
+carries its old inline definitions still runs against the new library.
+A second compiled client relies on a formerly exported inline definition
+and fails to link after deletion. That comparison yields `BREAKING`.
+CastXML may omit the deleted declaration and report an inline removal.
+
+The [Lean two-bit certificate](../../../formal/lean/AbiLean/ModuleExports.lean)
+requires 16 of 256 ordered comparisons for the two callabilities on each
+side. Both schedules build all 16 releases and execute 12 spelling
+controls. Diagnostic checks run outside the projection for every release.
+
+```bash
+python -m formal.experiments.deleted_function_bodies deleted-full.json --cc g++-15
+python -m formal.experiments.deleted_function_bodies deleted-compact.json --cc clang++ --reduced
+```
+
+### Module line control
+
+The C++26 `line-directive` and `line-directives` witness crosses the
+independent exportability of two C-linkage functions with four preambles.
+The variants use no directive, a numeric `#line`, a file remap followed by
+a numeric directive, and a remap with line-local comments and a global
+module fragment. Compiler assertions check the presumed line and file.
+GCC and Clang compile the importers, check both functions through the
+stable ELF exports, and agree on the reports from saved snapshots.
+
+abicheck identifies the named module from the physical interface file.
+It recognizes literal decimal line directives with optional file names
+before the module and within its global fragment. Removing an export
+reports `func_removed` and `API_BREAK`. Changing only the line-control
+preamble preserves the direct import findings. Macro operands and spliced
+directives remain outside this source recognizer. Re-export targets stay
+unknown when Clang's remapped text coordinates cannot be matched to its
+physical JSON locations.
+
+The [Lean module export certificate](../../../formal/lean/AbiLean/ModuleExports.lean)
+needs 16 of 256 ordered comparisons for the two observed import visibility
+bits on each side. The compact replay still compiles all 16 releases and
+checks 12 equivalent-preamble comparisons. That reduction preserves direct
+import visibility, while the line and file assertions run for every release.
+
+```bash
+python -m formal.experiments.module_exports module-lines-full.json --std c++26 --line-directives
+python -m formal.experiments.module_exports module-lines-compact.json --std c++26 --line-directives --reduced
+```
+
+### Embedded resources
+
+The C++26 witness registers `embed-parameter`, `embed-parameter-seq`,
+`embed-prefixed-parameter`, `embed-standard-parameter`,
+`has-embed-expression`, `pp-balanced-token` and `pp-balanced-token-seq`.
+Two independent resource edits change a byte after an embedded zero and
+replace an empty resource with a one-byte resource. Direct and macro-expanded
+resource names cross with plain and nested parameter tokens. The clients
+check found, empty and missing resources and an unrecognized prefixed
+parameter. They also verify all 11 initialized elements, including padding.
+The library always exports the same `anchor`.
+
+The Clang header backend evaluates small, list-initialized `constexpr unsigned
+char` arrays on targets with eight-bit bytes. A byte edit in a resource produces
+`constant_changed` and `API_BREAK`, including after reuse of the same header
+path. Equal initialized bytes preserve the report. The producer supports up
+to 64 elements and records a value only when every element is available.
+The cache regression changes files already listed in Clang's dependency output.
+
+The [Lean certificate](../../../formal/lean/AbiLean/EmbedResources.lean)
+proves that 16 of 256 ordered comparisons are necessary and sufficient to
+cover the ordered pairs of complete initialized byte vectors. Both schedules
+build all 16 releases and check 12 equivalent-spelling controls. The receipt
+uses the exact byte vectors exported from Lean and checks them with compiler
+assertions before comparing saved abicheck snapshots.
+
+GCC 15.3 runs with strict diagnostics and `gnu::offset`. Clang 19.1.7
+recognizes `#embed` as an extension in C++26 mode and uses `clang::offset`.
+The unprefixed `offset` alternative remains open. CastXML 0.8.0 with Clang
+20.1.8 aborts while serializing an embed expression. Use the Clang backend
+for this witness.
+
+```bash
+python -m formal.experiments.embed_resources embed-full.json --cc g++-15
+python -m formal.experiments.embed_resources embed-compact.json --cc clang++ --reduced
+```
+
+### Named namespace declarations and exports
+
+The `name-declaration` and `special-declaration` witness combines named
+namespace definitions and export declarations. Two C-linkage functions in
+separate namespaces vary their export status independently. Each export
+can wrap the namespace definition or appear on the function declaration
+inside it. One namespace is nested. Importers probe both qualified names
+and link against the same ELF exports.
+
+abicheck now follows the named namespace scopes when reading Clang's
+direct import visibility evidence. Moving the export between the
+namespace and the function preserves the findings. Dropping the export
+produces `func_removed` and `API_BREAK`. An exported `using`
+declaration inside a namespace leaves the direct visibility fact unknown
+when the function has no explicit export of its own.
+
+The module export Lean schedule needs 16 of 256 ordered comparisons for
+the two observed import bits on each side. The compact replay still builds
+all 16 releases and checks 12 controls. This projection covers direct
+C-linkage names in the two generated namespaces. The C++23 inventory
+records coverage by grammar head, with alternatives tracked separately.
+
+```bash
+python -m formal.experiments.module_exports namespaced-full.json --std c++23 --namespaced
+python -m formal.experiments.module_exports namespaced-compact.json --std c++23 --namespaced --reduced
+```
+
+### Basic string characters and conditional escapes
+
+The `basic-s-char`, `conditional-escape-sequence` and
+`conditional-escape-sequence-char` witness independently edits a UTF-8
+payload character and an implementation-defined escape. GCC and Clang in
+GNU C++23 and GNU C++26 compile the array and verify all seven initialized
+bytes, including the terminator and padding. The receipt also records
+whether the same compiler accepts the escape with strict diagnostics.
+
+Direct UTF-8 and universal character names are crossed with a direct
+initializer and an initializer wrapped in braces and parentheses. abicheck
+reads the cooked Clang string through those wrappers. An edit to the bytes
+produces `constant_changed`. Wrapping or respelling the same payload
+preserves the report.
+
+The narrow string array Lean schedule needs 16 of 256 ordered pairs to
+retain the exact byte arrays on each side. All 16 releases and 12 spelling
+controls still run. The result applies to narrow UTF-8 strings and the
+tested GNU meaning of `\e` and `\q`.
+
+```bash
+python -m formal.experiments.string_literal_arrays conditional-full.json --std c++23 --conditional-escapes
+python -m formal.experiments.string_literal_arrays conditional-compact.json --std c++23 --conditional-escapes --reduced
+```
+
+### Unicode start and continuation characters
+
+The `identifier-start` and `identifier-continue` witness uses `élan`
+and `r·n` as two independent exported function names. Each spelling can
+use UTF-8 source characters or a C++23 universal character name. The
+compiler also accepts fixed-width equivalents and rejects the middle dot
+at the start of an identifier. The provider and client compile in the
+selected edition. abicheck infers the language from the ELF exports and
+the header, reading the length prefix in UTF-8 bytes.
+
+The two-bit Lean schedule needs 16 of 256 ordered pairs to preserve both
+functions' return types on each side. The compact replay builds all 16
+releases and checks 12 spelling controls. The proof covers the return
+findings for these two symbols. C++26 mathematical identifier extensions
+and characters outside the runtime's Unicode identifier data remain open.
+
+```bash
+python -m formal.experiments.keyword_identifiers unicode-full.json --std c++23 --unicode
+python -m formal.experiments.keyword_identifiers unicode-compact.json --std c++23 --unicode --reduced
+```
+
+### Keywords and contextual API names
+
+The `keyword` replay probes each [lex.key] table word and alternative
+operator word as a free function name. GCC and Clang reject 92 reserved
+spellings through C++23 and accept `final`, `override`, `module`,
+`import`, `include` and `define` as names in that position. Module
+keyword positions are tested by the module witnesses. The C++26 receipts
+probe `contract_assert` separately and record compiler implementation gaps.
+
+The checker fixture uses `final` and `include` as independent exported
+names in a plain `.h`. A client observes each return type and calls both
+functions through the same ELF symbols. abicheck infers C++ from those
+exports and reports the exact `func_return_changed` findings. A separate
+C fixture with an `override` function and a `#include` directive
+keeps C mode even when an unrelated C++ object exports `include`.
+
+The paired return types reuse the two-bit Lean schedule. It needs 16 of
+256 ordered pairs to preserve both return types on each side. The compact
+run builds all 16 releases and checks 12 header-spelling controls. The
+projection covers these two return edits with fixed names and parameters.
+The reservation probes run in both schedules.
+
+```bash
+python -m formal.experiments.keyword_identifiers keywords-full.json --std c++20
+python -m formal.experiments.keyword_identifiers keywords-compact.json --std c++20 --reduced
+```
+
+### Complete module files with conditional private fragments
+
+The `module-file` and `pp-private-module-fragment` witness takes a
+selector from the global fragment and reads either a literal branch
+include or a nested, macro-selected include in the private fragment.
+Each selection form is built with and without line-local comments around
+the global marker and literal selector include. The primary declaration
+and the public function declaration stay ahead of the private fragment.
+
+Clang checks the importer, the unchanged ELF export names, and a binary
+client that observes the selected return value. abicheck compares saved
+header snapshots. Changing the private value alone preserves the header
+findings, while removing the export yields `API_BREAK`. A continued
+comment that can hide a declaration leaves the module's identity unknown.
+
+The shared Lean schedule requires four of 256 ordered comparisons for
+importer visibility alone and 16 to retain both visibility and the
+binary client's return value. The compact replay builds all 16 releases
+and includes 12 spelling and four value controls. This covers named
+primary interfaces on Clang in C++20, C++23 and C++26. Multiline
+comments in the preamble, private inline functions and templates are
+outside this witness.
+
+```bash
+python -m formal.experiments.global_module_fragment pp-private-full.json --std c++20 --private
+python -m formal.experiments.global_module_fragment pp-private-compact.json --std c++20 --private --reduced
+```
+
+### Macro-expanded named imports
+
+The `pp-import` witness independently toggles the re-export of two named
+modules, using literal names, a whole-name macro, a final-component macro
+and a nested alias. The compilers check both importers independently and
+verify the ELF exports. abicheck joins the resolved targets from Clang's
+text AST to the import locations in its JSON AST. A saved header comparison
+reports the direct edge delta using the resolved name. A change to the
+macro spelling alone preserves the edges.
+
+The Lean module re-export schedule needs 16 of 256 ordered comparisons to
+preserve the explicit re-export of the two dependencies on each side.
+The compact replay compiles all 16 releases and checks 12 spelling controls.
+The correspondence with importer visibility applies to these independent
+direct paths. Header-unit imports, function-like import macros and alternate
+or transitive visibility paths lie outside the projection.
+
+```bash
+python -m formal.experiments.module_reexports pp-import-full.json --std c++20 --pp-import
+python -m formal.experiments.module_reexports pp-import-compact.json --std c++20 --pp-import --reduced
+```
+
+### Attributes on primary module declarations
+
+The `module-declaration` and `pp-module` witness varies a bare
+declaration, empty attributes, a scoped attribute and a macro name
+expanded between literal attribute brackets. For each spelling, two
+exports vary independently. GCC and Clang compile and run each visible
+importer and check the ELF export names and the binary client. abicheck
+retains Clang's direct export visibility and reports `API_BREAK` when
+one of those exports disappears. A separate re-export regression checks
+the exact saved findings for two named imports through an attributed
+interface.
+
+The Lean module export schedule needs 16 of 256 ordered pairs for the
+two importer visibility bits on each side. The compact replay builds
+all 16 releases and checks 12 controls in which only the attribute
+spelling changes. This projection covers argument-free attributes in
+literal brackets on a primary interface. Attribute arguments, macros
+that expand to the brackets themselves and implementation units remain
+outside this witness.
+
+```bash
+python -m formal.experiments.module_exports module-declaration-full.json --std c++20 --declaration-attributes
+python -m formal.experiments.module_exports module-declaration-compact.json --std c++20 --declaration-attributes --reduced
+```
+
+### Definitions in private module fragments
+
+The `private-module-fragment` witness moves each of two non-inline
+C-linkage definitions independently across `module :private;`. An
+equivalent declaration remains before the fragment. A separate edit
+toggles each declaration's export. Clang builds and runs the importers
+that can see the declarations and checks the ELF export names. The
+regression relinks the same old client object against both new
+libraries and runs the resulting executables.
+
+The existing Lean module export schedule proves a minimum of 16 of 256
+ordered pairs for the two importer visibility bits on each side. The
+compact run builds all 16 releases and checks the 12 placement controls.
+It preserves the direct export findings and confirms that moving a
+definition alone leaves the public symbol count unchanged. The compiler
+profile is Clang in C++20, C++23 and C++26. GCC 14 and 15 diagnose the
+private fragment as unimplemented.
+
+abicheck counts each public or exported symbol once while keeping the
+separate declaration occurrences in the snapshot. Removing an export
+still produces `API_BREAK` with the same ELF symbol. The witness covers
+ordinary non-inline definitions with direct C linkage. Inline
+definition requirements, templates, and private fragment preprocessor
+alternatives remain open.
+
+```bash
+python -m formal.experiments.module_exports private-module-full.json --std c++20 --private-fragment
+python -m formal.experiments.module_exports private-module-compact.json --std c++20 --private-fragment --reduced
+```
+
+### Global module fragments with literal includes
+
+The `global-module-fragment` witness puts a literal include between
+`module;` and the named primary module declaration. The included header
+supplies the implementation's return value. GCC and Clang independently
+check import visibility and run a binary client to distinguish 3 from 5
+under a stable ELF export table. A successfully compiled importer also
+runs and returns the binary client's value.
+
+The two bits vary independently and have four whitespace spellings per
+release. Of 256 ordered comparisons, Lean proves that four are necessary
+and sufficient to preserve both releases' importer visibility. It proves
+a minimum of 16 when the observation also retains both runtime values.
+The reduced checker replay builds all 16 releases. It checks four
+representatives, 12 spelling controls and four value-only edits.
+
+abicheck retains the primary interface name after plain literal includes.
+With a stable C linkage symbol, the removal of its export produces
+`func_removed` and `API_BREAK` through saved Clang header snapshots.
+The value-only control preserves the export finding set.
+
+```bash
+python -m formal.experiments.global_module_fragment global-module-full.json --std c++20 --cc g++
+python -m formal.experiments.global_module_fragment global-module-compact.json --std c++20 --cc clang++ --reduced
+```
+
+### Conditional preprocessing in a global module fragment
+
+The `pp-global-module-fragment` witness uses the same visibility and
+runtime observations. A selector header switches between two headers
+under identical compile flags. The four forms reverse branch polarity,
+select the include path through a macro, and include a nested condition.
+Both compilers execute each selected header's value and independently
+probe importer visibility. The Lean schedule above applies to these
+observations too. The full and reduced runs check them against the saved
+checker findings.
+
+The extractor recognizes a literal primary declaration following closed
+conditional groups and simple include or macro directives. The compiler
+AST supplies declaration visibility. Source remapping, continued
+directives, and conditional module declarations remain outside this
+evidence.
+
+```bash
+python -m formal.experiments.global_module_fragment pp-global-module-full.json --std c++20 --cc g++ --conditional
+python -m formal.experiments.global_module_fragment pp-global-module-compact.json --std c++20 --cc clang++ --conditional --reduced
+```
+
+### Direct interface partition retargets
+
+The `module-partition` witness varies the suffix of two interface partitions
+independently. The primary interface directly exports both partitions. GCC
+and Clang compile sibling module units that try each candidate name. They
+also reject direct partition imports from an unrelated translation unit,
+build and run a public importer through the primary interface, and confirm
+the same ELF export names in every release. The ELF link uses a version
+script to keep the per-partition initializers local. A saved-object control
+links and runs the old public importer against the new library.
+
+There are four observed name pairs and four whitespace spellings per
+release. Lean proves that 16 of the 256 ordered scenarios are necessary
+and sufficient to preserve both qualified partition names on each side.
+The reduced run still compiles all 16 releases and checks 12 spelling
+controls. The certificate covers the two name choices and the direct
+edges they imply in this fixture.
+
+Clang snapshots qualify a plain `export import :p;` with the primary
+module name, for example `facade:api.core`. abicheck reports the exact
+removed and added edges as source compatibility risks. Implementation
+partitions, transitive reachability, and module preprocessor forms remain
+open.
+
+```bash
+python -m formal.experiments.module_partitions module-partitions-full.json --std c++20 --cc g++
+python -m formal.experiments.module_partitions module-partitions-compact.json --std c++20 --cc clang++ --reduced
+```
 
 ### Direct named module re-exports
 
@@ -113,8 +1198,8 @@ module interfaces with a simple module preamble. The Clang checker path
 reports `module_reexport_removed` and `module_reexport_added` as source
 compatibility risks. A direct edge alone leaves downstream lookup and
 alternate routes unresolved. Missing or unsupported input records an
-unavailable comparison for that module. Module partitions, header units,
-imports with attributes and preprocessor forms still need evidence.
+unavailable comparison for that module. Header units, imports with
+attributes and preprocessor forms still need evidence.
 
 ```bash
 python -m formal.experiments.module_reexports module-reexports-full.json --std c++20 --cc g++
@@ -567,9 +1652,8 @@ Every release pair needs a successful client. The twelve nonidentity
 pairs also need one rejected client. AbiForge checks all 16 release
 pairs independently for exact checker findings. This covers
 `designator` and `designated-initializer-list` from C++20 onward,
-and the pure `designated-only-initializer-list` alternative in the
-C++26 draft's grammar. C++26 mixed positional and designated forms
-remain open.
+and the pure `designated-only-initializer-list` alternative in N5054.
+Mixed positional and designated forms in that draft remain open.
 
 ```sh
 python -m abiforge.run.aggregate_designators designators-full.json --std c++20

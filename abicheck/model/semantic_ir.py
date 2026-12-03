@@ -281,7 +281,7 @@ class CanonicalEntity:
     resolved_integer_value: Fact[int] = field(default=_NOT_COLLECTED, kw_only=True)
     #: Round-tripping decimal rendering of the exact, compiler-evaluated value.
     resolved_floating_value: Fact[str] = field(default=_NOT_COLLECTED, kw_only=True)
-    #: The complete initialized byte vector of a direct narrow string array.
+    #: The complete initialized byte vector of a supported character array.
     resolved_string_bytes: Fact[str] = field(default=_NOT_COLLECTED, kw_only=True)
     producer: str = ""
     #: Skip :meth:`__post_init__`'s shape validation. Only for an entity

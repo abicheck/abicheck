@@ -92,6 +92,7 @@ R, B, H = "release.memo", "binary.memo", "headers.memo"
 #: front end asks for ``snapshot_content_digest`` (no binary metadata, and the
 #: verbatim-field prefilter cannot tell the two apart).
 D = "same_content.memo"
+L = "capture_source.memo"  # tests/test_checkout_stable_hashing.py
 _NEEDS_L5 = "UNCOVERED: L3-L5 build-source graph extraction (needs a compile database + clang); no in-process fixture reaches it"
 COVERAGE: dict[str, str] = {
     "abicheck.storage.json_strings::memoized::parse_document.shared": "UNCOVERED: H5 CLI cells use balanced; low-memory string pooling has generated stdlib-JSON equivalence, mutable-ownership and reference-bypass guards in tests/test_performance_boundaries.py",
@@ -161,6 +162,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.schemas.documents::memoized::load_compare_report_schema": "UNCOVERED: schema loader used by validation tooling, not by compare itself",
     "abicheck.storage.closure_identity::memoized::_anon_type_ordinal_matches_cached": "UNCOVERED: stored-closure identity for anonymous types; needs a ProjectSnapshot fixture",
     # ---- memoized properties ----
+    "abicheck.buildsource.source_extractors.clang_lambda_scope::memoized_property::CaptureSource.data": L,
     "abicheck.compare.edge_query::memoized_property::EdgeEvidence._ambiguous_spellings": "UNCOVERED: edge queries over a header-graph projection; needs L5 source graph",
     "abicheck.compare.edge_query::memoized_property::EdgeEvidence._entity_nodes": "UNCOVERED: edge queries over a header-graph projection; needs L5 source graph",
     "abicheck.compare.edge_query::memoized_property::EdgeEvidence._ownership": "UNCOVERED: edge queries over a header-graph projection; needs L5 source graph",
@@ -263,7 +265,7 @@ def test_inventory_has_no_stale_entry() -> None:
 
 
 def test_every_coverage_value_is_a_known_cell_or_a_reasoned_gap() -> None:
-    cells = {R, B, H, D, "release.threads", "binary.sides"}
+    cells = {R, B, H, D, L, "release.threads", "binary.sides"}
     bad = {
         k: v
         for k, v in COVERAGE.items()

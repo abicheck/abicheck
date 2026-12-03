@@ -74,7 +74,11 @@ from .qualifiers import (
 )
 from .redeclarations import RedeclarationIdentity
 from .restrict_spelling import without_top_level_restrict
-from .return_type import return_type as _return_type, return_type_facts
+from .return_type import (
+    return_type as _return_type,
+    return_type_facts,
+    trailing_return_arrow_end,
+)
 from .template_param_indexes import _source_span_reader
 from .type_identity import TypeIdentityIndex
 
@@ -86,12 +90,11 @@ DefaultValueEvaluator = Callable[[dict[str, Any]], "str | None"]
 
 
 def _function_qualifiers(qualtype: str) -> str:
-    """The trailing cv/ref/exception qualifiers after a function's parameter list.
-
-    Returns the substring after the matching ``)`` of the top-level parameter
-    list — e.g. ``" const noexcept"`` for ``int (int) const noexcept`` — so the
-    caller can detect ``const``/``volatile``/``noexcept`` and the ref-qualifier.
-    """
+    """Read the cv, ref and exception qualifiers of the function itself."""
+    # A trailing return type can have its own cv, ref and exception specifiers.
+    arrow_end = trailing_return_arrow_end(qualtype) if "->" in qualtype else None
+    if arrow_end is not None:
+        qualtype = qualtype[: arrow_end - 2]
     bracket = 0
     start = -1
     for idx, ch in enumerate(qualtype):

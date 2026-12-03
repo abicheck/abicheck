@@ -43,6 +43,7 @@ from ..header_ast_cache_producers import (
     clang_ast_output_fingerprint,
 )
 from .clang_header_argv import HeaderCompileContext, render_clang_header_argv
+from .source_identifiers import identifier_tokens
 
 #: Bumped once (Codex review, fresh evidence, P2): a pre-existing on-disk
 #: entry an OLDER binary wrote for a self-healed C-to-C++ dump was stored
@@ -316,6 +317,18 @@ def clang_aggregate_text(headers: Sequence[Path]) -> str:
     return "".join(f'#include "{h.resolve()}"\n' for h in headers)
 
 
+MODULE_INTERFACE_SUFFIXES = frozenset(
+    {".cppm", ".ixx", ".mpp", ".cxxm", ".ccm", ".c++m"}
+)
+
+
+def clang_module_input(headers: Sequence[Path]) -> Path | None:
+    """A standalone module unit must be Clang's main source file."""
+    if len(headers) == 1 and headers[0].suffix.lower() in MODULE_INTERFACE_SUFFIXES:
+        return headers[0].resolve()
+    return None
+
+
 def _invocation_digest(
     backend: str,
     tool: tuple[str, ...],
@@ -339,12 +352,13 @@ def _invocation_digest(
     agg = Path("<abicheck-aggregate>" + (".hpp" if force_cpp else ".h"))
     if backend == "clang":
         clang_bin, cc_id, multi, host = tool
-        text = clang_aggregate_text(headers)
+        module_input = clang_module_input(headers)
+        text = clang_aggregate_text(headers) if module_input is None else ""
         argv = _build_clang_header_command(
             clang_bin,
             cc_id,
             list(extra_includes),
-            agg,
+            module_input or agg,
             sysroot=sysroot,
             nostdinc=nostdinc,
             gcc_options=gcc_options,
@@ -379,7 +393,9 @@ def _invocation_digest(
 
 
 # C++ file extensions that unambiguously indicate C++ content.
-_CPP_EXTENSIONS = frozenset({".hpp", ".hxx", ".hh", ".h++", ".tpp"})
+_CPP_EXTENSIONS = (
+    frozenset({".hpp", ".hxx", ".hh", ".h++", ".tpp"}) | MODULE_INTERFACE_SUFFIXES
+)
 
 # ``extern "C"`` is special: it appears in *valid C* headers (guarded by
 # ``#ifdef __cplusplus``), so its presence means "castxml parses in C++ mode" but
@@ -413,7 +429,12 @@ _CPP_ONLY_PATTERNS = (
     re.compile(rb"\bconstexpr\b"),  # C++ constexpr
     re.compile(rb"\bnullptr\b"),  # C++ nullptr
     re.compile(rb"\bnoexcept\b"),  # C++ noexcept
-    re.compile(rb"\boverride\b"),  # C++ override specifier
+    # Consume qualifiers once. A run of ampersands has no competing tokenizations.
+    re.compile(
+        rb"\)\s*+(?:(?:const|volatile)\b\s*+|&\s*+)*+(?:->[^;{}=]*?)?"
+        rb"\b(?:override|final)\b(?=\s*(?:[;{=\[]|override\b|final\b))"
+    ),  # member virt-specifier
+    re.compile(rb"\b(?:class|struct|union)\s+\w+\s+final\s*[:{]"),
     # C++17 inline *variable* (``inline int x = 1;``, ``static inline const T
     # y;``). C99/C11 allow ``inline`` only on functions, so a valid C header
     # never declares one; the declaration has no parenthesis (a function
@@ -465,29 +486,22 @@ def _detect_cpp_headers(
     return False
 
 
-#: C/C++ keywords excluded from the identifier candidate set
-#: :func:`_header_declared_identifiers` collects -- a keyword can never
-#: itself be a mangled function/variable's own source-level name, so
-#: including it would only add correlation-check noise (and, in principle,
-#: risk on odd coincidental substring matches) for no benefit. Not
-#: exhaustive -- just the common ones plausible in a public header -- since
-#: an omitted keyword is merely a slightly wider (still correct, since a
-#: keyword is never itself a declared name) candidate, not a correctness bug.
-_C_CXX_KEYWORDS = frozenset(
+# Common reserved C++ words excluded from export correlation. Contextual
+# identifiers such as final and override may themselves be exported names.
+_RESERVED_CXX_KEYWORDS = frozenset(
     {
         "int", "char", "void", "float", "double", "long", "short", "signed",
         "unsigned", "const", "volatile", "static", "extern", "struct",
         "union", "enum", "class", "namespace", "typedef", "sizeof", "return",
         "if", "else", "for", "while", "do", "switch", "case", "default",
-        "break", "continue", "goto", "define", "include", "ifndef", "ifdef",
-        "endif", "pragma", "undef", "elif", "template", "typename", "public",
+        "break", "continue", "goto", "template", "typename", "public",
         "private", "protected", "virtual", "inline", "friend", "operator",
         "new", "delete", "this", "true", "false", "nullptr", "bool",
-        "using", "explicit", "constexpr", "noexcept", "override", "final",
+        "using", "explicit", "constexpr", "noexcept",
     }
 )  # fmt: skip
 
-_IDENTIFIER_RE = re.compile(rb"\b[A-Za-z_]\w*\b")
+_DIRECTIVE_NAME = re.compile(rb"^[ \t\f\v]*(?:#|%:)[ \t]*[A-Za-z_]\w*", re.MULTILINE)
 
 
 def _header_declared_identifiers(headers: Sequence[Path]) -> frozenset[str]:
@@ -535,9 +549,8 @@ def _header_declared_identifiers(headers: Sequence[Path]) -> frozenset[str]:
         if prepared is None:
             continue
         scan_content, _shadow_content = prepared
-        for m in _IDENTIFIER_RE.finditer(scan_content):
-            name = m.group().decode("ascii", errors="ignore")
-            if name and name not in _C_CXX_KEYWORDS:
+        for name in identifier_tokens(_DIRECTIVE_NAME.sub(b"", scan_content)):
+            if name not in _RESERVED_CXX_KEYWORDS:
                 names.add(name)
     return frozenset(names)
 
@@ -598,15 +611,27 @@ def _exported_symbols_indicate_cpp(
     """
     if not declared_identifiers:
         return False
-    itanium_candidates = tuple(f"{len(name)}{name}" for name in declared_identifiers)
+    # The Itanium source-name prefix counts UTF-8 bytes.
+    itanium_candidates = tuple(
+        f"{len(name.encode('utf-8'))}{name}" for name in declared_identifiers
+    )
     msvc_candidates = tuple(f"?{name}@" for name in declared_identifiers)
     for sym in exported_symbols:
         if sym.startswith("_Z") or sym.startswith("__Z"):
-            if any(token in sym for token in itanium_candidates):
+            if any(_has_source_name_prefix(sym, token) for token in itanium_candidates):
                 return True
         elif sym.startswith("?"):
             if any(token in sym for token in msvc_candidates):
                 return True
+    return False
+
+
+def _has_source_name_prefix(symbol: str, token: str) -> bool:
+    index = symbol.find(token)
+    while index != -1:
+        if index == 0 or symbol[index - 1] not in "0123456789":
+            return True
+        index = symbol.find(token, index + 1)
     return False
 
 

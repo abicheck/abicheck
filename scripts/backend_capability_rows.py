@@ -136,9 +136,13 @@ LEADING_ROWS: tuple[FactRow, ...] = (
     FactRow(
         "Function",
         "module_export",
-        _OTHER,
-        _OTHER,
-        note="Clang's primary module interface pass stamps direct C-linkage import visibility after parsing declarations.",
+        _NONE,
+        _PARTIAL,
+        note=(
+            "The Clang module export pass records a primary module name and "
+            "direct import visibility for C-linkage functions after parsing. "
+            "CastXML supplies no module export observation."
+        ),
     ),
     FactRow(
         "Function",
@@ -385,8 +389,10 @@ LEADING_ROWS: tuple[FactRow, ...] = (
         _FULL,
         _PARTIAL,
         note=(
-            'CastXML reads its `artificial="1"` XML attribute. Clang recognizes '
-            "generated equality declarations and omits other implicit declarations."
+            'CastXML reads its `artificial="1"` XML attribute. Clang records '
+            "generated equality from defaulted member and hidden-friend "
+            "comparisons, including deleted hidden friends. Other implicit "
+            "declarations are omitted."
         ),
     ),
     FactRow(
@@ -763,16 +769,6 @@ _ABI_SLOT_NOTE = (
     "builtins only; a non-fundamental type stays NOT_COLLECTED."
 )
 _ABI_SLOT_ROWS = (
-    FactRow(
-        "Param",
-        "resolved_pack_index_type",
-        _NONE,
-        _PARTIAL,
-        note=(
-            "Clang resolves supported pack-index aliases at construction. CastXML "
-            "restores equivalent evidence in a separate pass over C-linkage parameters."
-        ),
-    ),
     FactRow("Param", "type_abi_fact", _PARTIAL, _PARTIAL, note=_ABI_SLOT_NOTE),
     FactRow(
         "Function", "return_type_abi_fact", _PARTIAL, _PARTIAL, note=_ABI_SLOT_NOTE

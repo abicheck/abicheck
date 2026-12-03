@@ -23,6 +23,7 @@ from typing import Any
 
 from ..build_evidence import CompileUnit
 from ..source_abi import (
+    IMPLICIT_FUNCTION_DECLARATION,
     SourceLocation,
 )
 from ._argv import (
@@ -213,6 +214,15 @@ def _is_template_node(kind: str | None, name: str) -> bool:
 def _is_function_node(kind: str | None, name: str, accessible: bool) -> bool:
     """Return ``True`` for a named, accessible function/method node."""
     return kind in _FUNCTION_NODE_KINDS and bool(name) and accessible
+
+
+def _function_relations(node: dict[str, Any]) -> dict[str, str]:
+    relations = {
+        str(k): str(v) for k, v in dict(node.get("_abicheck_relations", {})).items()
+    }
+    if node.get("isImplicit"):
+        relations[IMPLICIT_FUNCTION_DECLARATION] = "true"
+    return relations
 
 
 def _is_constexpr_var_node(

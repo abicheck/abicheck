@@ -32,6 +32,7 @@ from ..model.execution_cache import request_key
 from ..model.graph_facts import CONF_HIGH, CONF_REDUCED
 from ..model.name_decoration import macho_underscore as macho_decoration
 from ..model.source_graph import function_decl_identity
+from .source_extractors.clang_lambda_scope import is_capture_pack_reference
 from .type_graph import (
     EDGE_DECL_HAS_TYPE,
     EDGE_DECL_REFERENCES_DECL,
@@ -646,6 +647,8 @@ def _emit_decl_ref_edge(
     """Emit the DECL_REFERENCES_DECL edge for one ``DeclRefExpr``."""
     ref = node.get("referencedDecl")
     if not isinstance(ref, dict) or ref.get("kind") not in _REFERENCE_DECL_KINDS:
+        return
+    if is_capture_pack_reference(ref):
         return
     ref_ident, ref_file, ref_resolution = _resolve_ref_identity(
         ref, idx.decl_file, idx.ref_name_index, idx.id_index

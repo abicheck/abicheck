@@ -33,10 +33,11 @@ than as a spelling that could be wrong.
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections.abc import Callable
 from typing import Any
 
+from ..source_identifiers import UNIVERSAL_CHARACTER, decode_universal_character
+from ..template_default_scan import strip_comments_and_strings
 from .ast_inner import ast_inner
 
 __all__ = ["_template_param_default_spellings"]
@@ -45,10 +46,6 @@ __all__ = ["_template_param_default_spellings"]
 #: A plain, possibly ``::``-qualified name: the only shape a template-template
 #: default is recorded as. Any other source text is not spelled.
 _PLAIN_TEMPLATE_NAME = re.compile(r"(?:::)?[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
-_UNIVERSAL_CHARACTER = re.compile(
-    r"\\(?:u\{(?P<delimited>[0-9A-Fa-f]+)\}|u(?P<short>[0-9A-Fa-f]{4})"
-    r"|U(?P<long>[0-9A-Fa-f]{8})|N\{(?P<name>[^{}\r\n]+)\})"
-)
 #: Literal expressions; their ``value`` is the normalized spelling.
 _LITERAL_EXPR_KINDS = frozenset(
     {"IntegerLiteral", "CharacterLiteral", "FloatingLiteral", "CXXBoolLiteralExpr"}
@@ -62,26 +59,21 @@ _REFERENCED_DECL_KINDS = frozenset(
 )
 
 
-def _decode_character(match: re.Match[str]) -> str:
-    name = match.group("name")
-    if name is not None:
-        character = unicodedata.lookup(name)
-        if len(character) != 1:
-            raise ValueError("a universal character name designates one character")
-        return character
-    digits = match.group("delimited") or match.group("short") or match.group("long")
-    return chr(int(digits, 16))
-
-
 def _qualified_template_name(text: str) -> str | None:
     if _PLAIN_TEMPLATE_NAME.fullmatch(text):
         return text
+    text = strip_comments_and_strings(text).strip()
     # Split qualification before decoding. An escape cannot supply a separator.
     global_prefix = "::" if text.startswith("::") else ""
+    components = [part.strip() for part in text.removeprefix("::").split("::")]
+    if global_prefix or len(components) > 1:
+        # The disambiguator changes how the final name is parsed, not
+        # which template it names.
+        components[-1] = re.sub(r"^template\s+", "", components[-1])
     try:
         components = [
-            _UNIVERSAL_CHARACTER.sub(_decode_character, part)
-            for part in text.removeprefix("::").split("::")
+            UNIVERSAL_CHARACTER.sub(decode_universal_character, part)
+            for part in components
         ]
     except (KeyError, ValueError):
         return None
@@ -131,6 +123,24 @@ def _expression_spelling(node: dict[str, Any]) -> str | None:
     return None
 
 
+def _token_location(location: Any) -> tuple[str, int, int] | None:
+    if not isinstance(location, dict):
+        return None
+    path, offset, length = (
+        location.get("file"),
+        location.get("offset"),
+        location.get("tokLen"),
+    )
+    if (
+        isinstance(path, str)
+        and not path.startswith("<")
+        and isinstance(offset, int)
+        and isinstance(length, int)
+    ):
+        return path, offset, length
+    return None
+
+
 def _template_name_spelling(
     arg: dict[str, Any], source_span: Callable[[str, int, int], str | None]
 ) -> str | None:
@@ -139,8 +149,9 @@ def _template_name_spelling(
     clang's JSON carries no name for a ``template`` argument, only its source
     range. The span runs from the first to the last token of the range, and is
     read through *source_span* (byte offsets into the file the range names).
-    It must be a plain name; anything else, including a span a macro expanded
-    into, is ``None``.
+    It must be a possibly qualified identifier with an optional final
+    ``template`` disambiguator. A macro is readable only if both ends name
+    the same expansion and the same single spelling token.
     """
     range_ = arg.get("range") or {}
     begin = range_.get("begin") or {}
@@ -149,6 +160,20 @@ def _template_name_spelling(
     start = begin.get("offset")
     stop = end.get("offset")
     tok_len = end.get("tokLen")
+    if "expansionLoc" in begin or "expansionLoc" in end:
+        spelling = _token_location(begin.get("spellingLoc"))
+        expansion = _token_location(begin.get("expansionLoc"))
+        if (
+            spelling is None
+            or expansion is None
+            or spelling != _token_location(end.get("spellingLoc"))
+            or expansion != _token_location(end.get("expansionLoc"))
+        ):
+            return None
+        path, start, tok_len = spelling
+        stop = start
+    elif end.get("file", path) != path:
+        return None
     if not (
         isinstance(path, str)
         and isinstance(start, int)
