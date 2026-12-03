@@ -278,8 +278,23 @@ def test_inventory_emits_edition_specific_receipts_and_scoped_proofs(
     assert all(p["reference"] == 256 for p in annotation[0]["certificates"])
     assert all(".lean#L" in p["proof"] for p in annotation[0]["certificates"])
     sources = inventory["c++11"]["evidence"]["simple-type-specifier"]
-    assert any("paired-client-results.csv#L" in entry["source"] for entry in sources)
-    assert "simple-type-specifier" not in inventory["c++11"]["reduced_heads"]
+    client_receipts = [
+        entry for entry in sources if "paired-client-results.csv#L" in entry["source"]
+    ]
+    assert client_receipts
+    assert all(not entry.get("certificates") for entry in client_receipts)
+    signedness = [
+        entry
+        for entry in sources
+        if entry["source"] == "abiforge/run/callable_signedness.py"
+    ]
+    assert {entry["arguments"][-1] for entry in signedness} == {"clang", "castxml"}
+    assert all(
+        {(proof["minimum"], proof["reference"]) for proof in entry["certificates"]}
+        == {(4, 144), (16, 144), (288, 3456)}
+        for entry in signedness
+    )
+    assert "simple-type-specifier" in inventory["c++11"]["reduced_heads"]
 
 
 def test_inventory_distinguishes_full_schedule_from_missing_certificate():
