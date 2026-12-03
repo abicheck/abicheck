@@ -19,6 +19,7 @@ from abiforge.checkers.abicheck import snapshot
 from abiforge.model import (
     annotation_blocks,
     expansion_statements,
+    member_signature_indirections,
     reflected_member_pointers,
 )
 from abiforge.model.config import STANDARD_BY_NAME
@@ -27,6 +28,9 @@ from abiforge.run.single_factors import run
 from abiforge.run.toolchains import std_flag_for_driver
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+ORDERED_TABLE = "module_exports.csv"
+FINDINGS_TABLE = "member_pointer_findings.csv"
+ISOLATED_TABLE = "member_pointer_isolated.csv"
 Selection = tuple[int, int]
 TypeChoices = tuple[tuple[str, ...], tuple[str, ...]]
 
@@ -40,6 +44,7 @@ class Witness:
     rejection: str
     compiler_flags: tuple[str, ...] = ()
     debug_flags: tuple[str, ...] = ("-fno-eliminate-unused-debug-types",)
+    edition: str = "c++26"
 
 
 REFLECTION = Witness(
@@ -66,6 +71,18 @@ ANNOTATIONS = Witness(
     "value cannot be extracted",
     compiler_flags=("-freflection",),
     debug_flags=("-fvisibility-inlines-hidden",),
+)
+INDIRECTIONS = Witness(
+    member_signature_indirections.header,
+    member_signature_indirections.TYPES,
+    member_signature_indirections.TYPES,
+    member_signature_indirections.header((0, 0, 0))
+    + "static_assert(__is_same(decltype(second()), "
+    + member_signature_indirections.TYPES[1][1]
+    + "));\n",
+    "static assertion failed",
+    debug_flags=("-fvisibility-inlines-hidden",),
+    edition="c++20",
 )
 
 
@@ -162,9 +179,9 @@ def expected_changes(
 def replay(
     root: Path, cc: str, *, table: str | None, witness: Witness = REFLECTION
 ) -> dict[str, object]:
-    standard = std_flag_for_driver(cc, STANDARD_BY_NAME["c++26"])
+    standard = std_flag_for_driver(cc, STANDARD_BY_NAME[witness.edition])
     if standard is None:
-        raise ValueError(f"{cc} cannot select C++26")
+        raise ValueError(f"{cc} cannot select {witness.edition}")
     flag = f"-std={standard}"
     invalid = run(
         [
@@ -205,12 +222,16 @@ def replay(
 
         def observe(pairs: list[tuple[State, State]]) -> set[object]:
             types = [(releases[old][1], releases[new][1]) for old, new in pairs]
-            if table == "member_pointer_findings.csv":
-                return {
-                    tuple(expected_changes(old, new, witness=witness))
-                    for old, new in types
-                }
-            return set(types)
+            if table == ORDERED_TABLE:
+                return set(types)
+            reports = (
+                expected_changes(old, new, witness=witness) for old, new in types
+            )
+            return {
+                tuple(report)
+                for report in reports
+                if table != ISOLATED_TABLE or len(report) <= 1
+            }
 
         expected = observe(reference)
         if observe(selection) != expected or len(selection) != len(expected):
@@ -234,7 +255,7 @@ def replay(
         return dict(old=old, new=new, verdict=verdict, findings=findings)
 
     return dict(
-        edition="c++26",
+        edition=witness.edition,
         compiler=run([cc, "--version"], root).stdout.splitlines()[0],
         backend="dwarf",
         schedule=table,
@@ -259,15 +280,22 @@ def main() -> None:
         "--reduced",
         action="store_const",
         dest="table",
-        const="module_exports.csv",
+        const=ORDERED_TABLE,
         help="replay one pair per ordered type observation",
     )
     schedule.add_argument(
         "--findings-only",
         action="store_const",
         dest="table",
-        const="member_pointer_findings.csv",
+        const=FINDINGS_TABLE,
         help="replay one pair per exact set of findings",
+    )
+    schedule.add_argument(
+        "--isolated-findings",
+        action="store_const",
+        dest="table",
+        const=ISOLATED_TABLE,
+        help="replay unchanged pairs and each direction with only one changed factory",
     )
     witness = parser.add_mutually_exclusive_group()
     witness.add_argument(
@@ -283,6 +311,13 @@ def main() -> None:
         dest="witness",
         const=ANNOTATIONS,
         help="use annotations and an immediate block to select member function pointers",
+    )
+    witness.add_argument(
+        "--indirections",
+        action="store_const",
+        dest="witness",
+        const=INDIRECTIONS,
+        help="select types reached through a pointer or a callback parameter",
     )
     parser.set_defaults(witness=REFLECTION)
     args = parser.parse_args()

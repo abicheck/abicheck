@@ -18,6 +18,7 @@ from abiforge.run.single_factors import run
 from formal.experiments.reflected_member_pointers import (
     ANNOTATIONS,
     EXPANSION,
+    INDIRECTIONS,
     REFLECTION,
     build,
     expected_changes,
@@ -158,6 +159,37 @@ def test_member_function_signature_preserves_qualified_record_and_enum(
             "BREAKING",
             findings,
         )
+
+
+@pytest.mark.parametrize("compiler", ("g++", "clang++"))
+def test_member_function_signature_preserves_scope_through_indirection(
+    tmp_path: Path, compiler: str
+) -> None:
+    if shutil.which(compiler) is None:
+        pytest.skip(f"{compiler} unavailable")
+
+    releases = {
+        state: build(
+            tmp_path / f"release-{i}",
+            compiler,
+            "-std=c++20",
+            state,
+            witness=INDIRECTIONS,
+        )[0].parent
+        for i, state in enumerate(
+            ((0, 0, 0), (0, 0, 1), (1, 0, 2), (0, 1, 3), (1, 1, 0))
+        )
+    }
+    for name in ("snapshot.json", "libmembers.so"):
+        old = releases[0, 0, 0] / name
+        assert _compare(tmp_path, old, releases[0, 0, 1] / name) == (0, "NO_CHANGE", [])
+        for new in ((1, 0, 2), (0, 1, 3), (1, 1, 0)):
+            findings = expected_changes((0, 0), new[:2], witness=INDIRECTIONS)
+            assert _compare(tmp_path, old, releases[new] / name) == (
+                4,
+                "BREAKING",
+                findings,
+            )
 
 
 def test_dwarf_data_member_array_keeps_outer_qualification(tmp_path: Path) -> None:

@@ -58,6 +58,7 @@ def function_type_text(
     pointer: bool,
     convention: str | None,
     member_owner: str | None = None,
+    declarator: str | None = None,
     qualifiers: tuple[str, ...] = (),
 ) -> str:
     """Spell a function type the way the header backends spell one.
@@ -73,8 +74,11 @@ def function_type_text(
     suffix = " " + " ".join(qualifiers) if qualifiers else ""
     if convention:
         suffix += f" __attribute__(({convention}))"
+    indirection = declarator
     if member_owner:
-        return f"{return_name} ({member_owner}::*)({params_text}){suffix}"
-    if pointer:
-        return f"{return_name} (*)({params_text}){suffix}"
+        indirection = f"{member_owner}::*"
+    if pointer and not indirection:
+        indirection = "*"
+    if indirection:
+        return f"{return_name} ({indirection})({params_text}){suffix}"
     return f"{return_name} ({params_text}){suffix}"

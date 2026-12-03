@@ -123,6 +123,40 @@ forms. The seventh, `pack-index-template-name`, remains open in the
 N5054 delta. GCC 16.2 and Clang 22.1 reject
 `template<template<class> class... T> using X = T...[0]<int>;`.
 
+### Member function pointers with indirect signature types
+
+This C++20 replay exercises two interactions between `ptr-operator`
+and `parameters-and-qualifiers` on already registered grammar heads.
+One member function takes a pointer to a const pointer to a named
+record. The other takes a callback whose parameter refers to a named
+record. In both cases, the candidate records share a leaf name and
+differ in namespace. The two choices vary independently. The compiler
+checks exact signature equality across direct spelling, aliases,
+`decltype` and macro-spelled `decltype`, with unchanged ELF exports.
+
+abicheck distinguishes both scopes in member pointer parameters using
+DWARF from GCC 14 and Clang 19. It retains cv qualifiers on the
+pointer layer they qualify. The ordered release pairs check
+`func_return_changed` for each changed factory and the matching
+`BREAKING` or `NO_CHANGE` verdict. Regression tests also compare live
+ELF and saved snapshots. Array declarators and callbacks used as return
+types remain outside the scoped recovery.
+
+The shared [Lean certificate](../../../formal/lean/AbiLean/ReflectedMemberPointers.lean)
+proves that **five pairs** preserve no change and the two directions of
+each isolated change. The four simultaneous-change outcomes are needed
+when the contract requires the **exact joint report**, bringing that
+minimum to **nine**. Preserving **both ordered types** requires **16**.
+The full schedule has 256 pairs. Each compact schedule still compiles
+all 16 releases and checks 12 spelling controls.
+
+```bash
+python -m formal.experiments.reflected_member_pointers indirect-full.json --cc g++ --indirections
+python -m formal.experiments.reflected_member_pointers indirect-isolated.json --cc g++ --indirections --isolated-findings
+python -m formal.experiments.reflected_member_pointers indirect-findings.json --cc g++ --indirections --findings-only
+python -m formal.experiments.reflected_member_pointers indirect-ordered.json --cc g++ --indirections --reduced
+```
+
 ### Annotations and immediate blocks
 
 The C++26 witness covers `annotation`, `annotation-list` and
