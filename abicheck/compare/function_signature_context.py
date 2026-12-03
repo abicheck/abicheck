@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from ..model.return_evidence import contextual_return_spelling
@@ -11,7 +11,30 @@ from .parameter_spellings import enum_parameter_spellings
 
 if TYPE_CHECKING:
     from ..model.declarations import Function
-    from .function_signature import FunctionSignature
+
+
+@dataclass(frozen=True)
+class FunctionSignature:
+    """One side's signature facts, read off its IR entity; ``None`` where the
+    entity does not establish a value."""
+
+    return_spelling: str | None
+    param_types: tuple[str, ...] | None
+    param_kinds: tuple[str, ...] | None
+    ref_qualifier: str | None
+    is_variadic: bool | None
+    is_extern_c: bool | None = None
+    is_noexcept: bool | None = None
+    is_virtual: bool | None = None
+    is_explicit: bool | None = None
+    is_hidden_friend: bool | None = None
+    hidden_friend_owner: str | None = None
+    contract_attributes: tuple[str, ...] | None = None
+    exception_spec: str | None = None
+    vtable_index: int | None = None
+    resolved_pack_index_types: tuple[str | None, ...] | None = None
+    resolved_enum_types: tuple[str | None, ...] | None = None
+    resolved_return_spelling: str | None = None
 
 
 def contextual_signature(

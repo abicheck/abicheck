@@ -62,7 +62,7 @@ from ..name_classification import (
 )
 from .declined_comparisons import record_declined
 from .detection_memo import memoized
-from .function_signature_context import contextual_signature
+from .function_signature_context import FunctionSignature, contextual_signature
 from .noexcept_change import noexcept_changes
 from .parameter_facts import ParameterView, parameter_view
 from .parameter_spellings import paired_parameter_spellings
@@ -82,30 +82,6 @@ __all__ = [
     "hidden_friend_changes",
     "signature_of",
 ]
-
-
-@dataclass(frozen=True)
-class FunctionSignature:
-    """One side's signature facts, read off its IR entity; ``None`` where the
-    entity does not establish a value."""
-
-    return_spelling: str | None
-    param_types: tuple[str, ...] | None
-    param_kinds: tuple[str, ...] | None
-    ref_qualifier: str | None
-    is_variadic: bool | None
-    is_extern_c: bool | None = None
-    is_noexcept: bool | None = None
-    is_virtual: bool | None = None
-    is_explicit: bool | None = None
-    is_hidden_friend: bool | None = None
-    hidden_friend_owner: str | None = None
-    contract_attributes: tuple[str, ...] | None = None
-    exception_spec: str | None = None
-    vtable_index: int | None = None
-    resolved_pack_index_types: tuple[str | None, ...] | None = None
-    resolved_enum_types: tuple[str | None, ...] | None = None
-    resolved_return_spelling: str | None = None
 
 
 def signature_of(entity: CanonicalEntity | None) -> FunctionSignature:
