@@ -64,6 +64,23 @@ from .policy import (
 _RECOMMENDED_CLANG_MAJOR = 18
 
 
+def castxml_supports_templates(castxml_bin: str) -> bool:
+    """Older releases reject the template output switch."""
+    try:
+        result = deadline.run_bounded(
+            [castxml_bin, "--help"],
+            capture_output=True,
+            text=True,
+            timeout=deadline.PROBE_HANG_TIMEOUT_S,
+        )
+    except deadline.DeadlineExceeded:
+        deadline.check()
+        return False
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0 and "--castxml-templates=1" in result.stdout
+
+
 def _castxml_version_note(castxml_bin: str = "castxml") -> str:
     """Probe ``castxml --version`` and, when its bundled Clang predates the
     recommended floor, return a one-line upgrade note (else "").

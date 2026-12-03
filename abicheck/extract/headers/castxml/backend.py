@@ -59,7 +59,6 @@ from ...path_aliases import absolutize_include_roots
 from ..ast_config import (
     _build_castxml_command,
     _cache_key,
-    _castxml_supports_templates,
     _resolve_compiler_binary,
 )
 from ..backend_protocol import HeaderParseRequest
@@ -83,6 +82,7 @@ from .probe import (
     _castxml_cpp_retry_allowed,
     _validate_castxml_output,
     castxml_dump_excluding_unparseable,
+    castxml_supports_templates,
     check_scan_deadline,
     record_unparseable_headers,
     run_castxml,
@@ -244,7 +244,7 @@ def castxml_dump(
     )
     # The key, coordinated producer and parse must share the same probe result.
     if _template_capability is None and force_cpp:
-        _template_capability = _castxml_supports_templates(castxml_bin)
+        _template_capability = castxml_supports_templates(castxml_bin)
     force_cpp20 = force_cpp and _detect_cpp20_headers(headers)
     resolved_compiler = compiler
     if not force_cpp and not gcc_path and not gcc_prefix:
@@ -429,7 +429,7 @@ def castxml_dump(
                     gcc_options=gcc_options,
                     gcc_option_tokens=gcc_option_tokens,
                     force_cpp=True,
-                    castxml_templates=_castxml_supports_templates(castxml_bin),
+                    castxml_templates=castxml_supports_templates(castxml_bin),
                     castxml_bin=castxml_bin,
                     run=run,
                     dep_args=parse_deps.args,

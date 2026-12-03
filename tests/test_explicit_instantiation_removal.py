@@ -469,25 +469,56 @@ def test_castxml_instantiation_marker_without_source(marker, expected):
     assert (fact.value if fact is not None else None) == expected
 
 
+@pytest.mark.parametrize(
+    ("returncode", "help_output", "expected"),
+    [
+        (0, "--castxml-templates=1", True),
+        (0, "--castxml-output=1", False),
+        (1, "--castxml-templates=1", False),
+    ],
+)
+def test_castxml_template_probe_reads_help(
+    monkeypatch, returncode, help_output, expected
+):
+    from abicheck.extract.headers.castxml import probe
+
+    def run(command, **kwargs):
+        assert command == ["castxml", "--help"]
+        return subprocess.CompletedProcess(command, returncode, stdout=help_output)
+
+    monkeypatch.setattr(probe.deadline, "run_bounded", run)
+    assert probe.castxml_supports_templates("castxml") is expected
+
+
+def test_castxml_template_probe_handles_missing_executable(monkeypatch):
+    from abicheck.extract.headers.castxml import probe
+
+    def run(command, **kwargs):
+        raise FileNotFoundError(command[0])
+
+    monkeypatch.setattr(probe.deadline, "run_bounded", run)
+    assert not probe.castxml_supports_templates("castxml")
+
+
 @pytest.mark.parametrize("expired", [False, True])
 def test_castxml_template_probe_respects_deadline(monkeypatch, expired):
-    from abicheck.extract.headers import ast_config
+    from abicheck.extract.headers.castxml import probe
 
     def timeout(*args, **kwargs):
-        raise ast_config.deadline.DeadlineExceeded(0)
+        raise probe.deadline.DeadlineExceeded(0)
 
-    monkeypatch.setattr(ast_config.deadline, "run_bounded", timeout)
+    monkeypatch.setattr(probe.deadline, "run_bounded", timeout)
     if expired:
-        monkeypatch.setattr(ast_config.deadline, "check", timeout)
-        with pytest.raises(ast_config.deadline.DeadlineExceeded):
-            ast_config._castxml_supports_templates("castxml")
+        monkeypatch.setattr(probe.deadline, "check", timeout)
+        with pytest.raises(probe.deadline.DeadlineExceeded):
+            probe.castxml_supports_templates("castxml")
     else:
-        assert not ast_config._castxml_supports_templates("castxml")
+        assert not probe.castxml_supports_templates("castxml")
 
 
 @pytest.mark.integration
 def test_castxml_acquisition_probes_template_support_once(tmp_path, monkeypatch):
-    from abicheck.extract.headers import ast_config
+    from abicheck.extract.headers.castxml import probe
     from abicheck.extract.headers.castxml.backend import castxml_dump
     from abicheck.storage.header_ast_cache import ast_acquisition_scope
 
@@ -495,7 +526,7 @@ def test_castxml_acquisition_probes_template_support_once(tmp_path, monkeypatch)
         pytest.skip("CastXML is required")
     header = tmp_path / "probe_once.hpp"
     header.write_text("int probe_once();\n")
-    run = ast_config.deadline.run_bounded
+    run = probe.deadline.run_bounded
     probes = []
 
     def alternating_probe(command, **kwargs):
@@ -505,7 +536,7 @@ def test_castxml_acquisition_probes_template_support_once(tmp_path, monkeypatch)
                 raise subprocess.TimeoutExpired(command, 1)
         return run(command, **kwargs)
 
-    monkeypatch.setattr(ast_config.deadline, "run_bounded", alternating_probe)
+    monkeypatch.setattr(probe.deadline, "run_bounded", alternating_probe)
     with ast_acquisition_scope():
         root = castxml_dump([header], [], lang="c++")
     assert root.find("Function[@name='probe_once']") is not None

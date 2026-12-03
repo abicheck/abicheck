@@ -88,6 +88,7 @@ _MEMBER_EDITS = (
         "z goes before a: a moves 0 -> 4, b 4 -> 8, sizeof 8 -> 12",
         any_of=(_OFFSET, _SIZE),
         **_BREAKING,
+        edit_classes=("struct/insert_head_shifts",),
     ),
     _op(
         "field_inserted_in_middle",
@@ -100,6 +101,7 @@ _MEMBER_EDITS = (
         "z goes between a and b: b moves 4 -> 8, sizeof 8 -> 12",
         any_of=(_OFFSET, _SIZE),
         **_BREAKING,
+        edit_classes=("struct/insert_middle_shifts",),
     ),
     _op(
         "field_removed_at_head",
@@ -112,6 +114,7 @@ _MEMBER_EDITS = (
         "removing the first member: a moves 4 -> 0, b 8 -> 4, sizeof 12 -> 8",
         any_of=(_FIELD_REMOVED, _OFFSET, _SIZE),
         **_BREAKING,
+        edit_classes=("struct/remove_head_shifts",),
     ),
     _op(
         "field_removed_in_middle",
@@ -124,6 +127,7 @@ _MEMBER_EDITS = (
         "removing a middle member: b moves 8 -> 4, sizeof 12 -> 8",
         any_of=(_FIELD_REMOVED, _OFFSET, _SIZE),
         **_BREAKING,
+        edit_classes=("struct/remove_middle_shifts",),
     ),
     _op(
         "field_removed_into_tail_padding",
@@ -146,6 +150,7 @@ _MEMBER_EDITS = (
                 "the recorded -fpack-struct=1 leaves no tail padding: sizeof 6 -> 5",
             ),
         ),
+        edit_classes=("struct/remove_tail_absorbed",),
     ),
 )
 
@@ -161,6 +166,7 @@ _RETYPES = (
         "int -> unsigned: size, alignment and every offset stay, but the member's "
         "type, and so the value range old code assumes, changes",
         any_of=(_FIELD_TYPE,),
+        edit_classes=("struct/retype_same_layout",),
     ),
     _op(
         "field_retyped_smaller",
@@ -173,6 +179,7 @@ _RETYPES = (
         "int -> short: c moves 4 -> 2 and sizeof 8 -> 4",
         any_of=(_FIELD_TYPE, _OFFSET, _SIZE),
         **_BREAKING,
+        edit_classes=("struct/retype_shrinks",),
     ),
     _op(
         "field_retyped_alignment_only",
@@ -199,6 +206,7 @@ _RETYPES = (
                 "-fpack-struct=2: b moves 1 -> 2, sizeof 5 -> 6",
             ),
         ),
+        edit_classes=("struct/retype_align_only",),
     ),
     _op(
         "array_shrunk_shifting",
@@ -211,6 +219,7 @@ _RETYPES = (
         "char[8] -> char[4]: b moves 8 -> 4 and sizeof 12 -> 8",
         any_of=(_FIELD_TYPE, _OFFSET, _SIZE),
         **_BREAKING,
+        edit_classes=("struct/array_shrink_shifts",),
     ),
     _op(
         "array_grown_into_padding",
@@ -229,6 +238,7 @@ _RETYPES = (
                 "-fpack-struct=1 leaves no hole: b moves 1 -> 2, sizeof 5 -> 6",
             ),
         ),
+        edit_classes=("struct/array_grow_absorbed",),
     ),
 )
 
@@ -244,6 +254,7 @@ _BITFIELDS = (
         "b widens 4 -> 6 bits inside the same 32-bit unit: no member moves and "
         "sizeof stays 4, but b's width (its value range) changes",
         any_of=(_BITFIELD,),
+        edit_classes=("struct/bitfield_width_absorbed",),
     ),
     _op(
         "bitfield_width_crosses_unit",
@@ -257,6 +268,7 @@ _BITFIELDS = (
         "next, c moves 4 -> 8 and sizeof 8 -> 12",
         any_of=(_BITFIELD, _OFFSET, _SIZE),
         **_BREAKING,
+        edit_classes=("struct/bitfield_width_shifts",),
     ),
     _op(
         "bitfield_became_field",
@@ -270,6 +282,7 @@ _BITFIELDS = (
         "sizeof 8 -> 12",
         any_of=(_BITFIELD, _OFFSET, _SIZE),
         **_BREAKING,
+        edit_classes=("struct/bitfield_to_field",),
     ),
 )
 
@@ -291,6 +304,7 @@ _RECORDS = (
                 "alignment, so below headers only the size change is observable",
             ),
         ),
+        edit_classes=("struct/record_align_change",),
     ),
     _op(
         "cxx_record_added",
@@ -306,6 +320,7 @@ _RECORDS = (
         any_of=(frozenset({"TYPE_ADDED"}),),
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE",
+        edit_classes=("struct/record_added",),
     ),
 )
 
@@ -319,6 +334,7 @@ _BASES = (
         "LD0 loses its LB0 subobject: d moves 4 -> 0 and sizeof 8 -> 4",
         any_of=(frozenset({"TYPE_BASE_CHANGED"}), _OFFSET, _SIZE),
         **_BREAKING,
+        edit_classes=("inheritance/base_remove",),
     ),
     _op(
         "base_added_nonvirtual",
@@ -327,6 +343,7 @@ _BASES = (
         "LD1 gains an LB1 subobject at offset 0: d moves 0 -> 4 and sizeof 4 -> 8",
         any_of=(frozenset({"TYPE_BASE_CHANGED"}), _OFFSET, _SIZE),
         **_BREAKING,
+        edit_classes=("inheritance/base_add_nonvirtual",),
     ),
     _op(
         "base_became_nonvirtual",
@@ -340,6 +357,7 @@ _BASES = (
         "moves to offset 0 and sizeof shrinks",
         any_of=(frozenset({"BASE_CLASS_VIRTUAL_CHANGED", "TYPE_BASE_CHANGED"}), _SIZE),
         **_BREAKING,
+        edit_classes=("inheritance/base_became_nonvirtual",),
     ),
     _op(
         "base_access_narrowed",
@@ -353,6 +371,7 @@ _BASES = (
         "converting LD3* to LB3* or naming k through LD3 no longer compiles",
         expected=frozenset({"BASE_CLASS_ACCESS_NARROWED"}),
         verdict_min="API_BREAK",
+        edit_classes=("inheritance/base_access_changed",),
     ),
 )
 
@@ -398,6 +417,7 @@ _TRAITS = (
         verdict_min="BREAKING",
         precondition=_x86_64,
         host_arch=_X86_HOSTS,
+        edit_classes=("struct/record_triviality_change",),
     ),
     _op(
         "record_lost_standard_layout",
@@ -416,6 +436,7 @@ _TRAITS = (
         # The catalog's default verdict for the kind, not a hand-written one: a
         # loss of standard layout moves no layout by itself.
         verdict_min=_kind_verdict("STANDARD_LAYOUT_LOST"),
+        edit_classes=("struct/member_access_change",),
     ),
 )
 

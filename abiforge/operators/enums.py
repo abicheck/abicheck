@@ -165,9 +165,27 @@ def _edit(prefix: str, edit: str, enumerators: str | None) -> Any:
     return edited
 
 
+# The model's edit class of each enum edit, the same under every construct it
+# is generated for (``abiforge.model.edit_model``, the ``enum`` family).
+_EDIT_CLASS: dict[str, str] = {
+    "alias": "enumerator_alias_added",
+    "added": "enum_added",
+    "removed": "enum_removed",
+    "append": "enumerator_appended",
+    "insert": "enumerator_inserted",
+    "remove": "enumerator_removed",
+    "value": "enumerator_value_changed",
+    "swap": "enumerator_values_swapped",
+    "rename": "enumerator_renamed",
+    "scoped": "scoped_change",
+    "opaque": "became_opaque",
+    "merge": "enumerator_removed",
+}
+
+
 def _operators() -> tuple[EditOp, ...]:
     out = []
-    for prefix, _construct, _opening in ENUM_PROBES:
+    for prefix, construct, _opening in ENUM_PROBES:
         for edit in ENUM_PROBE_EDITS[prefix]:
             suffix, enumerators, why, truth = _EDITS[edit]
             _, p, _ = enum_names(prefix, edit)
@@ -183,6 +201,7 @@ def _operators() -> tuple[EditOp, ...]:
                     why.format(p=p),
                     touches=(role,),
                     features=_FEATURE[prefix],
+                    edit_classes=(f"{construct}/{_EDIT_CLASS[edit]}",),
                     **kw,
                 )
             )

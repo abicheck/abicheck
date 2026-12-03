@@ -218,16 +218,18 @@ generate has a probe in `abiforge/model/probes.py` and an operator in
 `abiforge/operators/` (`vtable`, `enums`, `variables`, `aliases`). An
 operator whose role is a carrier for another construct
 (a variable or record added beside the seed's functions, a rebuild with
-other flags) is placed by `OP_CONSTRUCT` instead of by its role. Every other
-construct has the single class `any`. `OP_EDIT_CLASS` in `abiforge.model.space` maps each operator of a
-split construct to its class. It may only name model classes, and an
-operator it does not place fails `tests/test_edit_corpus_edit_axis.py`.
+other flags) declares its constructs on its `EditOp` (`constructs`) instead of
+by its role. Every other construct has the single class `any`. Each operator of a
+split construct declares its class on its `EditOp` (`edit_classes`, as
+`"<construct>/<class>"`), and `abiforge.model.space.edit_class` reads it. It may
+only name model classes; `tests/test_edit_corpus_edit_axis.py` checks every
+operator against the registry and fails one that places nothing.
 Every model class is in the denominator, whether or not an operator generates
 it. A class with no operator is an explicit gap: the summary lists it as
 **none (gap)**, and the ledger's `edit_classes_without_operator` records it
 (`ledger --write` regenerates that list, and `ledger` fails while the list is
-stale). To close a gap, add an operator and place it in `OP_EDIT_CLASS`. Do
-not remove the class from the model.
+stale). To close a gap, add an operator and declare its class in `edit_classes`.
+Do not remove the class from the model.
 
 What these numbers do **not** mean:
 

@@ -18,11 +18,8 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import subprocess
 from collections.abc import Sequence
 from pathlib import Path
-
-import abicheck.deadline as deadline
 
 from ..._compiler_options import (
     has_explicit_std,
@@ -673,23 +670,6 @@ def _resolve_compiler_binary(
     exe_name = Path(cc_bin).name.lower()
     cc_id = "msvc" if exe_name in ("cl", "cl.exe") else "gnu"
     return cc_bin, cc_id
-
-
-def _castxml_supports_templates(castxml_bin: str) -> bool:
-    """Older releases reject the template output switch."""
-    try:
-        result = deadline.run_bounded(
-            [castxml_bin, "--help"],
-            capture_output=True,
-            text=True,
-            timeout=deadline.PROBE_HANG_TIMEOUT_S,
-        )
-    except deadline.DeadlineExceeded:
-        deadline.check()
-        return False
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return result.returncode == 0 and "--castxml-templates=1" in result.stdout
 
 
 def _build_castxml_command(
