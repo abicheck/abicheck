@@ -747,20 +747,20 @@ def test_parse_tolerates_non_dict_inner_nodes() -> None:
     assert parse_clang_ast_calls(ast) == [CallEdge("_Zc", "_Zcallee")]
 
 
-def test_parse_finds_ref_in_later_sibling() -> None:
-    # First child subtree has no referenced decl; the callee is in a later one.
+def test_dependent_call_does_not_resolve_from_function_argument() -> None:
     call = {
         "kind": "CallExpr",
         "inner": [
-            {"kind": "ParenExpr", "inner": [{"kind": "IntegerLiteral"}]},
+            {"kind": "UnresolvedLookupExpr", "name": "unresolved"},
+            {"kind": "DeclRefExpr", "referencedDecl": _ref("ParmVarDecl", "arg")},
             {
                 "kind": "DeclRefExpr",
-                "referencedDecl": _ref("FunctionDecl", "callee", "_Zcallee"),
+                "referencedDecl": _ref("FunctionDecl", "callback", "_Z8callbackv"),
             },
         ],
     }
     ast = {"kind": "TranslationUnitDecl", "inner": [_func("c", "_Zc", [call])]}
-    assert parse_clang_ast_calls(ast) == [CallEdge("_Zc", "_Zcallee")]
+    assert parse_clang_ast_calls(ast) == []
 
 
 def test_parse_call_outside_function_ignored() -> None:
