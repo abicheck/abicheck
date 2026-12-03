@@ -43,7 +43,7 @@ from test_property_based import (
 )
 
 from abicheck.checker import compare
-from abicheck.model import AbiSnapshot, Function, Variable
+from abicheck.model import AbiSnapshot, Function, Param, Variable
 from abicheck.report import diff_report as reporter
 from abicheck.serialization import load_snapshot, save_snapshot, snapshot_to_json
 
@@ -186,6 +186,19 @@ def related_pair(draw: st.DrawFn) -> _Pair:
         )
     )
 
+    # Make the modification axes independent of the sampler's seed and size.
+    # These keys are longer than the generated names, so neither side can
+    # collide with a generated addition.
+    ret = "related_pair_return_probe"
+    var = "related_pair_variable_probe"
+    alias = "related_pair_typedef_probe"
+    params = [Param("value", alias)]
+    functions.append(Function(ret, ret, "int", params=params))
+    new_functions.append(Function(ret, ret, "double", params=params))
+    variables.append(Variable(var, var, "int"))
+    new_variables.append(Variable(var, var, "double"))
+    typedefs[alias], new_typedefs[alias] = "int", "double"
+
     old = AbiSnapshot(
         library="librel.so",
         version="1.0",
@@ -237,27 +250,11 @@ def test_typedef_findings_order_does_not_follow_insertion_order() -> None:
     assert symbols == ["alpha_t", "mid_t", "zeta_t"]
 
 
-def test_related_pair_reaches_modification_detectors() -> None:
-    """Guard against a vacuous strategy: ``related_pair`` must produce
-    in-place modifications, not only additions and removals."""
-    seen: set[str] = set()
-
-    @settings(
-        max_examples=150,
-        deadline=None,
-        database=None,
-        # A fixed seed: with a random one, 150 draws occasionally produced no
-        # typedef edit, so this guard failed by chance (seen in the mutmut
-        # stats run). The guard checks the strategy can reach the detectors,
-        # which one deterministic sample establishes.
-        derandomize=True,
-        suppress_health_check=list(HealthCheck),
-    )
-    @given(pair=related_pair())
-    def collect(pair: _Pair) -> None:
-        seen.update(c.kind.value for c in compare(*pair).changes)
-
-    collect()
+@settings(max_examples=10, deadline=None)
+@given(pair=related_pair())
+def test_related_pair_reaches_modification_detectors(pair: _Pair) -> None:
+    """Every related pair reaches the modification detectors."""
+    seen = {c.kind.value for c in compare(*pair).changes}
     assert {
         "func_return_changed",
         "var_type_changed",

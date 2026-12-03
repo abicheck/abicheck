@@ -13,6 +13,18 @@ from ..model.callback_noexcept import (
 from ..model.declarations import Function
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
+__all__ = [
+    "CALLBACK_NOEXCEPT_SPECS",
+    "MEMBER_POINTER_SPECS",
+    "CallbackSpecs",
+    "MemberPointerSpecs",
+    "capture_callback_specs",
+    "capture_member_pointer_specs",
+    "restore_callback_specs",
+    "restore_member_pointer_specs",
+    "strip_callback_specs_from_payload",
+]
+
 CallbackSpecs = dict[str, list[bool | None]]
 MemberPointerSpecs = dict[str, list[str | None]]
 

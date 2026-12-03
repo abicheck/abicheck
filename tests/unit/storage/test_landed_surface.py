@@ -108,6 +108,8 @@ _INTERNAL_MODULES = (
     "abicheck.storage.wire_extensions",
     "abicheck.storage.section_states",
     "abicheck.storage.extension_fact_catalog",
+    "abicheck.storage.callback_noexcept_specs",
+    "abicheck.storage.function_extension_facts",
     "abicheck.storage.lambda_extension_facts",
     "abicheck.storage.module_function_exports",
     "abicheck.storage.module_reexports",
