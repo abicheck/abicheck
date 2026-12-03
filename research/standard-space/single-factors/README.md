@@ -245,9 +245,8 @@ The [array parameter proof](../../../formal/lean/AbiLean/CallableArrayParameters
 specializes this to a retained reference bound and proves a four-pair
 minimum for the adjusted parameter profile. The reduced schedules reuse
 the existing 16- and four-pair tables. Exact C++ type comparisons establish
-which observation applies to each tested profile. Open cases include
-template-produced array aliases, additional callable levels and
-non-default calling conventions.
+which observation applies to each tested profile. Non-default calling
+conventions remain open in these signatures.
 
 ```sh
 python -m abiforge.run.callable_composed_declarators composed.json --std c++17 --cc g++ --backend clang
@@ -277,6 +276,34 @@ compiler type equality and fixed ELF exports.
 ```sh
 python -m abiforge.run.callable_composed_declarators function-members.json --std c++17 --cc g++ --function-and-member-slots
 python -m abiforge.run.callable_composed_declarators function-members-compact.json --std c++17 --cc g++ --function-and-member-slots --reduced
+```
+
+### Array alias templates and three callable levels
+
+Both header frontends follow concrete alias template instantiations and
+substituted element types. The replay compares direct array declarators
+with alias template instantiations through references, pointers, and
+adjusted parameters. It varies one extent, dimension order, or the
+position of an element qualifier alongside the callback type. The
+ordered slot and callback types require 16 of 64 pairs per retained
+profile. Adjustment of the outer array extent reduces its by-value
+parameter profile to four. [Ordered types](../../../formal/lean/AbiLean/NestedCallableAliases.lean#L28)
+and [array parameter adjustment](../../../formal/lean/AbiLean/CallableArrayParameters.lean).
+
+The three-level replay varies the outer, middle and leaf type states
+independently. It uses an ordinary parameter type in C++11 and C++14
+and `noexcept` from C++17. Each fixed profile puts the inner prototypes
+in parameter or return positions and uses free or member pointers.
+Lean proves that 64 of 256 pairs preserve the ordered three-level type
+states. The reference schedule also varies the leaf spelling between
+direct and named forms. Both schedules compile exact type comparisons
+and check fixed ELF exports. The CLI witness also places an instantiated
+array reference in the innermost function. A fourth callable level and unresolved
+dependent instantiations remain open. [Three-level proof](../../../formal/lean/AbiLean/ThreeCallableLevels.lean)
+
+```sh
+python -m abiforge.run.callable_template_arrays_and_depth template-depth.json --std c++17 --cc g++ --backend clang
+python -m abiforge.run.callable_template_arrays_and_depth template-depth-compact.json --std c++17 --cc g++ --backend clang --reduced
 ```
 
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),

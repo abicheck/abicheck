@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Render typed callable aliases with at most one nested function type."""
+"""Render typed callable aliases with at most three function levels."""
 
 from __future__ import annotations
 
@@ -15,6 +15,8 @@ _REFERENCES = {"LValueReferenceType": "&", "RValueReferenceType": "&&"}
 _PREFIXES = {"PointerType": "*", **_REFERENCES}
 _ARRAYS = {"ConstantArrayType", "IncompleteArrayType"}
 _INDIRECTIONS = _PREFIXES.keys() | _ARRAYS | _POINTER_ARITY.keys()
+_RESOLVED_WRAPPERS = _TYPE_WRAPPERS | {"SubstTemplateTypeParmType"}
+_MAX_CALLABLE_LEVELS = 3
 
 
 class _Rendered(NamedTuple):
@@ -24,11 +26,18 @@ class _Rendered(NamedTuple):
 
 def _unwrap(node: dict[str, Any]) -> tuple[dict[str, Any], tuple[str, ...]]:
     qualifiers: set[str] = set()
-    while node.get("kind") in _TYPE_WRAPPERS:
+    while (kind := node.get("kind")) in _RESOLVED_WRAPPERS or (
+        kind == "TemplateSpecializationType" and node.get("isAlias") is True
+    ):
         children = ast_inner(node)
+        if kind == "TemplateSpecializationType":
+            # Clang places the instantiated aliased type after its template arguments.
+            children = [
+                child for child in children if child.get("kind") != "TemplateArgument"
+            ]
         if len(children) != 1:
             return {}, ()
-        if node["kind"] == "QualType":
+        if kind == "QualType":
             value = node.get("qualifiers")
             if not isinstance(value, str) or set(value.split()).difference(_QUALIFIERS):
                 return {}, ()
@@ -185,7 +194,7 @@ def nested_callable_signature(
     target, qualifiers = _unwrap(slots[-1])
     if target.get("kind") != "FunctionProtoType" or qualifiers:
         return None
-    rendered = _render_indirections(node, cv, "", 2)
+    rendered = _render_indirections(node, cv, "", _MAX_CALLABLE_LEVELS)
     minimum_depth = 1 if include_plain else 2
     if rendered is not None and rendered.callable_depth >= minimum_depth:
         return rendered.spelling

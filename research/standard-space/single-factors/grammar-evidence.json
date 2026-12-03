@@ -541,6 +541,30 @@
         "reference": 64,
         "minimum": 4
       }
+    ],
+    "callable-template-array-aliases": [
+      {
+        "proof": "formal/lean/AbiLean/NestedCallableAliases.lean#minimum_rows",
+        "observation": "Ordered instantiated array or pointer slot and callback types per fixed profile",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
+    "callable-template-array-parameter-adjustment": [
+      {
+        "proof": "formal/lean/AbiLean/CallableArrayParameters.lean#minimum_decayed_rows",
+        "observation": "Ordered callback types when two array alias template instantiations adjust to the same pointer",
+        "reference": 64,
+        "minimum": 4
+      }
+    ],
+    "three-callable-levels": [
+      {
+        "proof": "formal/lean/AbiLean/ThreeCallableLevels.lean#minimum_rows",
+        "observation": "Ordered outer, middle and leaf type states per placement and pointer profile",
+        "reference": 256,
+        "minimum": 64
+      }
     ]
   },
   "replays": [
@@ -548,6 +572,154 @@
       "edition": "c++11",
       "heads": [
         "alias-declaration",
+        "constant-expression",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-aliases"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "constant-expression",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-aliases"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "constant-expression",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-parameter-adjustment"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "constant-expression",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-parameter-adjustment"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "three-callable-levels"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "three-callable-levels"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
         "cv-qualifier",
         "nested-name-specifier",
         "parameter-declaration",
@@ -851,6 +1023,154 @@
         "g++ / clang"
       ],
       "schedule": "user-literals"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "constant-expression",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-aliases"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "constant-expression",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-aliases"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "constant-expression",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-parameter-adjustment"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "constant-expression",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-parameter-adjustment"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "three-callable-levels"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "three-callable-levels"
     },
     {
       "edition": "c++14",
@@ -1240,6 +1560,156 @@
       "edition": "c++17",
       "heads": [
         "alias-declaration",
+        "constant-expression",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-aliases"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "constant-expression",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-aliases"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "constant-expression",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-parameter-adjustment"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "constant-expression",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-parameter-adjustment"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "three-callable-levels"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "three-callable-levels"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
         "cv-qualifier",
         "nested-name-specifier",
         "parameter-declaration",
@@ -1690,6 +2160,156 @@
       "edition": "c++20",
       "heads": [
         "alias-declaration",
+        "constant-expression",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-aliases"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "constant-expression",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-aliases"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "constant-expression",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-parameter-adjustment"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "constant-expression",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-parameter-adjustment"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "three-callable-levels"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "three-callable-levels"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
         "cv-qualifier",
         "nested-name-specifier",
         "parameter-declaration",
@@ -2140,6 +2760,156 @@
       "edition": "c++23",
       "heads": [
         "alias-declaration",
+        "constant-expression",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-aliases"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "constant-expression",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-aliases"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "constant-expression",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-parameter-adjustment"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "constant-expression",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-parameter-adjustment"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "three-callable-levels"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "three-callable-levels"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
         "cv-qualifier",
         "nested-name-specifier",
         "parameter-declaration",
@@ -2585,6 +3355,156 @@
         "clang++ 19.1.7 / castxml with Clang 19.1.7"
       ],
       "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "constant-expression",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-aliases"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "constant-expression",
+        "noptr-abstract-declarator",
+        "parameter-declaration",
+        "ptr-operator",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter",
+        "trailing-return-type",
+        "type-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-aliases"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "constant-expression",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-parameter-adjustment"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "constant-expression",
+        "parameter-declaration",
+        "simple-template-id",
+        "template-argument",
+        "template-declaration",
+        "template-parameter"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "callable-template-array-parameter-adjustment"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / clang with Clang 19.1.7",
+        "clang++ 19.1.7 / clang with Clang 19.1.7"
+      ],
+      "schedule": "three-callable-levels"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "parameter-declaration",
+        "parameters-and-qualifiers",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "trailing-return-type",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_template_arrays_and_depth.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "g++ 14.2.0 / castxml with Clang 19.1.7",
+        "clang++ 19.1.7 / castxml with Clang 19.1.7"
+      ],
+      "schedule": "three-callable-levels"
     },
     {
       "edition": "c++26",

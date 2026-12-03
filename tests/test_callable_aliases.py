@@ -19,6 +19,10 @@ from abiforge.run.callable_composed_declarators import (
     replay as replay_composed,
 )
 from abiforge.run.callable_sibling_indirections import replay as replay_siblings
+from abiforge.run.callable_template_arrays_and_depth import (
+    OWNERS as TEMPLATE_OWNERS,
+    replay as replay_template_depth,
+)
 from abiforge.run.mixed_callable_slots import replay as replay_mixed
 from abiforge.run.nested_callable_aliases import (
     check_alias_replay,
@@ -753,6 +757,86 @@ def test_function_reference_and_data_member_reports_compile(tmp_path, backend):
     ]
     expected = {"Ref", "Data", "MemberArray"}
     equivalent = {"Adjusted", "MemberCv"}
+    checked = expected | equivalent
+    findings = check_alias_replay(
+        tmp_path,
+        "g++",
+        "-std=c++17",
+        backend,
+        before,
+        after,
+        dict.fromkeys(expected, True) | dict.fromkeys(equivalent, False),
+    )
+    assert findings & checked == expected
+    _assert_composed_alias_reports(tmp_path, backend, expected, checked)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+def test_template_arrays_and_three_callable_levels_follow_the_compiler(
+    tmp_path, backend, reduced
+):
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, GCC, Clang, nm and {backend}")
+    report = replay_template_depth(tmp_path, "g++", "c++17", backend, reduced=reduced)
+    per_profile = {
+        profile: sum(row["profile"] == profile for row in report["rows"])
+        for profile in {row["profile"] for row in report["rows"]}
+    }
+    assert per_profile == {
+        "template_array_ref": 64 if reduced else 256,
+        "template_matrix_pointer": 64 if reduced else 256,
+        "template_element_cv": 64 if reduced else 256,
+        "template_decayed_extent": 8 if reduced else 128,
+        "three_levels": 512 if reduced else 2048,
+    }
+    assert not [row for row in report["rows"] if row["found"] != row["expected"]]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_template_array_and_third_callable_level_reports_compile(tmp_path, backend):
+    if sys.platform != "linux" or not all(
+        shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
+    ):
+        pytest.skip(f"requires ELF, GCC, Clang, nm and {backend}")
+    (tmp_path / "owners.hpp").write_text(TEMPLATE_OWNERS, encoding="utf-8")
+    shared = [
+        "using Stable = int (*)(char);",
+        "template<unsigned N> using Row = ApiArray<N>;",
+        "using Extent = void (*)(Stable, const Buffer &);",
+        "using Element = auto (*)(Stable) -> Typed &;",
+        "using Middle = int (*)(Leaf);",
+        "using Depth = auto (Owner::*)(short) const & -> Middle;",
+        "using LeafArray = int (*)(const Buffer &);",
+        "using MiddleArray = auto (*)(int) -> LeafArray;",
+        "using DepthArray = void (*)(MiddleArray);",
+        "using SameMiddle = auto (*)(int) -> SameLeaf;",
+        "using SameDepthArray = void (*)(SameMiddle);",
+    ]
+    before = [
+        "using Buffer = ApiArray<3>;",
+        "using Typed = ApiBlock<const int *>;",
+        "using Leaf = int (Owner::*)(char) const &;",
+        "using SameLeaf = int (*)(const ApiArray<3> &);",
+        *shared,
+        "using SameArray = void (*)(Stable, Row<3> &);",
+        "using Adjusted = void (*)(Stable, ApiArray<3>);",
+    ]
+    after = [
+        "using Buffer = ApiArray<4>;",
+        "using Typed = ApiBlock<int *const>;",
+        "using Leaf = int (Owner::*)(char) const & noexcept;",
+        "using SameLeaf = int (*)(const int (&)[3]);",
+        *shared,
+        "using SameArray = void (*)(Stable, int (&)[3]);",
+        "using Adjusted = void (*)(Stable, int *);",
+    ]
+    expected = {"Extent", "Element", "Depth", "DepthArray"}
+    equivalent = {"SameArray", "Adjusted", "SameDepthArray"}
     checked = expected | equivalent
     findings = check_alias_replay(
         tmp_path,

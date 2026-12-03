@@ -241,6 +241,8 @@ jobs:
           diff -u ../fixtures/nested_callable_aliases.csv "$RUNNER_TEMP/nested-callable-aliases.csv"
           lake env lean --run CallableSiblingIndirectionsExport.lean > "$RUNNER_TEMP/callable-sibling-erased-cv.csv"
           diff -u ../fixtures/callable_sibling_erased_cv.csv "$RUNNER_TEMP/callable-sibling-erased-cv.csv"
+          lake env lean --run ThreeCallableLevelsExport.lean > "$RUNNER_TEMP/three-callable-levels.csv"
+          diff -u ../fixtures/three_callable_levels.csv "$RUNNER_TEMP/three-callable-levels.csv"
           lake env lean --run MixedCallableSlotsExport.lean > "$RUNNER_TEMP/mixed-callable-slots.csv"
           diff -u ../fixtures/mixed_callable_slots.csv "$RUNNER_TEMP/mixed-callable-slots.csv"
           lake env lean --run PreprocessingOperatorExport.lean > "$RUNNER_TEMP/preprocessing-operator.csv"
