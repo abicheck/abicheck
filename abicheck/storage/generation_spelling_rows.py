@@ -796,7 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     109: GenerationSpellingChange("Module exports, class finality, return evidence."),
     110: GenerationSpellingChange("Re-dump for callable alias qualifiers."),
     111: GenerationSpellingChange("Re-dump for callable alias chains."),
-    112: GenerationSpellingChange(
-        "Re-dump for compiler-evaluated callable alias exception types."
-    ),
+    112: GenerationSpellingChange("Re-dump for evaluated callable exceptions."),
 }
