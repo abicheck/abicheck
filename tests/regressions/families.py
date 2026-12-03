@@ -115,6 +115,9 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_family_f3_identity.py",
                 "tests/test_pe_header_export_join.py",
                 "tests/test_dedup_exact_identity_key.py",
+                "tests/test_checkout_stable_hashing.py",
+                "tests/test_structured_bindings.py",
+                "tests/test_call_graph_extra.py",
             ),
         ),
         Family(
@@ -130,6 +133,7 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_clang_type_evidence.py",
                 "tests/test_concept_scan_elif0.py",
                 "tests/test_shared_c_lexer.py",
+                "tests/test_source_replay_validation.py",
             ),
             planned_reason="",
         ),
@@ -602,6 +606,10 @@ _F3 = (
     "identity.header_declaration_retype_read_as_removal",
     "identity.benign_duplicate_declaration_key",
     "identity.surface_metric_counts_redeclarations",
+    "identity.inline_body_includes_diagnostic_only_binding_attributes",
+    "identity.local_binding_pack_operand_matched_by_spelling",
+    "graph.dependent_lambda_call_targets_capture",
+    "graph.pack_init_capture_appears_as_external_reference",
     "extraction.vtt_entry_target_reduced_to_size",
 )
 _F4 = (
@@ -609,6 +617,7 @@ _F4 = (
     "scanner.delimiter_inside_a_literal_counted_as_structure",
     "classification.name_shape_as_contract_membership",
     "classification.declaration_existence_as_export_obligation",
+    "evidence.provenance_requires_exports_for_implicit_functions",
     "classification.demotion_applied_beyond_its_justification",
     "classification.source_only_change_scored_as_binary_break",
     "evidence.spelling_used_as_a_semantic_model",
