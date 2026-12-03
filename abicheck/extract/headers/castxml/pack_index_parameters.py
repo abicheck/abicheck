@@ -13,7 +13,7 @@ _RETURN_INDIRECTION = {
 }
 
 
-def _target(ctx: CastxmlParserContext, type_id: str) -> str | None:
+def _pack_target(ctx: CastxmlParserContext, type_id: str) -> str | None:
     """Follow elaborated qualifiers to the exact typedef and its joined leaf."""
     alias = ctx.resolve(type_id)
     if alias is not None and alias.tag == "ElaboratedType":
@@ -22,12 +22,18 @@ def _target(ctx: CastxmlParserContext, type_id: str) -> str | None:
         return None
     target_id = alias.get("type", "")
     target = ctx.resolve(target_id)
-    if target is not None and target.tag == "Unimplemented":
-        if target.get("type_class") == "PackIndexing":
-            spelling = ctx.vector_spellings.get(target_id)
-            if is_fundamental_type_spelling(spelling):
-                return spelling
+    if (
+        target is not None
+        and target.tag == "Unimplemented"
+        and target.get("type_class") == "PackIndexing"
+    ):
+        return ctx.vector_spellings.get(target_id)
     return None
+
+
+def _target(ctx: CastxmlParserContext, type_id: str) -> str | None:
+    spelling = _pack_target(ctx, type_id)
+    return spelling if is_fundamental_type_spelling(spelling) else None
 
 
 def pack_index_parameter_type(ctx: CastxmlParserContext, type_id: str) -> str | None:
@@ -71,8 +77,9 @@ def pack_index_return_type(
         return None
     node = ctx.resolve(type_id)
     operator = _RETURN_INDIRECTION.get(node.tag, "") if node is not None else ""
-    if node is not None and operator:
-        type_id = node.get("type", "")
+    if node is None or not operator:
+        return _pack_target(ctx, type_id)
+    type_id = node.get("type", "")
     if operator == "*" and (joined := ctx.pack_callback_returns.get(symbol)):
         # The sidecar preserves the callback's exception specification.
         # Confirm that the XML return actually contains a pack-index slot.
@@ -90,5 +97,5 @@ def pack_index_return_type(
             return joined
     target = _target(ctx, type_id)
     if target and not any(char in target for char in "*&()[]"):
-        return f"{target} {operator}" if operator else target
+        return f"{target} {operator}"
     return None

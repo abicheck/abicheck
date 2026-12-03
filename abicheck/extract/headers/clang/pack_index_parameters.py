@@ -27,20 +27,30 @@ class PackIndexAliases:
     def __init__(self, aliases: Sequence[_Decl]) -> None:
         self.by_id: dict[str, str] = {}
         self.by_name: dict[str, str] = {}
+        self.direct_returns: dict[str, str] = {}
         for alias in aliases:
             target = pack_index_alias_target(alias.node)
-            if target is None or not is_fundamental_type_spelling(target):
+            if target is None:
+                continue
+            name = qualified_name(alias)
+            self.direct_returns[name] = target
+            if not is_fundamental_type_spelling(target):
                 continue
             if isinstance(node_id := alias.node.get("id"), str):
                 self.by_id[node_id] = target
-            self.by_name[qualified_name(alias)] = target
+            self.by_name[name] = target
 
     def resolve_return(self, spelling: str) -> str | None:
-        """Resolve a qualified scalar alias in a supported return declarator."""
-        if self.by_name and (match := _RETURN.fullmatch(spelling)):
-            target = self.by_name.get(match[1].removeprefix("::"))
+        """Resolve a qualified pack alias or a supported return declarator."""
+        if not self.direct_returns:
+            return None
+        if match := _RETURN.fullmatch(spelling):
+            name = match[1].removeprefix("::")
+            if not match[2]:
+                return self.direct_returns.get(name)
+            target = self.by_name.get(name)
             if target and not any(char in target for char in "*&()[]"):
-                return f"{target} {match[2]}" if match[2] else target
+                return f"{target} {match[2]}"
         return resolve_callback_return(spelling, self.by_name)
 
     def resolve(self, param: Mapping[str, Any], *, global_scope: bool) -> str | None:

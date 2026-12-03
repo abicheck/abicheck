@@ -2740,13 +2740,32 @@ alias in the control namespace selects a fixed type.
 The same [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
 gives **16 of 64 comparisons per frontend** for the tagged callback
 signature, ordered resolved return types and return finding. Clang
-19.1.7 and 22.1.8 validate those four profiles. Fully pack-selected callback
-pointers returned through a named alias and arbitrary dependent callbacks
-remain open.
+19.1.7 and 22.1.8 validate those four profiles.
 
 ```sh
 python -m abiforge.run.pack_index_returns pack-callback-returns.json --callbacks --backend clang
 python -m abiforge.run.pack_index_returns pack-callback-returns-compact.json --callbacks --backend castxml --reduced
+```
+
+With `--selected-callbacks`, the return alias selects the entire callable
+pointer. The four profiles change the result of a free function pointer, a
+nested callback parameter, the reference qualifier of a member function
+pointer, and its exception specification. A same-named alias in a separate
+namespace selects an identical pointer in both releases. Both frontends
+retain the compiler's selected type for the exact alias. Live and saved CLI
+comparisons compile the printed old and new types. Clang 19.1.7 and 22.1.8
+verify all four profiles on Linux x86-64. The
+[Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 comparisons per frontend** for these four profiles, the
+ordered concrete return types, and `FUNC_RETURN_CHANGED`. All four release
+states still go through the compiler. Lean enumerates both index spellings
+independently in the two releases and proves that each reference row has
+a canonical row with the same observations. Dependent callbacks and further
+wrappers around a selected callable pointer remain open.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-selected-callbacks.json --selected-callbacks --backend clang
+python -m abiforge.run.pack_index_returns pack-selected-callbacks-compact.json --selected-callbacks --backend castxml --reduced
 ```
 
 ### C++26 pack-index expressions

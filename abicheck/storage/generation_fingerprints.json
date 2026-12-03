@@ -120,7 +120,7 @@
       "abicheck/extract/headers/castxml/location.py": "c986049bdd15b4d3319991abac468eb7c34ef812a9b10495f72fb52fba6c1d8a",
       "abicheck/extract/headers/castxml/names.py": "038abc55f72f11185c0a5ec48d57bff95a1ab894380f7978b6187cd76b044796",
       "abicheck/extract/headers/castxml/out_of_line_inline.py": "79be984938819c77feb6ed867552f99e0245f0ff0fce78cf57b2cb7198730246",
-      "abicheck/extract/headers/castxml/pack_index_parameters.py": "cc4dd9d314bb463adb4bf6f28e7bd63ff96af76ce17ddc724a2156cfad5b1b6b",
+      "abicheck/extract/headers/castxml/pack_index_parameters.py": "1c595d4b87298d80feb14c93af85e14ed61c72d14f601ac19a78a24da3f3260d",
       "abicheck/extract/headers/castxml/policy.py": "b27a307ee46d795782c19935581f69cda9f092e89225e2a2582043147967daa5",
       "abicheck/extract/headers/castxml/preprocessed_text.py": "b6c1eb071848ae231e5f0190b36ef73fdcc025f8714203f86c262a92156cb1bc",
       "abicheck/extract/headers/castxml/probe.py": "525ded3c75b147300cfaa460ce8acd62f87533859ff152e2b1f76c4302999bb0",
@@ -170,7 +170,7 @@
       "abicheck/extract/headers/clang/module_reexports.py": "59ec48c05f10f20d113799a75a77e8079397612bd781383dc46839c8ee200b01",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_callback_returns.py": "6e6d0700d65c6d386ac63019594c6a87b3238374d025646abad921bae6cafb7c",
-      "abicheck/extract/headers/clang/pack_index_parameters.py": "88d6eed3468970b2c0ed6686601270931dcb9dc0ce417eaa3bd806bcfbfad531",
+      "abicheck/extract/headers/clang/pack_index_parameters.py": "3b570f04d7843d84ca2af7d9db030a08c1cfa97f24f4589a4bdfbc62cabbac96",
       "abicheck/extract/headers/clang/pack_index_values.py": "8be87ea50ada5dbf9f209a3a4821a911f72be0a65137e771c7056ddebb403e7d",
       "abicheck/extract/headers/clang/param_kind.py": "5f23882fce9965286398d2cf89d02e845051179dd5774a448c700d0498373fca",
       "abicheck/extract/headers/clang/pointer_depth.py": "b7bb9bae15cb5a09fdd31c5ecbe5961de31ab91120c61e6884a32c903b432995",
@@ -272,9 +272,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "2769c699f2d1dc6c4f175e05c8c58a8065c9c545f4d4a373aaa398369a0149dc",
-    "generation": 112,
-    "reason": "Re-dump C++26 pack-indexed callback returns"
+    "fingerprint": "1da4100a831717184b6e29002e262369916f77ee1423ade1e28be55466bddd15",
+    "generation": 113,
+    "reason": "bumped to 113 for a semantic change"
   },
   "resolver": {
     "files": {
