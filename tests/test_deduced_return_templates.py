@@ -41,6 +41,30 @@ def test_deduced_return_join_respects_target_and_asm_label(
     )
 
 
+def test_deduced_return_join_declines_conflicting_explicit_spellings() -> None:
+    def declaration(symbol: str, spelling: str, *, implicit: bool = False) -> dict:
+        return {
+            "kind": "FunctionDecl",
+            "mangledName": symbol,
+            "isImplicit": implicit,
+            "type": {"qualType": spelling},
+        }
+
+    root = {
+        "kind": "TranslationUnitDecl",
+        "inner": [
+            declaration("_Z5firstv", "Box<int> ()"),
+            declaration("_Z5firstv", "Box<long> ()"),
+            declaration("_Z6secondv", "Box<int> ()"),
+            declaration("_Z6secondv", "Box<long> ()", implicit=True),
+            declaration("_Z5emptyv", ""),
+        ],
+    }
+    assert clang_deduced_returns(
+        root, frozenset({"_Z5firstv", "_Z6secondv", "_Z5emptyv"})
+    ) == {"_Z6secondv": "Box<int>"}
+
+
 @pytest.mark.integration
 @pytest.mark.skipif(sys.platform != "linux", reason="builds ELF providers")
 @pytest.mark.skipif(

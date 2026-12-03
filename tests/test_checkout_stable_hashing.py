@@ -76,6 +76,32 @@ def test_pack_init_capture_reads_only_direct_tokens_in_its_source(
     assert capture_source.alias(opening, expanded, initializer, reference) is None
 
 
+@pytest.mark.parametrize(
+    "text",
+    (
+        " &...local = items]",  # The range does not start at the capture list.
+        "[&   local = items]",  # An ordinary init-capture is a different construct.
+        "[&...local + items]",  # No assignment at the claimed token boundary.
+        "[&...local = other]",  # The physical source and resolved binding differ.
+        "[&...local = it",  # The right-hand token extends past the file.
+        "[&...l+cal = items]",  # The claimed alias is not an identifier.
+        None,  # The compiler's source no longer exists.
+    ),
+)
+def test_pack_init_capture_declines_unproven_aliases(
+    tmp_path: Path, text: str | None
+) -> None:
+    header = tmp_path / "bindings.hpp"
+    if text is not None:
+        header.write_text(text, encoding="utf-8")
+    source = CaptureSource(str(header))
+    opening = {"offset": 0, "tokLen": 1}
+    alias = {"offset": 5, "tokLen": 5}
+    rhs = {"offset": 13, "tokLen": 5}
+    reference = {"kind": "BindingDecl", "name": "items"}
+    assert source.alias(opening, alias, rhs, reference) is None
+
+
 def test_binding_pack_size_fingerprint_preserves_lexical_scope() -> None:
     def body(outer: str, inner: str) -> dict:
         return {
