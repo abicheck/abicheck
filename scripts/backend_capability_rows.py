@@ -138,7 +138,11 @@ LEADING_ROWS: tuple[FactRow, ...] = (
         "module_export",
         _NONE,
         _PARTIAL,
-        note="Clang's primary module interface pass stamps direct C-linkage import visibility after parsing declarations.",
+        note=(
+            "The Clang module export pass records a primary module name and "
+            "direct import visibility for C-linkage functions after parsing. "
+            "CastXML supplies no module export observation."
+        ),
     ),
     FactRow(
         "Function",
@@ -421,17 +425,6 @@ LEADING_ROWS: tuple[FactRow, ...] = (
             "`extract.ownership_stamp` from the declaring file -- neither "
             "backend's parser sets it, and it is identical for both. "
             "Persisted in `AbiSnapshot.extraction_scope`."
-        ),
-    ),
-    FactRow(
-        "Function",
-        "module_export",
-        _OTHER,
-        _OTHER,
-        note=(
-            "The Clang module export pass records a primary module name and "
-            "direct import visibility after function parsing. CastXML supplies "
-            "no module export observation."
         ),
     ),
     # ── Variable ───────────────────────────────────────────────────────────
@@ -776,16 +769,6 @@ _ABI_SLOT_NOTE = (
     "builtins only; a non-fundamental type stays NOT_COLLECTED."
 )
 _ABI_SLOT_ROWS = (
-    FactRow(
-        "Param",
-        "resolved_pack_index_type",
-        _NONE,
-        _PARTIAL,
-        note=(
-            "Clang resolves supported pack-index aliases at construction. CastXML "
-            "restores equivalent evidence in a separate pass over C-linkage parameters."
-        ),
-    ),
     FactRow("Param", "type_abi_fact", _PARTIAL, _PARTIAL, note=_ABI_SLOT_NOTE),
     FactRow(
         "Function", "return_type_abi_fact", _PARTIAL, _PARTIAL, note=_ABI_SLOT_NOTE

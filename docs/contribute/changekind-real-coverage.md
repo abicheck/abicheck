@@ -88,11 +88,11 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `elf_osabi_changed` | RISK | 0 | 0 | 0 |
 | `executable_stack_removed` | COMPATIBLE | 2 | 0 | 0 |
 | `exported_object_alignment_reduced` | RISK | 0 | 0 | 6 |
-| `func_added` | COMPATIBLE | 9 | 0 | 10 |
+| `func_added` | COMPATIBLE | 9 | 0 | 11 |
 | `func_added_elf_only` | COMPATIBLE | 0 | 0 | 0 |
 | `func_export_added` | COMPATIBLE | 2 | 0 | 0 |
 | `func_language_linkage_changed` | BREAKING | 1 | 0 | 0 |
-| `func_removed` | BREAKING | 15 | 1 | 26 |
+| `func_removed` | BREAKING | 15 | 1 | 29 |
 | `func_removed_elf_only` | BREAKING | 5 | 0 | 10 |
 | `func_visibility_changed` | BREAKING | 2 | 0 | 3 |
 | `func_visibility_protected_changed` | RISK | 1 | 0 | 0 |
@@ -221,7 +221,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_cv_changed` | BREAKING | 1 | 0 | 0 |
 | `func_params_changed` | BREAKING | 5 | 1 | 17 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 0 |
-| `func_return_changed` | BREAKING | 5 | 0 | 7 |
+| `func_return_changed` | BREAKING | 5 | 0 | 9 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
 | `func_static_changed` | BREAKING | 1 | 0 | 0 |
 | `func_virtual_added` | BREAKING | 1 | 0 | 0 |
@@ -272,7 +272,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `aggregate_designator_order_changed` | API_BREAK | 0 | 0 | 1 |
 | `base_class_access_narrowed` | API_BREAK | 0 | 0 | 2 |
 | `concept_removed` | API_BREAK | 0 | 0 | 2 |
-| `constant_changed` | API_BREAK | 1 | 0 | 7 |
+| `constant_changed` | API_BREAK | 1 | 0 | 8 |
 | `cpo_kind_changed` | BREAKING | 1 | 0 | 1 |
 | `cpu_dispatch_isa_dropped` | RISK | 1 | 0 | 1 |
 | `ctor_explicit_added` | API_BREAK | 1 | 0 | 0 |
@@ -282,7 +282,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `enum_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
 | `enum_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `enum_lost_scoped` | RISK | 0 | 0 | 0 |
-| `exported_not_public` | RISK | 2 | 0 | 9 |
+| `exported_not_public` | RISK | 2 | 0 | 11 |
 | `field_default_initializer_changed` | COMPATIBLE | 0 | 0 | 0 |
 | `field_default_initializer_removed` | RISK | 0 | 0 | 0 |
 | `field_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
@@ -314,8 +314,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `internal_template_leaks_via_public_api` | BREAKING | 1 | 0 | 1 |
 | `internal_type_leaks_via_public_api` | BREAKING | 3 | 0 | 0 |
 | `method_access_changed` | API_BREAK | 1 | 0 | 1 |
-| `module_reexport_added` | RISK | 0 | 0 | 1 |
-| `module_reexport_removed` | RISK | 0 | 0 | 2 |
+| `module_reexport_added` | RISK | 0 | 0 | 2 |
+| `module_reexport_removed` | RISK | 0 | 0 | 3 |
 | `overload_ambiguity_introduced` | RISK | 1 | 0 | 0 |
 | `param_default_value_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `param_default_value_removed` | API_BREAK | 2 | 0 | 0 |
@@ -361,7 +361,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `abi_relevant_build_flag_changed` | RISK | 1 | 0 | 0 |
 | `char_signedness_changed` | RISK | 1 | 0 | 2 |
 | `compile_context_conflict` | RISK | 0 | 0 | 0 |
-| `consumer_probe_rejected` | API_BREAK | 0 | 0 | 2 |
+| `consumer_probe_rejected` | API_BREAK | 0 | 0 | 5 |
 | `enum_size_flag_changed` | RISK | 1 | 0 | 0 |
 | `exceptions_mode_changed` | RISK | 1 | 0 | 0 |
 | `float_abi_changed` | RISK | 0 | 0 | 0 |
@@ -386,7 +386,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `odr_type_variant` | API_BREAK | 1 | 0 | 0 |
 | `public_macro_removed` | API_BREAK | 1 | 0 | 0 |
 | `public_typedef_removed` | API_BREAK | 1 | 0 | 0 |
-| `source_fact_coverage_incomplete` | RISK | 0 | 0 | 2 |
+| `source_fact_coverage_incomplete` | RISK | 0 | 0 | 4 |
 | `source_surface_dso_mismatch` | RISK | 0 | 0 | 0 |
 | `template_body_changed` | RISK | 0 | 0 | 1 |
 
@@ -458,7 +458,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `hidden_friend_added` | COMPATIBLE | 0 | 1 | 1 |
 | `ifunc_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `include_graph_public_header_drift` | RISK | 0 | 0 | 0 |
-| `inline_body_changed` | RISK | 0 | 0 | 4 |
+| `inline_body_changed` | RISK | 0 | 0 | 6 |
 | `layer_coverage_asymmetric` | RISK | 0 | 0 | 0 |
 | `layout_unverifiable` | RISK | 0 | 0 | 0 |
 | `libcpp_abi_version_changed` | RISK | 0 | 0 | 0 |

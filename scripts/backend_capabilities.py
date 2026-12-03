@@ -38,7 +38,8 @@ against each other:
    ``extract/headers/{castxml,clang}/``) with :mod:`ast`: which keyword each
    backend actually passes when it constructs one of those dataclasses, and
    whether the value is a real expression or a hardcoded literal (a
-   ``size_bits=None`` or ``is_opaque=False`` is *not* extraction).
+   ``size_bits=None`` or ``is_opaque=False`` is *not* extraction). A known
+   post-construction site can also supply evidence for its declaration type.
 
 ``tests/test_backend_capability_matrix.py`` asserts the two agree, and that
 every model field is covered exactly once — so a backend that starts (or stops)
