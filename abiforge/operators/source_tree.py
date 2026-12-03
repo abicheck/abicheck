@@ -77,6 +77,7 @@ SOURCE_TREE_OPERATORS: tuple[EditOp, ...] = (
         "a surface no installed header declares",
         "COMPATIBLE_WITH_RISK",
         "COMPATIBLE_WITH_RISK",
+        edit_classes=("class_virtual/key_function_change",),
     ),
     _op(
         "tree_private_declaration_exported",
@@ -91,6 +92,7 @@ SOURCE_TREE_OPERATORS: tuple[EditOp, ...] = (
         "whether it is public API",
         "COMPATIBLE_WITH_RISK",
         "COMPATIBLE_WITH_RISK",
+        edit_classes=("function/export_declaration_mismatch",),
     ),
     _op(
         "tree_type_definition_diverges_per_tu",
@@ -123,6 +125,7 @@ SOURCE_TREE_OPERATORS: tuple[EditOp, ...] = (
         "change, never its definition",
         "COMPATIBLE",
         "COMPATIBLE_WITH_RISK",
+        edit_classes=("struct/declaration_text_only",),
     ),
 )
 
@@ -153,6 +156,7 @@ SOURCE_TREE_OPERATORS += (
         "unchanged, so only code naming the old type breaks",
         "API_BREAK",
         "API_BREAK",
+        edit_classes=("struct/pointee_rename",),
     ),
     EditOp(
         "tree_private_pointee_type_renamed",
@@ -166,5 +170,6 @@ SOURCE_TREE_OPERATORS += (
         verdict_max="API_BREAK",
         touches=("tree.privref", "tree.priv"),
         precondition=needs_clang_replay,
+        edit_classes=("struct/pointee_rename",),
     ),
 )

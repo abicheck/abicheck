@@ -83,6 +83,7 @@ _HEADER = (
         precondition=_not_32,
         rebuild=_with(bits=32),
         **_BINARY,
+        constructs=("compile_option",),
     ),
     _op(
         "rebuild_x32",
@@ -131,6 +132,7 @@ _DYNAMIC = (
         host_arch=_X86_HOSTS,
         **_RISK,
         **_BINARY,
+        edit_classes=("function/body_change",),
     ),
     _op(
         "writable_executable_segment",
@@ -141,6 +143,7 @@ _DYNAMIC = (
         expected=frozenset({"WRITABLE_EXECUTABLE_SEGMENT"}),
         **_RISK,
         **_BINARY,
+        edit_classes=("function/body_change",),
     ),
     _op(
         "init_fini_dropped",
@@ -276,6 +279,7 @@ _TOOLCHAIN = (
             ),
         ),
         verdict_min="COMPATIBLE_WITH_RISK",
+        edit_classes=("variable/alignment_change",),
     ),
 )
 
@@ -322,6 +326,7 @@ _IMPORTS = (
         expected=frozenset({"IMPORTED_SYMBOL_ADDED"}),
         **_AT_MOST_RISK,
         **_BINARY,
+        edit_classes=("function/body_change",),
     ),
     _op(
         "glibc_version_required_added",
@@ -337,6 +342,7 @@ _IMPORTS = (
         expected=frozenset({"IMPORTED_SYMBOL_ADDED", "SYMBOL_VERSION_REQUIRED_ADDED"}),
         **_RISK,
         **_BINARY,
+        edit_classes=("function/body_change",),
     ),
     _op(
         "glibc_older_version_required",
@@ -378,6 +384,7 @@ _IMPORTS = (
         host_arch=_X86_HOSTS,
         **_AT_MOST_RISK,
         **_BINARY,
+        edit_classes=("function/body_change",),
     ),
 )
 
@@ -398,6 +405,7 @@ _EXPORTS = (
         expected=frozenset({"FUNC_ADDED", "ABI_SURFACE_EXPLOSION"}),
         **_COMPAT_ONLY,
         **_BINARY,
+        edit_classes=("function/function_added",),
     ),
     _op(
         "unversioned_export_added",
@@ -416,6 +424,7 @@ _EXPORTS = (
         expected=frozenset({"FUNC_ADDED", "UNVERSIONED_EXPORTED_SYMBOL"}),
         **_AT_MOST_RISK,
         **_BINARY,
+        edit_classes=("function/version_change",),
     ),
     _op(
         "declared_but_not_exported",
@@ -425,6 +434,7 @@ _EXPORTS = (
         "consumer that calls it fails to link; built consumers are unaffected",
         expected=frozenset({"PUBLIC_NOT_EXPORTED"}),
         **_AT_MOST_RISK,
+        edit_classes=("function/export_declaration_mismatch",),
     ),
     _op(
         "exported_but_undeclared",
@@ -449,6 +459,7 @@ _EXPORTS = (
         ),
         verdict_min="API_BREAK",
         verdict_max="API_BREAK",
+        edit_classes=("function/export_declaration_mismatch",),
     ),
     _op(
         "export_localized_header_kept",
@@ -568,6 +579,7 @@ _ALT = (
         host_arch=_X86_HOSTS,
         **_COMPAT_ONLY,
         **_BINARY,
+        edit_classes=("function/body_change",),
     ),
     _alt(
         "static_tls_removed",
@@ -593,6 +605,7 @@ _ALT = (
         expected=frozenset({"IFUNC_REMOVED"}),
         **_AT_MOST_RISK,
         **_BINARY,
+        edit_classes=("function/symbol_type_change",),
     ),
     _alt(
         "imported_symbol_removed",
@@ -602,6 +615,7 @@ _ALT = (
         expected=frozenset({"IMPORTED_SYMBOL_REMOVED"}),
         **_COMPAT_ONLY,
         **_BINARY,
+        edit_classes=("function/body_change",),
     ),
     _alt(
         "glibc_version_requirement_dropped",
@@ -614,6 +628,7 @@ _ALT = (
         ),
         **_COMPAT_ONLY,
         **_BINARY,
+        edit_classes=("function/body_change",),
     ),
     _alt(
         "fortified_call_dropped",
@@ -630,6 +645,7 @@ _ALT = (
         expected=frozenset({"FORTIFY_SOURCE_WEAKENED"}),
         **_RISK,
         **_BINARY,
+        edit_classes=("function/body_change",),
     ),
     _alt(
         "empty_version_node_dropped",
@@ -666,6 +682,7 @@ _ALT = (
             ),
         ),
         **_BINARY,
+        edit_classes=("function/function_renamed",),
     ),
     _alt(
         "returned_struct_grew_past_registers",
@@ -680,6 +697,7 @@ _ALT = (
         expected=frozenset({"STRUCT_RETURN_CONVENTION_CHANGED"}),
         precondition=_x86_64,
         host_arch=_X86_HOSTS,
+        edit_classes=("struct/insert_tail_shifts",),
     ),
     _alt(
         "long_double_made_64bit",
@@ -709,6 +727,7 @@ _ALT = (
         expected=frozenset({"INTEGER_MODEL_CHANGED"}),
         precondition=_x86_64,
         host_arch=_X86_HOSTS,
+        edit_classes=("typedef/retarget_size_change",),
     ),
     _alt(
         "time_bits_64",
@@ -754,6 +773,7 @@ _ALT = (
             ),
         ),
         **_BINARY,
+        edit_classes=("function/visibility_change",),
     ),
 )
 
@@ -801,6 +821,7 @@ _CXX = (
         **_RISK,
         **_BINARY,
         precondition=_elf,
+        edit_classes=("function/function_removed",),
     ),
     _xa(
         "std_string_abi_flipped",
@@ -831,6 +852,7 @@ _CXX = (
         expected=frozenset({"VALUE_ABI_TRAIT_CHANGED"}),
         precondition=_x86_64,
         host_arch=_X86_HOSTS,
+        edit_classes=("struct/record_triviality_change",),
     ),
     _xa(
         "internal_type_grew",
@@ -843,6 +865,7 @@ _CXX = (
         "lib::detail::Impl is internal by name, yet lib::Holder embeds it by "
         "value: its growth moves Holder::x",
         expected=frozenset({"INTERNAL_TYPE_LEAKS_VIA_PUBLIC_API"}),
+        edit_classes=("struct/retype_grows",),
     ),
     _xa(
         "header_inline_removed",
@@ -878,6 +901,7 @@ _CXX = (
         "walk<float> is no longer instantiated: consumers whose inlined "
         "sum_range<float> calls it fail to load",
         expected=frozenset({"INTERNAL_TEMPLATE_LEAKS_VIA_PUBLIC_API"}),
+        edit_classes=("template/instantiation_dropped",),
     ),
     _op(
         "gnu_unique_static_added",
@@ -904,6 +928,7 @@ _CXX = (
         **_AT_MOST_RISK,
         **_BINARY,
         precondition=_elf,
+        edit_classes=("function/function_added",),
     ),
     _op(
         "allocator_replacement_added",
@@ -923,6 +948,7 @@ _CXX = (
         **_RISK,
         **_BINARY,
         precondition=_elf,
+        edit_classes=("function/function_added",),
     ),
     _op(
         "std_template_instance_exported",
@@ -948,6 +974,7 @@ _CXX = (
         **_AT_MOST_RISK,
         **_BINARY,
         precondition=_elf,
+        edit_classes=("function/function_added",),
     ),
     _op(
         "class_rtti_became_protected",
@@ -965,6 +992,7 @@ _CXX = (
         verdict_min="COMPATIBLE_WITH_RISK",
         **_BINARY,
         precondition=_elf,
+        edit_classes=("class_virtual/vtable_symbol_visibility",),
     ),
 )
 

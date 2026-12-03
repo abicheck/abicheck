@@ -125,6 +125,7 @@ SOURCE_EVIDENCE_OPERATORS: tuple[EditOp, ...] = (
         "binaries keep passing 4, a rebuilt consumer passes 8",
         "COMPATIBLE_WITH_RISK",
         "API_BREAK",
+        edit_classes=("function/default_argument_changed",),
     ),
     _op(
         "src_inline_body_changed",
@@ -147,6 +148,7 @@ SOURCE_EVIDENCE_OPERATORS: tuple[EditOp, ...] = (
         "reaches only rebuilt consumers",
         "COMPATIBLE_WITH_RISK",
         "COMPATIBLE_WITH_RISK",
+        edit_classes=("template/definition_changed",),
     ),
     _op(
         "src_uninstantiated_template_removed",
@@ -158,6 +160,7 @@ SOURCE_EVIDENCE_OPERATORS: tuple[EditOp, ...] = (
         "goes; a consumer instantiating it no longer compiles",
         "API_BREAK",
         "API_BREAK",
+        edit_classes=("template/template_removed",),
     ),
     _op(
         "src_public_entry_calls_internal",
@@ -170,6 +173,7 @@ SOURCE_EVIDENCE_OPERATORS: tuple[EditOp, ...] = (
         "no declaration changed",
         "COMPATIBLE",
         "COMPATIBLE_WITH_RISK",
+        edit_classes=("function/body_change",),
     ),
     _op(
         "src_public_entry_depends_on_hidden",
@@ -185,6 +189,7 @@ SOURCE_EVIDENCE_OPERATORS: tuple[EditOp, ...] = (
         "changed",
         "COMPATIBLE",
         "COMPATIBLE_WITH_RISK",
+        edit_classes=("function/body_change",),
     ),
     _op(
         "src_virtual_dispatch_target_added",
@@ -197,6 +202,7 @@ SOURCE_EVIDENCE_OPERATORS: tuple[EditOp, ...] = (
         "and vtables are unchanged",
         "COMPATIBLE",
         "COMPATIBLE_WITH_RISK",
+        edit_classes=("class_virtual/polymorphic_class_added",),
     ),
     _op(
         "src_public_function_added",
@@ -209,6 +215,7 @@ SOURCE_EVIDENCE_OPERATORS: tuple[EditOp, ...] = (
         "COMPATIBLE",
         "COMPATIBLE",
         precondition=needs_sources,
+        edit_classes=("function/function_added",),
     ),
     _op(
         "src_public_function_removed",
@@ -221,6 +228,7 @@ SOURCE_EVIDENCE_OPERATORS: tuple[EditOp, ...] = (
         "BREAKING",
         None,
         precondition=needs_sources,
+        edit_classes=("function/function_removed",),
     ),
     _op(
         "src_undocumented_export_added",
@@ -234,5 +242,6 @@ SOURCE_EVIDENCE_OPERATORS: tuple[EditOp, ...] = (
         "COMPATIBLE",
         "COMPATIBLE_WITH_RISK",
         precondition=needs_sources,
+        edit_classes=("function/export_declaration_mismatch",),
     ),
 )

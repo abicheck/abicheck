@@ -413,6 +413,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         "appending a member grows sizeof(struct rec)",
         any_of=(frozenset({"TYPE_SIZE_CHANGED"}),),
         touches=("struct.rec",),
+        edit_classes=("struct/insert_tail_shifts",),
     ),
     EditOp(
         "struct_remove_trailing_field",
@@ -424,6 +425,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
             frozenset({"TYPE_SIZE_CHANGED"}),
         ),
         touches=("struct.rec",),
+        edit_classes=("struct/remove_tail_shifts",),
     ),
     EditOp(
         "struct_swap_fields",
@@ -432,6 +434,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         "swapping members moves field offsets",
         any_of=(frozenset({"TYPE_FIELD_OFFSET_CHANGED"}),),
         touches=("struct.point",),
+        edit_classes=("struct/reorder",),
     ),
     EditOp(
         "struct_field_widen",
@@ -459,6 +462,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
             ),
         ),
         touches=("struct.point",),
+        edit_classes=("struct/retype_grows",),
     ),
     EditOp(
         "struct_array_grow",
@@ -467,6 +471,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         "char[8] -> char[16] grows the struct",
         any_of=(frozenset({"TYPE_SIZE_CHANGED"}),),
         touches=("struct.rec",),
+        edit_classes=("struct/array_grow_shifts",),
     ),
     # enums
     EditOp(
@@ -478,6 +483,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE_WITH_RISK",
         touches=("enum.color",),
+        edit_classes=("enum/enumerator_appended",),
     ),
     EditOp(
         "enum_replace_member_with_aliases",
@@ -488,6 +494,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         "BLUE disappears and two new names share its old value",
         expected=frozenset({"ENUM_MEMBER_ADDED", "ENUM_MEMBER_REMOVED"}),
         touches=("enum.color",),
+        edit_classes=("enum/enumerator_removed",),
     ),
     EditOp(
         "enum_remove_member",
@@ -496,6 +503,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         "removing an enumerator breaks users of that name",
         expected=frozenset({"ENUM_MEMBER_REMOVED"}),
         touches=("enum.color",),
+        edit_classes=("enum/enumerator_removed",),
     ),
     EditOp(
         "enum_change_value",
@@ -504,6 +512,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         "changing an enumerator's value changes meaning of stored values",
         expected=frozenset({"ENUM_MEMBER_VALUE_CHANGED"}),
         touches=("enum.color",),
+        edit_classes=("enum/enumerator_value_changed",),
     ),
     EditOp(
         "enum_class_append",
@@ -514,6 +523,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE_WITH_RISK",
         touches=("enum.mode",),
+        edit_classes=("enum_class/enumerator_appended",),
     ),
     EditOp(
         "enum_class_remove",
@@ -522,6 +532,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         "removing an enum class enumerator breaks users of that name",
         expected=frozenset({"ENUM_MEMBER_REMOVED"}),
         touches=("enum.mode",),
+        edit_classes=("enum_class/enumerator_removed",),
     ),
     EditOp(
         "enum_class_change_value",
@@ -530,6 +541,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         "changing an enum class enumerator's value changes stored meaning",
         expected=frozenset({"ENUM_MEMBER_VALUE_CHANGED"}),
         touches=("enum.mode",),
+        edit_classes=("enum_class/enumerator_value_changed",),
     ),
     # typedefs
     EditOp(
@@ -540,6 +552,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         any_of=(frozenset({"TYPEDEF_BASE_CHANGED"}),),
         verdict_min="API_BREAK",
         touches=("typedef.handle",),
+        edit_classes=("typedef/retarget_size_change",),
     ),
     # functions
     EditOp(
@@ -550,6 +563,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"FUNC_PARAMS_CHANGED"}),
         rules=(_binary_mangled("FUNC_PARAMS_CHANGED"),),
         touches=("func.add",),
+        edit_classes=("function/param_retyped",),
     ),
     EditOp(
         "params_reordered",
@@ -561,6 +575,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"FUNC_PARAMS_CHANGED"}),
         rules=(_binary_mangled("FUNC_PARAMS_CHANGED"),),
         touches=("func.fill",),
+        edit_classes=("function/params_reordered",),
     ),
     EditOp(
         "func_param_append",
@@ -570,6 +585,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"FUNC_PARAMS_CHANGED"}),
         rules=(_binary_mangled("FUNC_PARAMS_CHANGED"),),
         touches=("func.add",),
+        edit_classes=("function/param_added",),
     ),
     EditOp(
         "func_param_remove",
@@ -579,6 +595,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"FUNC_PARAMS_CHANGED"}),
         rules=(_binary_mangled("FUNC_PARAMS_CHANGED"),),
         touches=("func.add",),
+        edit_classes=("function/param_removed",),
     ),
     EditOp(
         "func_return_type_change",
@@ -587,6 +604,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         "return type change alters the function's ABI",
         expected=frozenset({"FUNC_RETURN_CHANGED"}),
         touches=("func.count",),
+        edit_classes=("function/return_retyped",),
     ),
     EditOp(
         "func_remove",
@@ -613,6 +631,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
             ),
         ),
         witnesses=1,
+        edit_classes=("function/function_removed",),
     ),
     EditOp(
         "func_add",
@@ -623,6 +642,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE",
         touches=("func.make",),
+        edit_classes=("function/function_added",),
     ),
     EditOp(
         "func_out_of_line_to_inline",
@@ -644,6 +664,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         ),
         verdict_min="BREAKING",
         touches=("func.twice",),
+        edit_classes=("function/became_inline",),
     ),
     # PARAM_RENAMED is the taxonomy's source-level risk (COMPATIBLE_WITH_RISK),
     # not a binary change: the ceiling is the risk verdict, never a breaking one.
@@ -656,6 +677,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="NO_CHANGE",
         verdict_max="COMPATIBLE_WITH_RISK",
         touches=("func.add",),
+        edit_classes=("function/param_renamed",),
     ),
     # variables
     EditOp(
@@ -675,6 +697,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
             ),
         ),
         touches=("var.counter",),
+        edit_classes=("variable/size_grows",),
     ),
     # benign
     EditOp(
@@ -685,6 +708,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="NO_CHANGE",
         verdict_max="NO_CHANGE",
         touches=("func.scale",),
+        edit_classes=("function/declaration_text_only",),
     ),
     EditOp(
         "reorder_declarations",
@@ -694,6 +718,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="NO_CHANGE",
         verdict_max="NO_CHANGE",
         touches=("func.add", "func.scale"),
+        edit_classes=("function/declaration_text_only",),
     ),
     EditOp(
         "static_inline_helper_added",
@@ -733,6 +758,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
             ),
         ),
         touches=("shape.area",),
+        edit_classes=("class_virtual/vfunc_inserted",),
     ),
     EditOp(
         "virtual_reorder",
@@ -769,6 +795,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
                 why="shape_area's signature and body are unchanged",
             ),
         ),
+        edit_classes=("class_virtual/vfunc_reordered",),
     ),
     EditOp(
         "virtual_remove",
@@ -778,6 +805,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"FUNC_VIRTUAL_REMOVED"}),
         rules=(_binary_mangled("FUNC_VIRTUAL_REMOVED"),),
         touches=("shape.kind",),
+        edit_classes=("class_virtual/vfunc_removed",),
     ),
     EditOp(
         "virtual_become_pure",
@@ -791,6 +819,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         ),
         rules=(_binary_mangled("FUNC_VIRTUAL_BECAME_PURE", "TYPE_BECAME_ABSTRACT"),),
         touches=("shape.kind",),
+        edit_classes=("class_virtual/vfunc_became_pure",),
     ),
     EditOp(
         "method_const_drop",
@@ -800,6 +829,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"FUNC_CV_CHANGED"}),
         rules=(_binary_mangled("FUNC_CV_CHANGED"),),
         touches=("shape.area",),
+        edit_classes=("class_virtual/vfunc_signature_changed",),
     ),
     EditOp(
         "method_noexcept_add",
@@ -813,6 +843,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="API_BREAK",
         verdict_max="API_BREAK",
         touches=("shape.area",),
+        edit_classes=("class_virtual/vfunc_exception_spec_change",),
     ),
     EditOp(
         "base_class_add",
@@ -821,6 +852,8 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         "adding a base class changes the layout and base set",
         expected=frozenset({"TYPE_BASE_CHANGED"}),
         touches=("shape.open",),
+        constructs=("inheritance",),
+        edit_classes=("inheritance/base_add_nonvirtual",),
     ),
     EditOp(
         "template_default_arg_change",
@@ -830,6 +863,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         any_of=(frozenset({"TEMPLATE_PARAM_DEFAULT_CHANGED"}),),
         verdict_min="API_BREAK",
         touches=("buf.decl",),
+        edit_classes=("template/default_argument_change",),
     ),
     # --- config-sensitive edits: the expectation is a function of the config
     EditOp(
@@ -852,6 +886,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
             ),
         ),
         touches=("enum.color",),
+        edit_classes=("enum/range_exceeds_underlying",),
     ),
     EditOp(
         "struct_array_shrink_in_padding",
@@ -875,6 +910,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
             ),
         ),
         touches=("struct.rec",),
+        edit_classes=("struct/array_shrink_absorbed",),
     ),
     EditOp(
         "func_lose_default_visibility",
@@ -896,6 +932,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
             ),
         ),
         touches=("func.count", "hidden.slot"),
+        edit_classes=("function/visibility_change",),
     ),
     EditOp(
         "enum_underlying_narrow",
@@ -916,6 +953,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
             ),
         ),
         touches=("enum.color",),
+        edit_classes=("enum_fixed_underlying/underlying_type_change",),
     ),
     EditOp(
         "enum_class_underlying_narrow",
@@ -924,6 +962,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         "a scoped enum's implicit int becomes unsigned char (-fshort-enums never applies)",
         any_of=(_ENUM_SIZE,),
         touches=("enum.mode",),
+        edit_classes=("enum_class/underlying_type_change",),
     ),
     EditOp(
         "no_unique_address_added",
@@ -988,6 +1027,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         # -fshort-enums changes no header text in a stripped dump: DWARF or
         # build data records the flag (as for -fpack-struct).
         carrier=BUILD_RECORD,
+        edit_classes=("enum/underlying_type_change",),
     ),
     EditOp(
         "rebuild_pack_struct",
@@ -1034,6 +1074,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         # -fpack-struct changes no header text: only a DWARF or build-data side
         # records it (the stripped {B,H} dump is built without it).
         carrier=frozenset({"D", "BD"}),
+        edit_classes=("struct/packing_change",),
     ),
     EditOp(
         "rebuild_cxx11_abi_off",
@@ -1079,6 +1120,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         verdict_max="NO_CHANGE",
         precondition=_all(_gnu, _visibility_attr, _not_already("visibility", "hidden")),
         rebuild=_with(visibility="hidden"),
+        constructs=("compile_option",),
     ),
     EditOp(
         "rebuild_optimized",
@@ -1097,6 +1139,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
             BinaryLicence("stack_chk_fail_dropped", "COMPATIBLE_WITH_RISK"),
             BinaryLicence("runtime_floor_raised", "COMPATIBLE_WITH_RISK"),
         ),
+        constructs=("compile_option",),
     ),
 )
 

@@ -54,5 +54,6 @@ DEPENDENCY_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="BREAKING",
         precondition=needs_follow_deps,
         touches=("elf.extra",),
+        edit_classes=("function/body_change",),
     ),
 )

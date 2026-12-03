@@ -122,6 +122,7 @@ _SPECIFIERS = (
         expected=frozenset({"FUNC_OVERRIDE_SPECIFIER_ADDED"}),
         **_COMPAT_ONLY,
         **_HEADERS,
+        edit_classes=("class_virtual/override_specifier_change",),
     ),
     _op(
         "member_noexcept_removed",
@@ -222,6 +223,7 @@ _SPECIFIERS = (
         ),
         **_SOURCE_BREAK,
         **_HEADERS,
+        edit_classes=("enum/scoped_change",),
     ),
     _op(
         "enum_lost_scoped",
@@ -235,6 +237,7 @@ _SPECIFIERS = (
         expected=frozenset({"ENUM_LOST_SCOPED"}),
         verdict_min="COMPATIBLE_WITH_RISK",
         **_HEADERS,
+        edit_classes=("enum_class/scoped_change",),
     ),
 )
 
@@ -325,6 +328,7 @@ _MEMBERS = (
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE_WITH_RISK",
         **_BINARY,
+        edit_classes=("function/overload_added",),
     ),
     _op(
         "pure_virtual_added",
@@ -357,6 +361,7 @@ _MEMBERS = (
             ),
         ),
         **_BINARY,
+        edit_classes=("class_virtual/pure_vfunc_added",),
     ),
 )
 
@@ -414,6 +419,7 @@ _LINKAGE = (
                 "(diff_elf_layout requires an ELF snapshot)",
             ),
         ),
+        edit_classes=("inheritance/base_became_virtual",),
     ),
     _op(
         "bases_reordered",
@@ -422,6 +428,7 @@ _LINKAGE = (
         "swapping bases swaps their subobject offsets and the primary vtable",
         expected=frozenset({"BASE_CLASS_POSITION_CHANGED"}),
         any_of=(frozenset({"BASE_CLASS_OFFSET_CHANGED"}),),
+        edit_classes=("inheritance/base_reorder",),
     ),
     _op(
         "primary_base_grew",
@@ -451,6 +458,7 @@ _LINKAGE = (
             ),
         ),
         **_BINARY,
+        edit_classes=("inheritance/base_layout_changed",),
     ),
     _op(
         "vptr_introduced",
@@ -463,6 +471,11 @@ _LINKAGE = (
         "a first virtual adds a vptr at offset 0: a moves and the size grows; "
         "the existing get() itself became virtual",
         expected=frozenset({"VPTR_INTRODUCED", "FUNC_VIRTUAL_ADDED"}),
+        constructs=(
+            "class",
+            "class_virtual",
+        ),
+        edit_classes=("class_virtual/became_polymorphic",),
     ),
     _op(
         "method_became_pure_virtual",
@@ -552,6 +565,7 @@ _QUALIFIERS = (
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE_WITH_RISK",
         **_HEADERS,
+        edit_classes=("class_virtual/vfunc_lost_pure",),
     ),
     _op(
         "override_specifier_removed",
@@ -562,6 +576,7 @@ _QUALIFIERS = (
         expected=frozenset({"FUNC_OVERRIDE_SPECIFIER_REMOVED"}),
         **_RISK,
         **_HEADERS,
+        edit_classes=("class_virtual/override_specifier_change",),
     ),
 )
 
@@ -620,6 +635,8 @@ _DEFAULTS = (
         expected=frozenset({"PARAM_DEFAULT_VALUE_CHANGED"}),
         **_COMPAT_ONLY,
         **_HEADERS,
+        constructs=("function",),
+        edit_classes=("function/default_argument_changed",),
     ),
     _op(
         "param_default_value_removed",
@@ -631,6 +648,8 @@ _DEFAULTS = (
         expected=frozenset({"PARAM_DEFAULT_VALUE_REMOVED"}),
         **_SOURCE_BREAK,
         **_HEADERS,
+        constructs=("function",),
+        edit_classes=("function/default_argument_changed",),
     ),
     _op(
         "param_restrict_removed",
@@ -646,6 +665,8 @@ _DEFAULTS = (
         expected=frozenset({"PARAM_RESTRICT_CHANGED"}),
         **_COMPAT_ONLY,
         **_HEADERS,
+        constructs=("function",),
+        edit_classes=("function/param_qualifier_change",),
     ),
     _op(
         "extern_c_linkage_removed",
@@ -661,6 +682,8 @@ _DEFAULTS = (
         expected=frozenset({"FUNC_LANGUAGE_LINKAGE_CHANGED"}),
         rules=(_binary_mangled("FUNC_LANGUAGE_LINKAGE_CHANGED"),),
         **_BINARY,
+        constructs=("function",),
+        edit_classes=("function/language_linkage_change",),
     ),
 )
 
@@ -679,6 +702,7 @@ _SHAPES = (
         expected=frozenset({"FUNC_VIRTUAL_NOEXCEPT_ADDED", "FUNC_NOEXCEPT_ADDED"}),
         **_SOURCE_BREAK,
         **_HEADERS,
+        edit_classes=("class_virtual/vfunc_exception_spec_change",),
     ),
     _op(
         "converting_ctor_overload_added",
@@ -735,6 +759,7 @@ _SHAPES = (
             ),
         ),
         **_BINARY,
+        edit_classes=("inheritance/base_add_virtual",),
     ),
     _op(
         "field_added_in_tail_padding",
@@ -784,6 +809,7 @@ _SHAPES = (
             ),
         ),
         **_COMPAT_ONLY,
+        edit_classes=("struct/insert_tail_absorbed",),
     ),
     _op(
         "field_inserted_in_padding",
@@ -816,6 +842,7 @@ _SHAPES = (
             ),
         ),
         **_COMPAT_ONLY,
+        edit_classes=("struct/insert_middle_absorbed",),
     ),
     _op(
         "field_removed_without_shrink",
@@ -843,6 +870,7 @@ _SHAPES = (
             ),
         ),
         touches=("x.rmpad",),
+        edit_classes=("struct/remove_middle_absorbed",),
     ),
     _op(
         "default_argument_added",
@@ -855,6 +883,7 @@ _SHAPES = (
         expected=frozenset(),
         verdict_min="NO_CHANGE",
         verdict_max="COMPATIBLE",
+        edit_classes=("function/default_argument_changed",),
     ),
     _op(
         "func_became_extern_c",
@@ -870,6 +899,7 @@ _SHAPES = (
         expected=frozenset({"FUNC_LANGUAGE_LINKAGE_CHANGED"}),
         rules=(_binary_mangled("FUNC_LANGUAGE_LINKAGE_CHANGED"),),
         **_BINARY,
+        edit_classes=("function/language_linkage_change",),
     ),
     _op(
         "source_only_export_added",
@@ -917,6 +947,7 @@ _SHAPES = (
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE_WITH_RISK",
         **_BINARY,
+        edit_classes=("function/export_declaration_mismatch",),
     ),
 )
 

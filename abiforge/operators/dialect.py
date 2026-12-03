@@ -87,6 +87,8 @@ DIALECT_OPERATORS: tuple[EditOp, ...] = (
             _untouched("dl_take", "a u8 literal's element is char until C++20"),
             _KEEP,
         ),
+        constructs=("function",),
+        edit_classes=("function/exception_spec_change",),
     ),
     EditOp(
         "dialect_cxx20_char8_t_parameter",
@@ -116,6 +118,8 @@ DIALECT_OPERATORS: tuple[EditOp, ...] = (
             _untouched("dl_register", "its type is the same in C++17 and C++20"),
             _KEEP,
         ),
+        constructs=("function",),
+        edit_classes=("function/param_retyped",),
     ),
     EditOp(
         "dialect_rebuild_cxx23_control",
@@ -144,5 +148,6 @@ DIALECT_OPERATORS: tuple[EditOp, ...] = (
             _untouched("dl_take", "its type is the same in C++20 and later"),
             _KEEP,
         ),
+        constructs=("compile_option",),
     ),
 )
