@@ -35,7 +35,7 @@ with the caller's `SymbolIdentityIndex`.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -45,7 +45,7 @@ from ..model.cc_attributes import is_cc_attribute
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.fact import Fact
 from ..model.identity import EntityKind
-from ..model.return_evidence import CLANG_CONTEXTUAL_RETURN, contextual_return_spelling
+from ..model.return_evidence import CLANG_CONTEXTUAL_RETURN
 from ..model.semantic_ir import CanonicalEntity, SemanticIR
 from ..model.semantic_ir_function_signature import with_declaration_signature
 from ..model.semantic_ir_index import SemanticIRIndex
@@ -62,9 +62,10 @@ from ..name_classification import (
 )
 from .declined_comparisons import record_declined
 from .detection_memo import memoized
+from .function_signature_context import contextual_signature
 from .noexcept_change import noexcept_changes
 from .parameter_facts import ParameterView, parameter_view
-from .parameter_spellings import enum_parameter_spellings, paired_parameter_spellings
+from .parameter_spellings import paired_parameter_spellings
 from .typedef_respelling import all_respelled
 
 if TYPE_CHECKING:
@@ -169,24 +170,15 @@ class FunctionSignatureIndex:
         if entry[1] is None:
             entry[1] = signature_of(entry[0])
         sig: FunctionSignature = entry[1]
-        uses_enum_context = bool(self.enum_names) and fn.is_extern_c
         identities = fn.return_type_identities_fact
-        has_contextual_return = (
-            identities is not None and identities.producer == CLANG_CONTEXTUAL_RETURN
-        )
-        if not uses_enum_context and not has_contextual_return:
+        if not (self.enum_names and fn.is_extern_c) and (
+            identities is None or identities.producer != CLANG_CONTEXTUAL_RETURN
+        ):
             return sig
         cached = self.contextual_views.get(id(fn))
         if cached is not None and cached[0] is fn:
             return cached[1]
-        resolved = (
-            enum_parameter_spellings(fn, self.enum_names) if uses_enum_context else None
-        )
-        ret = contextual_return_spelling(fn) if has_contextual_return else None
-        if resolved or ret is not None:
-            sig = replace(
-                sig, resolved_enum_types=resolved, resolved_return_spelling=ret
-            )
+        sig = contextual_signature(sig, fn, self.enum_names)
         self.contextual_views[id(fn)] = (fn, sig)
         return sig
 
