@@ -43,19 +43,19 @@
       "type_added": 2
     },
     "P1_protobuf_patch": {
-      "exported_object_alignment_reduced": 8,
-      "func_added": 90,
-      "glibcxx_dual_abi_flip_detected": 1,
+      "exported_not_public": 3662,
+      "func_added_elf_only (not evaluated)": 92,
+      "func_removed_elf_only (not evaluated)": 92,
       "imported_symbol_added": 326,
       "imported_symbol_removed": 323,
       "needed_added": 49,
       "needed_removed": 49,
-      "soname_bump_unnecessary": 2,
+      "public_not_exported": 2226,
+      "soname_bump_unnecessary": 5,
       "soname_changed": 5,
-      "symbol_leaked_from_dependency_changed": 6,
-      "unnamed_type_in_public_abi": 6,
-      "versioned_symbol_scheme_detected": 3,
-      "visibility_leak": 3
+      "unnamed_type_in_public_abi (not evaluated)": 6,
+      "var_added_elf_only (not evaluated)": 6,
+      "var_removed_elf_only (not evaluated)": 6
     },
     "P2_protobuf_major": {
       "exported_object_alignment_reduced": 86,
