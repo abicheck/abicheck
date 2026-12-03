@@ -15,7 +15,7 @@ from typing import Any
 
 from abicheck.model import AbiSnapshot
 from abicheck.serialization import snapshot_from_dict
-from abicheck.storage.snapshot_encode import snapshot_to_dict
+from abicheck.storage.snapshot_codec import snapshot_to_dict
 
 
 def _strip_fact_keys(node: Any) -> Any:

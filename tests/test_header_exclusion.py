@@ -352,7 +352,7 @@ class TestAnExclusionIsRecordedAsReducedEvidence:
         the comparability check that refuses an asymmetric pair has nothing to
         refuse on."""
         from abicheck.serialization import snapshot_from_dict
-        from abicheck.storage.snapshot_encode import snapshot_to_dict
+        from abicheck.storage.snapshot_codec import snapshot_to_dict
 
         restored = snapshot_from_dict(snapshot_to_dict(self._snap(("a.h", "b.h"))))
         assert restored.excluded_header_patterns == ("a.h", "b.h")
@@ -360,7 +360,7 @@ class TestAnExclusionIsRecordedAsReducedEvidence:
     def test_a_pre_v47_snapshot_loads_as_no_exclusions(self) -> None:
         """Which is correct for every such snapshot: the flag did not exist."""
         from abicheck.serialization import snapshot_from_dict
-        from abicheck.storage.snapshot_encode import snapshot_to_dict
+        from abicheck.storage.snapshot_codec import snapshot_to_dict
 
         d = snapshot_to_dict(self._snap())
         d.pop("excluded_header_patterns", None)
@@ -709,7 +709,7 @@ class TestAModelessSnapshotIsAmbiguousNotNative:
         """A snapshot as a v47 reader would hand it back: patterns, no rule."""
         from abicheck.model import AbiSnapshot
         from abicheck.serialization import snapshot_from_dict
-        from abicheck.storage.snapshot_encode import snapshot_to_dict
+        from abicheck.storage.snapshot_codec import snapshot_to_dict
 
         d = snapshot_to_dict(
             AbiSnapshot(
@@ -787,7 +787,7 @@ class TestAnUnrecognisedMatchingRuleIsNotTakenAtItsWord:
     def test_an_unknown_rule_loads_as_unknown(self, bogus):
         from abicheck.model import AbiSnapshot
         from abicheck.serialization import snapshot_from_dict
-        from abicheck.storage.snapshot_encode import snapshot_to_dict
+        from abicheck.storage.snapshot_codec import snapshot_to_dict
 
         d = snapshot_to_dict(
             AbiSnapshot(library="l", version="1", excluded_header_patterns=("a.h",))
@@ -801,7 +801,7 @@ class TestAnUnrecognisedMatchingRuleIsNotTakenAtItsWord:
         the claim above and refuse every comparison."""
         from abicheck.model import AbiSnapshot
         from abicheck.serialization import snapshot_from_dict
-        from abicheck.storage.snapshot_encode import snapshot_to_dict
+        from abicheck.storage.snapshot_codec import snapshot_to_dict
 
         d = snapshot_to_dict(
             AbiSnapshot(library="l", version="1", excluded_header_patterns=("a.h",))
@@ -815,7 +815,7 @@ class TestAnUnrecognisedMatchingRuleIsNotTakenAtItsWord:
         from abicheck.errors import ScopeMismatchError
         from abicheck.model import AbiSnapshot
         from abicheck.serialization import snapshot_from_dict
-        from abicheck.storage.snapshot_encode import snapshot_to_dict
+        from abicheck.storage.snapshot_codec import snapshot_to_dict
 
         def bogus(version):
             d = snapshot_to_dict(

@@ -22,7 +22,7 @@ from abicheck.storage.legacy_sections import (
     split_legacy_document,
 )
 from abicheck.storage.package import SECTION_KINDS
-from abicheck.storage.snapshot_runtime_only import RUNTIME_ONLY_SNAPSHOT_FIELDS
+from abicheck.storage.snapshot_codec import RUNTIME_ONLY_SNAPSHOT_FIELDS
 
 #: Legacy omissions outside the flat encoder's runtime-only field inventory.
 _NEVER_IN_A_DOCUMENT = (

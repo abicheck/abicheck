@@ -522,7 +522,7 @@ def _stored_file_snapshot_evidence(
         from_sectioned_document,
         is_sectioned_document,
     )
-    from .storage.snapshot_schema_versions import (
+    from .storage.snapshot_codec import (
         _MIN_SCHEMA_VERSION_REQUIRING_HARD_REJECTION,
         SCHEMA_VERSION as SNAPSHOT_SCHEMA_VERSION,
     )

@@ -25,8 +25,10 @@ from abicheck.model.snapshot import AbiSnapshot
 from abicheck.serialization import snapshot_from_dict, snapshot_to_json
 from abicheck.storage.dto import SECTION_SCHEMA_VERSIONS, SectionDTO
 from abicheck.storage.package import PackageManifest
-from abicheck.storage.snapshot_encode import snapshot_content_digest
-from abicheck.storage.snapshot_evidence import snapshot_evidence_digest
+from abicheck.storage.snapshot_codec import (
+    snapshot_content_digest,
+    snapshot_evidence_digest,
+)
 
 _RECORD_LISTS = [
     ("declarations", "functions"),

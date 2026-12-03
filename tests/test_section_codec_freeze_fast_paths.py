@@ -296,7 +296,7 @@ class TestRealSectionPayloadsRoundTripThroughThePublicEntryPoints:
 
     def _types_payload(self) -> dict:
         from abicheck.storage.legacy_sections import split_legacy_document
-        from abicheck.storage.snapshot_encode import snapshot_to_dict
+        from abicheck.storage.snapshot_codec import snapshot_to_dict
 
         sections = split_legacy_document(snapshot_to_dict(self._snapshot()))
         payload = sections.get("types")

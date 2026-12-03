@@ -42,7 +42,7 @@ from abicheck.storage.json_stream import (
     join_json_indented,
 )
 from abicheck.storage.section_states import record_section_failure
-from abicheck.storage.snapshot_encode import (
+from abicheck.storage.snapshot_codec import (
     sectioned_document_for_write,
     streamed_sectioned_document,
 )

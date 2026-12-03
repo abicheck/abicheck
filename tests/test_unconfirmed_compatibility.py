@@ -154,7 +154,7 @@ def test_stored_stripped_snapshot_lacks_type_evidence(tmp_path) -> None:
     round-tripped through JSON still reads as lacking type-level evidence,
     and a DWARF one still reads as carrying it."""
     from abicheck.serialization import load_snapshot
-    from abicheck.storage.snapshot_encode import snapshot_to_json
+    from abicheck.storage.snapshot_codec import snapshot_to_json
 
     for shape, expected in (
         ("symbols_only", False),
@@ -171,7 +171,7 @@ def test_snapshot_missing_the_fields_reads_as_no_evidence(tmp_path) -> None:
     """A stored ELF snapshot with the evidence keys removed reads at their
     absent defaults: no type-level evidence, never clean."""
     from abicheck.serialization import load_snapshot
-    from abicheck.storage.snapshot_encode import snapshot_to_json
+    from abicheck.storage.snapshot_codec import snapshot_to_json
 
     doc = json.loads(snapshot_to_json(_snapshot("headers")))
     payload = doc["sections"]["debug"]["payload"]

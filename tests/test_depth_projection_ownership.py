@@ -322,7 +322,7 @@ class TestSharingIsSafeForTheWaysCallersActuallyUse_A_Projection:
         self, depth: str
     ) -> None:
         """Serialization walks the whole shared graph; it must stay a read."""
-        from abicheck.storage.snapshot_encode import snapshot_to_json
+        from abicheck.storage.snapshot_codec import snapshot_to_json
 
         snap = _snapshot(dwarf=True)
         before = snapshot_to_json(snap)

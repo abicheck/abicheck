@@ -44,7 +44,7 @@ from abicheck.model.source_graph import SourceGraphSummary
 from abicheck.serialization import load_snapshot, save_snapshot, snapshot_from_dict
 from abicheck.storage.graph_table_codec import decode_graph_table
 from abicheck.storage.sectioned_document import from_sectioned_document
-from abicheck.storage.snapshot_encode import snapshot_to_json
+from abicheck.storage.snapshot_codec import snapshot_to_json
 
 
 def _graph(tag: str = "") -> SourceGraphSummary:

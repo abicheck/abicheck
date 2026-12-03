@@ -65,7 +65,7 @@ def test_declared_sections_are_real_section_kinds() -> None:
 def test_every_stored_snapshot_field_has_a_section() -> None:
     """The oracle's own partition covers every persisted field, so a new
     field cannot fall outside it and escape blocking."""
-    from abicheck.storage.snapshot_runtime_only import RUNTIME_ONLY_SNAPSHOT_FIELDS
+    from abicheck.storage.snapshot_codec import RUNTIME_ONLY_SNAPSHOT_FIELDS
 
     for f in dataclasses.fields(AbiSnapshot):
         if f.name in RUNTIME_ONLY_SNAPSHOT_FIELDS or f.name.startswith("_"):
