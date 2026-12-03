@@ -2805,6 +2805,26 @@ python -m abiforge.run.pack_index_returns pack-cv-callbacks.json --cv-callbacks 
 python -m abiforge.run.pack_index_returns pack-cv-callbacks-compact.json --cv-callbacks --backend castxml --reduced
 ```
 
+With `--template-owners`, pack indexing selects a pointer to a member of
+a class-template specialization. Four profiles use a direct owner, a
+namespace-qualified nested owner, an owner with a nested function-pointer
+template argument, and an owner with a character non-type template
+argument. Both header readers preserve the owner, the pointer's qualifiers,
+and the method signature through a pointer or reference return. Clang 19.1.7
+and 22.1.8 verify the declared export type. A fixed owner in a separate
+namespace supplies the control.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for these four profiles, the
+ordered declared return types, and `FUNC_RETURN_CHANGED`. The checker
+compares sixteen release pairs in the full run and four in the compact run.
+Both runs still compile every release state.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-template-owners.json --template-owners --backend clang
+python -m abiforge.run.pack_index_returns pack-template-owners-compact.json --template-owners --backend castxml --reduced
+```
+
 ### C++26 pack-index expressions
 
 The `pack-index-expression` fixture changes the index in a direct

@@ -5,15 +5,15 @@ from __future__ import annotations
 
 import re
 
-from ...model.declarator_qualifiers import _split_at_trailing_param_list
+from ...model.declarator_qualifiers import (
+    _split_at_trailing_param_list,
+    declarator_sigil_index,
+)
 from ...model.fundamental_type import is_fundamental_type_spelling
 
 # Match the pointer's own group, leaving the method's trailing cv intact.
 _CV = r"(?:const|volatile)"
-_CALLABLE_POINTER = re.compile(
-    rf"(?P<pointer>\((?:(?:::)?(?:[A-Za-z_]\w*::)+)?\*)"
-    rf"\s*(?P<cv>{_CV}(?:\s+{_CV})*)?\s*(?=\)\s*\()"
-)
+_CALLABLE_POINTER_TAIL = re.compile(rf"\s*(?P<cv>{_CV}(?:\s+{_CV})*)?\s*(?=\)\s*\()")
 
 
 def wrap_pack_index_return(
@@ -34,11 +34,21 @@ def wrap_pack_index_return(
     # or parameter belongs to a different type.
     if split := _split_at_trailing_param_list(target):
         base, declarator = split
-        if base and (pointer := _CALLABLE_POINTER.match(declarator)):
+        sigil = declarator_sigil_index(declarator, 1)
+        if (
+            base
+            and sigil is not None
+            and declarator[sigil] == "*"
+            and (pointer := _CALLABLE_POINTER_TAIL.match(declarator, sigil + 1))
+        ):
             cv = set((pointer["cv"] or "").split()).union(qualifiers)
             inner = " ".join(q for q in ("const", "volatile") if q in cv)
             outer = f" {operator}" if inner and operator else operator
             return (
-                base + pointer["pointer"] + inner + outer + declarator[pointer.end() :]
+                base
+                + declarator[: sigil + 1]
+                + inner
+                + outer
+                + declarator[pointer.end() :]
             )
     return None

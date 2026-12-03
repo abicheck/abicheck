@@ -32,6 +32,11 @@ from tests.test_pack_index_callable import _standard
         ("Box<int (*)(char)> *", None),
         ("Box<int (*)(char)> (*)(short)", "Box<int (*)(char)> (*&)(short)"),
         ("int (Owner::*)(char) const", "int (Owner::*&)(char) const"),
+        (
+            "int (::ns::Owner<Mark<'>'>, Box<int (*)(char)>>::*)(short) const",
+            "int (::ns::Owner<Mark<'>'>, Box<int (*)(char)>>::*&)(short) const",
+        ),
+        ("int (Owner<Token<int (*)(char)>::*)(short)", None),
     ],
 )
 def test_wrapped_pack_index_returns_use_the_outer_pointer(
@@ -71,7 +76,14 @@ def test_pack_index_return_extension_discards_conflicting_declarations() -> None
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize(
     "mode",
-    ["scalar", "callbacks", "selected-callbacks", "wrapped-callbacks", "cv-callbacks"],
+    [
+        "scalar",
+        "callbacks",
+        "selected-callbacks",
+        "wrapped-callbacks",
+        "cv-callbacks",
+        "template-owners",
+    ],
 )
 def test_pack_index_return_compact_schedule(
     tmp_path: Path, backend: str, mode: ReturnMode
@@ -90,7 +102,14 @@ def test_pack_index_return_compact_schedule(
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize(
     "mode",
-    ["scalar", "callbacks", "selected-callbacks", "wrapped-callbacks", "cv-callbacks"],
+    [
+        "scalar",
+        "callbacks",
+        "selected-callbacks",
+        "wrapped-callbacks",
+        "cv-callbacks",
+        "template-owners",
+    ],
 )
 def test_pack_index_returns_survive_live_and_saved_comparison(
     tmp_path: Path, backend: str, mode: ReturnMode
@@ -114,6 +133,14 @@ def test_pack_index_returns_survive_live_and_saved_comparison(
                 f for f in snapshot.declarations.functions if f.name == CONTROL
             )
             assert control.resolved_pack_index_return == f"void (*{qualifier} &)(short)"
+        elif mode == "template-owners":
+            control = next(
+                f for f in snapshot.declarations.functions if f.name == CONTROL
+            )
+            assert (
+                control.resolved_pack_index_return
+                == "Result (Host<short>::*const &)(char)"
+            )
         save_snapshot(snapshot, path)
         if index == spelling == 0:
             for function in snapshot.declarations.functions:

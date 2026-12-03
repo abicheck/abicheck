@@ -162,13 +162,12 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "read as no children. No type or name spelling changes, so no rewrite is needed"
     ),
     27: GenerationSpellingChange(
-        "castxml compiler emulation keeps a separate --target <triple> and "
-        "-target <triple> (both copied as a pair for a clang-family emulated "
-        "compiler, dropped for GCC), so a dump whose compile flags name the "
-        "target as a separate operand now probes the emulated compiler for that "
-        "target instead of the host; header ABI facts (pointer size, predefined "
-        "macros) change for those dumps. No type or name spelling changes, so no "
-        "rewrite is needed"
+        "castxml compiler emulation keeps a separate --target <triple> and -target "
+        "<triple> (both copied as a pair for a clang-family emulated compiler, dropped "
+        "for GCC), so a dump whose compile flags name the target as a separate operand "
+        "now probes the emulated compiler for that target instead of the host; header "
+        "ABI facts (pointer size, predefined macros) change for those dumps. No type "
+        "or name spelling changes, so no rewrite is needed"
     ),
     28: GenerationSpellingChange(
         "an ELF, PE or Mach-O dump whose export table could not be read (zeroed "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     113: GenerationSpellingChange("Re-dump pack-selected callable returns."),
     114: GenerationSpellingChange("Re-dump wrapped pack-selected returns."),
     115: GenerationSpellingChange("Re-dump cv-qualified pack-selected returns."),
+    116: GenerationSpellingChange("Re-dump pack-selected template owners."),
 }

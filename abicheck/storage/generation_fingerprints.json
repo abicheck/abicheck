@@ -207,7 +207,7 @@
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
       "abicheck/extract/headers/manifest.py": "945aff62d6f21eeda5892c3030734a3c57e1e91f4def520d460939a44dda7641",
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
-      "abicheck/extract/headers/pack_index_returns.py": "4b99c87bbc15524ada9f90f89dfe2fe8e658e896f47b383909505e8566509d06",
+      "abicheck/extract/headers/pack_index_returns.py": "b54f3748f2dec227e1a6905ba1a0bbe4de9147b9a136ca66f80a73f66a41608f",
       "abicheck/extract/headers/preprocessor_branches.py": "d3a409d126b0dd1b19a634d4aad25660d372dad931b310cfbaaefc9d769b244d",
       "abicheck/extract/headers/scope_segments.py": "d413edec257eb1334c829263770b66dc2eda3d263c765f699eac9f7e3ace9e65",
       "abicheck/extract/headers/source_identifiers.py": "4f897638d051d17965250cbcdecfb6de2a37adfab10ca397cbf02a8de5190df6",
@@ -273,9 +273,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "401484ae391e3ce35ecfd83409fc3ef4fc547037a87e6482dd858ead65eef427",
-    "generation": 115,
-    "reason": "bumped to 115 for a semantic change"
+    "fingerprint": "efc7a5f1a0ef6d7b9d74a239d2a41e4bdf85f4d13c8b58d10cc92be6fc304d2b",
+    "generation": 116,
+    "reason": "bumped to 116 for a semantic change"
   },
   "resolver": {
     "files": {

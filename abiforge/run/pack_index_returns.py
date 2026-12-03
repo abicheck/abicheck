@@ -36,8 +36,28 @@ CALLBACK_SHAPES = {
 }
 TABLE = Path(__file__).resolve().parents[2] / "formal/fixtures/pack_indexing.csv"
 CONTROL = "control_return"
+TEMPLATE_MEMBER_TYPES = {
+    "Direct": (
+        "Result (Host<int>::*)(char) const",
+        "Result (Host<long>::*)(char) const",
+    ),
+    "Qualified": (
+        "Result (owners::Outer<int>::Inner<char>::*)(char) const noexcept",
+        "Result (owners::Outer<long>::Inner<char>::*)(char) const noexcept",
+    ),
+    "Nested": (
+        "Result (Host<Token<int (*)(short)>>::*)(char)",
+        "Result (Host<Token<long (*)(short)>>::*)(char)",
+    ),
+    "Literal": ("Result (Mark<'>'>::*)(char)", "Result (Mark<'<'>::*)(char)"),
+}
 ReturnMode = Literal[
-    "scalar", "callbacks", "selected-callbacks", "wrapped-callbacks", "cv-callbacks"
+    "scalar",
+    "callbacks",
+    "selected-callbacks",
+    "wrapped-callbacks",
+    "cv-callbacks",
+    "template-owners",
 ]
 
 
@@ -48,6 +68,38 @@ class ReturnProfile(NamedTuple):
 
 
 def return_profiles(mode: ReturnMode) -> dict[str, ReturnProfile]:
+    if mode == "template-owners":
+        return {
+            "const_lvalue": ReturnProfile(
+                "api::Direct const&",
+                (
+                    "Result (Host<int>::*const &)(char) const",
+                    "Result (Host<long>::*const &)(char) const",
+                ),
+                "static api::Direct value; return value;",
+            ),
+            "qualified_rvalue": ReturnProfile(
+                "volatile api::Qualified &&",
+                (
+                    "Result (owners::Outer<int>::Inner<char>::*volatile &&)(char) const noexcept",
+                    "Result (owners::Outer<long>::Inner<char>::*volatile &&)(char) const noexcept",
+                ),
+                "static api::Qualified value; return static_cast<volatile api::Qualified &&>(value);",
+            ),
+            "nested_pointer": ReturnProfile(
+                "api::Nested *",
+                (
+                    "Result (Host<Token<int (*)(short)>>::**)(char)",
+                    "Result (Host<Token<long (*)(short)>>::**)(char)",
+                ),
+                "return nullptr;",
+            ),
+            "literal_lvalue": ReturnProfile(
+                "api::Literal &",
+                ("Result (Mark<'>'>::*&)(char)", "Result (Mark<'<'>::*&)(char)"),
+                "static api::Literal value; return value;",
+            ),
+        }
     if mode == "cv-callbacks":
         return {
             "const_lvalue": ReturnProfile(
@@ -131,7 +183,28 @@ def compile_release(
     library = root / "libprobe.so"
     expr = (str(index), f"0 + {index}")[spelling]
     profiles = return_profiles(mode)
-    if mode in {"selected-callbacks", "wrapped-callbacks", "cv-callbacks"}:
+    if mode == "template-owners":
+        aliases = [
+            "struct Result {};",
+            "template<class T> struct Host {};",
+            "template<class T> struct Token {};",
+            "template<char C> struct Mark {};",
+            "namespace owners { template<class T> struct Outer { template<class U> struct Inner {}; }; }",
+            "namespace api {",
+            *(
+                f"using {name} = Pick<Index, {first}, {second}>;"
+                for name, (first, second) in TEMPLATE_MEMBER_TYPES.items()
+            ),
+            "}",
+            "namespace control { using Direct = Pick<Index, Result (Host<short>::*)(char), Result (Host<short>::*)(char)>; }",
+        ]
+        stable = "Result (Host<short>::*const &)(char)"
+        control = ReturnProfile(
+            "control::Direct const&",
+            (stable, stable),
+            "static control::Direct value; return value;",
+        )
+    elif mode in {"selected-callbacks", "wrapped-callbacks", "cv-callbacks"}:
         aliases = [
             "struct Owner {};",
             "struct Result {};",
@@ -341,6 +414,9 @@ def main() -> None:
     )
     modes.add_argument(
         "--cv-callbacks", dest="mode", action="store_const", const="cv-callbacks"
+    )
+    modes.add_argument(
+        "--template-owners", dest="mode", action="store_const", const="template-owners"
     )
     parser.set_defaults(mode="scalar")
     args = parser.parse_args()
