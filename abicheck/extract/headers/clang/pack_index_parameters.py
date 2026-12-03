@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from ....model.fundamental_type import is_fundamental_type_spelling
+from ..pack_index_returns import wrap_pack_index_return
 from .context import _Decl, qualified_name
 from .pack_index_callback_returns import resolve_callback_return
 from .typedefs import pack_index_alias_target
@@ -46,11 +47,8 @@ class PackIndexAliases:
             return None
         if match := _RETURN.fullmatch(spelling):
             name = match[1].removeprefix("::")
-            if not match[2]:
-                return self.direct_returns.get(name)
-            target = self.by_name.get(name)
-            if target and not any(char in target for char in "*&()[]"):
-                return f"{target} {match[2]}"
+            target = self.direct_returns.get(name)
+            return wrap_pack_index_return(target, match[2]) if match[2] else target
         return resolve_callback_return(spelling, self.by_name)
 
     def resolve(self, param: Mapping[str, Any], *, global_scope: bool) -> str | None:

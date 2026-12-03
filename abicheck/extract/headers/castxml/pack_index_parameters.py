@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from ....model.fundamental_type import is_fundamental_type_spelling
+from ..pack_index_returns import wrap_pack_index_return
 from .context import CastxmlParserContext
 
 _RETURN_INDIRECTION = {
@@ -72,7 +73,7 @@ def pack_index_parameter_type(ctx: CastxmlParserContext, type_id: str) -> str | 
 def pack_index_return_type(
     ctx: CastxmlParserContext, type_id: str, *, symbol: str = ""
 ) -> str | None:
-    """Resolve a scalar wrapper or a confirmed callback return."""
+    """Resolve a pack-selected return or a callback with a pack-indexed slot."""
     if not ctx.vector_spellings:
         return None
     node = ctx.resolve(type_id)
@@ -95,7 +96,4 @@ def pack_index_return_type(
             )
         ):
             return joined
-    target = _target(ctx, type_id)
-    if target and not any(char in target for char in "*&()[]"):
-        return f"{target} {operator}"
-    return None
+    return wrap_pack_index_return(_pack_target(ctx, type_id), operator)

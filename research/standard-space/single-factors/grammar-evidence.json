@@ -182,6 +182,14 @@
         "minimum": 16
       }
     ],
+    "indexed-wrapped-callback-returns": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
+        "observation": "Wrapped callable pointer profile, ordered returned types and C-linkage return finding",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
     "indexed-expressions": [
       {
         "proof": "formal/lean/AbiLean/PackIndexExpression.lean#minimum_rows",
@@ -2143,6 +2151,23 @@
         "Debian clang version 22.1.8 (4) / clang"
       ],
       "schedule": "indexed-selected-callback-returns"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_index_returns.py",
+      "arguments": [
+        "--wrapped-callbacks"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "indexed-wrapped-callback-returns"
     },
     {
       "edition": "c++26",

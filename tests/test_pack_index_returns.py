@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.extract.headers.pack_index_returns import wrap_pack_index_return
 from abicheck.model.declarations import Function
 from abicheck.storage.pack_index_parameters import capture_pack_index_returns
 from abicheck.storage.snapshot_codec import save_snapshot
@@ -20,6 +21,22 @@ from abiforge.run.pack_index_returns import (
 from abiforge.run.single_factors import run
 from tests._abicheck_subprocess import abicheck_command
 from tests.test_pack_index_callable import _standard
+
+
+@pytest.mark.parametrize(
+    ("target", "expected"),
+    [
+        ("void (**)(int (*)(char))", None),
+        ("int (*const)(char)", None),
+        ("Box<int (*)(char)> *", None),
+        ("Box<int (*)(char)> (*)(short)", "Box<int (*)(char)> (*&)(short)"),
+        ("int (Owner::*)(char) const", "int (Owner::*&)(char) const"),
+    ],
+)
+def test_wrapped_pack_index_returns_use_the_outer_pointer(
+    target: str, expected: str | None
+) -> None:
+    assert wrap_pack_index_return(target, "&") == expected
 
 
 def test_pack_index_return_extension_discards_conflicting_declarations() -> None:
@@ -40,7 +57,9 @@ def test_pack_index_return_extension_discards_conflicting_declarations() -> None
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("mode", ["scalar", "callbacks", "selected-callbacks"])
+@pytest.mark.parametrize(
+    "mode", ["scalar", "callbacks", "selected-callbacks", "wrapped-callbacks"]
+)
 def test_pack_index_return_compact_schedule(
     tmp_path: Path, backend: str, mode: ReturnMode
 ) -> None:
@@ -56,7 +75,9 @@ def test_pack_index_return_compact_schedule(
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("mode", ["scalar", "callbacks", "selected-callbacks"])
+@pytest.mark.parametrize(
+    "mode", ["scalar", "callbacks", "selected-callbacks", "wrapped-callbacks"]
+)
 def test_pack_index_returns_survive_live_and_saved_comparison(
     tmp_path: Path, backend: str, mode: ReturnMode
 ) -> None:

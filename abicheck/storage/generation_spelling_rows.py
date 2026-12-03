@@ -19,7 +19,6 @@ from collections.abc import Mapping
 from .generation_spelling_types import GenerationSpellingChange
 
 __all__ = ["SPELLING_MIGRATIONS"]
-
 SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     1: GenerationSpellingChange(
         "85d745b9a (#1538): first stamped generation. Nothing to migrate."
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     111: GenerationSpellingChange("Re-dump C++26 pack-indexed C return types."),
     112: GenerationSpellingChange("Re-dump pack-indexed callback returns."),
     113: GenerationSpellingChange("Re-dump pack-selected callable returns."),
+    114: GenerationSpellingChange("Re-dump wrapped pack-selected returns."),
 }

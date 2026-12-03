@@ -2760,12 +2760,30 @@ retains **16 of 64 comparisons per frontend** for these four profiles, the
 ordered concrete return types, and `FUNC_RETURN_CHANGED`. All four release
 states still go through the compiler. Lean enumerates both index spellings
 independently in the two releases and proves that each reference row has
-a canonical row with the same observations. Dependent callbacks and further
-wrappers around a selected callable pointer remain open.
+a canonical row with the same observations.
 
 ```sh
 python -m abiforge.run.pack_index_returns pack-selected-callbacks.json --selected-callbacks --backend clang
 python -m abiforge.run.pack_index_returns pack-selected-callbacks-compact.json --selected-callbacks --backend castxml --reduced
+```
+
+With `--wrapped-callbacks`, the export adds one pointer, lvalue-reference
+or rvalue-reference layer around the selected callable pointer. The four
+profiles cover pointer and lvalue-reference returns of free function
+pointers, an rvalue-reference return with a nested callback parameter and
+an lvalue-reference return of a member function pointer whose `noexcept`
+changes. Both header readers retain the full callable declaration. Clang
+19.1.7 and 22.1.8 verify the four release states. The
+[Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for these profiles, the ordered
+return types, and `FUNC_RETURN_CHANGED`. The checker compares four release
+pairs in the compact replay and sixteen in the reference replay. Dependent
+callbacks, cv-qualified callable pointers, and multiple added layers
+remain open.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-wrapped-callbacks.json --wrapped-callbacks --backend clang
+python -m abiforge.run.pack_index_returns pack-wrapped-callbacks-compact.json --wrapped-callbacks --backend castxml --reduced
 ```
 
 ### C++26 pack-index expressions
