@@ -708,7 +708,9 @@ def _ambiguous_vtable_with_layout_gap_pair(
     (``base_offsets``/``data_size_bits``/``vptr_offset_bits``) and which side
     (old/new) has it, so the property isn't pinned to one hand-picked shape.
     """
-    name = draw(_ident)
+    # Keep the record in the public surface for every generated spelling.
+    # A bare name such as `impl` or `internal` is filtered as internal.
+    name = f"Public{draw(_ident)}"
     # old_slots is always empty: _vtable_transition_rests_on_unresolved_evidence's
     # first branch ("both vtables populated -> real evidence, not this case")
     # must never trigger here, or the property's premise (this finding is the

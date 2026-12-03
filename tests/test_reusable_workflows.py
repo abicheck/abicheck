@@ -59,6 +59,24 @@ def _load(path: Path) -> dict[str, Any]:
         return _yaml_fast.safe_load(fh)
 
 
+def test_published_actions_accept_a_python_version_override() -> None:
+    root = WORKFLOWS_DIR.parents[1]
+    children = sorted((root / "actions").glob("*/action.yml"))
+    assert children
+    for path in (root / "action.yml", *children):
+        action = _load(path)
+        assert action["inputs"]["python-version"]["default"] == "3.14", path
+        steps = [
+            step
+            for step in action["runs"]["steps"]
+            if step.get("uses", "").startswith("actions/setup-python@")
+        ]
+        assert len(steps) == 1, path
+        assert steps[0]["with"]["python-version"] == "${{ inputs.python-version }}", (
+            path
+        )
+
+
 def _steps(job: dict[str, Any]) -> list[dict[str, Any]]:
     return job["steps"]
 

@@ -133,9 +133,13 @@ def test_real_dump_roundtrip_rescopes_identically(
         if not (_LIBSSL.exists() and _SSL_H.exists()):
             pytest.skip("libssl/openssl headers not installed")
         lib, hdr = _LIBSSL, _SSL_H
+        # The distro OpenSSL headers include a multiarch configuration header.
+        # A compiler with its own sysroot need not search that host directory.
+        includes = [hdr.parents[1] / lib.parent.name]
     else:
         lib, hdr = _gcc_fixture(tmp_path)
-    fresh = _run_dump_uncached(lib, "elf", [hdr], [], "1", "c")
+        includes = []
+    fresh = _run_dump_uncached(lib, "elf", [hdr], includes, "1", "c")
     store._write_entry(fresh, "c" * 64, lib)
     reloaded = store._read_entry("c" * 64, lib)
     assert reloaded is not None

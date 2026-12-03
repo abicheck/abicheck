@@ -262,6 +262,12 @@ PROBES: dict[str, Probe] = {
         header_reaches=False,  # producer is L4 source replay
     ),
     # -- HEADER_OR_SOURCE_GATED reached only with L3/L4 or a build matrix --
+    "concept_removed": _inline(
+        "template <class T> concept Small = requires(T t) { t + t; };\nint f(int);",
+        "int f(int);",
+        "int f(int x) { return x; }",
+        rich="sources",
+    ),
     "concept_tightened": _inline(
         "template <class T> concept Small = requires(T t) { t + t; };\n"
         "template <Small T> T id(T x) { return x; }\nint f(int);",

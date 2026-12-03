@@ -19,11 +19,14 @@
 # instead of the installed package (tests/test_action_run_sh_py_safe_path.py).
 set -uo pipefail
 
-src="${1:?usage: install-abicheck.sh <action-path>}"
+src="${1:?usage: install-abicheck.sh <action-path> [python]}"
+py="${2:-$(command -v python)}"
+if [ -z "$py" ]; then
+  echo "::error::Python is required to install abicheck." >&2
+  exit 1
+fi
 
 fingerprint() {
-  local py
-  py="$(command -v python)" || return 1
   {
     printf '%s\n' "$py"
     "$py" -I -c 'import sys; print(sys.version)' || return 1
@@ -35,16 +38,17 @@ fingerprint() {
 marker_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/abicheck-action-install"
 fp="$(fingerprint 2>/dev/null)" || fp=""
 if [ -n "$fp" ]; then
-  py_key="$(command -v python | sha256sum | cut -c1-16)"
+  py_key="$(printf '%s\n' "$py" | sha256sum | cut -c1-16)"
   marker="$marker_dir/$py_key"
   if [ -f "$marker" ] && [ "$(cat "$marker")" = "$fp" ] \
-     && python -I -c 'import abicheck' >/dev/null 2>&1; then
+     && "$py" -I -c 'import abicheck' >/dev/null 2>&1; then
     echo "abicheck from this source is already installed in this job's interpreter; skipping reinstall."
     exit 0
   fi
+  rm -f "$marker" || exit $?
 fi
 
-pip install "$src" || exit $?
+"$py" -I -m pip install "$src" || exit $?
 
 if [ -n "$fp" ]; then
   mkdir -p "$marker_dir" && printf '%s' "$fp" > "$marker"

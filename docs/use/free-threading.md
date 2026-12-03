@@ -58,10 +58,9 @@ every interpreter when the header cache is cold: 11% faster on 3.13, 15% on
 
 ## Trying it
 
-Free-threaded CPython 3.15 (a release candidate until 3.15.0 is final) is
-available from the python.org installers (the "free-threaded" option),
-`uv python install 3.15t`, and conda-forge (`python=3.15=*_cp315t`, from the
-`conda-forge/label/python_rc` channel while it is a release candidate). Install abicheck into it as usual:
+Free-threaded CPython 3.15 is available from the python.org installers (the
+"free-threaded" option), `uv python install 3.15t`, and conda-forge
+(`python=3.15=*_cp315t`). Install abicheck into it as usual:
 
 ```bash
 python3.15t -m pip install abicheck
@@ -75,17 +74,14 @@ support turns it back on at import, with a warning):
 python3.15t -c "import abicheck, sys; print('GIL enabled:', sys._is_gil_enabled())"
 ```
 
-All of abicheck's dependencies ship free-threaded builds; this is verified by
-the `free-threading (py3.15t)` CI job, which fails if importing any abicheck
-module re-enables the GIL.
+The `free-threading (py3.15t)` CI job checks that importing abicheck and its
+dependencies keeps the GIL disabled. If a dependency has no wheel for the
+runner's platform and Python version, pip may build it from source. A source
+build of `zstandard` requires a C compiler.
 
-In the GitHub Action, set the interpreter with the existing input:
-
-```yaml
-- uses: abicheck/abicheck@v0.9.0
-  with:
-    python-version: '3.15t'
-```
+To opt in on any published [abicheck Action](github-action.md#action-behavior)
+or reusable workflow, set `python-version: '3.15t'`. The default is standard
+CPython `3.14`.
 
 ## Controlling threads and memory
 

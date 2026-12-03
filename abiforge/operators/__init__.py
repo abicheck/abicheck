@@ -862,9 +862,16 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="API_BREAK",
         rules=(
             Rule(
-                _packed_tight,
+                lambda c: (
+                    _packed_tight(c) and bool(BUILD_RECORD & c.evidence_set.atoms)
+                ),
                 {"any_of": (_FIELD_TYPE, _SIZE), "verdict_min": "BREAKING"},
                 "packed to 1 or 2, there is no tail padding: sizeof(struct rec) shrinks by two",
+            ),
+            Rule(
+                _packed_tight,
+                {"verdict_min": "BREAKING"},
+                "the array type changes, but the compiler's pack flag is absent from the evidence",
             ),
         ),
         touches=("struct.rec",),

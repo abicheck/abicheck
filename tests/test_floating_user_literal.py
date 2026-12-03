@@ -70,8 +70,8 @@ def test_operator_body_change_survives_saved_compare(tmp_path, backend):
             tmp_path,
             check=False,
         )
-        assert result.returncode == (2 if values else 0), result.stderr
-        data = json.loads(report.read_text())
+        data = json.loads(report.read_text(encoding="utf-8"))
+        assert result.returncode == (2 if values else 0), data["changes"]
         assert data["verdict"] == ("API_BREAK" if values else "NO_CHANGE")
         assert [
             (change["symbol"], change["old_value"], change["new_value"])
@@ -99,4 +99,17 @@ def test_operator_body_change_survives_saved_compare(tmp_path, backend):
     )
     paths["legacy"] = tmp_path / "legacy.json"
     save_snapshot(legacy, paths["legacy"])
-    check("legacy", "body", None)
+    # Clang 18 includes a folded ConstantExpr value in the raw fingerprint.
+    # Clang 19 emits the expression without that value. A one-sided evaluated
+    # fact must fall back to the raw evidence the two snapshots actually share.
+    before, after = (
+        legacy.declarations.constants.get(SUBJECT),
+        warm.declarations.constants.get(SUBJECT),
+    )
+    values = (
+        (before, after)
+        if before is not None and after is not None and before != after
+        else None
+    )
+    check("legacy", "body", values)
+    check("legacy", "old", None)

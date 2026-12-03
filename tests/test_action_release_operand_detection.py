@@ -359,47 +359,8 @@ class TestTheProbeAnchorsExactlyWhatTheSharedPredicateSays:
     )
 
     @staticmethod
-    def _names_an_existing_directory(spelling: str, *, workdir: Path) -> bool:
-        """Does bash itself see *spelling* as a directory from *workdir*?
-
-        Asked of bash rather than of `pathlib`, for the same reason the
-        predicate oracle below is: the question that matters is the one
-        `_is_release_style_operand` actually asks (`[[ -d "$path" ]]`),
-        evaluated by the same shell, from the same directory, on the same
-        string. A Python restatement would disagree with it on exactly the
-        Windows spellings this sweep exists to cover -- drive-relative
-        `C:pkg`, root-relative `\\pkg`, UNC `\\\\server\\share` -- which is the
-        `copied_option_table_went_stale` shape this file's own docstring
-        warns about.
-        """
-        require_bash()
-        completed = subprocess.run(  # noqa: S603
-            [bash_executable(), "-c", '[[ -d "$1" ]]', "bash", spelling],
-            capture_output=True,
-            text=True,
-            check=False,
-            cwd=str(workdir),
-        )
-        return completed.returncode == 0
-
-    @staticmethod
     def _probe_argv(spelling: str, *, on_windows: bool, workdir: Path) -> str | None:
-        """The path the probe is handed, or ``None`` when it never ran.
-
-        ``None`` is a real answer, not a failure. `_is_release_style_operand`
-        opens with ``[[ -d "$path" ]] && return 0`` and never consults the
-        probe for an operand that already names a directory. On a POSIX
-        runner none of the swept spellings names one, so the case never
-        arose; on Windows a spelling such as ``C:\\pkg`` or ``\\pkg`` can
-        resolve to a real directory and the early return fires.
-
-        This is why the windows-latest lane died with a bare
-        ``FileNotFoundError: ...\\recorded``: the subprocess result was
-        discarded and the recorder read unconditionally, so a *legitimate*
-        early return and a *genuinely broken* probe produced the same
-        opaque error, naming a temp path and nothing else. Both are now
-        distinguished, and the second reports what bash actually said.
-        """
+        """Return the probe argument, or ``None`` for the directory early return."""
         require_bash()
         recorder = workdir / "recorded"
         stub = workdir / "py-stub"
@@ -415,7 +376,9 @@ class TestTheProbeAnchorsExactlyWhatTheSharedPredicateSays:
                 f"_PY_BIN={_sh(stub)}",
                 f"_PY_SAFE_DIR={_sh(workdir)}",
                 f"RECORD={_sh(recorder)}; export RECORD",
+                "_RELEASE_OPERAND_MEMO=",
                 _function_source(),
+                "set -x",
                 '_is_release_style_operand "$1"',
             )
         )
@@ -428,11 +391,13 @@ class TestTheProbeAnchorsExactlyWhatTheSharedPredicateSays:
         )
         if recorder.exists():
             return recorder.read_text(encoding="utf-8")
-        if TestTheProbeAnchorsExactlyWhatTheSharedPredicateSays._names_an_existing_directory(
-            spelling, workdir=workdir
+        # Use the branch the original shell took. A second Git Bash process
+        # can resolve a Windows UNC operand differently.
+        trace = [line.lstrip("+ ") for line in completed.stderr.splitlines()]
+        if completed.returncode == 0 and any(
+            test.startswith("[[ -d ") and step == "return 0"
+            for test, step in zip(trace, trace[1:])
         ):
-            # The documented early return: the function answered "package"
-            # from the directory test alone and never reached the probe.
             return None
         raise AssertionError(
             "the probe never wrote its recorder, and the operand is not a "
@@ -444,6 +409,12 @@ class TestTheProbeAnchorsExactlyWhatTheSharedPredicateSays:
             f"{os.access(stub, os.X_OK)}\n"
             f"  workdir: {workdir}\n"
             f"  stdout: {completed.stdout!r}\n  stderr: {completed.stderr!r}"
+        )
+
+    def test_a_directory_returns_before_the_probe(self, tmp_path: Path) -> None:
+        assert (
+            self._probe_argv(".", on_windows=(os.name == "nt"), workdir=tmp_path)
+            is None
         )
 
     @staticmethod

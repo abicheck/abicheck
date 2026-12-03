@@ -248,6 +248,31 @@ class TestExtractionContracts:
         assert harness._one_side_extractions({}) is None
         assert harness._one_side_extractions({"header_extraction": 2}) == 2
 
+    def test_live_compare_prefers_a_single_operand_compare_calibration(self):
+        setup = [
+            {
+                "name": "prep_dump_old",
+                "scope": "setup",
+                "native_invocations": {"header_extraction": 3},
+            },
+            {
+                "name": "prep_compare_one_side",
+                "scope": "setup",
+                "native_invocations": {"header_extraction": 2},
+            },
+        ]
+        calibrated = harness._calibrate_one_side(setup)
+        assert calibrated == 2
+        assert (
+            harness._check_extraction(
+                _run({"header_extraction": 4}), "both_sides", one_side=calibrated
+            )
+            == []
+        )
+        assert harness._check_extraction(
+            _run({"header_extraction": 2}), "both_sides", one_side=calibrated
+        )
+
     def test_uncalibrated_contracts_are_reported_not_hidden(self):
         steps = [
             harness.Step("a", ["x"], extraction="one_side"),

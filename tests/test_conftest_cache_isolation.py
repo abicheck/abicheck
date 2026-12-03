@@ -409,7 +409,8 @@ class TestValidationStopsAtPytestsOwnRoot:
                 level.name.startswith("pytest-of-") for level in (root, *root.parents)
             ), f"{root} is not marker-free, so this case would not be exercised"
             parent = root / "chosen-by-the-caller"
-            parent.mkdir(mode=0o755)
+            parent.mkdir()
+            parent.chmod(0o755)
             basetemp = parent / "basetemp"
             assert conftest._pytest_owned_levels(basetemp) == [basetemp]
             self._allocate(basetemp)

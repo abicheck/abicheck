@@ -336,6 +336,13 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
     FactRow("RecordType", "qualified_name", _FULL, _FULL),
     FactRow(
         "RecordType",
+        "cxx_designator_order",
+        _PARTIAL,
+        _PARTIAL,
+        note="Direct member order for verified aggregates, read from the Clang AST by both backends.",
+    ),
+    FactRow(
+        "RecordType",
         "qualified_name_fact",
         _FULL,
         _FULL,

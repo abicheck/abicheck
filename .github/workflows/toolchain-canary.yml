@@ -105,7 +105,18 @@ jobs:
         if: runner.os == 'Linux'
         uses: ./.github/actions/install-system-deps
         with:
-          packages: gcc g++ cmake clang zlib1g-dev curl ca-certificates
+          # Match the Linux integration client's compiler for C++ witnesses.
+          packages: gcc g++ cmake clang clang-19 zlib1g-dev curl ca-certificates
+
+      # setup-python prepends its bin directory. Install the tools under
+      # test afterward so the CastXML wheel cannot shadow their binaries.
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: '3.13'
+          cache: 'pip'
+
+      - name: Install package
+        run: pip install -e ".[dev]"
 
       - name: Set up pinned CastXML (Linux, baseline)
         # The baseline castxml for the gcc and xcode legs. The castxml leg
@@ -279,14 +290,6 @@ jobs:
           MAMBA_ROOT_PREFIX="$RUNNER_TEMP/mamba-root" "$work/micromamba" create -y \
             -p "$env_prefix" -c conda-forge "castxml=0.8.0=haf09237_0"
           echo "$env_prefix/bin" >> "$GITHUB_PATH"
-
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
-        with:
-          python-version: '3.13'
-          cache: 'pip'
-
-      - name: Install package
-        run: pip install -e ".[dev]"
 
       - name: Record and check the toolchain under test
         # Writes what each tool reports to the step summary, and checks that the
