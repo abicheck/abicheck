@@ -738,8 +738,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "comparison declines it; no rewrite applies."
     ),
     91: GenerationSpellingChange(
-        "castxml multi-dimensional arrays: a castxml snapshot spelled the bounds of a nested "
-        "ArrayType chain innermost first (int m[2][3] as int[3][2]); it now spells them in C "
+        "castxml multi-dimensional arrays: a castxml snapshot spelled the bounds of a nested ArrayType chain innermost first (int m[2][3] as int[3][2]); it now spells them in C "
         "order, as the clang backend and DWARF do. castxml_array_migration."
         "migrate_castxml_array_order reverses each adjacent run of bounds outside a template "
         "argument list in a castxml snapshot's return, parameter, field, variable and typedef "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     125: GenerationSpellingChange("Re-dump for callable cv removal and decay."),
     126: GenerationSpellingChange("Re-dump for callable indirection transforms."),
     127: GenerationSpellingChange("Re-dump for callable qualifier and pointer traits."),
+    128: GenerationSpellingChange("Re-dump for callable signedness transforms."),
 }

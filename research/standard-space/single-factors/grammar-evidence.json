@@ -723,6 +723,26 @@
         "reference": 3456,
         "minimum": 288
       }
+    ],
+    "callable-signedness-transforms": [
+      {
+        "proof": "formal/lean/AbiLean/CallableDeducedTypes.lean#minimum_deduced_rows",
+        "observation": "Ordered transformed operand and callback types, per fixed profile with distinct operand results",
+        "reference": 144,
+        "minimum": 16
+      },
+      {
+        "proof": "formal/lean/AbiLean/CallableDeducedTypes.lean#minimum_stable_result_rows",
+        "observation": "Ordered callback types when signedness or enum-to-integer operand edits produce the same transformed operand",
+        "reference": 144,
+        "minimum": 4
+      },
+      {
+        "proof": "formal/lean/AbiLean/CallableIndirectionTransforms.lean#minimum_tagged_rows",
+        "observation": "Ordered transformed operand and callback types tagged by operand profile, parameter or result, and free or member pointer",
+        "reference": 3456,
+        "minimum": 288
+      }
     ]
   },
   "replays": [
@@ -731,6 +751,60 @@
       "heads": [
         "alias-declaration",
         "cv-qualifier",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "simple-type-specifier",
+        "trailing-return-type",
+        "type-id"
+      ],
+      "runner": "abiforge/run/callable_signedness.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-signedness-transforms"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "simple-type-specifier",
+        "trailing-return-type",
+        "type-id"
+      ],
+      "runner": "abiforge/run/callable_signedness.py",
+      "arguments": [
+        "--std",
+        "c++11",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-signedness-transforms"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
         "noptr-abstract-declarator",
         "parameter-declaration",
         "ptr-abstract-declarator",
@@ -1935,6 +2009,60 @@
         "g++ / clang"
       ],
       "schedule": "user-literals"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "simple-type-specifier",
+        "trailing-return-type",
+        "type-id"
+      ],
+      "runner": "abiforge/run/callable_signedness.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-signedness-transforms"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "simple-type-specifier",
+        "trailing-return-type",
+        "type-id"
+      ],
+      "runner": "abiforge/run/callable_signedness.py",
+      "arguments": [
+        "--std",
+        "c++14",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-signedness-transforms"
     },
     {
       "edition": "c++14",
@@ -3227,6 +3355,62 @@
       "heads": [
         "alias-declaration",
         "cv-qualifier",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "simple-type-specifier",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_signedness.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-signedness-transforms"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "simple-type-specifier",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_signedness.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-signedness-transforms"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
         "noptr-abstract-declarator",
         "parameter-declaration",
         "ptr-abstract-declarator",
@@ -4609,6 +4793,62 @@
       "heads": [
         "alias-declaration",
         "cv-qualifier",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "simple-type-specifier",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_signedness.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-signedness-transforms"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "simple-type-specifier",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_signedness.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-signedness-transforms"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
         "noptr-abstract-declarator",
         "parameter-declaration",
         "ptr-abstract-declarator",
@@ -5991,6 +6231,62 @@
       "heads": [
         "alias-declaration",
         "cv-qualifier",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "simple-type-specifier",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_signedness.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-signedness-transforms"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "simple-type-specifier",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_signedness.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-signedness-transforms"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
         "noptr-abstract-declarator",
         "parameter-declaration",
         "ptr-abstract-declarator",
@@ -7367,6 +7663,62 @@
         "clang++ 19.1.7 / castxml with Clang 19.1.7"
       ],
       "schedule": "callable-alias-chains"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "simple-type-specifier",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_signedness.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "clang"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / clang with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-signedness-transforms"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "alias-declaration",
+        "cv-qualifier",
+        "enum-base",
+        "enum-specifier",
+        "parameter-declaration",
+        "ptr-abstract-declarator",
+        "ptr-operator",
+        "simple-template-id",
+        "simple-type-specifier",
+        "trailing-return-type",
+        "type-id",
+        "noexcept-specifier"
+      ],
+      "runner": "abiforge/run/callable_signedness.py",
+      "arguments": [
+        "--std",
+        "c++26",
+        "--backend",
+        "castxml"
+      ],
+      "profiles": [
+        "clang++ 19.1.7 / castxml with Clang 19.1.7 on x86-64 Linux"
+      ],
+      "schedule": "callable-signedness-transforms"
     },
     {
       "edition": "c++26",

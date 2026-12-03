@@ -28,6 +28,8 @@ _RESOLVED_UNARY_TRANSFORMS = (
     "add_pointer",
     "add_rvalue_reference",
     "decay",
+    "make_signed",
+    "make_unsigned",
     "remove_all_extents",
     "remove_const",
     "remove_cv",

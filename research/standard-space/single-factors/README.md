@@ -553,6 +553,36 @@ python -m abiforge.run.callable_qualifier_pointer_reference qualifier-pointer-re
 python -m abiforge.run.callable_qualifier_pointer_reference qualifier-pointer-reference-compact.json --std c++17 --backend castxml --reduced
 ```
 
+### Signedness transforms in callable aliases
+
+Both header readers follow Clang's resolved results for `__make_signed`
+and `__make_unsigned`. AbiForge compares concrete integer spellings,
+intrinsic aliases, and `std::make_signed` or `std::make_unsigned` in
+parameter and result slots. The fixture declares the intrinsic aliases
+before including `<type_traits>` because libstdc++ uses the builtin
+names as identifiers. Pointers to the transformed result keep the
+remaining qualification visible in callable parameter types.
+
+Four profiles preserve a width or qualification difference, including
+conversions of scoped enums to concrete integer types. Two profiles
+have the same result after signedness normalization or replacing an
+enum operand with an integer operand. The compiler confirms each result
+in the reference schedule. Lean requires 16 of 144 pairs per distinct
+profile and 4 of 144 per stable profile. Both reduced schedules use the
+intrinsic spelling.
+[Per-profile proofs](../../../formal/lean/AbiLean/CallableDeducedTypes.lean)
+
+The 288-pair reduction matches the Lean schedule for the 3,456 ordered
+pairs tagged by operand profile, slot position and pointer shape. A CLI
+regression with direct intrinsics compares live headers and saved
+snapshots and recompiles the reported types.
+[Full schedule proof](../../../formal/lean/AbiLean/CallableIndirectionTransforms.lean)
+
+```sh
+python -m abiforge.run.callable_signedness signedness.json --std c++17 --backend clang
+python -m abiforge.run.callable_signedness signedness-compact.json --std c++17 --backend castxml --reduced
+```
+
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),
 the basis of the C++26 Draft International Standard identified in the
 [N5051 editor's report](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/n5051.html).

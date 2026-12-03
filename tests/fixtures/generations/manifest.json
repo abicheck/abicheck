@@ -186,6 +186,12 @@
       "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
       "snapshot": "gen126/corpus.json.gz"
     },
+    "127": {
+      "castxml": "castxml version 0.6.20260105-g9864b1e",
+      "commit": "0fcc09f21e04",
+      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+      "snapshot": "gen127/corpus.json.gz"
+    },
     "13": {
       "castxml": "castxml version 0.7.0",
       "commit": "59bf2c6a919f",

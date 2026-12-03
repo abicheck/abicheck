@@ -29,6 +29,7 @@ class Profile(NamedTuple):
     operand_types: tuple[str, str]
     result_types: tuple[str, str]
     pointer_to_result: bool = False
+    intrinsic_template: bool = False
 
     @property
     def distinct(self) -> bool:
@@ -98,11 +99,12 @@ def _declarations(
     trait = f"typename std::{profile.transform}<{operand}>::type"
     if profile.transform == "remove_cvref" and year < 2020:
         trait = f"typename std::remove_cv<typename std::remove_reference<{operand}>::type>::type"
-    result = (
-        profile.result_types[state.operand],
-        f"__{profile.transform}({operand})",
-        trait,
-    )[state.spelling]
+    intrinsic = (
+        f"AbiForge_{profile.transform}<{operand}>"
+        if profile.intrinsic_template
+        else f"__{profile.transform}({operand})"
+    )
+    result = (profile.result_types[state.operand], intrinsic, trait)[state.spelling]
     prefix: tuple[str, ...] = ()
     if profile.pointer_to_result:
         prefix = (f"using Result_{name} = {result};",)
@@ -150,6 +152,7 @@ def replay_profiles(
     backend: str,
     *,
     reduced: bool,
+    extra_declarations: tuple[str, ...] = (),
 ) -> dict:
     compiler = run([cc, "--version"], root).stdout.splitlines()[0]
     target = run([cc, "-dumpmachine"], root).stdout.strip()
@@ -165,8 +168,25 @@ def replay_profiles(
     standard = std_flag_for_driver(cc, config)
     if standard is None:
         raise ValueError(f"{cc} does not support {edition}")
+    # Declare builtin aliases before the standard library header can reuse their names.
+    transforms = sorted(
+        {profile.transform for profile in profiles if profile.intrinsic_template}
+    )
+    intrinsic_aliases = [
+        f"template<class T> using AbiForge_{kind} = __{kind}(T);" for kind in transforms
+    ]
     (root / "owners.hpp").write_text(
-        "#pragma once\n#include <type_traits>\nstruct Owner {};\n", encoding="utf-8"
+        "\n".join(
+            (
+                "#pragma once",
+                *intrinsic_aliases,
+                "#include <type_traits>",
+                "struct Owner {};",
+                *extra_declarations,
+                "",
+            )
+        ),
+        encoding="utf-8",
     )
     cases = list(_cases(profiles, config.year, reduced=reduced))
     before, after = _operands(profiles)
@@ -196,7 +216,10 @@ def replay_profiles(
 
 
 def main(
-    profiles: tuple[Profile, ...] = PROFILES, *, description: str | None = __doc__
+    profiles: tuple[Profile, ...] = PROFILES,
+    *,
+    description: str | None = __doc__,
+    extra_declarations: tuple[str, ...] = (),
 ) -> None:
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("output", type=Path)
@@ -213,6 +236,7 @@ def main(
             args.std,
             args.backend,
             reduced=args.reduced,
+            extra_declarations=extra_declarations,
         )
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if any(row["expected"] != row["found"] for row in report["rows"]):
