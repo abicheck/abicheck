@@ -44,6 +44,7 @@ def replay(
     condition: bool = False,
     packs: bool = False,
     pack_scope: binding_packs.ControlScope | None = None,
+    pack_capture: binding_packs.CaptureMode | None = None,
     findings_only: bool = False,
 ) -> dict[str, object]:
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME["c++26"])
@@ -53,6 +54,8 @@ def replay(
         spelling = condition_declarations.header
     elif pack_scope is not None:
         spelling = partial(binding_packs.control_header, scope=pack_scope)
+    elif pack_capture is not None:
+        spelling = partial(binding_packs.capture_header, mode=pack_capture)
     elif packs:
         spelling = binding_packs.header
     else:
@@ -99,6 +102,20 @@ def replay(
             or "name of a parameter pack" in rejected.stderr
         )
         if rejected.returncode != 1 or not unknown_pack:
+            raise ValueError((cc, rejected.stderr))
+    elif pack_capture is not None:
+        run(syntax, root, binding_packs.capture_shadow(evaluate=False))
+        rejected = run(
+            syntax,
+            root,
+            binding_packs.capture_shadow(evaluate=True),
+            check=False,
+        )
+        missing_capture = "items" in rejected.stderr and (
+            "not captured" in rejected.stderr
+            or "cannot be implicitly captured" in rejected.stderr
+        )
+        if rejected.returncode != 1 or not missing_capture:
             raise ValueError((cc, rejected.stderr))
     elif packs:
         run(syntax, root, binding_packs.middle_pack_control(index_empty=False))
@@ -159,6 +176,7 @@ def replay(
         **(dict(condition=True, compiler_flags=flags) if condition else {}),
         **(dict(packs=True) if packs else {}),
         **(dict(pack_scope=pack_scope) if pack_scope is not None else {}),
+        **(dict(pack_capture=pack_capture) if pack_capture is not None else {}),
         backend="clang-source",
         reference_scenarios=len(reference),
         executed_scenarios=len(selection),
@@ -184,6 +202,11 @@ def main() -> None:
         type=binding_packs.ControlScope,
         choices=list(binding_packs.ControlScope),
     )
+    variant.add_argument(
+        "--pack-capture",
+        type=binding_packs.CaptureMode,
+        choices=list(binding_packs.CaptureMode),
+    )
     schedule = parser.add_mutually_exclusive_group()
     schedule.add_argument("--reduced", action="store_true")
     schedule.add_argument("--findings-only", action="store_true")
@@ -196,6 +219,7 @@ def main() -> None:
             condition=args.condition,
             packs=args.packs,
             pack_scope=args.pack_scope,
+            pack_capture=args.pack_capture,
             findings_only=args.findings_only,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")

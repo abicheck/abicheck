@@ -48,6 +48,7 @@ from ...model.name_decoration.macho_underscore import (
     strip_darwin_itanium_decoration,
 )
 from .clang_labels import Position, normalize_labels
+from .clang_lambda_scope import is_lambda_record, lambda_binding_scope
 
 #: Literal nodes whose ``value`` is a stable, human-meaningful constexpr value.
 _LITERAL_NODE_KINDS = frozenset(
@@ -67,14 +68,21 @@ _LITERAL_NODE_KINDS = frozenset(
 #: independence of ``SourceEntity.identity()``).
 _FINGERPRINT_SCALAR_KEYS = ("kind", "name", "value", "opcode", "castKind")
 _PACK_USE_STATEMENTS = frozenset(
-    {"DeclStmt", "DecompositionDecl", "VarDecl", "ReturnStmt", "CoreturnStmt"}
+    {
+        "DeclStmt",
+        "DecompositionDecl",
+        "VarDecl",
+        "ReturnStmt",
+        "CoreturnStmt",
+        "ExprWithCleanups",
+    }
 )
 _CONTROL_DECLARATION_STATEMENTS = frozenset(
     {"IfStmt", "ForStmt", "CXXForRangeStmt", "SwitchStmt", "WhileStmt"}
 )
 _LABEL_STATEMENTS = frozenset({"LabelStmt", "CaseStmt", "DefaultStmt"})
 _PACK_SCOPE_BOUNDARIES = frozenset(
-    {"LambdaExpr", "BlockExpr", "CXXDefaultArgExpr", "CXXDefaultInitExpr"}
+    {"BlockExpr", "CXXDefaultArgExpr", "CXXDefaultInitExpr"}
 )
 
 
@@ -247,14 +255,18 @@ def _canonical_children(
             if index in declarations:
                 _remember_bindings(statement, scope, amap)
         return children
+    if kind == "LambdaExpr":
+        amap, binding_names = lambda_binding_scope(inner, amap, binding_names)
     # Declared packs are visible through ordinary initializers and operands.
     # Other constructs can introduce declarations outside the block walk.
-    if binding_names and (
+    elif binding_names and (
         kind in _PACK_SCOPE_BOUNDARIES
         or not (
             kind in _PACK_USE_STATEMENTS
             or kind in _LABEL_STATEMENTS
             or kind.endswith(("Expr", "Operator"))
+            or is_lambda_record(node)
+            or (kind == "CXXMethodDecl" and node.get("name") == "operator()")
         )
     ):
         binding_names = None

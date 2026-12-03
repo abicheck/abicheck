@@ -19,11 +19,35 @@ class ControlScope(StrEnum):
     RANGE_INIT = "range-init"
 
 
-def header(state: State) -> str:
+class CaptureMode(StrEnum):
+    EMPTY = "empty"
+    VALUE_DEFAULT = "value-default"
+    REFERENCE_DEFAULT = "reference-default"
+    VALUE_PACKS = "value-packs"
+    REFERENCE_PACKS = "reference-packs"
+
+
+def capture_header(state: State, mode: CaptureMode) -> str:
     first, second, form = state
     small, large = ("shorter", "longer") if form & 1 else ("small", "large")
     attr = " [[maybe_unused]]" if form & 2 else ""
+    capture = {
+        CaptureMode.EMPTY: "",
+        CaptureMode.VALUE_DEFAULT: "=",
+        CaptureMode.REFERENCE_DEFAULT: "&",
+        CaptureMode.VALUE_PACKS: f"{small}..., {large}...",
+        CaptureMode.REFERENCE_PACKS: f"&{small}..., &{large}...",
+    }[mode]
     packs = (small, large)
+
+    def size(selection: int) -> str:
+        return f"[{capture}] {{ return int(sizeof...({packs[selection]})); }}()"
+
+    body = f"        if (other) return 2 + {size(second)};\n        return {size(first)};\n"
+    return _pack_pair_header(small, large, attr, body)
+
+
+def _pack_pair_header(small: str, large: str, attr: str, body: str) -> str:
     return (
         'extern "C" int anchor();\n'
         "namespace fixture {\n"
@@ -33,12 +57,38 @@ def header(state: State) -> str:
         "    return [other]<class = void>() {\n"
         f"        auto [one, ...{small}{attr}] = Pair{{1, 2}};\n"
         f"        auto [...{large}{attr}, two] = Triple{{3, 4, 5}};\n"
-        f"        return int(other ? 2 + sizeof...({packs[second]}) : sizeof...({packs[first]}));\n"
+        f"{body}"
         "    }();\n"
         "}\n"
         "static_assert(__is_same(decltype(compute(false)), int));\n"
         "}\n"
     )
+
+
+def capture_shadow(*, evaluate: bool) -> str:
+    expression = "items...[0]" if evaluate else "sizeof...(items)"
+    return (
+        "struct Pair { int a, b; };\n"
+        "struct Triple { int a, b, c; };\n"
+        "template<class = void> constexpr int observe() {\n"
+        "    auto [one, ...items] = Pair{1, 2};\n"
+        "    auto [...other, two] = Triple{3, 4, 5};\n"
+        "    int captured = [...items = other] { return sizeof...(items); }();\n"
+        f"    int outer = [] {{ return {expression}; }}();\n"
+        "    int generic = []<class... items> { return sizeof...(items); }();\n"
+        "    return captured + outer + generic;\n"
+        "}\n"
+        "static_assert(observe<>() == 3);\n"
+    )
+
+
+def header(state: State) -> str:
+    first, second, form = state
+    small, large = ("shorter", "longer") if form & 1 else ("small", "large")
+    attr = " [[maybe_unused]]" if form & 2 else ""
+    packs = (small, large)
+    body = f"        return int(other ? 2 + sizeof...({packs[second]}) : sizeof...({packs[first]}));\n"
+    return _pack_pair_header(small, large, attr, body)
 
 
 def _control(scope: ControlScope, decl: str, body: str, condition: str) -> str:

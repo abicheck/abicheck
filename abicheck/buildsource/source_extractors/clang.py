@@ -179,8 +179,8 @@ from .launcher_env import effective_directory
 #: initializer. In comparisons with older L4 facts, the raw spelling
 #: remains available.
 #: 0.22 records jumps, 0.23–0.24 ignore unused binding attributes, 0.25 resolves local packs.
-#: 0.26 resolves pack sizes in control scopes and marks implicit declarations.
-CLANG_EXTRACTOR_VERSION = "0.26"
+#: 0.26 handles control scopes and implicit declarations. 0.27 handles simple captures.
+CLANG_EXTRACTOR_VERSION = "0.27"
 
 
 @memoized(maxsize=8, witness=path_witness)

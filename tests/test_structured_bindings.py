@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import sys
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -145,17 +146,27 @@ def test_binding_attributes_preserve_source_body_evidence(
 
 
 @pytest.mark.parametrize(
-    "scope",
+    "context",
     (
         None,
         binding_packs.ControlScope.IF_CONDITION,
         binding_packs.ControlScope.SWITCH_INIT,
         binding_packs.ControlScope.RANGE_DECLARATION,
+        binding_packs.CaptureMode.EMPTY,
+        binding_packs.CaptureMode.VALUE_PACKS,
     ),
-    ids=("block", "if-condition", "switch-init", "range-declaration"),
+    ids=(
+        "block",
+        "if-condition",
+        "switch-init",
+        "range-declaration",
+        "empty-capture",
+        "value-packs",
+    ),
 )
 def test_binding_pack_size_uses_keep_local_identity(
-    tmp_path: Path, scope: binding_packs.ControlScope | None
+    tmp_path: Path,
+    context: binding_packs.ControlScope | binding_packs.CaptureMode | None,
 ) -> None:
     standard = std_flag_for_driver("clang++", STANDARD_BY_NAME["c++26"])
     if standard is None:
@@ -166,12 +177,19 @@ def test_binding_pack_size_uses_keep_local_identity(
     feature = re.search(r"^#define __cpp_structured_bindings (\d+)L?$", macros, re.M)
     if feature is None or int(feature[1]) < 202411:
         pytest.skip("Clang lacks structured binding packs")
+    if isinstance(context, binding_packs.CaptureMode):
+        spelling = partial(binding_packs.capture_header, mode=context)
+        legacy_version = "0.26"
+    elif isinstance(context, binding_packs.ControlScope):
+        spelling = partial(binding_packs.control_header, scope=context)
+        legacy_version = "0.25"
+    else:
+        spelling = binding_packs.header
+        legacy_version = "0.24"
     original, renamed, updated = (
         build(
             tmp_path / name,
-            binding_packs.header(state)
-            if scope is None
-            else binding_packs.control_header(state, scope),
+            spelling(state),
             observation(state),
             standard,
             "clang++",
@@ -191,7 +209,7 @@ def test_binding_pack_size_uses_keep_local_identity(
     old = load_snapshot(original)
     assert old.build_source is not None and old.build_source.source_abi is not None
     old.build_source.source_abi.coverage["fact_set"]["producer_version"] = (
-        "0.24" if scope is None else "0.25"
+        legacy_version
     )
     legacy = tmp_path / "legacy-packs.json"
     save_snapshot(old, legacy)

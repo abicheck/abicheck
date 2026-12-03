@@ -108,8 +108,8 @@ _RESOLVER_HEAD = GenerationStep(
 _SOURCE_HEAD = GenerationStep(
     GenerationAxis.SOURCE,
     20,
-    "L4 normalizes unused structured-binding attributes and resolves binding pack "
-    "sizes in control scopes. Clang identifies implicit function declarations.",
+    "L4 normalizes unused structured-binding attributes and resolves pack sizes in "
+    "control scopes and simple lambdas. Clang marks implicit function declarations.",
 )
 
 #: Every declared generation step, all axes. Extractor steps come from the

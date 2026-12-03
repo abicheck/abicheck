@@ -300,7 +300,7 @@
   },
   "source": {
     "files": {
-      "abicheck/buildsource/call_graph.py": "33da68d459ee4cdd958a58f460eb4ea4fbdd9ea2966af1544eb99485d0a5902e",
+      "abicheck/buildsource/call_graph.py": "17239a230a134e2d95f2ab572dfffecb539e9a43e32826060568f7531c94c836",
       "abicheck/buildsource/clang_ast_run.py": "6843af8b3adff08e8a8bba93a09437f0edfef8704c21e553ebed45d8d2ebc1a5",
       "abicheck/buildsource/include_graph.py": "66e0153b7bb6887ed532818ee1f8789667551179f40de9a35a34bcfbe415cd99",
       "abicheck/buildsource/include_graph_workers.py": "efd233af0f27f8c50f29eb467e88fe42cb907246de22285a78f8552981d0c027",
@@ -319,15 +319,16 @@
       "abicheck/buildsource/source_extractors/android.py": "61dbcff2cb35c7d2ad1bb4a7e441acc43ec0791e1905ef7e4eb65a202ceaeb7b",
       "abicheck/buildsource/source_extractors/base.py": "6e58567edf53d8883f749828e0ab12be61ed2a3a18369023e6e5ba38d5e3c1ce",
       "abicheck/buildsource/source_extractors/castxml.py": "0fe1e2577c93cd6e34011a08726f6115970e8be15dc5d18fc97a13f86b4c131c",
-      "abicheck/buildsource/source_extractors/clang.py": "531748c172343700e7e1cf14f22839cbb9d841faa728abef555b4d27a08e9421",
+      "abicheck/buildsource/source_extractors/clang.py": "c6d89f25a1bface522c03e1b05124943db9fe29055c24971beecd3ad5fabc43d",
       "abicheck/buildsource/source_extractors/clang_command.py": "14b13960280ae7f8e30ef03ee175e45be8668cf89fc1db08836a0d544048151e",
       "abicheck/buildsource/source_extractors/clang_dump_errors.py": "ddb47a07d6258b83da0986248ece68fc6e737eb25dc7d90a141d4e1833dc1dd7",
       "abicheck/buildsource/source_extractors/clang_inline_asm.py": "ec530d3c83e98da282689c7e41f433c6a513b4c8647f9de66791038c321343d9",
       "abicheck/buildsource/source_extractors/clang_labels.py": "4a29468388b82a2d6816c501de674720e4771b3eb3f9efa442829add7f5976fd",
+      "abicheck/buildsource/source_extractors/clang_lambda_scope.py": "85442c2bd2aadd0c2b636b219c1fea3e6c41df7deac3380ca23c770ba27f94c6",
       "abicheck/buildsource/source_extractors/clang_literals.py": "a6ad271a7f5098af429adf8b43eee136fc43d050d8b4d2835b2812711b65f89b",
       "abicheck/buildsource/source_extractors/clang_macros.py": "346708b8f370e164cae49a07788ba6babacaf6077602c89698737a561aba857c",
       "abicheck/buildsource/source_extractors/clang_node_predicates.py": "24759b69b66d9ccd2226cdfa1a248b02a80a6d4b146f036bff44ba3fffaa55c6",
-      "abicheck/buildsource/source_extractors/clang_nodes.py": "a59ae265ce494e02ad33fc92d670aa2a2500393f58e628995351adcb254caed4",
+      "abicheck/buildsource/source_extractors/clang_nodes.py": "d434df7d4f934755290469ddf85754ba3145a864afd1fa831ed84d20a3d6a3aa",
       "abicheck/buildsource/source_extractors/clang_projection.py": "7d731ca0551bec84372d4c57bdb31af143220e99bbf04e7417cc34a9f851fc6f",
       "abicheck/buildsource/source_extractors/clang_public_roots.py": "c1752f2798886c97716c2361c2fe772defa2b6170104b8486871ecbc7beb3ba3",
       "abicheck/buildsource/source_extractors/clang_source_edges.py": "c9b8c3daacd02c4913b486a6ac658b435744243ed4433f14792588f67ef800e9",
@@ -349,8 +350,8 @@
       "abicheck/buildsource/type_graph.py": "7f9b20e7762f67eeedd598989d0cfd7abce20763526cf2246b5d9068083985d9",
       "abicheck/buildsource/type_graph_index.py": "20142a0ef7bcae6c923406c6ee41b933f20e1d1dda851ec5704d8d2d4119ae7c"
     },
-    "fingerprint": "1b285527f8c728873c8dd10ffba88b3279912c01be6804744e528bf0bf2b4d16",
+    "fingerprint": "a2e79ce985fe3987e720a1807d2661c105ae91faae23ce5c8cb0eef8e6356022",
     "generation": 20,
-    "reason": "Resolve binding pack operands in control scopes and mark implicit Clang declarations"
+    "reason": "Resolve binding packs through simple captures and keep capture initializers out of lambda call targets"
   }
 }

@@ -581,8 +581,7 @@ declaration ID. abicheck binds it to a preceding local decomposition
 in the visible compound-statement scope. Renaming that local pack
 produces `NO_CHANGE` on live and saved source comparisons. Replacing
 the operand with the other pack reports `inline_body_changed` and
-`COMPATIBLE_WITH_RISK`. Template parameters and pack uses through
-scopes such as lambda captures keep their existing spelling evidence.
+`COMPATIBLE_WITH_RISK`. Template parameters keep their spelling evidence.
 Older Clang source recipes have incomplete comparable body evidence.
 
 GCC 16 and Clang 22 run the full 256 pairs and both scoped schedules.
@@ -635,6 +634,47 @@ this experiment.
 python -m formal.experiments.structured_bindings switch-init-full.json --cc g++-16 --pack-scope switch-init
 python -m formal.experiments.structured_bindings switch-init-ordered.json --cc clang++ --pack-scope switch-init --reduced
 python -m formal.experiments.structured_bindings switch-init-findings.json --cc clang++ --pack-scope switch-init --findings-only
+```
+
+### Structured binding packs in lambdas
+
+The C++26 replay holds one lambda introducer fixed while the two client
+branches select between packs of length one and two.
+
+| Lambda introducer | Runner argument after `--pack-capture` |
+| --- | --- |
+| `[]` | `empty` |
+| `[=]` | `value-default` |
+| `[&]` | `reference-default` |
+| `[small..., large...]` | `value-packs` |
+| `[&small..., &large...]` | `reference-packs` |
+
+The empty and default introducers use the packs only in a size expression,
+which requires no capture. The two explicit forms capture both packs.
+Clang JSON identifies a simple capture through the common source token of
+its closure field and declaration reference. abicheck resolves size operands
+through that scope and records the identities of expanded capture elements
+in instantiated lambdas. Live and saved comparisons return `NO_CHANGE`
+for renames and `inline_body_changed` for changes of pack selection.
+The source graph keeps the callee, capture initializers and arguments
+distinct when extracting call edges from the same AST.
+
+Strict compiler controls distinguish an outer pack from a same-named
+init-capture and from a same-named generic lambda parameter. They also
+reject evaluated indexing of the outer pack in a lambda with no captures.
+Normalization of init-capture aliases, generic parameters, ambiguous macro
+locations and evaluated uses under default captures remains open.
+
+GCC 16 and Clang 22 run 256 pairs for each introducer. For a fixed
+introducer, the [Lean certificate](../../../formal/lean/AbiLean/StructuredBindings.lean)
+requires 16 pairs for the ordered client outputs and two for verdict,
+finding kind and symbol. Every run checks 12 spelling controls. Edits that
+change the capture mode itself are outside the certified projection.
+
+```bash
+python -m formal.experiments.structured_bindings lambda-values-full.json --cc g++-16 --pack-capture value-packs
+python -m formal.experiments.structured_bindings lambda-values-ordered.json --cc clang++ --pack-capture value-packs --reduced
+python -m formal.experiments.structured_bindings lambda-values-findings.json --cc clang++ --pack-capture value-packs --findings-only
 ```
 
 ### Class property sequences

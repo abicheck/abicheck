@@ -156,6 +156,60 @@ def test_range_decomposition_only_shadows_pack_in_the_body() -> None:
     )
 
 
+@pytest.mark.parametrize("shadow", ("init-capture", "generic-parameter"))
+def test_lambda_pack_operands_do_not_bind_to_a_shadowed_outer_name(shadow: str) -> None:
+    def body(outer: str) -> dict:
+        method = {
+            "kind": "CXXMethodDecl",
+            "name": "operator()",
+            "inner": [
+                {
+                    "kind": "CompoundStmt",
+                    "inner": [_return_pack_size("items")],
+                },
+            ],
+        }
+        members = [method]
+        captures = []
+        if shadow == "init-capture":
+            members.append({"kind": "FieldDecl", "loc": {"offset": 10, "tokLen": 5}})
+            rhs = {"offset": 18, "tokLen": 6}
+            captures.append(
+                {
+                    "kind": "DeclRefExpr",
+                    "range": {"begin": rhs, "end": rhs},
+                    "referencedDecl": {
+                        "kind": "BindingDecl",
+                        "id": "0x2",
+                        "name": "source",
+                    },
+                },
+            )
+        else:
+            members = [{"kind": "FunctionTemplateDecl", "inner": [method]}]
+        return {
+            "kind": "CompoundStmt",
+            "inner": [
+                _binding_decl(outer, "0x1"),
+                _binding_decl("source", "0x2"),
+                {
+                    "kind": "LambdaExpr",
+                    "inner": [
+                        {
+                            "kind": "CXXRecordDecl",
+                            "definitionData": {"isLambda": True},
+                            "inner": members,
+                        },
+                        *captures,
+                        method["inner"][0],
+                    ],
+                },
+            ],
+        }
+
+    assert _subtree_hash(body("items")) == _subtree_hash(body("unused"))
+
+
 def test_binding_pack_size_keeps_foreign_and_distinct_operands() -> None:
     def body(first: str, operand: str, foreign: str) -> dict:
         return {

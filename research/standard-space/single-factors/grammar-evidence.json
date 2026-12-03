@@ -2999,6 +2999,118 @@
     {
       "edition": "c++26",
       "heads": [
+        "lambda-expression",
+        "lambda-introducer",
+        "sb-identifier",
+        "sb-identifier-list",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-capture",
+        "empty"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "capture-default",
+        "lambda-capture",
+        "lambda-expression",
+        "lambda-introducer",
+        "sb-identifier",
+        "sb-identifier-list",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-capture",
+        "value-default"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "capture-default",
+        "lambda-capture",
+        "lambda-expression",
+        "lambda-introducer",
+        "sb-identifier",
+        "sb-identifier-list",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-capture",
+        "reference-default"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "capture",
+        "capture-list",
+        "lambda-capture",
+        "lambda-expression",
+        "lambda-introducer",
+        "sb-identifier",
+        "sb-identifier-list",
+        "simple-capture",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-capture",
+        "value-packs"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "capture",
+        "capture-list",
+        "lambda-capture",
+        "lambda-expression",
+        "lambda-introducer",
+        "sb-identifier",
+        "sb-identifier-list",
+        "simple-capture",
+        "structured-binding-declaration"
+      ],
+      "runner": "formal/experiments/structured_bindings.py",
+      "arguments": [
+        "--pack-capture",
+        "reference-packs"
+      ],
+      "profiles": [
+        "Debian clang version 22.1.8 (4) / clang-source",
+        "g++-16 (Debian 16.2.0-6) 16.2.0 / clang-source"
+      ],
+      "schedule": "binding-pack-reports"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
         "type-tt-parameter",
         "type-tt-parameter-default"
       ],

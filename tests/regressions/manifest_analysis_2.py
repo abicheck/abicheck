@@ -46,7 +46,7 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
         id="identity.local_binding_pack_operand_matched_by_spelling",
         invariant=(
             "Renaming a local structured binding pack preserves the inline body "
-            "fingerprint for sizeof... in its block or control-statement scope. "
+            "fingerprint for sizeof... in its block, control statement, or simple lambda scope. "
             "Retargeting the size expression to another binding preserves a body change. "
             "A same-spelled binding resolves to its own declaration until that scope ends."
         ),
@@ -58,8 +58,29 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
         public_surfaces=("cli",),
         axes={
             "operand": ("local rename", "scope shadow", "retarget"),
-            "statement": ("block", "if condition", "switch initializer", "range-for"),
+            "context": (
+                "block",
+                "if condition",
+                "switch initializer",
+                "range-for",
+                "lambda",
+            ),
         },
+    ),
+    BugClass(
+        id="graph.dependent_lambda_call_targets_capture",
+        invariant=(
+            "The graph resolves a lambda call from its callee operand. A reference "
+            "from a capture initializer or call argument cannot become its target. "
+            "Calls inside the lambda body remain independently visible."
+        ),
+        fixed_by=(2211,),
+        seed_tests=(
+            "tests/test_call_graph_extra.py",
+            "tests/test_structured_bindings.py",
+        ),
+        public_surfaces=("cli",),
+        axes={"reference": ("capture", "argument", "nested call")},
     ),
     BugClass(
         id="evidence.provenance_requires_exports_for_implicit_functions",
