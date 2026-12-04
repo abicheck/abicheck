@@ -1115,12 +1115,46 @@ no change and the frozen client still prints 23.
 Moving the alias to the nested class preserves the exported function
 type and the frozen result. Both readers report the removal of the old
 public alias. That move requires a separate public-surface scenario.
-Inherited and dependent class members, a class named through
-another alias, and const or volatile alias targets need separate evidence.
+A dependent class member, a class named through another alias, and const
+or volatile alias targets need separate evidence.
 
 ```sh
 python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup nested-class-alias
 python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup nested-class-alias --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Inherited callback argument aliases
+
+For an ordinary namespace-scope class with one identifiable base, the
+readers record the base at the class definition point. Qualified lookup
+follows that chain until it reaches the first direct declaration. A
+direct non-type declaration blocks the search. A class
+`using Base::Item` declaration carries the selected target's Clang
+declaration ID and resolves an otherwise competing pair of base names.
+
+The replay covers one inherited alias, an alias inherited through two
+classes with relative and globally anchored base names, and a change
+from `using Base::Item` to `using Rival::Item`. In the last route both
+base aliases keep their original targets and the export still spells
+`Selected::Item`. The compiler and checker observe the changed argument
+type. The fixed-route reduction keeps 16 of the 144 ordered pairs per
+profile. The Lean model drops an empty link in a single-base chain and
+keeps the selected local declaration regardless of the base candidates.
+The full and compact schedules agree across 108 Linux x86-64 profiles
+covering GCC 14, Clang 19 and 22, C++17/20/23, both readers and the value
+and mutable lvalue-reference transports.
+
+Implicit lookup across multiple bases, dependent bases, bases named
+through type aliases, and virtual-base lookup need separate replays.
+In a C++20 probe where each of two bases declares `using Item = First`,
+GCC 14 rejects lookup through the derived class as ambiguous. Clang 19
+and 22 accept it.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup base-using-alias
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup base-using-alias --reduced
 cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```

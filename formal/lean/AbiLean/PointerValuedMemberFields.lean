@@ -176,4 +176,26 @@ theorem separate_alias_finding_preserves_function_findings
       functionFindings findings := by
   simp [functionFindings, separate]
 
+inductive ClassMember where
+  | absent
+  | nonType
+  | namedType (identity : String)
+
+def singleBaseMember : List ClassMember → Option String
+  | [] => none
+  | .absent :: bases => singleBaseMember bases
+  | .nonType :: _ => none
+  | .namedType identity :: _ => some identity
+
+theorem empty_class_preserves_inherited_member (chain : List ClassMember) :
+    singleBaseMember (.absent :: chain) = singleBaseMember chain := rfl
+
+-- A locally declared type and the target of a class using-declaration
+-- both end the search before considering any bases.
+theorem direct_class_binding_masks_bases (identity : String) (chain : List ClassMember) :
+    singleBaseMember (.namedType identity :: chain) = some identity := rfl
+
+theorem direct_non_type_blocks_inherited_member (chain : List ClassMember) :
+    singleBaseMember (.nonType :: chain) = none := rfl
+
 end AbiLean.PointerValuedMemberFields

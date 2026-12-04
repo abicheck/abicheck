@@ -33,6 +33,7 @@ from collections.abc import Iterable
 
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.identity import EntityKind
 from ..model.name_heuristics import NameHeuristicEffect, register_name_heuristic
 from ..model.qualified_name_split import split_top_level_scopes
 from ..model.type_label import qualified_type_label
@@ -182,7 +183,11 @@ def root_type_name(c: Change) -> str:
     """
     # Typedef findings can display a bare leaf while retaining the alias's
     # identity. A canonical signature may name a different type with that leaf.
-    if c.kind is ChangeKind.TYPEDEF_BASE_CHANGED and (label := qualified_type_label(c)):
+    if (
+        c.entity_id is not None
+        and c.entity_id.kind is EntityKind.TYPEDEF
+        and (label := qualified_type_label(c))
+    ):
         return label
     qualified = c.qualified_name
     if qualified:

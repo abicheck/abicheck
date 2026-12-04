@@ -11,6 +11,7 @@ _DECLARATIONS = {"FunctionDecl", "CXXMethodDecl", "TypeAliasDecl", "TypedefDecl"
 _ORDERED_SCOPES = {"NamespaceDecl", "CXXRecordDecl", "RecordDecl"}
 _NAMED_TARGETS = _ORDERED_SCOPES | {"EnumDecl", "TypeAliasDecl", "TypedefDecl"}
 LexicalScope = tuple[str, ...] | int
+NamePath = tuple[str, ...]
 
 
 class LexicalDeclarationIndex:
@@ -21,7 +22,10 @@ class LexicalDeclarationIndex:
         self.namespace_functions: set[int] = set()
         self.method_owners: dict[int, int] = {}
         self.bindings: dict[tuple[LexicalScope, str], tuple[int, str | None]] = {}
-        self._record_members: dict[tuple[str, ...], dict[str, int]] = {}
+        self._record_members: dict[
+            NamePath, dict[str, tuple[int, NamePath | None]]
+        ] = {}
+        self._single_bases: dict[NamePath, tuple[int, NamePath]] = {}
         self.opaque: dict[tuple[str, ...], int] = {}
         self._implicit_bindings: dict[tuple[str, ...], int] = {}
         self._directives: dict[
@@ -43,14 +47,7 @@ class LexicalDeclarationIndex:
             name = node.get("name")
             if kind in _DECLARATIONS:
                 self.positions[id(node)] = position
-            self._record_binding(node, scope, position)
-            if (
-                isinstance(scope, int)
-                and path is not None
-                and kind in _NAMED_TARGETS
-                and name
-            ):
-                self._record_members[path].setdefault(name, position)
+            self._record_binding(node, scope, path, position)
             if kind in {"TranslationUnitDecl", "LinkageSpecDecl"}:
                 child_scope = scope
                 child_path = path
@@ -70,6 +67,8 @@ class LexicalDeclarationIndex:
                 elif path is not None and node.get("completeDefinition") is True:
                     child_path = (*path, name)
                     self._record_members.setdefault(child_path, {})
+                    if isinstance(scope, tuple):
+                        self._record_single_base(node, scope, name, position)
                 else:
                     child_path = None
             else:
@@ -95,10 +94,33 @@ class LexicalDeclarationIndex:
     def visible_name_path(
         self, spelling: str, scope: tuple[str, ...], function: dict[str, Any]
     ) -> tuple[str, ...] | None:
-        """Resolve a name through ordinary namespaces and direct class members."""
+        """Resolve a name through ordinary namespaces and supported class members."""
         function_at = self.positions.get(id(function))
         if id(function) not in self.namespace_functions or function_at is None:
             return None
+        return self._resolve_visible(spelling, scope, function_at)
+
+    def _record_single_base(
+        self, node: dict[str, Any], scope: NamePath, name: str, position: int
+    ) -> None:
+        bases = node.get("bases", ())
+        if len(bases) != 1:
+            return
+        info = bases[0].get("type", {})
+        spelling = info.get("qualType")
+        if info.get("typeAliasDeclId") or not isinstance(spelling, str):
+            return
+        base = self._resolve_visible(spelling, scope, position)
+        if base is None or base not in self._record_members or base == (*scope, name):
+            return
+        canonical = info.get("desugaredQualType")
+        if canonical and canonical.removeprefix("::") != "::".join(base):
+            return
+        self._single_bases[(*scope, name)] = (position, base)
+
+    def _resolve_visible(
+        self, spelling: str, scope: NamePath, function_at: int
+    ) -> NamePath | None:
         name = tuple(spelling.removeprefix("::").split("::"))
         if spelling.startswith("::"):
             return self._resolve_path(name, function_at)
@@ -167,14 +189,9 @@ class LexicalDeclarationIndex:
         self, name: tuple[str, ...], function_at: int, scope: tuple[str, ...] = ()
     ) -> tuple[str, ...] | None:
         for part in name:
-            if (members := self._record_members.get(scope)) is not None:
-                # A missing direct class member needs separate inheritance
-                # evidence. It cannot be recovered from namespace lookup.
-                if members.get(part, function_at) >= function_at:
-                    return None
-                scope = (*scope, part)
-                continue
-            if self.opaque.get(scope, function_at) < function_at:
+            if scope in self._record_members:
+                path = self._lookup_class_member(scope, part, function_at)
+            elif self.opaque.get(scope, function_at) < function_at:
                 path = self._lookup_qualified_member(scope, part, function_at)
             else:
                 binding = self.bindings.get((scope, part))
@@ -185,6 +202,20 @@ class LexicalDeclarationIndex:
                 return None
             scope = path
         return scope
+
+    def _lookup_class_member(
+        self, scope: NamePath, part: str, function_at: int
+    ) -> NamePath | None:
+        while True:
+            if (member := self._record_members[scope].get(part)) is not None:
+                if member[0] < function_at:
+                    return member[1]
+            # The injected class name shadows any inherited namesake. An
+            # unresolved or multiple base cannot supply a unique binding here.
+            link = self._single_bases.get(scope)
+            if part == scope[-1] or link is None or link[0] >= function_at:
+                return None
+            scope = link[1]
 
     def _lookup_qualified_member(
         self, scope: tuple[str, ...], part: str, function_at: int
@@ -220,7 +251,11 @@ class LexicalDeclarationIndex:
         return candidate
 
     def _record_binding(
-        self, node: dict[str, Any], scope: LexicalScope, position: int
+        self,
+        node: dict[str, Any],
+        scope: LexicalScope,
+        path: NamePath | None,
+        position: int,
     ) -> None:
         kind = node.get("kind")
         name = node.get("name")
@@ -255,6 +290,15 @@ class LexicalDeclarationIndex:
                     (scope, target_name),
                     (position, target_id if isinstance(target_id, str) else None),
                 )
+                if isinstance(scope, int) and path is not None:
+                    target_path = (
+                        self._paths_by_id.get(target_id)
+                        if isinstance(target_id, str)
+                        else None
+                    )
+                    self._record_members[path].setdefault(
+                        target_name, (position, target_path)
+                    )
         elif isinstance(scope, tuple) and kind != "UsingDecl" and isinstance(name, str):
             decl_id = node.get("id")
             path = (*scope, name)
@@ -270,3 +314,10 @@ class LexicalDeclarationIndex:
                         self._paths_by_id[decl_id] = self._paths_by_id[target]
             target_id = decl_id if kind == "NamespaceAliasDecl" else None
             self.bindings.setdefault((scope, name), (position, target_id))
+        elif isinstance(scope, int) and path is not None and isinstance(name, str):
+            member_path = None
+            if kind in _NAMED_TARGETS and not node.get("parentDeclContextId"):
+                member_path = (*path, name)
+                if isinstance(decl_id := node.get("id"), str):
+                    self._paths_by_id[decl_id] = member_path
+            self._record_members[path].setdefault(name, (position, member_path))

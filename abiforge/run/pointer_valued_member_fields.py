@@ -118,6 +118,9 @@ class CallbackLookup(Enum):
     CLASS_USING_ALIAS = "class-using-alias"
     CLASS_TYPEDEF = "class-typedef"
     NESTED_CLASS_ALIAS = "nested-class-alias"
+    INHERITED_CLASS_ALIAS = "inherited-class-alias"
+    TRANSITIVE_CLASS_ALIAS = "transitive-class-alias"
+    BASE_USING_ALIAS = "base-using-alias"
 
     @property
     def uses_directives(self) -> bool:
@@ -219,6 +222,27 @@ class CallbackLookup(Enum):
                 "using Item = Target; }; };\n",
                 "Selected::Nested::Item",
             )
+        if self is CallbackLookup.INHERITED_CLASS_ALIAS:
+            return (
+                f"struct Base {{ using Item = ::{namespace}::Item; }};\n"
+                "struct Selected : Base {};\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.TRANSITIVE_CLASS_ALIAS:
+            return (
+                f"namespace detail {{ struct Base {{ using Item = ::{namespace}::Item; }}; }}\n"
+                "struct Relay : detail::Base {};\n"
+                "struct Selected : ::published::Relay {};\n",
+                "::published::Selected::Item",
+            )
+        if self is CallbackLookup.BASE_USING_ALIAS:
+            selected = "Base" if namespace == "first" else "Rival"
+            return (
+                "struct Base { using Item = ::first::Item; };\n"
+                "struct Rival { using Item = ::published::first::Item; };\n"
+                f"struct Selected : Rival, Base {{ using {selected}::Item; }};\n",
+                "Selected::Item",
+            )
         return "", None
 
 
@@ -231,6 +255,9 @@ CLASS_CALLBACK_LOOKUPS = {
     CallbackLookup.CLASS_USING_ALIAS,
     CallbackLookup.CLASS_TYPEDEF,
     CallbackLookup.NESTED_CLASS_ALIAS,
+    CallbackLookup.INHERITED_CLASS_ALIAS,
+    CallbackLookup.TRANSITIVE_CLASS_ALIAS,
+    CallbackLookup.BASE_USING_ALIAS,
 }
 TRANSPORTS = {"value": "", "lvalue": "&", "const-lvalue": "const &"}
 CALLBACK_VARIATIONS = {Variation.CALLBACK, Variation.NAMESPACED_CALLBACK}

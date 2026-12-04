@@ -130,6 +130,61 @@ def test_qualified_class_member_respects_definition_point() -> None:
     assert index.visible_name_path(name, (), after) == ("Selected", "Nested", "Item")
 
 
+def test_class_alias_lookup_uses_visible_base_and_explicit_using_target() -> None:
+    def record(name, *members, bases=()):
+        return {
+            "kind": "CXXRecordDecl",
+            "name": name,
+            "completeDefinition": True,
+            "bases": [{"type": {"qualType": base}} for base in bases],
+            "inner": list(members),
+        }
+
+    early_item = {"kind": "TypeAliasDecl", "id": "early", "name": "Item"}
+    late_item = {"kind": "TypeAliasDecl", "id": "late", "name": "Item"}
+    local_item = {"kind": "TypeAliasDecl", "id": "local", "name": "Item"}
+    imported_item = {
+        "kind": "UsingShadowDecl",
+        "isImplicit": True,
+        "target": {"id": "early", "name": "Item"},
+    }
+    before = {"kind": "FunctionDecl", "name": "before"}
+    after = {"kind": "FunctionDecl", "name": "after"}
+    forward = {"kind": "CXXRecordDecl", "name": "Relay"}
+    published = {
+        "kind": "NamespaceDecl",
+        "name": "published",
+        "inner": [
+            forward,
+            before,
+            record("Relay", bases=("Base",)),
+            record("Base", late_item),
+            record("Inherited", bases=("Relay",)),
+            record("Hidden", local_item, bases=("Relay",)),
+            record("Blocked", {"kind": "FieldDecl", "name": "Item"}, bases=("Relay",)),
+            record("Ambiguous", bases=("Base", "Relay")),
+            record("Imported", imported_item, bases=("Base", "Relay")),
+            after,
+        ],
+    }
+    index = LexicalDeclarationIndex(
+        {
+            "kind": "TranslationUnitDecl",
+            "inner": [record("Base", early_item), published],
+        }
+    )
+    assert index.visible_name_path("Relay::Item", ("published",), before) is None
+    expected = {
+        "Inherited": ("Base", "Item"),
+        "Hidden": ("published", "Hidden", "Item"),
+        "Blocked": None,
+        "Ambiguous": None,
+        "Imported": ("Base", "Item"),
+    }
+    for owner, path in expected.items():
+        assert index.visible_name_path(f"{owner}::Item", ("published",), after) == path
+
+
 def test_unqualified_record_alias_evidence_retains_the_cv_boundary() -> None:
     record = {"kind": "RecordType", "decl": {"id": "record"}}
     direct = {"kind": "TypeAliasDecl", "inner": [record]}
@@ -189,7 +244,10 @@ def test_class_callback_lookup_route_change(
     require_modern_clang(tmp_path, monkeypatch)
     if backend == "castxml" and not shutil.which("castxml"):
         pytest.skip("CastXML is required")
-    paths = {lookup: tmp_path / lookup.value for lookup in CLASS_CALLBACK_LOOKUPS}
+    using = CallbackLookup.CLASS_USING_ALIAS
+    typedef = CallbackLookup.CLASS_TYPEDEF
+    nested = CallbackLookup.NESTED_CLASS_ALIAS
+    paths = {lookup: tmp_path / lookup.value for lookup in (using, typedef, nested)}
     snapshots = {
         lookup: build(
             path,
@@ -203,9 +261,6 @@ def test_class_callback_lookup_route_change(
         )
         for lookup, path in paths.items()
     }
-    using = CallbackLookup.CLASS_USING_ALIAS
-    typedef = CallbackLookup.CLASS_TYPEDEF
-    nested = CallbackLookup.NESTED_CLASS_ALIAS
     for old, new in ((using, typedef), (typedef, using)):
         result = CHECKER.judge(snapshots[old], snapshots[new])
         assert (result.verdict, result.findings) == ("NO_CHANGE", ())
