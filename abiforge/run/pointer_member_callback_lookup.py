@@ -1,0 +1,302 @@
+"""C++ lookup fixtures for pointer-valued data-member callbacks."""
+
+from __future__ import annotations
+
+from enum import Enum
+
+
+class CallbackLookup(Enum):
+    QUALIFIED = "qualified"
+    NAMESPACE_ALIAS = "namespace-alias"
+    USING_DECLARATION = "using-declaration"
+    CHAINED_IMPORT = "chained-import"
+    USING_DIRECTIVE = "using-directive"
+    DIRECTIVE_ALIAS = "directive-alias"
+    MULTIPLE_DIRECTIVES = "multiple-directives"
+    TRANSITIVE_DIRECTIVE = "transitive-directive"
+    MULTIPLE_TRANSITIVE_DIRECTIVES = "multiple-transitive-directives"
+    RANKED_DIRECTIVES = "ranked-directives"
+    RANKED_LEXICAL = "ranked-lexical"
+    RANKED_TRANSITIVE = "ranked-transitive"
+    QUALIFIED_DIRECTIVE = "qualified-directive"
+    QUALIFIED_TRANSITIVE = "qualified-transitive"
+    QUALIFIED_SHADOW = "qualified-shadow"
+    CLASS_USING_ALIAS = "class-using-alias"
+    CLASS_TYPEDEF = "class-typedef"
+    NESTED_CLASS_ALIAS = "nested-class-alias"
+    INHERITED_CLASS_ALIAS = "inherited-class-alias"
+    TRANSITIVE_CLASS_ALIAS = "transitive-class-alias"
+    BASE_USING_ALIAS = "base-using-alias"
+    MULTIPLE_CLASS_BASES = "multiple-class-bases"
+    NONVIRTUAL_CLASS_DIAMOND = "nonvirtual-class-diamond"
+    VIRTUAL_CLASS_DIAMOND = "virtual-class-diamond"
+    VIRTUAL_BASE_DOMINANCE = "virtual-base-dominance"
+    INDIRECT_VIRTUAL_BASE_DOMINANCE = "indirect-virtual-base-dominance"
+    CONTAINED_VIRTUAL_BASE_DOMINANCE = "contained-virtual-base-dominance"
+    ALIASED_CLASS_BASE = "aliased-class-base"
+    CHAINED_CLASS_BASE_ALIAS = "chained-class-base-alias"
+    ALIASED_VIRTUAL_DOMINANCE = "aliased-virtual-dominance"
+    CLASS_ALIAS_QUALIFIER = "class-alias-qualifier"
+    CHAINED_CLASS_ALIAS_QUALIFIER = "chained-class-alias-qualifier"
+    INHERITED_CLASS_ALIAS_QUALIFIER = "inherited-class-alias-qualifier"
+
+    @property
+    def uses_directives(self) -> bool:
+        return self in RANKED_CALLBACK_LOOKUPS or self in {
+            CallbackLookup.USING_DIRECTIVE,
+            CallbackLookup.DIRECTIVE_ALIAS,
+            CallbackLookup.MULTIPLE_DIRECTIVES,
+            CallbackLookup.TRANSITIVE_DIRECTIVE,
+            CallbackLookup.MULTIPLE_TRANSITIVE_DIRECTIVES,
+            CallbackLookup.QUALIFIED_DIRECTIVE,
+            CallbackLookup.QUALIFIED_TRANSITIVE,
+            CallbackLookup.QUALIFIED_SHADOW,
+        }
+
+    def declarations(self, namespace: str) -> tuple[str, str | None]:
+        if self is CallbackLookup.NAMESPACE_ALIAS:
+            return f"namespace selected = ::{namespace};\n", "selected::Item"
+        if self is CallbackLookup.USING_DECLARATION:
+            return f"using ::{namespace}::Item;\n", "Item"
+        if self is CallbackLookup.CHAINED_IMPORT:
+            return (
+                f"namespace target = ::{namespace};\n"
+                "namespace selected = target;\nusing selected::Item;\n",
+                "Item",
+            )
+        if self is CallbackLookup.USING_DIRECTIVE:
+            return f"using namespace ::{namespace};\n", "Item"
+        if self is CallbackLookup.DIRECTIVE_ALIAS:
+            return (
+                f"namespace forwarded {{ namespace selected = ::{namespace}; }}\n"
+                "using namespace forwarded;\n",
+                "selected::Item",
+            )
+        if self in {
+            CallbackLookup.MULTIPLE_DIRECTIVES,
+            CallbackLookup.TRANSITIVE_DIRECTIVE,
+            CallbackLookup.MULTIPLE_TRANSITIVE_DIRECTIVES,
+        }:
+            nominated = f"using namespace ::{namespace};\n"
+            if self is not CallbackLookup.MULTIPLE_DIRECTIVES:
+                nominated = (
+                    f"namespace relay {{ {nominated}}}\nusing namespace relay;\n"
+                )
+            if self is not CallbackLookup.TRANSITIVE_DIRECTIVE:
+                nominated = (
+                    "namespace unrelated {}\nusing namespace unrelated;\n" + nominated
+                )
+            return nominated, "Item"
+        if self is CallbackLookup.RANKED_DIRECTIVES:
+            return (
+                f"namespace nearest {{ namespace selected = ::{namespace}; }}\n"
+                "using namespace ::farther;\nusing namespace nearest;\n",
+                "selected::Item",
+            )
+        if self is CallbackLookup.RANKED_LEXICAL:
+            return (
+                f"namespace selected = ::{namespace};\nusing namespace ::farther;\n",
+                "selected::Item",
+            )
+        if self is CallbackLookup.RANKED_TRANSITIVE:
+            return (
+                f"namespace relay {{ namespace nearest {{ namespace selected = ::{namespace}; }}\n"
+                "using namespace nearest; }\n"
+                "using namespace ::farther;\nusing namespace relay;\n",
+                "selected::Item",
+            )
+        if self is CallbackLookup.QUALIFIED_DIRECTIVE:
+            return (
+                f"namespace selected {{ using namespace ::{namespace}; }}\n",
+                "selected::Item",
+            )
+        if self is CallbackLookup.QUALIFIED_TRANSITIVE:
+            return (
+                f"namespace relay {{ using namespace ::{namespace}; }}\n"
+                "namespace selected { using namespace relay; }\n",
+                "::published::selected::Item",
+            )
+        if self is CallbackLookup.QUALIFIED_SHADOW:
+            return (
+                "namespace fallback { namespace entry = ::first; }\n"
+                f"namespace relay {{ namespace entry = ::{namespace};\n"
+                "using namespace fallback; }\n"
+                "namespace selected { using namespace relay; }\n",
+                "selected::entry::Item",
+            )
+        if self is CallbackLookup.CLASS_USING_ALIAS:
+            return (
+                f"struct Selected {{ using Item = ::{namespace}::Item; }};\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.CLASS_TYPEDEF:
+            return (
+                f"struct Selected {{ typedef ::{namespace}::Item Item; }};\n",
+                "::published::Selected::Item",
+            )
+        if self is CallbackLookup.NESTED_CLASS_ALIAS:
+            return (
+                f"struct Selected {{ struct Nested {{ using Target = ::{namespace}::Item;\n"
+                "using Item = Target; }; };\n",
+                "Selected::Nested::Item",
+            )
+        if self is CallbackLookup.INHERITED_CLASS_ALIAS:
+            return (
+                f"struct Base {{ using Item = ::{namespace}::Item; }};\n"
+                "struct Selected : Base {};\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.TRANSITIVE_CLASS_ALIAS:
+            return (
+                f"namespace detail {{ struct Base {{ using Item = ::{namespace}::Item; }}; }}\n"
+                "struct Relay : detail::Base {};\n"
+                "struct Selected : ::published::Relay {};\n",
+                "::published::Selected::Item",
+            )
+        if self is CallbackLookup.BASE_USING_ALIAS:
+            selected = "Base" if namespace == "first" else "Rival"
+            return (
+                "struct Base { using Item = ::first::Item; };\n"
+                "struct Rival { using Item = ::published::first::Item; };\n"
+                f"struct Selected : Rival, Base {{ using {selected}::Item; }};\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.MULTIPLE_CLASS_BASES:
+            return (
+                f"struct Base {{ using Item = ::{namespace}::Item; }};\n"
+                "struct Peer { struct Nested { using Item = int; }; };\n"
+                "struct Selected : Peer, Base {};\n",
+                "Selected::Item",
+            )
+        if self in {
+            CallbackLookup.NONVIRTUAL_CLASS_DIAMOND,
+            CallbackLookup.VIRTUAL_CLASS_DIAMOND,
+        }:
+            base = (
+                "virtual Base"
+                if self is CallbackLookup.VIRTUAL_CLASS_DIAMOND
+                else "Base"
+            )
+            return (
+                f"struct Base {{ using Item = ::{namespace}::Item; }};\n"
+                f"struct Left : {base} {{}};\n"
+                f"struct Right : {base} {{}};\n"
+                "struct Selected : Left, Right {};\n",
+                "::published::Selected::Item",
+            )
+        if self is CallbackLookup.VIRTUAL_BASE_DOMINANCE:
+            return (
+                "struct Base { using Item = ::first::Item; };\n"
+                f"struct Left : virtual Base {{ using Item = ::{namespace}::Item; }};\n"
+                "struct Right : virtual Base {};\n"
+                "struct Selected : Left, Right {};\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.INDIRECT_VIRTUAL_BASE_DOMINANCE:
+            return (
+                "struct Base { using Item = ::first::Item; };\n"
+                "struct Relay : virtual Base {};\n"
+                f"struct Left : Relay {{ using Item = ::{namespace}::Item; }};\n"
+                "struct Right : virtual Base {};\n"
+                "struct Selected : Right, Left {};\n",
+                "::published::Selected::Item",
+            )
+        if self is CallbackLookup.CONTAINED_VIRTUAL_BASE_DOMINANCE:
+            return (
+                "struct Base { using Item = ::first::Item; };\n"
+                "struct Shared : Base {};\n"
+                f"struct Left : virtual Shared {{ using Item = ::{namespace}::Item; }};\n"
+                "struct Right : virtual Shared {};\n"
+                "struct Selected : Left, Right {};\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.ALIASED_CLASS_BASE:
+            base = "OldBase" if namespace == "first" else "NewBase"
+            return (
+                "struct OldBase { using Item = ::first::Item; };\n"
+                "struct NewBase { using Item = ::published::first::Item; };\n"
+                f"using SelectedBase = {base};\n"
+                "struct Selected : SelectedBase {};\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.CHAINED_CLASS_BASE_ALIAS:
+            return (
+                "namespace route {\n"
+                "struct Base;\n"
+                "typedef Base Initial;\n"
+                f"struct Base {{ using Item = ::{namespace}::Item; }};\n"
+                "using Chain = Initial;\n"
+                "}\n"
+                "struct Base { using Item = int; };\n"
+                "typedef const route::Chain SelectedBase;\n"
+                "struct Selected : SelectedBase {};\n",
+                "::published::Selected::Item",
+            )
+        if self is CallbackLookup.ALIASED_VIRTUAL_DOMINANCE:
+            base = "OldBase" if namespace == "first" else "NewBase"
+            return (
+                "struct Root { using Item = ::first::Item; };\n"
+                "using RootAlias = Root;\n"
+                "struct OldBase : virtual RootAlias { using Item = ::first::Item; };\n"
+                "struct NewBase : virtual RootAlias { using Item = ::published::first::Item; };\n"
+                f"using SelectedBase = {base};\n"
+                "struct Peer : virtual Root {};\n"
+                "struct Selected : Peer, SelectedBase {};\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.CLASS_ALIAS_QUALIFIER:
+            owner = "OldOwner" if namespace == "first" else "NewOwner"
+            return (
+                "struct OldOwner { using Item = ::first::Item; };\n"
+                "struct NewOwner { using Item = ::published::first::Item; };\n"
+                f"using Selected = const {owner};\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.CHAINED_CLASS_ALIAS_QUALIFIER:
+            return (
+                "namespace detail {\n"
+                "struct Owner;\ntypedef volatile Owner Forward;\n"
+                f"struct Owner {{ using Item = ::{namespace}::Item; }};\n"
+                "using Selected = Forward;\n}\n"
+                "struct Owner { using Item = int; };\n"
+                "using detail::Selected;\n",
+                "::published::Selected::Item",
+            )
+        if self is CallbackLookup.INHERITED_CLASS_ALIAS_QUALIFIER:
+            owner = "OldOwner" if namespace == "first" else "NewOwner"
+            return (
+                "struct OldOwner { using Item = ::first::Item; };\n"
+                "struct NewOwner { using Item = ::published::first::Item; };\n"
+                f"struct Base {{ using Owner = const volatile {owner}; }};\n"
+                "struct Peer { struct Nested { using Owner = int; }; };\n"
+                "struct Selected : Peer, Base {};\n",
+                "Selected::Owner::Item",
+            )
+        return "", None
+
+
+RANKED_CALLBACK_LOOKUPS = {
+    CallbackLookup.RANKED_DIRECTIVES,
+    CallbackLookup.RANKED_LEXICAL,
+    CallbackLookup.RANKED_TRANSITIVE,
+}
+CLASS_CALLBACK_LOOKUPS = {
+    CallbackLookup.CLASS_USING_ALIAS,
+    CallbackLookup.CLASS_TYPEDEF,
+    CallbackLookup.NESTED_CLASS_ALIAS,
+    CallbackLookup.INHERITED_CLASS_ALIAS,
+    CallbackLookup.TRANSITIVE_CLASS_ALIAS,
+    CallbackLookup.BASE_USING_ALIAS,
+    CallbackLookup.MULTIPLE_CLASS_BASES,
+    CallbackLookup.NONVIRTUAL_CLASS_DIAMOND,
+    CallbackLookup.VIRTUAL_CLASS_DIAMOND,
+    CallbackLookup.VIRTUAL_BASE_DOMINANCE,
+    CallbackLookup.INDIRECT_VIRTUAL_BASE_DOMINANCE,
+    CallbackLookup.CONTAINED_VIRTUAL_BASE_DOMINANCE,
+    CallbackLookup.ALIASED_CLASS_BASE,
+    CallbackLookup.CHAINED_CLASS_BASE_ALIAS,
+    CallbackLookup.ALIASED_VIRTUAL_DOMINANCE,
+    CallbackLookup.CLASS_ALIAS_QUALIFIER,
+    CallbackLookup.CHAINED_CLASS_ALIAS_QUALIFIER,
+    CallbackLookup.INHERITED_CLASS_ALIAS_QUALIFIER,
+}

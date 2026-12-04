@@ -61,7 +61,9 @@ def verify (receipt : Json) : Except String Unit := do
       "base-using-alias", "multiple-class-bases", "nonvirtual-class-diamond",
       "virtual-class-diamond", "virtual-base-dominance",
       "indirect-virtual-base-dominance", "contained-virtual-base-dominance",
-      "aliased-class-base", "chained-class-base-alias", "aliased-virtual-dominance"] do
+      "aliased-class-base", "chained-class-base-alias", "aliased-virtual-dominance",
+      "class-alias-qualifier", "chained-class-alias-qualifier",
+      "inherited-class-alias-qualifier"] do
     throw s!"unsupported callback lookup {lookup}"
   if usesDirectCompact then
     unless namespacedCallbackField do

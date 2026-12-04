@@ -114,20 +114,40 @@ def test_ranked_lookup_requires_a_unique_prefix_with_a_valid_tail() -> None:
 def test_qualified_class_member_respects_definition_point() -> None:
     before = {"kind": "FunctionDecl", "name": "before"}
     after = {"kind": "FunctionDecl", "name": "after"}
-    forward = {"kind": "CXXRecordDecl", "name": "Selected"}
+    forward = {"kind": "CXXRecordDecl", "name": "Selected", "id": "forward"}
+    alias = {
+        "kind": "TypeAliasDecl",
+        "name": "Alias",
+        "id": "alias",
+        "inner": [{"kind": "RecordType", "decl": {"id": "forward"}}],
+    }
     nested = {
         "kind": "CXXRecordDecl",
         "name": "Nested",
         "completeDefinition": True,
         "inner": [{"kind": "TypeAliasDecl", "name": "Item"}],
     }
-    definition = {**forward, "completeDefinition": True, "inner": [nested]}
+    definition = {
+        **forward,
+        "id": "definition",
+        "completeDefinition": True,
+        "inner": [nested],
+    }
     index = LexicalDeclarationIndex(
-        {"kind": "TranslationUnitDecl", "inner": [forward, before, definition, after]}
+        {
+            "kind": "TranslationUnitDecl",
+            "inner": [forward, alias, before, definition, after],
+        }
     )
-    name = "::Selected::Nested::Item"
-    assert index.visible_name_path(name, (), before) is None
-    assert index.visible_name_path(name, (), after) == ("Selected", "Nested", "Item")
+    for qualifier in ("Selected", "Alias"):
+        name = f"::{qualifier}::Nested::Item"
+        assert index.visible_name_path(name, (), before) is None
+        assert index.visible_name_path(name, (), after) == (
+            "Selected",
+            "Nested",
+            "Item",
+        )
+    assert index.visible_name_path("::Alias", (), after) == ("Alias",)
 
 
 def test_class_alias_lookup_uses_visible_base_and_explicit_using_target() -> None:
@@ -240,7 +260,10 @@ def test_unqualified_record_alias_evidence_retains_the_cv_boundary() -> None:
     assert record_alias_target_id(qualified, cv_unqualified=True) is None
 
 
-def test_aliased_base_uses_record_identity_from_an_earlier_declaration() -> None:
+@pytest.mark.parametrize("malformed", ["not-a-dict", {"type": "not-a-type"}, {}])
+def test_aliased_base_uses_record_identity_from_an_earlier_declaration(
+    malformed,
+) -> None:
     def derived(name: str, alias_id: str) -> dict:
         return {
             "kind": "CXXRecordDecl",
@@ -271,6 +294,8 @@ def test_aliased_base_uses_record_identity_from_an_earlier_declaration() -> None
         "name": "route",
         "inner": [forward, alias, complete],
     }
+    damaged = derived("Damaged", "alias")
+    damaged["bases"].append(malformed)
     published = {
         "kind": "NamespaceDecl",
         "name": "published",
@@ -278,6 +303,7 @@ def test_aliased_base_uses_record_identity_from_an_earlier_declaration() -> None
             {**complete, "id": "namesake"},
             derived("Resolved", "alias"),
             derived("Unresolved", "not-indexed"),
+            damaged,
         ],
     }
     function = {"kind": "FunctionDecl", "name": "read"}
@@ -292,6 +318,8 @@ def test_aliased_base_uses_record_identity_from_an_earlier_declaration() -> None
     assert (
         index.visible_name_path("::published::Unresolved::Item", (), function) is None
     )
+    assert index.direct_base_links(damaged) is None
+    assert index.visible_name_path("::published::Damaged::Item", (), function) is None
 
 
 @pytest.mark.integration
@@ -449,22 +477,38 @@ def test_diamond_virtuality_preserves_callback_parameter(
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-def test_cv_base_alias_preserves_callback_parameter(
-    tmp_path: Path, backend: str, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("lookup", "qualified_alias", "typedef_name"),
+    [
+        (
+            CallbackLookup.CHAINED_CLASS_BASE_ALIAS,
+            "typedef const route::Chain",
+            "SelectedBase",
+        ),
+        (CallbackLookup.CLASS_ALIAS_QUALIFIER, "using Selected = const ", "Selected"),
+    ],
+)
+def test_cv_class_alias_preserves_callback_parameter(
+    tmp_path: Path,
+    backend: str,
+    lookup: CallbackLookup,
+    qualified_alias: str,
+    typedef_name: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     require_modern_clang(tmp_path, monkeypatch)
     if backend == "castxml" and not shutil.which("castxml"):
         pytest.skip("CastXML is required")
 
-    lookup = CallbackLookup.CHAINED_CLASS_BASE_ALIAS
     release = Release(False, True, Spelling.DIRECT)
     unqualified, qualified = tmp_path / "unqualified", tmp_path / "qualified"
     declarations = CallbackLookup.declarations
 
     def without_cv(self: CallbackLookup, namespace: str) -> tuple[str, str | None]:
         source, argument = declarations(self, namespace)
+        assert qualified_alias in source
         return source.replace(
-            "typedef const route::Chain", "typedef route::Chain"
+            qualified_alias, qualified_alias.replace("const ", "")
         ), argument
 
     with monkeypatch.context() as fixture:
@@ -495,12 +539,9 @@ def test_cv_base_alias_preserves_callback_parameter(
         (new, old, qualified, unqualified),
     ):
         result = CHECKER.judge(before, after)
-        assert ("TYPEDEF_BASE_CHANGED", "SelectedBase") in {
-            (finding.kind, finding.symbol) for finding in result.findings
-        }
-        assert ("TYPE_BASE_CHANGED", "Selected") not in {
-            (finding.kind, finding.symbol) for finding in result.findings
-        }
+        findings = {(finding.kind, finding.symbol) for finding in result.findings}
+        assert ("TYPEDEF_BASE_CHANGED", typedef_name) in findings
+        assert ("TYPE_BASE_CHANGED", "Selected") not in findings
         assert all(finding.symbol != EXPORT for finding in result.findings)
         assert observe_client(left, right) == (23,)
 

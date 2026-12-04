@@ -105,7 +105,7 @@
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
       "abicheck/extract/headers/castxml/clang_semantics.py": "26044d7dc1009674fbc307d9e4234c3403421a7c6f0b3b4fda2c577db1d73d04",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "fadffa33235163841169ee276910d444ae25f4fc37e126516e8d1b160f8f080a",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "817145c3cbbaf8f0190ad0fba530aa88da6c29fb2c160175d600bbde678881b0",
       "abicheck/extract/headers/castxml/context.py": "22dc60f14f27f74252636fd54c2eaa7750585a5f4e208358d28c7d701b7e32e9",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "1480218726fc8db4dd5aa7bb925920f1427b6571f74dcc8b43a5657d87eedc9c",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -166,7 +166,7 @@
       "abicheck/extract/headers/clang/lambda_aliases.py": "cf5e277c87f013e70324553cc79efd5f386f281762981c703f8a742333a427d5",
       "abicheck/extract/headers/clang/lambda_pack_folds.py": "0adf081158baa2d296fb7a8b29fc1ac55ff6e2e58be0456661cddcbd9373ddd8",
       "abicheck/extract/headers/clang/layout_tool.py": "03490daf8db2a1d1711c9b8a67f8a78b3479dfef54cce9baffbb98ba8f49420c",
-      "abicheck/extract/headers/clang/lexical_declarations.py": "b8ace5a22ab07693db0d48e039fae5ddc227497e71ab9495c65c57121e8854f0",
+      "abicheck/extract/headers/clang/lexical_declarations.py": "1493d8def0c253ffd3c63ff942f3bcde2772d6971eda7efedc4d1a043b113c1e",
       "abicheck/extract/headers/clang/literal_constant_probe.py": "ce1cc47d93ee0b2806e08162882418d353e30b8f74840844ca678839eecb34ec",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
       "abicheck/extract/headers/clang/macro_qualifier.py": "f6b4d8d39639759ec555345358771937b77b7b490dae2a25ab99e077cd5d5728",
@@ -283,9 +283,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "54b703db8d7d6f5901309b6319d80ff3a481d4c949efca82d55e2fdc7e744e9f",
+    "fingerprint": "ef2daad4160964ea74d8f36a789bce7d449d07d5ad4ca9739ed6283a63175885",
     "generation": 131,
-    "reason": "Preserve canonical identities of named direct C++ bases in both header readers"
+    "reason": "Resolve class alias qualifiers and guard malformed base AST evidence"
   },
   "resolver": {
     "files": {

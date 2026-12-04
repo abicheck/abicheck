@@ -302,4 +302,15 @@ theorem base_alias_wrappers_preserve_identity
   | nil => rfl
   | cons form rest ih => exact ih
 
+def lookupClassAliasMember (lookup : String → String → Option String)
+    (qualifier : BaseTypeEvidence) (member : String) : Option String :=
+  (baseRecordIdentity qualifier).bind (fun identity => lookup identity member)
+
+theorem class_alias_wrappers_preserve_member_lookup
+    (lookup : String → String → Option String) (forms : List BaseTypeWrapper)
+    (evidence : BaseTypeEvidence) (member : String) :
+    lookupClassAliasMember lookup (forms.foldr BaseTypeEvidence.wrapped evidence) member =
+      lookupClassAliasMember lookup evidence member := by
+  simp only [lookupClassAliasMember, base_alias_wrappers_preserve_identity]
+
 end AbiLean.PointerValuedMemberFields

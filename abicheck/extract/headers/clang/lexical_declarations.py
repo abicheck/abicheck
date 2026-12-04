@@ -37,6 +37,7 @@ class LexicalDeclarationIndex:
         ] = {}
         self._paths_by_id: dict[str, tuple[str, ...]] = {}
         self._record_ids_by_alias: dict[str, str] = {}
+        self._record_ids_by_qualifier: dict[NamePath, str] = {}
         pending: list[tuple[Any, LexicalScope, tuple[str, ...] | None]] = [
             (root, (), ())
         ]
@@ -61,6 +62,7 @@ class LexicalDeclarationIndex:
                 and (target_id := record_alias_target_id(node)) is not None
             ):
                 self._record_ids_by_alias[alias_id] = target_id
+                self._record_ids_by_qualifier.setdefault((*path, name), target_id)
             self._record_binding(node, scope, path, position)
             if kind in {"TranslationUnitDecl", "LinkageSpecDecl"}:
                 child_scope = scope
@@ -119,12 +121,17 @@ class LexicalDeclarationIndex:
     def _record_class_bases(
         self, node: dict[str, Any], scope: LexicalScope, path: NamePath, position: int
     ) -> None:
-        bases = node.get("bases", ())
+        bases = node.get("bases") or ()
+        if not isinstance(bases, (list, tuple)):
+            return
         resolved = []
         for specifier in bases:
-            if not isinstance(scope, tuple):
+            if not isinstance(scope, tuple) or not isinstance(specifier, dict):
                 return
-            base = self._resolve_base_path(specifier.get("type", {}), scope, position)
+            info = specifier.get("type")
+            if not isinstance(info, dict):
+                return
+            base = self._resolve_base_path(info, scope, position)
             if base is None or base not in self._record_members or base == path:
                 return
             resolved.append((base, specifier.get("isVirtual") is True))
@@ -152,7 +159,10 @@ class LexicalDeclarationIndex:
         if (
             base is not None
             and canonical
-            and canonical.removeprefix("::") != "::".join(base)
+            and (
+                not isinstance(canonical, str)
+                or canonical.removeprefix("::") != "::".join(base)
+            )
         ):
             return None
         return base
@@ -228,6 +238,13 @@ class LexicalDeclarationIndex:
         self, name: tuple[str, ...], function_at: int, scope: tuple[str, ...] = ()
     ) -> tuple[str, ...] | None:
         for part in name:
+            # A class alias used as a qualifier looks up members in the
+            # designated class. Keep a terminal alias as its own declaration.
+            if (record_id := self._record_ids_by_qualifier.get(scope)) is not None:
+                record = self._paths_by_id.get(record_id)
+                if record is None or record not in self._record_members:
+                    return None
+                scope = record
             if scope in self._record_members:
                 path = self._lookup_class_member(scope, part, function_at)
             elif self.opaque.get(scope, function_at) < function_at:

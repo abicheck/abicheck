@@ -1115,9 +1115,8 @@ no change and the frozen client still prints 23.
 Moving the alias to the nested class preserves the exported function
 type and the frozen result. Both readers report the removal of the old
 public alias. That move requires a separate public-surface scenario.
-Dependent class members, class aliases used as lookup qualifiers such as
-`AliasToClass::Item`, and cv-qualified callback argument aliases need
-separate evidence.
+Dependent class members and cv qualification on the callback argument
+itself need separate evidence.
 
 ```sh
 python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup nested-class-alias
@@ -1260,12 +1259,48 @@ both readers and the value and mutable lvalue-reference transports.
 
 A separate C++20 control changes only the cv qualification on the
 public alias. Both readers preserve the exact parameter and frozen-client
-result and report the type alias change. Dependent bases and aliases used
-as lookup qualifiers need their own replays.
+result and report the type alias change. Dependent bases need their own
+replays.
 
 ```sh
 python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup aliased-virtual-dominance
 python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup aliased-virtual-dominance --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Class aliases used as lookup qualifiers
+
+The type designated by the qualifier supplies the lookup context for
+`Selected::Item`. Both readers follow the AST record ID when the visible
+qualifier is a class alias. A terminal type alias retains its own identity
+and type information. The lookup respects the declaration point of the
+class members and retains the selected namespace or inherited binding.
+An unresolved record ID leaves the lookup unknown. [Qualified lookup in N4950](https://timsong-cpp.github.io/cppwp/n4950/basic.lookup.qual.general)
+
+The three routes cover a retargeted `const` class alias, a `using`
+declaration that imports a chain through a `volatile` typedef to a
+forward-declared class, and a `const volatile` alias inherited from one
+of two bases. The second route has a same-named class in the caller's
+namespace. The third keeps a separate `Owner` alias nested in the other
+base. Compilers assert the exact callback parameter, including its
+`noexcept` state. Both readers detect the retargeted argument on the
+stable C export. A separate C++20 control adds `const` to the qualifier's
+alias in both directions. It preserves the callback parameter and the
+frozen client and retains the typedef change.
+
+Lean proves that the supported alias wrappers preserve a lookup that
+uses the record identity. Each fixed route needs 16 ordered exact type
+pairs out of the 144 reference spelling pairs. The full and compact
+schedules agree across 60 Linux x86-64 profiles. The lvalue-reference
+replays cross GCC 14, Clang 19 and 22, C++17/20/23, both header readers,
+and the three routes. Six value-transport profiles use Clang 22 and
+C++20. Dependent qualifiers, alias templates, and lookup through inline
+or unnamed namespaces require separate evidence.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup chained-class-alias-qualifier
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup chained-class-alias-qualifier --reduced
 cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
