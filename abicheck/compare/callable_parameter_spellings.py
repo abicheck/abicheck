@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 def member_pointer_qualifier_spellings(
     left: Function, right: Function
 ) -> dict[int, tuple[str, str]]:
-    """Pair exact types for pointer wrappers and supported member-pointer references."""
+    """Pair resolved member-pointer types that can establish qualifier changes."""
     spellings = {}
     for index, (old, new) in enumerate(zip(left.params, right.params)):
         before, after = (
@@ -42,8 +42,7 @@ def member_pointer_qualifier_spellings(
             and (
                 old_pointer.outer_indirection == "*"
                 or (
-                    old_pointer.is_reference
-                    and member_pointer_value_cv(before) is not None
+                    member_pointer_value_cv(before) is not None
                     and member_pointer_value_cv(after) is not None
                 )
             )

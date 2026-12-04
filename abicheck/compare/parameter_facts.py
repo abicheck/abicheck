@@ -444,8 +444,7 @@ def _pointee_qualifier_delta(
             binds_converted_member_pointer = (
                 slot_new.data_member == "array" and slot_new.qualifiers == {"const"}
             )
-    # Grouped array declarators also use this scan once their ordinary
-    # pointer wrapper has been confirmed on both sides.
+    # Grouped array declarators also use this scan when both types are resolved.
     cv_only_differs = (
         func_signature_cv_only_differ
         if resolved_member_pointer

@@ -41,6 +41,7 @@ from tests._callable_alias_reports import require_modern_clang
         "array-rref",
         "array-bound-lref",
         "array-bound-rref",
+        "array-bound-value",
         "method",
         "method-lref",
         "method-rref",
@@ -54,7 +55,9 @@ def test_member_pointer_qualifier_alias_schedule(
         pytest.skip("CastXML is required")
     compact_path = tmp_path / "compact"
     compact_path.mkdir()
-    indirection = {"lref": "&", "rref": "&&"}.get(shape.rsplit("-", 1)[-1], "*")
+    indirection = {"lref": "&", "rref": "&&", "value": ""}.get(
+        shape.rsplit("-", 1)[-1], "*"
+    )
     shapes = {
         "array_member": shape.startswith("array"),
         "method_member": shape.startswith("method"),
@@ -137,6 +140,16 @@ def test_member_pointer_qualifier_alias_schedule(
             Release(False, array_bounds=(2, 3), indirection="&&"),
             Release(False, array_bounds=(None, 3), indirection="&&"),
             id="unknown-array-rref-bound",
+        ),
+        pytest.param(
+            Release(False, array_bounds=(2, 3), indirection=""),
+            Release(True, array_bounds=(2, 3), indirection=""),
+            id="array-value-element-cv",
+        ),
+        pytest.param(
+            Release(False, array_bounds=(2, 3), indirection=""),
+            Release(True, array_bounds=(None, 3), indirection=""),
+            id="unknown-array-value-bound",
         ),
         pytest.param(
             Release(True, array_bounds=(2,), indirection="&"),
@@ -274,14 +287,19 @@ def test_array_member_pointer_qualification_keeps_bound_change(
 
 @pytest.mark.integration
 @pytest.mark.parametrize(("cc", "accepts"), [("clang++", False), ("g++-14", True)])
+@pytest.mark.parametrize("indirection", ["&", ""], ids=["lvalue-reference", "value"])
 def test_unknown_array_bound_direct_call_depends_on_the_compiler(
-    tmp_path: Path, cc: str, accepts: bool, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    cc: str,
+    accepts: bool,
+    indirection: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     require_modern_clang(tmp_path, monkeypatch)
     if not shutil.which(cc):
         pytest.skip(f"{cc} is required")
-    old = Release(False, array_bounds=(2, 3), indirection="&")
-    new = Release(False, array_bounds=(None, 3), indirection="&")
+    old = Release(False, array_bounds=(2, 3), indirection=indirection)
+    new = Release(False, array_bounds=(None, 3), indirection=indirection)
     replacement = tmp_path / "unknown"
     build(replacement, cc, "c++17", "clang", new)
     assert (
@@ -293,7 +311,7 @@ def test_unknown_array_bound_direct_call_depends_on_the_compiler(
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize(
-    ("bounds", "reference", "alias"),
+    ("bounds", "indirection", "alias"),
     [
         pytest.param("", "&", False, id="scalar-direct"),
         pytest.param("", "&", True, id="scalar-alias"),
@@ -301,13 +319,17 @@ def test_unknown_array_bound_direct_call_depends_on_the_compiler(
         pytest.param("[][3]", "&", True, id="unknown-array-alias"),
         pytest.param("[][3]", "const &", True, id="unknown-array-const-lref"),
         pytest.param("[2][3]", "const &&", False, id="fixed-array-const-rref"),
+        pytest.param("[2][3]", "", True, id="fixed-array-value-alias"),
+        pytest.param("[][3]", "", True, id="unknown-array-value-alias"),
+        pytest.param("[2][3]", "", False, id="fixed-array-value-direct"),
+        pytest.param("[][3]", "", False, id="unknown-array-value-direct"),
     ],
 )
-def test_qualifying_a_referenced_member_field(
+def test_qualifying_a_member_field(
     tmp_path: Path,
     backend: str,
     bounds: str,
-    reference: str,
+    indirection: str,
     alias: bool,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -317,10 +339,10 @@ def test_qualifying_a_referenced_member_field(
     compiler = ["clang++", "-std=c++20", "-pedantic-errors", "-x", "c++", "-"]
     if bounds:
         fields, read = "int value[2][3]{}; const int other[2][3]{};", "[0][1]"
-        declarator = f"(api::D::*{reference}){bounds}"
+        declarator = f"(api::D::*{indirection}){bounds}"
     else:
         fields, read = "int value{23}; const int other{23};", ""
-        declarator = f"api::D::*{reference}"
+        declarator = f"api::D::*{indirection}"
     mutable_type, const_type = f"int {declarator}", f"const int {declarator}"
     releases = []
     for name, member_type in (("Mutable", mutable_type), ("Const", const_type)):
@@ -348,7 +370,7 @@ def test_qualifying_a_referenced_member_field(
     for before, after in (releases, releases[::-1]):
         _, before_type, old = before
         new_root, after_type, new = after
-        argument = "static_cast<Old>(slot)" if reference.endswith("&&") else "slot"
+        argument = "static_cast<Old>(slot)" if indirection.endswith("&&") else "slot"
         direct = run(
             [*compiler, "-fsyntax-only"],
             new_root,
@@ -357,7 +379,9 @@ def test_qualifying_a_referenced_member_field(
             f"int old_call(Old slot) {{ return {EXPORT}({argument}); }}",
             check=False,
         )
-        accepts_direct = before_type == mutable_type and reference.startswith("const ")
+        accepts_direct = before_type == mutable_type and (
+            not indirection or indirection.startswith("const ")
+        )
         assert direct.returncode == (0 if accepts_direct else 1), direct.stderr
         typed = run(
             [*compiler, "-fsyntax-only"],

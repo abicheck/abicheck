@@ -78,6 +78,19 @@ using ConstSlotLUnknown = FieldUnknown const&;
 using MutableSlotRUnknown = FieldUnknown&&;
 using ConstSlotRUnknown = FieldUnknown const&&;
 """
+ARRAY_VALUE_MEMBERS = """struct D {
+    element::Record mutable_values[2][3]{{{11}, {23}, {31}}, {{37}, {41}, {43}}};
+    const element::Record const_values[2][3]{{{11}, {23}, {31}}, {{37}, {41}, {43}}};
+};
+using FieldMutableKnown = element::Record (D::*)[2][3];
+using FieldConstKnown = const element::Record (D::*)[2][3];
+using FieldMutableUnknown = element::Record (D::*)[][3];
+using FieldConstUnknown = const element::Record (D::*)[][3];
+using SlotMutableKnown = FieldMutableKnown;
+using SlotConstKnown = FieldConstKnown;
+using SlotMutableUnknown = FieldMutableUnknown;
+using SlotConstUnknown = FieldConstUnknown;
+"""
 METHOD_MEMBERS = """struct D {
     int value0(int n) { return n + 19; }
     int value1(int n) const { return n + 19; }
@@ -104,7 +117,7 @@ class Release(NamedTuple):
     spelling: Spelling = Spelling.PARAMETER_ALIAS
     array_bounds: tuple[int | None, ...] = ()
     method_const: bool | None = None
-    indirection: Literal["*", "&", "&&"] = "*"
+    indirection: Literal["", "*", "&", "&&"] = "*"
     field_type: Literal["Record", "Other"] = "Record"
 
 
@@ -112,8 +125,9 @@ def parameter_type(
     release: Release, *, name: str = "", outer_const: bool = False
 ) -> str:
     indirection = release.indirection
-    pointer = "api::D::*" + ("const " if release.qualified else "") + indirection
-    if outer_const and indirection == "*":
+    pointer_cv = "const " if indirection and release.qualified else ""
+    pointer = "api::D::*" + pointer_cv + indirection
+    if outer_const and indirection in ("", "*"):
         pointer += "const"
     if name:
         pointer += f" {name}"
@@ -125,7 +139,8 @@ def parameter_type(
             f"[{'' if bound is None else bound}]" for bound in release.array_bounds
         )
         pointer = f"({pointer}){bounds}"
-    return f"const element::{release.field_type} {pointer}"
+    field_cv = "const " if indirection or release.qualified else ""
+    return f"{field_cv}element::{release.field_type} {pointer}"
 
 
 def build(
@@ -133,6 +148,7 @@ def build(
 ) -> AbiSnapshot:
     root.mkdir()
     indirection = release.indirection
+    by_value = not indirection
     header_prelude = HEADER
     if indirection == "*":
         argument, access = "&field", "*slot"
@@ -147,7 +163,9 @@ def build(
     elif len(release.array_bounds) == 2:
         known = release.array_bounds[0] is not None
         suffix = "Known" if known else "Unknown"
-        declarations = ARRAY_BOUND_MEMBERS
+        if by_value:
+            suffix = ("Const" if release.qualified else "Mutable") + suffix
+        declarations = ARRAY_VALUE_MEMBERS if by_value else ARRAY_BOUND_MEMBERS
         result = "(slot ? (api::D{}.*slot)[0][1].marker : 0)"
     elif release.array_bounds:
         suffix = str(release.array_bounds[0])
@@ -162,17 +180,20 @@ def build(
         header_prelude += "namespace element { struct Other { int marker; }; }\n"
         declarations = SCALAR_REFERENCE_MEMBERS
         result = "(api::D{}.*slot).marker"
-    transport_suffix = {"*": "", "&": "L", "&&": "R"}[indirection]
-    alias = (
-        ("api::ConstSlot" if release.qualified else "api::MutableSlot")
-        + transport_suffix
-        + suffix
-    )
+    transport_suffix = {"": "", "*": "", "&": "L", "&&": "R"}[indirection]
+    if by_value:
+        alias = f"api::Slot{suffix}"
+    else:
+        alias = (
+            ("api::ConstSlot" if release.qualified else "api::MutableSlot")
+            + transport_suffix
+            + suffix
+        )
     spelling = alias
     if release.spelling is Spelling.MEMBER_POINTER_ALIAS:
         spelling = (
             f"api::Field{suffix}"
-            + (" const" if release.qualified else "")
+            + (" const" if by_value or release.qualified else "")
             + indirection
         )
     elif release.spelling is Spelling.DIRECT:
@@ -195,10 +216,13 @@ def build(
         + f'extern "C" int {EXPORT}({alias} slot) {{ return {result}; }}',
     )
     if len(release.array_bounds) == 2:
+        member = "values"
+        if by_value:
+            member = "const_values" if release.qualified else "mutable_values"
         initializer = (
             "nullptr"
             if release.array_bounds[0] is None and standard == "c++17"
-            else "&api::D::values"
+            else f"&api::D::{member}"
         )
         field = f"api::Field{suffix} field = {initializer}"
     else:
@@ -250,6 +274,8 @@ def _bound_edit_allows_direct_call(
         return False
     if compiler_family == "gcc":
         return not old.qualified or new.qualified
+    if not new.indirection:
+        return standard != "c++17" and (not old.qualified or new.qualified)
     return standard != "c++17" and (new.indirection == "&&" or new.qualified)
 
 
@@ -262,15 +288,17 @@ def replay(
     array_member: bool = False,
     method_member: bool = False,
     unknown_bound: bool = False,
-    indirection: Literal["*", "&", "&&"] = "*",
+    indirection: Literal["", "*", "&", "&&"] = "*",
     reduced: bool = False,
 ) -> dict:
     cc = resolve_driver(cc)
+    if not indirection and not unknown_bound:
+        raise ValueError("the by-value replay requires known and unknown array bounds")
     compiler_family = ""
     if unknown_bound:
         array_member = True
         if indirection == "*":
-            raise ValueError("the unknown-bound replay requires a reference")
+            raise ValueError("the unknown-bound replay requires a reference or a value")
         toolchain = _identify(cc)
         if toolchain is None or toolchain[0] not in {"gcc", "clang"}:
             raise ValueError("the unknown-bound replay requires GCC or Clang")
@@ -359,8 +387,11 @@ def replay(
             expected_direct = _bound_edit_allows_direct_call(
                 old, new, compiler_family, standard
             )
-        # A frozen client would pass a pointer to a different member type here.
-        frozen = () if member_type_changed else observe_client(paths[old], paths[new])
+        # In the by-value replay, the qualifier changes the member type itself.
+        same_frozen_type = not member_type_changed and (
+            indirection != "" or not qualifier_changed
+        )
+        frozen = observe_client(paths[old], paths[new]) if same_frozen_type else ()
         expected_frozen = (
             (0,)
             if unknown_bound and standard == "c++17" and old.array_bounds[0] is None
@@ -371,7 +402,7 @@ def replay(
         if (
             typed != expected_typed
             or direct != expected_direct
-            or (not member_type_changed and frozen != expected_frozen)
+            or (same_frozen_type and frozen != expected_frozen)
         ):
             raise ValueError(
                 f"{backend} {old} -> {new}: typed {typed}, direct {direct}, frozen {frozen}"
@@ -418,6 +449,7 @@ def main() -> None:
     shape.add_argument("--array-member", action="store_true")
     shape.add_argument("--array-reference", choices=("lvalue", "rvalue"))
     shape.add_argument("--array-bound-reference", choices=("lvalue", "rvalue"))
+    shape.add_argument("--array-bound-value", action="store_true")
     shape.add_argument("--method-member", action="store_true")
     shape.add_argument("--method-reference", choices=("lvalue", "rvalue"))
     parser.add_argument("--reduced", action="store_true")
@@ -432,13 +464,18 @@ def main() -> None:
             args.backend,
             array_member=args.array_member or args.array_reference is not None,
             method_member=args.method_member or args.method_reference is not None,
-            unknown_bound=args.array_bound_reference is not None,
-            indirection={"lvalue": "&", "rvalue": "&&"}.get(
-                args.scalar_reference
-                or args.array_reference
-                or args.array_bound_reference
-                or args.method_reference,
-                "*",
+            unknown_bound=args.array_bound_value
+            or args.array_bound_reference is not None,
+            indirection=(
+                ""
+                if args.array_bound_value
+                else {"lvalue": "&", "rvalue": "&&"}.get(
+                    args.scalar_reference
+                    or args.array_reference
+                    or args.array_bound_reference
+                    or args.method_reference,
+                    "*",
+                )
             ),
             reduced=args.reduced,
         )

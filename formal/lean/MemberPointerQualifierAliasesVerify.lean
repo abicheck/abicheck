@@ -2,6 +2,7 @@ import Lean
 import AbiLean.ArrayMemberPointerReferenceQualifiers
 import AbiLean.ScalarMemberPointerReferenceQualifiers
 import AbiLean.UnknownArrayMemberPointerReference
+import AbiLean.ArrayMemberPointerValueQualifiers
 
 open Lean
 open AbiLean.MemberPointerQualifierAliases
@@ -27,6 +28,7 @@ def pointerTransport (receipt : Json) :
   | "*" => pure .pointer
   | "&" => pure .lvalue
   | "&&" => pure .rvalue
+  | "" => pure .value
   | other => throw s!"unsupported member-pointer indirection {other}"
 
 def verify (receipt : Json) : Except String Unit := do
@@ -42,7 +44,9 @@ def verify (receipt : Json) : Except String Unit := do
   if arrayMember && methodMember then
     throw "expected a single member shape"
   if unknownBound && (!arrayMember || transport.spelling == "*") then
-    throw "unknown-bound replay requires a reference to an array-member pointer"
+    throw "unknown-bound replay requires an array-member pointer passed by reference or value"
+  if transport.spelling == "" && !unknownBound then
+    throw "by-value replay requires known and unknown array bounds"
   let compiler ← if unknownBound then
     match ← receipt.getObjValAs? String "compiler_family" with
     | "gcc" => pure AbiLean.UnknownArrayMemberPointerReference.Compiler.gcc
@@ -57,7 +61,10 @@ def verify (receipt : Json) : Except String Unit := do
       let observe := if methodMember then
         AbiLean.MemberMethodPointerQualifierAliases.observe
       else if unknownBound then
-        AbiLean.UnknownArrayMemberPointerReference.observe compiler (standard != "c++17")
+        if transport.spelling == "" then
+          fun _ => AbiLean.ArrayMemberPointerValueQualifiers.observe compiler (standard != "c++17")
+        else
+          AbiLean.UnknownArrayMemberPointerReference.observe compiler (standard != "c++17")
       else if arrayMember then
         AbiLean.ArrayMemberPointerReferenceQualifiers.observe
       else

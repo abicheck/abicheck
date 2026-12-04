@@ -768,6 +768,45 @@ cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
 
+### Element const on an array-member pointer passed by value
+
+This replay crosses the outer bound `[2]` or `[]` with the const
+qualification of the array element. The inner bound is 3, the owning
+class and its fields are fixed, and the export has C linkage. Each exact
+parameter type is compiled through a whole-type alias, a const-qualified
+member-pointer alias and a direct declarator with top-level const. The
+compiler verifies the same adjusted function type through all three
+spellings.
+
+With the bound fixed, adding element const preserves the old direct
+call and reports `COMPATIBLE_WITH_RISK`. Removing it rejects the old
+direct call and reports `API_BREAK`. Both edits reject the old
+function-pointer binding. A bound edit retains `FUNC_PARAMS_CHANGED`
+and both exact endpoint types, including on a joint edit that adds or
+removes element const.
+
+GCC 14 accepts the direct conversion from `[2][3]` to `[][3]` in
+C++17/20/23 when it preserves or adds element const. Clang 19/22
+accepts those cases in C++20/23. Neither reader reports a separate
+qualifier finding on a bound edit. The replay runs the frozen executable
+only for the same adjusted parameter type on both sides. It prints 23
+for a real member pointer and 0 for the C++17 unknown-bound null control.
+
+The [Lean model](../../formal/lean/AbiLean/ArrayMemberPointerValueQualifiers.lean)
+proves that 16 of 144 directed pairs are necessary and sufficient in
+each of the 18 Linux x86-64 configurations using GCC 14, Clang 19/22,
+C++17/20/23 and both header readers. It preserves the difference between
+the C++17 compiler observations and proves that the modeled GCC and Clang
+observations agree from C++20. The replay fixes each compiler, dialect and
+reader across both releases.
+
+```sh
+python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --array-bound-value
+python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --array-bound-value --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
 ## Loader and C++ runtime crosswalk
 
 GCC 14.2, Linux x86-64. Replay both scripts with bash. These are contracts for the two-DSO client that requires shared state. A library exposing only private state can intentionally choose different visibility.

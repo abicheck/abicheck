@@ -9,11 +9,13 @@ inductive Transport where
   | pointer
   | lvalue
   | rvalue
+  | value
 
 def Transport.spelling : Transport → String
   | .pointer => "*"
   | .lvalue => "&"
   | .rvalue => "&&"
+  | .value => ""
 
 -- The first bit selects the member type. The second qualifies the pointer value.
 abbrev State := Bool × Bool
