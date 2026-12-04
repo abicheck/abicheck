@@ -87,12 +87,13 @@ this enumeration. Map family labels retain their sampled status.
 
 ## Measured single-factor coverage
 
-The [single-factor inventory and results](single-factors/README.md) index five C++
-grammar snapshots and the option spellings advertised by two x86-64 drivers.
-The campaign measures typed imports, separately compiled clients and individual
-compiler switches. Its denominators and checker disagreements are recorded per
-profile, independently of the P0 family ledger. For C++23, 35 of 351 grammar
-heads have a direct witness, including client contexts. All 35 observed broken
+The [current inventory](single-factors/README.md#current-grammar-inventory)
+indexes evidence for each Annex A grammar head in six C++ drafts.
+The earlier single-factor campaign measured typed imports, separately
+compiled clients and individual compiler switches. Its denominators and
+checker disagreements are recorded per profile, independently of the P0
+family ledger. In that C++23 campaign, 35 of 351 grammar heads had a
+direct witness, including client contexts. All 35 observed broken
 parameter imports have a checker finding on the imported symbol in both profiles.
 Four constant-evaluation clients verify one declaration change on both profiles.
 Four integer-literal productions share one representative per value under the
@@ -100,8 +101,8 @@ Four integer-literal productions share one representative per value under the
 All four remain independent obligations outside that rule's domain.
 
 The [two coverage metrics](single-factors/README.md#two-coverage-metrics)
-therefore use different denominators. For N4950 the grammar inventory has a
-witness or scoped rule for 39 of 351 heads (312 open in this campaign).
+therefore use different denominators. The earlier N4950 campaign had a
+witness or scoped rule for 39 of 351 heads (312 open at that stage).
 Within the literal rule, each of the two measured compiler profiles requires
 256 representatives for 1,024 reference cells. The global number of required
 generator scenarios remains open.
@@ -1003,10 +1004,11 @@ lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../
 Three routes exercise two active directives, a transitive
 nomination, and both together. Both readers follow prior nominations by
 their declaration IDs and keep the argument identity when they find one
-distinct binding. A compiler-backed check also exercises two paths to the
-same declaration, a namespace cycle and a nomination added after the
-function declaration. Distinct candidates and implicit namespace bindings
-leave the inferred type unresolved.
+distinct binding at the first namespace level reached by lookup. A
+compiler-backed check also exercises two paths to the same declaration, a
+namespace cycle and a nomination added after the function declaration.
+Distinct candidates at the same winning level and implicit namespace
+bindings leave the inferred type unresolved.
 
 The replay keeps the lookup route fixed on both sides and varies the
 callback argument and `noexcept` independently and together. Lean proves
@@ -1023,10 +1025,41 @@ cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
 
+#### Priority of competing namespace declarations
+
+For ordinary unqualified lookup, a lexical declaration contributes at its
+own namespace. A using-directive contributes the nominated declarations
+at the nearest namespace that encloses both the directive and the
+nominated namespace. Transitive nominations use the original directive's
+scope. Both readers resolve the first component at the deepest level
+that supplies a candidate. A qualified tail is resolved only within the
+selected prefix. [C++ unqualified lookup](https://eel.is/c++draft/basic.lookup.unqual)
+
+The three replays exercise a nearer direct nomination, a nearer lexical
+namespace alias, and a nearer nomination reached through a relay. The
+argument uses the selected namespace alias in each case. A type
+using-declaration can also introduce a public name. Clang 22 reported
+`TYPE_ADDED` for the additional public `Item` in that spelling control,
+which requires a separate public-surface observation.
+Those routes retain the two exact type bits for the callback argument and
+`noexcept`. Lean proves the 16-pair minimum for each fixed route and
+proves that adding a strictly farther binding preserves the nearest
+bindings. The 144-pair and 16-pair schedules agree in 108 Linux x86-64
+profiles across C++17/20/23, GCC 14, Clang 19 and 22, both readers and the
+value and mutable lvalue-reference transports.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup ranked-transitive
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup ranked-transitive --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
 Joint edits to depth and owner, interactions between depth and const,
 field depths beyond two, switching the lookup route between releases,
-and other transports or qualifiers require separate replays. Ranking
-competing lexical and imported declarations requires separate lookup evidence.
+and other transports or qualifiers require separate replays. Qualified
+lookup through further directives inside the winning prefix also requires
+separate evidence.
 
 ### Public aliases to callback-valued data members
 

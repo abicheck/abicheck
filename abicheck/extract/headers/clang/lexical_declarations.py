@@ -98,26 +98,14 @@ class LexicalDeclarationIndex:
     def _resolve_directive(
         self, name: tuple[str, ...], scope: tuple[str, ...], function_at: int
     ) -> tuple[str, ...] | None:
-        """Resolve an imported name when the reachable bindings agree."""
-        pending: list[tuple[str, ...] | None] = []
-        for depth in range(len(scope) + 1):
-            base = scope[:depth]
-            if self._implicit_bindings.get(base, function_at) < function_at:
-                return None
-            binding = self.bindings.get((base, name[0]))
-            if binding is not None and binding[0] < function_at:
-                # Directives can contribute at a common enclosing namespace.
-                # Leave that ranking unresolved when there is a lexical rival.
-                return None
-            pending.extend(
-                target
-                for position, target in self._directives.get(base, ())
-                if position < function_at
-            )
+        """Resolve ordinary bindings and using-directives from inside out."""
+        pending: list[tuple[tuple[str, ...], tuple[str, ...] | None]] = [
+            (scope[:depth], scope[:depth]) for depth in range(len(scope) + 1)
+        ]
         visited: set[tuple[str, ...]] = set()
-        head = None
+        candidates: dict[int, set[tuple[str, ...]]] = {}
         while pending:
-            target = pending.pop()
+            origin, target = pending.pop()
             if (
                 target is None
                 or self._implicit_bindings.get(target, function_at) < function_at
@@ -129,21 +117,26 @@ class LexicalDeclarationIndex:
             binding = self.bindings.get((target, name[0]))
             if binding is not None and binding[0] < function_at:
                 path = self._binding_path(target, name[0], binding[1])
-                if path is None or (head is not None and head != path):
+                if path is None:
                     return None
-                head = path
+                # A nomination contributes at the nearest common enclosing
+                # namespace. An ordinary binding contributes at its own scope.
+                depth = len(origin)
+                while origin[:depth] != target[:depth]:
+                    depth -= 1
+                candidates.setdefault(depth, set()).add(path)
+            # Transitive nominations use the original directive's scope.
+            # A target reached again from an outer origin cannot rank higher.
             pending.extend(
-                nominated
+                (origin, nominated)
                 for position, nominated in self._directives.get(target, ())
                 if position < function_at
             )
-        # Rank neither lexical rivals nor distinct imported first components.
-        # Only resolve the qualified tail after the first component is unique.
-        return (
-            self._resolve_path(name[1:], function_at, head)
-            if head is not None
-            else None
-        )
+        heads = candidates[max(candidates)] if candidates else set()
+        if len(heads) != 1:
+            return None
+        # Qualified lookup cannot fall back if the winning prefix lacks a tail.
+        return self._resolve_path(name[1:], function_at, next(iter(heads)))
 
     def _binding_path(
         self, scope: tuple[str, ...], part: str, target_id: str | None

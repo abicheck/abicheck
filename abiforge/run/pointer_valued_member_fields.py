@@ -109,10 +109,13 @@ class CallbackLookup(Enum):
     MULTIPLE_DIRECTIVES = "multiple-directives"
     TRANSITIVE_DIRECTIVE = "transitive-directive"
     MULTIPLE_TRANSITIVE_DIRECTIVES = "multiple-transitive-directives"
+    RANKED_DIRECTIVES = "ranked-directives"
+    RANKED_LEXICAL = "ranked-lexical"
+    RANKED_TRANSITIVE = "ranked-transitive"
 
     @property
     def uses_directives(self) -> bool:
-        return self in {
+        return self in RANKED_CALLBACK_LOOKUPS or self in {
             CallbackLookup.USING_DIRECTIVE,
             CallbackLookup.DIRECTIVE_ALIAS,
             CallbackLookup.MULTIPLE_DIRECTIVES,
@@ -154,9 +157,32 @@ class CallbackLookup(Enum):
                     "namespace unrelated {}\nusing namespace unrelated;\n" + nominated
                 )
             return nominated, "Item"
+        if self is CallbackLookup.RANKED_DIRECTIVES:
+            return (
+                f"namespace nearest {{ namespace selected = ::{namespace}; }}\n"
+                "using namespace ::farther;\nusing namespace nearest;\n",
+                "selected::Item",
+            )
+        if self is CallbackLookup.RANKED_LEXICAL:
+            return (
+                f"namespace selected = ::{namespace};\nusing namespace ::farther;\n",
+                "selected::Item",
+            )
+        if self is CallbackLookup.RANKED_TRANSITIVE:
+            return (
+                f"namespace relay {{ namespace nearest {{ namespace selected = ::{namespace}; }}\n"
+                "using namespace nearest; }\n"
+                "using namespace ::farther;\nusing namespace relay;\n",
+                "selected::Item",
+            )
         return "", None
 
 
+RANKED_CALLBACK_LOOKUPS = {
+    CallbackLookup.RANKED_DIRECTIVES,
+    CallbackLookup.RANKED_LEXICAL,
+    CallbackLookup.RANKED_TRANSITIVE,
+}
 TRANSPORTS = {"value": "", "lvalue": "&", "const-lvalue": "const &"}
 CALLBACK_VARIATIONS = {Variation.CALLBACK, Variation.NAMESPACED_CALLBACK}
 
@@ -285,8 +311,14 @@ def build(
     namespaced = variation is Variation.NAMESPACED_CALLBACK
     scope_start = "namespace published {\n" if namespaced else ""
     scope_end = "}\n" if namespaced else ""
+    fallback = (
+        "namespace farther { namespace selected = ::first; }\n"
+        if lookup in RANKED_CALLBACK_LOOKUPS
+        else ""
+    )
     header.write_text(
         variation.value
+        + fallback
         + scope_start
         + import_declarations
         + "".join(aliases)

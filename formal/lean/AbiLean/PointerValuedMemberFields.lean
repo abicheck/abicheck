@@ -139,4 +139,18 @@ theorem direct_schedule_is_minimal (transport : Transport) (schedule : List Scen
   rw [direct_compact_size]
   exact minimum_exact_pairs .namespacedCallback transport false schedule covers
 
+def nearestDepth (bindings : List (Nat × String)) : Nat :=
+  bindings.foldr (fun binding nearest => max binding.1 nearest) 0
+
+def nearestBindings (bindings : List (Nat × String)) : List String :=
+  (bindings.filter fun binding => binding.1 == nearestDepth bindings).map Prod.snd
+
+theorem farther_binding_preserves_nearest_bindings
+    (bindings : List (Nat × String)) (depth : Nat) (name : String)
+    (farther : depth < nearestDepth bindings) :
+    nearestBindings ((depth, name) :: bindings) = nearestBindings bindings := by
+  have rank : nearestDepth ((depth, name) :: bindings) = nearestDepth bindings :=
+    Nat.max_eq_right (Nat.le_of_lt farther)
+  simp [nearestBindings, rank, Nat.ne_of_lt farther]
+
 end AbiLean.PointerValuedMemberFields

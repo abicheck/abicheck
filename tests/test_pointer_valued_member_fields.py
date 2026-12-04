@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.extract.headers.clang.lexical_declarations import LexicalDeclarationIndex
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.run.pointer_valued_member_fields import (
     EXPORT,
@@ -51,6 +52,45 @@ REPLAYS = [
     if lookup is not CallbackLookup.QUALIFIED
     for transport, indirection in (("value", ""), ("lvalue", "&"))
 ]
+
+
+def test_ranked_lookup_requires_a_unique_prefix_with_a_valid_tail() -> None:
+    before = {"kind": "FunctionDecl", "name": "before"}
+    after = {"kind": "FunctionDecl", "name": "after"}
+
+    def namespace(name, *children, identity=None):
+        return {
+            "kind": "NamespaceDecl",
+            "name": name,
+            "id": identity,
+            "inner": list(children),
+        }
+
+    def nominate(identity):
+        return {"kind": "UsingDirectiveDecl", "nominatedNamespace": {"id": identity}}
+
+    item = {"kind": "CXXRecordDecl", "name": "Item"}
+    distant = namespace("distant", namespace("selected", item), identity="distant")
+    parent = namespace(
+        "parent",
+        namespace("near", namespace("selected"), identity="near"),
+        namespace("rival", namespace("selected", dict(item)), identity="rival"),
+        nominate("distant"),
+        nominate("near"),
+        before,
+        nominate("rival"),
+        after,
+    )
+    index = LexicalDeclarationIndex(
+        {"kind": "TranslationUnitDecl", "inner": [distant, parent]}
+    )
+    assert index.visible_name_path("selected", ("parent",), before) == (
+        "parent",
+        "near",
+        "selected",
+    )
+    assert index.visible_name_path("selected::Item", ("parent",), before) is None
+    assert index.visible_name_path("selected", ("parent",), after) is None
 
 
 @pytest.mark.integration
@@ -299,9 +339,16 @@ int from_opaque(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
         castxml_compiler="clang++",
         clang_compiler="clang++",
     )
-    for name in ("unrooted", "ranked", "from_opaque"):
-        assert (
-            snapshot.function_map[name].params[0].resolved_member_pointer_type is None
+    assert (
+        snapshot.function_map["from_opaque"].params[0].resolved_member_pointer_type
+        is None
+    )
+    for name, argument in {
+        "unrooted": "published::imported::types::Item",
+        "ranked": "competing::near::selected::Item",
+    }.items():
+        assert snapshot.function_map[name].params[0].resolved_member_pointer_type == (
+            f"int (*api::D::*)({argument}) noexcept"
         ), name
     for name in ("rooted", "earlier", "via_relay", "via_cycle", "before_nomination"):
         assert snapshot.function_map[name].params[0].resolved_member_pointer_type == (
