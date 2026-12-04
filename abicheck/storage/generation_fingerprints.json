@@ -105,7 +105,7 @@
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
       "abicheck/extract/headers/castxml/clang_semantics.py": "26044d7dc1009674fbc307d9e4234c3403421a7c6f0b3b4fda2c577db1d73d04",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "f4fffaf99179408b62e80f722d77eb8fbb5c4a5e077d198010ae5b3a0d0317f2",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "806c86ad8eba8cbd37926ba4413425306611b8f2c53f88e6633bedad9bbfc91a",
       "abicheck/extract/headers/castxml/context.py": "22dc60f14f27f74252636fd54c2eaa7750585a5f4e208358d28c7d701b7e32e9",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "1480218726fc8db4dd5aa7bb925920f1427b6571f74dcc8b43a5657d87eedc9c",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -166,7 +166,7 @@
       "abicheck/extract/headers/clang/lambda_aliases.py": "cf5e277c87f013e70324553cc79efd5f386f281762981c703f8a742333a427d5",
       "abicheck/extract/headers/clang/lambda_pack_folds.py": "0adf081158baa2d296fb7a8b29fc1ac55ff6e2e58be0456661cddcbd9373ddd8",
       "abicheck/extract/headers/clang/layout_tool.py": "03490daf8db2a1d1711c9b8a67f8a78b3479dfef54cce9baffbb98ba8f49420c",
-      "abicheck/extract/headers/clang/lexical_declarations.py": "58395214b467076d173ab2bf9f20e8e97218c279811a772918b0810855852b56",
+      "abicheck/extract/headers/clang/lexical_declarations.py": "6ab826e38e92b25dfa8a19283c6b79f1ae9133422af103e5b52acd69636c4908",
       "abicheck/extract/headers/clang/literal_constant_probe.py": "ce1cc47d93ee0b2806e08162882418d353e30b8f74840844ca678839eecb34ec",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
       "abicheck/extract/headers/clang/macro_qualifier.py": "f6b4d8d39639759ec555345358771937b77b7b490dae2a25ab99e077cd5d5728",
@@ -283,9 +283,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "5dd0e606fa9d3a0d27d090612be3b834b473b96735b5f8fa5848b944a4bf0120",
+    "fingerprint": "8e70bef3dfbb21f202c46aa319f219ea31f4936caf01f91255c6c04beee451e7",
     "generation": 131,
-    "reason": "Retain paired canonical signatures for public aliases to callback data members"
+    "reason": "Retain public member callback aliases and uniquely resolved callback argument identities through using-directive graphs"
   },
   "resolver": {
     "files": {

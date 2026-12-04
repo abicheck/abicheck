@@ -98,8 +98,8 @@ class LexicalDeclarationIndex:
     def _resolve_directive(
         self, name: tuple[str, ...], scope: tuple[str, ...], function_at: int
     ) -> tuple[str, ...] | None:
-        """Join a single nomination when no ordinary binding can compete."""
-        targets: list[tuple[str, ...] | None] = []
+        """Resolve an imported name when the reachable bindings agree."""
+        pending: list[tuple[str, ...] | None] = []
         for depth in range(len(scope) + 1):
             base = scope[:depth]
             if self._implicit_bindings.get(base, function_at) < function_at:
@@ -109,16 +109,48 @@ class LexicalDeclarationIndex:
                 # Directives can contribute at a common enclosing namespace.
                 # Leave that ranking unresolved when there is a lexical rival.
                 return None
-            targets.extend(
+            pending.extend(
                 target
                 for position, target in self._directives.get(base, ())
                 if position < function_at
             )
-        if len(targets) != 1 or (target := targets[0]) is None:
-            return None
-        # The nomination already names the namespace by ID. Only look up
-        # members from there, stopping at another directive or implicit scope.
-        return self._resolve_path(name, function_at, target)
+        visited: set[tuple[str, ...]] = set()
+        head = None
+        while pending:
+            target = pending.pop()
+            if (
+                target is None
+                or self._implicit_bindings.get(target, function_at) < function_at
+            ):
+                return None
+            if target in visited:
+                continue
+            visited.add(target)
+            binding = self.bindings.get((target, name[0]))
+            if binding is not None and binding[0] < function_at:
+                path = self._binding_path(target, name[0], binding[1])
+                if path is None or (head is not None and head != path):
+                    return None
+                head = path
+            pending.extend(
+                nominated
+                for position, nominated in self._directives.get(target, ())
+                if position < function_at
+            )
+        # Rank neither lexical rivals nor distinct imported first components.
+        # Only resolve the qualified tail after the first component is unique.
+        return (
+            self._resolve_path(name[1:], function_at, head)
+            if head is not None
+            else None
+        )
+
+    def _binding_path(
+        self, scope: tuple[str, ...], part: str, target_id: str | None
+    ) -> tuple[str, ...] | None:
+        if target_id is not None:
+            return self._paths_by_id.get(target_id)
+        return (*scope, part)
 
     def _resolve_path(
         self, name: tuple[str, ...], function_at: int, scope: tuple[str, ...] = ()
@@ -129,13 +161,10 @@ class LexicalDeclarationIndex:
             binding = self.bindings.get((scope, part))
             if binding is None or binding[0] >= function_at:
                 return None
-            _, target_id = binding
-            if target_id is None:
-                scope = (*scope, part)
-            elif (target := self._paths_by_id.get(target_id)) is not None:
-                scope = target
-            else:
+            path = self._binding_path(scope, part, binding[1])
+            if path is None:
                 return None
+            scope = path
         return scope
 
     def _record_binding(

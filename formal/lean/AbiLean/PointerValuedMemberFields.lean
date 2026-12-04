@@ -126,4 +126,17 @@ theorem minimum_exact_pairs (variation : Variation) (transport : Transport)
   minimum_exact_pairs_of_injective_type (parameterType variation transport constLvalue)
     (parameter_type_separates variation transport constLvalue) schedule covers
 
+-- Each replay holds the lookup route fixed. A shorter schedule for that route
+-- would omit an exact type pair, even if it still preserved the verdicts.
+theorem direct_schedule_is_minimal (transport : Transport) (schedule : List Scenario)
+    (covers : ∀ row : Scenario,
+      (parameterType .namespacedCallback transport false row.1.1,
+        parameterType .namespacedCallback transport false row.2.1) ∈
+        schedule.map (fun kept =>
+          (parameterType .namespacedCallback transport false kept.1.1,
+            parameterType .namespacedCallback transport false kept.2.1))) :
+    directCompact.length ≤ schedule.length := by
+  rw [direct_compact_size]
+  exact minimum_exact_pairs .namespacedCallback transport false schedule covers
+
 end AbiLean.PointerValuedMemberFields

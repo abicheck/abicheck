@@ -202,6 +202,34 @@ namespace transitive {
 using namespace relay;
 extern "C" int via_relay(int (*::api::D::*)(Item) noexcept);
 }
+namespace cycle_a {}
+namespace cycle_b { using namespace cycle_a; using namespace ::types; }
+namespace cycle_a { using namespace cycle_b; using namespace ::types; }
+namespace cyclic {
+using namespace cycle_a;
+using namespace cycle_b;
+extern "C" int via_cycle(int (*::api::D::*)(Item) noexcept);
+}
+namespace late_relay {}
+namespace before_import {
+using namespace late_relay;
+using namespace ::types;
+extern "C" int before_nomination(int (*::api::D::*)(Item) noexcept);
+}
+namespace late_relay { using namespace published::imported::types; }
+namespace distant { namespace selected { struct Other {}; } }
+namespace competing {
+namespace near { namespace selected { struct Item {}; } }
+using namespace distant;
+using namespace near;
+extern "C" int ranked(int (*::api::D::*)(selected::Item) noexcept);
+}
+namespace implicit { inline namespace nested { struct Other {}; } }
+namespace opaque {
+using namespace ::types;
+using namespace implicit;
+extern "C" int from_opaque(int (*::api::D::*)(Item) noexcept);
+}
 """,
         encoding="utf-8",
     )
@@ -231,6 +259,14 @@ static_assert(__is_same(decltype(&later::earlier),
   int (*)(int (*api::D::*)(types::Item) noexcept)));
 static_assert(__is_same(decltype(&transitive::via_relay),
   int (*)(int (*api::D::*)(types::Item) noexcept)));
+static_assert(__is_same(decltype(&cyclic::via_cycle),
+  int (*)(int (*api::D::*)(types::Item) noexcept)));
+static_assert(__is_same(decltype(&before_import::before_nomination),
+  int (*)(int (*api::D::*)(types::Item) noexcept)));
+static_assert(__is_same(decltype(&competing::ranked),
+  int (*)(int (*api::D::*)(competing::near::selected::Item) noexcept)));
+static_assert(__is_same(decltype(&opaque::from_opaque),
+  int (*)(int (*api::D::*)(types::Item) noexcept)));
 namespace published {
 int unrooted(int (*::api::D::*)(types::Item) noexcept) { return 23; }
 int rooted(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
@@ -240,6 +276,18 @@ int earlier(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
 }
 namespace transitive {
 int via_relay(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
+}
+namespace cyclic {
+int via_cycle(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
+}
+namespace before_import {
+int before_nomination(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
+}
+namespace competing {
+int ranked(int (*::api::D::*)(near::selected::Item) noexcept) { return 23; }
+}
+namespace opaque {
+int from_opaque(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
 }
 """,
     )
@@ -251,11 +299,11 @@ int via_relay(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
         castxml_compiler="clang++",
         clang_compiler="clang++",
     )
-    for name in ("unrooted", "via_relay"):
+    for name in ("unrooted", "ranked", "from_opaque"):
         assert (
             snapshot.function_map[name].params[0].resolved_member_pointer_type is None
-        )
-    for name in ("rooted", "earlier"):
+        ), name
+    for name in ("rooted", "earlier", "via_relay", "via_cycle", "before_nomination"):
         assert snapshot.function_map[name].params[0].resolved_member_pointer_type == (
             "int (*api::D::*)(types::Item) noexcept"
-        )
+        ), name

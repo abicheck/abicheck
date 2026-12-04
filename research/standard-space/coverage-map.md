@@ -998,11 +998,35 @@ cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
 
+#### Multiple and transitive using-directives
+
+Three routes exercise two active directives, a transitive
+nomination, and both together. Both readers follow prior nominations by
+their declaration IDs and keep the argument identity when they find one
+distinct binding. A compiler-backed check also exercises two paths to the
+same declaration, a namespace cycle and a nomination added after the
+function declaration. Distinct candidates and implicit namespace bindings
+leave the inferred type unresolved.
+
+The replay keeps the lookup route fixed on both sides and varies the
+callback argument and `noexcept` independently and together. Lean proves
+that the 16 directly written pairs preserve the exact type pair, finding,
+source client results and frozen client output. The full 144-pair replay
+checks those observations across the three spellings. The two schedules
+agree in 108 Linux x86-64 profiles across GCC 14, Clang 19 and 22,
+C++17/20/23, both readers and the value and mutable lvalue-reference transports.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup multiple-transitive-directives
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup multiple-transitive-directives --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
 Joint edits to depth and owner, interactions between depth and const,
 field depths beyond two, switching the lookup route between releases,
-and other transports or qualifiers require separate replays. Multiple
-active using-directives, transitive nominations and lookup with a lexical
-rival still require separate lookup evidence.
+and other transports or qualifiers require separate replays. Ranking
+competing lexical and imported declarations requires separate lookup evidence.
 
 ### Public aliases to callback-valued data members
 

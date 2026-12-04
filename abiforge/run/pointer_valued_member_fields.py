@@ -106,6 +106,19 @@ class CallbackLookup(Enum):
     CHAINED_IMPORT = "chained-import"
     USING_DIRECTIVE = "using-directive"
     DIRECTIVE_ALIAS = "directive-alias"
+    MULTIPLE_DIRECTIVES = "multiple-directives"
+    TRANSITIVE_DIRECTIVE = "transitive-directive"
+    MULTIPLE_TRANSITIVE_DIRECTIVES = "multiple-transitive-directives"
+
+    @property
+    def uses_directives(self) -> bool:
+        return self in {
+            CallbackLookup.USING_DIRECTIVE,
+            CallbackLookup.DIRECTIVE_ALIAS,
+            CallbackLookup.MULTIPLE_DIRECTIVES,
+            CallbackLookup.TRANSITIVE_DIRECTIVE,
+            CallbackLookup.MULTIPLE_TRANSITIVE_DIRECTIVES,
+        }
 
     def declarations(self, namespace: str) -> tuple[str, str | None]:
         if self is CallbackLookup.NAMESPACE_ALIAS:
@@ -126,6 +139,21 @@ class CallbackLookup(Enum):
                 "using namespace forwarded;\n",
                 "selected::Item",
             )
+        if self in {
+            CallbackLookup.MULTIPLE_DIRECTIVES,
+            CallbackLookup.TRANSITIVE_DIRECTIVE,
+            CallbackLookup.MULTIPLE_TRANSITIVE_DIRECTIVES,
+        }:
+            nominated = f"using namespace ::{namespace};\n"
+            if self is not CallbackLookup.MULTIPLE_DIRECTIVES:
+                nominated = (
+                    f"namespace relay {{ {nominated}}}\nusing namespace relay;\n"
+                )
+            if self is not CallbackLookup.TRANSITIVE_DIRECTIVE:
+                nominated = (
+                    "namespace unrelated {}\nusing namespace unrelated;\n" + nominated
+                )
+            return nominated, "Item"
         return "", None
 
 
@@ -218,9 +246,7 @@ def build(
     namespace = "published::first" if release.second else "first"
     import_declarations, argument = (
         lookup.declarations(namespace)
-        if release.spelling is Spelling.DIRECT
-        or lookup
-        not in {CallbackLookup.USING_DIRECTIVE, CallbackLookup.DIRECTIVE_ALIAS}
+        if release.spelling is Spelling.DIRECT or not lookup.uses_directives
         else ("", None)
     )
     aliases = []
