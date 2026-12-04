@@ -22,6 +22,7 @@ from abiforge.run.member_pointer_qualifier_aliases import (
     replay,
     source_client_accepts,
 )
+from abiforge.run.member_pointer_reference_aliases import Spelling
 from abiforge.run.single_factors import inspect, run
 from tests._abicheck_subprocess import abicheck_command
 from tests._callable_alias_reports import require_modern_clang
@@ -33,6 +34,8 @@ from tests._callable_alias_reports import require_modern_clang
     "shape",
     [
         "scalar",
+        "scalar-lref",
+        "scalar-rref",
         "array",
         "array-lref",
         "array-rref",
@@ -82,6 +85,26 @@ def test_member_pointer_qualifier_alias_schedule(
     ("first", "second"),
     [
         pytest.param(Release(False), Release(True), id="scalar"),
+        pytest.param(
+            Release(False, indirection="&"),
+            Release(True, indirection="&"),
+            id="scalar-lref",
+        ),
+        pytest.param(
+            Release(False, indirection="&&"),
+            Release(True, indirection="&&"),
+            id="scalar-rref",
+        ),
+        pytest.param(
+            Release(False, Spelling.DIRECT, indirection="&"),
+            Release(True, Spelling.DIRECT, indirection="&", field_type="Other"),
+            id="scalar-lref-field",
+        ),
+        pytest.param(
+            Release(True, indirection="&"),
+            Release(False, indirection="&&"),
+            id="scalar-ref-category",
+        ),
         pytest.param(
             Release(False, array_extent=2), Release(True, array_extent=2), id="array"
         ),
@@ -160,6 +183,7 @@ def test_member_pointer_qualifier_alias_live_and_saved(
             category_changed
             or before.method_const != after.method_const
             or before.array_extent != after.array_extent
+            or before.field_type != after.field_type
         ):
             kind, verdict, code = SIGNATURE_CHANGE, "BREAKING", 4
         elif before.qualified:
@@ -235,8 +259,60 @@ def test_array_member_pointer_qualification_keeps_bound_change(
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize("alias", [False, True], ids=["direct", "alias"])
+def test_qualifying_a_scalar_field_keeps_its_source_finding(
+    tmp_path: Path, backend: str, alias: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    require_modern_clang(tmp_path, monkeypatch)
+    if backend == "castxml" and not shutil.which("castxml"):
+        pytest.skip("CastXML is required")
+    compiler = ["clang++", "-std=c++20", "-pedantic-errors", "-x", "c++", "-"]
+    releases = []
+    for name, cv in (("Mutable", ""), ("Const", "const ")):
+        root = tmp_path / name
+        root.mkdir()
+        member_type = f"{cv}int api::D::*&"
+        header = root / "api.hpp"
+        header.write_text(
+            "namespace api { struct D { int value{23}; const int other{23}; }; }\n"
+            "using Mutable = int api::D::*&;\n"
+            "using Const = const int api::D::*&;\n"
+            f'extern "C" int {EXPORT}({name if alias else member_type});\n',
+            encoding="utf-8",
+        )
+        library = root / "libprobe.so"
+        run(
+            [*compiler, "-shared", "-fPIC", "-s", "-o", library],
+            root,
+            '#include "api.hpp"\n'
+            f"int {EXPORT}({member_type} slot) {{ return api::D{{}}.*slot; }}",
+        )
+        snapshot = inspect(
+            library, header, backend, ["-std=c++20"], castxml_compiler="clang++"
+        )
+        releases.append((root, member_type, snapshot))
+    for before, after in (releases, releases[::-1]):
+        _, before_type, old = before
+        new_root, after_type, new = after
+        direct = run(
+            [*compiler, "-fsyntax-only"],
+            new_root,
+            '#include "api.hpp"\n'
+            f"int old_call({before_type} slot) {{ return {EXPORT}(slot); }}",
+            check=False,
+        )
+        assert direct.returncode != 0
+        result = CHECKER.judge(old, new)
+        assert result.verdict == "API_BREAK", result.findings
+        assert [
+            (f.kind, f.symbol, f.old_value, f.new_value) for f in result.findings
+        ] == [(QUALIFIER_CHANGE, EXPORT, before_type, after_type)]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize("indirection", ["&", "&&"], ids=["lvalue", "rvalue"])
-@pytest.mark.parametrize("shape", ["method", "array"])
+@pytest.mark.parametrize("shape", ["method", "array", "scalar"])
 def test_adding_volatile_to_const_member_pointer_reference(
     tmp_path: Path,
     backend: str,
@@ -247,10 +323,20 @@ def test_adding_volatile_to_const_member_pointer_reference(
     require_modern_clang(tmp_path, monkeypatch)
     if backend == "castxml" and not shutil.which("castxml"):
         pytest.skip("CastXML is required")
-    if shape == "array":
-        member, suffix_type, read = "int value[2]{23, 22};", "[2]", "[0]"
+    if shape == "scalar":
+        member, member_type, read = "int value{23};", "int api::D::*{}", ""
+    elif shape == "array":
+        member, member_type, read = (
+            "int value[2]{23, 22};",
+            "int (api::D::*{})[2]",
+            "[0]",
+        )
     else:
-        member, suffix_type, read = "int value(int n) { return n; }", "(int)", "(23)"
+        member, member_type, read = (
+            "int value(int n) { return n; }",
+            "int (api::D::*{})(int)",
+            "(23)",
+        )
     snapshots = []
     accepted = []
     for suffix in ("const", "const volatile"):
@@ -259,7 +345,7 @@ def test_adding_volatile_to_const_member_pointer_reference(
         header = root / "api.hpp"
         header.write_text(
             f"namespace api {{ struct D {{ {member} }}; }}\n"
-            f"using Field = int (api::D::*){suffix_type};\n"
+            f"using Field = {member_type.format('')};\n"
             f'extern "C" int {EXPORT}(Field {suffix}{indirection});\n',
             encoding="utf-8",
         )
@@ -298,7 +384,7 @@ def test_adding_volatile_to_const_member_pointer_reference(
     ] == [
         (
             QUALIFIER_ADDITION if preserves_rvalue else QUALIFIER_CHANGE,
-            f"int (api::D::*const {indirection}){suffix_type}",
-            f"int (api::D::*const volatile {indirection}){suffix_type}",
+            member_type.format(f"const {indirection}"),
+            member_type.format(f"const volatile {indirection}"),
         )
     ]

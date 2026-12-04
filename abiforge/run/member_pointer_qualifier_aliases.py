@@ -24,12 +24,26 @@ QUALIFIER_CHANGE = "PARAM_POINTEE_QUALIFIER_CHANGED"
 SIGNATURE_CHANGE = "FUNC_PARAMS_CHANGED"
 HEADER = """#pragma once
 namespace element { struct Record { int marker; }; }
-namespace api {
 """
 SCALAR_MEMBERS = """struct D { const element::Record value{23}; };
 using Field = const element::Record D::*;
 using MutableSlot = Field*;
 using ConstSlot = Field const*;
+"""
+SCALAR_REFERENCE_MEMBERS = """struct D {
+    const element::Record valueRecord{23};
+    const element::Other valueOther{23};
+};
+using FieldRecord = const element::Record D::*;
+using MutableSlotLRecord = FieldRecord&;
+using ConstSlotLRecord = FieldRecord const&;
+using MutableSlotRRecord = FieldRecord&&;
+using ConstSlotRRecord = FieldRecord const&&;
+using FieldOther = const element::Other D::*;
+using MutableSlotLOther = FieldOther&;
+using ConstSlotLOther = FieldOther const&;
+using MutableSlotROther = FieldOther&&;
+using ConstSlotROther = FieldOther const&&;
 """
 ARRAY_MEMBERS = """struct D {
     const element::Record value2[2]{{23}, {22}};
@@ -77,6 +91,7 @@ class Release(NamedTuple):
     array_extent: int | None = None
     method_const: bool | None = None
     indirection: Literal["*", "&", "&&"] = "*"
+    field_type: Literal["Record", "Other"] = "Record"
 
 
 def parameter_type(
@@ -93,7 +108,7 @@ def parameter_type(
         return f"int ({pointer})(int){suffix}"
     if release.array_extent is not None:
         pointer = f"({pointer})[{release.array_extent}]"
-    return f"const element::Record {pointer}"
+    return f"const element::{release.field_type} {pointer}"
 
 
 def build(
@@ -101,6 +116,7 @@ def build(
 ) -> AbiSnapshot:
     root.mkdir()
     indirection = release.indirection
+    header_prelude = HEADER
     if indirection == "*":
         argument, access = "&field", "*slot"
     elif indirection == "&&":
@@ -115,10 +131,15 @@ def build(
         suffix = str(release.array_extent)
         declarations = ARRAY_MEMBERS
         result = f"(api::D{{}}.*({access}))[0].marker"
-    else:
+    elif indirection == "*":
         suffix = ""
         declarations = SCALAR_MEMBERS
         result = "(api::D{}.*(*slot)).marker"
+    else:
+        suffix = release.field_type
+        header_prelude += "namespace element { struct Other { int marker; }; }\n"
+        declarations = SCALAR_REFERENCE_MEMBERS
+        result = "(api::D{}.*slot).marker"
     transport_suffix = {"*": "", "&": "L", "&&": "R"}[indirection]
     alias = (
         ("api::ConstSlot" if release.qualified else "api::MutableSlot")
@@ -136,7 +157,10 @@ def build(
         spelling = parameter_type(release, outer_const=True)
     header = root / "api.hpp"
     header.write_text(
-        HEADER + declarations + f'}}\nextern "C" int {EXPORT}({spelling});\n',
+        header_prelude
+        + "namespace api {\n"
+        + declarations
+        + f'}}\nextern "C" int {EXPORT}({spelling});\n',
         encoding="utf-8",
     )
     flag = f"-std={standard}"
@@ -199,8 +223,6 @@ def replay(
     indirection: Literal["*", "&", "&&"] = "*",
     reduced: bool = False,
 ) -> dict:
-    if indirection != "*" and not array_member:
-        method_member = True
     if array_member and method_member:
         raise ValueError("select a single member shape")
     cc = resolve_driver(cc)
@@ -210,15 +232,21 @@ def replay(
         else (2 if array_member else None,)
     )
     receivers = (False, True) if method_member else (None,)
+    fields = (
+        ("Record", "Other")
+        if indirection != "*" and not array_member and not method_member
+        else ("Record",)
+    )
     states = tuple(
         Release(
             qualified,
             array_extent=extent,
             method_const=method_const,
             indirection=indirection,
+            field_type=field_type,
         )
-        for extent, method_const, qualified in product(
-            extents, receivers, (False, True)
+        for extent, method_const, field_type, qualified in product(
+            extents, receivers, fields, (False, True)
         )
     )
     releases = (
@@ -231,7 +259,7 @@ def replay(
     )
     paths = {
         release: root
-        / f"{release.array_extent}-{release.method_const}-{int(release.qualified)}-{int(release.spelling)}"
+        / f"{release.array_extent}-{release.method_const}-{release.field_type}-{int(release.qualified)}-{int(release.spelling)}"
         for release in releases
     }
     snapshots = {
@@ -249,7 +277,9 @@ def replay(
         result = CHECKER.judge(snapshots[old], snapshots[new])
         before, after = parameter_type(old), parameter_type(new)
         member_type_changed = (
-            old.method_const != new.method_const or old.array_extent != new.array_extent
+            old.method_const != new.method_const
+            or old.array_extent != new.array_extent
+            or old.field_type != new.field_type
         )
         qualifier_changed = old.qualified != new.qualified
         findings = sorted(
@@ -322,6 +352,7 @@ def main() -> None:
     parser.add_argument("--std", choices=STANDARDS, default="c++20")
     parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
     shape = parser.add_mutually_exclusive_group()
+    shape.add_argument("--scalar-reference", choices=("lvalue", "rvalue"))
     shape.add_argument("--array-member", action="store_true")
     shape.add_argument("--array-reference", choices=("lvalue", "rvalue"))
     shape.add_argument("--method-member", action="store_true")
@@ -337,9 +368,10 @@ def main() -> None:
             args.std,
             args.backend,
             array_member=args.array_member or args.array_reference is not None,
-            method_member=args.method_member,
+            method_member=args.method_member or args.method_reference is not None,
             indirection={"lvalue": "&", "rvalue": "&&"}.get(
-                args.method_reference or args.array_reference, "*"
+                args.scalar_reference or args.array_reference or args.method_reference,
+                "*",
             ),
             reduced=args.reduced,
         )

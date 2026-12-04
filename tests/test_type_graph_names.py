@@ -28,7 +28,11 @@ import itertools
 
 import pytest
 
-from abicheck.buildsource.type_graph_names import _base_type_name, _is_excluded_type
+from abicheck.buildsource.type_graph_names import (
+    _base_type_name,
+    _is_excluded_type,
+    _resolve_nested_type_names,
+)
 
 
 def test_base_type_name_strips_pointer_and_cv() -> None:
@@ -55,6 +59,13 @@ def test_base_type_name_strips_callback_signature_argument() -> None:
     # existing stripping rule, so "Impl ()" was looked up as a type literally
     # named that (Codex review).
     assert _base_type_name("detail::Impl ()") == "detail::Impl"
+
+
+@pytest.mark.parametrize("wrapper", ["", "&", "&&", "*const"])
+def test_graph_keeps_the_data_member_owner_and_field_type(wrapper: str) -> None:
+    assert _resolve_nested_type_names(
+        f"const element::Record api::D::*const volatile {wrapper}"
+    ) == ["api::D", "element::Record"]
 
 
 # --- Builtin exclusion is independent of the producer's spelling ----------

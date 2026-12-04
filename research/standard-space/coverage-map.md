@@ -627,8 +627,8 @@ Lean proves the same reduction from 144 to 16 ordered pairs within each
 reference category. It proves that the two categories have distinct exact
 types for every pair of method and member-pointer qualifications. The
 full and compact replays agree across the 18 Linux x86-64 configurations
-above for each category. Qualification on references to data-member
-pointers and mixed-category runtime calls are outside these replays.
+above for each category. The sections below cover references to data-member
+pointers separately. Mixed-category runtime calls are outside this replay.
 
 ```sh
 python -m abiforge.run.member_pointer_qualifier_aliases lvalue.json --cc g++ --std c++20 --backend clang --method-reference lvalue
@@ -669,12 +669,52 @@ replays agree in each category across 18 Linux x86-64 configurations
 using GCC 14, Clang 19 and Clang 22, C++17/20/23 and both header readers.
 Each replay uses the same compiler, standard and reader for both releases.
 The category and volatile controls are outside that reduction, as are
-changes to the element qualification, other ranks and bounds, and
-non-array data-member pointers.
+changes to the element qualification and other ranks and bounds.
 
 ```sh
 python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --array-reference lvalue
 python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --array-reference lvalue --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+### Const on a scalar data-member pointer passed by reference
+
+For a fixed outer `&` or `&&`, the replay independently changes const on
+the member-pointer value and selects the nominal field type
+`const element::Record` or `const element::Other`. Both records have the
+same member layout. The owning class, its two fields and the C-linkage
+export are fixed. Each type has three spellings with a whole-type alias,
+a member-pointer alias and a fully written declarator.
+
+Adding const to the pointer value preserves the direct source call and
+reports `COMPATIBLE_WITH_RISK`. Removing const rejects that call and reports
+`API_BREAK`. The old function-pointer binding fails to compile in both
+directions. The frozen executable prints 23 when the field types agree.
+A nominal field-type edit rejects both old source clients and reports
+`FUNC_PARAMS_CHANGED` with the exact types, including when const on the
+pointer value also changes. The replay omits frozen execution for such an
+edit because the old pointer designates a different member type.
+The source graph keeps the owner and field type as separate dependencies
+in a directly written declarator.
+
+Separate compiler controls test changing reference category, adding volatile
+to an already const pointer value, and changing const on the field type of
+a mutable lvalue reference to a member pointer. That last edit rejects the
+old direct call in both directions and reports a source break through both
+direct and aliased spellings.
+
+The [Lean model](../../formal/lean/AbiLean/ScalarMemberPointerReferenceQualifiers.lean)
+establishes 16 necessary and sufficient ordered pairs out of 144 for
+each reference category. Both replays agree in the 18 Linux x86-64
+configurations per category using GCC 14, Clang 19 and Clang 22,
+C++17/20/23 and the Clang and CastXML readers. Each comparison uses the
+same compiler, standard and reader on both sides. The separate controls,
+changes to the owner and deeper wrappers are outside this reduction.
+
+```sh
+python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --scalar-reference lvalue
+python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --scalar-reference lvalue --reduced
 cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```

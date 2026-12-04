@@ -15,7 +15,7 @@ def Transport.spelling : Transport → String
   | .lvalue => "&"
   | .rvalue => "&&"
 
--- The first bit is the method's receiver const. The second qualifies the pointer value.
+-- The first bit selects the member type. The second qualifies the pointer value.
 abbrev State := Bool × Bool
 abbrev Release := State × Spelling
 abbrev Scenario := Release × Release
@@ -61,8 +61,8 @@ theorem reference_categories_have_distinct_types (left right : State) :
   obtain ⟨r₂, p₂⟩ := right
   cases r₁ <;> cases p₁ <;> cases r₂ <;> cases p₂ <;> decide
 
-def observeKey (transport : Transport) (key : Key) : Observation :=
-  let (before, after) := endpointTypes transport key
+def observeKeyWith (spelling : State → String) (key : Key) : Observation :=
+  let (before, after) := (spelling key.1, spelling key.2)
   if key.1.1 != key.2.1 then
     ⟨before, after, "BREAKING",
       [["FUNC_PARAMS_CHANGED", "read_slot", before, after]], false, false, []⟩
@@ -74,6 +74,9 @@ def observeKey (transport : Transport) (key : Key) : Observation :=
   else
     ⟨before, after, "COMPATIBLE_WITH_RISK",
       [["PARAM_POINTEE_QUALIFIER_ADDED", "read_slot", before, after]], false, true, [23]⟩
+
+def observeKey (transport : Transport) (key : Key) : Observation :=
+  observeKeyWith (parameterType transport) key
 
 def observe (transport : Transport) (row : Scenario) : Observation :=
   observeKey transport (typesKey row)
@@ -87,7 +90,7 @@ theorem receiver_edit_rejects_both_source_clients (transport : Transport) (row :
     (different : row.1.1.1 ≠ row.2.1.1) :
     (observe transport row).typedClientAccepts = false ∧
       (observe transport row).directClientAccepts = false := by
-  simp [observe, observeKey, typesKey, different]
+  simp [observe, observeKey, observeKeyWith, typesKey, different]
 
 theorem frozen_client_runs_for_same_receiver (transport : Transport) (row : Scenario) :
     (observe transport row).frozenClient = (if row.1.1.1 == row.2.1.1 then [23] else []) := by

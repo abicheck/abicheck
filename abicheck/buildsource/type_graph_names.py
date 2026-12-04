@@ -253,7 +253,8 @@ _DECLARATOR_ONLY_RE = re.compile(r"^(\*|&|(?P<owner>[\w:]+)::\*)?$")
 #: dangling ``"detail::Impl::"`` that matches no indexed declaration (Codex
 #: review).
 _PTR_TO_MEMBER_DATA_RE = re.compile(
-    r"^(?P<member>.+?)\s+(?P<owner>[\w:]+)::\*\s*(?:const|volatile)?\s*$"
+    r"^(?P<member>.+?)\s+(?P<owner>[\w:]+)::\*\s*(?:(?:const|volatile)\b\s*)*"
+    r"(?:&&?|\*\s*(?:(?:const|volatile)\b\s*)*)?$"
 )
 
 

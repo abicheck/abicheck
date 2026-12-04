@@ -160,6 +160,7 @@ SOURCE_TIER_FILES: tuple[str, ...] = (
     "abicheck/buildsource/override_graph.py",
     "abicheck/buildsource/type_graph.py",
     "abicheck/buildsource/type_graph_index.py",
+    "abicheck/buildsource/type_graph_names.py",
     "abicheck/buildsource/include_graph.py",
     "abicheck/buildsource/include_graph_workers.py",
     "abicheck/buildsource/source_graph.py",

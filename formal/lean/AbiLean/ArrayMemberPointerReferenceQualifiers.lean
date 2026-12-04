@@ -5,7 +5,7 @@ namespace AbiLean.ArrayMemberPointerReferenceQualifiers
 open AbiLean.MemberPointerQualifierAliases (Observation)
 open AbiLean.MemberMethodPointerQualifierAliases
   (State Scenario Key Transport compact representative typesKey keys_complete
-    minimum_exact_pairs_of_injective_type)
+    minimum_exact_pairs_of_injective_type observeKeyWith)
 
 -- The first bit chooses extent 2 or 3. The second qualifies the pointer value.
 def parameterType (transport : Transport) (state : State) : String :=
@@ -19,19 +19,7 @@ theorem reference_categories_have_distinct_types (left right : State) :
   cases b₁ <;> cases p₁ <;> cases b₂ <;> cases p₂ <;> decide
 
 def observeKey (transport : Transport) (key : Key) : Observation :=
-  let before := parameterType transport key.1
-  let after := parameterType transport key.2
-  if key.1.1 != key.2.1 then
-    ⟨before, after, "BREAKING",
-      [["FUNC_PARAMS_CHANGED", "read_slot", before, after]], false, false, []⟩
-  else if key.1.2 == key.2.2 then
-    ⟨before, after, "NO_CHANGE", [], true, true, [23]⟩
-  else if key.1.2 then
-    ⟨before, after, "API_BREAK",
-      [["PARAM_POINTEE_QUALIFIER_CHANGED", "read_slot", before, after]], false, false, [23]⟩
-  else
-    ⟨before, after, "COMPATIBLE_WITH_RISK",
-      [["PARAM_POINTEE_QUALIFIER_ADDED", "read_slot", before, after]], false, true, [23]⟩
+  observeKeyWith (parameterType transport) key
 
 def observe (transport : Transport) (row : Scenario) : Observation :=
   observeKey transport (typesKey row)
@@ -45,7 +33,7 @@ theorem bound_edit_rejects_both_source_clients (transport : Transport) (row : Sc
     (different : row.1.1.1 ≠ row.2.1.1) :
     (observe transport row).typedClientAccepts = false ∧
       (observe transport row).directClientAccepts = false := by
-  simp [observe, observeKey, typesKey, different]
+  simp [observe, observeKey, observeKeyWith, typesKey, different]
 
 theorem frozen_client_runs_for_same_bound (transport : Transport) (row : Scenario) :
     (observe transport row).frozenClient = (if row.1.1.1 == row.2.1.1 then [23] else []) := by

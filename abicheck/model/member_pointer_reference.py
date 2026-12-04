@@ -154,15 +154,18 @@ class MemberPointerValueCV(NamedTuple):
     prototype: str
     qualifiers: frozenset[str]
     indirection: str
+    scalar_member: bool
 
 
 def member_pointer_value_cv(spelling: str) -> MemberPointerValueCV | None:
-    """Separate pointer-value cv from a method or referenced array-member type."""
+    """Separate pointer-value cv from a method or referenced data-member type."""
     match = _METHOD_REFERENCE.fullmatch(
         spelling
     ) or _CALLBACK_RESULT_REFERENCE.fullmatch(spelling)
     if match is None:
-        match = _ARRAY_PARAMETER.fullmatch(spelling)
+        match = _ARRAY_PARAMETER.fullmatch(spelling) or _DATA_PARAMETER.fullmatch(
+            spelling
+        )
         if match is None or match["outer_ref"] is None:
             return None
     indirection = match["outer_pointer"] or match["outer_ref"]
@@ -173,6 +176,7 @@ def member_pointer_value_cv(spelling: str) -> MemberPointerValueCV | None:
         spelling[:start] + spelling[end:],
         frozenset(match["value_cv"].split()),
         indirection,
+        match.re is _DATA_PARAMETER,
     )
 
 

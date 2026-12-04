@@ -352,9 +352,9 @@ def pointee_qualifier_changes(
       error) -- a risk conditional on how consumers use the entry point.
     * a qualifier lost, or gained at a deeper level (``char **`` ->
       ``const char **`` is not an implicit conversion): direct callers break.
-    * for a resolved C++ pointer to a member pointer or reference to a
-      method or array-member pointer, adding cv to the member pointer widens direct
-      calls. Adding volatile to a const lvalue reference loses rvalue binding.
+    * for a resolved C++ pointer or reference to a member pointer, adding cv
+      to the member pointer generally widens direct calls. Adding volatile
+      to a const lvalue reference loses rvalue binding.
     """
     changes: list[Change] = []
     for i in range(_count(old.types, new.types)):
@@ -412,28 +412,29 @@ def _pointee_qualifier_delta(
         slot_old = member_pointer_value_cv(old)
         slot_new = member_pointer_value_cv(new)
         if slot_old is not None or slot_new is not None:
-            if (
-                slot_old is None
-                or slot_new is None
-                or slot_old.prototype != slot_new.prototype
-            ):
+            if slot_old is None or slot_new is None:
                 return None
-            old_cv, new_cv = slot_old.qualifiers, slot_new.qualifiers
-            if old_cv == new_cv:
+            if slot_old.prototype == slot_new.prototype:
+                old_cv, new_cv = slot_old.qualifiers, slot_new.qualifiers
+                if old_cv == new_cv:
+                    return None
+                loses_rvalue_binding = (
+                    slot_old.indirection == "&"
+                    and old_cv == {"const"}
+                    and "volatile" in new_cv
+                )
+                return _PointeeQualifierDelta(
+                    frozenset((cv, 1) for cv in new_cv - old_cv),
+                    frozenset((cv, 1) for cv in old_cv - new_cv),
+                    2,
+                    loses_rvalue_binding,
+                )
+            # In an ungrouped data-member declaration, the generic qualifier
+            # scan also sees qualifiers on the field type itself.
+            if not (slot_old.scalar_member and slot_new.scalar_member):
                 return None
-            loses_rvalue_binding = (
-                slot_old.indirection == "&"
-                and old_cv == {"const"}
-                and "volatile" in new_cv
-            )
-            return _PointeeQualifierDelta(
-                frozenset((cv, 1) for cv in new_cv - old_cv),
-                frozenset((cv, 1) for cv in old_cv - new_cv),
-                2,
-                loses_rvalue_binding,
-            )
-    # The ordinary pointer of an array-member pointer is inside the group.
-    # Its caller has already confirmed the outer declarator on both sides.
+    # Grouped array declarators also use this scan once their ordinary
+    # pointer wrapper has been confirmed on both sides.
     cv_only_differs = (
         func_signature_cv_only_differ
         if resolved_member_pointer

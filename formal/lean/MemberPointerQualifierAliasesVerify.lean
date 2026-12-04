@@ -1,5 +1,6 @@
 import Lean
 import AbiLean.ArrayMemberPointerReferenceQualifiers
+import AbiLean.ScalarMemberPointerReferenceQualifiers
 
 open Lean
 open AbiLean.MemberPointerQualifierAliases
@@ -38,16 +39,16 @@ def verify (receipt : Json) : Except String Unit := do
   let transport ← pointerTransport receipt
   if arrayMember && methodMember then
     throw "expected a single member shape"
-  unless methodMember || arrayMember || transport.spelling == "*" do
-    throw "a reference requires an array or method replay"
   let (counts, observations) :=
-    if methodMember || (arrayMember && transport.spelling != "*") then
+    if methodMember || transport.spelling != "*" then
       let reference := AbiLean.MemberMethodPointerQualifierAliases.reference
       let compact := AbiLean.MemberMethodPointerQualifierAliases.compact
       let observe := if methodMember then
         AbiLean.MemberMethodPointerQualifierAliases.observe
-      else
+      else if arrayMember then
         AbiLean.ArrayMemberPointerReferenceQualifiers.observe
+      else
+        AbiLean.ScalarMemberPointerReferenceQualifiers.observe
       ([(12, reference.length), (4, compact.length)],
         compact.map (observe transport))
     else
