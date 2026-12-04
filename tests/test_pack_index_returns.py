@@ -129,6 +129,18 @@ def test_pack_index_return_extension_discards_conflicting_declarations() -> None
         assert capture_pack_index_returns((*pair, other)) == {"other": "int"}
 
 
+def test_pack_index_return_extension_keeps_overload_symbols() -> None:
+    short = Function("probe", "_Z5probes", "Alias", resolved_pack_index_return="int")
+    long = Function("probe", "_Z5probel", "Alias", resolved_pack_index_return="long")
+    unknown = Function("probe", "_Z5probes", "Alias")
+    assert capture_pack_index_returns(iter((short, long))) == {
+        short.mangled: "int",
+        long.mangled: "long",
+    }
+    for pair in ((short, unknown), (unknown, short)):
+        assert capture_pack_index_returns((*pair, long)) == {long.mangled: "long"}
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize(

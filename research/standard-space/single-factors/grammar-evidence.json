@@ -864,6 +864,14 @@
         "minimum": 16
       }
     ],
+    "indexed-overload-returns": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexOverloadReturns.lean#minimum_rows",
+        "observation": "Ordered resolved return types and findings by C++ overload symbol",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
     "indexed-return-types": [
       {
         "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
@@ -11855,6 +11863,21 @@
         "Debian clang version 22.1.8 (4) / clang"
       ],
       "schedule": "indexed-callable-array-returns"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_index_overload_returns.py",
+      "arguments": [],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "indexed-overload-returns"
     },
     {
       "edition": "c++26",

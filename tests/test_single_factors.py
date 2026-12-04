@@ -329,14 +329,15 @@ def test_inventory_emits_edition_specific_receipts_and_scoped_proofs(
     for entry in pack_proofs:
         [proof] = entry["certificates"]
         assert (proof["reference"], proof["minimum"]) == (64, 16)
-    [array_returns] = [
-        entry
-        for entry in inventory["c++26"]["evidence"]["pack-index-specifier"]
-        if entry["source"] == "abiforge/run/pack_index_array_returns.py"
-    ]
-    [array_proof] = array_returns["certificates"]
-    assert array_proof["theorem"] == "minimum_rows"
-    assert (array_proof["reference"], array_proof["minimum"]) == (64, 16)
+    for runner in ("pack_index_array_returns", "pack_index_overload_returns"):
+        [entry] = [
+            entry
+            for entry in inventory["c++26"]["evidence"]["pack-index-specifier"]
+            if entry["source"] == f"abiforge/run/{runner}.py"
+        ]
+        [proof] = entry["certificates"]
+        assert proof["theorem"] == "minimum_rows"
+        assert (proof["reference"], proof["minimum"]) == (64, 16)
 
 
 def test_inventory_distinguishes_full_schedule_from_missing_certificate():

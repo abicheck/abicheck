@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Resolve concrete pack-index aliases used in C-linkage signatures."""
+"""Resolve concrete pack-index aliases used in supported function signatures."""
 
 from __future__ import annotations
 
@@ -47,16 +47,30 @@ class PackIndexAliases:
                 self.by_id[node_id] = target
             self.by_name[name] = target
 
-    def resolve_return(self, spelling: str) -> str | None:
-        """Resolve a qualified pack alias or a supported return declarator."""
+    def resolve_return(
+        self, spelling: str, entry: _Decl, *, is_extern_c: bool
+    ) -> str | None:
+        """Resolve file-scope C returns and anchored aliases of C++ free functions."""
         if not self.direct_returns:
+            return None
+        if is_extern_c:
+            if entry.scope:
+                return None
+        elif entry.node.get("kind") != "FunctionDecl" or not entry.node.get(
+            "mangledName"
+        ):
             return None
         if match := _RETURN.fullmatch(spelling):
             before, name, after, operator = match.groups()
+            # A relative name in a C++ signature can bind inside an enclosing
+            # namespace or through a using directive. FunctionDecl has no
+            # return TypeAliasDecl ID to disambiguate that lookup.
+            if not is_extern_c and not name.startswith("::"):
+                return None
             target = self.direct_returns.get(name.removeprefix("::"))
             qualifiers = tuple(before.split() + after.split())
             return wrap_pack_index_return(target, operator or "", qualifiers)
-        return resolve_callback_return(spelling, self.by_name)
+        return resolve_callback_return(spelling, self.by_name) if is_extern_c else None
 
     def resolve(self, param: Mapping[str, Any], *, global_scope: bool) -> str | None:
         if not self.by_id:

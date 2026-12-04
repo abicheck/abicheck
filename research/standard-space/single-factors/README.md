@@ -3570,6 +3570,34 @@ python -m abiforge.run.pack_index_array_returns pack-array-returns.json --backen
 python -m abiforge.run.pack_index_array_returns pack-array-returns-compact.json --backend castxml --reduced
 ```
 
+#### Independent pack selections on C++ overload returns
+
+Two overloads, `api::probe(short)` and `api::probe(long)`, independently
+return pointers to arrays of callbacks selected by C++26 pack indexing.
+The compiler checks each return separately. The compiled client imports and
+the shared library exports keep the same three Itanium symbols in every
+release. A `char` overload returns through a shadowing alias and serves as
+the unaffected control. Both header readers report the exact changed
+symbol, and live and saved comparisons recompile the reported types.
+
+The [Lean proof](../../../formal/lean/AbiLean/PackIndexOverloadReturns.lean#minimum_rows)
+uses the same ordered four-state schedule as the callable-array replay.
+Here the two coordinates identify the two overload returns. It retains
+**16 of 64 ordered comparisons per frontend** for the exact old and new
+types and per-overload findings. Swapping two different returns changes both
+overloads even though the same two types remain present. All eight release
+spellings are compiled. Clang uses globally anchored alias names in free
+function declarations with namespace-qualified names. CastXML uses the XML
+return type chain. The receipt covers declarations and ELF import/export
+identity on Linux x86-64.
+Relative Clang lookup, member functions and other target ABIs have separate
+coverage obligations.
+
+```sh
+python -m abiforge.run.pack_index_overload_returns pack-overload-returns.json --backend clang
+python -m abiforge.run.pack_index_overload_returns pack-overload-returns-compact.json --backend castxml --reduced
+```
+
 ### C++26 pack-index expressions
 
 The `pack-index-expression` fixture changes the index in a direct

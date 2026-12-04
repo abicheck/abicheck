@@ -654,9 +654,13 @@ def parse_function_element(
         mangled=mangled,
         return_type=ret_type,
         resolved_pack_index_return=pack_index_return_type(
-            ctx, ret_id, symbol=name if mangled == name else ""
+            ctx, ret_id, symbol=name if is_extern_c and mangled == name else ""
         )
-        if is_extern_c and is_global_scope(ctx, el)
+        if ctx.vector_spellings
+        and (
+            (is_extern_c and is_global_scope(ctx, el))
+            or (not is_extern_c and el.tag == "Function" and raw_mangled)
+        )
         else None,
         return_type_identities_fact=Fact.present(
             type_identities(ctx, ret_id) if ret_id else ()

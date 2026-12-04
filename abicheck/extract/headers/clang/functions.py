@@ -563,10 +563,6 @@ def parse_functions(
             ref_qualifier = "&"
         else:
             ref_qualifier = ""
-        # `is_extern_c` is now computed earlier, right after `raw_mangled`
-        # (see that computation's own extensive comment above) -- hoisted
-        # so `_strip_darwin_itanium_decoration` can reuse the exact same
-        # boolean for its own extern-"C" bare-name normalization.
         is_const = bool(re.search(r"\bconst\b", quals))
         is_volatile = bool(re.search(r"\bvolatile\b", quals))
         is_variadic = bool(node.get("variadic"))
@@ -594,8 +590,10 @@ def parse_functions(
                 name=name,
                 mangled=mangled,
                 return_type=ret_type,
-                resolved_pack_index_return=pack_index_aliases.resolve_return(ret_type)
-                if is_extern_c and not entry.scope and pack_index_aliases
+                resolved_pack_index_return=pack_index_aliases.resolve_return(
+                    ret_type, entry, is_extern_c=is_extern_c
+                )
+                if pack_index_aliases and pack_index_aliases.direct_returns
                 else None,
                 return_type_identities_fact=rt["return_type_identities_fact"],
                 return_type_abi_fact=rt["return_type_abi_fact"],

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Pack-index signature evidence for stable C names."""
+"""Pack-index evidence keyed by C parameter slots and function symbols."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 
 from ..model.declarations import Function
 
@@ -39,23 +39,26 @@ def restore_pack_index_types(
 
 
 def capture_pack_index_returns(functions: Iterable[Function]) -> dict[str, str]:
-    rows: dict[str, str | None] = {}
-    conflicts: set[str] = set()
-    for fn in functions:
-        if fn.is_extern_c and fn.mangled:
-            value = fn.resolved_pack_index_return
-            if rows.setdefault(fn.mangled, value) != value:
-                conflicts.add(fn.mangled)
-    return {
-        symbol: value
-        for symbol, value in rows.items()
-        if value is not None and symbol not in conflicts
+    if not isinstance(functions, Sequence):
+        functions = tuple(functions)
+    rows = {
+        fn.mangled: value
+        for fn in functions
+        if (value := fn.resolved_pack_index_return) is not None and fn.mangled
     }
+    if not rows:
+        return rows
+    # A duplicate that lacks the fact also makes the symbol-level join ambiguous.
+    for fn in functions:
+        found = rows.get(fn.mangled)
+        if found is not None and found != fn.resolved_pack_index_return:
+            del rows[fn.mangled]
+    return rows
 
 
 def restore_pack_index_returns(
     functions: Iterable[Function], rows: Mapping[str, str]
 ) -> None:
     for fn in functions:
-        if fn.is_extern_c and fn.mangled in rows:
+        if fn.mangled and fn.mangled in rows:
             fn.resolved_pack_index_return = rows[fn.mangled]

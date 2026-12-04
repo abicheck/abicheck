@@ -796,5 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     128: GenerationSpellingChange("Re-dump for callable signedness transforms."),
     129: GenerationSpellingChange("Re-dump for pack-indexed callable slots."),
     130: GenerationSpellingChange("Re-dump for the combined C++ callable evidence."),
-    131: GenerationSpellingChange("Re-dump pack-indexed arrays of unknown bound."),
+    131: GenerationSpellingChange("Re-dump pack-selected C and C++ returns."),
 }

@@ -116,7 +116,7 @@
       "abicheck/extract/headers/castxml/enums.py": "e616c768543061d71812378dd92cbcb7b8d00afbb734bcb7b4b5334ee34042aa",
       "abicheck/extract/headers/castxml/explicit_instantiation.py": "124bbb215925a2b083e775b8251b59b3b35d7e78e26dbe6c5fb9652ffb3274ef",
       "abicheck/extract/headers/castxml/function_type_cc.py": "629328f9a0e9c3842ef43c05e11ef3f781b9f5c351e3f14638ce54b91e36405a",
-      "abicheck/extract/headers/castxml/functions.py": "35a1900967467e27deeca349641db746447002c4f994cabac96375527ef9b2a4",
+      "abicheck/extract/headers/castxml/functions.py": "248fb03ef57445edd6b7745d2472621ee2317dc626fe96b6ebbab982f5e5a212",
       "abicheck/extract/headers/castxml/hidden_declarations.py": "500abf62faa042e1c33a3ef3897557e263f0c7b1060b60c323d8d34895f5b057",
       "abicheck/extract/headers/castxml/inline_variables.py": "60ee92e7a810d81f113a6f5fb4f218ea6287258948dc9a838fbdef37ef37ea32",
       "abicheck/extract/headers/castxml/location.py": "d7b6b3e5e8e0f4611313ac59631493110f910fc7329bf6b3941169bc1857f19b",
@@ -160,7 +160,7 @@
       "abicheck/extract/headers/clang/explicit_specifier.py": "f4046b43deadd4af7da2e13717039b84cfdb56685c5b871005d31cb625e8a8db",
       "abicheck/extract/headers/clang/expr.py": "da2554d914f005f8525e0a411b36e93e3dd3dc80957cc7597245c9257b875994",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
-      "abicheck/extract/headers/clang/functions.py": "d6f52f8d95516681a4654ed158e9dc849d8a9e3eb3db93996d027f14edac59c3",
+      "abicheck/extract/headers/clang/functions.py": "b17cb2649afba0262e8e67a108c6f76565b287d030a9c118bf5110f5745b0745",
       "abicheck/extract/headers/clang/inline_semantics.py": "8284b543b4fa45da23c50fee0f16fd11dab8c43cf43f1cf07334572a822ad04d",
       "abicheck/extract/headers/clang/integer_literal_value.py": "182acfb8c638ca34708ceea2e2c7c45f3019a03c573d93e299c9ee4eec612729",
       "abicheck/extract/headers/clang/lambda_aliases.py": "cf5e277c87f013e70324553cc79efd5f386f281762981c703f8a742333a427d5",
@@ -175,7 +175,7 @@
       "abicheck/extract/headers/clang/nested_callable_aliases.py": "6aaa254df75ba8c6c62cd1d1ea92a0665b6206114ba9ed66e44690fe88b0e0df",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_callback_returns.py": "6e6d0700d65c6d386ac63019594c6a87b3238374d025646abad921bae6cafb7c",
-      "abicheck/extract/headers/clang/pack_index_parameters.py": "01eba768f1e56fe97bd228a59a8528e9a59e8be31322f08f990432b1b0462f9a",
+      "abicheck/extract/headers/clang/pack_index_parameters.py": "d05613dca76bee55f1ff2246192021e3cb189bd501ef91c147cf4fb928391a94",
       "abicheck/extract/headers/clang/pack_index_values.py": "8be87ea50ada5dbf9f209a3a4821a911f72be0a65137e771c7056ddebb403e7d",
       "abicheck/extract/headers/clang/param_kind.py": "5f23882fce9965286398d2cf89d02e845051179dd5774a448c700d0498373fca",
       "abicheck/extract/headers/clang/pointer_depth.py": "b7bb9bae15cb5a09fdd31c5ecbe5961de31ab91120c61e6884a32c903b432995",
@@ -280,9 +280,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "afb0ae820c276b5e0b11f56f30e899a9c9ebebaf53870b93c76b6ed25f639c2b",
+    "fingerprint": "91900acc261c2f291444dc0faa913bc889170fa8967d0366edff964cff57f412",
     "generation": 131,
-    "reason": "Capture explicitly unknown outer bounds in pack-indexed callable return declarators."
+    "reason": "Capture unknown callable-array bounds and pack-selected returns on named C++ overloads."
   },
   "resolver": {
     "files": {

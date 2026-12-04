@@ -374,6 +374,7 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_parameter_interactions.py",
                 "tests/test_callable_aliases.py",
                 "tests/test_pack_index_array_returns.py",
+                "tests/test_pack_index_overload_returns.py",
             ),
             planned_reason="",
         ),
