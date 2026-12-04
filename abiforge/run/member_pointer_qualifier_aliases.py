@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 EXPORT = "read_slot"
 QUALIFIER_ADDITION = "PARAM_POINTEE_QUALIFIER_ADDED"
 QUALIFIER_CHANGE = "PARAM_POINTEE_QUALIFIER_CHANGED"
+SIGNATURE_CHANGE = "FUNC_PARAMS_CHANGED"
 HEADER = """#pragma once
 namespace element { struct Record { int marker; }; }
 namespace api {
@@ -41,12 +42,24 @@ using Field3 = const element::Record (D::*)[3];
 using MutableSlot3 = Field3*;
 using ConstSlot3 = Field3 const*;
 """
+METHOD_MEMBERS = """struct D {
+    int value0(int n) { return n + 19; }
+    int value1(int n) const { return n + 19; }
+};
+using Field0 = int (D::*)(int);
+using MutableSlot0 = Field0*;
+using ConstSlot0 = Field0 const*;
+using Field1 = int (D::*)(int) const;
+using MutableSlot1 = Field1*;
+using ConstSlot1 = Field1 const*;
+"""
 
 
 class Release(NamedTuple):
     qualified: bool
     spelling: Spelling = Spelling.PARAMETER_ALIAS
     array_extent: int | None = None
+    method_const: bool | None = None
 
 
 def parameter_type(
@@ -57,6 +70,9 @@ def parameter_type(
         pointer += "const"
     if name:
         pointer += f" {name}"
+    if release.method_const is not None:
+        suffix = " const" if release.method_const else ""
+        return f"int ({pointer})(int){suffix}"
     if release.array_extent is not None:
         pointer = f"({pointer})[{release.array_extent}]"
     return f"const element::Record {pointer}"
@@ -66,15 +82,24 @@ def build(
     root: Path, cc: str, standard: str, backend: str, release: Release
 ) -> AbiSnapshot:
     root.mkdir()
-    extent = str(release.array_extent) if release.array_extent is not None else ""
-    alias = ("api::ConstSlot" if release.qualified else "api::MutableSlot") + extent
+    if release.method_const is not None:
+        suffix = str(int(release.method_const))
+        declarations = METHOD_MEMBERS
+        result = "(api::D{}.*(*slot))(4)"
+    elif release.array_extent is not None:
+        suffix = str(release.array_extent)
+        declarations = ARRAY_MEMBERS
+        result = "(api::D{}.*(*slot))[0].marker"
+    else:
+        suffix = ""
+        declarations = SCALAR_MEMBERS
+        result = "(api::D{}.*(*slot)).marker"
+    alias = ("api::ConstSlot" if release.qualified else "api::MutableSlot") + suffix
     spelling = alias
     if release.spelling is Spelling.MEMBER_POINTER_ALIAS:
-        spelling = f"api::Field{extent}" + (" const*" if release.qualified else "*")
+        spelling = f"api::Field{suffix}" + (" const*" if release.qualified else "*")
     elif release.spelling is Spelling.DIRECT:
         spelling = parameter_type(release, outer_const=True)
-    declarations = ARRAY_MEMBERS if extent else SCALAR_MEMBERS
-    member = "(api::D{}.*(*slot))" + ("[0]" if extent else "")
     header = root / "api.hpp"
     header.write_text(
         HEADER + declarations + f'}}\nextern "C" int {EXPORT}({spelling});\n',
@@ -87,14 +112,14 @@ def build(
         [*compile_args, "-shared", "-fPIC", "-s", "-o", library],
         root,
         '#include "api.hpp"\n'
-        + f'extern "C" int {EXPORT}({alias} slot) {{ return {member}.marker; }}',
+        + f'extern "C" int {EXPORT}({alias} slot) {{ return {result}; }}',
     )
     run(
         [*compile_args, "-L.", "-lprobe", "-o", "client"],
         root,
         '#include "api.hpp"\n#include <cstdio>\n'
         + f"static_assert(__is_same(decltype(&{EXPORT}), int (*)({parameter_type(release)})));"
-        + f'int main() {{ auto field = &api::D::value{extent}; std::printf("%d\\n", {EXPORT}(&field)); }}',
+        + f'int main() {{ auto field = &api::D::value{suffix}; std::printf("%d\\n", {EXPORT}(&field)); }}',
     )
     if EXPORT not in {
         line.split()[-1]
@@ -133,23 +158,29 @@ def replay(
     backend: str,
     *,
     array_member: bool = False,
+    method_member: bool = False,
     reduced: bool = False,
 ) -> dict:
+    if array_member and method_member:
+        raise ValueError("select a single member shape")
     cc = resolve_driver(cc)
     extent = 2 if array_member else None
+    receivers = (False, True) if method_member else (None,)
     states = tuple(
-        Release(qualified, array_extent=extent) for qualified in (False, True)
+        Release(qualified, array_extent=extent, method_const=method_const)
+        for method_const, qualified in product(receivers, (False, True))
     )
     releases = (
         states
         if reduced
         else tuple(
-            Release(qualified, spelling, extent)
-            for qualified, spelling in product((False, True), Spelling)
+            release._replace(spelling=spelling)
+            for release, spelling in product(states, Spelling)
         )
     )
     paths = {
-        release: root / f"{int(release.qualified)}-{int(release.spelling)}"
+        release: root
+        / f"{release.method_const}-{int(release.qualified)}-{int(release.spelling)}"
         for release in releases
     }
     snapshots = {
@@ -157,7 +188,7 @@ def replay(
         for release, path in paths.items()
     }
     source_clients = {
-        (old.qualified, new, address): source_client_accepts(
+        (old, new, address): source_client_accepts(
             paths[new], cc, standard, old, address=address
         )
         for old, new, address in product(states, releases, (True, False))
@@ -166,26 +197,37 @@ def replay(
     for old, new in product(releases, repeat=2):
         result = CHECKER.judge(snapshots[old], snapshots[new])
         before, after = parameter_type(old), parameter_type(new)
-        changed = old.qualified != new.qualified
+        receiver_changed = old.method_const != new.method_const
+        qualifier_changed = old.qualified != new.qualified
         findings = sorted(
             (finding.kind, finding.symbol, finding.old_value, finding.new_value)
             for finding in result.findings
         )
         verdict, expected = "NO_CHANGE", []
-        if changed:
+        if receiver_changed:
+            verdict = "BREAKING"
+            expected = [(SIGNATURE_CHANGE, EXPORT, before, after)]
+        elif qualifier_changed:
             verdict, kind = (
                 ("API_BREAK", QUALIFIER_CHANGE)
                 if old.qualified
                 else ("COMPATIBLE_WITH_RISK", QUALIFIER_ADDITION)
             )
             expected = [(kind, EXPORT, before, after)]
-        typed = source_clients[old.qualified, new, True]
-        direct = source_clients[old.qualified, new, False]
-        expected_direct = not old.qualified or new.qualified
-        frozen = observe_client(paths[old], paths[new])
+        old_type = old._replace(spelling=Spelling.PARAMETER_ALIAS)
+        typed = source_clients[old_type, new, True]
+        direct = source_clients[old_type, new, False]
+        expected_typed = not receiver_changed and not qualifier_changed
+        expected_direct = not receiver_changed and (not old.qualified or new.qualified)
+        # A frozen client would pass a different member-function type here.
+        frozen = () if receiver_changed else observe_client(paths[old], paths[new])
         if findings != expected or result.verdict != verdict:
             raise ValueError(f"{backend} {old} -> {new}: {result.verdict}, {findings}")
-        if typed == changed or direct != expected_direct or frozen != (23,):
+        if (
+            typed != expected_typed
+            or direct != expected_direct
+            or (not receiver_changed and frozen != (23,))
+        ):
             raise ValueError(
                 f"{backend} {old} -> {new}: typed {typed}, direct {direct}, frozen {frozen}"
             )
@@ -210,6 +252,7 @@ def replay(
         "standard": standard,
         "backend": backend,
         "array_member": array_member,
+        "method_member": method_member,
         "compiled_releases": len(releases),
         "executed_scenarios": len(rows),
         "compact_rows": [rows[pair] for pair in product(states, repeat=2)],
@@ -222,7 +265,9 @@ def main() -> None:
     parser.add_argument("--cc", default="clang++")
     parser.add_argument("--std", choices=STANDARDS, default="c++20")
     parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
-    parser.add_argument("--array-member", action="store_true")
+    shape = parser.add_mutually_exclusive_group()
+    shape.add_argument("--array-member", action="store_true")
+    shape.add_argument("--method-member", action="store_true")
     parser.add_argument("--reduced", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(
@@ -234,6 +279,7 @@ def main() -> None:
             args.std,
             args.backend,
             array_member=args.array_member,
+            method_member=args.method_member,
             reduced=args.reduced,
         )
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

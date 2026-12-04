@@ -15,6 +15,7 @@ from abiforge.run.member_pointer_qualifier_aliases import (
     EXPORT,
     QUALIFIER_ADDITION,
     QUALIFIER_CHANGE,
+    SIGNATURE_CHANGE,
     Release,
     build,
     parameter_type,
@@ -27,48 +28,87 @@ from tests._callable_alias_reports import require_modern_clang
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("array_member", [False, True], ids=["scalar", "array"])
+@pytest.mark.parametrize("shape", ["scalar", "array", "method"])
 def test_member_pointer_qualifier_alias_schedule(
-    tmp_path: Path, backend: str, array_member: bool, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, backend: str, shape: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     require_modern_clang(tmp_path, monkeypatch)
     if backend == "castxml" and not shutil.which("castxml"):
         pytest.skip("CastXML is required")
     compact_path = tmp_path / "compact"
     compact_path.mkdir()
-    reference = replay(tmp_path, "clang++", "c++20", backend, array_member=array_member)
+    shapes = {"array_member": shape == "array", "method_member": shape == "method"}
+    reference = replay(tmp_path, "clang++", "c++20", backend, **shapes)
     compact = replay(
         compact_path,
         "clang++",
         "c++20",
         backend,
-        array_member=array_member,
         reduced=True,
+        **shapes,
     )
-    assert (reference["compiled_releases"], reference["executed_scenarios"]) == (6, 36)
-    assert (compact["compiled_releases"], compact["executed_scenarios"]) == (2, 4)
+    states = 4 if shape == "method" else 2
+    assert (reference["compiled_releases"], reference["executed_scenarios"]) == (
+        states * 3,
+        (states * 3) ** 2,
+    )
+    assert (compact["compiled_releases"], compact["executed_scenarios"]) == (
+        states,
+        states**2,
+    )
     assert reference["compact_rows"] == compact["compact_rows"]
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("extent", [None, 2], ids=["scalar", "array"])
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        pytest.param(Release(False), Release(True), id="scalar"),
+        pytest.param(
+            Release(False, array_extent=2), Release(True, array_extent=2), id="array"
+        ),
+        pytest.param(
+            Release(False, method_const=True),
+            Release(True, method_const=True),
+            id="method-pointer",
+        ),
+        pytest.param(
+            Release(False, method_const=False),
+            Release(False, method_const=True),
+            id="method-receiver",
+        ),
+        pytest.param(
+            Release(False, method_const=False),
+            Release(True, method_const=True),
+            id="method-joint",
+        ),
+    ],
+)
 def test_member_pointer_qualifier_alias_live_and_saved(
-    tmp_path: Path, backend: str, extent: int | None, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    backend: str,
+    first: Release,
+    second: Release,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     require_modern_clang(tmp_path, monkeypatch)
     if backend == "castxml" and not shutil.which("castxml"):
         pytest.skip("CastXML is required")
-    left, right = tmp_path / "mutable", tmp_path / "const"
-    for path, qualified in ((left, False), (right, True)):
-        snapshot = build(
-            path, "clang++", "c++20", backend, Release(qualified, array_extent=extent)
-        )
+    left, right = tmp_path / "left", tmp_path / "right"
+    for path, release in ((left, first), (right, second)):
+        snapshot = build(path, "clang++", "c++20", backend, release)
         save_snapshot(snapshot, path / "snapshot.json")
-    for old, new, qualified, kind, verdict, code in (
-        (left, right, False, QUALIFIER_ADDITION, "COMPATIBLE_WITH_RISK", 0),
-        (right, left, True, QUALIFIER_CHANGE, "API_BREAK", 2),
+    for old, new, before, after in (
+        (left, right, first, second),
+        (right, left, second, first),
     ):
+        if before.method_const != after.method_const:
+            kind, verdict, code = SIGNATURE_CHANGE, "BREAKING", 4
+        elif before.qualified:
+            kind, verdict, code = QUALIFIER_CHANGE, "API_BREAK", 2
+        else:
+            kind, verdict, code = QUALIFIER_ADDITION, "COMPATIBLE_WITH_RISK", 0
         live = [
             old / "libprobe.so",
             new / "libprobe.so",
@@ -101,8 +141,8 @@ def test_member_pointer_qualifier_alias_live_and_saved(
                 (
                     kind.lower(),
                     EXPORT,
-                    parameter_type(Release(qualified, array_extent=extent)),
-                    parameter_type(Release(not qualified, array_extent=extent)),
+                    parameter_type(before),
+                    parameter_type(after),
                 )
             ]
 

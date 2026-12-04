@@ -553,13 +553,49 @@ when exact old and new types are part of the observation. The full and
 compact replays check the model against GCC 14, Clang 19 and Clang 22 in
 C++17, C++20 and C++23 with both header readers on Linux x86-64. The
 scope holds the field type and owner fixed within each schedule, uses C
-linkage and varies const on the member pointer. Higher array ranks,
-member-function pointers and the symbol observation for C++ linkage
-require separate replays.
+linkage and varies const on the member pointer. Higher array ranks and
+the symbol observation for C++ linkage require separate replays.
 
 ```sh
 python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --array-member
 python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --array-member --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+### Const on a method and on the pointer that designates it
+
+For a C-linkage parameter with one ordinary pointer around a member-function
+pointer, the replay varies const on the member-pointer value and on the
+method receiver independently. Both methods take an `int` and return an
+`int`. Each of the four exact parameter types is built with a whole-type
+alias, a member-pointer alias and a direct declarator. The direct form also
+puts const on the outer pointer to check that function parameter adjustment
+erases it.
+
+With the method receiver held fixed, adding const to the member-pointer
+value preserves a direct source call and reports `COMPATIBLE_WITH_RISK`.
+Removing it rejects the old direct call and reports `API_BREAK`. An old
+function-pointer binding fails to compile in both directions. The frozen
+client uses the same method type and prints 23 on the replacement library.
+A change to the method receiver rejects both old source clients and reports
+`FUNC_PARAMS_CHANGED` with the exact types, including when the member-pointer
+value qualifier also changes. The replay omits frozen execution for these
+pairs because they would pass a member pointer of a different method type.
+The receipt records that omitted observation as an empty list.
+
+The [Lean model](../../formal/lean/AbiLean/MemberMethodPointerQualifierAliases.lean)
+reduces 144 ordered spelling and type pairs to 16. All 16 exact ordered type
+pairs are needed for this observation. The compiler replay checks the same
+partition in 18 configurations on Linux x86-64 with GCC 14, Clang 19 and
+Clang 22, C++17/20/23 and both header readers. The model holds the class,
+argument, result and C linkage fixed. Qualification through an outer
+reference, deeper indirection, method ref-qualifiers and exception
+specifications require separate evidence.
+
+```sh
+python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --method-member
+python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --method-member --reduced
 cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```

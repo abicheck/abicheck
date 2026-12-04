@@ -47,6 +47,7 @@ from typing import TYPE_CHECKING, Any
 from ..diff_helpers import make_change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.execution_cache import memoized
+from ..model.member_pointer_reference import member_function_pointer_value_cv
 from ..model.type_indirection import unresolved_pair_verdict
 from ..name_classification import (
     canonicalize_type_name,
@@ -351,7 +352,7 @@ def pointee_qualifier_changes(
       error) -- a risk conditional on how consumers use the entry point.
     * a qualifier lost, or gained at a deeper level (``char **`` ->
       ``const char **`` is not an implicit conversion): direct callers break.
-    * for a resolved C++ pointer to a data-member pointer, adding cv to the
+    * for a resolved C++ pointer to a member pointer, adding cv to the
       member pointer itself widens the direct call through the outer pointer.
     """
     changes: list[Change] = []
@@ -362,12 +363,11 @@ def pointee_qualifier_changes(
         if pair is not None:
             t_old, t_new = pair
         delta = _pointee_qualifier_delta(
-            t_old, t_new, resolved_data_member_pointer=pair is not None
+            t_old, t_new, resolved_member_pointer=pair is not None
         )
         if delta is None:
             continue
-        added, removed = delta
-        levels = (_qualifier_levels(t_new) or (frozenset(), 0))[1]
+        added, removed, levels = delta
         widening_only = (
             not removed
             and (levels == 1 or pair is not None)
@@ -394,23 +394,43 @@ def _pointee_qualifier_delta(
     old: str | None,
     new: str | None,
     *,
-    resolved_data_member_pointer: bool = False,
-) -> tuple[frozenset[tuple[str, int]], frozenset[tuple[str, int]]] | None:
-    """``(added, removed)`` pointee qualifiers between two spellings of the
+    resolved_member_pointer: bool = False,
+) -> tuple[frozenset[tuple[str, int]], frozenset[tuple[str, int]], int] | None:
+    """``(added, removed, levels)`` for two spellings of the
     same indirection depth that differ only in cv; ``None`` otherwise."""
+    if not old or not new or old == new:
+        return None
+    if resolved_member_pointer:
+        method_old = member_function_pointer_value_cv(old)
+        method_new = member_function_pointer_value_cv(new)
+        if method_old is not None or method_new is not None:
+            if (
+                method_old is None
+                or method_new is None
+                or method_old[0] != method_new[0]
+            ):
+                return None
+            old_cv, new_cv = method_old[1], method_new[1]
+            if old_cv == new_cv:
+                return None
+            return (
+                frozenset((cv, 1) for cv in new_cv - old_cv),
+                frozenset((cv, 1) for cv in old_cv - new_cv),
+                2,
+            )
     # The ordinary pointer of an array-member pointer is inside the group.
     # Its caller has already confirmed the outer declarator on both sides.
     cv_only_differs = (
         func_signature_cv_only_differ
-        if resolved_data_member_pointer
+        if resolved_member_pointer
         else cv_qualifiers_only_differ
     )
-    if not old or not new or old == new or not cv_only_differs(old, new):
+    if not cv_only_differs(old, new):
         return None
     o, n = _qualifier_levels(old), _qualifier_levels(new)
     if o is None or n is None or o[1] != n[1] or o[0] == n[0]:
         return None
-    return n[0] - o[0], o[0] - n[0]
+    return n[0] - o[0], o[0] - n[0], n[1]
 
 
 def _qualification_converts(
