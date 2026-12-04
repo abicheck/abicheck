@@ -22,6 +22,7 @@ from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
 from .compare import export_transition as _export_transition
+from .compare.callable_parameter_spellings import member_pointer_qualifier_spellings
 from .compare.constants import constant_index_pair, diff_constants
 from .compare.declaration_facts import (
     access_changes,
@@ -1025,13 +1026,11 @@ def _diff_param_restrict(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
 @registry.detector("param_pointee_qualifier")
 def _diff_param_pointee_qualifier(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
-    """Detect a const/volatile change behind a parameter's pointer/reference.
+    """Detect a source-level cv change behind a parameter's pointer/reference.
 
-    ``FUNC_PARAMS_CHANGED`` ignores it (the calling convention is the same),
-    but its source-level effect is real and direction-dependent -- see
-    ``compare.parameter_facts.pointee_qualifier_changes``. Header-tier only,
-    for the reason ``param_restrict`` gives: a DWARF or symbol-table side
-    carries no reliable spelling for the pointee's qualifiers.
+    ``FUNC_PARAMS_CHANGED`` ignores it because the calling convention is the
+    same. A DWARF or symbol-table side supplies no reliable spelling for the
+    pointee's qualifiers.
     """
     if not both_header_aware(old, new):
         return []
@@ -1045,6 +1044,7 @@ def _diff_param_pointee_qualifier(old: AbiSnapshot, new: AbiSnapshot) -> list[Ch
             v_old,
             v_new,
             entity_id=f_old.entity_id or f_new.entity_id,
+            member_pointer_spellings=member_pointer_qualifier_spellings(f_old, f_new),
         )
     return changes
 

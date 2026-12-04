@@ -596,6 +596,23 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
     ),
     FactRow(
         "Param",
+        "resolved_member_pointer_reference",
+        _PARTIAL,
+        _PARTIAL,
+        note="Resolved type for supported lvalue and rvalue references to member pointers.",
+    ),
+    FactRow(
+        "Param",
+        "resolved_member_pointer_type",
+        _PARTIAL,
+        _PARTIAL,
+        note="Resolved type for supported by-value member pointers and pointers to member pointers.",
+    ),
+    FactRow(
+        "Param", "member_pointer_owner", _PARTIAL, _PARTIAL, note="Declaring class."
+    ),
+    FactRow(
+        "Param",
         "callback_noexcept_observed",
         _PARTIAL,
         _NONE,

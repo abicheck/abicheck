@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from abicheck.model import ParamKind
+from abicheck.serialization import load_snapshot
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.run.member_pointer_reference_aliases import (
     Release,
@@ -77,9 +78,6 @@ def test_member_pointer_reference_aliases_live_and_saved(
         ):
             parameter = snapshot.function_map[fn].params[0]
             assert (parameter.kind, parameter.pointer_depth) == (ParamKind.REFERENCE, 0)
-        transport = snapshot.function_map["invoke_callback_transport"].params[0]
-        expected_kind = ParamKind.REFERENCE if release.field else ParamKind.POINTER
-        assert (transport.kind, transport.pointer_depth) == (expected_kind, 0)
         array_value = snapshot.function_map["read_named_array_value"].params[0]
         assert (array_value.kind, array_value.pointer_depth) == (ParamKind.POINTER, 0)
         scalar_value = snapshot.function_map["read_named_scalar_value"].params[0]
@@ -100,7 +98,22 @@ def test_member_pointer_reference_aliases_live_and_saved(
             None,
             expected_types(Release(False, False))["invoke_named"],
         )
-        save_snapshot(snapshot, root / "snapshot.json")
+        stored_path = root / "snapshot.json"
+        save_snapshot(snapshot, stored_path)
+        transport_type = types["invoke_callback_transport"]
+        expected_transport = (
+            (ParamKind.REFERENCE, 0, transport_type, None)
+            if release.field
+            else (ParamKind.POINTER, 0, None, transport_type)
+        )
+        for operand in (snapshot, load_snapshot(stored_path)):
+            transport = operand.function_map["invoke_callback_transport"].params[0]
+            assert (
+                transport.kind,
+                transport.pointer_depth,
+                transport.resolved_member_pointer_reference,
+                transport.resolved_member_pointer_type,
+            ) == expected_transport
 
     old = tmp_path / "old"
     old_types = expected_types(old_release)

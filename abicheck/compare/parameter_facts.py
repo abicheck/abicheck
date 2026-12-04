@@ -41,7 +41,7 @@ snapshot metadata, which this migration does not move.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from ..diff_helpers import make_change
@@ -332,6 +332,7 @@ def pointee_qualifier_changes(
     new: ParameterView,
     *,
     entity_id: EntityId | None,
+    member_pointer_spellings: Mapping[int, tuple[str, str]] | None = None,
 ) -> list[Change]:
     """``PARAM_POINTEE_QUALIFIER_ADDED``/``_CHANGED`` -- the source-level half
     of a cv change behind a parameter's pointer or reference.
@@ -346,18 +347,25 @@ def pointee_qualifier_changes(
       error) -- a risk conditional on how consumers use the entry point.
     * a qualifier lost, or gained at a deeper level (``char **`` ->
       ``const char **`` is not an implicit conversion): direct callers break.
+    * for a resolved C++ pointer to a data-member pointer, adding cv to the
+      member pointer itself widens the direct call through the outer pointer.
     """
     changes: list[Change] = []
     for i in range(_count(old.types, new.types)):
         assert old.types is not None and new.types is not None
         t_old, t_new = old.types[i], new.types[i]
+        pair = member_pointer_spellings.get(i) if member_pointer_spellings else None
+        if pair is not None:
+            t_old, t_new = pair
         delta = _pointee_qualifier_delta(t_old, t_new)
         if delta is None:
             continue
         added, removed = delta
-        single_level = (_qualifier_levels(t_new) or (frozenset(), 0))[1] == 1
+        levels = (_qualifier_levels(t_new) or (frozenset(), 0))[1]
         widening_only = (
-            not removed and single_level and all(lvl == 0 for _, lvl in added)
+            not removed
+            and (levels == 1 or pair is not None)
+            and all(lvl == levels - 1 for _, lvl in added)
         )
         changes.append(
             make_change(

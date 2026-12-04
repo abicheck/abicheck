@@ -484,9 +484,6 @@ The non-array control needs 16 directed endpoint pairs for
 its four types, selected independently by the field type and owning class.
 The outer-pointer control also needs 16 directed endpoint pairs for
 its four exact types with the inner const qualification held fixed.
-In a separate C-linkage probe, changing only the inner const reports a
-source break for direct spellings. The same change through aliases
-still has a separate source-API coverage obligation.
 Sixteen of 144 ordered comparisons are
 necessary and sufficient to preserve the exact old and new parameter types,
 changed exports and available runtime observations. The theorem holds for
@@ -512,6 +509,43 @@ python -m abiforge.run.member_pointer_reference_aliases full.json --backend clan
 python -m abiforge.run.member_pointer_reference_aliases compact.json --backend castxml --reduced
 cd formal/lean
 lake env lean --run MemberPointerReferenceAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+### Inner const on a pointer to a data-member pointer
+
+The [AbiForge replay](../../abiforge/run/member_pointer_qualifier_aliases.py)
+varies the inner const qualification of one ordinary pointer to a non-array
+data-member pointer in a C-linkage parameter. Each type has three spellings:
+an alias for the whole parameter, an alias for the member pointer and a
+direct declaration with additional top-level const on the outer pointer.
+The compiler checks the exact function pointer type for every release.
+Changing the inner const in either direction makes the old typed C++ client
+fail recompilation. Adding const still allows direct calls with the old
+argument type and reports `PARAM_POINTEE_QUALIFIER_ADDED` and
+`COMPATIBLE_WITH_RISK`. Removing const rejects the old argument at a direct
+call and reports `PARAM_POINTEE_QUALIFIER_CHANGED` and `API_BREAK`.
+The frozen executable imports the same C-linkage symbol and reads 23 from
+either provider. Both header readers report the exact old and new types, and
+spelling-only edits report `NO_CHANGE`. The CLI regression checks each
+direction with live and saved snapshots.
+
+The [Lean model](../../formal/lean/AbiLean/MemberPointerQualifierAliases.lean)
+reduces the 36 ordered spelling and type pairs to four. It proves that
+keeping one spelling per ordered type pair preserves the model's exact
+types, findings, verdict, both recompilation results and frozen client value.
+The two directed qualifier edits and two identity controls are all needed
+when exact old and new types are part of the observation. The full and
+compact replays check the model against GCC 14, Clang 19 and Clang 22 in
+C++17, C++20 and C++23 with both header readers on Linux x86-64. The
+scope holds the field type and owner fixed, uses C linkage and varies
+const on the member pointer. Array members, member-function pointers
+and the symbol observation for C++ linkage require separate replays.
+
+```sh
+python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang
+python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
 
 ## Loader and C++ runtime crosswalk
