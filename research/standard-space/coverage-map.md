@@ -411,6 +411,13 @@ integer argument type and exception specification vary independently. The
 method's own `const & noexcept` and outer parameter reference kind stay
 fixed. The star in the grouped return declarator belongs to the callback,
 and the outer parameter has pointer depth zero.
+The reference-returning method holds the callback arguments fixed and
+varies the returned function reference between lvalue and rvalue, paired
+with a potentially throwing or noexcept function type. The method's own
+`const & noexcept` and the outer lvalue reference stay fixed. The frozen
+client calls through the address of the referenced function and observes
+the exception path. Both reference categories have the same runtime
+markers. Their exact declared types and C++ linkage still differ.
 Snapshots without the optional type evidence need a new extraction to gain it.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerReferenceAliases.lean)
@@ -419,8 +426,10 @@ release. One changes the scalar and array element types, selects the nominal
 array element, selects the outer bound of the bound control and changes the
 method result. The other changes array shape, owners, outer reference
 category and method qualifiers, and selects the method argument type.
-Both callback controls use the first bit for argument width and the second
-for the exception specification.
+The two function-pointer callback controls use the first bit for argument width and the second
+for the exception specification. The reference-returning control uses
+the first bit for the returned reference category and the second for the
+referenced function's exception specification.
 Both bits reach the one-dimensional array control, the bound control, each
 named-array control and the method signature. Each has four combinations.
 The Lean model witnesses all four method edit masks and proves that a
@@ -428,8 +437,8 @@ schedule covering the exact observations must include a joint result and
 argument edit. The four shapes of the inner argument already require all
 16 ordered type pairs under the exact-type observation. The four result
 types also require 16 pairs under the same observation.
-The argument callback and returned callback each have four types and
-require the same 16 endpoint pairs when observed in isolation.
+Each of the three callback controls has four types and requires 16
+endpoint pairs when the exact types are observed in isolation.
 Sixteen of 144 ordered comparisons are
 necessary and sufficient to preserve the exact old and new parameter types,
 changed exports and available runtime observations. The theorem holds for
@@ -438,7 +447,8 @@ observations match in all 18 tested configurations across GCC 14, Clang 19,
 Clang 22, C++17, C++20, C++23 and both
 header readers on Linux x86-64. Independently varying the controls that share
 a state bit, dependent bounds and leaf types, alias lookup for named
-leaves, further grouping inside a returned callback, more callback nesting, and deeper
+leaves, references to functions as method arguments, further grouping
+inside a returned callback, more callback nesting, and deeper
 indirection around the member pointer require separate evidence.
 Passing the member pointer by value is also a separate profile.
 

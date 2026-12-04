@@ -63,6 +63,14 @@ def callback_factory_type(release: Release) -> str:
     )
 
 
+def callback_reference_factory_type(release: Release) -> str:
+    category = "&&" if release.field else "&"
+    return (
+        f"int ({category}(api::D::*const &)() const & noexcept)"
+        "(const element::Record &, int)" + (" noexcept" if release.method else "")
+    )
+
+
 def expected_types(release: Release) -> dict[str, str]:
     field = "long" if release.field else "int"
     owner = "control::D" if release.method else "api::D"
@@ -102,6 +110,7 @@ def expected_types(release: Release) -> dict[str, str]:
             f"int (api::D::*const &)(int, {callback_type(release)}, int) const & noexcept"
         ),
         "invoke_callback_factory": callback_factory_type(release),
+        "invoke_callback_reference": callback_reference_factory_type(release),
     }
 
 
@@ -125,6 +134,7 @@ def build(
     callback_input = "long" if release.field else "int"
     callback_value = "8589934609L" if release.field else "17"
     callback_nothrow = "true" if release.method else "false"
+    callback_reference = "&&" if release.field else "&"
     params = {
         "read_field": ("Field const&", "FieldArgument"),
         "invoke_owner": ("Method const&", "OwnerArgument"),
@@ -145,6 +155,10 @@ def build(
         "invoke_callback_factory": (
             "CallbackFactory const&",
             "CallbackFactoryArgument",
+        ),
+        "invoke_callback_reference": (
+            "CallbackReferenceFactory const&",
+            "CallbackReferenceArgument",
         ),
     }
     aliases = {fn: f"api::{whole_alias}" for fn, (_, whole_alias) in params.items()}
@@ -194,6 +208,8 @@ using CallbackInput = {callback_input};
 using Callback = int (*)(CallbackInput, bool, const element::Record&) noexcept({callback_nothrow});
 using Selector = int (*)(int) noexcept;
 using ReturnedCallback = int (*)(const element::Record&, CallbackInput) noexcept({callback_nothrow});
+using ReferencedCallback = int(const element::Record&, int) noexcept({callback_nothrow});
+using ReturnedCallbackReference = ReferencedCallback{callback_reference};
 struct D {{
     int value = 23;
     long wide = 37;
@@ -250,6 +266,7 @@ struct D {{
         }}
     }}
     ReturnedCallback callback_factory(Selector select) const & noexcept;
+    ReturnedCallbackReference callback_reference_factory() const & noexcept;
 }};
 using Owner = {owner};
 using Field = {field} D::*;
@@ -277,6 +294,7 @@ using InnerMethod = const element::Record& (D::*)(InnerArgument) const & noexcep
 using ResultMethod = const {elements}::Record {result_indirection} (D::*)(const element::Record&) const & noexcept;
 using CallbackMethod = int (D::*)(int, Callback, int) const & noexcept;
 using CallbackFactory = ReturnedCallback (D::*)(Selector) const & noexcept;
+using CallbackReferenceFactory = ReturnedCallbackReference (D::*)() const & noexcept;
 using ArrayArgument = Array const&;
 using MatrixArgument = Matrix&&;
 using RankArgument = Rank const&;
@@ -290,10 +308,12 @@ using InnerMethodArgument = InnerMethod const&;
 using ResultMethodArgument = ResultMethod&&;
 using CallbackMethodArgument = CallbackMethod const&;
 using CallbackFactoryArgument = CallbackFactory const&;
+using CallbackReferenceArgument = CallbackReferenceFactory const&;
 }}
 {declarations}
 extern "C" void set_probe_callback(const void*);
 extern "C" void get_probe_result(void*);
+extern "C" void get_probe_reference(void*);
 namespace late_element {{ using namespace element; }}
 extern "C" int earlier_element(const late_element::Record (::api::D::*const &)[2]);
 extern "C" int earlier_method(element::Record (api::D::*const &)
@@ -329,6 +349,7 @@ namespace late_element {{ struct Record {{ int marker; }}; }}
         f"api::D receiver; return (receiver.*value)({{41}}){result_member_access}marker;",
         "api::D receiver; return (receiver.*value)(3, saved_callback, 7);",
         "api::D receiver; saved_result = (receiver.*value)(&select_callback); return saved_result != nullptr;",
+        "api::D receiver; auto&& target = (receiver.*value)(); saved_reference = &target; return 1;",
     )
     provider = "\n".join(
         f'extern "C" int {fn}({param} value) {{ {body} }}'
@@ -338,6 +359,7 @@ namespace late_element {{ struct Record {{ int marker; }}; }}
         f"""
 static api::Callback saved_callback;
 static api::ReturnedCallback saved_result;
+static api::ReferencedCallback* saved_reference;
 static int select_callback(int marker) noexcept {{ return marker + 1; }}
 template<bool NoThrow>
 static int returned_callback(const element::Record& probe, api::CallbackInput input) noexcept(NoThrow) {{
@@ -347,11 +369,22 @@ static int returned_callback(const element::Record& probe, api::CallbackInput in
 api::ReturnedCallback api::D::callback_factory(Selector select) const & noexcept {{
     return select(41) == 42 ? &returned_callback<{callback_nothrow}> : nullptr;
 }}
+template<bool NoThrow>
+static int referenced_callback(const element::Record& probe, int input) noexcept(NoThrow) {{
+    if constexpr (!NoThrow) {{ if (input == 0) throw 17; }}
+    return probe.marker + 2 * input;
+}}
+api::ReturnedCallbackReference api::D::callback_reference_factory() const & noexcept {{
+    return static_cast<ReturnedCallbackReference>(referenced_callback<{callback_nothrow}>);
+}}
 extern "C" void set_probe_callback(const void* slot) {{
     saved_callback = *static_cast<const api::Callback*>(slot);
 }}
 extern "C" void get_probe_result(void* slot) {{
     *static_cast<api::ReturnedCallback*>(slot) = saved_result;
+}}
+extern "C" void get_probe_reference(void* slot) {{
+    *static_cast<api::ReferencedCallback**>(slot) = saved_reference;
 }}
 """
         + provider
@@ -436,7 +469,16 @@ int main() {{
     int callback_result;
     try {{ callback_result = initial + returned(probe, 0); }}
     catch (int) {{ callback_result = initial + 60; }}
-    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
+    api::CallbackReferenceFactory reference_factory = &api::D::callback_reference_factory;
+    if (!invoke_callback_reference(reference_factory)) return 3;
+    api::ReferencedCallback* referenced = nullptr;
+    get_probe_reference(&referenced);
+    if (!referenced) return 4;
+    const int reference_initial = (*referenced)(probe, 17);
+    int reference_result;
+    try {{ reference_result = reference_initial + (*referenced)(probe, 0); }}
+    catch (int) {{ reference_result = reference_initial + 60; }}
+    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
                 read_category(static_cast<api::CategoryArgument>(category)),
                 invoke_exception(static_cast<api::ExceptionArgument>(exception)),
                 read_array(array), read_matrix(static_cast<api::MatrixArgument>(matrix)),
@@ -446,14 +488,17 @@ int main() {{
                 read_named_scalar(scalar), invoke_named(named_method),
                 invoke_inner_argument(inner_method),
                 invoke_inner_result(static_cast<api::ResultMethodArgument>(result_method)),
-                invoke_callback(callback_method), callback_result);
+                invoke_callback(callback_method), callback_result, reference_result);
 }}
 """,
     )
     imports = run(["nm", "-u", "client"], root).stdout
-    if not {*public, "set_probe_callback", "get_probe_result"} <= {
-        line.split()[-1] for line in imports.splitlines()
-    }:
+    if not {
+        *public,
+        "set_probe_callback",
+        "get_probe_result",
+        "get_probe_reference",
+    } <= {line.split()[-1] for line in imports.splitlines()}:
         raise ValueError(
             f"{release}: the frozen client does not import every test export"
         )
@@ -543,6 +588,7 @@ def replay(
                 31 if old.field else 23,
                 callback_values[old.field][old.method],
                 returned_values[old.field][old.method],
+                116 if old.method else 135,
             )
             if client != expected:
                 raise ValueError(

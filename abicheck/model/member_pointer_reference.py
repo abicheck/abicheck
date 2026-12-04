@@ -38,7 +38,8 @@ _METHOD_REFERENCE = re.compile(
     rf"(?P<base>{_ATOM}(?:\s*(?:&&?|\*\s*{_CV}))?)\s*{_METHOD_DECLARATOR}"
 )
 _CALLBACK_RESULT_REFERENCE = re.compile(
-    rf"{_BASE}\s*\(\s*\*\s*(?P<callback_cv>{_CV}){_METHOD_DECLARATOR}\s*\)"
+    rf"{_BASE}\s*\(\s*(?:(?P<callback_ref>&&?)|\*\s*(?P<callback_cv>{_CV}))"
+    rf"\s*{_METHOD_DECLARATOR}\s*\)"
     r"\s*\((?P<callback_args>[^()]*)\)"
     r"(?:\s*(?P<callback_spec>noexcept)(?:\(\s*(?P<callback_literal>true|false|0|1)\s*\))?)?"
 )
@@ -154,6 +155,7 @@ def direct_member_pointer_reference(
     outer array bound and positive fixed bounds stay in declarator order.
     Simple method results and arguments may include one indirection each.
     A method argument or result may be a pointer to a function with simple leaves.
+    The result may also be a reference to that function type.
     """
     if "::*" not in spelling:
         return None
@@ -200,8 +202,8 @@ def direct_member_pointer_reference(
         if callback_arguments is None:
             return None
         written, callback_names = callback_arguments
-        cv = _cv(callback_result["callback_cv"])
-        star = f"*{cv} " if cv else "*"
+        cv = _cv(callback_result["callback_cv"] or "")
+        indirection = callback_result["callback_ref"] or (f"*{cv} " if cv else "*")
         spec = (
             " noexcept"
             if callback_result["callback_spec"]
@@ -211,7 +213,7 @@ def direct_member_pointer_reference(
         return DirectMemberPointerReference(
             owner,
             outer_ref,
-            f"{base} ({star}{prototype})({written}){spec}",
+            f"{base} ({indirection}{prototype})({written}){spec}",
             named_types + callback_names,
         )
     separator = "" if base.endswith(("*", "&")) else " "

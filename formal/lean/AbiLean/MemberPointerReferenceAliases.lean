@@ -83,6 +83,21 @@ def callbackFactoryType (state : State) : String :=
 def callbackFactoryPair (key : Key) : String × String :=
   (callbackFactoryType key.1, callbackFactoryType key.2)
 
+def callbackReferenceFactoryType (state : State) : String :=
+  "int (" ++ (if state.1 then "&&" else "&") ++
+    "(api::D::*const &)() const & noexcept)(const element::Record &, int)" ++
+    (if state.2 then " noexcept" else "")
+
+def callbackReferenceFactoryPair (key : Key) : String × String :=
+  (callbackReferenceFactoryType key.1, callbackReferenceFactoryType key.2)
+
+def callbackReferenceResult (state : State) : Nat :=
+  if state.2 then 116 else 135
+
+theorem callback_reference_result_ignores_category (nonthrowing : Bool) :
+    callbackReferenceResult (false, nonthrowing) =
+      callbackReferenceResult (true, nonthrowing) := rfl
+
 theorem inner_argument_type_separates (a b : State)
     (same : innerArgumentType a = innerArgumentType b) : a = b := by
   obtain ⟨af, am⟩ := a
@@ -107,6 +122,12 @@ theorem callback_factory_type_separates (a b : State)
   obtain ⟨bf, bm⟩ := b
   cases af <;> cases am <;> cases bf <;> cases bm <;> simp_all [callbackFactoryType]
 
+theorem callback_reference_factory_type_separates (a b : State)
+    (same : callbackReferenceFactoryType a = callbackReferenceFactoryType b) : a = b := by
+  obtain ⟨af, am⟩ := a
+  obtain ⟨bf, bm⟩ := b
+  cases af <;> cases am <;> cases bf <;> cases bm <;> simp_all [callbackReferenceFactoryType]
+
 def parameters (state : State) : List String :=
   let bound := "int (api::D::*const &)" ++ boundShape state
   let elements := if state.1 then "control" else "element"
@@ -129,20 +150,22 @@ def parameters (state : State) : List String :=
       if state.1 then "long (api::D::*const &)[3]" else "int (api::D::*const &)[3]",
       "int (api::D::*&&)[3][2]", "int (api::D::*const &)[2][3]",
       "int (control::D::*&)[2]", bound, namedRecord, namedCode, namedScalar, namedMethod,
-      innerArgument, innerResult, callback, callbackFactoryType state]
+      innerArgument, innerResult, callback, callbackFactoryType state,
+      callbackReferenceFactoryType state]
   else
     [if state.1 then "long api::D::*const &" else "int api::D::*const &",
       "int (api::D::*const &)(int) const", "int api::D::*&", "int (api::D::*&&)() const &",
       if state.1 then "long (api::D::*const &)[2]" else "int (api::D::*const &)[2]",
       "int (api::D::*&&)[2][3]", "int (api::D::*const &)[6]", "int (api::D::*&)[2]", bound,
       namedRecord, namedCode, namedScalar, namedMethod, innerArgument, innerResult, callback,
-      callbackFactoryType state]
+      callbackFactoryType state, callbackReferenceFactoryType state]
 
 def names : List String :=
   ["read_field", "invoke_owner", "read_category", "invoke_exception",
     "read_array", "read_matrix", "read_rank", "read_array_owner", "read_bound",
     "read_named_record", "read_named_enum", "read_named_scalar", "invoke_named",
-    "invoke_inner_argument", "invoke_inner_result", "invoke_callback", "invoke_callback_factory"]
+    "invoke_inner_argument", "invoke_inner_result", "invoke_callback", "invoke_callback_factory",
+    "invoke_callback_reference"]
 
 /- The C++17 profile passes a null pointer in the bound control. C++20 and later
    use a pointer to the matching member, including the unknown-bound form. -/
@@ -164,7 +187,8 @@ def projected (useMember : Bool) (key : Key) :
       if !key.1.1 && !key.1.2 then 34 else 23,
       if key.1.1 then 31 else 23,
       if key.1.1 then (if key.1.2 then 68 else 89) else (if key.1.2 then 44 else 77),
-      if key.1.1 then (if key.1.2 then 128 else 130) else (if key.1.2 then 116 else 118)]
+      if key.1.1 then (if key.1.2 then 128 else 130) else (if key.1.2 then 116 else 118),
+      callbackReferenceResult key.1]
     else none
   (before, after, changed, client)
 
@@ -196,6 +220,12 @@ theorem compaction_preserves_callback_factory_types (row : Scenario) :
     ∃ kept ∈ compact, callbackFactoryPair (layout kept) = callbackFactoryPair (layout row) := by
   obtain ⟨kept, included, same⟩ := compaction_preserves_key row
   exact ⟨kept, included, congrArg callbackFactoryPair same⟩
+
+theorem compaction_preserves_callback_reference_factory_types (row : Scenario) :
+    ∃ kept ∈ compact,
+      callbackReferenceFactoryPair (layout kept) = callbackReferenceFactoryPair (layout row) := by
+  obtain ⟨kept, included, same⟩ := compaction_preserves_key row
+  exact ⟨kept, included, congrArg callbackReferenceFactoryPair same⟩
 
 theorem parameters_separate (a b : State) (same : parameters a = parameters b) : a = b := by
   obtain ⟨af, am⟩ := a
@@ -263,5 +293,14 @@ theorem minimum_callback_factory_rows (schedule : List Scenario)
   minimum_rows_for callbackFactoryPair (fun a b same =>
     Prod.ext (callback_factory_type_separates a.1 b.1 (congrArg Prod.fst same))
       (callback_factory_type_separates a.2 b.2 (congrArg Prod.snd same))) schedule covers
+
+theorem minimum_callback_reference_factory_rows (schedule : List Scenario)
+    (covers : ∀ row : Scenario,
+      callbackReferenceFactoryPair (layout row) ∈
+        schedule.map (callbackReferenceFactoryPair ∘ layout)) :
+    16 ≤ schedule.length :=
+  minimum_rows_for callbackReferenceFactoryPair (fun a b same =>
+    Prod.ext (callback_reference_factory_type_separates a.1 b.1 (congrArg Prod.fst same))
+      (callback_reference_factory_type_separates a.2 b.2 (congrArg Prod.snd same))) schedule covers
 
 end AbiLean.MemberPointerReferenceAliases
