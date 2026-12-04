@@ -872,6 +872,14 @@
         "minimum": 16
       }
     ],
+    "indexed-method-replacements": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexMethodReplacements.lean#minimum_rows",
+        "observation": "Ordered resolved returns, ELF symbol replacement and findings for the selected C++ method",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
     "indexed-return-types": [
       {
         "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
@@ -11878,6 +11886,21 @@
         "Debian clang version 22.1.8 (4) / clang"
       ],
       "schedule": "indexed-overload-returns"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_index_method_replacements.py",
+      "arguments": [],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "indexed-method-replacements"
     },
     {
       "edition": "c++26",

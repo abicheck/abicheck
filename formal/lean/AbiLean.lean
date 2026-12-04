@@ -21,6 +21,7 @@ import AbiLean.ParameterInteractions
 import AbiLean.PackIndexing
 import AbiLean.PackIndexArrayReturns
 import AbiLean.PackIndexOverloadReturns
+import AbiLean.PackIndexMethodReplacements
 import AbiLean.CallablePackIndexSlots
 import AbiLean.PackIndexExpression
 import AbiLean.UsingEnum

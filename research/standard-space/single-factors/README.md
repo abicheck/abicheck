@@ -3605,6 +3605,35 @@ python -m abiforge.run.pack_index_overload_returns pack-overload-returns-compact
 python -m abiforge.run.pack_index_overload_returns pack-member-returns.json --backend clang --members
 ```
 
+#### Pack-selected returns across method symbol replacement
+
+One target method varies its selected callback and its receiver qualifier
+independently. Changing `&` to `const &&` replaces its Itanium symbol.
+Another class loses a same-named method as an unrelated class gains one.
+A third class replaces two overloads with the same explicit parameters.
+abicheck attaches cv/ref findings to the uniquely paired target and records
+the exact symbol removals and additions in all classes. A return-only edit
+keeps the target symbol and reports its exact old and new return types.
+
+Clang checks the typed consumer call and the produced ELF import. The
+live and saved tests relink the frozen consumer object against the new
+library. Its old reference resolves for a return-only edit and fails for a
+qualifier edit, including the joint edit. The experiment observes type
+identity and symbol resolution on Linux x86-64. It covers fixed examples
+of same-owner replacement, cross-owner collision and multiple candidates.
+
+The [Lean proof](../../../formal/lean/AbiLean/PackIndexMethodReplacements.lean#minimum_rows)
+requires **16 of 64 comparisons per frontend** to retain the ordered exact
+returns, exported identities and corresponding findings. Equivalent index
+spellings share a comparison. Both schedules still compile all eight
+release spellings. Other qualifier transitions, library ABIs and runtime
+call transport have separate coverage obligations.
+
+```sh
+python -m abiforge.run.pack_index_method_replacements method-replacements.json --backend clang
+python -m abiforge.run.pack_index_method_replacements method-replacements-compact.json --backend castxml --reduced
+```
+
 ### C++26 pack-index expressions
 
 The `pack-index-expression` fixture changes the index in a direct

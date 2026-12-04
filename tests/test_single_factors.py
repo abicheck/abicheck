@@ -335,14 +335,16 @@ def test_inventory_emits_edition_specific_receipts_and_scoped_proofs(
         if entry["source"]
         in {
             "abiforge/run/pack_index_array_returns.py",
+            "abiforge/run/pack_index_method_replacements.py",
             "abiforge/run/pack_index_overload_returns.py",
         }
     ]
-    assert len(pack_return_replays) == 3
+    assert len(pack_return_replays) == 4
     assert {
         (entry["source"], tuple(entry["arguments"])) for entry in pack_return_replays
     } == {
         ("abiforge/run/pack_index_array_returns.py", ()),
+        ("abiforge/run/pack_index_method_replacements.py", ()),
         ("abiforge/run/pack_index_overload_returns.py", ()),
         ("abiforge/run/pack_index_overload_returns.py", ("--members",)),
     }
