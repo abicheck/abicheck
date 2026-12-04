@@ -26,7 +26,11 @@ from typing import Any, TypeVar
 
 from ..dwarf_utils import resolve_type_die, unwrap_cv_typedef
 from ..model.fact import Fact
-from .dwarf_records import access_from_dwarf, default_member_access_for_tag
+from .dwarf_records import (
+    access_from_dwarf,
+    default_member_access_for_tag,
+    is_instance_data_member,
+)
 
 _RECORD_TAGS = frozenset(
     {"DW_TAG_structure_type", "DW_TAG_class_type", "DW_TAG_union_type"}
@@ -118,10 +122,7 @@ def _summarize(die: Any, children: list[Any]) -> _Summary:
     members = [
         c
         for c in children
-        if c.tag == "DW_TAG_member"
-        and not _flag(c, "DW_AT_artificial")
-        and not _flag(c, "DW_AT_external")
-        and not _flag(c, "DW_AT_declaration")
+        if is_instance_data_member(c) and not _flag(c, "DW_AT_artificial")
     ]
     base_edges = [c for c in children if c.tag == "DW_TAG_inheritance"]
     # [class.prop]/3.2: no virtual function declared here, no virtual base.

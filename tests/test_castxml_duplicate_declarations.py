@@ -254,6 +254,43 @@ def test_symlinked_install_private_header_is_still_the_librarys_own(
     assert [f.name for f in parser.parse_functions() if f.name == "W"] == ["W", "W"]
 
 
+@pytest.mark.parametrize(
+    ("public", "exported", "kept"),
+    [(False, False, False), (True, False, True), (False, True, True)],
+)
+def test_only_inline_unnamed_dependency_without_symbol_is_ignored(
+    public: bool, exported: bool, kept: bool
+) -> None:
+    from abicheck.extract.headers.castxml.dumper import _CastxmlParser
+
+    header = "/usr/include/c++/16/detail.h"
+    root = Element("CastXML", attrib={"format": "1.4.0"})
+    SubElement(root, "File", id="f1", name=header)
+    SubElement(root, "Namespace", id="_1", name="::")
+    SubElement(root, "Namespace", id="_2", name="std", context="_1")
+    SubElement(root, "FundamentalType", id="_3", name="int")
+    SubElement(
+        root, "Function", id="_4", name="owner", context="_2", returns="_3",
+        mangled="_ZSt5ownerv", file="f1", line="1",
+    )  # fmt: skip
+    SubElement(root, "Class", id="_5", context="_4", file="f1", line="2")
+    SubElement(root, "ReferenceType", id="_6", type="_5")
+    child = SubElement(
+        root, "Function", id="_7", name="helper", context="_2", returns="_3",
+        file="f1", line="3", inline="1",
+    )  # fmt: skip
+    SubElement(child, "Argument", type="_6")
+
+    parser = _CastxmlParser(
+        root,
+        {"helper"} if exported else set(),
+        set(),
+        public_header_paths=[header if public else "/project/api.h"],
+    )
+
+    assert any(f.name == "helper" for f in parser.parse_functions()) is kept
+
+
 _CASES = ("case80_pimpl_shared_to_unique", "case126_sycl_device_impl_ptr")
 
 

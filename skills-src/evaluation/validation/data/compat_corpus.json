@@ -1,6 +1,6 @@
 {
   "schema": "compat_corpus.v1",
-  "description": "H6/F6 real-library compatibility corpus. Every pair's ground truth is copied from data/manifest.json (the curated validation matrix) and cites that field; nothing here is invented. expected_break_kinds is empty for every BREAKING pair because the manifest documents the break (SONAME/major bump) but not specific ChangeKinds. The plan's oneDNN/oneCCL/MKL/oneDAL/SVS/pvxs pairs are absent because no repository data records ground truth for them yet; add one only with a cited source.",
+  "description": "H6/F6 real-library compatibility corpus. Each pair cites the curated validation matrix in data/manifest.json. expected_break_kinds names a specific ChangeKind when the cited evidence identifies one. The plan's oneDNN/oneCCL/MKL/oneDAL/SVS/pvxs pairs require a cited source before they can be added.",
   "pairs": [
     {
       "pair": "T1_tbb_minor",
@@ -10,11 +10,19 @@
       "new_ver": "2021.9.0",
       "old_file": "tbb-2021.5.0-h4bd325d_0.tar.bz2",
       "new_file": "tbb-2021.9.0-hf52228f_0.conda",
-      "expected": "COMPATIBLE",
-      "expected_break_kinds": [],
-      "ground_truth_source": "data/manifest.json[pair=T1_tbb_minor].expectation",
-      "ground_truth_note": "minor within oneTBB 2021 series (libtbb.so.12)",
-      "prior_observation": "data/results.json: 3 libraries, 351 breaking findings in the recorded run_matrix.v2 run"
+      "expected": "BREAKING",
+      "expected_break_kinds": ["enum_member_removed"],
+      "ground_truth_source": "data/manifest.json[pair=T1_tbb_minor].expectation and data/witnesses/tbb-2021-5-preview-task-handle.cpp",
+      "ground_truth_note": "The old caller's preview task_handle error path reaches the runtime's removed exception ID despite the unchanged libtbb.so.12 SONAME. The embedded witness exercises the opt-in preview path.",
+      "prior_observation": "data/results.json: 3 libraries, 351 breaking findings in the recorded run_matrix.v2 run",
+      "suppressions": [
+        {
+          "symbol": "tbb::detail::r1::market",
+          "change_kind": "type_vtable_changed",
+          "reason": "The scheduler's internal market vtable has identical target order in both ELF files. The destructor moved in DWARF declaration order alone.",
+          "source": "oneTBB internal scheduler definition in 2021.5 https://github.com/uxlfoundation/oneTBB/blob/3df08fe234f23e732a122809b40eb129ae22733f/src/tbb/market.h#L55 and 2021.9 https://github.com/uxlfoundation/oneTBB/blob/a00cc3b8b5fb4d8115e9de56bf713157073ed68c/src/tbb/market.h#L53"
+        }
+      ]
     },
     {
       "pair": "T2_tbb_series",
@@ -42,7 +50,15 @@
       "expected_break_kinds": [],
       "ground_truth_source": "data/manifest.json[pair=T3_tbb_patch].expectation",
       "ground_truth_note": "patch within 2022 series",
-      "prior_observation": "data/results.json: 3 libraries, 0 breaking findings in the recorded run_matrix.v2 run"
+      "prior_observation": "data/results.json: 3 libraries, 0 breaking findings in the recorded run_matrix.v2 run",
+      "suppressions": [
+        {
+          "symbol": "MallocInitializeITT",
+          "change_kind": "func_removed_elf_only",
+          "reason": "oneTBB declares this initialization hook in the internal allocator header. The allocator's own ITT implementation calls it, and the public headers do not declare it.",
+          "source": "oneTBB 2022.0.0 internal allocator declaration https://github.com/uxlfoundation/oneTBB/blob/0c0ff192a2304e114bc9e6557582dfba101360ff/src/tbbmalloc/tbbmalloc_internal_api.h#L30 and allocator-only call https://github.com/uxlfoundation/oneTBB/blob/0c0ff192a2304e114bc9e6557582dfba101360ff/src/tbb/itt_notify.cpp#L34-L37"
+        }
+      ]
     },
     {
       "pair": "P1_protobuf_patch",
@@ -52,10 +68,10 @@
       "new_ver": "6.33.5",
       "old_file": "libprotobuf-6.33.2-he382b67_0.conda",
       "new_file": "libprotobuf-6.33.5-h2b00c02_0.conda",
-      "expected": "COMPATIBLE",
-      "expected_break_kinds": [],
-      "ground_truth_source": "data/manifest.json[pair=P1_protobuf_patch].expectation",
-      "ground_truth_note": "patch, same SONAME",
+      "expected": "BREAKING",
+      "expected_break_kinds": ["soname_changed"],
+      "ground_truth_source": "data/manifest.json[pair=P1_protobuf_patch].expectation and data/witnesses/protobuf-6-33-2-utf8-range-soname.c",
+      "ground_truth_note": "The replacement removes the libutf8_range.so.33.2.0 loader name recorded by unchanged clients. Both package-matched clients work, and an old-name alias restores the old client.",
       "prior_observation": "data/results.json: 5 libraries, 6 breaking findings in the recorded run_matrix.v2 run"
     },
     {
@@ -69,7 +85,7 @@
       "expected": "BREAKING",
       "expected_break_kinds": [],
       "ground_truth_source": "data/manifest.json[pair=P2_protobuf_major].expectation",
-      "ground_truth_note": "major SONAME bump 6->7",
+      "ground_truth_note": "major release with libprotobuf SONAME change from libprotobuf.so.33.5.0 to libprotobuf.so.34.1.0",
       "prior_observation": "data/results.json: 5 libraries, 108 breaking findings in the recorded run_matrix.v2 run"
     },
     {

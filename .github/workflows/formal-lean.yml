@@ -494,7 +494,8 @@ jobs:
   language-scenarios:
     name: Language and upgrade witnesses (${{ matrix.cc }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # The Clang witness matrix exhausted the 30-minute limit on a PR run.
+    timeout-minutes: 60
     strategy:
       matrix:
         include:

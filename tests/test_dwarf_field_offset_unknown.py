@@ -69,6 +69,19 @@ def test_unknown_offset_never_fabricates_a_move() -> None:
     assert _offset_changes(0, None) == []
 
 
+@pytest.mark.parametrize("new_bit", [224, 225])
+def test_bitfield_move_compares_object_relative_positions(new_bit: int) -> None:
+    old = FieldInfo("f", "unsigned int", 28, 4, bit_offset=0, bit_size=1)
+    new = FieldInfo("f", "unsigned int", 0, 4, bit_offset=new_bit, bit_size=1)
+    changes = _existing_field_changes("S", {"f": old}, {"f": new})
+    if new_bit == 224:
+        assert changes == []
+    else:
+        (change,) = changes
+        assert change.kind is ChangeKind.STRUCT_FIELD_OFFSET_CHANGED
+        assert (change.old_value, change.new_value) == ("224bit", "225bit")
+
+
 def test_none_round_trips_through_the_snapshot_encoder() -> None:
     layout = StructLayout(
         name="S",

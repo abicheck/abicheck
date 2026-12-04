@@ -44,6 +44,7 @@ order) is not in the denominator at all.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -1095,9 +1096,8 @@ def coverage(covered: Iterable[Point], top: int = 20) -> dict[str, object]:
         row = per_axis[axis][value]
         return row["covered"] / row["feasible"]
 
-    def per_axis_edit(con: str, cls: str) -> dict[str, int]:
-        pts = [p for p in feasible if p.construct == con and p.edit == cls]
-        return {"covered": sum(p in got for p in pts), "feasible": len(pts)}
+    feasible_by_edit = Counter((p.construct, p.edit) for p in feasible)
+    covered_by_edit = Counter((p.construct, p.edit) for p in got)
 
     gaps = sorted(
         feasible - got,
@@ -1118,7 +1118,8 @@ def coverage(covered: Iterable[Point], top: int = 20) -> dict[str, object]:
             con: {
                 cls: {
                     "operators": ops,
-                    **per_axis_edit(con, cls),
+                    "covered": covered_by_edit[con, cls],
+                    "feasible": feasible_by_edit[con, cls],
                 }
                 for cls, ops in classes.items()
             }

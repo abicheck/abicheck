@@ -401,7 +401,9 @@ def test_negative_control_flag_outside_group_disagrees(tmp_path: Path) -> None:
 @needs_castxml_and_gxx
 def test_cpp20_concepts_header_parses_through_the_builder(tmp_path: Path) -> None:
     """The reported failure: libstdc++'s ``std::integral`` under C++20."""
-    from abicheck.dumper import _build_castxml_command
+    from abicheck.buildsource.build_evidence import CompileUnit
+    from abicheck.buildsource.source_extractors.castxml import CastxmlSourceExtractor
+    from abicheck.extract.headers.castxml.backend import _run_castxml_attempt
 
     castxml = _castxml_bin()
     assert castxml is not None
@@ -410,21 +412,51 @@ def test_cpp20_concepts_header_parses_through_the_builder(tmp_path: Path) -> Non
         "#include <concepts>\n#include <functional>\n"
         "template <typename T, typename C> struct Sentinel;\n"
         "template <std::integral I> struct Sentinel<I, std::greater<>> {};\n"
+        "int consume(int value);\n"
     )
     out = tmp_path / "out.xml"
-    cmd = _build_castxml_command(
+    _run_castxml_attempt(
         "g++",
         "gnu",
+        [header],
         [],
         out,
-        header,
+        sysroot=None,
+        nostdinc=False,
+        gcc_options=None,
         gcc_option_tokens=("-std=c++20",),
         force_cpp=True,
         castxml_bin=castxml,
     )
-    result = subprocess.run(cmd, capture_output=True, text=True)  # nosec B603 - fixed argv, no shell
-    assert result.returncode == 0, result.stderr[-2000:]
     assert out.stat().st_size > 0
+    unit = CompileUnit(
+        id="cu://sentinel.hpp",
+        source=str(header),
+        directory=str(tmp_path),
+        language="CXX",
+        standard="c++20",
+    )
+    replay = CastxmlSourceExtractor(castxml_bin=castxml, compiler_binary="g++").extract(
+        unit, public_header_roots=[str(tmp_path)]
+    )
+    assert any(function.qualified_name == "consume" for function in replay.functions)
+
+
+def test_libstdcxx_retry_preserves_other_explicit_object_errors() -> None:
+    from abicheck.extract.castxml_compiler_emulation import (
+        libstdcxx_explicit_object_retry,
+    )
+
+    argv = ["castxml", "--castxml-cc-gnu", "g++", "-std=c++20", "client.hpp"]
+    diagnostic = "error: explicit object parameters are incompatible with C++ standards before C++2b"
+    assert (
+        libstdcxx_explicit_object_retry(argv, f"/project/functional:1:2: {diagnostic}")
+        is None
+    )
+    retry = libstdcxx_explicit_object_retry(
+        argv, f"/usr/include/c++/16/functional:1:2: {diagnostic}"
+    )
+    assert retry == [*argv[:-1], "-D_GLIBCXX_CLANG=__castxml_clang_major__", argv[-1]]
 
 
 @pytest.mark.parametrize(

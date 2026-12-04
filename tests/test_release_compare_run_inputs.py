@@ -330,7 +330,15 @@ def _build_release(tmp_path: Path, members: list[str]) -> dict[str, Path]:
             src.write_text(_SOURCES[name][index])
             so = side_dir / f"{name}.so"
             _gcc(
-                "-shared", "-fPIC", "-g", "-o", str(so), str(src), f"-L{deps}", "-ldep"
+                "-shared",
+                "-fPIC",
+                "-g",
+                "-Wl,--build-id",
+                "-o",
+                str(so),
+                str(src),
+                f"-L{deps}",
+                "-ldep",
             )
             _split_debug(so, dbg)
     return out

@@ -121,6 +121,28 @@ def test_recogniser_fires_on_majority_versioned_churn():
     assert out.kind.value == "versioned_symbol_scheme_detected"
 
 
+def test_versioned_scheme_counts_raw_and_already_paired_renames_together():
+    from abicheck.versioned_symbol_scheme import analyze_versioned_scheme
+
+    for paired_count in (1, 2):
+        changes = []
+        for index, stem in enumerate(("open", "read", "close")):
+            old, new = f"api_v1_{stem}", f"api_v2_{stem}"
+            if index < paired_count:
+                change = _ch("func_likely_renamed", old)
+                change.old_value, change.new_value = old, new
+                changes.append(change)
+            else:
+                changes.extend(
+                    [_ch("func_removed_elf_only", old), _ch("func_added", new)]
+                )
+        advisory, matched = analyze_versioned_scheme(changes)
+        assert advisory is not None
+        assert advisory.new_value == "3 version-renamed"
+        assert sorted(map(id, matched)) == sorted(map(id, changes))
+        assert analyze_versioned_scheme(changes[:-2]) == (None, [])
+
+
 def test_recogniser_silent_below_floor():
     # Only one versioned pair amid real removals → not a scheme (no false positive).
     from abicheck.versioned_symbol_scheme import detect_versioned_symbol_scheme

@@ -890,7 +890,7 @@ def test_the_generator_refuses_what_the_space_calls_a_conflict() -> None:
 
 def test_space_report_against_a_hand_counted_space() -> None:
     feasible = space.feasible_points()
-    some = sorted(feasible)[:5]
+    some = sorted(p for p in feasible if p.construct == "struct")[:5]
     rep = space.coverage(some, top=3)
     assert (rep["covered"], rep["feasible"]) == (5, len(feasible))
     # Per axis, covered counts sum to the covered total and feasible to the space.
@@ -900,6 +900,16 @@ def test_space_report_against_a_hand_counted_space() -> None:
     assert len(rep["top_uncovered"]) == 3  # type: ignore[arg-type]
     assert not set(rep["top_uncovered"]) & {p.id for p in some}  # type: ignore[arg-type]
     assert rep["covered_but_infeasible"] == []
+    edits = rep["edit_classes"]
+    assert isinstance(edits, dict)
+    for construct, edit in {(p.construct, p.edit) for p in some}:
+        row = edits[construct][edit]
+        assert row["covered"] == sum(
+            (p.construct, p.edit) == (construct, edit) for p in some
+        )
+        assert row["feasible"] == sum(
+            (p.construct, p.edit) == (construct, edit) for p in feasible
+        )
 
 
 def test_a_covered_infeasible_point_is_reported_as_a_model_bug() -> None:

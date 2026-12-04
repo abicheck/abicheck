@@ -316,7 +316,14 @@ def run_abicheck(
         # timeout means (run_compat_corpus records it as "not evaluated").
         # Inside the try so the finally below removes the report file on a
         # timeout or a failed process start too.
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        if timeout is None:
+            proc = subprocess.run(cmd, capture_output=True, text=True)
+        else:
+            # A timed-out compare can still have parser workers and compilers
+            # running when the next library starts. Stop the comparison group.
+            from abicheck.deadline import run_bounded
+
+            proc = run_bounded(cmd, capture_output=True, text=True, timeout=timeout)
         data = json.loads(Path(out_path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         # Without this a missing tool (e.g. CastXML for --header) reads only

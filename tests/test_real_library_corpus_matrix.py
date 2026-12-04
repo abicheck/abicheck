@@ -198,6 +198,33 @@ def test_scoring_matrix_is_not_vacuous() -> None:
     assert any(ChangeKind(k) not in BREAKING_KINDS for k in _KINDS)
 
 
+def test_policy_decision_distinguishes_contextual_risk_from_a_real_break() -> None:
+    # oneTBB's allocator reports enum renames with risk from its binary-only
+    # evidence. The same change kind is an API break with public header proof.
+    risk = {
+        "kind": "enum_member_renamed",
+        "compatibility_evaluation_status": "EVALUATED",
+        "compatibility_decision": "COMPATIBLE_WITH_RISK",
+    }
+    broken = risk | {"compatibility_decision": "API_BREAK"}
+    promoted = risk | {
+        "kind": "imported_symbol_added",
+        "compatibility_decision": "BREAKING",
+    }
+    lib = rcc.summarize_report(
+        {"verdict": "BREAKING", "changes": [risk, broken, promoted]}
+    )
+    totals = rcc.pair_totals({"libraries": {"lib.so": lib}})
+
+    assert lib["counts_by_kind"] == {
+        "enum_member_renamed": 2,
+        "imported_symbol_added": 1,
+    }
+    assert totals["api_break"] == 1
+    assert totals["breaking"] == 1
+    assert totals["non_breaking"] == {"enum_member_renamed": 1}
+
+
 _REFUSED = {
     "report_schema_version": "6.2",
     "verdict": None,

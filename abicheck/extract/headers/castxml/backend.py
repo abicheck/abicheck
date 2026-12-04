@@ -53,6 +53,7 @@ from ....storage.header_ast_cache import (
 from ....storage.tu_parse_store import TuParseStore
 from ... import cache_dep_manifest
 from ...cache_input_digest import compiler_search_dirs, search_dirs_material
+from ...castxml_compiler_emulation import libstdcxx_explicit_object_retry
 from ...castxml_header_compat import is_aggregate_file, write_castxml_aggregate
 from ...extraction_limitations import join_gaps, note_parser_limitation
 from ...path_aliases import absolutize_include_roots
@@ -529,6 +530,12 @@ def _run_castxml_attempt(
     try:
         try:
             result = run(parse_cmd, timeout=120)
+            if result.returncode and (
+                retry := libstdcxx_explicit_object_retry(cmd, result.stderr)
+            ):
+                cmd = retry
+                out_xml.unlink(missing_ok=True)
+                result = run([*cmd[:-1], *dep_args(), cmd[-1]], timeout=120)
         except subprocess.TimeoutExpired as exc:
             stderr_snippet = ""
             if exc.stderr:

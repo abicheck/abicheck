@@ -89,7 +89,7 @@ def _compile_release(
                 f"expected only the wrong-type assertion to fail: {outcome.stderr}"
             )
 
-    snap = inspect(library, api, backend, [flag])
+    snap = inspect(library, api, backend, [flag], compiler=cc)
     aliases = snap.declarations.typedefs_qualified
     for name, expected in (
         ("fixture::Selected", ELEMENTS[index]),

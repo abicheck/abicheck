@@ -658,12 +658,12 @@ def _apply_simple_dynamic_tag(
         meta.runpath = tag.runpath
     elif d_tag == "DT_BIND_NOW":
         meta.bind_now = True
+    elif d_tag == "DT_SYMBOLIC":
+        meta.is_symbolic = True
     elif d_tag == "DT_TEXTREL":
-        # Legacy standalone tag; DF_TEXTREL (DT_FLAGS) is the modern spelling.
         meta.has_textrel = True
     elif d_tag in ("DT_RELR", _DT_RELR):
-        # Packed relative relocations. pyelftools spells known tags as
-        # strings; an older release may pass the raw numeric through.
+        # Older pyelftools releases can return the raw numeric tag.
         meta.has_dt_relr = True
     else:
         return False

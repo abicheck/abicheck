@@ -31,6 +31,10 @@ binary only, ``stack_canary_removed`` keeps its RISK, marked as weaker
 evidence. An address-derived alignment drop is demoted unless the old side
 declares an alignment the new placement fails.
 
+Some GCC versions select an out-of-line libstdc++ implementation at ``-O2``
+that really raises the runtime floor. Read the binary imports independently
+to distinguish that risk from harmless compiler-emitted helper churn.
+
 The ``_GLIBCXX_USE_CXX11_ABI=0`` rebuild under headers is compared and
 reported as ``glibcxx_dual_abi_changed`` (exit 4, ADR-050 amendment
 2026-11-09); adding another macro difference to it keeps the
@@ -139,6 +143,59 @@ def _not_compatible(result) -> list[tuple[str, str]]:
     return out
 
 
+def _libstdcxx_imports(library: Path) -> dict[str, str]:
+    """Read libstdc++ version requirements from undefined dynamic symbols."""
+    symbols = subprocess.run(
+        ["objdump", "-T", str(library)], capture_output=True, text=True, check=True
+    ).stdout
+    imports = {}
+    for line in symbols.splitlines():
+        fields = line.split()
+        if "*UND*" in fields:
+            tag, name = fields[-2:]
+            tag = tag.strip("()")
+            if re.fullmatch(r"(?:GLIBCXX|CXXABI)_\d+(?:\.\d+)+", tag):
+                imports[name] = tag
+    return imports
+
+
+def _version_tuple(tag: str) -> tuple[int, ...]:
+    return tuple(map(int, tag.partition("_")[2].split(".")))
+
+
+def _unexpected_runtime_findings(
+    old: Path, new: Path, findings: set[tuple[str, str]]
+) -> set[tuple[str, str]]:
+    old_imports, new_imports = _libstdcxx_imports(old), _libstdcxx_imports(new)
+    expected = set()
+    raised_tags = set()
+    for prefix in ("GLIBCXX", "CXXABI"):
+        old_floor = max(
+            (
+                _version_tuple(tag)
+                for tag in old_imports.values()
+                if tag.startswith(prefix)
+            ),
+            default=(),
+        )
+        raised = {
+            tag
+            for tag in new_imports.values()
+            if tag.startswith(prefix) and _version_tuple(tag) > old_floor
+        }
+        raised_tags.update(raised)
+        expected.update(("symbol_version_required_added", tag) for tag in raised)
+        if old_floor and raised:
+            expected.add(("runtime_floor_raised", f"libstdc++.so.6:{prefix}"))
+    assert expected <= findings, expected - findings
+    confirmed_imports = {
+        ("imported_symbol_added", name)
+        for name, tag in new_imports.items()
+        if name not in old_imports and tag in raised_tags
+    }
+    return findings - expected - confirmed_imports
+
+
 # Both libstdc++ runtime ABIs, at C++17 and C++20 (a later -std overrides the
 # default). From C++20 the old (COW) std::string's -O0 build also exports a
 # weak std::less<const char*>::operator(), the implementation's own
@@ -157,22 +214,16 @@ def test_optimization_rebuild_reads_compatible(tmp_path, cxx, evidence, abi):
     cxx = _driver(cxx)
     debug = evidence != "binary"
     defines = list(abi)
-    old = _snap(
-        _build(tmp_path, "old", cxx, ["-O0", *defines], _SOURCE, debug),
-        evidence,
-        defines,
-    )
-    new = _snap(
-        _build(tmp_path, "new", cxx, ["-O2", *defines], _SOURCE, debug),
-        evidence,
-        defines,
-    )
+    old_so = _build(tmp_path, "old", cxx, ["-O0", *defines], _SOURCE, debug)
+    new_so = _build(tmp_path, "new", cxx, ["-O2", *defines], _SOURCE, debug)
+    old, new = _snap(old_so, evidence, defines), _snap(new_so, evidence, defines)
     result = compare(old, new)
-    residue = _not_compatible(result)
+    residue = set(_not_compatible(result))
+    unexpected = _unexpected_runtime_findings(old_so, new_so, residue)
     # Only the stack-canary observation may remain, and only binary only, where
     # no unit records the protector (see the module docstring).
     allowed = {"stack_canary_removed"} if evidence == "binary" else set()
-    assert [k for k, _ in residue if k not in allowed] == [], residue
+    assert all(kind in allowed for kind, _ in unexpected), unexpected
     expected = (
         {Verdict.COMPATIBLE_WITH_RISK}
         if residue
@@ -187,11 +238,15 @@ def test_own_export_removed_in_the_same_rebuild_still_breaks(tmp_path, cxx, evid
     cxx = _driver(cxx)
     debug = evidence != "binary"
     shrunk = '#include "edit_seed.h"\n' + _GREET + _ADD  # name_len no longer defined
-    old = _snap(_build(tmp_path, "old", cxx, ["-O0"], _SOURCE, debug), evidence, [])
-    new = _snap(_build(tmp_path, "new", cxx, ["-O2"], shrunk, debug), evidence, [])
+    old_so = _build(tmp_path, "old", cxx, ["-O0"], _SOURCE, debug)
+    new_so = _build(tmp_path, "new", cxx, ["-O2"], shrunk, debug)
+    old, new = _snap(old_so, evidence, []), _snap(new_so, evidence, [])
     result = compare(old, new)
     assert result.verdict is Verdict.BREAKING
-    broken = {sym for kind, sym in _not_compatible(result)}
+    findings = _unexpected_runtime_findings(
+        old_so, new_so, set(_not_compatible(result))
+    )
+    broken = {sym for _, sym in findings}
     assert any("name_len" in s for s in broken), broken
     assert all("name_len" in s for s in broken if not s.startswith("__stack")), broken
 

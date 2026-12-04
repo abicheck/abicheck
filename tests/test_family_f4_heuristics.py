@@ -107,7 +107,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # the native gcc header backend vs DWARF's "char[8]"), C++ type spelling.
     # 80: paired enum-parameter spelling checks the direct C++ type grammar
     # against a single enum identity recorded by the producer.
-    "spelling": 80,
+    # 84: compare ordinary callback declarators using exact global typedef
+    # keys and fundamental type tokens confirmed by two header snapshots.
+    "spelling": 84,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.

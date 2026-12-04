@@ -3,8 +3,9 @@ name: Real-library compatibility corpus
 # H6 / defect family F6 (docs/contribute/plans/defect-family-harnesses.md):
 # compare real conda-forge release pairs with cited ground truth
 # (skills-src/evaluation/validation/data/compat_corpus.json) and gate on
-# "known-compatible => zero BREAKING/API_BREAK", "known-incompatible =>
-# a BREAKING finding", and non-breaking count drift against
+# Known-compatible pairs require zero BREAKING/API_BREAK findings.
+# Known-incompatible pairs require a BREAKING finding or a documented
+# in-place SONAME break. The job checks non-breaking count drift against
 # data/compat_corpus_baseline.json (report-only while no baseline exists).
 # Needs network, so it is not a per-PR required check: weekly, on dispatch,
 # and on a pull request carrying the `real-corpus` label.

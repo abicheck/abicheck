@@ -233,3 +233,45 @@ def test_dwarf_standard_layout_matches_the_compiler(tmp_path: Path, dwarf: int) 
         if derived[name] is not oracle[name]
     }
     assert not mismatches, f"DWARF derivation vs compiler: {mismatches}"
+
+
+@pytest.mark.parametrize("dwarf", [4, 5])
+def test_dwarf_record_layout_excludes_static_members(
+    tmp_path: Path, dwarf: int
+) -> None:
+    from abicheck.dumper import dump
+    from abicheck.dwarf_unified import parse_dwarf
+
+    compiler = elf_capability("gcc", "shared")
+    if compiler is None:
+        pytest.skip(skip_reason("gcc", "shared"))
+    source = tmp_path / "record.cpp"
+    source.write_text(
+        "struct StaticCounter { int count; static constexpr int limit = 7; };\n"
+        'extern "C" int counter(StaticCounter* obj) { return obj->count + obj->limit; }\n',
+        encoding="utf-8",
+    )
+    library = tmp_path / "libcounter.so"
+    subprocess.run(
+        [
+            *compiler,
+            "-std=c++17",
+            "-shared",
+            "-fPIC",
+            "-g",
+            f"-gdwarf-{dwarf}",
+            str(source),
+            "-o",
+            str(library),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    snapshot = dump(library, [])
+    record = next(t for t in snapshot.declarations.types if t.name == "StaticCounter")
+    debug_layout, _ = parse_dwarf(library)
+    assert [(f.name, f.offset_bits) for f in record.fields] == [("count", 0)]
+    assert [
+        (f.name, f.byte_offset) for f in debug_layout.structs["StaticCounter"].fields
+    ] == [("count", 0)]

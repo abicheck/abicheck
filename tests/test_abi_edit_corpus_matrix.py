@@ -313,6 +313,47 @@ def test_packed_member_edit_requires_size_only_with_build_evidence(
     assert headers.verdict_min == debug.verdict_min == "BREAKING"
 
 
+def test_short_enum_scope_edit_requires_width_only_with_build_evidence() -> None:
+    edit = OP_BY_NAME["enum_became_scoped"]
+    config = _cfg("c++", flags=Flags(short_enums=True))
+    headers = edit.expect(config.with_(stripped=True))
+    debug = edit.expect(config)
+    assert headers.expected == frozenset({"ENUM_BECAME_SCOPED"})
+    assert headers.verdict_min == "API_BREAK"
+    assert headers.undecided
+    assert "ENUM_UNDERLYING_SIZE_CHANGED" in debug.expected
+    assert debug.verdict_min == "BREAKING"
+
+
+def test_union_member_edit_with_unrecorded_packing_keeps_the_member_claim() -> None:
+    edit = OP_BY_NAME["union_member_raises_alignment"]
+    config = _cfg(flags=Flags(pack=1))
+    headers = edit.expect(config.with_(stripped=True))
+    debug = edit.expect(config)
+    unpacked = edit.expect(config.with_(stripped=True, flags=Flags()))
+    assert headers.expected == debug.expected == frozenset({"UNION_FIELD_ADDED"})
+    assert headers.undecided
+    assert headers.verdict_max is None
+    assert debug.verdict_max == "COMPATIBLE_WITH_RISK"
+    assert not debug.undecided
+    assert unpacked.verdict_min == "BREAKING"
+
+
+def test_mixed_compilers_keep_separate_bitfield_layout_assertions() -> None:
+    edit = OP_BY_NAME["bitfield_barrier_removed_after_6"]
+    config = _cfg(producer=CLANG, flags=Flags(pack=1), header_backend="gcc")
+    header, debug = edit.expect(config).assertions
+    assert {row.key() for row in header.rows} == {
+        ("TYPE_FIELD_OFFSET_CHANGED", "Bits_brem6_after", "c", "24bit", "22bit"),
+    }
+    assert {row.key() for row in debug.rows} == {
+        ("STRUCT_FIELD_OFFSET_CHANGED", "Bits_brem6_after::c", "c", "32bit", "22bit"),
+        ("STRUCT_FIELD_OFFSET_CHANGED", "Bits_brem6_after::tail", "tail", "5", "4"),
+        ("STRUCT_SIZE_CHANGED", "Bits_brem6_after", None, "6", "5"),
+    }
+    assert len(edit.expect(config.with_(header_backend="clang")).assertions) == 1
+
+
 def test_32bit_stripped_packing_requires_both_layout_changes() -> None:
     op = OP_BY_NAME["record_became_packed"]
     stripped = _cfg(flags=Flags(bits=32), stripped=True)
@@ -1032,6 +1073,30 @@ _TIER_OFF = (
     "set ABICHECK_EDIT_CORPUS_TIER={tier} to generate this tier's cells "
     "(and select them with -m edit_corpus_{tier})"
 )
+
+
+def test_nightly_retains_verified_floor_witnesses_without_drawn_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from abiforge.run import tiers
+
+    monkeypatch.setattr(tiers, "build_toolchains", lambda: (GCC,))
+    monkeypatch.setattr(tiers, "consumer_toolchains", lambda: (GCC,))
+    monkeypatch.setattr(tiers, "pairwise", lambda factors, seed: [])
+    monkeypatch.delenv("ABICHECK_EDIT_CORPUS_SHARD", raising=False)
+
+    cells = tiers.nightly_cells(seed=335)
+    expected = set().union(*(cell.op.expect(cell.config).expected for cell in cells))
+    assert {
+        "ALLOCATOR_REPLACEMENT_REMOVED",
+        "CALL_GRAPH_PUBLIC_ENTRY_REACHABILITY_CHANGED",
+        "DEFAULT_ARGUMENT_CHANGED",
+        "GLIBCXX_DUAL_ABI_FLIP_DETECTED",
+        "INTEGER_MODEL_CHANGED",
+        "SYMBOL_LEAKED_FROM_DEPENDENCY_CHANGED",
+        "TOOLCHAIN_FLAG_DRIFT",
+        "VAR_ADDED_ELF_ONLY",
+    } <= expected
 
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:

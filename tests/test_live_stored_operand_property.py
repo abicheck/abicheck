@@ -186,6 +186,11 @@ def related_pair(draw: st.DrawFn) -> _Pair:
         )
     )
 
+    # Keep an edited alias in every pair. The generated typedef names never
+    # contain digits, so random additions cannot overwrite this witness.
+    typedefs["related_alias_1"] = "int"
+    new_typedefs["related_alias_1"] = "long"
+
     old = AbiSnapshot(
         library="librel.so",
         version="1.0",
@@ -246,10 +251,7 @@ def test_related_pair_reaches_modification_detectors() -> None:
         max_examples=150,
         deadline=None,
         database=None,
-        # A fixed seed: with a random one, 150 draws occasionally produced no
-        # typedef edit, so this guard failed by chance (seen in the mutmut
-        # stats run). The guard checks the strategy can reach the detectors,
-        # which one deterministic sample establishes.
+        # Fix the sample used to check generated function and variable edits.
         derandomize=True,
         suppress_health_check=list(HealthCheck),
     )
