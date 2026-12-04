@@ -112,6 +112,9 @@ class CallbackLookup(Enum):
     RANKED_DIRECTIVES = "ranked-directives"
     RANKED_LEXICAL = "ranked-lexical"
     RANKED_TRANSITIVE = "ranked-transitive"
+    QUALIFIED_DIRECTIVE = "qualified-directive"
+    QUALIFIED_TRANSITIVE = "qualified-transitive"
+    QUALIFIED_SHADOW = "qualified-shadow"
 
     @property
     def uses_directives(self) -> bool:
@@ -121,6 +124,9 @@ class CallbackLookup(Enum):
             CallbackLookup.MULTIPLE_DIRECTIVES,
             CallbackLookup.TRANSITIVE_DIRECTIVE,
             CallbackLookup.MULTIPLE_TRANSITIVE_DIRECTIVES,
+            CallbackLookup.QUALIFIED_DIRECTIVE,
+            CallbackLookup.QUALIFIED_TRANSITIVE,
+            CallbackLookup.QUALIFIED_SHADOW,
         }
 
     def declarations(self, namespace: str) -> tuple[str, str | None]:
@@ -174,6 +180,25 @@ class CallbackLookup(Enum):
                 "using namespace nearest; }\n"
                 "using namespace ::farther;\nusing namespace relay;\n",
                 "selected::Item",
+            )
+        if self is CallbackLookup.QUALIFIED_DIRECTIVE:
+            return (
+                f"namespace selected {{ using namespace ::{namespace}; }}\n",
+                "selected::Item",
+            )
+        if self is CallbackLookup.QUALIFIED_TRANSITIVE:
+            return (
+                f"namespace relay {{ using namespace ::{namespace}; }}\n"
+                "namespace selected { using namespace relay; }\n",
+                "::published::selected::Item",
+            )
+        if self is CallbackLookup.QUALIFIED_SHADOW:
+            return (
+                "namespace fallback { namespace entry = ::first; }\n"
+                f"namespace relay {{ namespace entry = ::{namespace};\n"
+                "using namespace fallback; }\n"
+                "namespace selected { using namespace relay; }\n",
+                "selected::entry::Item",
             )
         return "", None
 

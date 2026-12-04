@@ -1055,11 +1055,37 @@ cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
 
+#### Qualified lookup through using-directives
+
+Within an ordinary namespace, a visible direct declaration ends that
+branch of qualified lookup. Otherwise the readers follow earlier
+using-directives inside the namespace. They keep a type when the search
+supplies one declaration and leave distinct candidates and implicit
+namespace bindings unresolved. [C++ qualified namespace lookup](https://eel.is/c++draft/namespace.qual)
+
+Three routes exercise direct and transitive nominations and a direct
+namespace alias that hides a competing nomination inside the reached
+namespace. The argument can be relative or globally qualified. A
+compiler-backed control supplies the same declaration by two paths,
+including a cycle, and adds a competing directive after the declaration.
+Lean proves that changing the nominees behind a direct binding preserves
+that branch's result and that repeating a nominee preserves candidate
+membership. The fixed-route schedule keeps 16 exact callback type pairs
+out of 144 spelled pairs. The two schedules agree in 108 Linux x86-64
+profiles across C++17/20/23, GCC 14, Clang 19 and 22, both readers and
+the value and mutable lvalue-reference transports.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup qualified-shadow
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup qualified-shadow --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
 Joint edits to depth and owner, interactions between depth and const,
 field depths beyond two, switching the lookup route between releases,
-and other transports or qualifiers require separate replays. Qualified
-lookup through further directives inside the winning prefix also requires
-separate evidence.
+and other transports or qualifiers require separate replays. Lookup
+through implicit namespaces requires a separate model and evidence.
 
 ### Public aliases to callback-valued data members
 

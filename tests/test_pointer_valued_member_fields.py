@@ -71,6 +71,13 @@ def test_ranked_lookup_requires_a_unique_prefix_with_a_valid_tail() -> None:
 
     item = {"kind": "CXXRecordDecl", "name": "Item"}
     distant = namespace("distant", namespace("selected", item), identity="distant")
+    shared = namespace(
+        "shared",
+        namespace("relay", nominate("distant"), identity="relay"),
+        nominate("distant"),
+        nominate("relay"),
+    )
+    unresolved = namespace("unresolved", nominate("distant"), nominate("not-indexed"))
     parent = namespace(
         "parent",
         namespace("near", namespace("selected"), identity="near"),
@@ -82,7 +89,7 @@ def test_ranked_lookup_requires_a_unique_prefix_with_a_valid_tail() -> None:
         after,
     )
     index = LexicalDeclarationIndex(
-        {"kind": "TranslationUnitDecl", "inner": [distant, parent]}
+        {"kind": "TranslationUnitDecl", "inner": [distant, shared, unresolved, parent]}
     )
     assert index.visible_name_path("selected", ("parent",), before) == (
         "parent",
@@ -91,6 +98,13 @@ def test_ranked_lookup_requires_a_unique_prefix_with_a_valid_tail() -> None:
     )
     assert index.visible_name_path("selected::Item", ("parent",), before) is None
     assert index.visible_name_path("selected", ("parent",), after) is None
+    assert index.visible_name_path("::parent::selected", (), before) is None
+    assert index.visible_name_path("::shared::selected::Item", (), before) == (
+        "distant",
+        "selected",
+        "Item",
+    )
+    assert index.visible_name_path("::unresolved::selected::Item", (), before) is None
 
 
 @pytest.mark.integration
@@ -257,6 +271,13 @@ using namespace ::types;
 extern "C" int before_nomination(int (*::api::D::*)(Item) noexcept);
 }
 namespace late_relay { using namespace published::imported::types; }
+namespace qualified {
+namespace relay { using namespace ::qualified; using namespace ::types; }
+using namespace ::types;
+using namespace relay;
+}
+extern "C" int qualified_shared(int (*::api::D::*)(::qualified::Item) noexcept);
+namespace qualified { using namespace published::imported::types; }
 namespace distant { namespace selected { struct Other {}; } }
 namespace competing {
 namespace near { namespace selected { struct Item {}; } }
@@ -303,6 +324,8 @@ static_assert(__is_same(decltype(&cyclic::via_cycle),
   int (*)(int (*api::D::*)(types::Item) noexcept)));
 static_assert(__is_same(decltype(&before_import::before_nomination),
   int (*)(int (*api::D::*)(types::Item) noexcept)));
+static_assert(__is_same(decltype(&qualified_shared),
+  int (*)(int (*api::D::*)(types::Item) noexcept)));
 static_assert(__is_same(decltype(&competing::ranked),
   int (*)(int (*api::D::*)(competing::near::selected::Item) noexcept)));
 static_assert(__is_same(decltype(&opaque::from_opaque),
@@ -323,6 +346,7 @@ int via_cycle(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
 namespace before_import {
 int before_nomination(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
 }
+extern "C" int qualified_shared(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
 namespace competing {
 int ranked(int (*::api::D::*)(near::selected::Item) noexcept) { return 23; }
 }
@@ -350,7 +374,14 @@ int from_opaque(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
         assert snapshot.function_map[name].params[0].resolved_member_pointer_type == (
             f"int (*api::D::*)({argument}) noexcept"
         ), name
-    for name in ("rooted", "earlier", "via_relay", "via_cycle", "before_nomination"):
+    for name in (
+        "rooted",
+        "earlier",
+        "via_relay",
+        "via_cycle",
+        "before_nomination",
+        "qualified_shared",
+    ):
         assert snapshot.function_map[name].params[0].resolved_member_pointer_type == (
             "int (*api::D::*)(types::Item) noexcept"
         ), name

@@ -153,4 +153,17 @@ theorem farther_binding_preserves_nearest_bindings
     Nat.max_eq_right (Nat.le_of_lt farther)
   simp [nearestBindings, rank, Nat.ne_of_lt farther]
 
+def qualifiedBindings (direct : List String) (nominees : List (List String)) : List String :=
+  if direct.isEmpty then nominees.flatten else direct
+
+theorem direct_qualified_binding_masks_nominees (name : String)
+    (before after : List (List String)) :
+    qualifiedBindings [name] before = qualifiedBindings [name] after := rfl
+
+theorem repeated_qualified_nominee_preserves_candidates
+    (direct branch : List String) (nominees : List (List String)) (name : String) :
+    name ∈ qualifiedBindings direct (branch :: branch :: nominees) ↔
+      name ∈ qualifiedBindings direct (branch :: nominees) := by
+  cases direct <;> simp [qualifiedBindings, or_assoc]
+
 end AbiLean.PointerValuedMemberFields

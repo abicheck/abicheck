@@ -80,16 +80,14 @@ class LexicalDeclarationIndex:
         if id(function) not in self.namespace_functions or function_at is None:
             return None
         name = tuple(spelling.removeprefix("::").split("::"))
+        if spelling.startswith("::"):
+            return self._resolve_path(name, function_at)
         # A relative qualified name looks up only its first component outward.
         # A closer binding blocks a fallback, even if we cannot resolve its tail.
-        for depth in range(0 if spelling.startswith("::") else len(scope), -1, -1):
+        for depth in range(len(scope), -1, -1):
             base = scope[:depth]
             if self.opaque.get(base, function_at) < function_at:
-                return (
-                    None
-                    if spelling.startswith("::")
-                    else self._resolve_directive(name, scope, function_at)
-                )
+                return self._resolve_directive(name, scope, function_at)
             binding = self.bindings.get((base, name[0]))
             if binding is not None and binding[0] < function_at:
                 return self._resolve_path((*base, *name), function_at)
@@ -150,15 +148,49 @@ class LexicalDeclarationIndex:
     ) -> tuple[str, ...] | None:
         for part in name:
             if self.opaque.get(scope, function_at) < function_at:
-                return None
-            binding = self.bindings.get((scope, part))
-            if binding is None or binding[0] >= function_at:
-                return None
-            path = self._binding_path(scope, part, binding[1])
+                path = self._lookup_qualified_member(scope, part, function_at)
+            else:
+                binding = self.bindings.get((scope, part))
+                if binding is None or binding[0] >= function_at:
+                    return None
+                path = self._binding_path(scope, part, binding[1])
             if path is None:
                 return None
             scope = path
         return scope
+
+    def _lookup_qualified_member(
+        self, scope: tuple[str, ...], part: str, function_at: int
+    ) -> tuple[str, ...] | None:
+        """Search ordinary namespace branches until each finds a binding."""
+        pending: list[tuple[str, ...] | None] = [scope]
+        visited: set[tuple[str, ...]] = set()
+        candidate = None
+        while pending:
+            target = pending.pop()
+            if (
+                target is None
+                or self._implicit_bindings.get(target, function_at) < function_at
+            ):
+                return None
+            if target in visited:
+                continue
+            visited.add(target)
+            binding = self.bindings.get((target, part))
+            if binding is not None and binding[0] < function_at:
+                path = self._binding_path(target, part, binding[1])
+                if path is None or (candidate is not None and candidate != path):
+                    return None
+                candidate = path
+                # Qualified lookup considers nominees only when this namespace
+                # has no visible declaration of the requested name.
+                continue
+            pending.extend(
+                nominated
+                for position, nominated in self._directives.get(target, ())
+                if position < function_at
+            )
+        return candidate
 
     def _record_binding(
         self, node: dict[str, Any], scope: LexicalScope, position: int
