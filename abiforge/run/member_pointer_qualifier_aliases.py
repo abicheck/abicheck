@@ -13,7 +13,7 @@ from abiforge.checkers.abicheck import CHECKER
 from abiforge.run.member_pointer_base_adjustment import STANDARDS, observe_client
 from abiforge.run.member_pointer_reference_aliases import Spelling
 from abiforge.run.single_factors import inspect, run
-from abiforge.run.toolchains import resolve_driver
+from abiforge.run.toolchains import _identify, resolve_driver
 
 if TYPE_CHECKING:
     from abiforge.checkers.abicheck import AbiSnapshot
@@ -64,6 +64,20 @@ using ConstSlotL3 = Field3 const&;
 using MutableSlotR3 = Field3&&;
 using ConstSlotR3 = Field3 const&&;
 """
+ARRAY_BOUND_MEMBERS = """struct D {
+    const element::Record values[2][3]{{{11}, {23}, {31}}, {{37}, {41}, {43}}};
+};
+using FieldKnown = const element::Record (D::*)[2][3];
+using MutableSlotLKnown = FieldKnown&;
+using ConstSlotLKnown = FieldKnown const&;
+using MutableSlotRKnown = FieldKnown&&;
+using ConstSlotRKnown = FieldKnown const&&;
+using FieldUnknown = const element::Record (D::*)[][3];
+using MutableSlotLUnknown = FieldUnknown&;
+using ConstSlotLUnknown = FieldUnknown const&;
+using MutableSlotRUnknown = FieldUnknown&&;
+using ConstSlotRUnknown = FieldUnknown const&&;
+"""
 METHOD_MEMBERS = """struct D {
     int value0(int n) { return n + 19; }
     int value1(int n) const { return n + 19; }
@@ -88,7 +102,7 @@ using ConstSlotR1 = Field1 const&&;
 class Release(NamedTuple):
     qualified: bool
     spelling: Spelling = Spelling.PARAMETER_ALIAS
-    array_extent: int | None = None
+    array_bounds: tuple[int | None, ...] = ()
     method_const: bool | None = None
     indirection: Literal["*", "&", "&&"] = "*"
     field_type: Literal["Record", "Other"] = "Record"
@@ -106,8 +120,11 @@ def parameter_type(
     if release.method_const is not None:
         suffix = " const" if release.method_const else ""
         return f"int ({pointer})(int){suffix}"
-    if release.array_extent is not None:
-        pointer = f"({pointer})[{release.array_extent}]"
+    if release.array_bounds:
+        bounds = "".join(
+            f"[{'' if bound is None else bound}]" for bound in release.array_bounds
+        )
+        pointer = f"({pointer}){bounds}"
     return f"const element::{release.field_type} {pointer}"
 
 
@@ -127,8 +144,13 @@ def build(
         suffix = str(int(release.method_const))
         declarations = METHOD_MEMBERS
         result = f"(api::D{{}}.*({access}))(4)"
-    elif release.array_extent is not None:
-        suffix = str(release.array_extent)
+    elif len(release.array_bounds) == 2:
+        known = release.array_bounds[0] is not None
+        suffix = "Known" if known else "Unknown"
+        declarations = ARRAY_BOUND_MEMBERS
+        result = "(slot ? (api::D{}.*slot)[0][1].marker : 0)"
+    elif release.array_bounds:
+        suffix = str(release.array_bounds[0])
         declarations = ARRAY_MEMBERS
         result = f"(api::D{{}}.*({access}))[0].marker"
     elif indirection == "*":
@@ -172,12 +194,21 @@ def build(
         '#include "api.hpp"\n'
         + f'extern "C" int {EXPORT}({alias} slot) {{ return {result}; }}',
     )
+    if len(release.array_bounds) == 2:
+        initializer = (
+            "nullptr"
+            if release.array_bounds[0] is None and standard == "c++17"
+            else "&api::D::values"
+        )
+        field = f"api::Field{suffix} field = {initializer}"
+    else:
+        field = f"auto field = &api::D::value{suffix}"
     run(
         [*compile_args, "-L.", "-lprobe", "-o", "client"],
         root,
         '#include "api.hpp"\n#include <cstdio>\n'
         + f"static_assert(__is_same(decltype(&{EXPORT}), int (*)({parameter_type(release)})));"
-        + f'int main() {{ auto field = &api::D::value{suffix}; std::printf("%d\\n", {EXPORT}({argument})); }}',
+        + f'int main() {{ {field}; std::printf("%d\\n", {EXPORT}({argument})); }}',
     )
     if EXPORT not in {
         line.split()[-1]
@@ -212,6 +243,16 @@ def source_client_accepts(
     return result.returncode == 0
 
 
+def _bound_edit_allows_direct_call(
+    old: Release, new: Release, compiler_family: str, standard: str
+) -> bool:
+    if old.array_bounds[0] is None:
+        return False
+    if compiler_family == "gcc":
+        return not old.qualified or new.qualified
+    return standard != "c++17" and (new.indirection == "&&" or new.qualified)
+
+
 def replay(
     root: Path,
     cc: str,
@@ -220,17 +261,27 @@ def replay(
     *,
     array_member: bool = False,
     method_member: bool = False,
+    unknown_bound: bool = False,
     indirection: Literal["*", "&", "&&"] = "*",
     reduced: bool = False,
 ) -> dict:
+    cc = resolve_driver(cc)
+    compiler_family = ""
+    if unknown_bound:
+        array_member = True
+        if indirection == "*":
+            raise ValueError("the unknown-bound replay requires a reference")
+        toolchain = _identify(cc)
+        if toolchain is None or toolchain[0] not in {"gcc", "clang"}:
+            raise ValueError("the unknown-bound replay requires GCC or Clang")
+        compiler_family = toolchain[0]
     if array_member and method_member:
         raise ValueError("select a single member shape")
-    cc = resolve_driver(cc)
-    extents = (
-        (2, 3)
-        if array_member and indirection != "*"
-        else (2 if array_member else None,)
-    )
+    bounds: tuple[tuple[int | None, ...], ...] = ((),)
+    if unknown_bound:
+        bounds = ((2, 3), (None, 3))
+    elif array_member:
+        bounds = ((2,),) if indirection == "*" else ((2,), (3,))
     receivers = (False, True) if method_member else (None,)
     fields = (
         ("Record", "Other")
@@ -240,13 +291,13 @@ def replay(
     states = tuple(
         Release(
             qualified,
-            array_extent=extent,
+            array_bounds=array_bounds,
             method_const=method_const,
             indirection=indirection,
             field_type=field_type,
         )
-        for extent, method_const, field_type, qualified in product(
-            extents, receivers, fields, (False, True)
+        for array_bounds, method_const, field_type, qualified in product(
+            bounds, receivers, fields, (False, True)
         )
     )
     releases = (
@@ -259,7 +310,7 @@ def replay(
     )
     paths = {
         release: root
-        / f"{release.array_extent}-{release.method_const}-{release.field_type}-{int(release.qualified)}-{int(release.spelling)}"
+        / f"{release.array_bounds}-{release.method_const}-{release.field_type}-{int(release.qualified)}-{int(release.spelling)}"
         for release in releases
     }
     snapshots = {
@@ -278,7 +329,7 @@ def replay(
         before, after = parameter_type(old), parameter_type(new)
         member_type_changed = (
             old.method_const != new.method_const
-            or old.array_extent != new.array_extent
+            or old.array_bounds != new.array_bounds
             or old.field_type != new.field_type
         )
         qualifier_changed = old.qualified != new.qualified
@@ -304,14 +355,23 @@ def replay(
         expected_direct = not member_type_changed and (
             not old.qualified or new.qualified
         )
+        if unknown_bound and member_type_changed:
+            expected_direct = _bound_edit_allows_direct_call(
+                old, new, compiler_family, standard
+            )
         # A frozen client would pass a pointer to a different member type here.
         frozen = () if member_type_changed else observe_client(paths[old], paths[new])
+        expected_frozen = (
+            (0,)
+            if unknown_bound and standard == "c++17" and old.array_bounds[0] is None
+            else (23,)
+        )
         if findings != expected or result.verdict != verdict:
             raise ValueError(f"{backend} {old} -> {new}: {result.verdict}, {findings}")
         if (
             typed != expected_typed
             or direct != expected_direct
-            or (not member_type_changed and frozen != (23,))
+            or (not member_type_changed and frozen != expected_frozen)
         ):
             raise ValueError(
                 f"{backend} {old} -> {new}: typed {typed}, direct {direct}, frozen {frozen}"
@@ -334,10 +394,12 @@ def replay(
             raise ValueError(f"{old} -> {new}: alias spelling changed the observation")
     return {
         "compiler": run([cc, "--version"], root).stdout.splitlines()[0],
+        "compiler_family": compiler_family,
         "standard": standard,
         "backend": backend,
         "array_member": array_member,
         "method_member": method_member,
+        "unknown_bound": unknown_bound,
         "indirection": indirection,
         "compiled_releases": len(releases),
         "executed_scenarios": len(rows),
@@ -355,6 +417,7 @@ def main() -> None:
     shape.add_argument("--scalar-reference", choices=("lvalue", "rvalue"))
     shape.add_argument("--array-member", action="store_true")
     shape.add_argument("--array-reference", choices=("lvalue", "rvalue"))
+    shape.add_argument("--array-bound-reference", choices=("lvalue", "rvalue"))
     shape.add_argument("--method-member", action="store_true")
     shape.add_argument("--method-reference", choices=("lvalue", "rvalue"))
     parser.add_argument("--reduced", action="store_true")
@@ -369,8 +432,12 @@ def main() -> None:
             args.backend,
             array_member=args.array_member or args.array_reference is not None,
             method_member=args.method_member or args.method_reference is not None,
+            unknown_bound=args.array_bound_reference is not None,
             indirection={"lvalue": "&", "rvalue": "&&"}.get(
-                args.scalar_reference or args.array_reference or args.method_reference,
+                args.scalar_reference
+                or args.array_reference
+                or args.array_bound_reference
+                or args.method_reference,
                 "*",
             ),
             reduced=args.reduced,

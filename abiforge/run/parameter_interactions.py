@@ -130,7 +130,11 @@ def _parameter_result(case: ParameterCase, findings: set[str]) -> str:
         return "matched"
 
     expected = "FUNC_PARAMS_CHANGED"
-    if case.family in ("member-element-cv", "pointee-cv"):
+    if case.family in (
+        "member-element-cv",
+        "pointee-cv",
+        "reference-to-const-member-pointer",
+    ):
         expected = (
             "PARAM_POINTEE_QUALIFIER_ADDED"
             if case.name.endswith("-0")
@@ -139,7 +143,6 @@ def _parameter_result(case: ParameterCase, findings: set[str]) -> str:
     elif case.family in {
         "intermediate-cv",
         "reference-to-const-pointer",
-        "reference-to-const-member-pointer",
     }:
         expected = "PARAM_POINTEE_QUALIFIER_CHANGED"
     return "matched" if observed == {expected} else "mismatch"

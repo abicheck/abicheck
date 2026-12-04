@@ -372,7 +372,10 @@ def pointee_qualifier_changes(
             not delta.removed
             and not delta.loses_rvalue_binding
             and (delta.levels == 1 or pair is not None)
-            and all(lvl == delta.levels - 1 for _, lvl in delta.added)
+            and (
+                delta.binds_converted_member_pointer
+                or all(lvl == delta.levels - 1 for _, lvl in delta.added)
+            )
         )
         changes.append(
             make_change(
@@ -395,6 +398,7 @@ class _PointeeQualifierDelta(NamedTuple):
     removed: frozenset[tuple[str, int]]
     levels: int
     loses_rvalue_binding: bool = False
+    binds_converted_member_pointer: bool = False
 
 
 @memoized(maxsize=16384)
@@ -408,6 +412,7 @@ def _pointee_qualifier_delta(
     same indirection depth that differ only in cv; ``None`` otherwise."""
     if not old or not new or old == new:
         return None
+    binds_converted_member_pointer = False
     if resolved_member_pointer:
         slot_old = member_pointer_value_cv(old)
         slot_new = member_pointer_value_cv(new)
@@ -429,10 +434,16 @@ def _pointee_qualifier_delta(
                     2,
                     loses_rvalue_binding,
                 )
-            # In an ungrouped data-member declaration, the generic qualifier
-            # scan also sees qualifiers on the field type itself.
-            if not (slot_old.scalar_member and slot_new.scalar_member):
+            if (
+                slot_old.data_member is None
+                or slot_old.data_member != slot_new.data_member
+            ):
                 return None
+            # A reference to a const pointer value can bind the temporary
+            # produced by an array-member pointer's element qualification conversion.
+            binds_converted_member_pointer = (
+                slot_new.data_member == "array" and slot_new.qualifiers == {"const"}
+            )
     # Grouped array declarators also use this scan once their ordinary
     # pointer wrapper has been confirmed on both sides.
     cv_only_differs = (
@@ -445,7 +456,12 @@ def _pointee_qualifier_delta(
     o, n = _qualifier_levels(old), _qualifier_levels(new)
     if o is None or n is None or o[1] != n[1] or o[0] == n[0]:
         return None
-    return _PointeeQualifierDelta(n[0] - o[0], o[0] - n[0], n[1])
+    return _PointeeQualifierDelta(
+        n[0] - o[0],
+        o[0] - n[0],
+        n[1],
+        binds_converted_member_pointer=binds_converted_member_pointer,
+    )
 
 
 def _qualification_converts(

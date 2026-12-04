@@ -719,6 +719,55 @@ cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
 
+### Known and unknown outer bounds on a referenced array-member pointer
+
+This replay fixes the owner, C linkage, element type
+`const element::Record` and inner extent 3. It independently changes the
+outer bound between `[2]` and `[]` and the const qualification of the
+member-pointer value. Each exact type has three spellings. The replay runs
+separately for `&` and `&&`.
+
+The old function-pointer binding rejects every bound edit. Both readers
+report `FUNC_PARAMS_CHANGED` with the exact types, including on an edit
+that also changes const. The old direct source call always rejects
+`[][3]` to `[2][3]`. It accepts `[2][3]` to `[][3]` in the cases below.
+
+| Compiler and standard | Old direct call with `&` | Old direct call with `&&` |
+|---|---|---|
+| GCC 14, C++17/20/23 | Accepts if the pointer value keeps or gains const, or stays mutable. | Same |
+| Clang 19/22, C++17 | Rejects | Rejects |
+| Clang 19/22, C++20/23 | Accepts if the new pointer value is const. | Accepts for all four qualification pairs. |
+
+The frozen client runs when the old and new bounds agree. It prints 23
+when it passes a real member pointer. For an unknown bound in C++17 it
+passes a null pointer and prints 0, so building that executable exercises
+neither compiler's conversion from a known bound. The receipt omits frozen
+execution across a bound edit. Each comparison holds the compiler, reader
+and dialect fixed.
+
+The [Lean model](../../formal/lean/AbiLean/UnknownArrayMemberPointerReference.lean)
+proves that 16 ordered pairs are necessary and sufficient for the 144
+spelling and type pairs within a configuration. It also provides explicit
+counterexamples to merging the GCC and Clang direct-call observations or
+merging the Clang C++17 and C++20 observations. Full and compact replays
+agree in 36 Linux x86-64 configurations across GCC 14, Clang 19/22,
+C++17/20/23, both readers and both reference categories.
+
+Separate controls change the array element's qualification with the bound
+held fixed. They exercise a mutable lvalue reference and references to a
+const member-pointer value. The checker reports a source break when the
+old direct call fails, and a risk when the reference can bind the converted
+pointer but the old function-pointer type no longer binds. These controls
+and combined changes to the bound and element qualification are outside
+the Lean reduction.
+
+```sh
+python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --array-bound-reference lvalue
+python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --array-bound-reference lvalue --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
 ## Loader and C++ runtime crosswalk
 
 GCC 14.2, Linux x86-64. Replay both scripts with bash. These are contracts for the two-DSO client that requires shared state. A library exposing only private state can intentionally choose different visibility.

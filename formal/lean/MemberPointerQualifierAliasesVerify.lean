@@ -1,6 +1,7 @@
 import Lean
 import AbiLean.ArrayMemberPointerReferenceQualifiers
 import AbiLean.ScalarMemberPointerReferenceQualifiers
+import AbiLean.UnknownArrayMemberPointerReference
 
 open Lean
 open AbiLean.MemberPointerQualifierAliases
@@ -36,15 +37,27 @@ def verify (receipt : Json) : Except String Unit := do
   let comparisons ← receipt.getObjValAs? Nat "executed_scenarios"
   let arrayMember ← optionalBool receipt "array_member"
   let methodMember ← optionalBool receipt "method_member"
+  let unknownBound ← optionalBool receipt "unknown_bound"
   let transport ← pointerTransport receipt
   if arrayMember && methodMember then
     throw "expected a single member shape"
+  if unknownBound && (!arrayMember || transport.spelling == "*") then
+    throw "unknown-bound replay requires a reference to an array-member pointer"
+  let compiler ← if unknownBound then
+    match ← receipt.getObjValAs? String "compiler_family" with
+    | "gcc" => pure AbiLean.UnknownArrayMemberPointerReference.Compiler.gcc
+    | "clang" => pure AbiLean.UnknownArrayMemberPointerReference.Compiler.clang
+    | other => throw s!"unsupported compiler family {other}"
+  else
+    pure AbiLean.UnknownArrayMemberPointerReference.Compiler.clang
   let (counts, observations) :=
     if methodMember || transport.spelling != "*" then
       let reference := AbiLean.MemberMethodPointerQualifierAliases.reference
       let compact := AbiLean.MemberMethodPointerQualifierAliases.compact
       let observe := if methodMember then
         AbiLean.MemberMethodPointerQualifierAliases.observe
+      else if unknownBound then
+        AbiLean.UnknownArrayMemberPointerReference.observe compiler (standard != "c++17")
       else if arrayMember then
         AbiLean.ArrayMemberPointerReferenceQualifiers.observe
       else

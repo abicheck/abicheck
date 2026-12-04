@@ -39,6 +39,8 @@ from tests._callable_alias_reports import require_modern_clang
         "array",
         "array-lref",
         "array-rref",
+        "array-bound-lref",
+        "array-bound-rref",
         "method",
         "method-lref",
         "method-rref",
@@ -56,6 +58,7 @@ def test_member_pointer_qualifier_alias_schedule(
     shapes = {
         "array_member": shape.startswith("array"),
         "method_member": shape.startswith("method"),
+        "unknown_bound": shape.startswith("array-bound"),
         "indirection": indirection,
     }
     reference = replay(tmp_path, "clang++", "c++20", backend, **shapes)
@@ -106,26 +109,38 @@ def test_member_pointer_qualifier_alias_schedule(
             id="scalar-ref-category",
         ),
         pytest.param(
-            Release(False, array_extent=2), Release(True, array_extent=2), id="array"
+            Release(False, array_bounds=(2,)),
+            Release(True, array_bounds=(2,)),
+            id="array",
         ),
         pytest.param(
-            Release(False, array_extent=2, indirection="&"),
-            Release(True, array_extent=2, indirection="&"),
+            Release(False, array_bounds=(2,), indirection="&"),
+            Release(True, array_bounds=(2,), indirection="&"),
             id="array-lref",
         ),
         pytest.param(
-            Release(False, array_extent=2, indirection="&&"),
-            Release(True, array_extent=2, indirection="&&"),
+            Release(False, array_bounds=(2,), indirection="&&"),
+            Release(True, array_bounds=(2,), indirection="&&"),
             id="array-rref",
         ),
         pytest.param(
-            Release(False, array_extent=2, indirection="&"),
-            Release(True, array_extent=3, indirection="&"),
+            Release(False, array_bounds=(2,), indirection="&"),
+            Release(True, array_bounds=(3,), indirection="&"),
             id="array-lref-bound",
         ),
         pytest.param(
-            Release(True, array_extent=2, indirection="&"),
-            Release(False, array_extent=2, indirection="&&"),
+            Release(False, array_bounds=(2, 3), indirection="&"),
+            Release(True, array_bounds=(None, 3), indirection="&"),
+            id="unknown-array-lref-bound",
+        ),
+        pytest.param(
+            Release(False, array_bounds=(2, 3), indirection="&&"),
+            Release(False, array_bounds=(None, 3), indirection="&&"),
+            id="unknown-array-rref-bound",
+        ),
+        pytest.param(
+            Release(True, array_bounds=(2,), indirection="&"),
+            Release(False, array_bounds=(2,), indirection="&&"),
             id="array-ref-category",
         ),
         pytest.param(
@@ -182,7 +197,7 @@ def test_member_pointer_qualifier_alias_live_and_saved(
         if (
             category_changed
             or before.method_const != after.method_const
-            or before.array_extent != after.array_extent
+            or before.array_bounds != after.array_bounds
             or before.field_type != after.field_type
         ):
             kind, verdict, code = SIGNATURE_CHANGE, "BREAKING", 4
@@ -242,8 +257,8 @@ def test_array_member_pointer_qualification_keeps_bound_change(
     require_modern_clang(tmp_path, monkeypatch)
     if backend == "castxml" and not shutil.which("castxml"):
         pytest.skip("CastXML is required")
-    old = Release(False, array_extent=2)
-    new = Release(True, array_extent=3)
+    old = Release(False, array_bounds=(2,))
+    new = Release(True, array_bounds=(3,))
     left, right = tmp_path / "old", tmp_path / "new"
     before = build(left, "clang++", "c++20", backend, old)
     after = build(right, "clang++", "c++20", backend, new)
@@ -258,25 +273,64 @@ def test_array_member_pointer_qualification_keeps_bound_change(
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize(("cc", "accepts"), [("clang++", False), ("g++-14", True)])
+def test_unknown_array_bound_direct_call_depends_on_the_compiler(
+    tmp_path: Path, cc: str, accepts: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    require_modern_clang(tmp_path, monkeypatch)
+    if not shutil.which(cc):
+        pytest.skip(f"{cc} is required")
+    old = Release(False, array_bounds=(2, 3), indirection="&")
+    new = Release(False, array_bounds=(None, 3), indirection="&")
+    replacement = tmp_path / "unknown"
+    build(replacement, cc, "c++17", "clang", new)
+    assert (
+        source_client_accepts(replacement, cc, "c++17", old, address=False) == accepts
+    )
+    assert not source_client_accepts(replacement, cc, "c++17", old, address=True)
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("alias", [False, True], ids=["direct", "alias"])
-def test_qualifying_a_scalar_field_keeps_its_source_finding(
-    tmp_path: Path, backend: str, alias: bool, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("bounds", "reference", "alias"),
+    [
+        pytest.param("", "&", False, id="scalar-direct"),
+        pytest.param("", "&", True, id="scalar-alias"),
+        pytest.param("[2][3]", "&", False, id="fixed-array-direct"),
+        pytest.param("[][3]", "&", True, id="unknown-array-alias"),
+        pytest.param("[][3]", "const &", True, id="unknown-array-const-lref"),
+        pytest.param("[2][3]", "const &&", False, id="fixed-array-const-rref"),
+    ],
+)
+def test_qualifying_a_referenced_member_field(
+    tmp_path: Path,
+    backend: str,
+    bounds: str,
+    reference: str,
+    alias: bool,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     require_modern_clang(tmp_path, monkeypatch)
     if backend == "castxml" and not shutil.which("castxml"):
         pytest.skip("CastXML is required")
     compiler = ["clang++", "-std=c++20", "-pedantic-errors", "-x", "c++", "-"]
+    if bounds:
+        fields, read = "int value[2][3]{}; const int other[2][3]{};", "[0][1]"
+        declarator = f"(api::D::*{reference}){bounds}"
+    else:
+        fields, read = "int value{23}; const int other{23};", ""
+        declarator = f"api::D::*{reference}"
+    mutable_type, const_type = f"int {declarator}", f"const int {declarator}"
     releases = []
-    for name, cv in (("Mutable", ""), ("Const", "const ")):
+    for name, member_type in (("Mutable", mutable_type), ("Const", const_type)):
         root = tmp_path / name
         root.mkdir()
-        member_type = f"{cv}int api::D::*&"
         header = root / "api.hpp"
         header.write_text(
-            "namespace api { struct D { int value{23}; const int other{23}; }; }\n"
-            "using Mutable = int api::D::*&;\n"
-            "using Const = const int api::D::*&;\n"
+            f"namespace api {{ struct D {{ {fields} }}; }}\n"
+            f"using Mutable = {mutable_type};\n"
+            f"using Const = {const_type};\n"
             f'extern "C" int {EXPORT}({name if alias else member_type});\n',
             encoding="utf-8",
         )
@@ -285,7 +339,7 @@ def test_qualifying_a_scalar_field_keeps_its_source_finding(
             [*compiler, "-shared", "-fPIC", "-s", "-o", library],
             root,
             '#include "api.hpp"\n'
-            f"int {EXPORT}({member_type} slot) {{ return api::D{{}}.*slot; }}",
+            f"int {EXPORT}({name} slot) {{ return (api::D{{}}.*slot){read}; }}",
         )
         snapshot = inspect(
             library, header, backend, ["-std=c++20"], castxml_compiler="clang++"
@@ -294,19 +348,31 @@ def test_qualifying_a_scalar_field_keeps_its_source_finding(
     for before, after in (releases, releases[::-1]):
         _, before_type, old = before
         new_root, after_type, new = after
+        argument = "static_cast<Old>(slot)" if reference.endswith("&&") else "slot"
         direct = run(
             [*compiler, "-fsyntax-only"],
             new_root,
             '#include "api.hpp"\n'
-            f"int old_call({before_type} slot) {{ return {EXPORT}(slot); }}",
+            f"using Old = {before_type};\n"
+            f"int old_call(Old slot) {{ return {EXPORT}({argument}); }}",
             check=False,
         )
-        assert direct.returncode != 0
+        accepts_direct = before_type == mutable_type and reference.startswith("const ")
+        assert direct.returncode == (0 if accepts_direct else 1), direct.stderr
+        typed = run(
+            [*compiler, "-fsyntax-only"],
+            new_root,
+            f'#include "api.hpp"\nint (*old_pointer)({before_type}) = &{EXPORT};',
+            check=False,
+        )
+        assert typed.returncode == 1, typed.stderr
         result = CHECKER.judge(old, new)
-        assert result.verdict == "API_BREAK", result.findings
+        expected_verdict = "COMPATIBLE_WITH_RISK" if accepts_direct else "API_BREAK"
+        expected_kind = QUALIFIER_ADDITION if accepts_direct else QUALIFIER_CHANGE
+        assert result.verdict == expected_verdict, result.findings
         assert [
             (f.kind, f.symbol, f.old_value, f.new_value) for f in result.findings
-        ] == [(QUALIFIER_CHANGE, EXPORT, before_type, after_type)]
+        ] == [(expected_kind, EXPORT, before_type, after_type)]
 
 
 @pytest.mark.integration
