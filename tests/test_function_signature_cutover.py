@@ -27,7 +27,7 @@ from abicheck.compare.function_signature import (
     signature_of,
 )
 from abicheck.extract.semantic_normalizer import normalize_header_ast
-from abicheck.model import AbiSnapshot, Fact, Function, Param
+from abicheck.model import AbiSnapshot, Fact, Function, Param, ParamKind
 from abicheck.model.availability import FactStatus
 from abicheck.model.identity import EntityKind, entity_id_for_function
 from abicheck.model.occurrence import OccurrenceId
@@ -202,6 +202,52 @@ def test_end_to_end_compare_reads_the_ir() -> None:
         ChangeKind.FUNC_REF_QUAL_CHANGED,
         ChangeKind.FUNC_VARIADIC_ADDED,
     } <= kinds
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "new_kind", "changed"),
+    [
+        (
+            "int (api::D::*)() const",
+            "int (api::D::*)() const",
+            ParamKind.POINTER,
+            False,
+        ),
+        ("int (api::D::*)[2]", "int (api::D::*)[2]", ParamKind.POINTER, False),
+        (
+            "int (api::D::*)() const",
+            "long (api::D::*)() const",
+            ParamKind.POINTER,
+            True,
+        ),
+        ("int (api::D::*)[2]", "int (api::D::*)[3]", ParamKind.POINTER, True),
+        (
+            "int (api::D::*)() const",
+            "int (api::D::*&)() const",
+            ParamKind.REFERENCE,
+            True,
+        ),
+        ("Slot", "Slot", ParamKind.POINTER, True),
+    ],
+)
+def test_stored_member_pointer_kind_drift_preserves_comparable_types(
+    before: str, after: str, new_kind: ParamKind, changed: bool
+) -> None:
+    def stored(spelling: str, kind: ParamKind) -> AbiSnapshot:
+        fn = Function(
+            name="take",
+            mangled="take",
+            return_type="int",
+            is_extern_c=True,
+            params=[Param(name="member", type=spelling, kind=kind)],
+        )
+        return snapshot_from_dict(snapshot_to_dict(_snap(fn, with_ir=True)))
+
+    left = stored(before, ParamKind.VALUE)
+    right = stored(after, new_kind)
+    for old, new in ((left, right), (right, left)):
+        kinds = {change.kind for change in compare(old, new).changes}
+        assert (ChangeKind.FUNC_PARAMS_CHANGED in kinds) is changed
 
 
 class TestNormalizedIR:

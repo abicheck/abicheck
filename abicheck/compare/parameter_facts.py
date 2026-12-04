@@ -48,7 +48,11 @@ from ..diff_helpers import make_change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.execution_cache import memoized
 from ..model.type_indirection import unresolved_pair_verdict
-from ..name_classification import canonicalize_type_name, cv_qualifiers_only_differ
+from ..name_classification import (
+    canonicalize_type_name,
+    cv_qualifiers_only_differ,
+    func_signature_cv_only_differ,
+)
 
 if TYPE_CHECKING:
     from ..model.change import Change
@@ -357,7 +361,9 @@ def pointee_qualifier_changes(
         pair = member_pointer_spellings.get(i) if member_pointer_spellings else None
         if pair is not None:
             t_old, t_new = pair
-        delta = _pointee_qualifier_delta(t_old, t_new)
+        delta = _pointee_qualifier_delta(
+            t_old, t_new, resolved_data_member_pointer=pair is not None
+        )
         if delta is None:
             continue
         added, removed = delta
@@ -385,11 +391,21 @@ def pointee_qualifier_changes(
 
 @memoized(maxsize=16384)
 def _pointee_qualifier_delta(
-    old: str | None, new: str | None
+    old: str | None,
+    new: str | None,
+    *,
+    resolved_data_member_pointer: bool = False,
 ) -> tuple[frozenset[tuple[str, int]], frozenset[tuple[str, int]]] | None:
     """``(added, removed)`` pointee qualifiers between two spellings of the
     same indirection depth that differ only in cv; ``None`` otherwise."""
-    if not old or not new or old == new or not cv_qualifiers_only_differ(old, new):
+    # The ordinary pointer of an array-member pointer is inside the group.
+    # Its caller has already confirmed the outer declarator on both sides.
+    cv_only_differs = (
+        func_signature_cv_only_differ
+        if resolved_data_member_pointer
+        else cv_qualifiers_only_differ
+    )
+    if not old or not new or old == new or not cv_only_differs(old, new):
         return None
     o, n = _qualifier_levels(old), _qualifier_levels(new)
     if o is None or n is None or o[1] != n[1] or o[0] == n[0]:

@@ -21,14 +21,14 @@ if TYPE_CHECKING:
 def member_pointer_qualifier_spellings(
     left: Function, right: Function
 ) -> dict[int, tuple[str, str]]:
-    """Pair exact types for an ordinary pointer to a non-array data-member pointer."""
+    """Pair exact types for one ordinary pointer around a data-member pointer."""
     spellings = {}
     for index, (old, new) in enumerate(zip(left.params, right.params)):
         before, after = (
             old.resolved_member_pointer_type,
             new.resolved_member_pointer_type,
         )
-        if before is None or after is None or "(" in before or "(" in after:
+        if before is None or after is None:
             continue
         old_pointer = direct_member_pointer_parameter(before)
         new_pointer = direct_member_pointer_parameter(after)
@@ -36,6 +36,9 @@ def member_pointer_qualifier_spellings(
             old_pointer is not None
             and new_pointer is not None
             and old_pointer.outer_indirection == new_pointer.outer_indirection == "*"
+            # The only data-member declarator with grouping ends in array bounds.
+            and ("(" not in old_pointer.spelling or old_pointer.spelling.endswith("]"))
+            and ("(" not in new_pointer.spelling or new_pointer.spelling.endswith("]"))
         ):
             spellings[index] = (before, after)
     return spellings

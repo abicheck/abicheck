@@ -514,10 +514,12 @@ lake env lean --run MemberPointerReferenceAliasesVerify.lean ../../full.json ../
 ### Inner const on a pointer to a data-member pointer
 
 The [AbiForge replay](../../abiforge/run/member_pointer_qualifier_aliases.py)
-varies the inner const qualification of one ordinary pointer to a non-array
-data-member pointer in a C-linkage parameter. Each type has three spellings:
-an alias for the whole parameter, an alias for the member pointer and a
-direct declaration with additional top-level const on the outer pointer.
+varies the inner const qualification of one ordinary pointer to a
+data-member pointer in a C-linkage parameter. It runs separately with a
+scalar member and with a rank-one array member of fixed extent two. Each
+type has three spellings. The first uses an alias for the whole parameter,
+the second uses an alias for the member pointer and the third spells the
+declarator directly with additional top-level const on the outer pointer.
 The compiler checks the exact function pointer type for every release.
 Changing the inner const in either direction makes the old typed C++ client
 fail recompilation. Adding const still allows direct calls with the old
@@ -528,22 +530,36 @@ The frozen executable imports the same C-linkage symbol and reads 23 from
 either provider. Both header readers report the exact old and new types, and
 spelling-only edits report `NO_CHANGE`. The CLI regression checks each
 direction with live and saved snapshots.
+In the array control, the same class and library export are used while
+the selected array member changes from extent two to extent three and
+gains inner const. The old source call is rejected and both readers report
+`FUNC_PARAMS_CHANGED` with the two exact bounds.
+
+The [stored comparison regression](../../tests/test_function_signature_cutover.py)
+also covers an older producer's kind for completely spelled by-value
+member pointers. The old Clang reader recorded `VALUE` for grouped
+declarators where the current reader records `POINTER`. An unchanged
+declarator of a supported type compares equal in both directions. A
+different method return type, an array bound change and a switch to an
+outer reference still report a changed parameter.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerQualifierAliases.lean)
-reduces the 36 ordered spelling and type pairs to four. It proves that
+reduces the 36 ordered spelling and type pairs to four for each fixed
+member shape. It proves that
 keeping one spelling per ordered type pair preserves the model's exact
 types, findings, verdict, both recompilation results and frozen client value.
 The two directed qualifier edits and two identity controls are all needed
 when exact old and new types are part of the observation. The full and
 compact replays check the model against GCC 14, Clang 19 and Clang 22 in
 C++17, C++20 and C++23 with both header readers on Linux x86-64. The
-scope holds the field type and owner fixed, uses C linkage and varies
-const on the member pointer. Array members, member-function pointers
-and the symbol observation for C++ linkage require separate replays.
+scope holds the field type and owner fixed within each schedule, uses C
+linkage and varies const on the member pointer. Higher array ranks,
+member-function pointers and the symbol observation for C++ linkage
+require separate replays.
 
 ```sh
-python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang
-python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --reduced
+python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --array-member
+python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --array-member --reduced
 cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
