@@ -27,12 +27,13 @@ inductive Profile where
 
 def exports : Profile → List String
   | .alias | .direct => ["invoke", "read_field"]
-  | .indirect => ["invoke", "read_slot"]
-  | .references => ["invoke", "invoke_rref", "read_lref", "read_rref"]
+  | .indirect => ["invoke", "invoke_direct_slot", "read_direct_slot", "read_slot"]
+  | .references => ["invoke", "invoke_rref", "read_direct_lref", "read_lref", "read_rref"]
 
 def extraReads (profile : Profile) (converted : Nat) : List Nat :=
   match profile with
-  | .references => [converted, converted]
+  | .indirect => [converted, converted]
+  | .references => [converted, converted, converted]
   | _ => []
 
 def observed (profile : Profile) (row : Scenario) :

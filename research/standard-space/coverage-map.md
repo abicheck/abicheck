@@ -286,24 +286,26 @@ values. `invoke` uses `api::MethodSlot`, a named alias for a pointer to a
 method-pointer value. `read_slot` declares `api::Field const*` directly.
 Both still read 11 instead of 23 after the reorder. A null stored member
 pointer and a null outer pointer both return 0. The live and saved findings
-name exactly `invoke` and `read_slot`. CastXML follows the resolved type
-nodes. Clang follows an alias declaration ID or resolves a named
-member-pointer alias under one ordinary pointer at file scope. A control
+name `invoke`, `invoke_direct_slot`, `read_direct_slot` and `read_slot`.
+Both direct forms change from 23 to 11 on reordered providers. CastXML
+follows the resolved type nodes. Clang follows an alias declaration ID,
+resolves a named member-pointer alias under one ordinary pointer at file
+scope, or reads a direct declarator such as `int ::api::D::**`. A control
 uses a namespace introduced by a using directive before a same-spelled
 namespace is declared. Clang leaves the owner unresolved in that case.
 The checker declines two added pointer layers in this profile.
 
-The `--references` profile passes both converted values through const lvalue
-references and rvalue references. The four affected exports are `invoke`,
-`invoke_rref`, `read_lref` and `read_rref`. All four change from 23 to 11 on
+The `--references` profile passes both converted values through lvalue
+references and rvalue references. The five affected exports are `invoke`,
+`invoke_rref`, `read_direct_lref`, `read_lref` and `read_rref`. All five change from 23 to 11 on
 reordered providers. The unconverted base and unrelated owner still return 23
 and 31 through lvalue references. A reference bound to a null data-member pointer
 returns 0 through either reference category. CastXML follows the reference type
 node. Clang follows the parameter alias ID for `api::MethodLRef` and
-`api::FieldRRef`, or resolves the file-scope spelling `api::PM&&` or
-`api::Field const&`. The mixed reference-to-pointer control remains
-unattributed. Raw wrapped declarators in Clang and nested, dependent and
-anonymous owners require separate evidence. Replacing a reference alias in an
+`api::FieldRRef`, or resolves the file-scope spelling `api::PM&&`,
+`api::Field const&` or `int ::api::D::*&`. The mixed reference-to-pointer
+control remains unattributed. More deeply wrapped declarators and dependent
+or anonymous owners require separate evidence. Replacing a reference alias in an
 export with its spelled-out reference type leaves the compiled type and the
 client observations equal. The base-layout schedule varies `using` versus
 `typedef` with a fixed alias name at the export.
@@ -311,12 +313,12 @@ client observations equal. The base-layout schedule varies `using` versus
 The runtime result is scoped to this nonvirtual Itanium C++ ABI fixture
 with mixed class definitions.
 The replay passed with Clang 19, Clang 22 and GCC 14, each checked through
-the Clang and CastXML header readers. The reference profile's full and reduced
+the Clang and CastXML header readers. The indirect and reference profiles' full and reduced
 observations matched in all 18 tested compiler, standard and reader configurations
 across C++17, C++20 and C++23.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerBaseAdjustment.lean)
-preserves the ordered base offsets, eight or ten client values and the
+preserves the ordered base offsets, eight, ten or eleven client values and the
 affected export identities. Four ordered layout pairs are necessary and
 sufficient under these observations. Each declarator profile checks all 64
 transitions across eight releases against the four exported rows. The
@@ -339,7 +341,7 @@ python -m abiforge.run.member_pointer_base_adjustment references.json --backend 
 The reference-alias replay compares three spellings on stable ELF exports.
 It uses the whole parameter alias `api::FieldArgument`, a reference around the
 member-pointer alias `api::Field const&`, and a fully spelled declarator
-`int ::api::D::*const &`. A frozen executable imports all eight exports. The
+`int ::api::D::*const &`. A frozen executable imports all nine exports. The
 compiler checks their exact function types, and the frozen client produces
 the same values through all three spellings whenever the effective types
 agree. The other transitions compare the declarations and report the changed
@@ -349,8 +351,8 @@ Clang follows the parameter's alias ID, resolves an earlier named member-pointer
 alias under a reference, or recognizes a simple fully spelled declarator at
 file scope. The last path checks the owner against visible named records and
 requires builtin data-member, array element, result and argument types. It
-retains every positive fixed array bound in order. CastXML uses its
-structural reference kind and Clang's complete type joined to the same
+retains an unknown outer bound and every positive fixed bound in order.
+CastXML uses its structural reference kind and Clang's complete type joined to the same
 export parameter, which preserves the method qualifiers the XML can omit.
 Clang counts ordinary pointer levels separately from `::*` and distinguishes
 the outer reference from a method ref-qualifier. Live and saved comparisons
@@ -360,21 +362,27 @@ element type, owner, extent, dimension order and rank on stable record layouts.
 For the same six initial elements, `[2][3]` and `[3][2]` return 37 and 31 at
 `[1][0]` in matched calls. The `[6]` and `[2][3]` control returns 41 from the
 same flat position with both types, and the checker still reports the rank
-change. Snapshots without the optional type evidence need a new extraction
-to gain it.
+change. The bound control crosses `[]` with `[2]` and independently adds
+an inner `[3]`. In C++20 and C++23 the frozen client passes the address of
+a matching member, returning 23 for the one-dimensional form and 41 for
+the two-dimensional form, whether the outer bound is written or unknown.
+In C++17 the fixture passes a null member pointer and verifies the result 0.
+Snapshots without the optional type evidence need a new extraction to gain it.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerReferenceAliases.lean)
 compares two independent state bits across the three spellings on each
-release. One changes the scalar and array element types. The other changes
-array shape, owners, outer reference category and method qualifiers. Both
-bits reach the one-dimensional array control, which exercises all four
-element-type and extent combinations. Sixteen of 144 ordered comparisons are
+release. One changes the scalar and array element types and selects the
+outer bound of the bound control. The other changes array shape, owners,
+outer reference category and method qualifiers. Both bits reach the
+one-dimensional array control and the bound control, each with four
+combinations. Sixteen of 144 ordered comparisons are
 necessary and sufficient to preserve the exact old and new parameter types,
-changed exports and available runtime observations. The reduction is scoped
-to this schedule. The full and compact observations match in all 18 tested
-configurations across GCC 14, Clang 19, Clang 22, C++17, C++20, C++23 and both
+changed exports and available runtime observations. The theorem holds for
+both the null and the non-null client profiles. The full and compact
+observations match in all 18 tested configurations across GCC 14, Clang 19,
+Clang 22, C++17, C++20, C++23 and both
 header readers on Linux x86-64. Independently varying the controls that share
-a state bit, unknown bounds, complex or dependent leaf types, additional
+a state bit, dependent bounds, complex or dependent leaf types, additional
 indirection and by-value transport require separate evidence.
 
 ```sh

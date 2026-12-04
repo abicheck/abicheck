@@ -29,6 +29,10 @@ _DATA_MEMBER_POINTER = re.compile(
     rf"[^()]+?\s+(?P<owner>{_NAMED_OWNER})::\s*\*\s*"
     r"(?:(?:const|volatile)\b\s*)*"
 )
+_ORDINARY_MEMBER_POINTER_WRAPPER = re.compile(
+    r"(?P<member>::\s*\*\s*(?:(?:const|volatile)\b\s*)*)\*\s*"
+    r"(?:(?:const|volatile)\b\s*)*(?=\)|$)"
+)
 MEMBER_POINTER_SUFFIXES = frozenset(
     {"", " &", " &&", " noexcept", " & noexcept", " && noexcept"}
 )
@@ -79,8 +83,14 @@ def _direct_member_pointer_match(spelling: str) -> re.Match[str] | None:
 
 
 def direct_member_pointer_owner(spelling: str) -> str | None:
-    """The named owner in a direct method or data-member pointer declarator."""
+    """Read the named owner, optionally under one ordinary pointer."""
     match = _direct_member_pointer_match(spelling)
+    if match is None:
+        unwrapped, count = _ORDINARY_MEMBER_POINTER_WRAPPER.subn(
+            r"\g<member>", spelling, count=1
+        )
+        if count:
+            match = _direct_member_pointer_match(unwrapped)
     return match["owner"].strip().removeprefix("::") if match else None
 
 

@@ -13,9 +13,10 @@ _BUILTIN = r"[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*"
 _CV = r"(?:(?:const|volatile)\b\s*)*"
 _SLOT = rf"(?P<owner>{_OWNER})::\s*\*\s*(?P<value_cv>{_CV})(?P<outer_ref>&&?)"
 _DATA_REFERENCE = re.compile(rf"(?P<base>{_BUILTIN})\s+{_SLOT}")
-_BOUND = r"\[\s*([1-9][0-9]*)\s*\]"
+_FIXED_BOUND = r"\[\s*[1-9][0-9]*\s*\]"
 _ARRAY_REFERENCE = re.compile(
-    rf"(?P<base>{_BUILTIN})\s*\(\s*{_SLOT}\s*\)(?P<bounds>(?:\s*{_BOUND})+)"
+    rf"(?P<base>{_BUILTIN})\s*\(\s*{_SLOT}\s*\)"
+    rf"(?P<bounds>\s*(?:\[\s*\]|{_FIXED_BOUND})(?:\s*{_FIXED_BOUND})*)"
 )
 _METHOD_REFERENCE = re.compile(
     rf"(?P<base>{_BUILTIN})\s*\(\s*{_SLOT}\s*\)\s*"
@@ -62,7 +63,8 @@ def direct_member_pointer_reference(
     """Read a single outer reference with a named owner and builtin leaves.
 
     The caller must separately establish which record the owner names.
-    Array members require positive fixed bounds, in declarator order.
+    Array members can have an unknown outer bound. Fixed bounds are positive
+    and kept in declarator order.
     """
     if "::*" not in spelling:
         return None
@@ -76,7 +78,7 @@ def direct_member_pointer_reference(
     value_cv = _cv(match["value_cv"])
     pointer = f"{owner}::*" + (f"{value_cv} " if value_cv else "") + outer_ref
     if array is not None:
-        bounds = "".join(f"[{bound}]" for bound in re.findall(_BOUND, array["bounds"]))
+        bounds = "".join(array["bounds"].split())
         return DirectMemberPointerReference(
             owner, outer_ref, f"{base} ({pointer}){bounds}"
         )

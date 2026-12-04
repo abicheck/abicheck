@@ -36,6 +36,10 @@ class Release(NamedTuple):
     spelling: Spelling = Spelling.PARAMETER_ALIAS
 
 
+def bound_shape(release: Release) -> str:
+    return ("[2]" if release.field else "[]") + ("[3]" if release.method else "")
+
+
 def expected_types(release: Release) -> dict[str, str]:
     field = "long" if release.field else "int"
     owner = "control::D" if release.method else "api::D"
@@ -53,6 +57,7 @@ def expected_types(release: Release) -> dict[str, str]:
         "read_matrix": f"int (api::D::*&&){matrix}",
         "read_rank": f"int (api::D::*const &){rank}",
         "read_array_owner": f"int ({owner}::*&)[2]",
+        "read_bound": f"int (api::D::*const &){bound_shape(release)}",
     }
 
 
@@ -77,6 +82,7 @@ def build(
         "read_matrix": ("Matrix&&", "MatrixArgument"),
         "read_rank": ("Rank const&", "RankArgument"),
         "read_array_owner": ("OwnerArray&", "ArrayOwnerArgument"),
+        "read_bound": ("Bound const&", "BoundArgument"),
     }
     aliases = {fn: f"api::{whole_alias}" for fn, (_, whole_alias) in params.items()}
     public = aliases
@@ -126,15 +132,18 @@ using Array = {field} (D::*)[{extent}];
 using Matrix = int (D::*){matrix};
 using Rank = int (D::*){rank};
 using OwnerArray = int (Owner::*)[2];
+using Bound = int (D::*){bound_shape(release)};
 using ArrayArgument = Array const&;
 using MatrixArgument = Matrix&&;
 using RankArgument = Rank const&;
 using ArrayOwnerArgument = OwnerArray&;
+using BoundArgument = Bound const&;
 }}
 {declarations}
 """,
         encoding="utf-8",
     )
+    bound_index = "[1][1]" if release.method else "[1]"
     bodies = (
         "return static_cast<int>(api::D{}.*value);",
         "return (api::Owner{}.*value)(0);",
@@ -146,6 +155,7 @@ using ArrayOwnerArgument = OwnerArray&;
         "return (api::D{}.*value)[1][0];",
         f"return (api::D{{}}.*value){rank_index};",
         "return (api::Owner{}.*value)[1];",
+        f"return value ? (api::D{{}}.*value){bound_index} : 0;",
     )
     provider = "\n".join(
         f'extern "C" int {fn}({param} value) {{ {body} }}'
@@ -168,6 +178,7 @@ using ArrayOwnerArgument = OwnerArray&;
     array_member = f"{'wide' if release.field else 'narrow'}{extent}"
     matrix_member = "matrix32" if release.method else "matrix23"
     rank_member = "matrix23" if release.method else "flat"
+    bound_member = "matrix23" if release.method else "narrow2"
     run(
         [*common, "-L.", "-lprobe", "-o", "client"],
         root,
@@ -183,11 +194,16 @@ int main() {{
     api::Matrix matrix = &api::D::{matrix_member};
     api::Rank rank = &api::D::{rank_member};
     api::OwnerArray owner_array = &api::Owner::owner_values;
-    std::printf("%d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
+#if __cplusplus >= 202002L
+    api::Bound bound = &api::D::{bound_member};
+#else
+    api::Bound bound = nullptr;
+#endif
+    std::printf("%d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
                 read_category(static_cast<api::CategoryArgument>(category)),
                 invoke_exception(static_cast<api::ExceptionArgument>(exception)),
                 read_array(array), read_matrix(static_cast<api::MatrixArgument>(matrix)),
-                read_rank(rank), read_array_owner(owner_array));
+                read_rank(rank), read_array_owner(owner_array), read_bound(bound));
 }}
 """,
     )
@@ -260,6 +276,7 @@ def replay(
         client = None
         if not changed:
             client = observe_client(paths[old], paths[new])
+            bound_value = 0 if standard == "c++17" else 41 if old.method else 23
             expected = (
                 37 if old.field else 23,
                 31 if old.method else 23,
@@ -269,6 +286,7 @@ def replay(
                 31 if old.method else 37,
                 41,
                 31 if old.method else 23,
+                bound_value,
             )
             if client != expected:
                 raise ValueError(

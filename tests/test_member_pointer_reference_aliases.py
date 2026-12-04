@@ -41,8 +41,9 @@ def test_member_pointer_reference_alias_schedule(
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize("standard", ["c++17", "c++20"])
 def test_member_pointer_reference_aliases_live_and_saved(
-    tmp_path: Path, backend: str, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, backend: str, standard: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     require_modern_clang(tmp_path, monkeypatch)
     if backend == "castxml" and not shutil.which("castxml"):
@@ -58,7 +59,7 @@ def test_member_pointer_reference_aliases_live_and_saved(
     }
     for name, release in comparisons.items():
         root = tmp_path / name
-        snapshot = build(root, "clang++", "c++17", backend, release)
+        snapshot = build(root, "clang++", standard, backend, release)
         types = expected_types(release)
         assert {
             fn.mangled: fn.params[0].resolved_member_pointer_reference
@@ -86,7 +87,7 @@ def test_member_pointer_reference_aliases_live_and_saved(
             "--set",
             f"compile.frontend={backend}",
             "--set",
-            "compile.std=c++17",
+            f"compile.std={standard}",
             *(("--set", "compile.compiler=clang++") if backend == "castxml" else ()),
         ]
         saved = [old / "snapshot.json", new / "snapshot.json"]

@@ -34,8 +34,14 @@ class Profile(StrEnum):
 EXPORTS = {
     Profile.ALIAS: ("invoke", "read_field"),
     Profile.DIRECT: ("invoke", "read_field"),
-    Profile.INDIRECT: ("invoke", "read_slot"),
-    Profile.REFERENCES: ("invoke", "invoke_rref", "read_lref", "read_rref"),
+    Profile.INDIRECT: ("invoke", "invoke_direct_slot", "read_direct_slot", "read_slot"),
+    Profile.REFERENCES: (
+        "invoke",
+        "invoke_rref",
+        "read_direct_lref",
+        "read_lref",
+        "read_rref",
+    ),
 }
 
 
@@ -74,7 +80,9 @@ int main() {
                 read, unconverted_field(&api::Base::value),
                 other_field(&control::D::value), null_result);
 #if REFERENCES
-    std::printf(" %d %d", invoked_rref, read_rref_value);
+    std::printf(" %d %d %d", invoked_rref, read_rref_value, read_direct_lref(field));
+#elif INDIRECT
+    std::printf(" %d %d", invoke_direct_slot(&converted), read_direct_slot(&field));
 #endif
     std::printf(" %d\n", base_offset());
 }
@@ -96,6 +104,7 @@ extern "C" int read_lref(api::Field const& field) {
 extern "C" int read_rref(api::FieldRRef field) {
     init(); return field ? object.*field : 0;
 }
+extern "C" int read_direct_lref(api::Field& field) { return read_lref(field); }
 extern "C" int unconverted_field(api::BaseField const& slot) {
     init(); return static_cast<api::Base &>(object).*slot;
 }
@@ -106,6 +115,8 @@ extern "C" int invoke(api::MethodSlot pm) { init(); return (object.**pm)(); }
 extern "C" int read_slot(api::Field const* slot) {
     init(); return slot && *slot ? object.**slot : 0;
 }
+extern "C" int invoke_direct_slot(api::MethodSlot pm) { return invoke(pm); }
+extern "C" int read_direct_slot(api::Field* slot) { return read_slot(slot); }
 extern "C" int late_alias(shadow::late::Field const* slot) {
     return control::D{37}.**slot;
 }
@@ -215,9 +226,12 @@ extern "C" int base_offset();
 #if REFERENCES
 extern "C" int invoke_rref(api::PM&&);
 extern "C" int read_rref(api::FieldRRef);
+extern "C" int read_direct_lref(int ::api::D::*&);
 extern "C" int chained_reference(api::Field const*&);
 #endif
 #if INDIRECT
+extern "C" int invoke_direct_slot(int (::api::D::*const *)() const);
+extern "C" int read_direct_slot(int ::api::D::**);
 namespace shadow::late {{ using Field = int control::D::*; }}
 using namespace shadow;
 extern "C" int late_alias(late::Field const*);
@@ -316,7 +330,10 @@ def expected_findings(
 
 def expected_client(old: Release, new: Release, profile: Profile) -> tuple[int, ...]:
     converted = 11 if old.reordered != new.reordered else 23
-    via_reference = (converted, converted) if profile == Profile.REFERENCES else ()
+    extra_reads = {
+        Profile.INDIRECT: (converted, converted),
+        Profile.REFERENCES: (converted, converted, converted),
+    }.get(profile, ())
     return (
         23,
         converted,
@@ -326,7 +343,7 @@ def expected_client(old: Release, new: Release, profile: Profile) -> tuple[int, 
         23,
         37,
         0,
-        *via_reference,
+        *extra_reads,
         0 if new.reordered else 4,
     )
 
