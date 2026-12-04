@@ -807,6 +807,39 @@ cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
 
+### Field const on a scalar data-member pointer passed by value
+
+This replay independently selects the owning class, `api::D` or
+`peer::D`, and the const qualification of the field type
+`element::Record`. The two classes are unrelated and have the same
+layout. Both declarations stay in every release, and the export has C
+linkage. The compiler verifies the adjusted parameter type through a
+whole-type alias, a member-pointer alias with top-level const and a
+direct declarator with top-level const.
+
+With the owner held fixed, adding const to the field type preserves
+the old direct call and reports `COMPATIBLE_WITH_RISK`. Removing it
+rejects the old direct call and reports `API_BREAK`. An old
+function-pointer binding rejects both edits. Changing the owner
+rejects both old source clients and reports `FUNC_PARAMS_CHANGED`
+with both exact types, including when field const also changes. The
+frozen client runs when the adjusted parameter types agree and prints 23.
+
+The [Lean model](../../formal/lean/AbiLean/ScalarMemberPointerValueQualifiers.lean)
+proves that 16 ordered pairs are necessary and sufficient for the 144
+spelling and type pairs in each replay. The full and compact runs agree
+across the 18 Linux x86-64 configurations using GCC 14, Clang 19/22,
+C++17/20/23 and both header readers. The model holds the nominal field
+type fixed and compares both releases within one compiler, dialect and
+reader configuration.
+
+```sh
+python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --scalar-value
+python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --scalar-value --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
 ## Loader and C++ runtime crosswalk
 
 GCC 14.2, Linux x86-64. Replay both scripts with bash. These are contracts for the two-DSO client that requires shared state. A library exposing only private state can intentionally choose different visibility.

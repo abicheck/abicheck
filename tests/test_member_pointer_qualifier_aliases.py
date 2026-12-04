@@ -34,6 +34,7 @@ from tests._callable_alias_reports import require_modern_clang
     "shape",
     [
         "scalar",
+        "scalar-value",
         "scalar-lref",
         "scalar-rref",
         "array",
@@ -91,6 +92,16 @@ def test_member_pointer_qualifier_alias_schedule(
     ("first", "second"),
     [
         pytest.param(Release(False), Release(True), id="scalar"),
+        pytest.param(
+            Release(False, indirection=""),
+            Release(True, indirection=""),
+            id="scalar-value-field-cv",
+        ),
+        pytest.param(
+            Release(False, indirection=""),
+            Release(True, indirection="", owner="peer::D"),
+            id="scalar-value-owner-joint",
+        ),
         pytest.param(
             Release(False, indirection="&"),
             Release(True, indirection="&"),
@@ -212,6 +223,7 @@ def test_member_pointer_qualifier_alias_live_and_saved(
             or before.method_const != after.method_const
             or before.array_bounds != after.array_bounds
             or before.field_type != after.field_type
+            or before.owner != after.owner
         ):
             kind, verdict, code = SIGNATURE_CHANGE, "BREAKING", 4
         elif before.qualified:
@@ -315,6 +327,8 @@ def test_unknown_array_bound_direct_call_depends_on_the_compiler(
     [
         pytest.param("", "&", False, id="scalar-direct"),
         pytest.param("", "&", True, id="scalar-alias"),
+        pytest.param("", "", False, id="scalar-value-direct"),
+        pytest.param("", "", True, id="scalar-value-alias"),
         pytest.param("[2][3]", "&", False, id="fixed-array-direct"),
         pytest.param("[][3]", "&", True, id="unknown-array-alias"),
         pytest.param("[][3]", "const &", True, id="unknown-array-const-lref"),

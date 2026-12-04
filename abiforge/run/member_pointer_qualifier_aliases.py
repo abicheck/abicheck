@@ -30,6 +30,26 @@ using Field = const element::Record D::*;
 using MutableSlot = Field*;
 using ConstSlot = Field const*;
 """
+SCALAR_VALUE_PEER = """namespace peer {
+struct D {
+    element::Record mutable_value{23};
+    const element::Record const_value{23};
+};
+}
+"""
+SCALAR_VALUE_MEMBERS = """struct D {
+    element::Record mutable_value{23};
+    const element::Record const_value{23};
+};
+using FieldMutableD = element::Record D::*;
+using FieldConstD = const element::Record D::*;
+using FieldMutablePeer = element::Record peer::D::*;
+using FieldConstPeer = const element::Record peer::D::*;
+using SlotMutableD = FieldMutableD;
+using SlotConstD = FieldConstD;
+using SlotMutablePeer = FieldMutablePeer;
+using SlotConstPeer = FieldConstPeer;
+"""
 SCALAR_REFERENCE_MEMBERS = """struct D {
     const element::Record valueRecord{23};
     const element::Other valueOther{23};
@@ -119,6 +139,7 @@ class Release(NamedTuple):
     method_const: bool | None = None
     indirection: Literal["", "*", "&", "&&"] = "*"
     field_type: Literal["Record", "Other"] = "Record"
+    owner: Literal["api::D", "peer::D"] = "api::D"
 
 
 def parameter_type(
@@ -126,7 +147,7 @@ def parameter_type(
 ) -> str:
     indirection = release.indirection
     pointer_cv = "const " if indirection and release.qualified else ""
-    pointer = "api::D::*" + pointer_cv + indirection
+    pointer = f"{release.owner}::*{pointer_cv}{indirection}"
     if outer_const and indirection in ("", "*"):
         pointer += "const"
     if name:
@@ -171,6 +192,13 @@ def build(
         suffix = str(release.array_bounds[0])
         declarations = ARRAY_MEMBERS
         result = f"(api::D{{}}.*({access}))[0].marker"
+    elif by_value:
+        suffix = ("Const" if release.qualified else "Mutable") + (
+            "D" if release.owner == "api::D" else "Peer"
+        )
+        declarations = SCALAR_VALUE_MEMBERS
+        header_prelude += SCALAR_VALUE_PEER
+        result = f"({release.owner}{{}}.*slot).marker"
     elif indirection == "*":
         suffix = ""
         declarations = SCALAR_MEMBERS
@@ -225,6 +253,9 @@ def build(
             else f"&api::D::{member}"
         )
         field = f"api::Field{suffix} field = {initializer}"
+    elif by_value:
+        member = "const_value" if release.qualified else "mutable_value"
+        field = f"auto field = &{release.owner}::{member}"
     else:
         field = f"auto field = &api::D::value{suffix}"
     run(
@@ -292,8 +323,9 @@ def replay(
     reduced: bool = False,
 ) -> dict:
     cc = resolve_driver(cc)
-    if not indirection and not unknown_bound:
-        raise ValueError("the by-value replay requires known and unknown array bounds")
+    scalar_value = not indirection and not unknown_bound
+    if scalar_value and (array_member or method_member):
+        raise ValueError("select a single by-value member shape")
     compiler_family = ""
     if unknown_bound:
         array_member = True
@@ -313,9 +345,10 @@ def replay(
     receivers = (False, True) if method_member else (None,)
     fields = (
         ("Record", "Other")
-        if indirection != "*" and not array_member and not method_member
+        if indirection in ("&", "&&") and not array_member and not method_member
         else ("Record",)
     )
+    owners = ("api::D", "peer::D") if scalar_value else ("api::D",)
     states = tuple(
         Release(
             qualified,
@@ -323,9 +356,10 @@ def replay(
             method_const=method_const,
             indirection=indirection,
             field_type=field_type,
+            owner=owner,
         )
-        for array_bounds, method_const, field_type, qualified in product(
-            bounds, receivers, fields, (False, True)
+        for array_bounds, method_const, field_type, owner, qualified in product(
+            bounds, receivers, fields, owners, (False, True)
         )
     )
     releases = (
@@ -337,9 +371,7 @@ def replay(
         )
     )
     paths = {
-        release: root
-        / f"{release.array_bounds}-{release.method_const}-{release.field_type}-{int(release.qualified)}-{int(release.spelling)}"
-        for release in releases
+        release: root / f"release-{index}" for index, release in enumerate(releases)
     }
     snapshots = {
         release: build(path, cc, standard, backend, release)
@@ -359,6 +391,7 @@ def replay(
             old.method_const != new.method_const
             or old.array_bounds != new.array_bounds
             or old.field_type != new.field_type
+            or old.owner != new.owner
         )
         qualifier_changed = old.qualified != new.qualified
         findings = sorted(
@@ -446,6 +479,7 @@ def main() -> None:
     parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
     shape = parser.add_mutually_exclusive_group()
     shape.add_argument("--scalar-reference", choices=("lvalue", "rvalue"))
+    shape.add_argument("--scalar-value", action="store_true")
     shape.add_argument("--array-member", action="store_true")
     shape.add_argument("--array-reference", choices=("lvalue", "rvalue"))
     shape.add_argument("--array-bound-reference", choices=("lvalue", "rvalue"))
@@ -468,7 +502,7 @@ def main() -> None:
             or args.array_bound_reference is not None,
             indirection=(
                 ""
-                if args.array_bound_value
+                if args.array_bound_value or args.scalar_value
                 else {"lvalue": "&", "rvalue": "&&"}.get(
                     args.scalar_reference
                     or args.array_reference

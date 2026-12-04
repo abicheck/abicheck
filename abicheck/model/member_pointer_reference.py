@@ -172,7 +172,7 @@ def member_pointer_value_cv(spelling: str) -> MemberPointerValueCV | None:
         if match is None or match["outer_pointer"] is not None:
             return None
     indirection = match["outer_pointer"] or match["outer_ref"] or ""
-    if not indirection and data_member != "array":
+    if not indirection and data_member is None:
         return None
     start, end = match.span("value_cv")
     return MemberPointerValueCV(
