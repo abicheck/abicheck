@@ -1,0 +1,163 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Clang's resolved type for an alias to a direct callable pointer."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import Any, NamedTuple
+
+from ....model.declarator_qualifiers import canonicalize_literal_exception_suffix
+from ..cxx_literal_scan import blank_cxx_literals
+from .ast_inner import ast_inner
+
+_ALIAS_KINDS = {"TypedefDecl", "TypeAliasDecl"}
+_SCOPES = {"NamespaceDecl", "CXXRecordDecl"}
+_LINKAGE = {"LinkageSpecDecl", "ExternCContextDecl"}
+_DECLARATOR_WRAPPERS = frozenset({"QualType", "ParenType"})
+_TYPE_WRAPPERS = _DECLARATOR_WRAPPERS | {"ElaboratedType", "TypedefType"}
+_POINTER_ARITY = {"PointerType": 1, "MemberPointerType": 2}
+
+
+def _unwrapped(
+    node: dict[str, Any], wrappers: frozenset[str] = _TYPE_WRAPPERS
+) -> dict[str, Any]:
+    """Follow only wrappers of the current declarator."""
+    while node.get("kind") in wrappers:
+        children = ast_inner(node)
+        if len(children) != 1:
+            return {}
+        node = children[0]
+    return node
+
+
+def callable_pointer_prototype(
+    alias: dict[str, Any],
+) -> tuple[str, dict[str, Any]] | None:
+    roots = ast_inner(alias)
+    if len(roots) != 1:
+        return None
+    pointer = _unwrapped(roots[0])
+    kind = pointer.get("kind")
+    slots = ast_inner(pointer)
+    if kind not in _POINTER_ARITY or len(slots) != _POINTER_ARITY[kind]:
+        return None
+    # A member pointer's first type is its owner. The last is its pointee.
+    prototype = _unwrapped(slots[-1], _DECLARATOR_WRAPPERS)
+    return (kind, prototype) if prototype.get("kind") == "FunctionProtoType" else None
+
+
+class CallableQualifiers(NamedTuple):
+    ref: str
+    nonthrowing: bool
+    emitted_exception: str = ""
+
+    @property
+    def exception_suffix(self) -> str:
+        return " noexcept" if self.nonthrowing else ""
+
+    @property
+    def suffix(self) -> str:
+        return self.ref + self.exception_suffix
+
+
+def _terminal_noexcept_expression(spelling: str) -> str:
+    if not spelling.endswith(")"):
+        return ""
+    # Clang also prints nested exception expressions and parentheses in quoted
+    # literals. Find the opening parenthesis belonging to the final token.
+    masked = blank_cxx_literals(spelling)
+    depth = 0
+    for index in range(len(masked) - 1, -1, -1):
+        if masked[index] == ")":
+            depth += 1
+        elif masked[index] == "(":
+            depth -= 1
+            if depth == 0:
+                head = spelling[:index].rstrip()
+                keyword = " noexcept"
+                return (
+                    spelling[len(head) - len(keyword) :]
+                    if head.endswith(keyword)
+                    else ""
+                )
+    return ""
+
+
+def callable_pointer_qualifiers(proto: dict[str, Any]) -> CallableQualifiers | None:
+    """Read the ref and terminal exception qualifiers that Clang resolved."""
+    ref = proto.get("refQualifier", "")
+    if ref not in ("", "&", "&&"):
+        return None
+    suffix = f" {ref}" if ref else ""
+    spec = proto.get("exceptionSpec")
+    if spec is None:
+        return CallableQualifiers(suffix, False)
+    if spec != "noexcept":
+        return None
+    spelling = (proto.get("type") or {}).get("qualType") or ""
+    canonical = canonicalize_literal_exception_suffix(spelling)
+    if canonical.endswith(" noexcept"):
+        return CallableQualifiers(suffix, True)
+    if canonical != spelling:
+        return CallableQualifiers(suffix, False)
+    value = proto.get("conditionEvaluatesTo")
+    if isinstance(value, bool) and (
+        expression := _terminal_noexcept_expression(spelling)
+    ):
+        return CallableQualifiers(suffix, value, expression)
+    return None
+
+
+def named_aliases(
+    node: dict[str, Any], scope: tuple[str, ...] = ()
+) -> Iterator[tuple[tuple[str, ...], dict[str, Any]]]:
+    for child in ast_inner(node):
+        kind = child.get("kind")
+        name = child.get("name")
+        if not isinstance(name, str):
+            name = ""
+        if kind in _ALIAS_KINDS and name and not child.get("isImplicit"):
+            yield (*scope, name), child
+        elif kind in _SCOPES and name and not child.get("isImplicit"):
+            yield from named_aliases(child, (*scope, name))
+        elif kind in _LINKAGE:
+            yield from named_aliases(child, scope)
+
+
+def _resolved_callable_alias_type(alias: dict[str, Any]) -> str | None:
+    pointer = callable_pointer_prototype(alias)
+    if (
+        pointer is None
+        or (qualifiers := callable_pointer_qualifiers(pointer[1])) is None
+    ):
+        return None
+    fields = alias.get("type") or {}
+    target = fields.get("desugaredQualType")
+    if (
+        not target
+        and _unwrapped(ast_inner(alias)[0], _DECLARATOR_WRAPPERS).get("kind")
+        in _POINTER_ARITY
+    ):
+        target = fields.get("qualType")
+    if not isinstance(target, str) or not target:
+        return None
+    expression = qualifiers.emitted_exception
+    if not expression:
+        return target
+    if not target.endswith(expression):
+        return None
+    return target.removesuffix(expression) + qualifiers.exception_suffix
+
+
+def resolved_callable_alias_targets(root: dict[str, Any]) -> dict[str, str]:
+    """Qualified alias name to its compiler-resolved direct callable type."""
+    seen: set[str] = set()
+    targets: dict[str, str] = {}
+    for scope, alias in named_aliases(root):
+        name = "::".join(scope)
+        if name in seen:
+            targets.pop(name, None)
+        elif (target := _resolved_callable_alias_type(alias)) is not None:
+            targets[name] = target
+        seen.add(name)
+    return targets

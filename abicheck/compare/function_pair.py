@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Compare a matched function with its signature and export evidence."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import TYPE_CHECKING
+
+from ..model.callback_noexcept import (
+    direct_callback_exception_spec,
+    direct_member_pointer_qualifiers,
+)
+from ..name_classification import canonicalize_type_name
+from . import export_transition as _export_transition
+from .callable_parameter_spellings import with_callable_alias_spellings
+from .declined_comparisons import record_declined
+from .function_signature import (
+    FunctionSignature,
+    FunctionSignatureIndex,
+    function_signature_changes,
+    function_signature_index,
+)
+
+if TYPE_CHECKING:
+    from ..model.change import Change
+    from ..model.declarations import Function
+    from ..model.snapshot import AbiSnapshot
+
+
+_MEMBER_QUALIFIER_COMPONENTS = {
+    ref + (" noexcept" if nonthrowing else ""): (ref, nonthrowing)
+    for ref in ("", " &", " &&")
+    for nonthrowing in (False, True)
+}
+
+
+def _qualifier_difference_is_observed(
+    a: str | bool, b: str | bool, left_observed: bool, right_observed: bool
+) -> bool:
+    if isinstance(a, str) and isinstance(b, str):
+        old = _MEMBER_QUALIFIER_COMPONENTS[a]
+        new = _MEMBER_QUALIFIER_COMPONENTS[b]
+        return any(
+            left != right and (left or left_observed) and (right or right_observed)
+            for left, right in zip(old, new, strict=True)
+        )
+    return bool((a or left_observed) and (b or right_observed))
+
+
+def _contextual_callback_signatures(
+    mangled: str,
+    left: tuple[FunctionSignature, Function, AbiSnapshot],
+    right: tuple[FunctionSignature, Function, AbiSnapshot],
+) -> tuple[FunctionSignature, FunctionSignature]:
+    old, f_old, old_snapshot = left
+    new, f_new, new_snapshot = right
+    old_types, new_types = old.param_types, new.param_types
+    if old_types is None or new_types is None or old_types == new_types:
+        return old, new
+    if not (old_snapshot.from_headers or new_snapshot.from_headers):
+        return old, new
+    old_clang = old_snapshot.from_headers and old_snapshot.ast_producer == "clang"
+    new_clang = new_snapshot.from_headers and new_snapshot.ast_producer == "clang"
+    restored: list[str] | None = None
+    for i, (a, b, pa, pb) in enumerate(
+        zip(old_types, new_types, f_old.params, f_new.params)
+    ):
+        if a == b:
+            continue
+        spec_a: tuple[str, bool | str] | None
+        spec_b: tuple[str, bool | str] | None
+        if "::*" in a and "::*" in b:
+            spec_a, spec_b = (
+                direct_member_pointer_qualifiers(a),
+                direct_member_pointer_qualifiers(b),
+            )
+            reason = "member function pointer qualifiers not established on one side"
+        elif "(*" in a and "(*" in b and ("noexcept" in a or "noexcept" in b):
+            spec_a, spec_b = (
+                direct_callback_exception_spec(a),
+                direct_callback_exception_spec(b),
+            )
+            reason = "callback exception specification not established on one side"
+        else:
+            continue
+        if (
+            spec_a is None
+            or spec_b is None
+            or spec_a[1] == spec_b[1]
+            or canonicalize_type_name(spec_a[0]) != canonicalize_type_name(spec_b[0])
+        ):
+            continue
+        if not _qualifier_difference_is_observed(
+            spec_a[1],
+            spec_b[1],
+            old_clang
+            or pa.callback_noexcept_observed
+            or pa.resolved_callable_type is not None,
+            new_clang
+            or pb.callback_noexcept_observed
+            or pb.resolved_callable_type is not None,
+        ):
+            record_declined(mangled, reason)
+            if restored is None:
+                restored = list(new_types)
+            restored[i] = a
+    return (
+        (old, replace(new, param_types=tuple(restored)))
+        if restored is not None
+        else (old, new)
+    )
+
+
+def compare_function_pair(
+    mangled: str,
+    f_old: Function,
+    f_new: Function,
+    *,
+    params_unconfirmed: bool = False,
+    is_llp64: bool = False,
+    signatures: tuple[FunctionSignatureIndex, FunctionSignatureIndex] | None = None,
+    snapshots: tuple[AbiSnapshot, AbiSnapshot] | None = None,
+) -> list[Change]:
+    """Compare the matched declarations through their IR views when available.
+
+    A one-off comparison projects each signature from its declaration.
+    Export-table-only declarations have no comparable signature.
+    """
+    if _export_transition.requires_export_only_comparison(f_old, f_new):
+        return _export_transition.check_function(mangled, f_old, f_new)
+    if signatures is None:
+        signatures = (
+            function_signature_index(None, [f_old]),
+            function_signature_index(None, [f_new]),
+        )
+    old = signatures[0].signature_for(f_old)
+    new = signatures[1].signature_for(f_new)
+    if snapshots is not None:
+        if snapshots[0].from_headers or snapshots[1].from_headers:
+            old, new = with_callable_alias_spellings(mangled, old, new, f_old, f_new)
+        old, new = _contextual_callback_signatures(
+            mangled, (old, f_old, snapshots[0]), (new, f_new, snapshots[1])
+        )
+    changes = function_signature_changes(
+        mangled,
+        f_old.name,
+        old,
+        new,
+        entity_id=f_old.entity_id or f_new.entity_id,
+        params_unconfirmed=params_unconfirmed,
+        is_llp64=is_llp64,
+        old_declaration=(f_old, snapshots[0] if snapshots is not None else None),
+    )
+    changes.extend(_export_transition.check_function(mangled, f_old, f_new))
+    return _export_transition.regrade_unexported_params(changes, f_old, f_new)

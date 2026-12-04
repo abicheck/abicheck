@@ -23,9 +23,10 @@ first cohort has to be one ``SemanticIR`` already covers *completely* rather
 than one that would need new extraction work to migrate. Typedefs are the
 only family where the IR carries the whole of what the detector needs and
 nothing it does not: identity (``EntityId``, resolved by both header-AST
-backends since Phase 2's twelfth slice) plus exactly one payload fact
+backends since Phase 2's twelfth slice) plus its underlying type spelling
 (``CanonicalEntity.canonical_spelling`` -- for a typedef, its resolved
-underlying type, which is precisely the value this detector compares).
+underlying type). A CastXML occurrence can also carry Clang's observation
+of its target's ref and exception qualifiers.
 Records carry layout facts the IR does not yet model; functions need a
 canonical signature spelling whose cross-backend agreement is its own open
 question; constants' payload is a value literal, not a type spelling. Each
@@ -56,6 +57,7 @@ from ..diff_helpers import (
     typedef_side_trusts_qualified,
 )
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.declarator_qualifiers import canonicalize_literal_exception_suffix
 from ..model.fact import Fact
 from ..model.identity import Anonymous, EntityId, EntityKind
 from ..model.identity_stability import entity_id_is_cross_snapshot_stable
@@ -71,6 +73,7 @@ from ..model.semantic_ir_legacy_adapter import (
     render_display_name_or_leaf,
     semantic_ir_covers_kind,
 )
+from .callable_alias_targets import paired_alias_targets
 from .constants import (
     _attribute_residuals,
     _group_safe_disambiguator,
@@ -408,10 +411,18 @@ def diff_typedefs(
             else:
                 old_type = _underlying(old_index, shared_id)
                 new_type = _underlying(new_index, shared_id)
+                old_type, new_type = paired_alias_targets(
+                    old_type,
+                    new_type,
+                    old_index.ir.occurrences[shared_id],
+                    new_index.ir.occurrences[shared_id],
+                )
                 description = (
                     f"Typedef base type changed: {bare_alias}{qualified_suffix}"
                 )
-            if old_type == new_type:
+            if canonicalize_literal_exception_suffix(
+                old_type
+            ) == canonicalize_literal_exception_suffix(new_type):
                 continue
             changes.append(
                 make_change(
@@ -445,18 +456,20 @@ def diff_typedefs(
         for i in old_ids:
             if i in shared_id_set:
                 continue
-            old_by_value.setdefault(_underlying(old_index, i), []).append(i)
+            key = canonicalize_literal_exception_suffix(_underlying(old_index, i))
+            old_by_value.setdefault(key, []).append(i)
         new_by_value: dict[str, list[OccurrenceId]] = {}
         for i in new_ids:
             if i in shared_id_set:
                 continue
-            new_by_value.setdefault(_underlying(new_index, i), []).append(i)
+            key = canonicalize_literal_exception_suffix(_underlying(new_index, i))
+            new_by_value.setdefault(key, []).append(i)
         removed_occurrences: list[tuple[str, OccurrenceId | None, str | None]] = []
         for value, ids_for_value in old_by_value.items():
             excess = len(ids_for_value) - len(new_by_value.get(value, ()))
             if excess > 0:
                 removed_occurrences.extend(
-                    (value, i, synth)
+                    (value if i is None else _underlying(old_index, i), i, synth)
                     for i, synth in _attribute_residuals(ids_for_value, excess)
                 )
         added_occurrences: list[tuple[str, OccurrenceId | None, str | None]] = []
@@ -464,7 +477,7 @@ def diff_typedefs(
             excess = len(ids_for_value) - len(old_by_value.get(value, ()))
             if excess > 0:
                 added_occurrences.extend(
-                    (value, i, synth)
+                    (value if i is None else _underlying(new_index, i), i, synth)
                     for i, synth in _attribute_residuals(ids_for_value, excess)
                 )
         if not removed_occurrences and not added_occurrences:

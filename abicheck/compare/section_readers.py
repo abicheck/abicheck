@@ -102,7 +102,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     ),
     "layout_build_config": frozenset(["debug", "declarations", "types"]),
     "func_final_specifier": frozenset(
-        ["binary", "declarations", "layout", "provenance", "types"]
+        ["binary", "debug", "declarations", "layout", "provenance", "types"]
     ),
     "func_return_pointee_qualifier": frozenset(
         [

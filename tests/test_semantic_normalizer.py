@@ -146,11 +146,13 @@ def test_normalize_header_ast_marks_unresolved_typedef_as_failed_not_present() -
         enums=[],
         typedefs_qualified={"Unresolved": "?"},
         typedef_entity_ids={"Unresolved": eid},
+        callable_alias_suffixes={"Unresolved": " noexcept"},
         producer="castxml",
     )
     (entity,) = ir.occurrences.values()
     assert not entity.canonical_spelling.is_present
     assert entity.canonical_spelling.value is None
+    assert not entity.callable_alias_suffix.is_present
 
 
 def test_normalize_header_ast_a_resolved_underlying_type_stays_present() -> None:

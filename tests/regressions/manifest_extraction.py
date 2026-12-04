@@ -15,9 +15,8 @@
 
 """Bug classes about *what a header-AST backend lets into the snapshot*.
 
-A themed sibling of `manifest.py` (see there for what this registry is and
-is not), split out because `manifest.py` sits at its `architecture/debt.yaml`
-`no_growth` baseline. The classes here are about a backend's declaration
+A themed sibling of `manifest.py`, split out at the `no_growth` baseline.
+The classes here are about a backend's declaration
 lists admitting something that is not part of the parsed surface -- a wrong
 answer that shows up as a fabricated identity or a refused dump, not as a
 wrong computation over the right declarations.
@@ -74,26 +73,43 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
     BugClass(
         id="extraction.castxml_function_type_collapsed_to_opaque_tag",
         invariant=(
-            "A castxml function type spells its full declarator (return type, "
-            "parameter types, variadic marker, calling-convention attributes, "
-            "and the pointer/reference/cv/array declarator around it), so two "
-            "callbacks compare equal exactly when their signatures are equal, "
-            "wherever the callback appears: inline parameter, pointer to it, "
-            "typedef, struct field or return. Member pointers retain the owning "
-            "class and the member type, including member cv and array extent."
+            "CastXML distinguishes callable types by their full signature and "
+            "declarator in inline parameters, pointers, typedefs, fields and returns. "
+            "It retains arity, types, variadics, calling conventions, literal exception "
+            "specifications, member owners and qualifiers, references and array bounds. "
+            "Alias-named parameters retain their resolved callable pointer type."
         ),
         fixed_by=(1796,),
         seed_tests=(
             "tests/test_castxml_function_pointer_spelling.py",
             "tests/test_castxml_function_pointer_integration.py",
+            "tests/test_pack_index_callable.py",
+            "tests/test_pack_index_returns.py",
             "tests/test_function_type_calling_convention.py",
             "tests/test_dwarf_subroutine_calling_convention.py",
             "tests/test_type_spelling_differential_matrix.py",
             "tests/test_parameter_interactions.py",
+            "tests/test_callable_aliases.py",
+            "tests/test_callable_pack_index_slots.py",
         ),
         axes={
-            "signature_part": ("arity", "param_type", "return", "variadic", "cc"),
-            "site": ("inline_param", "pointer_to_fp", "typedef", "field"),
+            "signature_part": (
+                "arity",
+                "param_type",
+                "return",
+                "variadic",
+                "cc",
+                "ref",
+                "exception_spec",
+                "noexcept",
+            ),
+            "site": (
+                "inline_param",
+                "pointer_to_fp",
+                "typedef",
+                "field",
+                "alias_parameter",
+            ),
         },
     ),
     BugClass(
@@ -859,6 +875,8 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             # castxml reads noexcept and C++20 constraints from the clang AST
             # of the same header; without clang they read not observed.
             "tests/test_noexcept_header_backends.py",
+            "tests/test_noexcept_final_overrides.py",
+            "tests/test_parameter_interactions.py",
             "tests/test_castxml_clang_semantics_join.py",
         ),
         public_surfaces=("cli", "python-api"),

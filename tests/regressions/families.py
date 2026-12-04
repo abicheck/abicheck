@@ -134,6 +134,7 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_concept_scan_elif0.py",
                 "tests/test_shared_c_lexer.py",
                 "tests/test_source_replay_validation.py",
+                "tests/test_callable_aliases.py",
             ),
             planned_reason="",
         ),
@@ -371,6 +372,7 @@ FAMILIES: dict[str, Family] = {
             harness_tests=(
                 "tests/test_type_spelling_differential_matrix.py",
                 "tests/test_parameter_interactions.py",
+                "tests/test_callable_aliases.py",
             ),
             planned_reason="",
         ),

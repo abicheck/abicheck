@@ -16,10 +16,17 @@ from xml.etree.ElementTree import Element, SubElement
 
 import pytest
 
+from abicheck.extract.headers.castxml.callable_alias_suffixes import (
+    callable_alias_candidates,
+    decode_callable_alias_suffixes,
+    resolve_callable_alias_evidence,
+)
+from abicheck.extract.headers.castxml.callback_noexcept import resolve_callback_noexcept
 from abicheck.extract.headers.castxml.clang_semantics import (
     SEMANTICS_ATTR,
     CastxmlClangSemantics,
     load_clang_semantics,
+    valid_semantics_sidecar,
 )
 from abicheck.extract.headers.castxml.clang_semantics_join import (
     clang_noexcept_map,
@@ -40,6 +47,41 @@ def _fn(
 
 def _record(name: str, *members: dict) -> dict:
     return {"kind": "CXXRecordDecl", "name": name, "inner": list(members)}
+
+
+def test_callback_join_requires_consistent_evidence_per_parameter() -> None:
+    xml = Element("CastXML")
+    SubElement(xml, "FunctionType", id="f")
+    SubElement(xml, "PointerType", id="p", type="f")
+    fn = SubElement(
+        xml, "Function", id="fn", file="local", name="install", mangled="install"
+    )
+    for _ in range(3):
+        SubElement(fn, "Argument", type="p")
+    other = SubElement(xml, "Function", id="other", file="included", name="other")
+    SubElement(other, "Argument", type="p")
+
+    def declaration(mangled: str | None, first: str) -> dict:
+        return _fn(
+            "FunctionDecl",
+            "install",
+            "void ()",
+            mangled,
+            inner=[
+                {"kind": "ParmVarDecl", "type": {"qualType": spelling}}
+                for spelling in (first, "int (*)(int) noexcept(false)", "Callback")
+            ],
+        )
+
+    clang = {
+        "inner": [
+            None,
+            declaration(None, "int (*)(int) noexcept"),
+            declaration("install", "int (*)(int) noexcept"),
+            declaration("install", "int (*)(int)"),
+        ]
+    }
+    assert resolve_callback_noexcept(xml, clang, {"local"}, None) == {"fn:1": False}
 
 
 def test_clang_map_reads_each_specification_by_mangled_and_special_member_key() -> None:
@@ -160,6 +202,54 @@ def test_semantics_round_trip_through_the_root_attribute() -> None:
         sem.concepts,
     )
     assert load_clang_semantics(Element("CastXML")).noexcept is None
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid"),
+    [
+        ("callback_noexcept", {"_1:0": "throwing"}),
+        ("callable_alias_suffixes", {"_1": " & const"}),
+        ("nested_callable_alias_signatures", {"_1": ""}),
+        ("deduced_returns", {"f": None}),
+        ("literal_values", {"s": [256]}),
+        ("literal_values", {"s": [True]}),
+        ("deleted_comparisons", {}),
+        ("lambda_aliases", []),
+        ("designator_orders", {"S": [1]}),
+        ("enum_using_rows", {"": [["S", "E"]]}),
+        ("pack_index_values", {"selected": 32}),
+        ("class_template_arities", [["S", -1, "/i/api.h"]]),
+        ("class_template_arities", [["S", True, "/i/api.h"]]),
+        ("constexpr", {"f": 1}),
+        ("record_call_traits", {"S": 1}),
+        ("template_defaults", [["S", [True], "/i/api.h"]]),
+        ("variable_alignment", {"v": True}),
+        ("noexcept", {"f": 1}),
+        ("concepts", [["S", "conj:"]]),
+    ],
+)
+def test_semantics_cache_rejects_a_corrupt_fact(field: str, invalid: object) -> None:
+    sidecar = {
+        "callback_noexcept": {"_1:0": False},
+        "callable_alias_suffixes": {"_1": " & noexcept"},
+        "nested_callable_alias_signatures": {"_1": "void (*)(int (*)(char))"},
+        "deduced_returns": {"f": "int"},
+        "literal_values": {"s": [0, 255], "i": 42, "r": "0x1p0"},
+        "deleted_comparisons": [],
+        "lambda_aliases": {},
+        "designator_orders": {"S": ["x", "y"]},
+        "enum_using_rows": {"": [["", "E", "S"]]},
+        "pack_index_values": {"selected": "32"},
+        "class_template_arities": [["S", 0, "/i/api.h"]],
+        "constexpr": {"f": False},
+        "record_call_traits": {"S": True},
+        "template_defaults": [["S", ["int"], "/i/api.h"]],
+        "variable_alignment": {"v": 8},
+        "noexcept": {"f": False},
+        "concepts": [["S", "conj:", "/i/api.h"]],
+    }
+    assert valid_semantics_sidecar(sidecar) is not None
+    assert valid_semantics_sidecar({**sidecar, field: invalid}) is None
 
 
 def test_a_c_parse_that_spells_no_alignment_is_never_joined(tmp_path: Path) -> None:
@@ -357,3 +447,78 @@ def test_call_traits_join_only_when_the_slot_can_use_it(layout, argument, needs_
         + "</Function></CastXML>"
     )
     assert has_exported_record_argument(root, frozenset({"api"})) is needs_traits
+
+
+def test_castxml_callable_alias_join_requires_one_scoped_target() -> None:
+    root = Element("CastXML")
+    SubElement(root, "Namespace", id="_global", name="::")
+    SubElement(root, "Namespace", id="_anonymous", context="_global")
+    SubElement(root, "Function", id="_local", context="_global")
+    SubElement(root, "FunctionType", id="_function")
+    SubElement(root, "PointerType", id="_pointer", type="_function")
+    for name, id_, context, target in (
+        ("Plain", "_plain", "_global", "_pointer"),
+        ("DuplicateXML", "_duplicate1", "_global", "_pointer"),
+        ("DuplicateXML", "_duplicate2", "_global", "_pointer"),
+        ("DuplicateClang", "_ambiguous", "_global", "_pointer"),
+        ("Hidden", "_hidden", "_anonymous", "_pointer"),
+        ("Local", "_nested", "_local", "_pointer"),
+        ("Derived", "_derived", "_global", "_plain"),
+    ):
+        SubElement(
+            root, "Typedef", id=id_, name=name, context=context, type=target, file="api"
+        )
+
+    def declaration(name: str, spelling: str, **proto_fields) -> dict:
+        proto = {
+            "kind": "FunctionProtoType",
+            "cc": "cdecl",
+            "type": {"qualType": spelling},
+        }
+        proto.update(proto_fields)
+        return {
+            "kind": "TypeAliasDecl",
+            "name": name,
+            "inner": [{"kind": "PointerType", "inner": [proto]}],
+        }
+
+    candidates = callable_alias_candidates(root, {"api"})
+    assert candidates == {
+        ("Plain",): ("_plain", "PointerType"),
+        ("DuplicateClang",): ("_ambiguous", "PointerType"),
+        ("Derived",): ("_derived", "PointerType"),
+    }
+    proto = declaration("Plain", "int (int)")
+    clang = {
+        "inner": [
+            {
+                "kind": "LinkageSpecDecl",
+                "inner": [
+                    proto,
+                    declaration("Hidden", "int (int)"),
+                    declaration("DuplicateClang", "int (int)"),
+                    declaration(
+                        "DuplicateClang", "int (int) noexcept", exceptionSpec="noexcept"
+                    ),
+                ],
+            }
+        ]
+    }
+    assert resolve_callable_alias_evidence(clang, candidates)[
+        "callable_alias_suffixes"
+    ] == {"_plain": ""}
+    proto["inner"][0]["inner"][0].update(
+        exceptionSpec="noexcept", type={"qualType": "int (int) noexcept"}
+    )
+    assert resolve_callable_alias_evidence(clang, candidates)[
+        "callable_alias_suffixes"
+    ] == {"_plain": " noexcept"}
+    proto["inner"][0]["inner"][0]["type"]["qualType"] = (
+        "int (int) noexcept(sizeof(int) > 0)"
+    )
+    assert (
+        resolve_callable_alias_evidence(clang, candidates)["callable_alias_suffixes"]
+        == {}
+    )
+    assert decode_callable_alias_suffixes({"_plain": None}) is None
+    assert decode_callable_alias_suffixes({"_plain": ""}) == {"_plain": ""}

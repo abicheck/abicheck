@@ -239,6 +239,23 @@ def qualified_name(ctx: CastxmlParserContext, el: Any) -> str:
     return "::".join(reversed(parts))
 
 
+def enclosing_class_qualified_name(ctx: CastxmlParserContext, el: Element) -> str:
+    """Fully-qualified (``ns::Outer::Class``) name of the class/struct/
+    union enclosing a Constructor/Destructor element *el*.
+
+    Distinct from calling ``qualified_name(ctx, el)`` directly on *el*: a
+    Constructor/Destructor's own bare ``name`` attribute already equals
+    the class's own leaf name, so walking from *el* itself would count
+    that leaf twice (``Foo::Foo`` instead of ``ns::Foo``). Walking from
+    *el*'s ``context`` (the class element) instead starts one level up,
+    at the class's own name.
+    """
+    class_el = ctx.resolve(el.get("context", ""))
+    if class_el is None:
+        return el.get("name", "")
+    return qualified_name(ctx, class_el)
+
+
 def decl_is_public(ctx: CastxmlParserContext, el: Any) -> bool:
     """True if *el*'s declaring header classifies as a public header.
 

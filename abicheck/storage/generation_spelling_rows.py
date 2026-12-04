@@ -19,11 +19,8 @@ from collections.abc import Mapping
 from .generation_spelling_types import GenerationSpellingChange
 
 __all__ = ["SPELLING_MIGRATIONS"]
-
 SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
-    1: GenerationSpellingChange(
-        "85d745b9a (#1538): first stamped generation. Nothing to migrate."
-    ),
+    1: GenerationSpellingChange("85d745b9a (#1538): first stamp, no rewrite."),
     2: GenerationSpellingChange(
         "9d291e8df (#1589): header declaration-order witness, ELF "
         "symbol-versioned alias binding and DWARF advanced-extraction status "
@@ -157,29 +154,27 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "clang snapshot keeps the colliding/split identities it recorded"
     ),
     26: GenerationSpellingChange(
-        "castxml compiler emulation keeps a joined -xc/-xc++ language flag "
-        "(only the separate -x c form was carried), so a dump whose compile "
-        "flags spell the language joined now probes the emulated compiler in "
-        "that language; a malformed clang AST 'inner' is refused instead of "
-        "read as no children. No type or name spelling changes, so no rewrite is needed"
+        "castxml compiler emulation keeps a joined -xc/-xc++ language flag (only the "
+        "separate -x c form was carried), so a dump whose compile flags spell the "
+        "language joined now probes the emulated compiler in that language; a "
+        "malformed clang AST 'inner' is refused instead of read as no children. No "
+        "type or name spelling changes, so no rewrite is needed"
     ),
     27: GenerationSpellingChange(
-        "castxml compiler emulation keeps a separate --target <triple> and "
-        "-target <triple> (both copied as a pair for a clang-family emulated "
-        "compiler, dropped for GCC), so a dump whose compile flags name the "
-        "target as a separate operand now probes the emulated compiler for that "
-        "target instead of the host; header ABI facts (pointer size, predefined "
-        "macros) change for those dumps. No type or name spelling changes, so no "
-        "rewrite is needed"
+        "castxml compiler emulation keeps a separate --target <triple> and -target "
+        "<triple> (both copied as a pair for a clang-family emulated compiler, "
+        "dropped for GCC), so a dump whose compile flags name the target as a "
+        "separate operand now probes the emulated compiler for that target instead "
+        "of the host; header ABI facts (pointer size, predefined macros) change for "
+        "those dumps. No type or name spelling changes, so no rewrite is needed"
     ),
     28: GenerationSpellingChange(
         "an ELF, PE or Mach-O dump whose export table could not be read (zeroed "
-        "section header table, no .dynsym, unnamed exported entries, a Mach-O "
-        "dylib with no export trie or symbol table) is refused with an error "
-        "instead of recording an empty export surface. Dumps that read their "
-        "export table are unchanged; no type or name spelling changes, so no "
-        "rewrite is needed (a baseline from an unreadable binary must be "
-        "re-dumped, not rewritten)"
+        "section header table, no .dynsym, unnamed exported entries, a Mach-O dylib "
+        "with no export trie or symbol table) is refused with an error instead of "
+        "recording an empty export surface. Dumps that read their export table are "
+        "unchanged; no type or name spelling changes, so no rewrite is needed (a "
+        "baseline from an unreadable binary must be re-dumped, not rewritten)"
     ),
     29: GenerationSpellingChange(
         "function types spell their calling convention and full signature: a "
@@ -192,8 +187,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "'fn(...)' cannot be rewritten to a signature, so no rewrite is sound; "
         "policy/generation_drift_demotion.py demotes a stored 'fn(...)' against a "
         "fresh declarator, and a convention present on one side only, when the "
-        "generations differ, is demoted as drift. A baseline holding callbacks is "
-        "re-dumped"
+        "generations differ, is demoted as drift. A baseline holding callbacks is re-dumped"
     ),
     30: GenerationSpellingChange(
         "a non-const variable declared inline with an arithmetic type "
@@ -288,15 +282,14 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "and fields as changes; it is re-dumped"
     ),
     38: GenerationSpellingChange(
-        "no stored spelling changes: a -H directory now expands its headers in "
-        "the header-order canonical order (resolved path as a string, so foo.h "
-        "before foo/bar.h; header_utils.iter_directory_headers). Generation 37 "
-        "sorted by pathlib.Path components (foo/bar.h first), so for a tree "
-        "with a foo.h beside a foo/ directory the aggregate TU included the "
-        "headers in a different order, header_sequence recorded that order, and "
-        "the header-order witness re-dumped in canonical order. Types and "
-        "declarations keep their spellings; only the declared order of such "
-        "trees changes"
+        "no stored spelling changes: a -H directory now expands its headers in the "
+        "header-order canonical order (resolved path as a string, so foo.h before "
+        "foo/bar.h; header_utils.iter_directory_headers). Generation 37 sorted by "
+        "pathlib.Path components (foo/bar.h first), so for a tree with a foo.h "
+        "beside a foo/ directory the aggregate TU included the headers in a "
+        "different order, header_sequence recorded that order, and the header-order "
+        "witness re-dumped in canonical order. Types and declarations keep their "
+        "spellings; only the declared order of such trees changes"
     ),
     39: GenerationSpellingChange(
         "no type or name spelling changes. (1) The castxml backend stores a base "
@@ -340,12 +333,11 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     43: GenerationSpellingChange(
         "clang runs record Variable.alignment_bits for a builtin-typed variable "
         "(cv-qualified or not) as the compiler-probed natural alignment, as "
-        "castxml's computed align already did (extract/builtin_abi."
-        "natural_alignment_bits), and a parameter's pointer_depth counted "
-        "through a typedef'd pointer as castxml does; no type or name spelling "
-        "changes, so no "
-        "rewrite is needed -- an older clang snapshot reads the alignment as "
-        "not captured"
+        "castxml's computed align already did "
+        "(extract/builtin_abi.natural_alignment_bits), and a parameter's "
+        "pointer_depth counted through a typedef'd pointer as castxml does; no type "
+        "or name spelling changes, so no rewrite is needed -- an older clang "
+        "snapshot reads the alignment as not captured"
     ),
     44: GenerationSpellingChange(
         "PE/Mach-O header-scoped dumps keep the parsed header surface when no "
@@ -420,13 +412,12 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "recorded and simply lacks the added records and flags"
     ),
     51: GenerationSpellingChange(
-        "every dump of a binary file records the SHA-256 of the binary's bytes "
-        "(the abicheck.binary_sha256 extension fact on the binary section, "
-        "hashed through a GNU ld linker script to its target like a live "
-        "operand), so the identical-input exemption can prove a stored dump and "
-        "a live binary one input. No type or name spelling changes, so no "
-        "rewrite is needed "
-        "-- an older snapshot reads as no recorded identity, which proves no "
+        "every dump of a binary file records the SHA-256 of the binary's bytes (the "
+        "abicheck.binary_sha256 extension fact on the binary section, hashed through "
+        "a GNU ld linker script to its target like a live operand), so the "
+        "identical-input exemption can prove a stored dump and a live binary one "
+        "input. No type or name spelling changes, so no rewrite is needed -- an "
+        "older snapshot reads as no recorded identity, which proves no "
         "identical-input exemption"
     ),
     52: GenerationSpellingChange(
@@ -435,13 +426,12 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     ),
     53: GenerationSpellingChange(
         "no type or name spelling changes. A castxml variable's alignment is "
-        "recorded as a lower bound (Fact PARTIAL) when its file, or the file "
-        "of a typedef its type names, spells an alignment specifier in its "
-        "preprocessed code (castxml writes none for a variable); a DWARF 5 "
-        "variable without DW_AT_alignment records its type's default "
-        "alignment where DWARF states it; no rewrite is needed -- an older "
-        "snapshot reads the castxml value as declared and a DWARF default as "
-        "not recorded, as before"
+        "recorded as a lower bound (Fact PARTIAL) when its file, or the file of a "
+        "typedef its type names, spells an alignment specifier in its preprocessed "
+        "code (castxml writes none for a variable); a DWARF 5 variable without "
+        "DW_AT_alignment records its type's default alignment where DWARF states it; "
+        "no rewrite is needed -- an older snapshot reads the castxml value as "
+        "declared and a DWARF default as not recorded, as before"
     ),
     54: GenerationSpellingChange(
         "the clang header backend records a variable's member access (a "
@@ -464,13 +454,12 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "them (the backend landed in 53), so it is re-dumped"
     ),
     56: GenerationSpellingChange(
-        "the native gcc header backend records a template's or concept's "
-        "constraint as the shared conjunctive atom set (one hashed atom per "
-        "top-level && conjunct, the empty set for an unconstrained "
-        "template) instead of one opaque gcc-v2 digest, so a tightening is "
-        "decidable; an older gcc snapshot's constraint values are opaque "
-        "and read as concept_constraint_changed against a newer one, "
-        "gcc-to-gcc only, not rewritten"
+        "the native gcc header backend records a template's or concept's constraint "
+        "as the shared conjunctive atom set (one hashed atom per top-level && "
+        "conjunct, the empty set for an unconstrained template) instead of one "
+        "opaque gcc-v2 digest, so a tightening is decidable; an older gcc snapshot's "
+        "constraint values are opaque and read as concept_constraint_changed against "
+        "a newer one, gcc-to-gcc only, not rewritten"
     ),
     57: GenerationSpellingChange(
         "the castxml backend no longer records a namespace-scope function the "
@@ -550,13 +539,12 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "current generation like any other.)"
     ),
     64: GenerationSpellingChange(
-        "no type or name spelling changes. Header dumps with a public-header "
-        "set record the public headers' namespace-scope using std::X "
-        "re-exports (castxml namespace members bound from std, clang "
-        "UsingDecl, the native gcc plugin's new using rows) as the "
-        "abicheck.std_reexports extension fact of the declarations section. "
-        "No rewrite is needed -- an older snapshot reads the table as not "
-        "modelled, which reports no re-export removed"
+        "no type or name spelling changes. Header dumps with a public-header set "
+        "record the public headers' namespace-scope using std::X re-exports (castxml "
+        "namespace members bound from std, clang UsingDecl, the native gcc plugin's "
+        "new using rows) as the abicheck.std_reexports extension fact of the "
+        "declarations section. No rewrite is needed -- an older snapshot reads the "
+        "table as not modelled, which reports no re-export removed"
     ),
     65: GenerationSpellingChange(
         "no type or name spelling changes. The captured build mode's C++ "
@@ -738,22 +726,17 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "carries no such graph and reads as not collected; no rewrite applies."
     ),
     89: GenerationSpellingChange(
-        "Typed dump() header graph: no stored type or name spelling changes. The graph is "
-        "parsed with the dump's own compile options (-D, -I, sysroot, nostdinc), so a "
-        "declaration gated by a macro is in the graph exactly when the snapshot's header "
-        "parse sees it. A snapshot dumped with options before this generation recorded a "
-        "graph without them; no rewrite applies."
+        "Typed dump() header graph: no stored type or name spelling changes. The graph is parsed with the dump's own compile options (-D, -I, sysroot, nostdinc), so a "
+        "declaration gated by a macro is in the graph exactly when the snapshot's header parse sees it. A snapshot dumped with options before this generation recorded a graph without them; no rewrite applies."
     ),
     90: GenerationSpellingChange(
-        "ELF VTT entry targets: no stored type or name spelling changes. An x86-64 ELF "
-        "dump now records each exported Itanium VTT entry's logical target (table and "
+        "ELF VTT entry targets: no stored type or name spelling changes. An x86-64 ELF dump now records each exported Itanium VTT entry's logical target (table and "
         "address-point offset) as the abicheck.elf_vtt_entries extension fact. An older "
         "snapshot carries no such fact, which reads as not read, and the VTT entry "
         "comparison declines it; no rewrite applies."
     ),
     91: GenerationSpellingChange(
-        "castxml multi-dimensional arrays: a castxml snapshot spelled the bounds of a nested "
-        "ArrayType chain innermost first (int m[2][3] as int[3][2]); it now spells them in C "
+        "castxml multi-dimensional arrays: a castxml snapshot spelled the bounds of a nested ArrayType chain innermost first (int m[2][3] as int[3][2]); it now spells them in C "
         "order, as the clang backend and DWARF do. castxml_array_migration."
         "migrate_castxml_array_order reverses each adjacent run of bounds outside a template "
         "argument list in a castxml snapshot's return, parameter, field, variable and typedef "
@@ -764,19 +747,16 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "Inferred -H roots: an interior -H dir is no longer searched; no rewrite applies."
     ),
     93: GenerationSpellingChange(
-        "PI plugin ELF extraction now includes piext exports in the entry point list "
-        "and inferred interface version. Replay older DPC++ host AST jobs. No spelling rewrite."
+        "PI plugin ELF extraction now includes piext exports in the entry point list and inferred interface version. Replay older DPC++ host AST jobs. No spelling rewrite."
     ),
     94: GenerationSpellingChange(
-        "DWARF signature completeness: declaration-only records add extraction limitations. "
-        "Stored type and symbol spellings are unchanged."
+        "DWARF signature completeness: declaration-only records add extraction limitations. Stored type and symbol spellings are unchanged."
     ),
     95: GenerationSpellingChange(
         "C++ record parameters gain a header-derived call-triviality fact. Older parameters retain unknown passing semantics. No spelling rewrite."
     ),
     96: GenerationSpellingChange(
-        "ELF consumers now record undefined symbol bindings and version requirements, "
-        "including references from relocatable objects. Stored symbol spellings need no rewrite."
+        "ELF consumers now record undefined symbol bindings and version requirements, including references from relocatable objects. Stored symbol spellings need no rewrite."
     ),
     97: GenerationSpellingChange("Record IDs and callback ABI; no rewrite."),
     98: GenerationSpellingChange(
@@ -797,4 +777,24 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     108: GenerationSpellingChange("Re-dump C++ declarators, explicitness and <=>."),
     109: GenerationSpellingChange("Module exports, class finality, return evidence."),
     110: GenerationSpellingChange("Re-dump for CastXML instantiation kinds."),
+    111: GenerationSpellingChange("Re-dump for callable alias qualifiers and chains."),
+    112: GenerationSpellingChange("Re-dump for evaluated callable exceptions."),
+    113: GenerationSpellingChange("Re-dump for nested callable aliases."),
+    114: GenerationSpellingChange("Re-dump for ordinary callable slot types."),
+    115: GenerationSpellingChange("Re-dump for callable pointer and reference slots."),
+    116: GenerationSpellingChange("Re-dump for composed callable slot declarators."),
+    117: GenerationSpellingChange("Re-dump for function references and member slots."),
+    118: GenerationSpellingChange("Re-dump for template arrays and deeper callables."),
+    119: GenerationSpellingChange("Re-dump for calling conventions and four levels."),
+    120: GenerationSpellingChange("Re-dump for deeper structural callable aliases."),
+    121: GenerationSpellingChange("Re-dump for template types and vectorcall."),
+    122: GenerationSpellingChange("Re-dump callable aliases for decltype and regcall."),
+    123: GenerationSpellingChange("Re-dump for enum bases and preserve_most/all."),
+    124: GenerationSpellingChange("Re-dump for ref removal and Swift/none."),
+    125: GenerationSpellingChange("Re-dump for callable cv removal and decay."),
+    126: GenerationSpellingChange("Re-dump for callable indirection transforms."),
+    127: GenerationSpellingChange("Re-dump for callable qualifier and pointer traits."),
+    128: GenerationSpellingChange("Re-dump for callable signedness transforms."),
+    129: GenerationSpellingChange("Re-dump for pack-indexed callable slots."),
+    130: GenerationSpellingChange("Re-dump for the combined C++ callable evidence."),
 }

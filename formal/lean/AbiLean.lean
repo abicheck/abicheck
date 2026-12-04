@@ -19,6 +19,7 @@ import AbiLean.CallSiteUpgrade
 
 import AbiLean.ParameterInteractions
 import AbiLean.PackIndexing
+import AbiLean.CallablePackIndexSlots
 import AbiLean.PackIndexExpression
 import AbiLean.UsingEnum
 import AbiLean.UsingEnumAccess
@@ -50,11 +51,27 @@ import AbiLean.StringLiteralArrays
 import AbiLean.EmbedResources
 import AbiLean.CharacterLiteralValues
 import AbiLean.ElaboratedEnumParameters
+import AbiLean.CallableAliases
+import AbiLean.CallableAliasChains
+import AbiLean.NestedCallableAliases
+import AbiLean.CallableSiblingIndirections
+import AbiLean.CallableArrayParameters
+import AbiLean.CallableParameterAdjustment
+import AbiLean.ThreeCallableLevels
+import AbiLean.CallableConventionDepth
+import AbiLean.CallableSingleEdits
+import AbiLean.CallableSpecializationTypes
+import AbiLean.CallableDeducedTypes
+import AbiLean.CallableIndirectionTransforms
+import AbiLean.MixedCallableSlots
 import AbiLean.PreprocessingOperator
 import AbiLean.SizeSuffix
 import AbiLean.Labels
 import AbiLean.ModuleExports
 import AbiLean.ClassPropertySequences
+import AbiLean.NoexceptOverrides
+import AbiLean.CallbackNoexcept
+import AbiLean.MemberPointerQualifiers
 import AbiLean.StructuredBindings
 import AbiLean.FriendTypeLists
 import AbiLean.SimpleTemplateNames

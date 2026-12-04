@@ -41,12 +41,26 @@ properties. Anything else reads the context directly (``parser._ctx``).
 
 from __future__ import annotations
 
+import json
 from xml.etree.ElementTree import Element
 
 from ...declaration_provenance import build_public_set
 from .clang_semantics import CastxmlClangSemantics, load_clang_semantics
 from .hidden_declarations import read_hidden_declarations
 from .preprocessed_text import PreprocessedText, read_preprocessed_text
+
+PACK_CALLBACK_RETURNS_ATTR = "abicheck-pack-callback-returns"
+
+
+def _pack_callback_returns(root: Element) -> dict[str, str]:
+    try:
+        rows = json.loads(root.get(PACK_CALLBACK_RETURNS_ATTR, "{}"))
+    except ValueError:
+        return {}
+    if not isinstance(rows, dict):
+        return {}
+    return {name: value for name, value in rows.items() if isinstance(value, str)}
+
 
 # castxml tags that represent a callable (free function, method, special
 # member, or operator).
@@ -98,6 +112,7 @@ class CastxmlParserContext:
         #: Vector ``Unimplemented`` node id -> clang-derived spelling
         #: (``vector_spellings``); empty when no vector node was resolved.
         self.vector_spellings: dict[str, str] = {}
+        self.pack_callback_returns = _pack_callback_returns(root)
         #: Schema v69: whether a plain ``char`` is unsigned under the compiler
         #: the header parse used (``abi_fundamental.probe_plain_char_unsigned``);
         #: None when unprobed, which leaves every plain ``char`` without a fact.

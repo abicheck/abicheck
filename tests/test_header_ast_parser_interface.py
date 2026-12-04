@@ -52,6 +52,10 @@ BACKEND_SPECIFIC = {
         "castxml re-runs its own command with -E -dD and scans the excluded "
         "branches; the clang frontend has no such run, so it reads as no scan"
     ),
+    "parse_callable_alias_suffixes": "CastXML reads qualifier evidence from its Clang sidecar",
+    "parse_nested_callable_alias_signatures": (
+        "CastXML reads its Clang sidecar; direct Clang reads the typed AST in normalization"
+    ),
 }
 
 

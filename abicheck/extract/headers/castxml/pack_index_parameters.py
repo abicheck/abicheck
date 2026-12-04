@@ -1,13 +1,45 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Render the resolved pack-index leaf of supported parameter declarators."""
+"""Render the resolved pack-index leaf of supported signature declarators."""
 
 from __future__ import annotations
 
+from xml.etree.ElementTree import Element
+
+from ....model.fundamental_type import is_fundamental_type_spelling
+from ..pack_index_returns import (
+    AliasReturnModifier,
+    PackIndexReturn,
+    ReturnIndirection,
+    wrap_pack_index_return,
+)
 from .context import CastxmlParserContext
 
+_RETURN_INDIRECTION: dict[str, ReturnIndirection] = {
+    "PointerType": "*",
+    "ReferenceType": "&",
+    "RValueReferenceType": "&&",
+}
+_ALIAS_MODIFIERS = {"CvQualifiedType", "ArrayType"} | _RETURN_INDIRECTION.keys()
 
-def _target(ctx: CastxmlParserContext, type_id: str) -> str | None:
-    """Follow elaborated qualifiers to the exact typedef and its joined leaf."""
+
+def _return_alias_modifier(modifier: Element) -> AliasReturnModifier | None:
+    if indirection := _RETURN_INDIRECTION.get(modifier.tag):
+        return indirection
+    if modifier.tag == "ArrayType":
+        last = modifier.get("max", "")
+        if modifier.get("min") == "0" and last.isdecimal() and len(last) <= 20:
+            return int(last) + 1
+        return None
+    if modifier.get("restrict") == "1":
+        return None
+    qualifiers = tuple(q for q in ("const", "volatile") if modifier.get(q) == "1")
+    return qualifiers or None
+
+
+def _pack_target(
+    ctx: CastxmlParserContext, type_id: str, *, follow_chain: bool = False
+) -> PackIndexReturn | None:
+    """Find the joined pack leaf and the alias modifiers used by a return."""
     alias = ctx.resolve(type_id)
     if alias is not None and alias.tag == "ElaboratedType":
         alias = ctx.resolve(alias.get("type", ""))
@@ -15,10 +47,37 @@ def _target(ctx: CastxmlParserContext, type_id: str) -> str | None:
         return None
     target_id = alias.get("type", "")
     target = ctx.resolve(target_id)
-    if target is not None and target.tag == "Unimplemented":
-        if target.get("type_class") == "PackIndexing":
-            return ctx.vector_spellings.get(target_id)
+    modifiers: list[AliasReturnModifier] = []
+    if follow_chain:
+        seen = {type_id}
+        while target is not None:
+            if target.tag in _ALIAS_MODIFIERS:
+                modifier = _return_alias_modifier(target)
+                if modifier is None:
+                    return None
+                modifiers.append(modifier)
+            elif target.tag not in {"Typedef", "ElaboratedType"}:
+                break
+            if target_id in seen:
+                return None
+            seen.add(target_id)
+            target_id = target.get("type", "")
+            target = ctx.resolve(target_id)
+    if (
+        target is not None
+        and target.tag == "Unimplemented"
+        and target.get("type_class") == "PackIndexing"
+    ):
+        spelling = ctx.vector_spellings.get(target_id)
+        if spelling is not None:
+            return PackIndexReturn(spelling, tuple(reversed(modifiers)))
     return None
+
+
+def _target(ctx: CastxmlParserContext, type_id: str) -> str | None:
+    target = _pack_target(ctx, type_id)
+    spelling = target.spelling if target is not None else None
+    return spelling if is_fundamental_type_spelling(spelling) else None
 
 
 def pack_index_parameter_type(ctx: CastxmlParserContext, type_id: str) -> str | None:
@@ -52,3 +111,44 @@ def pack_index_parameter_type(ctx: CastxmlParserContext, type_id: str) -> str | 
     if target := _target(ctx, nested[0].get("type", "")):
         return f"void (*)({target})"
     return None
+
+
+def pack_index_return_type(
+    ctx: CastxmlParserContext, type_id: str, *, symbol: str = ""
+) -> str | None:
+    """Resolve a pack-selected return or a callback with a pack-indexed slot."""
+    if not ctx.vector_spellings:
+        return None
+    node = ctx.resolve(type_id)
+    if node is None:
+        return None
+    operator = _RETURN_INDIRECTION.get(node.tag, "")
+    if operator:
+        type_id = node.get("type", "")
+    if operator == "*" and (joined := ctx.pack_callback_returns.get(symbol)):
+        # The sidecar preserves the callback's exception specification.
+        # Confirm that the XML return actually contains a pack-index slot.
+        callback = ctx.resolve(type_id)
+        if (
+            callback is not None
+            and callback.tag == "FunctionType"
+            and len(callback) == 1
+            and callback[0].tag == "Argument"
+            and (
+                _target(ctx, callback.get("returns", ""))
+                or _target(ctx, callback[0].get("type", ""))
+            )
+        ):
+            return joined
+    qualifiers: tuple[str, ...] = ()
+    qualified = ctx.resolve(type_id)
+    if qualified is not None and qualified.tag == "CvQualifiedType":
+        if qualified.get("restrict") == "1":
+            return None
+        qualifiers = tuple(q for q in ("const", "volatile") if qualified.get(q) == "1")
+        if not qualifiers:
+            return None
+        type_id = qualified.get("type", "")
+    return wrap_pack_index_return(
+        _pack_target(ctx, type_id, follow_chain=True), operator, qualifiers
+    )

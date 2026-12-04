@@ -69,6 +69,520 @@ arguments alongside the compiler and checker profile used in the replay.
 Run both schedules before indexing a reduction and cite the theorem for
 the exact observation. A later-edition replay belongs in a separate group.
 
+### Literal exception specifications on callable aliases
+
+C++17 through C++26 have one reference schedule for each of six profiles.
+The profiles cross `using` and `typedef` with a free function pointer,
+a `const &` member function pointer and an `&&` member function pointer.
+Each profile checks all 36 ordered pairs of absent, `noexcept(false)`,
+`noexcept(0)`, bare `noexcept`, `noexcept(true)` and `noexcept(1)`.
+GCC 14 and Clang 19 each compile an exact type equality assertion for
+every pair. The Clang and CastXML header backends compare the alias
+declarations with one stable ELF export. CastXML records the ref and
+exception qualifier observations through a Clang AST joined to the
+scoped alias declaration. A saved snapshot with no observation can
+still establish a change through the ordinary typedef target spelling.
+Separate edits change the pointer's own
+`const`, the receiver's `const` or ref qualifier, the owning class or the
+argument type.
+
+The [Lean theorem](../../../formal/lean/AbiLean/CallableAliases.lean)
+proves a minimum of four pairs per profile to preserve both ordered
+exception type states. The reduced replay still runs the ten other edits
+and the full reference replay still checks every producer spelling.
+
+For each member pointer alias form, the joint matrix crosses absent,
+`&` and `&&` receiver ref qualifiers with the six literal spellings.
+It checks 324 ordered pairs. The same Lean module proves that 36 are
+necessary and sufficient to retain the ordered pair of receiver and
+exception states. The native CastXML replay checks both schedules.
+The C++11 and C++14 replay measures the receiver ref qualifier alone.
+All nine ordered pairs are needed for that observation.
+Aliases that the two frontends cannot join uniquely remain open.
+
+```sh
+python -m abiforge.run.callable_aliases aliases-full.json --std c++23 --cc clang++
+python -m abiforge.run.callable_aliases aliases-reduced.json --std c++23 --cc clang++ --reduced
+python -m abiforge.run.callable_aliases members-full.json --std c++23 --cc clang++ --backend castxml --member-combinations
+python -m abiforge.run.callable_aliases members-reduced.json --std c++23 --cc clang++ --backend castxml --member-combinations --reduced
+```
+
+### Chains of callable pointer aliases
+
+Both header backends compare the terminal callable type through one
+or two links of ordinary named `using` and `typedef` declarations.
+The matrix varies the intermediate declaration syntax, whether the
+outer declaration uses the intermediate alias and the terminal type.
+Every pair holds the ELF exports fixed. The compiler checks exact
+type equality for the root, intermediate and outer aliases.
+An independent control replaces a direct member pointer declaration
+with a reference to an alias of the same type.
+
+C++11/14 use member function pointer ref qualifiers for the two
+terminal types. C++17–26 add the throwing and non-throwing free
+function pointer types. For a fixed pointer kind and outer syntax,
+the [Lean proof](../../../formal/lean/AbiLean/CallableAliasChains.lean)
+requires four of 64 ordered pairs to preserve both terminal types.
+The reference replay still checks all intermediate syntax and link
+edits. The certificate covers terminal type equality and its alias
+finding, with name lookup and template alias cases tracked separately.
+
+```sh
+python -m abiforge.run.callable_alias_chains chains-full.json --std c++23 --backend castxml --cc clang++
+python -m abiforge.run.callable_alias_chains chains-reduced.json --std c++23 --backend castxml --cc clang++ --reduced
+```
+
+### Evaluated exception specifications on callable aliases
+
+In C++17–26, both frontends use the compiler's evaluated exception state
+of a supported outer callable pointer type. A `constexpr` value can change
+the type while the alias spelling stays fixed. Different expressions with
+the same value preserve that type. The reference matrix crosses a literal,
+a named constant and a compound expression for each truth value. Its
+six declaration profiles hold the alias form and pointer kind fixed,
+including const lvalue and rvalue member pointers. The compiler checks exact
+type equality and each library retains the same C export.
+
+The [Lean schedule](../../../formal/lean/AbiLean/CallableAliases.lean)
+retains both ordered exception states in four of 36 pairs per profile.
+The four representatives all use the named constant, so the compact
+replay still checks compiler-evaluated evidence. The reference replay
+checks the literal and compound expressions and their mixed transitions.
+Additional controls vary pointer cv, member cv and ref qualifiers, owner
+and parameter type while exercising a computed exception specification.
+Dependent expressions remain open.
+
+```sh
+python -m abiforge.run.callable_aliases evaluated.json --std c++23 --cc clang++ --backend castxml --evaluated-noexcept
+python -m abiforge.run.callable_aliases evaluated-compact.json --std c++23 --cc clang++ --backend castxml --evaluated-noexcept --reduced
+```
+
+### Nested callable pointer aliases
+
+In C++17–26, the checker compares one level of free or member function
+pointer types in a parameter or return slot of another callable alias.
+Both frontends retain a structural spelling from Clang's typed AST.
+The comparison uses that spelling when both operands supply it.
+
+The reference matrix varies the outer exception state, inner exception
+state, and direct or named spelling on each side. The eight fixed profiles
+cross parameter and return placement with free and member pointers at
+both levels. Every comparison holds the C export fixed and uses the
+compiler's exact type equality as the oracle.
+
+The [Lean schedule](../../../formal/lean/AbiLean/NestedCallableAliases.lean)
+requires 16 of 64 pairs per profile for the ordered outer and inner states.
+The compact schedule uses named inner types throughout. The reference
+matrix also checks direct spellings and their transitions to named types.
+Deeper nesting and unsupported sibling types or calling conventions remain open.
+
+```sh
+python -m abiforge.run.nested_callable_aliases nested.json --std c++23 --cc clang++ --backend castxml
+python -m abiforge.run.nested_callable_aliases nested-compact.json --std c++23 --cc clang++ --backend castxml --reduced
+```
+
+### Ordinary and nested types in callable alias slots
+
+Both frontends record a structural signature for a supported C++ callable
+with or without a nested pointer. This detects a slot changing between
+ordinary and callable types while its spelling keeps the same alias name.
+The replay fixes the outer exception specification and varies one parameter
+or return slot. The seven slot types are `int`, an enum, a record, and
+throwing and non-throwing free and member function pointers.
+
+The [Lean schedule](../../../formal/lean/AbiLean/MixedCallableSlots.lean)
+needs 49 of 196 pairs per fixed outer profile to retain the ordered old and
+new slot types. The compact schedule uses a named slot type on both sides.
+The reference schedule also checks direct spellings and mixed spelling edits.
+Both schedules compile exact type comparisons against fixed ELF exports.
+An older operand without a structural signature retains the ordinary
+snapshot comparison behavior.
+
+```sh
+python -m abiforge.run.mixed_callable_slots mixed-slots.json --std c++23 --cc clang++ --backend castxml
+python -m abiforge.run.mixed_callable_slots mixed-slots-compact.json --std c++23 --cc clang++ --backend castxml --reduced
+```
+
+### Ordinary pointers and references beside nested callable types
+
+Clang and CastXML retain the structural signature when an ordinary
+parameter beside a nested callable is a single data pointer, an lvalue or
+rvalue reference, or a reference to a single data pointer. The replay
+checks the qualifier at its own level, including `const int *&` versus
+`int *const &`, and checks that `int *` and `int *const` are equivalent
+as parameters passed by value. It varies callback parameter type in
+C++11 and C++14 and callback `noexcept` from C++17. Each fixed profile
+uses a callable parameter or return in a free or member function pointer.
+
+When the parameter types are distinct, the [ordered type proof](../../../formal/lean/AbiLean/NestedCallableAliases.lean#L28)
+requires 16 of 64 pairs. For top-level cv on a by-value pointer,
+the [erased cv proof](../../../formal/lean/AbiLean/CallableSiblingIndirections.lean)
+requires four pairs because the observation depends only on the ordered
+callback types. Both reductions omit direct and named parameter spelling
+from the observation. The reference schedule exercises both spellings.
+GCC 14 and Clang 19 check exact type equality and fixed ELF exports at
+every indexed edition.
+
+```sh
+python -m abiforge.run.callable_sibling_indirections siblings.json --std c++17 --cc g++ --backend clang
+python -m abiforge.run.callable_sibling_indirections siblings-compact.json --std c++17 --cc g++ --backend clang --reduced
+```
+
+### Composed declarators in callable alias slots
+
+Both header frontends handle chains of data pointers, arrays accessed
+through a pointer or reference, and references to nested free or member
+function pointers. The replay varies pointer depth and inner qualifiers,
+array extent and dimension order, and the reference category or cv of a
+callback pointer. It checks the tested declarator in both parameter and
+return positions. A separate parameter profile varies the outer extent
+of an array that adjusts to the same pointer type. The reference schedule
+crosses the shape and callback states with direct and named spellings.
+
+The [ordered type proof](../../../formal/lean/AbiLean/NestedCallableAliases.lean#L28)
+requires 16 of 64 pairs when both type states remain observable.
+The [array parameter proof](../../../formal/lean/AbiLean/CallableArrayParameters.lean)
+specializes this to a retained reference bound and proves a four-pair
+minimum for the adjusted parameter profile. The reduced schedules reuse
+the existing 16- and four-pair tables. Exact C++ type comparisons establish
+which observation applies to each tested profile.
+
+```sh
+python -m abiforge.run.callable_composed_declarators composed.json --std c++17 --cc g++ --backend clang
+python -m abiforge.run.callable_composed_declarators composed-compact.json --std c++17 --cc g++ --backend clang --reduced
+```
+
+### Function references and pointers to data members in callable slots
+
+Both header frontends retain a referenced function prototype and the
+owner of a data-member pointer. The replay varies lvalue and rvalue
+function references, the member owner and pointee type, the location of
+cv qualifiers, references to data-member pointers, and array bounds on a
+pointed-to member. It places the tested type in a parameter and a return
+slot of both free and member function pointers. Callback state varies
+independently through the parameter type in C++11 and C++14 and through
+the exception specification from C++17.
+
+Two by-value parameter profiles check that a function declaration has the
+same parameter type as a function pointer and that top-level cv on a
+data-member pointer is erased. The [adjustment proof](../../../formal/lean/AbiLean/CallableParameterAdjustment.lean)
+needs four of 64 pairs per adjusted profile to retain the ordered callback
+types. The [ordered type proof](../../../formal/lean/AbiLean/NestedCallableAliases.lean#L28)
+needs 16 pairs for each profile where the slot type also varies. The full
+matrix also checks direct and named spelling. Both schedules use exact
+compiler type equality and fixed ELF exports.
+
+```sh
+python -m abiforge.run.callable_composed_declarators function-members.json --std c++17 --cc g++ --function-and-member-slots
+python -m abiforge.run.callable_composed_declarators function-members-compact.json --std c++17 --cc g++ --function-and-member-slots --reduced
+```
+
+### Array alias templates and three callable levels
+
+Both header frontends follow concrete alias template instantiations and
+substituted element types. The replay compares direct array declarators
+with alias template instantiations through references, pointers, and
+adjusted parameters. It varies one extent, dimension order, or the
+position of an element qualifier alongside the callback type. The
+ordered slot and callback types require 16 of 64 pairs per retained
+profile. Adjustment of the outer array extent reduces its by-value
+parameter profile to four. [Ordered types](../../../formal/lean/AbiLean/NestedCallableAliases.lean#L28)
+and [array parameter adjustment](../../../formal/lean/AbiLean/CallableArrayParameters.lean).
+
+The three-level replay varies the outer, middle and leaf type states
+independently. It uses an ordinary parameter type in C++11 and C++14
+and `noexcept` from C++17. Each fixed profile puts the inner prototypes
+in parameter or return positions and uses free or member pointers.
+Lean proves that 64 of 256 pairs preserve the ordered three-level type
+states. The reference schedule also varies the leaf spelling between
+direct and named forms. Both schedules compile exact type comparisons
+and check fixed ELF exports. The CLI witness also places an instantiated
+array reference in the innermost function. Unresolved dependent
+instantiations remain open. [Three-level proof](../../../formal/lean/AbiLean/ThreeCallableLevels.lean)
+
+```sh
+python -m abiforge.run.callable_template_arrays_and_depth template-depth.json --std c++17 --cc g++ --backend clang
+python -m abiforge.run.callable_template_arrays_and_depth template-depth-compact.json --std c++17 --cc g++ --backend clang --reduced
+```
+
+### Four callable levels and x86-64 Linux calling conventions
+
+Both native header readers preserve four callable prototypes across
+parameter and return slots. The replay varies all four prototype types
+in a free function pointer parameter chain and in a member function
+pointer chain with both parameter and return edges. Lean derives the
+minimum from the square of the number of distinct type states. The
+four-level profile requires 256 of 1,024 pairs to preserve both ordered
+types. The full schedule also varies the written spelling of the leaf.
+
+The x86-64 Linux replay distinguishes default, explicit `sysv_abi`, and
+explicit `ms_abi` spellings on a leaf prototype. It applies the GNU
+attributes in both two- and four-level signatures with free and member
+function pointers. GCC and Clang identify default and explicit System V
+as the same convention on that target. Lean requires 16 of 144 pairs
+to preserve the ordered leaf prototype and convention types for each
+fixed profile. Both schedules verify exact compiler type equality and
+fixed ELF exports. The inventory credits the callable declarator
+productions exercised by these GNU extension witnesses. Other
+non-default conventions remain open.
+[Lean proof](../../../formal/lean/AbiLean/CallableConventionDepth.lean)
+
+```sh
+python -m abiforge.run.callable_conventions_and_depth convention-depth.json --std c++17 --cc g++ --backend clang
+python -m abiforge.run.callable_conventions_and_depth convention-depth-compact.json --std c++17 --cc g++ --backend clang --reduced
+```
+
+### Deep callable aliases and single prototype edits
+
+The structural renderer uses a work stack for callable parameters and
+return types. It can follow supported declarators past four callable
+levels. The compiler replay checks depths five and eight with free
+function pointer parameters and member function pointers using both
+parameter and return slots. The CLI witness embeds a 32-level chain in a
+signature with a second callback parameter and a callback return. It also
+compiles the types shown in the report for live and saved operands. A
+synthetic AST checks 1,200 levels in the renderer itself.
+
+For depth `d`, the one-edit observation has `2d + 1` values. There is one
+equality control and one row in each direction at each level, with the
+other prototypes held in their fixed default state. Lean proves this
+minimum for every `d`. The reference schedule has `4(2d + 1)` rows per
+profile because it also crosses the old and new leaf spelling. The
+reduced schedules use 11 of 44 rows at depth five and 17 of 68 at depth
+eight. Both schedules also compile selected joint edits that sit outside
+this single-edit observation. [Lean proof](../../../formal/lean/AbiLean/CallableSingleEdits.lean)
+
+```sh
+python -m abiforge.run.deep_callable_aliases deep-callables.json --std c++17 --cc g++ --backend clang
+python -m abiforge.run.deep_callable_aliases deep-callables-compact.json --std c++17 --cc g++ --backend clang --reduced
+```
+
+### Class template specializations and vectorcall in callable aliases
+
+Both header readers use Clang's canonical named record for concrete class
+template specializations. The replay varies type, integer and template
+template arguments and the specialized owner of a pointer to a data
+member. It places the operand in a parameter or return slot of a free or
+member function pointer alongside another callable type. In the default
+argument profile, `Defaulted<int>` and `Defaulted<int, 2>` compile to the
+same specialization. The ordered slot and callback types require 16 of
+64 pairs per distinct profile. The default argument profile needs four.
+[Ordered type proof](../../../formal/lean/AbiLean/NestedCallableAliases.lean)
+and [default argument proof](../../../formal/lean/AbiLean/CallableSpecializationTypes.lean).
+
+The separate Clang x86-64 Linux replay compares the default convention
+with `__vectorcall` and `__attribute__((vectorcall))`. The two decorated
+spellings compile to the same type. The replay also changes the prototype
+type and varies a direct or named leaf in parameter and return positions.
+Lean requires 16 of 144 pairs to preserve the ordered convention and
+prototype types. The reference schedule exercises both decorated
+spellings, and the CLI witness combines a specialization change with a
+`vectorcall` change and checks the reported types against the compiler.
+[Vectorcall proof](../../../formal/lean/AbiLean/CallableSpecializationTypes.lean)
+
+```sh
+python -m abiforge.run.callable_specializations_and_vectorcall class-specializations.json --std c++17 --cc g++ --backend clang
+python -m abiforge.run.callable_specializations_and_vectorcall vectorcall.json --std c++17 --backend castxml --vectorcall --reduced
+```
+
+### Concrete `decltype` and regcall in callable aliases
+
+Both header readers follow the compiler's resolved `decltype` type. The
+replay varies value, lvalue reference and function pointer operands. It
+uses direct spelling, `decltype` of an id-expression and `decltype` of a
+call. The reference profile parenthesizes the id-expression so that the
+compiler yields an lvalue reference. Each operand can be an argument or
+a result in a free or member function pointer with a second callback type.
+The full schedule uses 144 ordered pairs per fixed profile. Lean proves
+16 are necessary and sufficient to preserve the ordered operand and
+callback types. The compiler checks that the discarded spelling factor
+preserves those types for the measured operand profiles.
+[Decltype proof](../../../formal/lean/AbiLean/CallableDeducedTypes.lean)
+
+On Clang x86-64 Linux, the `regcall` keyword and GNU attribute produce the
+same convention and both differ from the target default. The `regcall`
+schedule needs 16 of 144 ordered pairs to preserve the normalized
+convention and prototype types per fixed profile. A live and saved CLI
+witness changes `vectorcall` to `regcall` inside a `decltype` operand and
+checks the reported types with the compiler. Dependent expressions and
+anonymous or local result types remain open.
+[Regcall proof](../../../formal/lean/AbiLean/CallableDeducedTypes.lean)
+
+```sh
+python -m abiforge.run.callable_deduced_types decltype.json --std c++17 --cc g++ --backend clang
+python -m abiforge.run.callable_deduced_types regcall.json --std c++17 --backend castxml --regcall --reduced
+```
+
+### Enum underlying types and preservation conventions in callable aliases
+
+Both header readers resolve the integer type of a concrete enum when an
+operand uses `std::underlying_type`, `std::underlying_type_t`, or the Clang
+`__underlying_type` node recorded by the AST. The replay varies signedness
+for a scoped enum and width for an unscoped enum with a fixed base. It
+compares direct spelling, the intrinsic, and the standard trait in input
+and result positions of free and member function pointers. The compiler
+confirms type equality across equivalent spellings. The ordered operand
+and callback types require 16 of 144 pairs per fixed profile.
+[Operand proof](../../../formal/lean/AbiLean/CallableDeducedTypes.lean)
+
+On Clang x86-64 Linux, the default, `preserve_most`, and `preserve_all`
+conventions have distinct function types. Plain and underscore forms of
+each GNU attribute produce the same type. Lean requires 36 of 400 pairs
+per fixed profile to preserve the ordered normalized convention and
+prototype types. The reference replays include both directions between
+the two preservation conventions. The CLI witness checks a joint enum
+underlying type and preservation convention edit and recompiles the
+reported types.
+[Preservation proof](../../../formal/lean/AbiLean/CallableConventionDepth.lean)
+
+```sh
+python -m abiforge.run.callable_underlying_and_preservation underlying.json --std c++17 --cc g++ --backend clang
+python -m abiforge.run.callable_underlying_and_preservation preservation.json --std c++17 --backend castxml --preservation --reduced
+```
+
+### Reference removal and Swift calling conventions in callable aliases
+
+Both header readers follow the concrete Clang `__remove_reference_t`
+result type. The replay removes an lvalue reference from const scalar
+types or an rvalue reference from function pointer types. It compares
+that intrinsic with a direct spelling and the standard library trait
+inside parameter and return slots of free and member function pointers.
+The reduced schedule uses the intrinsic and needs 16 of 144 pairs per
+fixed profile to preserve the ordered resolved operand and callback types.
+[Operand proof](../../../formal/lean/AbiLean/CallableDeducedTypes.lean)
+
+On Clang x86-64 Linux, default, `swiftcall`, `swiftasynccall` and
+`preserve_none` produce distinct function types. Both GNU spellings of
+each attribute produce the same type. The reduced schedule needs 64 of
+784 pairs per fixed profile to preserve ordered normalized conventions
+and prototype types. The live and saved CLI witness checks a joint
+reference removal and calling convention edit and recompiles the report's
+types. Swift parameter roles such as `swift_context` remain open. A
+native test confirms that the structural extractor leaves the role-bearing
+type unresolved.
+[Convention proof](../../../formal/lean/AbiLean/CallableConventionDepth.lean)
+
+```sh
+python -m abiforge.run.callable_reference_transform_and_conventions reference.json --std c++17 --backend clang
+python -m abiforge.run.callable_reference_transform_and_conventions conventions.json --std c++17 --backend castxml --conventions --reduced
+```
+
+### CV removal and decay in callable aliases
+
+Both header readers use the result type Clang records for `__remove_cv`,
+`__remove_cvref`, and `__decay`. The replay compares direct, intrinsic and
+standard trait spellings in parameter and result slots of free and member
+function pointers. Before C++20 the standard spelling for cvref removal
+composes `std::remove_reference` with `std::remove_cv`.
+
+The distinct profiles vary pointee qualification, the extent of an array
+after cvref removal, the inner extent after multidimensional array decay,
+and the prototype of a decayed function. These profiles need 16 of 144
+pairs to preserve the ordered transformed operand and callback types.
+The stable profiles vary scalar cv and reference category or the outer
+extent of a multidimensional array. Clang confirms the same transformed
+operand type for both states in each profile. Four of 144 pairs then
+preserve the ordered callback types. Both reduced schedules keep the
+intrinsic spelling. A live and saved CLI witness combines transform
+changes and recompiles the reported types.
+[Lean proofs](../../../formal/lean/AbiLean/CallableDeducedTypes.lean)
+
+```sh
+python -m abiforge.run.callable_cv_and_decay cv-decay.json --std c++17 --backend clang
+python -m abiforge.run.callable_cv_and_decay cv-decay-compact.json --std c++17 --backend castxml --reduced
+```
+
+### Pointer removal, array extent removal, and lvalue reference addition
+
+Both header readers follow the result type Clang records for
+`__remove_pointer`, `__remove_extent`, `__remove_all_extents`, and
+`__add_lvalue_reference`. AbiForge compares direct spelling, the Clang
+intrinsic and the standard trait in input and result slots of free and
+member function pointers.
+
+The distinct profiles retain pointee cv after removing a pointer layer,
+retain an inner extent after removing the outer extent, retain element cv
+after removing all extents, or retain referent cv when adding an lvalue
+reference. Each needs 16 of 144 ordered pairs. The stable profiles vary
+the discarded outer extent or form an lvalue reference from `T&` and
+`T&&`. Clang confirms that the transformed operand type is equal within
+each profile. Four of 144 pairs then preserve the ordered callback types.
+[Per-profile proofs](../../../formal/lean/AbiLean/CallableDeducedTypes.lean)
+
+Lean also proves a lower bound of 288 pairs across the full 3,456-pair
+reference schedule when observations retain their operand profile, input
+or result position, and free or member pointer shape. The reduced
+AbiForge schedule attains that bound with the intrinsic spelling in each
+case. A live and saved CLI witness checks the four transforms together
+and recompiles the reported types.
+[Full schedule proof](../../../formal/lean/AbiLean/CallableIndirectionTransforms.lean)
+
+```sh
+python -m abiforge.run.callable_indirection_transforms indirection.json --std c++17 --backend clang
+python -m abiforge.run.callable_indirection_transforms indirection-compact.json --std c++17 --backend castxml --reduced
+```
+
+### Qualifier removal, pointer addition, and rvalue reference addition
+
+Both header readers follow the result types of Clang's `__remove_const`,
+`__remove_volatile`, `__add_pointer`, and `__add_rvalue_reference`. AbiForge
+compares direct types, intrinsics and standard trait spellings in argument
+and result positions of free and member callable pointers.
+
+The distinct profiles preserve volatile after const removal, preserve const
+after volatile removal, retain a function prototype when forming its
+pointer, or distinguish `T&` from `T&&` when adding an rvalue reference.
+The qualifier profiles place a pointer around the result to retain the
+remaining qualification through parameter adjustment. The stable profiles
+vary const alone or add an rvalue reference to `T` and `T&&`. Clang confirms
+that each of these two profiles has a single result type. The reduced
+schedule keeps 16 of 144 pairs for each distinct profile and 4 of 144
+pairs for each stable profile.
+[Per-profile proofs](../../../formal/lean/AbiLean/CallableDeducedTypes.lean)
+
+These profiles use the same tagged schedule as the pointer and array
+removal replay. Lean proves that 288 of 3,456 pairs preserve the ordered
+operand and callback types with their profile, slot position and pointer
+shape. The CLI regression also tests array pointer addition and controls
+for removing just the chosen qualifier, forming a pointer from either
+reference category, and retaining an existing rvalue reference.
+[Full schedule proof](../../../formal/lean/AbiLean/CallableIndirectionTransforms.lean)
+
+```sh
+python -m abiforge.run.callable_qualifier_pointer_reference qualifier-pointer-reference.json --std c++17 --backend clang
+python -m abiforge.run.callable_qualifier_pointer_reference qualifier-pointer-reference-compact.json --std c++17 --backend castxml --reduced
+```
+
+### Signedness transforms in callable aliases
+
+Both header readers follow Clang's resolved results for `__make_signed`
+and `__make_unsigned`. AbiForge compares concrete integer spellings,
+intrinsic aliases, and `std::make_signed` or `std::make_unsigned` in
+parameter and result slots. The fixture declares the intrinsic aliases
+before including `<type_traits>` because libstdc++ uses the builtin
+names as identifiers. Pointers to the transformed result keep the
+remaining qualification visible in callable parameter types.
+
+Four profiles preserve a width or qualification difference, including
+conversions of scoped enums to concrete integer types. Two profiles
+have the same result after signedness normalization or replacing an
+enum operand with an integer operand. The compiler confirms each result
+in the reference schedule. Lean requires 16 of 144 pairs per distinct
+profile and 4 of 144 per stable profile. Both reduced schedules use the
+intrinsic spelling.
+[Per-profile proofs](../../../formal/lean/AbiLean/CallableDeducedTypes.lean)
+
+The 288-pair reduction matches the Lean schedule for the 3,456 ordered
+pairs tagged by operand profile, slot position and pointer shape. A CLI
+regression with direct intrinsics compares live headers and saved
+snapshots and recompiles the reported types.
+[Full schedule proof](../../../formal/lean/AbiLean/CallableIndirectionTransforms.lean)
+
+```sh
+python -m abiforge.run.callable_signedness signedness.json --std c++17 --backend clang
+python -m abiforge.run.callable_signedness signedness-compact.json --std c++17 --backend castxml --reduced
+```
+
 C++26 is pinned to the [WG21 N5050 source](https://github.com/cplusplus/draft/tree/8ab1a9b574d97fea3809a2885c7f41f5d60b93f6/source),
 the basis of the C++26 Draft International Standard identified in the
 [N5051 editor's report](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/n5051.html).
@@ -97,6 +611,99 @@ and `simple-template-name`. Their existing replays use C++26-compatible
 forms. The seventh, `pack-index-template-name`, remains open in the
 N5054 delta. GCC 16.2 and Clang 22.1 reject
 `template<template<class> class... T> using X = T...[0]<int>;`.
+
+### Virtual exception specifications and finality
+
+The replay holds the finality profile fixed across each release pair. Its
+three profiles cover an open virtual method, a `final` method and a virtual
+method on a `final` class. Each release compiles a direct call and checks the
+evaluated exception specification. A second probe tries the same throwing
+override against both releases. Every release exports the same method symbol.
+GCC 14.2 with CastXML and Clang 19.1.7 with the Clang header backend replay
+these observations from C++11 through C++26. abicheck reports the override
+break only where the old header accepted that client and the new header
+rejects it upon adding `noexcept`.
+
+The [Lean certificate](../../../formal/lean/AbiLean/NoexceptOverrides.lean)
+proves that **12 ordered pairs** cover the three profiles and the four ordered
+values of the exception specification. Both spellings of each value give a
+full schedule of **48 pairs**. The certificate preserves the two evaluated
+specifications and acceptance of the fixed override on both sides, with a
+distinct observation for each finality profile. Changing finality between
+releases and clients that use exception specifications as function types
+remain outside this schedule.
+
+```sh
+python -m formal.experiments.noexcept_overrides reference.json --cc g++ --backend castxml --std c++17
+python -m formal.experiments.noexcept_overrides reduced.json --cc g++ --backend castxml --std c++17 --reduced
+```
+
+### Exception specifications on callback parameters
+
+Each pair compares the same direct callback parameter under C and C++
+linkage. GCC and Clang verify the exact types and whether each function can
+accept a throwing callback. A nonthrowing callback works in every release.
+The C-linkage symbol stays stable. The C++ symbol changes when the
+pointed-to function's exception specification changes. Clang and CastXML
+header snapshots both report `func_params_changed` for the stable export
+when the type changes and retain an unchanged verdict for literal spelling
+variants of the same type. The CastXML join preserves evidence of which
+parameters were observed, including across saved snapshots.
+
+The [Lean certificate](../../../formal/lean/AbiLean/CallbackNoexcept.lean)
+proves that **four ordered pairs** suffice for the ordered specification
+values, throwing-client acceptance and symbol stability under both linkages.
+The full schedule replays **16 pairs** using two spellings of each value on
+each side. This replay covers C++17 through C++26. Member pointers have a
+separate schedule below. Nested callback declarators and nonliteral exception
+expressions remain open.
+
+```sh
+python -m formal.experiments.callback_noexcept reference.json --cc g++ --backend castxml --std c++17
+python -m formal.experiments.callback_noexcept reduced.json --cc g++ --backend castxml --std c++17 --reduced
+```
+
+### Ref and exception qualifiers on member function pointer parameters
+
+The replay holds the owning class, argument type, and receiver cv-qualification
+fixed. GCC and Clang check invocation on mutable lvalues and rvalues, acceptance
+of a throwing member pointer with the same ref-qualifier, and exact parameter
+types. Each pair compiles under C and C++ linkage. The C symbol stays stable and
+abicheck reports `func_params_changed` when either type qualifier changes.
+Both backends also attribute an Itanium C++ symbol change to the old import.
+
+C++11 and C++14 replay all nine ordered ref-qualifier pairs. From C++17,
+each of the three ref-qualifiers combines with two exception values and two
+literal spellings. The [Lean certificate](../../../formal/lean/AbiLean/MemberPointerQualifiers.lean)
+proves that **36 of 144 pairs** are necessary and sufficient for the ordered
+receiver and throwing-argument acceptance results and symbol stability.
+Nested declarators and nonliteral exception conditions remain open.
+
+```sh
+python -m formal.experiments.member_pointer_qualifiers reference.json --cc g++ --backend castxml --std c++17
+python -m formal.experiments.member_pointer_qualifiers reduced.json --cc g++ --backend castxml --std c++17 --reduced
+```
+
+### Callable pointer parameters written through aliases
+
+Both replays support `--alias using` and `--alias typedef`. Each profile
+holds the alias name and declaration form fixed while changing the pointer
+type underneath. GCC and Clang check the exact types and consumer acceptance
+through the alias. CastXML and Clang retain the written name and record the
+resolved type separately in the snapshot. The checker reports a stable C
+export's changed parameter when both releases establish the type.
+
+The full and reduced runs preserve the same observations under each alias form.
+The callback certificate still uses **4 of 16 pairs**, and the member pointer
+certificate uses **36 of 144 pairs** from C++17. C++11 and C++14 replay all
+nine ref-qualifier pairs for each member pointer alias form. The observation
+counts apply to each fixed alias form. Changes to standalone alias declarations
+and alias templates have separate obligations.
+
+```sh
+python -m formal.experiments.callback_noexcept aliases.json --cc g++ --backend castxml --std c++17 --alias using
+python -m formal.experiments.member_pointer_qualifiers aliases-reduced.json --cc clang++ --backend clang --std c++17 --alias typedef --reduced
+```
 
 ### Member function pointers with indirect signature types
 
@@ -2681,6 +3288,258 @@ alongside the written types. Comparison uses them where both snapshots
 recorded them. Fresh snapshots on both sides also capture the resolved alias
 targets. Older dumps can carry the opaque CastXML type or the original Clang
 spelling.
+
+#### Pack selections inside callable signatures
+
+The `callable_pack_index_slots` replay indexes a type pack inside four
+callable profiles. It covers parameters and results of both function and
+member-function pointers. The selected types include references, scalar
+returns, callbacks and pointers to records. A fixed neighboring callback
+keeps the enclosing type nested. Each release independently varies index,
+literal or additive spelling, and direct or named alias use. The compiler
+checks the exact enclosing type in each release and its equality or
+inequality across releases.
+
+Clang and CastXML recover the concrete selected type and compare it in the
+enclosing signature. Live and saved CLI comparisons recompile the reported
+types. Repeated pack elements preserve the enclosing type and report neither
+an alias change nor an opaque-handle change in the CLI controls.
+
+The [Lean proof](../../../formal/lean/AbiLean/CallablePackIndexSlots.lean#minimum_rows)
+uses the four tagged profiles and the ordered selected type pair. Four pairs
+per profile give **16 of 256 comparisons per frontend** for that observation
+and its alias finding. The reference replay verifies the compiler types
+under every spelling and compares the reference findings with their compact
+representatives. Both Clang 19.1.7 and 22.1.8 reproduce the matrix on Linux
+x86-64.
+
+```sh
+python -m abiforge.run.callable_pack_index_slots pack-slots.json --backend clang
+python -m abiforge.run.callable_pack_index_slots pack-slots-compact.json --backend castxml --reduced
+```
+
+#### Pack selection of a whole callable pointer
+
+The `pack_index_callable` replay selects entire function pointers and
+member-function pointers that return a named record. The four profiles vary
+the return type, a nested callback parameter, the member reference qualifier
+or the exception specification. Clang checks the selected type and rejects
+identity with the other type in each profile. Both header frontends report
+`typedef_base_changed` for changed selections. The live and saved CLI
+comparisons recompile the reported old and new types against each release.
+Repeated elements and an alias template that ignores its indexed argument
+serve as unchanged controls.
+
+The compiler establishes that the two selected types are distinct within each
+profile and independent of the index spelling. The [Lean schedule proof](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+therefore gives **four ordered pairs per profile**, or **16 of 64 scenarios**,
+when the projection retains the profile, ordered types and alias finding. The
+compact replay compiles all four release states and compares 16 rows per
+frontend. This covers concrete whole-pointer selections on Linux x86-64
+with Clang 22.1.8. Selections inside a callable return or parameter declarator
+need separate witnesses.
+
+```sh
+python -m abiforge.run.pack_index_callable pack-callable-clang.json --backend clang
+python -m abiforge.run.pack_index_callable pack-callable-castxml.json --backend castxml
+python -m abiforge.run.pack_index_callable pack-callable-compact.json --backend castxml --reduced
+```
+
+#### Pack-indexed C export returns
+
+The `pack_index_returns` replay uses a qualified pack alias in a file-scope
+C-linkage return declaration. It covers scalar value, pointer, lvalue
+reference and rvalue reference returns. Both header frontends retain the
+resolved return alongside the written type and compare it when both operands
+recorded it. Live and saved CLI tests compile the reported old and new
+types. A same-named alias in a different namespace supplies a stable control.
+
+Clang 19.1.7 and 22.1.8 verify every release state on Linux x86-64. The
+[Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+preserves the return shape, ordered resolved types and return finding with
+**16 of 64 comparisons per frontend**. The compiler still checks all four
+release states in the compact replay.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-returns.json --backend clang
+python -m abiforge.run.pack_index_returns pack-returns-compact.json --backend castxml --reduced
+```
+
+With `--callbacks`, the replay checks C exports that return a function
+pointer. Four signatures place the selected scalar type in the inner result,
+the inner parameter, both slots, and both slots with a literal `noexcept`.
+CastXML uses the Clang type spelling when its XML return graph reaches a
+pack-index slot. The live and saved CLI comparisons compile the reported
+pointer types, including their exception specifications. The same-named
+alias in the control namespace selects a fixed type.
+
+The same [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+gives **16 of 64 comparisons per frontend** for the tagged callback
+signature, ordered resolved return types and return finding. Clang
+19.1.7 and 22.1.8 validate those four profiles.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-callback-returns.json --callbacks --backend clang
+python -m abiforge.run.pack_index_returns pack-callback-returns-compact.json --callbacks --backend castxml --reduced
+```
+
+With `--selected-callbacks`, the return alias selects the entire callable
+pointer. The four profiles change the result of a free function pointer, a
+nested callback parameter, the reference qualifier of a member function
+pointer, and its exception specification. A same-named alias in a separate
+namespace selects an identical pointer in both releases. Both frontends
+retain the compiler's selected type for the exact alias. Live and saved CLI
+comparisons compile the printed old and new types. Clang 19.1.7 and 22.1.8
+verify all four profiles on Linux x86-64. The
+[Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 comparisons per frontend** for these four profiles, the
+ordered concrete return types, and `FUNC_RETURN_CHANGED`. All four release
+states still go through the compiler. Lean enumerates both index spellings
+independently in the two releases and proves that each reference row has
+a canonical row with the same observations.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-selected-callbacks.json --selected-callbacks --backend clang
+python -m abiforge.run.pack_index_returns pack-selected-callbacks-compact.json --selected-callbacks --backend castxml --reduced
+```
+
+With `--wrapped-callbacks`, the export adds one pointer, lvalue-reference
+or rvalue-reference layer around the selected callable pointer. The four
+profiles cover pointer and lvalue-reference returns of free function
+pointers, an rvalue-reference return with a nested callback parameter and
+an lvalue-reference return of a member function pointer whose `noexcept`
+changes. Both header readers retain the full callable declaration. Clang
+19.1.7 and 22.1.8 verify the four release states. The
+[Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for these profiles, the ordered
+return types, and `FUNC_RETURN_CHANGED`. The checker compares four release
+pairs in the compact replay and sixteen in the reference replay.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-wrapped-callbacks.json --wrapped-callbacks --backend clang
+python -m abiforge.run.pack_index_returns pack-wrapped-callbacks-compact.json --wrapped-callbacks --backend castxml --reduced
+```
+
+With `--cv-callbacks`, the four profiles cover a const pointer under an
+lvalue reference, a volatile pointer chosen directly from the pack under an
+lvalue reference, a const volatile member function pointer under an rvalue
+reference, and a const pointer returned by value. Both frontends retain the
+qualifiers on the pointer itself and the separate qualifiers on the member
+function. Clang 19.1.7 and 22.1.8 check the declared export type with
+`decltype(&export)`. Separate assertions check that `decltype(export())`
+drops the const on the by-value result and retains it under an lvalue
+reference. A change confined to const and volatile on the same control
+pointer preserves the checker's return verdict.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for the profile, declared old
+and new return types, and `FUNC_RETURN_CHANGED`. Dependent callbacks and
+multiple added declarator layers remain open.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-cv-callbacks.json --cv-callbacks --backend clang
+python -m abiforge.run.pack_index_returns pack-cv-callbacks-compact.json --cv-callbacks --backend castxml --reduced
+```
+
+With `--template-owners`, pack indexing selects a pointer to a member of
+a class-template specialization. Four profiles use a direct owner, a
+namespace-qualified nested owner, an owner with a nested function-pointer
+template argument, and an owner with a character non-type template
+argument. Both header readers preserve the owner, the pointer's qualifiers,
+and the method signature through a pointer or reference return. Clang 19.1.7
+and 22.1.8 verify the declared export type. A fixed owner in a separate
+namespace supplies the control.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for these four profiles, the
+ordered declared return types, and `FUNC_RETURN_CHANGED`. The checker
+compares sixteen release pairs in the full run and four in the compact run.
+Both runs still compile every release state.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-template-owners.json --template-owners --backend clang
+python -m abiforge.run.pack_index_returns pack-template-owners-compact.json --template-owners --backend castxml --reduced
+```
+
+With `--alias-chains`, the return alias reaches the selected callable
+through a chain of `using` and `typedef` declarations. The four profiles
+cover a pointer returned by value, a pointer to a selected pointer, a const
+lvalue reference with a nested callback parameter, and an rvalue reference
+to a member function pointer. CastXML follows typedef and elaborated type
+nodes by identity to the joined pack selection. Both frontends recognize
+traditional typedef declarations. A same-named chain in another namespace
+retains a fixed callback.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for these four profiles, the
+ordered declared return types, and `FUNC_RETURN_CHANGED`. Clang 19.1.7 and
+22.1.8 verify all four release states. Live and saved comparisons
+recompile the exact reported types.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-alias-chains.json --alias-chains --backend clang
+python -m abiforge.run.pack_index_returns pack-alias-chains-compact.json --alias-chains --backend castxml --reduced
+```
+
+With `--decorated-aliases`, an intermediate alias contributes one type
+modifier. Four profiles cover a const-qualified callback pointer returned
+by reference, an aliased pointer to the selected callback pointer, and
+reference and pointer returns through a fixed-size array alias. Both
+readers compose the modifier with the selected type, placing outer
+indirection inside parentheses before the array bound. A separate
+namespace provides an unchanged callback array as a control.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for these four profiles, the
+ordered declared return types, and `FUNC_RETURN_CHANGED`. Clang 19.1.7 and
+22.1.8 compile all four release states. Live and saved comparisons
+recompile the exact return spellings.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-decorated-aliases.json --decorated-aliases --backend clang
+python -m abiforge.run.pack_index_returns pack-decorated-aliases-compact.json --decorated-aliases --backend castxml --reduced
+```
+
+With `--stacked-aliases`, two intermediate modifiers are applied in alias
+order. Four profiles distinguish a pointer to a const-qualified pointer
+from a const-qualified outer pointer, and an array of pointers from a
+pointer to an array. The compiler checks the declared export type, including
+the placement of qualifiers and array bounds. Live and saved comparisons
+recompile the exact checker spellings. A same-named alias in a separate
+namespace supplies an unchanged pointer to a callback array.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for the four modifier orders,
+the ordered declared return types, and `FUNC_RETURN_CHANGED`. The full and
+compact runs both compile every release state. Other modifier orders and
+dependent or incomplete array bounds have separate coverage obligations.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-stacked-aliases.json --stacked-aliases --backend clang
+python -m abiforge.run.pack_index_returns pack-stacked-aliases-compact.json --stacked-aliases --backend castxml --reduced
+```
+
+With `--reference-aliases`, the written return names an alias containing
+references to a pack-selected callback. The four profiles cover every
+inner and outer lvalue or rvalue reference pair. The lvalue-lvalue
+profile uses a fixed callback array and verifies the parentheses before
+its bound. Clang and CastXML retain the compiler's collapsed reference
+kind. A same-named alias in a separate namespace supplies an unchanged
+rvalue reference. Live and saved comparisons recompile each reported
+type against the declaration.
+
+The [Lean schedule](../../../formal/lean/AbiLean/PackIndexing.lean#minimum_rows)
+retains **16 of 64 per-export observations** for the tagged reference
+profiles, the ordered declared return types, and `FUNC_RETURN_CHANGED`.
+Both schedules compile every release state. The four profile tags retain
+each written reference pair even where they yield the same reference
+kind. Other contexts, including C++-linkage overloads and dependent or
+incomplete array bounds, have separate coverage obligations.
+
+```sh
+python -m abiforge.run.pack_index_returns pack-reference-aliases.json --reference-aliases --backend clang
+python -m abiforge.run.pack_index_returns pack-reference-aliases-compact.json --reference-aliases --backend castxml --reduced
+```
 
 ### C++26 pack-index expressions
 

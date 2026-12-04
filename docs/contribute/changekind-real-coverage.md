@@ -16,9 +16,9 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 ## Headline
 
 - Total kinds: **445**
-- Kinds with at least one real source: **232**
+- Kinds with at least one real source: **233**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **313**
-- Kinds per source: catalog 159, field_shapes 9, integration 130
+- Kinds per source: catalog 159, field_shapes 9, integration 131
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
@@ -28,7 +28,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
-| unmapped | 120 | 94 |
+| unmapped | 120 | 93 |
 
 ## Most important zero-source kinds (top 20)
 
@@ -219,7 +219,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_renamed` | API_BREAK | 1 | 0 | 1 |
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 0 |
-| `func_params_changed` | BREAKING | 5 | 1 | 17 |
+| `func_params_changed` | BREAKING | 5 | 1 | 19 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 0 |
 | `func_return_changed` | BREAKING | 5 | 0 | 9 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
@@ -253,7 +253,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_removed` | API_BREAK | 5 | 1 | 3 |
 | `type_size_changed` | BREAKING | 19 | 1 | 7 |
 | `type_vtable_changed` | BREAKING | 3 | 0 | 1 |
-| `typedef_base_changed` | BREAKING | 1 | 0 | 8 |
+| `typedef_base_changed` | BREAKING | 1 | 0 | 10 |
 | `typedef_removed` | API_BREAK | 2 | 0 | 1 |
 | `union_field_added` | COMPATIBLE | 2 | 0 | 0 |
 | `union_field_removed` | BREAKING | 1 | 0 | 0 |
@@ -453,7 +453,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `generated_file_dependency_unstable` | RISK | 0 | 0 | 0 |
 | `generated_header_changed` | RISK | 0 | 0 | 0 |
 | `generated_header_reaches_public_api` | RISK | 0 | 0 | 0 |
-| `handle_type_changed` | BREAKING | 0 | 0 | 0 |
+| `handle_type_changed` | BREAKING | 0 | 0 | 1 |
 | `header_parse_context_drift` | RISK | 0 | 0 | 0 |
 | `hidden_friend_added` | COMPATIBLE | 0 | 1 | 1 |
 | `ifunc_removed` | COMPATIBLE | 0 | 0 | 0 |

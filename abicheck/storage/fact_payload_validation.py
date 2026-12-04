@@ -26,7 +26,11 @@ from typing import Any
 
 from ..model.fact import Fact
 
-__all__ = ["validated_identities", "validated_template_param_defaults"]
+__all__ = [
+    "validated_identities",
+    "validated_str_map",
+    "validated_template_param_defaults",
+]
 
 
 def validated_identities(fact: Fact[Any] | None) -> Fact[Any] | None:
@@ -69,3 +73,12 @@ def validated_template_param_defaults(fact: Fact[Any] | None) -> Fact[Any] | Non
     ):
         return Fact.not_collected()
     return Fact._make(fact.status, tuple(value), fact.diagnostics, fact.producer)
+
+
+def validated_str_map(value: Any) -> dict[str, str]:
+    """Validate a string-valued extension map and return its canonical order."""
+    if not isinstance(value, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in value.items()
+    ):
+        raise TypeError("expected a {str: str} map")
+    return dict(sorted(value.items()))

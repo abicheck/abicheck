@@ -14,6 +14,7 @@ from typing import Any
 from xml.etree.ElementTree import Element
 
 from ....model import Fact
+from ....model.callback_noexcept import CallableQualifier, valid_callable_qualifier
 from ....model.name_decoration.macho_underscore import is_darwin_target
 from ....model.template_default_table import TemplateDefaults
 from ..clang.concept_constraints import public_concept_constraints
@@ -22,11 +23,16 @@ from ..clang.deleted_comparisons import (
     decode_deleted_comparison_rows,
 )
 from ..clang.lambda_aliases import LambdaAliasRows, decode_lambda_alias_rows
+from ..clang.literal_constant_probe import LiteralValue
 from ..clang.template_default_entries import (
     TemplateDefaultEntry,
     public_template_defaults,
 )
-from ..using_enum import EnumUsingRows
+from ..using_enum import EnumUsingRows, valid_enum_using_rows
+from .callable_alias_suffixes import (
+    CallableAliasEvidence,
+    decode_callable_alias_evidence,
+)
 from .preprocessed_text import PreprocessedText
 
 __all__ = [
@@ -35,6 +41,7 @@ __all__ = [
     "castxml_concept_constraints",
     "castxml_template_defaults",
     "load_clang_semantics",
+    "valid_semantics_sidecar",
     "valid_template_default_entries",
 ]
 
@@ -46,11 +53,14 @@ class CastxmlClangSemantics:
     """The joined facts as the castxml parser reads them."""
 
     __slots__ = (
+        "callback_noexcept",
         "record_call_traits",
         "designator_orders",
         "deleted_comparisons",
         "deduced_returns",
         "lambda_aliases",
+        "callable_alias_suffixes",
+        "nested_callable_alias_signatures",
         "concepts",
         "constexpr",
         "mention_files",
@@ -80,7 +90,13 @@ class CastxmlClangSemantics:
         lambda_aliases: LambdaAliasRows | None = None,
         literal_values: dict[str, int | str | list[int]] | None = None,
         deduced_returns: dict[str, str] | None = None,
+        callable_alias_suffixes: dict[str, str] | None = None,
+        nested_callable_alias_signatures: dict[str, str] | None = None,
+        callback_noexcept: dict[str, CallableQualifier] | None = None,
     ) -> None:
+        self.callable_alias_suffixes = callable_alias_suffixes or {}
+        self.nested_callable_alias_signatures = nested_callable_alias_signatures or {}
+        self.callback_noexcept = callback_noexcept or {}
         self.class_template_arities = class_template_arities
         self.constexpr = constexpr or {}
         self.deleted_comparisons = deleted_comparisons or []
@@ -178,6 +194,7 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
     concepts = loaded.get("concepts")
     alignment = loaded.get("variable_alignment")
     return CastxmlClangSemantics(
+        callback_noexcept=loaded.get("callback_noexcept"),
         constexpr=loaded.get("constexpr"),
         designator_orders=loaded.get("designator_orders"),
         deleted_comparisons=decode_deleted_comparison_rows(
@@ -187,6 +204,8 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
         pack_index_values=loaded.get("pack_index_values"),
         literal_values=loaded.get("literal_values"),
         deduced_returns=loaded.get("deduced_returns"),
+        callable_alias_suffixes=loaded.get("callable_alias_suffixes"),
+        nested_callable_alias_signatures=loaded.get("nested_callable_alias_signatures"),
         enum_using_rows=loaded.get("enum_using_rows"),
         class_template_arities=loaded.get("class_template_arities"),
         record_call_traits=loaded.get("record_call_traits"),
@@ -261,3 +280,135 @@ def castxml_template_defaults(
     if entries is None:
         return None
     return public_template_defaults(entries, pub_header_segs, pub_dir_segs)
+
+
+_Sidecar = tuple[
+    dict[str, bool],
+    list[tuple[str, str, str]],
+    list[TemplateDefaultEntry],
+    dict[str, int],
+    dict[str, bool],
+    dict[str, bool],
+    list[tuple[str, int, str]],
+    dict[str, str],
+    EnumUsingRows | None,
+    dict[str, list[str]],
+    DeletedComparisonRows,
+    LambdaAliasRows,
+    dict[str, LiteralValue],
+    dict[str, str],
+    CallableAliasEvidence,
+    dict[str, CallableQualifier],
+]
+
+
+def valid_semantics_sidecar(payload: Any) -> _Sidecar | None:
+    if not isinstance(payload, dict):
+        return None
+    callback_noexcept = payload.get("callback_noexcept")
+    if not isinstance(callback_noexcept, dict) or not all(
+        isinstance(k, str) and valid_callable_qualifier(v)
+        for k, v in callback_noexcept.items()
+    ):
+        return None
+    deduced_returns = payload.get("deduced_returns")
+    alias_evidence = decode_callable_alias_evidence(payload)
+    if alias_evidence is None:
+        return None
+    if not isinstance(deduced_returns, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in deduced_returns.items()
+    ):
+        return None
+    literal_values = payload.get("literal_values")
+    if not isinstance(literal_values, dict) or not all(
+        isinstance(name, str)
+        and (
+            type(value) in (int, str)
+            or (
+                isinstance(value, list)
+                and all(type(byte) is int and 0 <= byte <= 255 for byte in value)
+            )
+        )
+        for name, value in literal_values.items()
+    ):
+        return None
+    orders = payload.get("designator_orders")
+    deleted = decode_deleted_comparison_rows(payload.get("deleted_comparisons"))
+    lambdas = decode_lambda_alias_rows(payload.get("lambda_aliases"))
+    if deleted is None or lambdas is None:
+        return None
+    if not isinstance(orders, dict) or not all(
+        isinstance(name, str)
+        and isinstance(order, list)
+        and all(isinstance(member, str) for member in order)
+        for name, order in orders.items()
+    ):
+        return None
+    enum_using = payload.get("enum_using_rows")
+    if enum_using is not None and not valid_enum_using_rows(enum_using):
+        return None
+    pack_values = payload.get("pack_index_values", {})
+    if not isinstance(pack_values, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in pack_values.items()
+    ):
+        return None
+    arities = payload.get("class_template_arities")
+    if not isinstance(arities, list) or not all(
+        isinstance(row, list)
+        and len(row) == 3
+        and isinstance(row[0], str)
+        and type(row[1]) is int
+        and row[1] >= 0
+        and isinstance(row[2], str)
+        for row in arities
+    ):
+        return None
+    constexpr = payload.get("constexpr")
+    if not isinstance(constexpr, dict) or not all(
+        isinstance(k, str) and type(v) is bool for k, v in constexpr.items()
+    ):
+        return None
+    traits = payload.get("record_call_traits")
+    if not isinstance(traits, dict) or not all(
+        isinstance(k, str) and type(v) is bool for k, v in traits.items()
+    ):
+        return None
+    noexcept, concepts = payload.get("noexcept"), payload.get("concepts")
+    # A sidecar written before the template defaults were joined is a miss.
+    template_defaults = valid_template_default_entries(payload.get("template_defaults"))
+    if template_defaults is None:
+        return None
+    # Likewise one written before the variable alignments were joined.
+    alignment = payload.get("variable_alignment")
+    if not isinstance(alignment, dict) or not all(
+        isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool)
+        for k, v in alignment.items()
+    ):
+        return None
+    if not isinstance(noexcept, dict) or not all(
+        isinstance(k, str) and isinstance(v, bool) for k, v in noexcept.items()
+    ):
+        return None
+    if not isinstance(concepts, list) or not all(
+        isinstance(e, list) and len(e) == 3 and all(isinstance(x, str) for x in e)
+        for e in concepts
+    ):
+        return None
+    return (
+        noexcept,
+        [(e[0], e[1], e[2]) for e in concepts],
+        template_defaults,
+        alignment,
+        traits,
+        constexpr,
+        arities,
+        pack_values,
+        enum_using,
+        orders,
+        deleted,
+        lambdas,
+        literal_values,
+        deduced_returns,
+        alias_evidence,
+        callback_noexcept,
+    )

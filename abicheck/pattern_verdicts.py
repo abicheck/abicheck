@@ -50,6 +50,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from .compare.callable_alias_targets import equivalent_callable_aliases
 from .idioms import (
     AntiPattern,
     Idiom,
@@ -60,6 +61,7 @@ from .idioms import (
 from .model import AbiSnapshot
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.declarator_qualifiers import canonicalize_literal_exception_suffix
 from .model.evidence_status import EvidenceTier, ReachabilityState
 from .policy.classification import Verdict
 from .policy.public_use_index import (
@@ -424,6 +426,7 @@ def _emit_lost_invariants(
         )
 
     # --- Handle token type changed ----------------------------------------
+    equivalent_aliases: set[str] | None = None
     for alias, tags in old_idioms.items():
         if not any(t.idiom == Idiom.HANDLE for t in tags):
             continue
@@ -434,7 +437,18 @@ def _emit_lost_invariants(
             continue
         old_target = old.declarations.typedefs[alias].strip()
         new_target = new.declarations.typedefs[alias].strip()
-        if old_target == new_target:
+        if canonicalize_literal_exception_suffix(
+            old_target
+        ) == canonicalize_literal_exception_suffix(new_target):
+            continue
+        if equivalent_aliases is None:
+            equivalent_aliases = equivalent_callable_aliases(
+                old.canonical_ir,
+                new.canonical_ir,
+                old.declarations.typedefs,
+                new.declarations.typedefs,
+            )
+        if alias in equivalent_aliases:
             continue
         key = (ChangeKind.HANDLE_TYPE_CHANGED, alias)
         if key in existing:

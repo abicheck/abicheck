@@ -56,6 +56,7 @@ def snapshot(
     is_cxx: bool,
     backend: str,
     gcc_options: str | None,
+    compiler: str | None = None,
     build_info: Path | None = None,
     sources: Path | None = None,
     follow_deps: bool = False,
@@ -72,7 +73,15 @@ def snapshot(
     searching the library's own directory (where the harness puts it).
     """
     snap = _snapshot(
-        so, headers, version, is_cxx, backend, gcc_options, build_info, sources
+        so,
+        headers,
+        version,
+        is_cxx,
+        backend,
+        gcc_options,
+        build_info,
+        sources,
+        compiler=compiler,
     )
     if follow_deps:
         from abicheck.dependency_info import populate_dependency_info
@@ -107,12 +116,19 @@ def _snapshot(
     gcc_options: str | None,
     build_info: Path | None,
     sources: Path | None,
+    *,
+    compiler: str | None,
 ) -> AbiSnapshot:
     from abicheck.compile_context import CompileContext
     from abicheck.dumper import dump
 
     headers = list(headers)
     lang = "c++" if is_cxx else "c"
+    compile_context = CompileContext(
+        gcc_path=compiler,
+        gcc_options=gcc_options if headers else None,
+        frontend=backend,
+    )
     if build_info is not None or sources is not None:
         from abicheck.workflows.dump.request import run_dump_request
         from abicheck.workflows.request_inputs import InputSpec
@@ -126,10 +142,7 @@ def _snapshot(
                     version=version,
                     build_info=build_info,
                     sources=sources,
-                    compile=CompileContext(
-                        gcc_options=gcc_options if headers else None,
-                        frontend=backend,
-                    ),
+                    compile=compile_context,
                 ),
                 lang=lang,
                 frontend=backend,
@@ -148,9 +161,7 @@ def _snapshot(
             lang=lang,
             lang_explicit=True,
             frontend=backend,
-            compile=CompileContext(
-                gcc_options=gcc_options if headers else None, frontend=backend
-            ),
+            compile=compile_context,
         )
     else:
         snap = dump(
@@ -158,6 +169,7 @@ def _snapshot(
             headers,
             version=version,
             compiler="c++" if is_cxx else "cc",
+            gcc_path=compiler,
             lang=lang,
             header_backend=backend,
             gcc_options=gcc_options if headers else None,

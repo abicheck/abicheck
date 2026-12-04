@@ -278,8 +278,57 @@ def test_inventory_emits_edition_specific_receipts_and_scoped_proofs(
     assert all(p["reference"] == 256 for p in annotation[0]["certificates"])
     assert all(".lean#L" in p["proof"] for p in annotation[0]["certificates"])
     sources = inventory["c++11"]["evidence"]["simple-type-specifier"]
-    assert any("paired-client-results.csv#L" in entry["source"] for entry in sources)
-    assert "simple-type-specifier" not in inventory["c++11"]["reduced_heads"]
+    client_receipts = [
+        entry for entry in sources if "paired-client-results.csv#L" in entry["source"]
+    ]
+    assert client_receipts
+    assert all(not entry.get("certificates") for entry in client_receipts)
+    signedness = [
+        entry
+        for entry in sources
+        if entry["source"] == "abiforge/run/callable_signedness.py"
+    ]
+    assert {entry["arguments"][-1] for entry in signedness} == {"clang", "castxml"}
+    assert all(
+        {(proof["minimum"], proof["reference"]) for proof in entry["certificates"]}
+        == {(4, 144), (16, 144), (288, 3456)}
+        for entry in signedness
+    )
+    assert "simple-type-specifier" in inventory["c++11"]["reduced_heads"]
+    indexed_slots = [
+        entry
+        for entry in inventory["c++26"]["evidence"]["pack-index-specifier"]
+        if entry["source"] == "abiforge/run/callable_pack_index_slots.py"
+    ]
+    assert {entry["arguments"][-1] for entry in indexed_slots} == {"castxml", "clang"}
+    assert all(
+        {(proof["minimum"], proof["reference"]) for proof in entry["certificates"]}
+        == {(16, 256)}
+        for entry in indexed_slots
+    )
+    pack_proofs = [
+        entry
+        for entry in inventory["c++26"]["evidence"]["pack-index-specifier"]
+        if entry["source"]
+        in {"abiforge/run/pack_index_callable.py", "abiforge/run/pack_index_returns.py"}
+    ]
+    assert len(pack_proofs) == 11
+    assert {(entry["source"], tuple(entry["arguments"])) for entry in pack_proofs} == {
+        ("abiforge/run/pack_index_callable.py", ()),
+        ("abiforge/run/pack_index_returns.py", ()),
+        ("abiforge/run/pack_index_returns.py", ("--callbacks",)),
+        ("abiforge/run/pack_index_returns.py", ("--selected-callbacks",)),
+        ("abiforge/run/pack_index_returns.py", ("--wrapped-callbacks",)),
+        ("abiforge/run/pack_index_returns.py", ("--cv-callbacks",)),
+        ("abiforge/run/pack_index_returns.py", ("--template-owners",)),
+        ("abiforge/run/pack_index_returns.py", ("--alias-chains",)),
+        ("abiforge/run/pack_index_returns.py", ("--decorated-aliases",)),
+        ("abiforge/run/pack_index_returns.py", ("--stacked-aliases",)),
+        ("abiforge/run/pack_index_returns.py", ("--reference-aliases",)),
+    }
+    for entry in pack_proofs:
+        [proof] = entry["certificates"]
+        assert (proof["reference"], proof["minimum"]) == (64, 16)
 
 
 def test_inventory_distinguishes_full_schedule_from_missing_certificate():

@@ -111,6 +111,9 @@ _LAYOUT_FACTS = ("size_bits", "alignment_bits")
 #: never read as if it were this one.
 IR_DOCUMENT_VERSION = 2
 _OPTIONAL_FACTS = (
+    "callable_alias_suffix",
+    "callable_alias_target",
+    "nested_callable_alias_signature",
     "resolved_integer_value",
     "resolved_floating_value",
     "resolved_string_bytes",

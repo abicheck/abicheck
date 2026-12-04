@@ -96,3 +96,27 @@ def test_a_read_specifier_is_carried_by_the_extension_fact(tmp_path: Path) -> No
     text = path.read_text()
     assert "abicheck.final_member_functions" in text
     assert "is_final" not in text
+
+
+@pytest.mark.parametrize("legacy_first", (True, False))
+def test_legacy_castxml_final_positive_does_not_report_a_transition(legacy_first):
+    legacy = _snap(_fn(True))
+    legacy.ast_producer = "castxml"
+    legacy.fact_generations = (109, 1, 1)
+    current = _snap(_fn(False))
+    old, new = (legacy, current) if legacy_first else (current, legacy)
+    assert compare(old, new).changes == []
+
+
+@pytest.mark.parametrize("generation", (109, 110))
+def test_only_a_reliable_old_final_method_precludes_the_noexcept_break(generation):
+    old = _snap(_fn(True))
+    old.ast_producer = "castxml"
+    old.fact_generations = (generation, 1, 1)
+    new = _snap(_fn(True))
+    new.declarations.functions[0].is_noexcept = True
+    result = compare(old, new)
+    expected = {ChangeKind.FUNC_NOEXCEPT_ADDED}
+    if generation == 109:
+        expected.add(ChangeKind.FUNC_VIRTUAL_NOEXCEPT_ADDED)
+    assert {c.kind for c in result.changes} == expected

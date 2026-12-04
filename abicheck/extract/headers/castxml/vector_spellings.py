@@ -233,16 +233,16 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
         kind = node.get("kind")
         name = node.get("name") or ""
         inner = ast_inner(node)
-        if kind == "TypeAliasDecl" and name:
+        if kind in {"TypeAliasDecl", "TypedefDecl"} and name:
             if target := pack_index_alias_target(node):
                 keyed.append((f"pack:typedef:{_clang_qualified(scope, name)}", target))
-        elif kind == "TypedefDecl" and name:
-            spelling = _declared_spelling(
-                (node.get("type") or {}).get("qualType", ""), typedefs
-            )
-            if spelling is not None:
-                typedefs[name] = spelling
-                keyed.append((f"typedef:{name}", spelling))
+            elif kind == "TypedefDecl":
+                spelling = _declared_spelling(
+                    (node.get("type") or {}).get("qualType", ""), typedefs
+                )
+                if spelling is not None:
+                    typedefs[name] = spelling
+                    keyed.append((f"typedef:{name}", spelling))
         elif kind == "FieldDecl" and name and function is None:
             qual_type = (node.get("type") or {}).get("qualType", "")
             spelling = _declared_spelling(qual_type, typedefs)

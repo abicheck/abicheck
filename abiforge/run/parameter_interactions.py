@@ -16,25 +16,8 @@ from abiforge.model.parameter_interactions import (
     parameter_cases,
 )
 from abiforge.run.single_factors import DRAFT, inspect, run
+from abiforge.run.toolchains import std_flag_for_driver
 
-_TYPE_CHANGES = {
-    "data-member",
-    "data-member-reference",
-    "array-member",
-    "method-member",
-    "method-member-pointer",
-    "member-owner",
-    "member-element-cv",
-    "member-array-extent",
-    "method-owner",
-    "method-cv",
-    "method-variadic",
-    "inner-extent",
-    "array-reference-extent",
-    "callback-variadic",
-    "callback-ellipsis-only",
-}
-_CLANG_BOUNDARIES = {"callback-noexcept", "method-noexcept", "method-ref"}
 _PARAMETER_FINDINGS = {
     "FUNC_PARAMS_CHANGED",
     "PARAM_POINTER_LEVEL_CHANGED",
@@ -50,7 +33,7 @@ def _names(case: ParameterCase) -> tuple[str, str]:
     return f"c_{suffix}", f"cpp_{suffix}"
 
 
-def _compile_release(work, cc, flags, cases, *, old):
+def _compile_release(work, cc, flags, cases, *, old, alias=None):
     work.mkdir()
     header = work / "api.hpp"
     library = work / "libparameters.so"
@@ -59,8 +42,19 @@ def _compile_release(work, cc, flags, cases, *, old):
     for case in cases:
         c_name, cpp_name = _names(case)
         spelling = case.old if old else case.new
+        parameter = spelling
+        if alias is not None:
+            parameter = f"Alias_{c_name}"
+            if alias == "using":
+                declarations.append(f"using {parameter} = {spelling};")
+            elif alias == "typedef":
+                declarations.append(
+                    f"typedef {spelling.replace('*)', f'*{parameter})', 1)};"
+                )
+            else:
+                raise ValueError(f"Unknown alias declaration {alias}")
         for linkage, name in (('extern "C" ', c_name), ("", cpp_name)):
-            signature = f"{linkage}int {name}({spelling})"
+            signature = f"{linkage}int {name}({parameter})"
             declarations.append(signature + ";")
             source.append(signature + " { return 0; }")
         cpp_type = f"decltype({cpp_name})"
@@ -114,17 +108,71 @@ def _exports_by_name(library):
 
 
 def replay(work: Path, cc: str, std: str, backend: str, *, reference: bool) -> dict:
-    domain = parameter_cases(STANDARD_BY_NAME[std].year)
+    return replay_cases(
+        work,
+        cc,
+        std,
+        backend,
+        parameter_cases(STANDARD_BY_NAME[std].year),
+        reference=reference,
+    )
+
+
+def _parameter_result(case: ParameterCase, findings: set[str]) -> str:
+    observed = _PARAMETER_FINDINGS.intersection(findings)
+    if case.same_type:
+        return "mismatch" if observed else "matched"
+    if (
+        case.family == "value"
+        and case.canonical == "Scoped"
+        and "ABI_EQUIVALENT_TYPE_CHANGED" in findings
+    ):
+        return "matched"
+
+    expected = "FUNC_PARAMS_CHANGED"
+    if case.family in ("member-element-cv", "pointee-cv"):
+        expected = (
+            "PARAM_POINTEE_QUALIFIER_ADDED"
+            if case.name.endswith("-0")
+            else "PARAM_POINTEE_QUALIFIER_CHANGED"
+        )
+    elif case.family in {
+        "intermediate-cv",
+        "reference-to-const-pointer",
+        "reference-to-const-member-pointer",
+    }:
+        expected = "PARAM_POINTEE_QUALIFIER_CHANGED"
+    return "matched" if observed == {expected} else "mismatch"
+
+
+def replay_cases(
+    work: Path,
+    cc: str,
+    std: str,
+    backend: str,
+    domain: tuple[ParameterCase, ...],
+    *,
+    reference: bool,
+    alias: str | None = None,
+) -> dict:
     cases = tuple(case for case in domain if reference or case.selected)
-    flags = [f"-std={std}"]
-    old_lib, old_hdr = _compile_release(work / "old", cc, flags, cases, old=True)
-    new_lib, new_hdr = _compile_release(work / "new", cc, flags, cases, old=False)
+    language_flag = std_flag_for_driver(cc, STANDARD_BY_NAME[std])
+    if language_flag is None:
+        raise ValueError(f"{cc} cannot select {std}")
+    flags = [f"-std={language_flag}"]
+    old_lib, old_hdr = _compile_release(
+        work / "old", cc, flags, cases, old=True, alias=alias
+    )
+    new_lib, new_hdr = _compile_release(
+        work / "new", cc, flags, cases, old=False, alias=alias
+    )
     old_exports, new_exports = map(_exports_by_name, (old_lib, new_lib))
 
     old = inspect(old_lib, old_hdr, backend, flags)
     new = inspect(new_lib, new_hdr, backend, flags)
     judgement = CHECKER.judge(old, new)
     verdict, findings = judgement.verdict, judgement.findings
+    have_headers = verdict != "REFUSED" and old.from_headers and new.from_headers
     notes = defaultdict(set)
     broken_imports = set()
     for finding in findings:
@@ -143,49 +191,7 @@ def replay(work: Path, cc: str, std: str, backend: str, *, reference: bool) -> d
         ):
             raise ValueError(f"Unexpected linkage in {case.name}")
         c_findings = notes[c_name]
-        parameter_findings = _PARAMETER_FINDINGS.intersection(c_findings)
-        if verdict == "REFUSED" or not old.from_headers or not new.from_headers:
-            static = "unavailable"
-        elif case.same_type:
-            static = "matched" if not parameter_findings else "mismatch"
-        elif case.family in ("member-element-cv", "pointee-cv"):
-            expected = (
-                "PARAM_POINTEE_QUALIFIER_ADDED"
-                if case.name.endswith("-0")
-                else "PARAM_POINTEE_QUALIFIER_CHANGED"
-            )
-            static = "matched" if parameter_findings == {expected} else "mismatch"
-        elif case.family in {
-            "intermediate-cv",
-            "reference-to-const-pointer",
-            "reference-to-const-member-pointer",
-        }:
-            static = (
-                "matched"
-                if parameter_findings == {"PARAM_POINTEE_QUALIFIER_CHANGED"}
-                else "mismatch"
-            )
-        elif case.family in _TYPE_CHANGES or (
-            backend == "clang" and case.family in _CLANG_BOUNDARIES
-        ):
-            static = (
-                "matched"
-                if parameter_findings == {"FUNC_PARAMS_CHANGED"}
-                else "mismatch"
-            )
-        elif case.family in _CLANG_BOUNDARIES:
-            static = "unsupported"
-        else:
-            static = (
-                "matched"
-                if parameter_findings == {"FUNC_PARAMS_CHANGED"}
-                or (
-                    case.family == "value"
-                    and case.canonical == "Scoped"
-                    and "ABI_EQUIVALENT_TYPE_CHANGED" in c_findings
-                )
-                else "mismatch"
-            )
+        static = _parameter_result(case, c_findings) if have_headers else "unavailable"
         rows.append(
             dict(
                 case=case.name,

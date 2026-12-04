@@ -39,6 +39,7 @@ from ..member_kind import clang_member_kind
 from ..scope_segments import strip_record_scopes
 from .ast_inner import ast_inner
 from .attributes import clang_contract_attributes as _clang_contract_attributes
+from .callable_alias import callable_alias_target
 from .constraints import FunctionConstraintIndex
 from .context import (
     _Decl,
@@ -510,6 +511,7 @@ def parse_functions(
                 name=str(p.get("name", "")),
                 # Top-level `restrict` is `is_restrict` below, not the type.
                 type=without_top_level_restrict(_qualtype(p)),
+                resolved_callable_type=callable_alias_target(p) if is_cxx else None,
                 resolved_pack_index_type=pack_index_aliases.resolve(
                     p, global_scope=not entry.scope
                 )
@@ -567,7 +569,6 @@ def parse_functions(
         # boolean for its own extern-"C" bare-name normalization.
         is_const = bool(re.search(r"\bconst\b", quals))
         is_volatile = bool(re.search(r"\bvolatile\b", quals))
-        # Only this declaration's ellipsis makes the function variadic.
         is_variadic = bool(node.get("variadic"))
         vis, surface_facts = _visibility_and_surface_facts(
             exported_dynamic,
@@ -593,6 +594,9 @@ def parse_functions(
                 name=name,
                 mangled=mangled,
                 return_type=ret_type,
+                resolved_pack_index_return=pack_index_aliases.resolve_return(ret_type)
+                if is_extern_c and not entry.scope and pack_index_aliases
+                else None,
                 return_type_identities_fact=rt["return_type_identities_fact"],
                 return_type_abi_fact=rt["return_type_abi_fact"],
                 return_by_value_fact=rt["return_by_value_fact"],

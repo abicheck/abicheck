@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The declaration extensions captured from and restored to functions."""
+
+from collections.abc import Callable, Iterable
+from typing import Any
+
+from ..model.declarations import Function
+from .callable_alias_parameters import (
+    RESOLVED_CALLABLE_PARAMETERS,
+    capture_callable_parameters,
+    restore_callable_parameters,
+)
+from .callback_noexcept_specs import (
+    CALLBACK_NOEXCEPT_SPECS,
+    MEMBER_POINTER_SPECS,
+    capture_callback_specs,
+    capture_member_pointer_specs,
+    restore_callback_specs,
+    restore_member_pointer_specs,
+)
+from .extension_fact_catalog import (
+    RESOLVED_PACK_INDEX_PARAMETERS,
+    RESOLVED_PACK_INDEX_RETURNS,
+)
+from .extension_fact_types import ExtensionFact
+from .module_function_exports import (
+    MODULE_FUNCTION_EXPORTS,
+    capture_module_exports,
+    restore_module_exports,
+)
+from .pack_index_parameters import (
+    capture_pack_index_returns,
+    capture_pack_index_types,
+    restore_pack_index_returns,
+    restore_pack_index_types,
+)
+
+__all__ = ["FUNCTION_FACTS"]
+
+_FunctionFact = tuple[
+    ExtensionFact[Any],
+    Callable[[Iterable[Function]], Any],
+    Callable[[Iterable[Function], Any], None],
+    str,
+]
+
+FUNCTION_FACTS: tuple[_FunctionFact, ...] = (
+    (
+        MODULE_FUNCTION_EXPORTS,
+        capture_module_exports,
+        restore_module_exports,
+        "module function exports",
+    ),
+    (
+        RESOLVED_PACK_INDEX_PARAMETERS,
+        capture_pack_index_types,
+        restore_pack_index_types,
+        "pack-index parameter types",
+    ),
+    (
+        RESOLVED_PACK_INDEX_RETURNS,
+        capture_pack_index_returns,
+        restore_pack_index_returns,
+        "pack-index return types",
+    ),
+    (
+        CALLBACK_NOEXCEPT_SPECS,
+        capture_callback_specs,
+        restore_callback_specs,
+        "callback noexcept specifications",
+    ),
+    (
+        MEMBER_POINTER_SPECS,
+        capture_member_pointer_specs,
+        restore_member_pointer_specs,
+        "member function pointer qualifiers",
+    ),
+    (
+        RESOLVED_CALLABLE_PARAMETERS,
+        capture_callable_parameters,
+        restore_callable_parameters,
+        "resolved callable alias parameters",
+    ),
+)

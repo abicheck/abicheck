@@ -40,7 +40,11 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from ..diff_helpers import bool_transition, make_change
-from ..diff_symbols_scalar import _abi_equivalent_scalar
+from ..model.availability import FactStatus
+from ..model.callback_noexcept import (
+    direct_callback_exception_spec,
+    direct_member_pointer_qualifiers,
+)
 from ..model.cc_attributes import is_cc_attribute
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.fact import Fact
@@ -55,14 +59,13 @@ from ..model.semantic_ir_legacy_adapter import (
 )
 from ..model.special_member_identity import dynamic_exception_types
 from ..model.type_indirection import unresolved_pair_verdict
-from ..name_classification import (
-    canonicalize_type_name,
-    cv_qualifiers_only_differ,
-    func_signature_cv_only_differ,
-)
 from .declined_comparisons import record_declined
 from .detection_memo import memoized
-from .function_signature_context import FunctionSignature, contextual_signature
+from .function_signature_context import (
+    FunctionSignature,
+    contextual_signature,
+    return_spellings_differ,
+)
 from .noexcept_change import noexcept_changes
 from .parameter_facts import ParameterView, parameter_view
 from .parameter_spellings import paired_parameter_spellings
@@ -73,6 +76,7 @@ if TYPE_CHECKING:
     from ..model.declarations import Function
     from ..model.entities import EnumType
     from ..model.identity import EntityId
+    from ..model.snapshot import AbiSnapshot
 
 __all__ = [
     "FunctionSignature",
@@ -92,6 +96,7 @@ def signature_of(entity: CanonicalEntity | None) -> FunctionSignature:
     def value(fact: Fact[Any]) -> Any:
         return fact.value if fact.is_present else None
 
+    pack_return = entity.resolved_pack_index_return
     return FunctionSignature(
         return_spelling=value(entity.return_type_spelling),
         param_types=value(entity.parameter_type_spellings),
@@ -108,6 +113,9 @@ def signature_of(entity: CanonicalEntity | None) -> FunctionSignature:
         exception_spec=value(entity.exception_spec),
         vtable_index=value(entity.vtable_index),
         resolved_pack_index_types=value(entity.resolved_pack_index_types),
+        resolved_pack_index_return=pack_return.value
+        if pack_return.status in (FactStatus.PRESENT, FactStatus.PARTIAL)
+        else None,
     )
 
 
@@ -290,22 +298,6 @@ def _format_params(types: tuple[str, ...]) -> str:
     return ", ".join(types) if types else "(none)"
 
 
-def _return_spellings_differ(r_old: str, r_new: str, is_llp64: bool) -> bool:
-    """Whether two resolved type spellings differ in an ABI-relevant way."""
-    if canonicalize_type_name(r_old) == canonicalize_type_name(r_new):
-        return False
-    # A pointee/by-value cv change (``char *`` -> ``const char *``) keeps the
-    # return register and calling convention (ISSUE-29/52).
-    if cv_qualifiers_only_differ(r_old, r_new):
-        return False
-    # A top-level by-value cv change is absent from the mangled name entirely
-    # (Codex review, PR #582).
-    if func_signature_cv_only_differ(r_old, r_new):
-        return False
-    # ABI-equivalent integer spellings (long -> long long on LP64).
-    return not _abi_equivalent_scalar(r_old, r_new, is_llp64)
-
-
 def _return_changes(
     mangled: str,
     name: str,
@@ -315,7 +307,9 @@ def _return_changes(
     is_llp64: bool,
 ) -> list[Change]:
     r_old, r_new = old.return_spelling, new.return_spelling
-    if old.resolved_return_spelling and new.resolved_return_spelling:
+    if old.resolved_pack_index_return and new.resolved_pack_index_return:
+        r_old, r_new = old.resolved_pack_index_return, new.resolved_pack_index_return
+    elif old.resolved_return_spelling and new.resolved_return_spelling:
         r_old, r_new = old.resolved_return_spelling, new.resolved_return_spelling
     if r_old is None or r_new is None:
         # Not established on a side: declined, not a confirmed "unchanged".
@@ -326,10 +320,12 @@ def _return_changes(
     verdict = unresolved_pair_verdict(r_old, r_new, decay_arrays=False)
     if verdict is False or (
         verdict is None
-        and (r_old == r_new or not _return_spellings_differ(r_old, r_new, is_llp64))
+        and (r_old == r_new or not return_spellings_differ(r_old, r_new, is_llp64))
     ):
         if bool(old.resolved_return_spelling) != bool(new.resolved_return_spelling):
             _decline(mangled, "contextual return type", False)
+        if bool(old.resolved_pack_index_return) != bool(new.resolved_pack_index_return):
+            _decline(mangled, "pack-indexed return type", False)
         return []
     return [
         make_change(
@@ -356,7 +352,21 @@ def _param_differs(
         return verdict
     if k_old and k_new and k_old != k_new:
         return True
-    return t_old != t_new and _return_spellings_differ(t_old, t_new, is_llp64)
+    if t_old != t_new and "(*" in t_old and "(*" in t_new:
+        a, b = (
+            direct_callback_exception_spec(t_old),
+            direct_callback_exception_spec(t_new),
+        )
+        if a is not None and b is not None and a[1] == b[1]:
+            t_old, t_new = a[0], b[0]
+    elif t_old != t_new and "::*" in t_old and "::*" in t_new:
+        m_old, m_new = (
+            direct_member_pointer_qualifiers(t_old),
+            direct_member_pointer_qualifiers(t_new),
+        )
+        if m_old is not None and m_new is not None and m_old[1] == m_new[1]:
+            t_old, t_new = m_old[0], m_new[0]
+    return t_old != t_new and return_spellings_differ(t_old, t_new, is_llp64)
 
 
 def _params_changes(
@@ -740,6 +750,7 @@ def function_signature_changes(
     entity_id: EntityId | None,
     params_unconfirmed: bool = False,
     is_llp64: bool = False,
+    old_declaration: tuple[Function, AbiSnapshot | None] | None = None,
 ) -> list[Change]:
     """Every signature and qualifier change for one matched pair, in the
     order the findings were historically emitted (return, params,
@@ -760,9 +771,11 @@ def function_signature_changes(
         mangled, name, old, new, entity_id, params_unconfirmed, is_llp64
     )
     changes += _ref_qualifier_changes(mangled, name, old, new, entity_id)
+    changes += _check_linkage_change(mangled, name, old, new, entity_id)
+    changes += noexcept_changes(
+        mangled, name, old, new, entity_id, old_declaration=old_declaration
+    )
     for check in (
-        _check_linkage_change,
-        noexcept_changes,
         _check_virtual_change,
         hidden_friend_changes,
         _check_explicit_change,

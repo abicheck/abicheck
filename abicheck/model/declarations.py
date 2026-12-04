@@ -131,6 +131,16 @@ class Param:
     resolved_pack_index_type: str | None = field(
         default=None, kw_only=True, compare=False, metadata={"wire": False}
     )
+    # CastXML omits a callback's exception specification. A successful
+    # Clang join establishes it and, for a member pointer, the ref-qualifier
+    # in `type`, including observed absence.
+    callback_noexcept_observed: bool = field(
+        default=False, kw_only=True, compare=False, metadata={"wire": False}
+    )
+    # Exact desugared type of a parameter written as a callable pointer alias.
+    resolved_callable_type: str | None = field(
+        default=None, kw_only=True, compare=False, metadata={"wire": False}
+    )
 
     def __post_init__(self, is_va_list: bool) -> None:
         _, self.is_va_list_fact = bridge_legacy_and_fact(
@@ -409,6 +419,10 @@ class Function:
     # export. None means the producer did not establish module evidence.
     module_export: tuple[str, bool] | None = field(
         default=None, kw_only=True, compare=False, metadata={"wire": False}
+    )
+    # Concrete pack-index return type when the header frontend resolved it.
+    resolved_pack_index_return: str | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
     )
     # The three facts ``Visibility`` conflated (see
     # ``model/surface_facts.py``, which owns every read of these): (a) a

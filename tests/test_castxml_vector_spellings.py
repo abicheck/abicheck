@@ -7,6 +7,7 @@ Oracles are hand-computed: ``float x8`` is 8 * 4 = 32 bytes, ``char x32`` is
 
 from __future__ import annotations
 
+import json
 import tempfile
 from pathlib import Path
 from xml.etree.ElementTree import Element
@@ -15,6 +16,7 @@ import pytest
 
 from abicheck.extract import cache_dep_manifest
 from abicheck.extract.cache_dep_manifest import DepManifest
+from abicheck.extract.headers.castxml.context import PACK_CALLBACK_RETURNS_ATTR
 from abicheck.extract.headers.castxml.vector_join import (
     VECTOR_SIDECAR_BACKEND,
     _valid_sidecar,
@@ -28,6 +30,9 @@ from abicheck.extract.headers.castxml.vector_spellings import (
     parse_vector_qualtype,
     resolve_vector_spellings,
     with_vector_spellings,
+)
+from abicheck.extract.headers.clang.pack_index_callback_returns import (
+    clang_pack_callback_returns,
 )
 
 _F8 = "float __attribute__((vector_size(32)))"
@@ -196,7 +201,17 @@ def test_vector_node_without_a_clang_declaration_stays_unresolved() -> None:
         {"spellings": {1: "float"}},
         # Written before the function-type convention map existed: a miss.
         {"spellings": {"_19": _F8}},
-        {"spellings": {"_19": _F8}, "function_cc": {"_35": 7}},
+        {
+            "spellings": {"_19": _F8},
+            "function_cc": {"_35": 7},
+            "pack_callback_returns": {},
+        },
+        {"spellings": {"_19": _F8}, "function_cc": {}},
+        {
+            "spellings": {"_19": _F8},
+            "function_cc": {},
+            "pack_callback_returns": {"make": 0},
+        },
     ],
     ids=[
         "none",
@@ -207,6 +222,8 @@ def test_vector_node_without_a_clang_declaration_stays_unresolved() -> None:
         "non_str_key",
         "pre_convention_sidecar",
         "non_str_convention",
+        "pre_pack_callback_sidecar",
+        "non_str_pack_callback_return",
     ],
 )
 def test_malformed_sidecar_is_not_a_hit(payload: object) -> None:
@@ -214,8 +231,16 @@ def test_malformed_sidecar_is_not_a_hit(payload: object) -> None:
 
 
 def test_well_formed_sidecar_is_a_hit() -> None:
-    payload = {"spellings": {"_19": _F8}, "function_cc": {"_35": "ms_abi"}}
-    assert _valid_sidecar(payload) == ({"_19": _F8}, {"_35": "ms_abi"})
+    payload = {
+        "spellings": {"_19": _F8},
+        "function_cc": {"_35": "ms_abi"},
+        "pack_callback_returns": {"make": "int (*)(char) noexcept"},
+    }
+    assert _valid_sidecar(payload) == (
+        {"_19": _F8},
+        {"_35": "ms_abi"},
+        {"make": "int (*)(char) noexcept"},
+    )
 
 
 # ── sidecar hit / miss / corrupt through the join (unit, hermetic) ───────────
@@ -279,10 +304,18 @@ def _join(monkeypatch: pytest.MonkeyPatch, store: _FakeStore, calls: list[int]):
 
 def test_sidecar_hit_skips_clang(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[int] = []
-    store = _FakeStore({"spellings": {"_19": _F8}, "function_cc": {}})
+    callback_returns = {"make": "int (*)(char) noexcept"}
+    store = _FakeStore(
+        {
+            "spellings": {"_19": _F8},
+            "function_cc": {},
+            "pack_callback_returns": callback_returns,
+        }
+    )
     root = _join(monkeypatch, store, calls)
     assert calls == []
     assert root.get(VECTOR_SPELLINGS_ATTR) is not None
+    assert json.loads(root.get(PACK_CALLBACK_RETURNS_ATTR, "{}")) == callback_returns
 
 
 def test_missing_sidecar_runs_clang_and_publishes(
@@ -293,7 +326,11 @@ def test_missing_sidecar_runs_clang_and_publishes(
     _join(monkeypatch, store, calls)
     assert calls == [1]
     assert store.published == [
-        {"spellings": {"_19": _F8, "_26": _F8}, "function_cc": {}}
+        {
+            "spellings": {"_19": _F8, "_26": _F8},
+            "function_cc": {},
+            "pack_callback_returns": {},
+        }
     ]
 
 
@@ -301,16 +338,65 @@ def test_corrupt_sidecar_is_a_miss_that_reruns_clang(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list[int] = []
-    store = _FakeStore({"spellings": {"_19": 7}, "function_cc": {}})
+    store = _FakeStore(
+        {"spellings": {"_19": 7}, "function_cc": {}, "pack_callback_returns": {}}
+    )
     _join(monkeypatch, store, calls)
     assert calls == [1]
     assert store.published == [
-        {"spellings": {"_19": _F8, "_26": _F8}, "function_cc": {}}
+        {
+            "spellings": {"_19": _F8, "_26": _F8},
+            "function_cc": {},
+            "pack_callback_returns": {},
+        }
     ]
 
 
 def test_sidecar_namespace_is_distinct_from_the_xml_entry() -> None:
     assert VECTOR_SIDECAR_BACKEND != "castxml"
+
+
+def test_pack_callback_returns_require_global_c_linkage_and_agreeing_declarations() -> (
+    None
+):
+    selected = {
+        "kind": "TypeAliasDecl",
+        "name": "Selected",
+        "type": {"desugaredQualType": "long"},
+        "inner": [{"kind": "PackIndexingType"}],
+    }
+
+    def function(name, spelling="auto () -> void (*)(api::Selected) noexcept", **extra):
+        return {
+            "kind": "FunctionDecl",
+            "name": name,
+            "type": {"qualType": spelling},
+            **extra,
+        }
+
+    root = {
+        "kind": "TranslationUnitDecl",
+        "inner": [
+            {"kind": "NamespaceDecl", "name": "api", "inner": [selected]},
+            function("cpp_only"),
+            {
+                "kind": "LinkageSpecDecl",
+                "language": "C",
+                "inner": [
+                    function("changed"),
+                    function("partly_observed"),
+                    function("partly_observed", "auto () -> void (*)(long) noexcept"),
+                    function("retargeted", inner=[{"kind": "AsmLabelAttr"}]),
+                    {
+                        "kind": "NamespaceDecl",
+                        "name": "internal",
+                        "inner": [function("namespaced")],
+                    },
+                ],
+            },
+        ],
+    }
+    assert clang_pack_callback_returns(root) == {"changed": "void (*)(long) noexcept"}
 
 
 # ── inline vector returns, overloads, clang launch failure (unit) ─────────────

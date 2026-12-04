@@ -290,6 +290,9 @@ def _add_occurrence(
     layout: tuple[Fact[int], Fact[int]] | None = None,
     disambiguator: str = "",
     resolved_literal_value: int | str | list[int] | None = None,
+    callable_alias_suffix: str | None = None,
+    callable_alias_target: str | None = None,
+    nested_callable_alias_signature: str | None = None,
 ) -> None:
     """Record one occurrence, first-observation-wins on a key collision.
 
@@ -337,6 +340,21 @@ def _add_occurrence(
             if isinstance(resolved_literal_value, str)
             else Fact.not_collected()
         ),
+        callable_alias_target=(
+            Fact.not_collected()
+            if callable_alias_target is None
+            else Fact.present(callable_alias_target, producer="clang")
+        ),
+        nested_callable_alias_signature=(
+            Fact.not_collected()
+            if nested_callable_alias_signature is None
+            else Fact.present(nested_callable_alias_signature, producer="clang")
+        ),
+        callable_alias_suffix=(
+            Fact.not_collected()
+            if callable_alias_suffix is None
+            else Fact.present(callable_alias_suffix, producer="clang")
+        ),
         resolved_string_bytes=(
             Fact.present(bytes(resolved_literal_value).hex())
             if isinstance(resolved_literal_value, list)
@@ -358,6 +376,9 @@ def normalize_header_ast(
     constant_entity_ids: Mapping[str, EntityId] = {},
     resolved_literal_constants: Mapping[str, int | str | list[int]] = {},
     disambiguate_by_source_location: bool = False,
+    callable_alias_suffixes: Mapping[str, str] = {},
+    callable_alias_targets: Mapping[str, str] = {},
+    nested_callable_alias_signatures: Mapping[str, str] = {},
 ) -> SemanticIR:
     """Build a :class:`SemanticIR` from one header-AST backend's already-
     parsed output.
@@ -438,7 +459,27 @@ def normalize_header_ast(
             if has_unresolved_component(underlying)
             else Fact.present(underlying)
         )
-        _add_occurrence(occurrences, entity_id, spelling_fact, producer=producer)
+        _add_occurrence(
+            occurrences,
+            entity_id,
+            spelling_fact,
+            producer=producer,
+            callable_alias_target=(
+                callable_alias_targets.get(qualified_name)
+                if spelling_fact.is_present
+                else None
+            ),
+            callable_alias_suffix=(
+                callable_alias_suffixes.get(qualified_name)
+                if spelling_fact.is_present
+                else None
+            ),
+            nested_callable_alias_signature=(
+                nested_callable_alias_signatures.get(qualified_name)
+                if spelling_fact.is_present
+                else None
+            ),
+        )
     for fn in functions:
         # Every function is normalized unconditionally, synthetic-ctor/dtor-
         # keyed ones (`model.synthetic_key`) and compiler-generated ones

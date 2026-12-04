@@ -105,6 +105,7 @@ def canonical_cv_qualification(spellings: Iterable[str]) -> tuple[str, ...]:
 #: declaration order. Defined here because that module imports this one.
 SIGNATURE_FIELDS = (
     "return_type_spelling",
+    "resolved_pack_index_return",
     "parameter_type_spellings",
     "resolved_pack_index_types",
     "parameter_kinds",
@@ -214,6 +215,17 @@ class CanonicalEntity:
     #: a typedef's canonical underlying type), after anonymous-marker,
     #: closure-identity and namespace-join canonicalization.
     canonical_spelling: Fact[str]
+    #: CastXML omits ref and exception qualifiers on direct callable pointer
+    #: typedef targets. The Clang join supplies their suffix; an empty string
+    #: confirms no ref qualifier and a potentially throwing type.
+    callable_alias_suffix: Fact[str] = field(default=_NOT_COLLECTED, kw_only=True)
+    #: Clang's resolved target of a direct callable pointer alias. The
+    #: declaration's written target remains in canonical_spelling.
+    callable_alias_target: Fact[str] = field(default=_NOT_COLLECTED, kw_only=True)
+    #: Structural spelling of a supported callable target with optional nesting.
+    nested_callable_alias_signature: Fact[str] = field(
+        default=_NOT_COLLECTED, kw_only=True
+    )
     #: The canonical, ordered template-argument spellings, empty for a
     #: non-template declaration (``Fact.present(())``, which is a *confirmed*
     #: absence — distinct from ``Fact.not_collected()``).
@@ -237,6 +249,7 @@ class CanonicalEntity:
     #: one ``ParamKind`` value per parameter, ``""`` where the producer did not
     #: establish that parameter's kind. See ``model/semantic_ir_function_signature.py``.
     return_type_spelling: Fact[str] = _NOT_COLLECTED
+    resolved_pack_index_return: Fact[str] = _NOT_COLLECTED
     parameter_type_spellings: Fact[tuple[str, ...]] = _NOT_COLLECTED
     resolved_pack_index_types: Fact[tuple[str | None, ...]] = _NOT_COLLECTED
     parameter_kinds: Fact[tuple[str, ...]] = _NOT_COLLECTED

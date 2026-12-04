@@ -17,7 +17,7 @@
 normalization for :mod:`abicheck.model.signature_normalization`
 (ADR-063 Phase 2).
 
-Split out of ``signature_normalization.py`` (its only caller) purely to keep
+Split out of ``signature_normalization.py`` to keep
 that file under the AI-readiness gate's 800-line production maximum -- this
 module's own contents are otherwise that module's, not a separate design
 decision, the identical reason ``signature_normalization.py`` itself was
@@ -25,21 +25,16 @@ split out of ``model/identity.py`` one round earlier. See
 ``docs/contribute/plans/one-semantic-pipeline.md``'s Phase 2 section for the
 full review history (Codex/CodeRabbit, PR #941) behind each piece here.
 
-Leaf module: imports nothing above ``model`` and no sibling module at all,
-per ADR-063 D10 -- the same leaf-module contract ``model/identity.py`` and
-``signature_normalization.py`` themselves state. In particular this module
-does NOT import back from ``signature_normalization.py``: that module's own
-``canonicalize_function_signature_param_type`` calls into this module (via
-``_find_member_pointer_qualifier``/``_split_at_trailing_param_list``/
-``_canonicalize_member_qualifiers``), so the reverse import would be a real
-cycle between two sibling leaf modules -- ``_CV_WORD_RE`` is consequently
-duplicated here rather than shared, since it is the one piece both modules
-independently need.
+This module shares the template-argument scanner with
+:mod:`.qualified_name_split`. Its callers in signature normalization
+and extraction depend on it for declarator positions and qualifier spelling.
 """
 
 from __future__ import annotations
 
 import re
+
+from .qualified_name_split import skip_template_arguments
 
 __all__ = [
     "_CALLING_CONVENTIONS",
@@ -47,6 +42,8 @@ __all__ = [
     "_find_member_pointer_qualifier",
     "_split_at_trailing_param_list",
     "_canonicalize_member_qualifiers",
+    "canonicalize_literal_exception_suffix",
+    "declarator_sigil_index",
 ]
 
 _CV_WORD_RE = re.compile(r"\b(?:const|volatile)\b")
@@ -86,11 +83,8 @@ _CALLING_CONVENTIONS = (
 _IDENTIFIER_RE = re.compile(r"[A-Za-z_]\w*")
 
 
-def _is_declarator_group(s: str, start: int) -> bool:
-    """Whether ``s[start:]`` is a declarator-grouping paren's own content
-    (see :data:`_CALLING_CONVENTIONS`'s module-level comment for the full
-    shape) -- called with *start* right after the paren's own ``(``.
-    """
+def declarator_sigil_index(s: str, start: int) -> int | None:
+    """Find a pointer or reference sigil with *start* just after the group opener."""
     n = len(s)
     i = start
     while i < n and s[i] == " ":
@@ -101,6 +95,10 @@ def _is_declarator_group(s: str, start: int) -> bool:
             while i < n and s[i] == " ":
                 i += 1
             break
+    if s.startswith("::", i):
+        i += 2
+        if _IDENTIFIER_RE.match(s, i) is None:
+            return None
     while True:
         j = i
         while j < n and s[j] == " ":
@@ -110,20 +108,9 @@ def _is_declarator_group(s: str, start: int) -> bool:
             break
         k = m.end()
         if k < n and s[k] == "<":
-            depth = 0
-            p = k
-            while p < n:
-                if s[p] == "<":
-                    depth += 1
-                elif s[p] == ">":
-                    depth -= 1
-                    if depth == 0:
-                        p += 1
-                        break
-                p += 1
-            else:
-                return False  # unmatched '<' -- malformed, bail out
-            k = p
+            k = skip_template_arguments(s, k)
+            if s[k - 1] != ">":
+                return None
         while k < n and s[k] == " ":
             k += 1
         if not s.startswith("::", k):
@@ -131,7 +118,12 @@ def _is_declarator_group(s: str, start: int) -> bool:
         i = k + 2
     while i < n and s[i] == " ":
         i += 1
-    return i < n and s[i] in "*&"
+    return i if i < n and s[i] in "*&" else None
+
+
+def _is_declarator_group(s: str, start: int) -> bool:
+    """Whether the parenthesized group beginning at *start* has its own sigil."""
+    return declarator_sigil_index(s, start) is not None
 
 
 def _extract_top_level_cv(s: str) -> tuple[bool, bool, str]:
@@ -309,6 +301,26 @@ def _canonicalize_noexcept(s: str) -> str:
     else:
         return s
     return re.sub(r"\s+", " ", s[: m.start()] + replacement + s[m.end() :]).strip()
+
+
+def canonicalize_literal_exception_suffix(spelling: str) -> str:
+    """Key for an unadjusted type carrying a terminal literal exception spec.
+
+    Preserve the preceding type verbatim, including top-level pointer cv
+    (significant for an alias), member cv/ref qualifiers and argument types.
+    A nested specifier or a general constant expression stays as written.
+    """
+    prefix, keyword, tail = spelling.rpartition(" noexcept")
+    if not keyword or not tail:
+        return spelling
+    suffix = keyword.lstrip() + tail
+    match = _NOEXCEPT_RE.fullmatch(suffix)
+    if match is None or match[1] is None:
+        return spelling
+    canonical = _canonicalize_noexcept(suffix)
+    if canonical == suffix:
+        return spelling
+    return f"{prefix} {canonical}" if canonical else prefix
 
 
 def _canonicalize_member_qualifiers(s: str) -> str:

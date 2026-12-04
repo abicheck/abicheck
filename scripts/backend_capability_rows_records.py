@@ -589,6 +589,24 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
     FactRow("Param", "type", _FULL, _FULL),
     FactRow(
         "Param",
+        "resolved_callable_type",
+        _PARTIAL,
+        _PARTIAL,
+        note="Direct callable pointer aliases are resolved from the Clang parameter's desugared type.",
+    ),
+    FactRow(
+        "Param",
+        "callback_noexcept_observed",
+        _PARTIAL,
+        _NONE,
+        note=(
+            "The CastXML Clang join marks direct callback parameters whose literal "
+            "exception specification it observes and, for direct member pointers, "
+            "their ref-qualifier. The Clang frontend reads them in the type spelling."
+        ),
+    ),
+    FactRow(
+        "Param",
         "kind",
         _FULL,
         _FULL,
@@ -693,6 +711,18 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
             "both backends: castxml `Fact.present` since generation 91 "
             "(`unsupported` before, never compared), clang `Fact.partial` "
             "around the same x86-64-System-V-only determination."
+        ),
+    ),
+    FactRow(
+        "Function",
+        "resolved_pack_index_return",
+        _PARTIAL,
+        _PARTIAL,
+        note=(
+            "Both frontends resolve supported concrete pack-index returns "
+            "for stable C-linkage exports. CastXML joins Clang type evidence "
+            "to its own declaration. The declarations-section extension "
+            "preserves the resolved spelling in saved snapshots."
         ),
     ),
     FactRow(

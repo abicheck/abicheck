@@ -13,6 +13,7 @@ the fresh mapping replaces the entry. It is never read as "no vector data".
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,8 @@ from ... import cache_dep_manifest
 from ...extraction_limitations import with_join_gap
 from ..clang.abi_target import compile_binary_abi_tokens
 from ..clang.backend import clang_header_dump
+from ..clang.pack_index_callback_returns import clang_pack_callback_returns
+from .context import PACK_CALLBACK_RETURNS_ATTR
 from .function_type_cc import (
     files_mention_calling_convention,
     has_function_type_nodes,
@@ -39,7 +42,7 @@ from .vector_spellings import (
 log = logging.getLogger(__name__)
 
 #: The AST-cache namespace of the sidecar, distinct from the castxml XML entry.
-VECTOR_SIDECAR_BACKEND = "castxml-vectors-v2"
+VECTOR_SIDECAR_BACKEND = "castxml-vectors-v4"
 
 #: The limitation a failed join leaves on the castxml root.
 VECTOR_JOIN_GAP = (
@@ -59,19 +62,32 @@ def _string_map(payload: Any) -> dict[str, str] | None:
     return payload
 
 
-def _valid_sidecar(payload: Any) -> tuple[dict[str, str], dict[str, str]] | None:
-    """The stored (spellings, function-type conventions), or ``None`` if not valid.
-
-    A sidecar written before the convention map existed has no ``function_cc``
-    key, so it is a miss: clang runs again and the entry is replaced.
-    """
+def _valid_sidecar(
+    payload: Any,
+) -> tuple[dict[str, str], dict[str, str], dict[str, str]] | None:
+    """The three joined type maps, or ``None`` if any map is missing or invalid."""
     if not isinstance(payload, dict):
         return None
     spellings = _string_map(payload.get("spellings"))
     conventions = _string_map(payload.get("function_cc"))
-    if spellings is None or conventions is None:
+    callback_returns = _string_map(payload.get("pack_callback_returns"))
+    if spellings is None or conventions is None or callback_returns is None:
         return None
-    return spellings, conventions
+    return spellings, conventions, callback_returns
+
+
+def _with_joined_types(
+    root: Element,
+    spellings: dict[str, str],
+    conventions: dict[str, str],
+    callback_returns: dict[str, str],
+) -> Element:
+    carried = with_function_type_cc(with_vector_spellings(root, spellings), conventions)
+    if callback_returns:
+        carried.set(
+            PACK_CALLBACK_RETURNS_ATTR, json.dumps(callback_returns, sort_keys=True)
+        )
+    return carried
 
 
 def join_vector_spellings(
@@ -115,10 +131,7 @@ def join_vector_spellings(
     )
     if cached is not None:
         cache_dep_manifest.note(cache_dep_manifest.recall(str(entry), entry))
-        spellings, conventions = cached
-        return with_function_type_cc(
-            with_vector_spellings(root, spellings), conventions
-        )
+        return _with_joined_types(root, *cached)
     try:
         with cache_dep_manifest.recording() as clang_parse:
             clang_root, _kind, _force_cpp = clang_header_dump(
@@ -156,7 +169,22 @@ def join_vector_spellings(
         return with_join_gap(root, VECTOR_JOIN_GAP)
     resolved = resolve_vector_spellings(root, clang_root)
     conventions = resolve_function_type_cc(root, clang_root)
+    callback_returns = (
+        clang_pack_callback_returns(clang_root)
+        if any(
+            el.get("type_class") == "PackIndexing" for el in root.iter("Unimplemented")
+        )
+        else {}
+    )
     deps = clang_parse.manifest()
     if deps is not None and cache_dep_manifest.write_sidecar(entry, deps):
-        store.publish(key, {"spellings": resolved, "function_cc": conventions}, ())
-    return with_function_type_cc(with_vector_spellings(root, resolved), conventions)
+        store.publish(
+            key,
+            {
+                "spellings": resolved,
+                "function_cc": conventions,
+                "pack_callback_returns": callback_returns,
+            },
+            (),
+        )
+    return _with_joined_types(root, resolved, conventions, callback_returns)
