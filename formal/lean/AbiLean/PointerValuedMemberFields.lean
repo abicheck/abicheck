@@ -226,4 +226,56 @@ theorem different_base_declarations_are_not_unique (branches : List (List String
   intro identity found
   exact different ((found.2 left leftFound).trans (found.2 right rightFound).symm)
 
+structure BaseLookupCandidate where
+  path : List (String × Bool)
+  declaration : String
+
+def entersVirtualAncestor (virtualAncestors : List String)
+    (path : List (String × Bool)) : Bool :=
+  path.any fun edge => edge.2 && virtualAncestors.contains edge.1
+
+def hiddenByVirtualAncestor (virtualAncestors : List String)
+    (candidate : BaseLookupCandidate) : Bool :=
+  entersVirtualAncestor virtualAncestors candidate.path
+
+def survivingBaseCandidates (virtualAncestors : List String)
+    (candidates : List BaseLookupCandidate) : List BaseLookupCandidate :=
+  candidates.filter fun candidate => !(hiddenByVirtualAncestor virtualAncestors candidate)
+
+theorem shared_virtual_ancestors_leave_only_the_selected_declaration
+    (winner : String) (virtualAncestors : List String) (candidates : List BaseLookupCandidate)
+    (covered : ∀ candidate ∈ candidates,
+      entersVirtualAncestor virtualAncestors candidate.path = true) :
+    uniqueClassDeclaration winner
+      ([winner] :: [(survivingBaseCandidates virtualAncestors candidates).map
+        BaseLookupCandidate.declaration]) := by
+  have empty : survivingBaseCandidates virtualAncestors candidates = [] := by
+    apply List.filter_eq_nil_iff.mpr
+    intro candidate present
+    simp [hiddenByVirtualAncestor, covered candidate present]
+  simp [empty, uniqueClassDeclaration]
+
+theorem separate_occurrence_survives_virtual_dominance
+    (virtualAncestors : List String) (candidates : List BaseLookupCandidate)
+    (candidate : BaseLookupCandidate) (present : candidate ∈ candidates)
+    (separate : entersVirtualAncestor virtualAncestors candidate.path = false) :
+    candidate ∈ survivingBaseCandidates virtualAncestors candidates := by
+  exact List.mem_filter.mpr ⟨present, by simp [hiddenByVirtualAncestor, separate]⟩
+
+theorem shared_occurrence_extends_along_base_path
+    (virtualAncestors : List String) (path suffix : List (String × Bool))
+    (shared : entersVirtualAncestor virtualAncestors path = true) :
+    entersVirtualAncestor virtualAncestors (path ++ suffix) = true := by
+  unfold entersVirtualAncestor at shared ⊢
+  simp only [List.any_append, shared, Bool.true_or]
+
+theorem same_virtual_ancestor_state_preserves_suffix
+    (virtualAncestors : List String) (left right suffix : List (String × Bool))
+    (same : entersVirtualAncestor virtualAncestors left =
+      entersVirtualAncestor virtualAncestors right) :
+    entersVirtualAncestor virtualAncestors (left ++ suffix) =
+      entersVirtualAncestor virtualAncestors (right ++ suffix) := by
+  unfold entersVirtualAncestor at same ⊢
+  simp only [List.any_append, same]
+
 end AbiLean.PointerValuedMemberFields

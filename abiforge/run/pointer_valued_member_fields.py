@@ -124,6 +124,9 @@ class CallbackLookup(Enum):
     MULTIPLE_CLASS_BASES = "multiple-class-bases"
     NONVIRTUAL_CLASS_DIAMOND = "nonvirtual-class-diamond"
     VIRTUAL_CLASS_DIAMOND = "virtual-class-diamond"
+    VIRTUAL_BASE_DOMINANCE = "virtual-base-dominance"
+    INDIRECT_VIRTUAL_BASE_DOMINANCE = "indirect-virtual-base-dominance"
+    CONTAINED_VIRTUAL_BASE_DOMINANCE = "contained-virtual-base-dominance"
 
     @property
     def uses_directives(self) -> bool:
@@ -269,6 +272,32 @@ class CallbackLookup(Enum):
                 "struct Selected : Left, Right {};\n",
                 "::published::Selected::Item",
             )
+        if self is CallbackLookup.VIRTUAL_BASE_DOMINANCE:
+            return (
+                "struct Base { using Item = ::first::Item; };\n"
+                f"struct Left : virtual Base {{ using Item = ::{namespace}::Item; }};\n"
+                "struct Right : virtual Base {};\n"
+                "struct Selected : Left, Right {};\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.INDIRECT_VIRTUAL_BASE_DOMINANCE:
+            return (
+                "struct Base { using Item = ::first::Item; };\n"
+                "struct Relay : virtual Base {};\n"
+                f"struct Left : Relay {{ using Item = ::{namespace}::Item; }};\n"
+                "struct Right : virtual Base {};\n"
+                "struct Selected : Right, Left {};\n",
+                "::published::Selected::Item",
+            )
+        if self is CallbackLookup.CONTAINED_VIRTUAL_BASE_DOMINANCE:
+            return (
+                "struct Base { using Item = ::first::Item; };\n"
+                "struct Shared : Base {};\n"
+                f"struct Left : virtual Shared {{ using Item = ::{namespace}::Item; }};\n"
+                "struct Right : virtual Shared {};\n"
+                "struct Selected : Left, Right {};\n",
+                "Selected::Item",
+            )
         return "", None
 
 
@@ -287,6 +316,9 @@ CLASS_CALLBACK_LOOKUPS = {
     CallbackLookup.MULTIPLE_CLASS_BASES,
     CallbackLookup.NONVIRTUAL_CLASS_DIAMOND,
     CallbackLookup.VIRTUAL_CLASS_DIAMOND,
+    CallbackLookup.VIRTUAL_BASE_DOMINANCE,
+    CallbackLookup.INDIRECT_VIRTUAL_BASE_DOMINANCE,
+    CallbackLookup.CONTAINED_VIRTUAL_BASE_DOMINANCE,
 }
 TRANSPORTS = {"value": "", "lvalue": "&", "const-lvalue": "const &"}
 CALLBACK_VARIATIONS = {Variation.CALLBACK, Variation.NAMESPACED_CALLBACK}

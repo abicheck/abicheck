@@ -131,18 +131,23 @@ def test_qualified_class_member_respects_definition_point() -> None:
 
 
 def test_class_alias_lookup_uses_visible_base_and_explicit_using_target() -> None:
-    def record(name, *members, bases=()):
+    def record(name, *members, bases=(), virtual_bases=()):
         return {
             "kind": "CXXRecordDecl",
             "name": name,
             "completeDefinition": True,
-            "bases": [{"type": {"qualType": base}} for base in bases],
+            "bases": [
+                {"type": {"qualType": base}, "isVirtual": base in virtual_bases}
+                for base in bases
+            ],
             "inner": list(members),
         }
 
     early_item = {"kind": "TypeAliasDecl", "id": "early", "name": "Item"}
     late_item = {"kind": "TypeAliasDecl", "id": "late", "name": "Item"}
     local_item = {"kind": "TypeAliasDecl", "id": "local", "name": "Item"}
+    overriding_item = {"kind": "TypeAliasDecl", "id": "override", "name": "Item"}
+    nested_override = {"kind": "TypeAliasDecl", "id": "nested-override", "name": "Item"}
     imported_item = {
         "kind": "UsingShadowDecl",
         "isImplicit": True,
@@ -173,6 +178,25 @@ def test_class_alias_lookup_uses_visible_base_and_explicit_using_target() -> Non
             record("Opaque", bases=("BaseAlias",)),
             record("Incomplete", bases=("Relay", "Opaque")),
             record("BlockedBranch", bases=("Relay", "Blocked")),
+            record("VirtualRelay", bases=("::Base",), virtual_bases=("::Base",)),
+            record("Dominating", overriding_item, bases=("VirtualRelay",)),
+            record("VirtualWinner", bases=("VirtualRelay", "Dominating")),
+            record("ReversedWinner", bases=("Dominating", "VirtualRelay")),
+            record("SeparateBase", bases=("OtherRelay", "Dominating")),
+            record("MixedBases", bases=("OtherRelay", "VirtualRelay", "Dominating")),
+            record("Shared", bases=("::Base",)),
+            record("SharedPeer", bases=("Shared",), virtual_bases=("Shared",)),
+            record(
+                "SharedWinner",
+                nested_override,
+                bases=("Shared",),
+                virtual_bases=("Shared",),
+            ),
+            record("Contained", bases=("SharedWinner", "SharedPeer")),
+            record(
+                "ContainedAndSeparate",
+                bases=("SharedWinner", "SharedPeer", "OtherRelay"),
+            ),
             after,
         ],
     }
@@ -194,6 +218,12 @@ def test_class_alias_lookup_uses_visible_base_and_explicit_using_target() -> Non
         "Diamond": ("Base", "Item"),
         "Incomplete": None,
         "BlockedBranch": None,
+        "VirtualWinner": ("published", "Dominating", "Item"),
+        "ReversedWinner": ("published", "Dominating", "Item"),
+        "SeparateBase": None,
+        "MixedBases": None,
+        "Contained": ("published", "SharedWinner", "Item"),
+        "ContainedAndSeparate": None,
     }
     for owner, path in expected.items():
         assert index.visible_name_path(f"{owner}::Item", ("published",), after) == path
@@ -287,6 +317,44 @@ def test_class_callback_lookup_route_change(
         }
         assert all(finding.symbol != EXPORT for finding in result.findings)
         assert observe_client(paths[old], paths[new]) == (23,)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("compiler", ["clang++", "g++"])
+def test_virtual_dominance_requires_the_same_base_subobject(
+    tmp_path: Path, compiler: str
+) -> None:
+    if not shutil.which(compiler):
+        pytest.skip(f"{compiler} is required")
+    declarations, alias = CallbackLookup.VIRTUAL_BASE_DOMINANCE.declarations(
+        "published::first"
+    )
+    header = Variation.NAMESPACED_CALLBACK.value.removeprefix("#pragma once\n")
+    check = f"static_assert(__is_same(published::{alias}, published::first::Item));"
+    command = [
+        compiler,
+        "-std=c++20",
+        "-pedantic-errors",
+        "-x",
+        "c++",
+        "-fsyntax-only",
+        "-",
+    ]
+    with_virtual = header + f"namespace published {{\n{declarations}\n}}\n" + check
+    run(command, tmp_path, with_virtual)
+    run(
+        command,
+        tmp_path,
+        with_virtual.replace(
+            "struct Selected : Left, Right", "struct Selected : Right, Left"
+        ),
+    )
+    separate = with_virtual.replace(
+        "struct Right : virtual Base", "struct Right : Base"
+    )
+    rejected = run(command, tmp_path, separate, check=False)
+    assert rejected.returncode == 1
+    assert "Item" in rejected.stderr
 
 
 @pytest.mark.integration

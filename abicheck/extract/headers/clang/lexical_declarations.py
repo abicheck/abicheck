@@ -12,6 +12,7 @@ _ORDERED_SCOPES = {"NamespaceDecl", "CXXRecordDecl", "RecordDecl"}
 _NAMED_TARGETS = _ORDERED_SCOPES | {"EnumDecl", "TypeAliasDecl", "TypedefDecl"}
 LexicalScope = tuple[str, ...] | int
 NamePath = tuple[str, ...]
+BaseLink = tuple[NamePath, bool]
 
 
 class LexicalDeclarationIndex:
@@ -25,7 +26,7 @@ class LexicalDeclarationIndex:
         self._record_members: dict[
             NamePath, dict[str, tuple[int, NamePath | None]]
         ] = {}
-        self._class_bases: dict[NamePath, tuple[int, tuple[NamePath, ...]]] = {}
+        self._class_bases: dict[NamePath, tuple[int, tuple[BaseLink, ...]]] = {}
         self.opaque: dict[tuple[str, ...], int] = {}
         self._implicit_bindings: dict[tuple[str, ...], int] = {}
         self._directives: dict[
@@ -117,7 +118,7 @@ class LexicalDeclarationIndex:
             canonical = info.get("desugaredQualType")
             if canonical and canonical.removeprefix("::") != "::".join(base):
                 return
-            resolved.append(base)
+            resolved.append((base, specifier.get("isVirtual") is True))
         # A missing entry means the base list was not fully resolved.
         self._class_bases[path] = (position, tuple(resolved))
 
@@ -209,10 +210,10 @@ class LexicalDeclarationIndex:
     def _lookup_class_member(
         self, scope: NamePath, part: str, function_at: int
     ) -> NamePath | None:
-        """Find one declaration shared by all branches that supply a type."""
+        """Find a shared declaration or a declaration that hides virtual bases."""
         pending = [scope]
         visited: set[NamePath] = set()
-        candidate = None
+        candidates: dict[NamePath, tuple[int, NamePath]] = {}
         while pending:
             record = pending.pop()
             if record in visited:
@@ -220,10 +221,10 @@ class LexicalDeclarationIndex:
             visited.add(record)
             member = self._record_members[record].get(part)
             if member is not None and member[0] < function_at:
-                target = member[1]
-                if target is None or (candidate is not None and candidate != target):
+                position, target = member
+                if target is None:
                     return None
-                candidate = target
+                candidates[record] = (position, target)
                 # A direct declaration ends this branch's search into bases.
                 continue
             # An injected class name or an incomplete base graph cannot
@@ -231,8 +232,60 @@ class LexicalDeclarationIndex:
             bases = self._class_bases.get(record)
             if part == record[-1] or bases is None or bases[0] >= function_at:
                 return None
-            pending.extend(bases[1])
-        return candidate
+            pending.extend(base for base, _ in bases[1])
+        targets = {target for _, target in candidates.values()}
+        if len(targets) < 2:
+            return next(iter(targets), None)
+        return self._dominant_class_member(scope, candidates)
+
+    def _dominant_class_member(
+        self, scope: NamePath, candidates: dict[NamePath, tuple[int, NamePath]]
+    ) -> NamePath | None:
+        # A class's bases precede its definition. The only possible single
+        # dominating origin is therefore the latest candidate declaration.
+        winner = max(candidates, key=lambda origin: candidates[origin][0])
+        virtual_ancestors = self._virtual_ancestors(winner)
+        if not virtual_ancestors:
+            return None
+        pending = [(scope, False)]
+        visited: set[tuple[NamePath, bool]] = set()
+        while pending:
+            record, shared = pending.pop()
+            if (record, shared) in visited:
+                continue
+            visited.add((record, shared))
+            if record in candidates:
+                if record != winner and not shared:
+                    return None
+                continue
+            # The first traversal resolved each branch. Once a path enters
+            # a shared virtual ancestor of the winner, all its descendants
+            # along base edges are also base subobjects of the winner.
+            pending.extend(
+                (base, shared or (is_virtual and base in virtual_ancestors))
+                for base, is_virtual in self._class_bases[record][1]
+            )
+        return candidates[winner][1]
+
+    def _virtual_ancestors(self, record: NamePath) -> set[NamePath]:
+        pending = [record]
+        visited: set[NamePath] = set()
+        ancestors: set[NamePath] = set()
+        while pending:
+            origin = pending.pop()
+            if origin in visited:
+                continue
+            visited.add(origin)
+            entry = self._class_bases.get(origin)
+            if entry is None:
+                continue
+            for base, is_virtual in entry[1]:
+                # A virtual edge reaches the very same subobject regardless
+                # of which branch in the complete object reaches it.
+                if is_virtual:
+                    ancestors.add(base)
+                pending.append(base)
+        return ancestors
 
     def _lookup_qualified_member(
         self, scope: tuple[str, ...], part: str, function_at: int

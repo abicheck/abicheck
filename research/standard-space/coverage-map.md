@@ -1182,14 +1182,53 @@ edits have their own layout scenario.
 The standard merges type declarations by their designated type. In a
 C++20 probe where each of two bases declares its own `using Item = First`,
 GCC 14 rejects the derived lookup as ambiguous. Clang 19 and 22 accept
-it. Merging distinct aliases with the same target and using virtual-base
-dominance to select among different declarations need separate evidence.
+it. Merging distinct aliases with the same target needs separate evidence.
 Dependent bases and bases named through type aliases also need separate
 replays.
 
 ```sh
 python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup virtual-class-diamond
 python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup virtual-class-diamond --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### A derived declaration hiding a shared virtual base
+
+The readers retain the virtual flag recorded for each resolved base.
+When class lookup reaches competing type declarations, it can choose an
+overriding declaration if every path to a competing declaration enters
+a shared virtual ancestor of the overriding class. That path can
+continue through nonvirtual bases inside the shared subobject. A separate
+nonvirtual occurrence outside the shared subobject prevents this
+reduction. The class definition order narrows the search for an overriding
+class. The ancestry check supplies the evidence for the chosen binding.
+[C++ member name lookup](https://eel.is/c++draft/class.member.lookup)
+
+Three fixed routes cover a virtual diamond, a virtual base reached
+through a nonvirtual relay on the overriding side, and a declaration
+inside a common virtual subobject. Each route varies the overriding alias
+target and the callback's `noexcept` specification. Lean proves that
+removing candidates inside shared virtual ancestors preserves the selected
+declaration and that an occurrence outside those ancestors survives. It
+also proves that paths reaching the same class can share a lookup state
+when they agree on whether they entered a shared virtual ancestor.
+The exact type-pair schedule still requires 16 of the 144 comparisons
+per route. The compiler control keeps
+the same declarations and changes one virtual edge to a nonvirtual
+edge. GCC and Clang accept both base orders with the shared virtual
+subobject and reject lookup when a competing branch has its own
+nonvirtual subobject.
+The full and compact schedules agree across 108 Linux x86-64 profiles
+covering GCC 14, Clang 19 and 22, C++17/20/23, both readers and the value
+and mutable lvalue-reference transports.
+
+The replay covers one overriding class. More general dominance sets and
+unresolved or dependent base specifiers need separate evidence.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup contained-virtual-base-dominance
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup contained-virtual-base-dominance --reduced
 cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
