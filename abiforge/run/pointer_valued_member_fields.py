@@ -99,6 +99,26 @@ class Variation(Enum):
     NAMESPACED_CALLBACK = NAMESPACED_CALLBACK_HEADER
 
 
+class CallbackLookup(Enum):
+    QUALIFIED = "qualified"
+    NAMESPACE_ALIAS = "namespace-alias"
+    USING_DECLARATION = "using-declaration"
+    CHAINED_IMPORT = "chained-import"
+
+    def declarations(self, namespace: str) -> tuple[str, str | None]:
+        if self is CallbackLookup.NAMESPACE_ALIAS:
+            return f"namespace selected = ::{namespace};\n", "selected::Item"
+        if self is CallbackLookup.USING_DECLARATION:
+            return f"using ::{namespace}::Item;\n", "Item"
+        if self is CallbackLookup.CHAINED_IMPORT:
+            return (
+                f"namespace target = ::{namespace};\n"
+                "namespace selected = target;\nusing selected::Item;\n",
+                "Item",
+            )
+        return "", None
+
+
 TRANSPORTS = {"value": "", "lvalue": "&", "const-lvalue": "const &"}
 CALLBACK_VARIATIONS = {Variation.CALLBACK, Variation.NAMESPACED_CALLBACK}
 
@@ -150,6 +170,7 @@ def parameter_type(
     name: str = "",
     top_const: bool = False,
     written: bool = False,
+    imported_argument: str | None = None,
 ) -> str:
     field = _field(release, variation)
     declarator = f"{field.owner}::*{indirection}"
@@ -161,7 +182,9 @@ def parameter_type(
         argument = field.pointee
         if written and variation is Variation.NAMESPACED_CALLBACK:
             declarator = f"::{declarator}"
-            argument = "first::Item" if release.second else "::first::Item"
+            argument = imported_argument or (
+                "first::Item" if release.second else "::first::Item"
+            )
         exception_spec = " noexcept" if release.alternate else ""
         return f"int (*{declarator})({argument}){exception_spec}"
     pointers = "*" * field.depth + ("const " if field.const_pointer else "")
@@ -177,16 +200,23 @@ def build(
     indirection: str,
     *,
     variation: Variation = Variation.OWNER,
+    lookup: CallbackLookup = CallbackLookup.QUALIFIED,
 ) -> AbiSnapshot:
     root.mkdir()
     cxx = [cc, f"-std={standard}", "-pedantic-errors", "-x", "c++", "-"]
     header = root / "api.hpp"
+    namespace = "published::first" if release.second else "first"
+    import_declarations, argument = lookup.declarations(namespace)
     aliases = []
     for state in (Release(*bits) for bits in product((False, True), repeat=2)):
         alias = f"Field{state.suffix}"
-        aliases.append(
-            f"using {alias} = {parameter_type(state, '', variation=variation, written=True)};\n"
+        member = parameter_type(
+            state,
+            "",
+            variation=variation,
+            written=True,
         )
+        aliases.append(f"using {alias} = {member};\n")
         slot = f"{alias} {indirection}".rstrip()
         aliases.append(f"using Slot{state.suffix} = {slot};\n")
     suffix = release.suffix
@@ -200,6 +230,7 @@ def build(
         variation=variation,
         top_const=not indirection,
         written=True,
+        imported_argument=argument,
     )
     if variation in CALLBACK_VARIATIONS:
         literal = "true" if release.alternate else "false"
@@ -215,6 +246,7 @@ def build(
     header.write_text(
         variation.value
         + scope_start
+        + import_declarations
         + "".join(aliases)
         + f'extern "C" int {EXPORT}({spelling});\n'
         + scope_end,
@@ -322,9 +354,25 @@ def replay(
     *,
     reduced: bool = False,
     variation: Variation = Variation.OWNER,
+    lookup: CallbackLookup = CallbackLookup.QUALIFIED,
 ) -> dict:
+    if (
+        lookup is not CallbackLookup.QUALIFIED
+        and variation is not Variation.NAMESPACED_CALLBACK
+    ):
+        raise ValueError(
+            "imported callback lookup requires the namespaced callback field"
+        )
     cc = resolve_driver(cc)
-    canonical = tuple(Release(*bits) for bits in product((False, True), repeat=2))
+    representative_spelling = (
+        Spelling.PARAMETER_ALIAS
+        if lookup is CallbackLookup.QUALIFIED
+        else Spelling.DIRECT
+    )
+    canonical = tuple(
+        Release(*bits, representative_spelling)
+        for bits in product((False, True), repeat=2)
+    )
     releases = (
         canonical
         if reduced
@@ -340,7 +388,14 @@ def replay(
     }
     snapshots = {
         release: build(
-            path, cc, standard, backend, release, indirection, variation=variation
+            path,
+            cc,
+            standard,
+            backend,
+            release,
+            indirection,
+            variation=variation,
+            lookup=lookup,
         )
         for release, path in paths.items()
     }
@@ -402,8 +457,8 @@ def replay(
         )
     for (old, new), observation in rows.items():
         representative = (
-            old._replace(spelling=Spelling.PARAMETER_ALIAS),
-            new._replace(spelling=Spelling.PARAMETER_ALIAS),
+            old._replace(spelling=representative_spelling),
+            new._replace(spelling=representative_spelling),
         )
         if observation != rows[representative]:
             raise ValueError(f"{old} -> {new}: spelling changed the observation")
@@ -417,6 +472,8 @@ def replay(
         "field_qualification": variation is Variation.QUALIFICATION,
         "callback_field": variation in CALLBACK_VARIATIONS,
         "namespaced_callback_field": variation is Variation.NAMESPACED_CALLBACK,
+        "callback_lookup": lookup.value,
+        "compact_spelling": representative_spelling.value,
         "compiled_releases": len(releases),
         "executed_scenarios": len(rows),
         "compact_rows": [rows[pair] for pair in product(canonical, repeat=2)],
@@ -456,6 +513,13 @@ def main() -> None:
         const=Variation.NAMESPACED_CALLBACK,
     )
     parser.set_defaults(variation=Variation.OWNER)
+    parser.add_argument(
+        "--callback-lookup",
+        type=CallbackLookup,
+        choices=list(CallbackLookup),
+        default=CallbackLookup.QUALIFIED,
+        metavar="{qualified,namespace-alias,using-declaration,chained-import}",
+    )
     parser.add_argument("--reduced", action="store_true")
     args = parser.parse_args()
     if (
@@ -463,6 +527,11 @@ def main() -> None:
         and args.variation is not Variation.QUALIFICATION
     ):
         parser.error("const-lvalue transport requires --vary-field-qualification")
+    if (
+        args.callback_lookup is not CallbackLookup.QUALIFIED
+        and args.variation is not Variation.NAMESPACED_CALLBACK
+    ):
+        parser.error("--callback-lookup requires --vary-namespaced-callback-field")
     with tempfile.TemporaryDirectory(prefix="pointer-valued-member-fields-") as temp:
         report = replay(
             Path(temp),
@@ -472,6 +541,7 @@ def main() -> None:
             TRANSPORTS[args.transport],
             reduced=args.reduced,
             variation=args.variation,
+            lookup=args.callback_lookup,
         )
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 

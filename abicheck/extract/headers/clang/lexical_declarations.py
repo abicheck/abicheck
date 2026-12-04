@@ -9,6 +9,7 @@ from .ast_inner import ast_inner
 
 _DECLARATIONS = {"FunctionDecl", "CXXMethodDecl", "TypeAliasDecl", "TypedefDecl"}
 _ORDERED_SCOPES = {"NamespaceDecl", "CXXRecordDecl", "RecordDecl"}
+_NAMED_TARGETS = _ORDERED_SCOPES | {"EnumDecl", "TypeAliasDecl", "TypedefDecl"}
 LexicalScope = tuple[str, ...] | int
 
 
@@ -21,6 +22,7 @@ class LexicalDeclarationIndex:
         self.method_owners: dict[int, int] = {}
         self.bindings: dict[tuple[LexicalScope, str], tuple[int, str | None]] = {}
         self.opaque: dict[tuple[str, ...], int] = {}
+        self._paths_by_id: dict[str, tuple[str, ...]] = {}
         pending: list[tuple[Any, LexicalScope]] = [(root, ())]
         position = 0
         while pending:
@@ -82,19 +84,27 @@ class LexicalDeclarationIndex:
                 return None
             binding = self.bindings.get((base, name[0]))
             if binding is not None and binding[0] < function_at:
-                path = (*base, *name)
-                return path if self._path_visible(path, function_at) else None
+                return self._resolve_path((*base, *name), function_at)
         return None
 
-    def _path_visible(self, name: tuple[str, ...], function_at: int) -> bool:
-        for depth, part in enumerate(name):
-            scope = name[:depth]
+    def _resolve_path(
+        self, name: tuple[str, ...], function_at: int
+    ) -> tuple[str, ...] | None:
+        scope: tuple[str, ...] = ()
+        for part in name:
             if self.opaque.get(scope, function_at) < function_at:
-                return False
+                return None
             binding = self.bindings.get((scope, part))
             if binding is None or binding[0] >= function_at:
-                return False
-        return True
+                return None
+            _, target_id = binding
+            if target_id is None:
+                scope = (*scope, part)
+            elif (target := self._paths_by_id.get(target_id)) is not None:
+                scope = target
+            else:
+                return None
+        return scope
 
     def _record_binding(
         self, node: dict[str, Any], scope: LexicalScope, position: int
@@ -123,4 +133,17 @@ class LexicalDeclarationIndex:
                     (position, target_id if isinstance(target_id, str) else None),
                 )
         elif isinstance(scope, tuple) and kind != "UsingDecl" and isinstance(name, str):
-            self.bindings.setdefault((scope, name), (position, None))
+            decl_id = node.get("id")
+            path = (*scope, name)
+            if isinstance(decl_id, str):
+                if kind in _NAMED_TARGETS and not (
+                    node.get("isInline") or node.get("parentDeclContextId")
+                ):
+                    self._paths_by_id[decl_id] = path
+                elif kind == "NamespaceAliasDecl":
+                    target = node.get("aliasedNamespace", {}).get("id")
+                    if isinstance(target, str) and target in self._paths_by_id:
+                        # Chains point to the earlier alias by its AST ID.
+                        self._paths_by_id[decl_id] = self._paths_by_id[target]
+            target_id = decl_id if kind == "NamespaceAliasDecl" else None
+            self.bindings.setdefault((scope, name), (position, target_id))

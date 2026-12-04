@@ -960,13 +960,32 @@ cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
 
+The namespaced replay also checks three explicit lookup routes. A namespace
+alias, a type using-declaration, and a using-declaration through a chain of
+namespace aliases all select one of the same two records. Both readers use
+the compiler's declaration IDs to retain the selected type. The compact
+schedule keeps the directly written declarator so each of its 16 pairs
+still exercises lookup. Whole-parameter and member-pointer aliases supply
+the equivalent spellings in the 144-pair replay. Lean verifies the same
+exact transitions and observations for all three routes. The full and
+compact schedules agree in all 108 profiles, with 36 compiler, standard,
+reader and transport configurations for each lookup route.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup chained-import
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup chained-import --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
 Joint edits to depth and owner, interactions between depth and const,
-field depths beyond two, and combinations of callback fields with
-other parameter transports or qualifiers require separate replays.
-Relative names introduced through namespace aliases or using-declarations
-require separate lookup evidence.
-In a Clang 19 C++20 probe, retargeting either form between the two
-same-named records still gives `NO_CHANGE` with both readers.
+field depths beyond two, switching the lookup route between releases,
+and other transports or qualifiers require separate replays. A Clang 19
+C++20 probe retargets a using-directive between the same-named records.
+Both readers still return `NO_CHANGE` on that probe.
+Another probe changes only the callback argument spelling inside a public
+type alias. The compiler confirms the same alias type. Clang reports
+`TYPEDEF_BASE_CHANGED`, while CastXML reports `NO_CHANGE`.
 
 ## Loader and C++ runtime crosswalk
 

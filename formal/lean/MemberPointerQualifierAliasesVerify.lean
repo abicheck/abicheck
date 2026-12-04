@@ -48,6 +48,17 @@ def verify (receipt : Json) : Except String Unit := do
   let fieldQualification ← optionalBool receipt "field_qualification"
   let callbackField ← optionalBool receipt "callback_field"
   let namespacedCallbackField ← optionalBool receipt "namespaced_callback_field"
+  let lookup ← match receipt.getObjVal? "callback_lookup" with
+    | .ok json => fromJson? (α := String) json
+    | .error _ => pure "qualified"
+  let usesImport := lookup != "qualified"
+  unless lookup ∈ ["qualified", "namespace-alias", "using-declaration", "chained-import"] do
+    throw s!"unsupported callback lookup {lookup}"
+  if usesImport then
+    unless namespacedCallbackField do
+      throw "imported callback lookup requires a namespaced callback scope"
+    unless (← receipt.getObjValAs? Nat "compact_spelling") == 2 do
+      throw "imported callback lookup requires directly written compact rows"
   let (transport, constLvalue) ← pointerTransport receipt
   if (variesFieldDepth || fieldQualification || callbackField) && !pointerField then
     throw "field variation requires a pointer-valued data-member replay"
@@ -76,7 +87,8 @@ def verify (receipt : Json) : Except String Unit := do
   let (counts, observations) :=
     if methodMember || transport.spelling != "*" then
       let reference := AbiLean.MemberMethodPointerQualifierAliases.reference
-      let compact := AbiLean.MemberMethodPointerQualifierAliases.compact
+      let compact := if usesImport then AbiLean.PointerValuedMemberFields.directCompact
+        else AbiLean.MemberMethodPointerQualifierAliases.compact
       let observe := if pointerField then
         let variation := if fieldQualification then
           AbiLean.PointerValuedMemberFields.Variation.qualification

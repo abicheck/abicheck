@@ -4,7 +4,7 @@ namespace AbiLean.PointerValuedMemberFields
 
 open AbiLean.MemberPointerQualifierAliases (Observation)
 open AbiLean.MemberMethodPointerQualifierAliases
-  (State Scenario Key Transport compact representative typesKey keys_complete
+  (State Scenario Key Transport compact representative typesKey keys keys_complete
     minimum_exact_pairs_of_injective_type)
 
 inductive Variation where
@@ -72,6 +72,17 @@ theorem compaction_preserves_observation (variation : Variation) (transport : Tr
       observe variation transport constLvalue row :=
   ⟨representative (typesKey row),
     List.mem_map_of_mem representative (keys_complete (typesKey row)), rfl⟩
+
+def directRepresentative (key : Key) : Scenario := ((key.1, .direct), (key.2, .direct))
+def directCompact : List Scenario := keys.map directRepresentative
+
+theorem direct_compaction_preserves_observation (transport : Transport) (row : Scenario) :
+    ∃ kept ∈ directCompact, observe .namespacedCallback transport false kept =
+      observe .namespacedCallback transport false row :=
+  ⟨directRepresentative (typesKey row),
+    List.mem_map_of_mem directRepresentative (keys_complete (typesKey row)), rfl⟩
+
+theorem direct_compact_size : directCompact.length = 16 := by decide
 
 theorem changing_type_rejects_function_pointer (variation : Variation) (transport : Transport)
     (constLvalue : Bool) (key : Key) (different : key.1 ≠ key.2) :

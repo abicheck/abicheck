@@ -12,6 +12,7 @@ import pytest
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.run.pointer_valued_member_fields import (
     EXPORT,
+    CallbackLookup,
     Release,
     Spelling,
     Variation,
@@ -23,7 +24,7 @@ from abiforge.run.single_factors import inspect, run
 from tests._abicheck_subprocess import abicheck_command
 from tests._callable_alias_reports import require_modern_clang
 
-REPLAYS = [
+QUALIFIED_REPLAYS = [
     pytest.param(Variation.OWNER, "", id="owner-value"),
     pytest.param(Variation.OWNER, "&", id="owner-lvalue"),
     pytest.param(Variation.DEPTH, "", id="depth-value"),
@@ -36,16 +37,31 @@ REPLAYS = [
     pytest.param(Variation.NAMESPACED_CALLBACK, "", id="namespaced-callback-value"),
     pytest.param(Variation.NAMESPACED_CALLBACK, "&", id="namespaced-callback-lvalue"),
 ]
+REPLAYS = [
+    pytest.param(*case.values, CallbackLookup.QUALIFIED, id=case.id)
+    for case in QUALIFIED_REPLAYS
+] + [
+    pytest.param(
+        Variation.NAMESPACED_CALLBACK,
+        indirection,
+        lookup,
+        id=f"{lookup.value}-{transport}",
+    )
+    for lookup in CallbackLookup
+    if lookup is not CallbackLookup.QUALIFIED
+    for transport, indirection in (("value", ""), ("lvalue", "&"))
+]
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize(("variation", "indirection"), REPLAYS)
+@pytest.mark.parametrize(("variation", "indirection", "lookup"), REPLAYS)
 def test_pointer_valued_member_field_schedule(
     tmp_path: Path,
     backend: str,
     indirection: str,
     variation: Variation,
+    lookup: CallbackLookup,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     require_modern_clang(tmp_path, monkeypatch)
@@ -54,7 +70,13 @@ def test_pointer_valued_member_field_schedule(
     reduced = tmp_path / "compact"
     reduced.mkdir()
     full = replay(
-        tmp_path, "clang++", "c++20", backend, indirection, variation=variation
+        tmp_path,
+        "clang++",
+        "c++20",
+        backend,
+        indirection,
+        variation=variation,
+        lookup=lookup,
     )
     compact = replay(
         reduced,
@@ -64,6 +86,7 @@ def test_pointer_valued_member_field_schedule(
         indirection,
         reduced=True,
         variation=variation,
+        lookup=lookup,
     )
     assert (full["compiled_releases"], full["executed_scenarios"]) == (12, 144)
     assert (compact["compiled_releases"], compact["executed_scenarios"]) == (4, 16)
@@ -72,12 +95,13 @@ def test_pointer_valued_member_field_schedule(
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize(("variation", "indirection"), REPLAYS)
+@pytest.mark.parametrize(("variation", "indirection", "lookup"), REPLAYS)
 def test_pointer_valued_member_fields_live_and_saved(
     tmp_path: Path,
     backend: str,
     indirection: str,
     variation: Variation,
+    lookup: CallbackLookup,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     require_modern_clang(tmp_path, monkeypatch)
@@ -99,6 +123,7 @@ def test_pointer_valued_member_fields_live_and_saved(
             release,
             indirection,
             variation=variation,
+            lookup=lookup,
         )
         save_snapshot(snapshot, root / "snapshot.json")
     for left, right, a, b in ((old, new, before, after), (new, old, after, before)):
