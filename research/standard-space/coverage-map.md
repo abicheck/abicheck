@@ -341,7 +341,7 @@ python -m abiforge.run.member_pointer_base_adjustment references.json --backend 
 The reference-alias replay compares three spellings on stable ELF exports.
 It uses the whole parameter alias `api::FieldArgument`, a reference around the
 member-pointer alias `api::Field const&`, and a fully spelled declarator
-`int ::api::D::*const &`. A frozen executable imports fifteen test exports. The
+`int ::api::D::*const &`. A frozen executable imports sixteen compared exports. The
 compiler checks their exact function types, and the frozen client produces
 the same values through all three spellings whenever the effective types
 agree. The other transitions compare the declarations and report the changed
@@ -353,8 +353,9 @@ file scope. The last path checks the owner against visible named records.
 It accepts builtin leaves and named record or enum leaves visible through
 ordinary namespace paths. This includes scalar fields, array elements and
 simple method results and arguments, each optionally through one pointer
-or lvalue or rvalue reference. It retains element cv-qualification, an
-unknown outer bound and positive fixed bounds in order.
+or lvalue or rvalue reference. One nesting level of free-function pointer
+arguments is supported when the callback itself has simple leaves. It retains
+element cv-qualification, an unknown outer bound and positive fixed bounds in order.
 CastXML uses its structural reference kind and Clang's complete type joined to the same
 export parameter, which preserves the method qualifiers the XML can omit.
 Clang counts ordinary pointer levels separately from `::*` and distinguishes
@@ -395,6 +396,14 @@ companion method crosses record identity in its result with pointer
 versus rvalue reference, holding its lvalue reference argument fixed. It
 returns the member marker 23 or 31. A pointer in either part of the
 prototype leaves the exported parameter's outer pointer depth unchanged.
+The callback control calls a function from the frozen client. It crosses
+`int` and `long` in the callback signature with potentially throwing and
+`noexcept` forms. The receiver passes 17 in the `int` state and 8589934609
+in the `long` state. It passes a named record by const reference in both,
+and catches the requested exception on the throwing path. The raw spelling
+also uses top-level const on the callback pointer and an explicit noexcept
+literal. The exported call returns a distinct marker in each matching state, and
+the outer method's qualifiers and pointer depth remain stable.
 Snapshots without the optional type evidence need a new extraction to gain it.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerReferenceAliases.lean)
@@ -403,6 +412,8 @@ release. One changes the scalar and array element types, selects the nominal
 array element, selects the outer bound of the bound control and changes the
 method result. The other changes array shape, owners, outer reference
 category and method qualifiers, and selects the method argument type.
+The callback control uses the first bit for argument width and the second
+for the exception specification.
 Both bits reach the one-dimensional array control, the bound control, each
 named-array control and the method signature. Each has four combinations.
 The Lean model witnesses all four method edit masks and proves that a
@@ -410,6 +421,8 @@ schedule covering the exact observations must include a joint result and
 argument edit. The four shapes of the inner argument already require all
 16 ordered type pairs under the exact-type observation. The four result
 types also require 16 pairs under the same observation.
+The callback's four types require the same 16 endpoint pairs when observed
+in isolation.
 Sixteen of 144 ordered comparisons are
 necessary and sufficient to preserve the exact old and new parameter types,
 changed exports and available runtime observations. The theorem holds for
@@ -418,8 +431,8 @@ observations match in all 18 tested configurations across GCC 14, Clang 19,
 Clang 22, C++17, C++20, C++23 and both
 header readers on Linux x86-64. Independently varying the controls that share
 a state bit, dependent bounds and leaf types, alias lookup for named
-leaves, complex declarators, and deeper indirection inside the method
-prototype or around the member pointer require separate evidence.
+leaves, grouped callback results, more callback nesting, and deeper
+indirection around the member pointer require separate evidence.
 Passing the member pointer by value is also a separate profile.
 
 The compiler stays fixed within each schedule. In a separate C++20 probe

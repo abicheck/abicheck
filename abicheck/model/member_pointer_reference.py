@@ -6,7 +6,9 @@ from __future__ import annotations
 import re
 from typing import NamedTuple
 
+from .callback_noexcept import direct_callback_exception_spec
 from .fundamental_type import is_fundamental_type_spelling
+from .signature_token_scan import _split_top_level_commas
 
 _QUALIFIED_NAME = r"(?:::)?[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*"
 _BUILTIN = r"[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*"
@@ -29,7 +31,7 @@ _ARRAY_REFERENCE = re.compile(
 )
 _METHOD_REFERENCE = re.compile(
     rf"(?P<base>{_ATOM}(?:\s*(?:&&?|\*\s*{_CV}))?)\s*\(\s*{_SLOT}\s*\)\s*"
-    rf"\((?P<args>[^()]*)\)\s*(?P<method_cv>{_CV})(?P<method_ref>&&?)?"
+    rf"\((?P<args>(?:[^()]|\([^()]*\))*)\)\s*(?P<method_cv>{_CV})(?P<method_ref>&&?)?"
     r"(?:\s*(?P<spec>noexcept)(?:\(\s*(?P<literal>true|false|0|1)\s*\))?)?"
 )
 
@@ -89,10 +91,12 @@ def _leaf(
     return f"{base} *{qualifiers}", name
 
 
-def _arguments(spelling: str) -> tuple[str, tuple[str, ...]] | None:
+def _arguments(
+    spelling: str, *, allow_callback: bool = False
+) -> tuple[str, tuple[str, ...]] | None:
     if spelling.strip() in {"", "void"}:
         return "", ()
-    parameters = [part.strip() for part in spelling.split(",")]
+    parameters = [part.strip() for part in _split_top_level_commas(spelling)]
     rendered = []
     named_types = []
     for index, param in enumerate(parameters):
@@ -100,13 +104,37 @@ def _arguments(spelling: str) -> tuple[str, tuple[str, ...]] | None:
             rendered.append(param)
             continue
         leaf = _leaf(param, by_value_argument=True)
-        if leaf is None:
-            return None
-        written, name = leaf
-        rendered.append(written)
-        if name is not None:
-            named_types.append(name)
+        if leaf is not None:
+            written, name = leaf
+            rendered.append(written)
+            if name is not None:
+                named_types.append(name)
+        else:
+            if not allow_callback or (callback := _callback_argument(param)) is None:
+                return None
+            written, names = callback
+            rendered.append(written)
+            named_types.extend(names)
     return ", ".join(rendered), tuple(named_types)
+
+
+def _callback_argument(spelling: str) -> tuple[str, tuple[str, ...]] | None:
+    callback = direct_callback_exception_spec(spelling)
+    if callback is None:
+        return None
+    declarator, nonthrowing = callback
+    # The direct callback parser emits a flat result and a grouped (*) declarator.
+    result, _, arguments = declarator.partition(" (*)(")
+    leaf = _leaf(result)
+    parameters = _arguments(arguments[:-1])
+    if leaf is None or parameters is None:
+        return None
+    base, name = leaf
+    rendered, named_parameters = parameters
+    names = (name, *named_parameters) if name is not None else named_parameters
+    separator = "" if base.endswith(("*", "&")) else " "
+    spec = " noexcept" if nonthrowing else ""
+    return f"{base}{separator}(*)({rendered}){spec}", names
 
 
 def direct_member_pointer_reference(
@@ -117,6 +145,7 @@ def direct_member_pointer_reference(
     The caller must establish the owner and all named leaves. An unknown
     outer array bound and positive fixed bounds stay in declarator order.
     Simple method results and arguments may include one indirection each.
+    A method argument may also be a pointer to a function with simple leaves.
     """
     if "::*" not in spelling:
         return None
@@ -143,7 +172,7 @@ def direct_member_pointer_reference(
         return DirectMemberPointerReference(
             owner, outer_ref, f"{base} {pointer}", named_types
         )
-    parsed_arguments = _arguments(method["args"])
+    parsed_arguments = _arguments(method["args"], allow_callback=True)
     if parsed_arguments is None:
         return None
     args, named_arguments = parsed_arguments

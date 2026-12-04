@@ -48,6 +48,13 @@ def inner_argument_type(release: Release) -> str:
     return types[release.field][release.method]
 
 
+def callback_type(release: Release) -> str:
+    arg = "long" if release.field else "int"
+    return f"int (*)({arg}, bool, const element::Record &)" + (
+        " noexcept" if release.method else ""
+    )
+
+
 def expected_types(release: Release) -> dict[str, str]:
     field = "long" if release.field else "int"
     owner = "control::D" if release.method else "api::D"
@@ -83,6 +90,9 @@ def expected_types(release: Release) -> dict[str, str]:
             f"const {elements}::Record {result_indirection}(api::D::*&&)"
             "(const element::Record &) const & noexcept"
         ),
+        "invoke_callback": (
+            f"int (api::D::*const &)(int, {callback_type(release)}, int) const & noexcept"
+        ),
     }
 
 
@@ -103,6 +113,9 @@ def build(
     result_indirection = "&&" if release.method else "*"
     inner_argument = inner_argument_type(release)
     pointer_argument = inner_argument.endswith("*")
+    callback_input = "long" if release.field else "int"
+    callback_value = "8589934609L" if release.field else "17"
+    callback_nothrow = "true" if release.method else "false"
     params = {
         "read_field": ("Field const&", "FieldArgument"),
         "invoke_owner": ("Method const&", "OwnerArgument"),
@@ -119,6 +132,7 @@ def build(
         "invoke_named": ("NamedMethod const&", "NamedMethodArgument"),
         "invoke_inner_argument": ("InnerMethod const&", "InnerMethodArgument"),
         "invoke_inner_result": ("ResultMethod&&", "ResultMethodArgument"),
+        "invoke_callback": ("CallbackMethod const&", "CallbackMethodArgument"),
     }
     aliases = {fn: f"api::{whole_alias}" for fn, (_, whole_alias) in params.items()}
     public = aliases
@@ -141,6 +155,10 @@ def build(
             public["invoke_inner_argument"] = public["invoke_inner_argument"].replace(
                 " *)", " *const)"
             )
+        public["invoke_callback"] = public["invoke_callback"].replace(
+            callback_type(release).replace("element::", "::element::"),
+            f"int (*const)({callback_input}, bool, const ::element::Record &) noexcept({callback_nothrow})",
+        )
     declarations = "\n".join(
         f'extern "C" int {fn}({param});' for fn, param in public.items()
     )
@@ -159,6 +177,8 @@ struct D {{
     int read(int) const {{ return 31; }}
 }}; }}
 namespace api {{
+using CallbackInput = {callback_input};
+using Callback = int (*)(CallbackInput, bool, const element::Record&) noexcept({callback_nothrow});
 struct D {{
     int value = 23;
     long wide = 37;
@@ -204,6 +224,16 @@ struct D {{
             return static_cast<Result>(value);
         }}
     }}
+    int relay_callback(int first, Callback callback, int last) const & noexcept {{
+        CallbackInput input = {callback_value};
+        const element::Record probe{{41}};
+        int initial = callback(input, false, probe);
+        try {{
+            return first + initial + callback(input, true, probe) + last;
+        }} catch (int) {{
+            return first + initial + last + 50;
+        }}
+    }}
 }};
 using Owner = {owner};
 using Field = {field} D::*;
@@ -229,6 +259,7 @@ using InnerArgument = {inner_argument};
 using InnerResult = const {elements}::Record {result_indirection};
 using InnerMethod = const element::Record& (D::*)(InnerArgument) const & noexcept;
 using ResultMethod = const {elements}::Record {result_indirection} (D::*)(const element::Record&) const & noexcept;
+using CallbackMethod = int (D::*)(int, Callback, int) const & noexcept;
 using ArrayArgument = Array const&;
 using MatrixArgument = Matrix&&;
 using RankArgument = Rank const&;
@@ -240,8 +271,10 @@ using ScalarArgument = Scalar const&;
 using NamedMethodArgument = NamedMethod const&;
 using InnerMethodArgument = InnerMethod const&;
 using ResultMethodArgument = ResultMethod&&;
+using CallbackMethodArgument = CallbackMethod const&;
 }}
 {declarations}
+extern "C" void set_probe_callback(const void*);
 namespace late_element {{ using namespace element; }}
 extern "C" int earlier_element(const late_element::Record (::api::D::*const &)[2]);
 extern "C" int earlier_method(element::Record (api::D::*const &)
@@ -275,10 +308,20 @@ namespace late_element {{ struct Record {{ int marker; }}; }}
         "api::D receiver; return (receiver.*value)(7, api::Input::second, {11}).marker;",
         f"api::D receiver; element::Record probe{{41}}; return {argument_read};",
         f"api::D receiver; return (receiver.*value)({{41}}){result_member_access}marker;",
+        "api::D receiver; return (receiver.*value)(3, saved_callback, 7);",
     )
     provider = "\n".join(
         f'extern "C" int {fn}({param} value) {{ {body} }}'
         for (fn, param), body in zip(aliases.items(), bodies, strict=True)
+    )
+    provider = (
+        """
+static api::Callback saved_callback;
+extern "C" void set_probe_callback(const void* slot) {
+    saved_callback = *static_cast<const api::Callback*>(slot);
+}
+"""
+        + provider
     )
     provider += """
 extern "C" int earlier_element(const element::Record (api::D::*const &value)[2]) {
@@ -321,6 +364,12 @@ static_assert(!__is_same(element::Record, control::Record));
 static_assert(sizeof(element::Code) == sizeof(control::Code));
 static_assert(alignof(element::Code) == alignof(control::Code));
 static_assert(!__is_same(element::Code, control::Code));
+template<bool NoThrow>
+static int frozen_callback(api::CallbackInput input, bool request,
+                           const element::Record& probe) noexcept(NoThrow) {{
+    if constexpr (!NoThrow) {{ if (request) throw 7; }}
+    return (input > 100 ? 29 : 17) + (probe.marker == 41 ? 0 : 100);
+}}
 int main() {{
     api::Field field = &api::D::{field_member};
     api::Method method = &api::Owner::read;
@@ -341,7 +390,10 @@ int main() {{
     api::NamedMethod named_method = &api::D::named<api::Result, api::Input>;
     api::InnerMethod inner_method = &api::D::relay_argument<api::InnerArgument>;
     api::ResultMethod result_method = &api::D::relay_result<api::InnerResult, api::Result>;
-    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
+    api::CallbackMethod callback_method = &api::D::relay_callback;
+    api::Callback callback = &frozen_callback<{callback_nothrow}>;
+    set_probe_callback(&callback);
+    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
                 read_category(static_cast<api::CategoryArgument>(category)),
                 invoke_exception(static_cast<api::ExceptionArgument>(exception)),
                 read_array(array), read_matrix(static_cast<api::MatrixArgument>(matrix)),
@@ -350,12 +402,15 @@ int main() {{
                 read_named_enum(static_cast<api::NamedCodeArgument>(named_code)),
                 read_named_scalar(scalar), invoke_named(named_method),
                 invoke_inner_argument(inner_method),
-                invoke_inner_result(static_cast<api::ResultMethodArgument>(result_method)));
+                invoke_inner_result(static_cast<api::ResultMethodArgument>(result_method)),
+                invoke_callback(callback_method));
 }}
 """,
     )
     imports = run(["nm", "-u", "client"], root).stdout
-    if not public.keys() <= {line.split()[-1] for line in imports.splitlines()}:
+    if not {*public, "set_probe_callback"} <= {
+        line.split()[-1] for line in imports.splitlines()
+    }:
         raise ValueError(
             f"{release}: the frozen client does not import every test export"
         )
@@ -399,6 +454,7 @@ def replay(
         snapshots[release] = build(path, cc, standard, backend, release)
     rows = {}
     named_record_values = ((23, 41), (31, 43))
+    callback_values = ((77, 44), (89, 68))
     for old, new in schedule if reduced else product(releases, repeat=2):
         judgement = CHECKER.judge(snapshots[old], snapshots[new])
         findings = sorted(
@@ -441,6 +497,7 @@ def replay(
                 41,
                 34 if inner_argument_type(old).endswith("*") else 23,
                 31 if old.field else 23,
+                callback_values[old.field][old.method],
             )
             if client != expected:
                 raise ValueError(
