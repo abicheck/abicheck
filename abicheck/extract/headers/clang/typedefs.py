@@ -103,6 +103,7 @@ _RETURN_ALIAS_INDIRECTION: dict[str, ReturnIndirection] = {
 _RETURN_ALIAS_MODIFIERS = {
     "QualType",
     "ConstantArrayType",
+    "IncompleteArrayType",
 } | _RETURN_ALIAS_INDIRECTION.keys()
 
 
@@ -141,6 +142,8 @@ def _return_alias_modifier(node: dict[str, Any]) -> AliasReturnModifier | None:
     if kind == "ConstantArrayType":
         extent = node.get("size")
         return extent if type(extent) is int and extent > 0 else None
+    if kind == "IncompleteArrayType":
+        return "[]"
     spelling = node.get("qualifiers")
     qualifiers = tuple(spelling.split()) if isinstance(spelling, str) else ()
     if qualifiers and set(qualifiers) <= {"const", "volatile"}:

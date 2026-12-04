@@ -19,7 +19,7 @@ _CALLABLE_POINTER_TAIL = re.compile(
 )
 
 ReturnIndirection = Literal["*", "&", "&&"]
-AliasReturnModifier = ReturnIndirection | int | tuple[str, ...]
+AliasReturnModifier = ReturnIndirection | Literal["[]"] | int | tuple[str, ...]
 
 
 class PackIndexReturn(NamedTuple):
@@ -96,10 +96,10 @@ def _compose_callable(
             continue
         elif reference:
             return None
-        elif isinstance(modifier, int):
-            if modifier <= 0:
+        elif isinstance(modifier, int) or modifier == "[]":
+            if isinstance(modifier, int) and modifier <= 0:
                 return None
-            suffix = f"[{modifier}]" + suffix
+            suffix = ("[]" if modifier == "[]" else f"[{modifier}]") + suffix
             is_array = True
         else:
             if cv:

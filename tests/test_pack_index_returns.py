@@ -47,6 +47,9 @@ def test_castxml_pack_return_tracks_ordered_alias_modifiers() -> None:
         "stacked": Element("Typedef", type="second_modifier"),
         "unbounded": Element("ArrayType", type="selected", min="0", max=""),
         "incomplete": Element("Typedef", type="unbounded"),
+        "incomplete_ref": Element("ReferenceType", type="incomplete"),
+        "missing_bound": Element("ArrayType", type="selected", min="0"),
+        "malformed": Element("Typedef", type="missing_bound"),
         "pointer": Element("PointerType", type="selected"),
         "pointee_alias": Element("Typedef", type="pointer"),
         "cycle_a": Element("Typedef", type="cycle_b"),
@@ -57,8 +60,9 @@ def test_castxml_pack_return_tracks_ordered_alias_modifiers() -> None:
     assert pack_index_return_type(ctx, "qualified") == "int (*const)(char)"
     assert pack_index_return_type(ctx, "modified") == "int (*const)(char)"
     assert pack_index_return_type(ctx, "stacked") == "int (*const *)(char)"
+    assert pack_index_return_type(ctx, "incomplete_ref") == "int (*(&)[])(char)"
     assert pack_index_parameter_type(ctx, "alias") is None
-    for unresolved in ("incomplete", "cycle_a", "pack"):
+    for unresolved in ("malformed", "cycle_a", "pack"):
         assert pack_index_return_type(ctx, unresolved) is None
     ctx.vector_spellings["pack"] = "int"
     assert pack_index_return_type(ctx, "pointee_alias") == "int *"

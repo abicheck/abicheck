@@ -760,8 +760,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     ),
     97: GenerationSpellingChange("Record IDs and callback ABI; no rewrite."),
     98: GenerationSpellingChange(
-        "Large PE export tables and full decorated names. Truncated names and missing "
-        "ordinals cannot be reconstructed from old snapshots; re-dump the DLL."
+        "Large PE export tables and full decorated names. Truncated names and missing ordinals cannot be reconstructed from old snapshots; re-dump the DLL."
     ),
     99: GenerationSpellingChange("PE data exports become variables; re-dump for kind."),
     100: GenerationSpellingChange("Optional ELF VMI base access; no rewrite."),
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     128: GenerationSpellingChange("Re-dump for callable signedness transforms."),
     129: GenerationSpellingChange("Re-dump for pack-indexed callable slots."),
     130: GenerationSpellingChange("Re-dump for the combined C++ callable evidence."),
+    131: GenerationSpellingChange("Re-dump pack-indexed arrays of unknown bound."),
 }

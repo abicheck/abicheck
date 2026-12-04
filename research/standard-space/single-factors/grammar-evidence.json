@@ -856,6 +856,14 @@
         "minimum": 16
       }
     ],
+    "indexed-callable-array-returns": [
+      {
+        "proof": "formal/lean/AbiLean/PackIndexArrayReturns.lean#minimum_rows",
+        "observation": "Ordered selected callback identities, array bounds and return findings for all three exports",
+        "reference": 64,
+        "minimum": 16
+      }
+    ],
     "indexed-return-types": [
       {
         "proof": "formal/lean/AbiLean/PackIndexing.lean#minimum_rows",
@@ -11832,6 +11840,21 @@
         "Debian clang version 22.1.8 (4) / clang"
       ],
       "schedule": "indexed-reference-alias-returns"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "pack-index-specifier"
+      ],
+      "runner": "abiforge/run/pack_index_array_returns.py",
+      "arguments": [],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang"
+      ],
+      "schedule": "indexed-callable-array-returns"
     },
     {
       "edition": "c++26",

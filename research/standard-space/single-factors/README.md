@@ -3533,12 +3533,41 @@ retains **16 of 64 per-export observations** for the tagged reference
 profiles, the ordered declared return types, and `FUNC_RETURN_CHANGED`.
 Both schedules compile every release state. The four profile tags retain
 each written reference pair even where they yield the same reference
-kind. Other contexts, including C++-linkage overloads and dependent or
-incomplete array bounds, have separate coverage obligations.
+kind. C++-linkage overloads and dependent array bounds have separate
+coverage obligations.
 
 ```sh
 python -m abiforge.run.pack_index_returns pack-reference-aliases.json --reference-aliases --backend clang
 python -m abiforge.run.pack_index_returns pack-reference-aliases-compact.json --reference-aliases --backend castxml --reduced
+```
+
+#### Pack-selected callbacks in arrays with an unknown outer bound
+
+C++26 pack indexing selects a callback returning `int` or `long`. A
+two-dimensional array alias holds the callbacks. The outer bound is either
+unknown or `3` and the inner bound is `2`. Each release exports a pointer,
+lvalue reference and rvalue reference to the array under stable C symbols.
+Clang and CastXML retain both dimensions and the complete callable type.
+The compiler checks each type and rejects exact identity with the types for
+either single-axis edit. A separate namespace supplies a same-named array
+alias with a fixed type and unknown bound.
+
+The [Lean proof](../../../formal/lean/AbiLean/PackIndexArrayReturns.lean#minimum_rows)
+requires **16 of 64 ordered release comparisons per frontend**, each covering
+all three exports. Four type-and-bound states give four identities, four
+callback-only edits, four bound-only edits and four joint edits. Keeping
+only identities and single-axis edits leaves four ordered pairs uncovered.
+The compact schedule drops equivalent index spellings. Both schedules
+compile all eight release spellings and verify the exact ordered types and
+return findings. Live and saved CLI comparisons recompile the reported
+types. A changed bound here distinguishes the exposed C++ function type.
+The experiment observes declaration compatibility and stable ELF symbol
+names. It leaves runtime calling behavior, other targets and dependent
+bounds outside the observation.
+
+```sh
+python -m abiforge.run.pack_index_array_returns pack-array-returns.json --backend clang
+python -m abiforge.run.pack_index_array_returns pack-array-returns-compact.json --backend castxml --reduced
 ```
 
 ### C++26 pack-index expressions
