@@ -21,6 +21,8 @@ _ALIAS_REFERENCE = re.compile(
     r"(?P<after>(?:\s+(?:const|volatile)\b)*)\s*(?P<ref>&&?)"
 )
 _REFERENCE_KIND = {"&": "LValueReferenceType", "&&": "RValueReferenceType"}
+_RECORD_KINDS = {"CXXRecordDecl", "RecordDecl"}
+_NAMED_KINDS = _RECORD_KINDS | {"EnumDecl"}
 
 
 class MemberPointerParameterFacts(TypedDict, total=False):
@@ -37,7 +39,7 @@ class MemberPointerReferences:
         self._by_id: dict[str, dict[str, Any]] = {}
         self._direct: dict[tuple[str, ...], dict[str, Any]] = {}
         self._named_types: dict[str, str] = {}
-        self._record_names: set[str] = set()
+        self._named_kinds: dict[str, str] = {}
         self._indexed = False
 
     def _index_aliases(self) -> None:
@@ -45,11 +47,10 @@ class MemberPointerReferences:
             alias_id = node.get("id")
             if not isinstance(alias_id, str):
                 continue
-            if node.get("kind") in {"CXXRecordDecl", "RecordDecl", "EnumDecl"}:
+            if (kind := node.get("kind")) in _NAMED_KINDS:
                 qualified = "::".join(name)
                 self._named_types[alias_id] = qualified
-                if node.get("kind") != "EnumDecl":
-                    self._record_names.add(qualified)
+                self._named_kinds[qualified] = kind
                 continue
             if (evidence := member_pointer_owner_id(node)) is None:
                 continue
@@ -68,14 +69,20 @@ class MemberPointerReferences:
             return None
         if not self._indexed:
             self._index_aliases()
-        if reference.owner not in self._record_names:
+        if self._named_kinds.get(reference.owner) not in _RECORD_KINDS:
             return None
+        names = [reference.owner]
+        if reference.named_element is not None:
+            if reference.named_element not in self._named_kinds:
+                return None
+            names.append(reference.named_element)
         if self._lexical is None:
             self._lexical = LexicalDeclarationIndex(self._root)
         return (
             reference
-            if self._lexical.file_scope_name_visible(
-                tuple(reference.owner.split("::")), function
+            if all(
+                self._lexical.file_scope_name_visible(tuple(name.split("::")), function)
+                for name in names
             )
             else None
         )

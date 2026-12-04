@@ -41,22 +41,28 @@ def boundShape (state : State) : String :=
 
 def parameters (state : State) : List String :=
   let bound := "int (api::D::*const &)" ++ boundShape state
+  let elements := if state.1 then "control" else "element"
+  let extent := if state.2 then "[3]" else "[2]"
+  let namedRecord := "const " ++ elements ++ "::Record (api::D::*const &)" ++ extent
+  let namedCode := elements ++ "::Code (api::D::*&&)" ++ extent
   if state.2 then
     [if state.1 then "long api::D::*const &" else "int api::D::*const &",
       "int (control::D::*const &)(int) const", "int api::D::*&&",
       "int (api::D::*&&)() const && noexcept",
       if state.1 then "long (api::D::*const &)[3]" else "int (api::D::*const &)[3]",
       "int (api::D::*&&)[3][2]", "int (api::D::*const &)[2][3]",
-      "int (control::D::*&)[2]", bound]
+      "int (control::D::*&)[2]", bound, namedRecord, namedCode]
   else
     [if state.1 then "long api::D::*const &" else "int api::D::*const &",
       "int (api::D::*const &)(int) const", "int api::D::*&", "int (api::D::*&&)() const &",
       if state.1 then "long (api::D::*const &)[2]" else "int (api::D::*const &)[2]",
-      "int (api::D::*&&)[2][3]", "int (api::D::*const &)[6]", "int (api::D::*&)[2]", bound]
+      "int (api::D::*&&)[2][3]", "int (api::D::*const &)[6]", "int (api::D::*&)[2]", bound,
+      namedRecord, namedCode]
 
 def names : List String :=
   ["read_field", "invoke_owner", "read_category", "invoke_exception",
-    "read_array", "read_matrix", "read_rank", "read_array_owner", "read_bound"]
+    "read_array", "read_matrix", "read_rank", "read_array_owner", "read_bound",
+    "read_named_record", "read_named_enum"]
 
 /- The C++17 profile passes a null pointer in the bound control. C++20 and later
    use a pointer to the matching member, including the unknown-bound form. -/
@@ -70,7 +76,9 @@ def projected (useMember : Bool) (key : Key) :
     some [if key.1.1 then 37 else 23, if key.1.2 then 31 else 23, 23, 23,
       if key.1.2 then 37 else 23, if key.1.2 then 31 else 37, 41,
       if key.1.2 then 31 else 23,
-      if useMember then (if key.1.2 then 41 else 23) else 0] else none
+      if useMember then (if key.1.2 then 41 else 23) else 0,
+      if key.1.1 then (if key.1.2 then 43 else 31) else (if key.1.2 then 41 else 23),
+      if key.1.2 then 41 else 23] else none
   (before, after, changed, client)
 
 def observe (useMember : Bool) (row : Scenario) := projected useMember (layout row)

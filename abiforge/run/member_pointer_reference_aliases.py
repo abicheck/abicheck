@@ -48,6 +48,7 @@ def expected_types(release: Release) -> dict[str, str]:
     extent = 3 if release.method else 2
     matrix = "[3][2]" if release.method else "[2][3]"
     rank = "[2][3]" if release.method else "[6]"
+    elements = "control" if release.field else "element"
     return {
         "read_field": f"{field} api::D::*const &",
         "invoke_owner": f"int ({owner}::*const &)(int) const",
@@ -58,6 +59,8 @@ def expected_types(release: Release) -> dict[str, str]:
         "read_rank": f"int (api::D::*const &){rank}",
         "read_array_owner": f"int ({owner}::*&)[2]",
         "read_bound": f"int (api::D::*const &){bound_shape(release)}",
+        "read_named_record": f"const {elements}::Record (api::D::*const &)[{extent}]",
+        "read_named_enum": f"{elements}::Code (api::D::*&&)[{extent}]",
     }
 
 
@@ -73,6 +76,7 @@ def build(
     matrix = "[3][2]" if release.method else "[2][3]"
     rank = "[2][3]" if release.method else "[6]"
     rank_index = "[1][1]" if release.method else "[4]"
+    elements = "control" if release.field else "element"
     params = {
         "read_field": ("Field const&", "FieldArgument"),
         "invoke_owner": ("Method const&", "OwnerArgument"),
@@ -83,6 +87,8 @@ def build(
         "read_rank": ("Rank const&", "RankArgument"),
         "read_array_owner": ("OwnerArray&", "ArrayOwnerArgument"),
         "read_bound": ("Bound const&", "BoundArgument"),
+        "read_named_record": ("NamedRecord const&", "NamedRecordArgument"),
+        "read_named_enum": ("NamedCode&&", "NamedCodeArgument"),
     }
     aliases = {fn: f"api::{whole_alias}" for fn, (_, whole_alias) in params.items()}
     public = aliases
@@ -90,7 +96,9 @@ def build(
         public = {fn: f"api::{referent}" for fn, (referent, _) in params.items()}
     elif release.spelling is Spelling.DIRECT:
         public = {
-            fn: type_.replace("api::", "::api::").replace("control::", "::control::")
+            fn: type_.replace("api::", "::api::")
+            .replace("control::", "::control::")
+            .replace("element::", "::element::")
             for fn, type_ in expected_types(release).items()
         }
     declarations = "\n".join(
@@ -99,7 +107,14 @@ def build(
     header = root / "api.hpp"
     header.write_text(
         f"""#pragma once
-namespace control {{ struct D {{
+namespace element {{
+struct Record {{ int marker; }};
+enum class Code : int {{ first = 11, second = 23, third = 41 }};
+}}
+namespace control {{
+struct Record {{ int marker; }};
+enum class Code : int {{ first = 11, second = 23, third = 41 }};
+struct D {{
     int owner_values[2] = {{11, 31}};
     int read(int) const {{ return 31; }}
 }}; }}
@@ -115,6 +130,14 @@ struct D {{
     int matrix32[3][2] = {{{{11, 23}}, {{31, 37}}, {{41, 43}}}};
     int flat[6] = {{11, 23, 31, 37, 41, 43}};
     int owner_values[2] = {{11, 23}};
+    const element::Record first2[2] = {{{{11}}, {{23}}}};
+    const element::Record first3[3] = {{{{11}}, {{23}}, {{41}}}};
+    const control::Record second2[2] = {{{{11}}, {{31}}}};
+    const control::Record second3[3] = {{{{11}}, {{31}}, {{43}}}};
+    element::Code first_code2[2] = {{element::Code::first, element::Code::second}};
+    element::Code first_code3[3] = {{element::Code::first, element::Code::second, element::Code::third}};
+    control::Code second_code2[2] = {{control::Code::first, control::Code::second}};
+    control::Code second_code3[3] = {{control::Code::first, control::Code::second, control::Code::third}};
     int read(int) const {{ return value; }}
     int qualified() const & noexcept {{ return value; }}
     int qualified() const && noexcept {{ return value; }}
@@ -133,13 +156,20 @@ using Matrix = int (D::*){matrix};
 using Rank = int (D::*){rank};
 using OwnerArray = int (Owner::*)[2];
 using Bound = int (D::*){bound_shape(release)};
+using NamedRecord = const {elements}::Record (D::*)[{extent}];
+using NamedCode = {elements}::Code (D::*)[{extent}];
 using ArrayArgument = Array const&;
 using MatrixArgument = Matrix&&;
 using RankArgument = Rank const&;
 using ArrayOwnerArgument = OwnerArray&;
 using BoundArgument = Bound const&;
+using NamedRecordArgument = NamedRecord const&;
+using NamedCodeArgument = NamedCode&&;
 }}
 {declarations}
+namespace late_element {{ using namespace element; }}
+extern "C" int earlier_element(const late_element::Record (::api::D::*const &)[2]);
+namespace late_element {{ struct Record {{ int marker; }}; }}
 """,
         encoding="utf-8",
     )
@@ -156,11 +186,18 @@ using BoundArgument = Bound const&;
         f"return (api::D{{}}.*value){rank_index};",
         "return (api::Owner{}.*value)[1];",
         f"return value ? (api::D{{}}.*value){bound_index} : 0;",
+        f"return (api::D{{}}.*value)[{extent - 1}].marker;",
+        f"return static_cast<int>((api::D{{}}.*value)[{extent - 1}]);",
     )
     provider = "\n".join(
         f'extern "C" int {fn}({param} value) {{ {body} }}'
         for (fn, param), body in zip(aliases.items(), bodies, strict=True)
     )
+    provider += """
+extern "C" int earlier_element(const element::Record (api::D::*const &value)[2]) {
+    return (api::D{}.*value)[1].marker;
+}
+"""
     flag = f"-std={standard}"
     common = [cc, flag, "-pedantic-errors", "-x", "c++", "-"]
     library = root / "libprobe.so"
@@ -179,12 +216,19 @@ using BoundArgument = Bound const&;
     matrix_member = "matrix32" if release.method else "matrix23"
     rank_member = "matrix23" if release.method else "flat"
     bound_member = "matrix23" if release.method else "narrow2"
+    named_member = "second" if release.field else "first"
     run(
         [*common, "-L.", "-lprobe", "-o", "client"],
         root,
         '#include "api.hpp"\n#include <cstdio>\n'
         + "\n".join(statements)
         + f"""
+static_assert(sizeof(element::Record) == sizeof(control::Record));
+static_assert(alignof(element::Record) == alignof(control::Record));
+static_assert(!__is_same(element::Record, control::Record));
+static_assert(sizeof(element::Code) == sizeof(control::Code));
+static_assert(alignof(element::Code) == alignof(control::Code));
+static_assert(!__is_same(element::Code, control::Code));
 int main() {{
     api::Field field = &api::D::{field_member};
     api::Method method = &api::Owner::read;
@@ -199,11 +243,15 @@ int main() {{
 #else
     api::Bound bound = nullptr;
 #endif
-    std::printf("%d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
+    api::NamedRecord named_record = &api::D::{named_member}{extent};
+    api::NamedCode named_code = &api::D::{named_member}_code{extent};
+    std::printf("%d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
                 read_category(static_cast<api::CategoryArgument>(category)),
                 invoke_exception(static_cast<api::ExceptionArgument>(exception)),
                 read_array(array), read_matrix(static_cast<api::MatrixArgument>(matrix)),
-                read_rank(rank), read_array_owner(owner_array), read_bound(bound));
+                read_rank(rank), read_array_owner(owner_array), read_bound(bound),
+                read_named_record(named_record),
+                read_named_enum(static_cast<api::NamedCodeArgument>(named_code)));
 }}
 """,
     )
@@ -251,6 +299,7 @@ def replay(
         paths[release] = path
         snapshots[release] = build(path, cc, standard, backend, release)
     rows = {}
+    named_record_values = ((23, 41), (31, 43))
     for old, new in schedule if reduced else product(releases, repeat=2):
         judgement = CHECKER.judge(snapshots[old], snapshots[new])
         findings = sorted(
@@ -287,6 +336,8 @@ def replay(
                 41,
                 31 if old.method else 23,
                 bound_value,
+                named_record_values[old.field][old.method],
+                41 if old.method else 23,
             )
             if client != expected:
                 raise ValueError(

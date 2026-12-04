@@ -341,7 +341,7 @@ python -m abiforge.run.member_pointer_base_adjustment references.json --backend 
 The reference-alias replay compares three spellings on stable ELF exports.
 It uses the whole parameter alias `api::FieldArgument`, a reference around the
 member-pointer alias `api::Field const&`, and a fully spelled declarator
-`int ::api::D::*const &`. A frozen executable imports all nine exports. The
+`int ::api::D::*const &`. A frozen executable imports eleven test exports. The
 compiler checks their exact function types, and the frozen client produces
 the same values through all three spellings whenever the effective types
 agree. The other transitions compare the declarations and report the changed
@@ -349,9 +349,10 @@ export identities without running a mismatched call.
 
 Clang follows the parameter's alias ID, resolves an earlier named member-pointer
 alias under a reference, or recognizes a simple fully spelled declarator at
-file scope. The last path checks the owner against visible named records and
-requires builtin data-member, array element, result and argument types. It
-retains an unknown outer bound and every positive fixed bound in order.
+file scope. The last path checks the owner against visible named records.
+It accepts builtin leaves, plus named record and enum array elements visible
+through an ordinary namespace path. It retains element cv-qualification,
+an unknown outer bound and every positive fixed bound in order.
 CastXML uses its structural reference kind and Clang's complete type joined to the same
 export parameter, which preserves the method qualifiers the XML can omit.
 Clang counts ordinary pointer levels separately from `::*` and distinguishes
@@ -367,27 +368,38 @@ an inner `[3]`. In C++20 and C++23 the frozen client passes the address of
 a matching member, returning 23 for the one-dimensional form and 41 for
 the two-dimensional form, whether the outer bound is written or unknown.
 In C++17 the fixture passes a null member pointer and verifies the result 0.
+The named-element controls change the namespace of an equal-size,
+equal-alignment record or scoped enum and independently vary the extent.
+The two record types have the same unqualified name and different marker
+values. The two enum types have the same underlying type and values. The
+checker retains the exact qualified identities in both cases. A name
+introduced by a using directive before a same-named record is declared
+never acquires the later record's identity.
 Snapshots without the optional type evidence need a new extraction to gain it.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerReferenceAliases.lean)
 compares two independent state bits across the three spellings on each
-release. One changes the scalar and array element types and selects the
-outer bound of the bound control. The other changes array shape, owners,
-outer reference category and method qualifiers. Both bits reach the
-one-dimensional array control and the bound control, each with four
-combinations. Sixteen of 144 ordered comparisons are
+release. One changes the scalar and array element types, selects the nominal
+array element and selects the outer bound of the bound control. The other
+changes array shape, owners, outer reference category and method qualifiers.
+Both bits reach the one-dimensional array control, the bound control and
+each named-element control. Each of those controls has four combinations.
+Sixteen of 144 ordered comparisons are
 necessary and sufficient to preserve the exact old and new parameter types,
 changed exports and available runtime observations. The theorem holds for
 both the null and the non-null client profiles. The full and compact
 observations match in all 18 tested configurations across GCC 14, Clang 19,
 Clang 22, C++17, C++20, C++23 and both
 header readers on Linux x86-64. Independently varying the controls that share
-a state bit, dependent bounds, complex or dependent leaf types, additional
-indirection and by-value transport require separate evidence.
+a state bit, dependent bounds and leaf types, complex declarators, alias
+lookup for named leaves, additional indirection and by-value transport
+require separate evidence.
 
 ```sh
 python -m abiforge.run.member_pointer_reference_aliases full.json --backend clang
 python -m abiforge.run.member_pointer_reference_aliases compact.json --backend castxml --reduced
+cd formal/lean
+lake env lean --run MemberPointerReferenceAliasesVerify.lean ../../full.json ../../compact.json
 ```
 
 ## Loader and C++ runtime crosswalk

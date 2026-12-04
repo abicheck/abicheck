@@ -66,6 +66,11 @@ def test_member_pointer_reference_aliases_live_and_saved(
             for fn in snapshot.declarations.functions
             if fn.mangled in types
         } == types
+        earlier = snapshot.function_map["earlier_element"].params[0]
+        assert earlier.resolved_member_pointer_reference in (
+            None,
+            "const element::Record (api::D::*const &)[2]",
+        )
         save_snapshot(snapshot, root / "snapshot.json")
 
     old = tmp_path / "old"
