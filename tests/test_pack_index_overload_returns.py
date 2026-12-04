@@ -26,14 +26,26 @@ from tests._callable_alias_reports import require_pack_index_standard
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize("fixture", [FREE, MEMBERS], ids=["free", "members"])
+@pytest.mark.parametrize("relative", [False, True], ids=["anchored", "relative"])
 def test_pack_index_overload_return_schedule(
-    tmp_path: Path, backend: str, fixture: OverloadSet, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    backend: str,
+    fixture: OverloadSet,
+    relative: bool,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     require_pack_index_standard(tmp_path, backend, monkeypatch)
     compact_root = tmp_path / "compact"
     compact_root.mkdir()
-    full = replay(tmp_path, "clang++", backend, fixture=fixture)
-    compact = replay(compact_root, "clang++", backend, reduced=True, fixture=fixture)
+    full = replay(tmp_path, "clang++", backend, fixture=fixture, relative=relative)
+    compact = replay(
+        compact_root,
+        "clang++",
+        backend,
+        reduced=True,
+        fixture=fixture,
+        relative=relative,
+    )
     assert full["executed_scenarios"] == 64
     assert compact["executed_scenarios"] == 16
     assert full["compact_rows"] == compact["compact_rows"]
@@ -42,8 +54,13 @@ def test_pack_index_overload_return_schedule(
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize("fixture", [FREE, MEMBERS], ids=["free", "members"])
+@pytest.mark.parametrize("relative", [False, True], ids=["anchored", "relative"])
 def test_pack_index_overload_returns_live_and_saved(
-    tmp_path: Path, backend: str, fixture: OverloadSet, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    backend: str,
+    fixture: OverloadSet,
+    relative: bool,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     dialect = require_pack_index_standard(tmp_path, backend, monkeypatch)
     flag = f"-std={dialect}"
@@ -57,7 +74,9 @@ def test_pack_index_overload_returns_live_and_saved(
     roots = {name: tmp_path / name for name in states}
     for name, state in states.items():
         root = roots[name]
-        snapshot = compile_release(root, "clang++", flag, backend, state, fixture)
+        snapshot = compile_release(
+            root, "clang++", flag, backend, state, fixture, relative=relative
+        )
         save_snapshot(snapshot, root / "snapshot.json")
 
     before = expected_returns(states["base"], fixture)

@@ -3586,23 +3586,37 @@ Here the two coordinates identify the two overload returns. It retains
 **16 of 64 ordered comparisons per frontend** for the exact old and new
 types and per-overload findings. Swapping two different returns changes both
 overloads even though the same two types remain present. All eight release
-spellings are compiled. Clang uses globally anchored alias names in free
-function and member declarations. CastXML uses the XML return type chain.
+spellings are compiled. The default Clang profile uses globally anchored alias
+names. CastXML uses the XML return type chain.
 
 With `--members`, the same proof maps the two coordinates to the
 `const &` and `&&` overloads of one class member. A mutable `&` overload
-uses a class-local shadowing alias as the control. The qualifiers are fixed for each
-symbol and both selected returns vary independently. Typed client calls
-verify the exact qualified overload, and the ELF import and export names
-stay fixed throughout the matrix. Each run covers declarations and ELF
-linkage on Linux x86-64. Relative Clang lookup, changes to method qualifiers,
-other target ABIs and runtime calling behavior have separate coverage
-obligations.
+uses a class-local shadowing alias as the control. The qualifiers are fixed for
+each symbol and both selected returns vary independently. Typed client calls
+verify the exact qualified overload, and the ELF import and export names stay
+fixed throughout the matrix.
+
+With `--relative`, each function or method resolves a relative qualified name
+(`types::ShortGrid`) and an unqualified name (`LongGrid`) through aliases
+declared earlier in its own namespace or class. The control is declared before
+the local `types` scope appears. It binds to the outer `types::Keep` and keeps
+returning `int *`, even though the later local `Keep` changes with the pack.
+The same Lean schedule applies to each fixed lookup profile. Its hypotheses
+are checked by compiling the actual declarations and client for all eight
+release spellings in each profile. The full and compact replays compare
+observations separately for each profile and frontend.
+
+These runs cover declarations and ELF linkage on Linux x86-64 with Clang 19
+and 22 and the Clang and CastXML header readers. Clang lookup through enclosing
+scopes, imports, templates, and out-of-line definitions has separate coverage
+obligations, along with other target ABIs and runtime calling behavior.
 
 ```sh
 python -m abiforge.run.pack_index_overload_returns pack-overload-returns.json --backend clang
 python -m abiforge.run.pack_index_overload_returns pack-overload-returns-compact.json --backend castxml --reduced
 python -m abiforge.run.pack_index_overload_returns pack-member-returns.json --backend clang --members
+python -m abiforge.run.pack_index_overload_returns pack-relative-returns.json --backend clang --relative
+python -m abiforge.run.pack_index_overload_returns pack-relative-members.json --backend castxml --members --relative --reduced
 ```
 
 #### Pack-selected returns across method symbol replacement

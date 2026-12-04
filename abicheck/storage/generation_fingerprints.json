@@ -4,7 +4,7 @@
       "abicheck/btf_metadata.py": "b06d284fa0c02eb054bd240cacc01356bed592fd2eb9d9d25b08cd5e33fdb12c",
       "abicheck/ctf_metadata.py": "97413edf3222a6c2355d3c7f8731859f759411a58876c211713c616a4fc3d689",
       "abicheck/dumper.py": "6ba471234af35fd3f3c76902d8899d3ed3228b5db2718e7f1f4d52823773e584",
-      "abicheck/dumper_clang.py": "a0f1ff2696db98d287f6bf5a2ee019c8b9c3972dc48b1d5b8f0b84a3bd3a8bc2",
+      "abicheck/dumper_clang.py": "9abd801967aba3faeb64ae979b06b844cc789999caf5f9d6802b2f2618fe9ba3",
       "abicheck/dwarf_advanced.py": "ec368b180c2e1920e068323563eb8c52b5316b6ff8cfa7f82af28136ec55e621",
       "abicheck/dwarf_metadata.py": "3fefe9d61665167cf9b4f2d622ad62e0c259fce6efc3f969a7f7b0ddd123a332",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
@@ -175,7 +175,7 @@
       "abicheck/extract/headers/clang/nested_callable_aliases.py": "6aaa254df75ba8c6c62cd1d1ea92a0665b6206114ba9ed66e44690fe88b0e0df",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_callback_returns.py": "6e6d0700d65c6d386ac63019594c6a87b3238374d025646abad921bae6cafb7c",
-      "abicheck/extract/headers/clang/pack_index_parameters.py": "d25654c47f9163b4e53bc55f22459ba020c49e6e6e569d594ea57ac6ab014c1e",
+      "abicheck/extract/headers/clang/pack_index_parameters.py": "fe51215c741f2f023533d7c8eda767734d7f2c62f015c26c7464addf29eb4a95",
       "abicheck/extract/headers/clang/pack_index_values.py": "8be87ea50ada5dbf9f209a3a4821a911f72be0a65137e771c7056ddebb403e7d",
       "abicheck/extract/headers/clang/param_kind.py": "5f23882fce9965286398d2cf89d02e845051179dd5774a448c700d0498373fca",
       "abicheck/extract/headers/clang/pointer_depth.py": "b7bb9bae15cb5a09fdd31c5ecbe5961de31ab91120c61e6884a32c903b432995",
@@ -280,9 +280,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "bcd500cea877db8260db8aa6972fe82cf379adbf7a7fb9ddd72553da010dfe29",
+    "fingerprint": "94543fcfda79fc01fe04350c6d17d1f195bf37affb5e43781a5b5d4155aebc78",
     "generation": 131,
-    "reason": "Capture unknown callable-array bounds and pack-selected returns on named C++ free functions and methods."
+    "reason": "Capture unknown callback array bounds and pack-selected C++ returns, including earlier aliases in the same lexical scope."
   },
   "resolver": {
     "files": {

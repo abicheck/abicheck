@@ -108,47 +108,65 @@ def compile_release(
     backend: str,
     state: State,
     fixture: OverloadSet = FREE,
+    *,
+    relative: bool = False,
 ) -> AbiSnapshot:
     root.mkdir()
     header, library = root / "api.hpp", root / "libprobe.so"
     short, long = (f"0 + {i}" if state.spelling else str(i) for i in state[:2])
-    types = ("::types::ShortGrid *", "::types::LongGrid *", "types::ShortGrid *")
-    declarations = "\n".join(
+    types = (
+        ("types::ShortGrid *", "LongGrid *", "types::Keep *")
+        if relative
+        else ("::types::ShortGrid *", "::types::LongGrid *", "types::ShortGrid *")
+    )
+    declarations = [
         f"auto {overload.declarator} -> {target};"
         for overload, target in zip(fixture.overloads, types, strict=True)
-    )
-    qualifier = "api::"
-    if fixture.owner:
-        declarations = (
-            f"struct {fixture.owner} {{\n"
-            "struct types { using ShortGrid = int; };\n"
-            f"{declarations}\n}};"
-        )
-        qualifier += f"{fixture.owner}::"
-    else:
-        declarations = f"namespace types {{ using ShortGrid = int; }}\n{declarations}"
-    header.write_text(
-        f"""#pragma once
-namespace types {{
-template<unsigned I, class... T> using Pick = T...[I];
+    ]
+    aliases = f"""template<unsigned I, class... T> using Pick = T...[I];
 using Short = Pick<{short}, int (*)(char), long (*)(char)>;
 using Long = Pick<{long}, int (*)(char), long (*)(char)>;
 using ShortRow = Short[2];
 using LongRow = Long[2];
 using ShortGrid = ShortRow[];
 using LongGrid = LongRow[];
-}}
-namespace api {{
-{declarations}
-}}
-""",
+"""
+    scope_keyword = "struct" if fixture.owner else "namespace"
+    scope_end = "};" if fixture.owner else "}"
+    if relative:
+        global_types = "namespace types { using Keep = int; }"
+        local_api = [
+            declarations[-1],
+            f"{scope_keyword} types {{\n{aliases}using Keep = ShortGrid;\n{scope_end}",
+            "using LongGrid = types::LongGrid;",
+            *declarations[:2],
+        ]
+        # The out-of-line control definition occurs after the nested types.
+        # Preserve the type selected at the earlier declaration.
+        definition_types = (*types[:2], "::types::Keep *")
+    else:
+        global_types = f"namespace types {{\n{aliases}}}"
+        local_api = [
+            f"{scope_keyword} types {{ using ShortGrid = int; {scope_end}",
+            *declarations,
+        ]
+        definition_types = types
+    qualifier = f"api::{fixture.owner}::" if fixture.owner else "api::"
+    if fixture.owner:
+        local_api = [f"struct {fixture.owner} {{", *local_api, "};"]
+    header.write_text(
+        "\n".join(
+            ["#pragma once", global_types, "namespace api {", *local_api, "}", ""]
+        ),
         encoding="utf-8",
     )
     source = "\n".join(
         ['#include "api.hpp"']
         + [
             f"auto {qualifier}{overload.declarator} -> {target} {{ return nullptr; }}"
-            for overload, target in zip(fixture.overloads, types, strict=True)
+            for overload, target in zip(
+                fixture.overloads, definition_types, strict=True
+            )
         ]
     )
     run(
@@ -184,6 +202,7 @@ def replay(
     *,
     reduced: bool = False,
     fixture: OverloadSet = FREE,
+    relative: bool = False,
 ) -> dict:
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME[EDITION])
     if standard is None:
@@ -192,7 +211,13 @@ def replay(
     flag = f"-std={standard}"
     releases = {
         state: compile_release(
-            root / "-".join(map(str, state)), cc, flag, backend, state, fixture
+            root / "-".join(map(str, state)),
+            cc,
+            flag,
+            backend,
+            state,
+            fixture,
+            relative=relative,
         )
         for state in states
     }
@@ -248,6 +273,7 @@ def replay(
         "compiler": run([cc, "--version"], root).stdout.splitlines()[0],
         "backend": backend,
         "scope": "member" if fixture.owner else "free",
+        "lookup": "relative" if relative else "anchored",
         "reference_scenarios": len(states) ** 2,
         "executed_scenarios": len(rows),
         "compact_rows": [rows[pair] for pair in canonical],
@@ -261,13 +287,19 @@ def main() -> None:
     parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
     parser.add_argument("--reduced", action="store_true")
     parser.add_argument("--members", action="store_true")
+    parser.add_argument("--relative", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(
         prefix="abiforge-pack-index-overload-returns-"
     ) as tmp:
         fixture = MEMBERS if args.members else FREE
         receipt = replay(
-            Path(tmp), args.cc, args.backend, reduced=args.reduced, fixture=fixture
+            Path(tmp),
+            args.cc,
+            args.backend,
+            reduced=args.reduced,
+            fixture=fixture,
+            relative=args.relative,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
