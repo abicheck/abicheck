@@ -28,6 +28,7 @@ from .compare.fact_gate import both_facts_present
 from .compare.field_addition import new_field_change_kind
 from .compare.l2_evidence import enum_path_pair, enum_value_change
 from .compare.live_member_scopes import removal_unconfirmed
+from .compare.method_qualifiers import diff_method_qualifiers
 from .compare.public_surface import (
     reconciled_function_surfaces,
     should_filter_transitive_runtime_symbols,
@@ -1185,6 +1186,12 @@ def _append_enum_scoped_changes(
                 entity_id=e_old.entity_id or e_new.entity_id,
             )
         )
+
+
+@registry.detector("method_qualifiers")
+def _diff_method_qualifiers(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    """Register the qualifier comparison in its established detector order."""
+    return diff_method_qualifiers(old, new)
 
 
 @registry.detector("unions")

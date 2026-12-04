@@ -176,7 +176,7 @@
       "abicheck/extract/headers/clang/nested_callable_aliases.py": "6aaa254df75ba8c6c62cd1d1ea92a0665b6206114ba9ed66e44690fe88b0e0df",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_callback_returns.py": "6e6d0700d65c6d386ac63019594c6a87b3238374d025646abad921bae6cafb7c",
-      "abicheck/extract/headers/clang/pack_index_parameters.py": "ecd6269844d37fb3ea2cdfe8b68d4966c64e1efdaa912e45166abf17330954ca",
+      "abicheck/extract/headers/clang/pack_index_parameters.py": "3e1edfd866a880beffbcd83669d3dfb63388b19ae9ff46899f778b435d9abab6",
       "abicheck/extract/headers/clang/pack_index_values.py": "8be87ea50ada5dbf9f209a3a4821a911f72be0a65137e771c7056ddebb403e7d",
       "abicheck/extract/headers/clang/param_kind.py": "5f23882fce9965286398d2cf89d02e845051179dd5774a448c700d0498373fca",
       "abicheck/extract/headers/clang/pointer_depth.py": "b7bb9bae15cb5a09fdd31c5ecbe5961de31ab91120c61e6884a32c903b432995",
@@ -281,9 +281,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "6951b07011a572b27b3e82554eec8700e20a472e5c457b81c104faca1a690f17",
+    "fingerprint": "c5abcef57abede02f95aa83be85458440ec3e7833dae8e8a8cd18ad0a7d1921f",
     "generation": 131,
-    "reason": "Capture callback array bounds, pack-selected returns and member pointer owners through one additional pointer layer."
+    "reason": "Capture callback array bounds, preserve pack-selected returns across linked declarations and record member-pointer owners through one ordinary pointer."
   },
   "resolver": {
     "files": {

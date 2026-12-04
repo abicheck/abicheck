@@ -35,6 +35,7 @@ class PackIndexAliases:
         self.direct_returns: dict[str, str | PackIndexReturn] = {}
         self._return_decls: dict[str, _Decl] = {}
         self._returns_by_id: dict[str, str | PackIndexReturn] = {}
+        self._method_returns: dict[str, str] = {}
         self._return_names: set[str] = set()
         self._root = root
         self._visibility: LexicalDeclarationIndex | None = None
@@ -63,6 +64,29 @@ class PackIndexAliases:
             self.by_name[name] = target
 
     def resolve_return(
+        self, spelling: str, entry: _Decl, *, is_extern_c: bool
+    ) -> str | None:
+        resolved = self._resolve_declared_return(
+            spelling, entry, is_extern_c=is_extern_c
+        )
+        node = entry.node
+        if node.get("kind") != "CXXMethodDecl":
+            return resolved
+        # An out-of-line definition uses its class's semantic scope. If the
+        # written name did not resolve lexically, the compiler's previousDecl
+        # identifies the earlier declaration of the same function type.
+        previous = node.get("previousDecl")
+        if (
+            resolved is None
+            and node.get("parentDeclContextId")
+            and isinstance(previous, str)
+        ):
+            resolved = self._method_returns.get(previous)
+        if resolved is not None and isinstance(node_id := node.get("id"), str):
+            self._method_returns[node_id] = resolved
+        return resolved
+
+    def _resolve_declared_return(
         self, spelling: str, entry: _Decl, *, is_extern_c: bool
     ) -> str | None:
         """Resolve C returns and anchored or visible local C++ return aliases."""

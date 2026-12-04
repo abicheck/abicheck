@@ -21,6 +21,7 @@ from abiforge.run.pack_index_overload_returns import (
     expected_returns,
     replay,
 )
+from abiforge.run.single_factors import inspect, run
 from tests._abicheck_subprocess import abicheck_command
 from tests._callable_alias_reports import require_pack_index_standard
 
@@ -135,3 +136,80 @@ def test_pack_index_overload_returns_live_and_saved(
                     check_client_types(
                         root, "clang++", flag, expected | observed, fixture
                     )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_out_of_line_definition_preserves_pack_index_return_on_save(
+    tmp_path: Path, backend: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dialect = require_pack_index_standard(tmp_path, backend, monkeypatch)
+    flag = f"-std={dialect}"
+    live = []
+    headers = []
+    saved = []
+    types = ["int (*(*)[][2])(char)", "long (*(*)[][2])(char)"]
+    for index, concrete in enumerate(types):
+        root = tmp_path / str(index)
+        root.mkdir()
+        header = root / "api.hpp"
+        header.write_text(
+            f"""template<unsigned I, class... T> using Pick = T...[I];
+using Chosen = Pick<{index}, int (*)(char), long (*)(char)>;
+using Row = Chosen[2];
+using Grid = Row[];
+struct Owner {{ using RowGrid = ::Grid; auto read() const & -> RowGrid*; }};
+auto Owner::read() const & -> RowGrid* {{ return nullptr; }}
+""",
+            encoding="utf-8",
+        )
+        library = root / "libprobe.so"
+        run(
+            [
+                "clang++",
+                flag,
+                "-shared",
+                "-fPIC",
+                "-s",
+                "-x",
+                "c++",
+                "-",
+                "-o",
+                library,
+            ],
+            root,
+            '#include "api.hpp"\n'
+            f"using Expected = {concrete};\n"
+            "Owner const& receiver();\n"
+            "static_assert(__is_same(decltype(receiver().read()), Expected));\n",
+        )
+        snapshot = root / "snapshot.json"
+        save_snapshot(
+            inspect(library, header, backend, [flag], castxml_compiler="clang++"),
+            snapshot,
+        )
+        live.append(library)
+        headers.append(header)
+        saved.append(snapshot)
+    live.extend(("-H", f"old={headers[0]}", "-H", f"new={headers[1]}"))
+    live.extend(
+        ("--set", f"compile.frontend={backend}", "--set", f"compile.std={dialect}")
+    )
+    if backend == "castxml":
+        live.extend(("--set", "compile.compiler=clang++"))
+    for route, operands in (("live", live), ("saved", saved)):
+        output = tmp_path / f"{route}.json"
+        proc = subprocess.run(
+            abicheck_command("compare", *operands, "-o", f"json={output}"),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert proc.returncode == 4, proc.stderr
+        report = json.loads(output.read_text(encoding="utf-8"))
+        assert report["verdict"] == "BREAKING"
+        assert {
+            row["symbol"]: [row["old_value"], row["new_value"]]
+            for row in report["changes"]
+            if row["kind"] == "func_return_changed"
+        } == {"_ZNKR5Owner4readEv": types}

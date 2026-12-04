@@ -47,6 +47,7 @@ class Finding:
     field_name: str | None = None
     old_value: str | None = None
     new_value: str | None = None
+    affected_symbols: tuple[str, ...] = ()
 
     def names(self) -> frozenset[str]:
         """Every spelling the finding is attributed under."""

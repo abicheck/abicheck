@@ -10,11 +10,12 @@ from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
+from abiforge.checkers.abicheck import REFUSED
 from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.pack_indexing import EDITION, GRAMMAR_HEAD
 from abiforge.run.pack_index_array_returns import TABLE
 from abiforge.run.single_factors import answer, inspect, run
-from abiforge.run.toolchains import std_flag_for_driver
+from abiforge.run.toolchains import resolve_driver, std_flag_for_driver
 
 if TYPE_CHECKING:
     from abiforge.checkers.abicheck import AbiSnapshot
@@ -149,7 +150,9 @@ namespace api {{
     if exports != expected:
         raise ValueError(f"unexpected exports in {library}: {exports}")
     imported = check_consumer(root, cc, flag, state, concrete_return(state))
-    snapshot = inspect(library, header, backend, [flag], castxml_compiler=cc)
+    snapshot = inspect(
+        library, header, backend, [flag], castxml_compiler=cc, clang_compiler=cc
+    )
     observed = {
         fn.mangled: fn.resolved_pack_index_return
         for fn in snapshot.declarations.functions
@@ -181,6 +184,7 @@ def expected_findings(
 
 
 def replay(root: Path, cc: str, backend: str, *, reduced: bool = False) -> dict:
+    cc = resolve_driver(cc)
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME[EDITION])
     if standard is None:
         raise ValueError(f"{cc} cannot select {EDITION}")
@@ -209,9 +213,11 @@ def replay(root: Path, cc: str, backend: str, *, reduced: bool = False) -> dict:
     for old, new in schedule if reduced else product(states, repeat=2):
         before, old_exports, old_import = releases[old]
         after, new_exports, _ = releases[new]
-        observed = {
-            pair for pair in answer(before, after)["findings"] if pair[0] in KINDS
-        }
+        result = answer(before, after)
+        verdict = result["verdict"]
+        if verdict == REFUSED:
+            raise ValueError(f"{backend} {old} → {new}: checker refused the comparison")
+        observed = {pair for pair in result["findings"] if pair[0] in KINDS}
         expected = expected_findings(old, new, old_exports, new_exports, old_import)
         if observed != expected:
             raise ValueError(
@@ -224,6 +230,7 @@ def replay(root: Path, cc: str, backend: str, *, reduced: bool = False) -> dict:
             "new_return": concrete_return(new),
             "old_import_resolves": old_import in new_exports,
             "findings": sorted(observed),
+            "verdict": verdict,
         }
     for (old, new), row in rows.items():
         if row != rows[old._replace(spelling=0), new._replace(spelling=0)]:

@@ -75,6 +75,8 @@ _ORDERED_PAIRS = [
     ("kabi", "layout_descriptor"),
     ("long_double", "template_inner_types"),
     ("functions", "elf"),
+    ("enums", "method_qualifiers"),
+    ("method_qualifiers", "unions"),
 ]
 
 

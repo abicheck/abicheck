@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from abicheck.checker import compare
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.run.pack_index_method_replacements import (
     KINDS,
@@ -19,8 +21,12 @@ from abiforge.run.pack_index_method_replacements import (
     expected_findings,
     replay,
 )
+from abiforge.run.single_factors import inspect, run
 from tests._abicheck_subprocess import abicheck_command
-from tests._callable_alias_reports import require_pack_index_standard
+from tests._callable_alias_reports import (
+    require_modern_clang,
+    require_pack_index_standard,
+)
 
 
 @pytest.mark.integration
@@ -136,3 +142,77 @@ def test_pack_index_method_replacements_live_and_saved(
                 assert changed["old_value"] == concrete_return(states["old"])
                 assert changed["new_value"] == concrete_return(state)
                 check_consumer(new, "clang++", flag, state, changed["new_value"])
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_qualifier_replacement_distinguishes_template_variadic_and_pure_peers(
+    tmp_path: Path, backend: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    require_modern_clang(tmp_path, monkeypatch)
+    if backend == "castxml" and not shutil.which("castxml"):
+        pytest.skip("CastXML is required")
+    old_source = """
+struct Variadic { int probe(int, ...) &; };
+struct KeepVariadic { int probe(int, ...) &; };
+struct Pure { virtual int probe() &; };
+template<class T> struct A { int probe() & { return 23; } };
+template struct A<int>;
+"""
+    old_definitions = """
+int Variadic::probe(int, ...) & { return 23; }
+int KeepVariadic::probe(int, ...) & { return 23; }
+int Pure::probe() & { return 23; }
+"""
+    new_source = """
+struct Variadic { int probe(int) const &&; };
+struct KeepVariadic { int probe(int, ...) const &&; };
+struct Pure { virtual int probe() & = 0; int probe() const &&; };
+struct AIiE { int probe() const &&; };
+"""
+    new_definitions = """
+int Variadic::probe(int) const && { return 23; }
+int KeepVariadic::probe(int, ...) const && { return 23; }
+int Pure::probe() const && { return 23; }
+int AIiE::probe() const && { return 23; }
+"""
+    snapshots = []
+    for side, header, definitions in (
+        ("old", old_source, old_definitions),
+        ("new", new_source, new_definitions),
+    ):
+        root = tmp_path / side
+        root.mkdir()
+        api = root / "api.hpp"
+        api.write_text(header, encoding="utf-8")
+        library = root / "libprobe.so"
+        run(
+            [
+                "clang++",
+                "-std=c++17",
+                "-shared",
+                "-fPIC",
+                "-s",
+                "-x",
+                "c++",
+                "-",
+                "-o",
+                library,
+            ],
+            root,
+            '#include "api.hpp"\n' + definitions,
+        )
+        snapshots.append(
+            inspect(library, api, backend, ["-std=c++17"], castxml_compiler="clang++")
+        )
+    changes = compare(*snapshots).changes
+    assert {
+        (change.kind.name, change.symbol)
+        for change in changes
+        if change.kind.name
+        in {"FUNC_CV_CHANGED", "FUNC_REF_QUAL_CHANGED", "FUNC_VIRTUAL_BECAME_PURE"}
+    } == {
+        ("FUNC_CV_CHANGED", "_ZNR12KeepVariadic5probeEiz"),
+        ("FUNC_REF_QUAL_CHANGED", "_ZNR12KeepVariadic5probeEiz"),
+        ("FUNC_VIRTUAL_BECAME_PURE", "_ZNR4Pure5probeEv"),
+    }

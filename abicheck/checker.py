@@ -35,7 +35,6 @@ from .compare.debug_layout_view import (
 from .compare.finding_redundancy import (
     ROOT_TYPE_CHANGE_KINDS as _ROOT_TYPE_CHANGE_KINDS,
 )
-from .compare.method_qualifiers import diff_method_qualifiers  # noqa: F401
 from .compare.surface_reconcile import releases_reconciliation
 from .compare.toolchain_flags import advanced_dwarf_changes, toolchain_flag_changes
 from .compare.type_layout_diff import (

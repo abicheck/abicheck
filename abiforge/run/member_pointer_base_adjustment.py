@@ -11,8 +11,9 @@ from itertools import product
 from pathlib import Path
 from typing import NamedTuple
 
-from abicheck.checker import compare
+from abiforge.checkers.abicheck import CHECKER, REFUSED
 from abiforge.run.single_factors import inspect, run
+from abiforge.run.toolchains import resolve_driver
 
 TABLE = (
     Path(__file__).resolve().parents[2]
@@ -257,6 +258,7 @@ def replay(
     direct: bool = False,
     indirect: bool = False,
 ) -> dict:
+    cc = resolve_driver(cc)
     releases = [Release(*parts) for parts in product((False, True), repeat=3)]
     layouts = [Release(reordered) for reordered in (False, True)]
     with TABLE.open(encoding="utf-8") as table:
@@ -303,24 +305,28 @@ def replay(
         )
         if client != expected_client:
             raise ValueError(f"{old} -> {new}: unexpected client values {client}")
-        result = compare(snapshots[old], snapshots[new])
+        result = CHECKER.judge(snapshots[old], snapshots[new])
+        if result.verdict == REFUSED:
+            raise ValueError(
+                f"{backend} {old} -> {new}: checker refused the comparison"
+            )
         findings = affected(
             [
                 {
-                    "kind": c.kind.value,
+                    "kind": c.kind.lower(),
                     "symbol": c.symbol,
                     "old_value": c.old_value,
                     "new_value": c.new_value,
                     "affected_symbols": c.affected_symbols,
                 }
-                for c in result.changes
+                for c in result.findings
             ]
         )
         if findings != expected_findings(old, new, indirect=indirect):
             raise ValueError(
                 f"{backend} {old} -> {new}: unexpected attribution {findings}"
             )
-        verdict = result.verdict.value
+        verdict = result.verdict
         if (verdict == "BREAKING") != changed:
             raise ValueError(f"{backend} {old} -> {new}: unexpected verdict {verdict}")
         rows[old, new] = {

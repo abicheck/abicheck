@@ -20,43 +20,48 @@ from collections import defaultdict
 from collections.abc import Iterable
 from itertools import chain
 
-from ..detector_registry import registry
 from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function
-from ..model.mangled_name import itanium_scope_components, msvc_scope_components
+from ..model.mangled_name import (
+    itanium_scope_components_with_template_positions,
+    msvc_scope_components,
+)
 from ..model.snapshot import AbiSnapshot
 from .public_surface import reconciled_function_surfaces
 from .pure_virtual_peers import PureVirtualPeers
 
+_ReplacementKey = tuple[tuple[str, ...], frozenset[int], tuple[str, ...]]
+
 
 def _replacement_candidates(
     functions: Iterable[Function],
-) -> dict[tuple[tuple[str, ...], tuple[str, ...]], list[Function]]:
+) -> dict[_ReplacementKey, list[Function]]:
     """Group disappeared symbols by scoped name and explicit parameters."""
-    candidates: dict[tuple[tuple[str, ...], tuple[str, ...]], list[Function]] = (
-        defaultdict(list)
-    )
+    candidates: dict[_ReplacementKey, list[Function]] = defaultdict(list)
     for fn in functions:
-        scoped = itanium_scope_components(fn.mangled) or msvc_scope_components(
-            fn.mangled
-        )
-        if scoped is not None:
+        template_positions: frozenset[int] = frozenset()
+        if parsed := itanium_scope_components_with_template_positions(fn.mangled):
+            components, template_positions = parsed
+            name = tuple(components)
+        elif scoped := msvc_scope_components(fn.mangled):
             name = tuple(scoped)
         elif "::" in fn.name:
             name = (fn.name,)
         else:
             # An unqualified display name does not identify a class member.
             continue
-        candidates[name, tuple(param.type for param in fn.params)].append(fn)
+        candidates[
+            name, template_positions, tuple(param.type for param in fn.params)
+        ].append(fn)
     return candidates
 
 
-@registry.detector("method_qualifiers")
 def diff_method_qualifiers(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """Compare stable symbols and one-to-one qualifier replacements."""
     changes: list[Change] = []
+    disappeared: list[Function] = []
     old_by_mangled, new_by_mangled = reconciled_function_surfaces(old, new)
     pure_peers = PureVirtualPeers(new)  # a now-pure virtual has no new symbol
     # --- Same-mangled checks: Itanium encodes neither static-ness (Widget::bar()
@@ -64,6 +69,7 @@ def diff_method_qualifiers(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     for mangled, f_old in old_by_mangled.items():
         f_new = new_by_mangled.get(mangled) or pure_peers.of(f_old)
         if f_new is None:
+            disappeared.append(f_old)
             continue
 
         if f_old.is_static != f_new.is_static:
@@ -95,9 +101,6 @@ def diff_method_qualifiers(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
     # A qualifier change can move the mangling. Attribute it only if the
     # disappeared and appeared sets each have one symbol for this declaration.
-    disappeared = [
-        fn for symbol, fn in old_by_mangled.items() if symbol not in new_by_mangled
-    ]
     appeared = [
         fn for symbol, fn in new_by_mangled.items() if symbol not in old_by_mangled
     ]
@@ -120,6 +123,12 @@ def diff_method_qualifiers(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         ):
             continue
         f_old, f_new = old_candidates[0], new_candidates[0]
+        if (
+            f_old.is_variadic is not None
+            and f_new.is_variadic is not None
+            and f_old.is_variadic != f_new.is_variadic
+        ):
+            continue
         if f_old.is_static != f_new.is_static:
             changes.append(
                 make_change(
