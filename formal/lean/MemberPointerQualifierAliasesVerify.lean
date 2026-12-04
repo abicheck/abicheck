@@ -4,6 +4,7 @@ import AbiLean.ScalarMemberPointerReferenceQualifiers
 import AbiLean.UnknownArrayMemberPointerReference
 import AbiLean.ArrayMemberPointerValueQualifiers
 import AbiLean.ScalarMemberPointerValueQualifiers
+import AbiLean.PointerValuedMemberFields
 
 open Lean
 open AbiLean.MemberPointerQualifierAliases
@@ -41,7 +42,11 @@ def verify (receipt : Json) : Except String Unit := do
   let arrayMember ← optionalBool receipt "array_member"
   let methodMember ← optionalBool receipt "method_member"
   let unknownBound ← optionalBool receipt "unknown_bound"
+  let pointerField ← optionalBool receipt "pointer_field"
   let transport ← pointerTransport receipt
+  if pointerField && (arrayMember || methodMember || unknownBound ||
+      (transport.spelling != "" && transport.spelling != "&")) then
+    throw "pointer-valued data-member replay requires value or lvalue-reference transport"
   if arrayMember && methodMember then
     throw "expected a single member shape"
   if unknownBound && (!arrayMember || transport.spelling == "*") then
@@ -59,7 +64,9 @@ def verify (receipt : Json) : Except String Unit := do
     if methodMember || transport.spelling != "*" then
       let reference := AbiLean.MemberMethodPointerQualifierAliases.reference
       let compact := AbiLean.MemberMethodPointerQualifierAliases.compact
-      let observe := if methodMember then
+      let observe := if pointerField then
+        AbiLean.PointerValuedMemberFields.observe
+      else if methodMember then
         AbiLean.MemberMethodPointerQualifierAliases.observe
       else if unknownBound then
         if transport.spelling == "" then

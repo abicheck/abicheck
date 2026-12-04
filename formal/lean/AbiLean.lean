@@ -29,6 +29,7 @@ import AbiLean.ScalarMemberPointerReferenceQualifiers
 import AbiLean.UnknownArrayMemberPointerReference
 import AbiLean.ArrayMemberPointerValueQualifiers
 import AbiLean.ScalarMemberPointerValueQualifiers
+import AbiLean.PointerValuedMemberFields
 import AbiLean.PackIndexOverloadReturns
 import AbiLean.PackIndexMethodReplacements
 import AbiLean.CallablePackIndexSlots

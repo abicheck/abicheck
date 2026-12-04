@@ -26,7 +26,7 @@ _MEMBER_SLOT = (
     rf"(?P<owner>{_QUALIFIED_NAME})::\s*\*\s*(?P<value_cv>{_CV})"
     rf"(?:(?P<outer_ref>&&?)|(?P<outer_pointer>\*)\s*{_CV})?"
 )
-_DATA_PARAMETER = re.compile(rf"{_BASE}\s+{_MEMBER_SLOT}")
+_DATA_PARAMETER = re.compile(rf"(?P<base>{_ATOM}(?:\s*\*\s*{_CV}|\s+)){_MEMBER_SLOT}")
 _FIXED_BOUND = r"\[\s*[1-9][0-9]*\s*\]"
 _ARRAY_PARAMETER = re.compile(
     rf"{_BASE}\s*\(\s*{_MEMBER_SLOT}\s*\)"
@@ -190,6 +190,7 @@ def direct_member_pointer_parameter(
 
     The caller must establish the owner and all named leaves. An unknown
     outer array bound and positive fixed bounds stay in declarator order.
+    A data member can also be a pointer to a simple leaf.
     Simple method results and arguments may include one indirection each.
     A method argument or result may be a pointer or reference to a function
     with simple leaves.
@@ -220,8 +221,9 @@ def direct_member_pointer_parameter(
             owner, outer, f"{base} ({pointer}){bounds}", named_types
         )
     if method is None:
+        separator = "" if base.endswith("*") else " "
         return DirectMemberPointerParameter(
-            owner, outer, f"{base} {pointer}", named_types
+            owner, outer, f"{base}{separator}{pointer}", named_types
         )
     parsed_arguments = _arguments(method["args"], allow_callback=True)
     if parsed_arguments is None:

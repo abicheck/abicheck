@@ -60,6 +60,9 @@ def _pointer_depth(type_str: str) -> int:
             elif ch == "*" and nest == 0 and not group[:idx].rstrip().endswith("::"):
                 depth += 1
         return depth
+    if (member := direct_member_pointer_parameter(type_str)) is not None:
+        # A pointer-valued field contributes nothing to the parameter's depth.
+        return int(member.outer_indirection == "*")
     depth = 0
     bracket = 0
     for idx, ch in enumerate(type_str):

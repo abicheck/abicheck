@@ -62,10 +62,14 @@ def test_base_type_name_strips_callback_signature_argument() -> None:
 
 
 @pytest.mark.parametrize("wrapper", ["", "&", "&&", "*const"])
-def test_graph_keeps_the_data_member_owner_and_field_type(wrapper: str) -> None:
-    assert _resolve_nested_type_names(
-        f"const element::Record api::D::*const volatile {wrapper}"
-    ) == ["api::D", "element::Record"]
+@pytest.mark.parametrize("field", ["const element::Record ", "const element::Record *"])
+def test_graph_keeps_the_data_member_owner_and_field_type(
+    wrapper: str, field: str
+) -> None:
+    assert _resolve_nested_type_names(f"{field}api::D::*const volatile {wrapper}") == [
+        "api::D",
+        "element::Record",
+    ]
 
 
 # --- Builtin exclusion is independent of the producer's spelling ----------

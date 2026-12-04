@@ -840,6 +840,45 @@ cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
 
+### Pointer-valued fields selected by data-member pointers
+
+The export takes a pointer to a data member by value or by mutable
+lvalue reference. Each replay independently changes the owning class
+(`api::D` or `peer::D`) and the field's pointee (`first::Item` or
+`second::Item`). The owning classes are unrelated and have equal
+layouts. The two pointee types also have equal layouts. Every release
+keeps all four named types and uses C linkage for the export.
+
+For each exact type the compiler confirms three equivalent declarations:
+a whole-parameter alias, a member-pointer alias and a direct declarator.
+The by-value alias and direct forms also exercise the erasure of
+top-level const on a parameter. Changing either name rejects the old
+function-pointer binding and the old direct call. Both readers report
+`FUNC_PARAMS_CHANGED` with the exact old and new types, including when
+both names change together. Clang and CastXML both record zero ordinary
+pointer levels around the member pointer. The frozen client runs on
+identical adjusted types and reads the value 23 through the selected field.
+
+The [Lean model](../../formal/lean/AbiLean/PointerValuedMemberFields.lean)
+proves that 16 of 144 ordered comparisons suffice and that each ordered
+exact-type pair is necessary to replay the complete observation. The
+full and compact runs agree in 36 Linux x86-64 profiles, covering GCC 14,
+Clang 19/22, C++17/20/23 and both header readers for each transport.
+The proof operates within one profile. Deeper pointer fields, callback
+fields and interactions with field qualification require separate replays.
+A direct declaration with an `Item**` field and a change between the two
+pointee namespaces currently gives `NO_CHANGE` on CastXML.
+In a Clang 19 C++20 probe, an old direct call still compiles after a
+by-value field type changes from `Item*` to `const Item* const`. Both
+readers report `API_BREAK` for that pair.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend clang --transport lvalue
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend clang --transport lvalue --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
 ## Loader and C++ runtime crosswalk
 
 GCC 14.2, Linux x86-64. Replay both scripts with bash. These are contracts for the two-DSO client that requires shared state. A library exposing only private state can intentionally choose different visibility.
