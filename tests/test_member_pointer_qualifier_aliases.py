@@ -22,13 +22,16 @@ from abiforge.run.member_pointer_qualifier_aliases import (
     replay,
     source_client_accepts,
 )
+from abiforge.run.single_factors import inspect, run
 from tests._abicheck_subprocess import abicheck_command
 from tests._callable_alias_reports import require_modern_clang
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("shape", ["scalar", "array", "method"])
+@pytest.mark.parametrize(
+    "shape", ["scalar", "array", "method", "method-lref", "method-rref"]
+)
 def test_member_pointer_qualifier_alias_schedule(
     tmp_path: Path, backend: str, shape: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -37,7 +40,12 @@ def test_member_pointer_qualifier_alias_schedule(
         pytest.skip("CastXML is required")
     compact_path = tmp_path / "compact"
     compact_path.mkdir()
-    shapes = {"array_member": shape == "array", "method_member": shape == "method"}
+    indirection = {"method-lref": "&", "method-rref": "&&"}.get(shape, "*")
+    shapes = {
+        "array_member": shape == "array",
+        "method_member": shape.startswith("method"),
+        "method_indirection": indirection,
+    }
     reference = replay(tmp_path, "clang++", "c++20", backend, **shapes)
     compact = replay(
         compact_path,
@@ -47,7 +55,7 @@ def test_member_pointer_qualifier_alias_schedule(
         reduced=True,
         **shapes,
     )
-    states = 4 if shape == "method" else 2
+    states = 4 if shape.startswith("method") else 2
     assert (reference["compiled_releases"], reference["executed_scenarios"]) == (
         states * 3,
         (states * 3) ** 2,
@@ -83,6 +91,21 @@ def test_member_pointer_qualifier_alias_schedule(
             Release(True, method_const=True),
             id="method-joint",
         ),
+        pytest.param(
+            Release(False, method_const=True, method_indirection="&"),
+            Release(True, method_const=True, method_indirection="&"),
+            id="method-lref",
+        ),
+        pytest.param(
+            Release(False, method_const=True, method_indirection="&&"),
+            Release(True, method_const=True, method_indirection="&&"),
+            id="method-rref",
+        ),
+        pytest.param(
+            Release(True, method_const=True, method_indirection="&"),
+            Release(False, method_const=True, method_indirection="&&"),
+            id="method-ref-category",
+        ),
     ],
 )
 def test_member_pointer_qualifier_alias_live_and_saved(
@@ -103,12 +126,19 @@ def test_member_pointer_qualifier_alias_live_and_saved(
         (left, right, first, second),
         (right, left, second, first),
     ):
-        if before.method_const != after.method_const:
+        category_changed = before.method_indirection != after.method_indirection
+        if category_changed or before.method_const != after.method_const:
             kind, verdict, code = SIGNATURE_CHANGE, "BREAKING", 4
         elif before.qualified:
             kind, verdict, code = QUALIFIER_CHANGE, "API_BREAK", 2
         else:
             kind, verdict, code = QUALIFIER_ADDITION, "COMPATIBLE_WITH_RISK", 0
+        if category_changed:
+            # The const lvalue reference can bind the old rvalue. The mutable
+            # rvalue reference cannot bind the old const lvalue.
+            assert source_client_accepts(
+                new, "clang++", "c++20", before, address=False
+            ) == (before.method_indirection == "&&")
         live = [
             old / "libprobe.so",
             new / "libprobe.so",
@@ -168,3 +198,65 @@ def test_array_member_pointer_qualification_keeps_bound_change(
         if finding.symbol == EXPORT
     ] == [("FUNC_PARAMS_CHANGED", parameter_type(old), parameter_type(new))]
     assert not source_client_accepts(right, "clang++", "c++20", old, address=False)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize("indirection", ["&", "&&"], ids=["lvalue", "rvalue"])
+def test_adding_volatile_to_const_method_pointer_reference(
+    tmp_path: Path, backend: str, indirection: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    require_modern_clang(tmp_path, monkeypatch)
+    if backend == "castxml" and not shutil.which("castxml"):
+        pytest.skip("CastXML is required")
+    snapshots = []
+    accepted = []
+    for suffix in ("const", "const volatile"):
+        root = tmp_path / suffix
+        root.mkdir()
+        header = root / "api.hpp"
+        header.write_text(
+            "namespace api { struct D { int value(int n) { return n; } }; }\n"
+            "using Field = int (api::D::*)(int);\n"
+            f'extern "C" int {EXPORT}(Field {suffix}{indirection});\n',
+            encoding="utf-8",
+        )
+        library = root / "libprobe.so"
+        compiler = ["clang++", "-std=c++20", "-pedantic-errors", "-x", "c++", "-"]
+        run(
+            [*compiler, "-shared", "-fPIC", "-s", "-o", library],
+            root,
+            '#include "api.hpp"\n'
+            + f"int {EXPORT}(Field {suffix}{indirection} slot) {{ return (api::D{{}}.*slot)(23); }}",
+        )
+        snapshots.append(
+            inspect(
+                library, header, backend, ["-std=c++20"], castxml_compiler="clang++"
+            )
+        )
+        accepted.append(
+            run(
+                [*compiler, "-fsyntax-only"],
+                root,
+                '#include "api.hpp"\n'
+                + f"int use_temporary() {{ return {EXPORT}(&api::D::value); }}",
+                check=False,
+            ).returncode
+            == 0
+        )
+    result = CHECKER.judge(*snapshots)
+    preserves_rvalue = indirection == "&&"
+    assert accepted == [True, preserves_rvalue]
+    assert result.verdict == (
+        "COMPATIBLE_WITH_RISK" if preserves_rvalue else "API_BREAK"
+    )
+    assert [
+        (finding.kind, finding.old_value, finding.new_value)
+        for finding in result.findings
+    ] == [
+        (
+            QUALIFIER_ADDITION if preserves_rvalue else QUALIFIER_CHANGE,
+            f"int (api::D::*const {indirection})(int)",
+            f"int (api::D::*const volatile {indirection})(int)",
+        )
+    ]

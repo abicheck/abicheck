@@ -42,7 +42,7 @@ snapshot metadata, which this migration does not move.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from ..diff_helpers import make_change
 from ..model.change_catalog.kinds import ChangeKind
@@ -352,8 +352,9 @@ def pointee_qualifier_changes(
       error) -- a risk conditional on how consumers use the entry point.
     * a qualifier lost, or gained at a deeper level (``char **`` ->
       ``const char **`` is not an implicit conversion): direct callers break.
-    * for a resolved C++ pointer to a member pointer, adding cv to the
-      member pointer itself widens the direct call through the outer pointer.
+    * for a resolved C++ pointer to a member pointer or reference to a
+      method pointer, adding cv to the member pointer generally widens direct
+      calls. Adding volatile to a const lvalue reference loses rvalue binding.
     """
     changes: list[Change] = []
     for i in range(_count(old.types, new.types)):
@@ -367,11 +368,11 @@ def pointee_qualifier_changes(
         )
         if delta is None:
             continue
-        added, removed, levels = delta
         widening_only = (
-            not removed
-            and (levels == 1 or pair is not None)
-            and all(lvl == levels - 1 for _, lvl in added)
+            not delta.removed
+            and not delta.loses_rvalue_binding
+            and (delta.levels == 1 or pair is not None)
+            and all(lvl == delta.levels - 1 for _, lvl in delta.added)
         )
         changes.append(
             make_change(
@@ -389,14 +390,21 @@ def pointee_qualifier_changes(
     return changes
 
 
+class _PointeeQualifierDelta(NamedTuple):
+    added: frozenset[tuple[str, int]]
+    removed: frozenset[tuple[str, int]]
+    levels: int
+    loses_rvalue_binding: bool = False
+
+
 @memoized(maxsize=16384)
 def _pointee_qualifier_delta(
     old: str | None,
     new: str | None,
     *,
     resolved_member_pointer: bool = False,
-) -> tuple[frozenset[tuple[str, int]], frozenset[tuple[str, int]], int] | None:
-    """``(added, removed, levels)`` for two spellings of the
+) -> _PointeeQualifierDelta | None:
+    """Compare qualifiers for two spellings of the
     same indirection depth that differ only in cv; ``None`` otherwise."""
     if not old or not new or old == new:
         return None
@@ -407,16 +415,22 @@ def _pointee_qualifier_delta(
             if (
                 method_old is None
                 or method_new is None
-                or method_old[0] != method_new[0]
+                or method_old.prototype != method_new.prototype
             ):
                 return None
-            old_cv, new_cv = method_old[1], method_new[1]
+            old_cv, new_cv = method_old.qualifiers, method_new.qualifiers
             if old_cv == new_cv:
                 return None
-            return (
+            loses_rvalue_binding = (
+                method_old.indirection == "&"
+                and old_cv == {"const"}
+                and "volatile" in new_cv
+            )
+            return _PointeeQualifierDelta(
                 frozenset((cv, 1) for cv in new_cv - old_cv),
                 frozenset((cv, 1) for cv in old_cv - new_cv),
                 2,
+                loses_rvalue_binding,
             )
     # The ordinary pointer of an array-member pointer is inside the group.
     # Its caller has already confirmed the outer declarator on both sides.
@@ -430,7 +444,7 @@ def _pointee_qualifier_delta(
     o, n = _qualifier_levels(old), _qualifier_levels(new)
     if o is None or n is None or o[1] != n[1] or o[0] == n[0]:
         return None
-    return n[0] - o[0], o[0] - n[0], n[1]
+    return _PointeeQualifierDelta(n[0] - o[0], o[0] - n[0], n[1])
 
 
 def _qualification_converts(
@@ -492,7 +506,7 @@ def return_pointee_qualifier_changes(
     delta = _pointee_qualifier_delta(r_old, r_new)
     if delta is None:
         return []
-    if delta[0]:
+    if delta.added:
         kind = ChangeKind.FUNC_RETURN_POINTEE_QUALIFIER_ADDED
     elif _qualification_converts(r_new, r_old, c_rule=c_callable):
         kind = ChangeKind.FUNC_RETURN_POINTEE_QUALIFIER_REMOVED

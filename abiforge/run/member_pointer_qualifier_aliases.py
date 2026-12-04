@@ -7,7 +7,7 @@ import json
 import tempfile
 from itertools import product
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Literal, NamedTuple
 
 from abiforge.checkers.abicheck import CHECKER
 from abiforge.run.member_pointer_base_adjustment import STANDARDS, observe_client
@@ -49,9 +49,17 @@ METHOD_MEMBERS = """struct D {
 using Field0 = int (D::*)(int);
 using MutableSlot0 = Field0*;
 using ConstSlot0 = Field0 const*;
+using MutableSlotL0 = Field0&;
+using ConstSlotL0 = Field0 const&;
+using MutableSlotR0 = Field0&&;
+using ConstSlotR0 = Field0 const&&;
 using Field1 = int (D::*)(int) const;
 using MutableSlot1 = Field1*;
 using ConstSlot1 = Field1 const*;
+using MutableSlotL1 = Field1&;
+using ConstSlotL1 = Field1 const&;
+using MutableSlotR1 = Field1&&;
+using ConstSlotR1 = Field1 const&&;
 """
 
 
@@ -60,13 +68,15 @@ class Release(NamedTuple):
     spelling: Spelling = Spelling.PARAMETER_ALIAS
     array_extent: int | None = None
     method_const: bool | None = None
+    method_indirection: Literal["*", "&", "&&"] = "*"
 
 
 def parameter_type(
     release: Release, *, name: str = "", outer_const: bool = False
 ) -> str:
-    pointer = "api::D::*" + ("const *" if release.qualified else "*")
-    if outer_const:
+    indirection = release.method_indirection
+    pointer = "api::D::*" + ("const " if release.qualified else "") + indirection
+    if outer_const and indirection == "*":
         pointer += "const"
     if name:
         pointer += f" {name}"
@@ -82,10 +92,20 @@ def build(
     root: Path, cc: str, standard: str, backend: str, release: Release
 ) -> AbiSnapshot:
     root.mkdir()
+    indirection = release.method_indirection
+    argument = "&field"
     if release.method_const is not None:
         suffix = str(int(release.method_const))
         declarations = METHOD_MEMBERS
-        result = "(api::D{}.*(*slot))(4)"
+        if indirection == "*":
+            result = "(api::D{}.*(*slot))(4)"
+        else:
+            result = "(api::D{}.*slot)(4)"
+            argument = (
+                "static_cast<decltype(field)&&>(field)"
+                if indirection == "&&"
+                else "field"
+            )
     elif release.array_extent is not None:
         suffix = str(release.array_extent)
         declarations = ARRAY_MEMBERS
@@ -94,10 +114,19 @@ def build(
         suffix = ""
         declarations = SCALAR_MEMBERS
         result = "(api::D{}.*(*slot)).marker"
-    alias = ("api::ConstSlot" if release.qualified else "api::MutableSlot") + suffix
+    transport_suffix = {"*": "", "&": "L", "&&": "R"}[indirection]
+    alias = (
+        ("api::ConstSlot" if release.qualified else "api::MutableSlot")
+        + transport_suffix
+        + suffix
+    )
     spelling = alias
     if release.spelling is Spelling.MEMBER_POINTER_ALIAS:
-        spelling = f"api::Field{suffix}" + (" const*" if release.qualified else "*")
+        spelling = (
+            f"api::Field{suffix}"
+            + (" const" if release.qualified else "")
+            + indirection
+        )
     elif release.spelling is Spelling.DIRECT:
         spelling = parameter_type(release, outer_const=True)
     header = root / "api.hpp"
@@ -119,7 +148,7 @@ def build(
         root,
         '#include "api.hpp"\n#include <cstdio>\n'
         + f"static_assert(__is_same(decltype(&{EXPORT}), int (*)({parameter_type(release)})));"
-        + f'int main() {{ auto field = &api::D::value{suffix}; std::printf("%d\\n", {EXPORT}(&field)); }}',
+        + f'int main() {{ auto field = &api::D::value{suffix}; std::printf("%d\\n", {EXPORT}({argument})); }}',
     )
     if EXPORT not in {
         line.split()[-1]
@@ -135,10 +164,13 @@ def source_client_accepts(
     root: Path, cc: str, standard: str, old: Release, *, address: bool
 ) -> bool:
     """Recompile an old direct call or a client holding the old function pointer."""
+    argument = "slot"
+    if old.method_indirection == "&&":
+        argument = f"static_cast<{parameter_type(old)}>(slot)"
     source = (
         f"int (*frozen)({parameter_type(old)}) = &{EXPORT};\n"
         if address
-        else f"int call({parameter_type(old, name='slot')}) {{ return {EXPORT}(slot); }}\n"
+        else f"int call({parameter_type(old, name='slot')}) {{ return {EXPORT}({argument}); }}\n"
     )
     result = run(
         [cc, f"-std={standard}", "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
@@ -159,15 +191,23 @@ def replay(
     *,
     array_member: bool = False,
     method_member: bool = False,
+    method_indirection: Literal["*", "&", "&&"] = "*",
     reduced: bool = False,
 ) -> dict:
+    if method_indirection != "*":
+        method_member = True
     if array_member and method_member:
         raise ValueError("select a single member shape")
     cc = resolve_driver(cc)
     extent = 2 if array_member else None
     receivers = (False, True) if method_member else (None,)
     states = tuple(
-        Release(qualified, array_extent=extent, method_const=method_const)
+        Release(
+            qualified,
+            array_extent=extent,
+            method_const=method_const,
+            method_indirection=method_indirection,
+        )
         for method_const, qualified in product(receivers, (False, True))
     )
     releases = (
@@ -253,6 +293,7 @@ def replay(
         "backend": backend,
         "array_member": array_member,
         "method_member": method_member,
+        "method_indirection": method_indirection,
         "compiled_releases": len(releases),
         "executed_scenarios": len(rows),
         "compact_rows": [rows[pair] for pair in product(states, repeat=2)],
@@ -268,6 +309,7 @@ def main() -> None:
     shape = parser.add_mutually_exclusive_group()
     shape.add_argument("--array-member", action="store_true")
     shape.add_argument("--method-member", action="store_true")
+    shape.add_argument("--method-reference", choices=("lvalue", "rvalue"))
     parser.add_argument("--reduced", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(
@@ -280,6 +322,9 @@ def main() -> None:
             args.backend,
             array_member=args.array_member,
             method_member=args.method_member,
+            method_indirection={"lvalue": "&", "rvalue": "&&"}.get(
+                args.method_reference, "*"
+            ),
             reduced=args.reduced,
         )
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

@@ -5,6 +5,16 @@ namespace AbiLean.MemberMethodPointerQualifierAliases
 open AbiLean.MemberPointerReferenceAliases (Spelling)
 open AbiLean.MemberPointerQualifierAliases (Observation)
 
+inductive Transport where
+  | pointer
+  | lvalue
+  | rvalue
+
+def Transport.spelling : Transport → String
+  | .pointer => "*"
+  | .lvalue => "&"
+  | .rvalue => "&&"
+
 -- The first bit is the method's receiver const. The second qualifies the pointer value.
 abbrev State := Bool × Bool
 abbrev Release := State × Spelling
@@ -38,15 +48,21 @@ theorem reference_complete (row : Scenario) : row ∈ reference := by
   obtain ⟨⟨⟨r₁, p₁⟩, s₁⟩, ⟨⟨r₂, p₂⟩, s₂⟩⟩ := row
   cases r₁ <;> cases p₁ <;> cases r₂ <;> cases p₂ <;> cases s₁ <;> cases s₂ <;> decide
 
-def parameterType (state : State) : String :=
-  "int (api::D::*" ++ (if state.2 then "const *" else "*") ++ ")(int)" ++
+def parameterType (transport : Transport) (state : State) : String :=
+  "int (api::D::*" ++ (if state.2 then "const " else "") ++ transport.spelling ++ ")(int)" ++
     (if state.1 then " const" else "")
 
-def endpointTypes (key : Key) : String × String :=
-  (parameterType key.1, parameterType key.2)
+def endpointTypes (transport : Transport) (key : Key) : String × String :=
+  (parameterType transport key.1, parameterType transport key.2)
 
-def observeKey (key : Key) : Observation :=
-  let (before, after) := endpointTypes key
+theorem reference_categories_have_distinct_types (left right : State) :
+    parameterType .lvalue left ≠ parameterType .rvalue right := by
+  obtain ⟨r₁, p₁⟩ := left
+  obtain ⟨r₂, p₂⟩ := right
+  cases r₁ <;> cases p₁ <;> cases r₂ <;> cases p₂ <;> decide
+
+def observeKey (transport : Transport) (key : Key) : Observation :=
+  let (before, after) := endpointTypes transport key
   if key.1.1 != key.2.1 then
     ⟨before, after, "BREAKING",
       [["FUNC_PARAMS_CHANGED", "read_slot", before, after]], false, false, []⟩
@@ -59,32 +75,35 @@ def observeKey (key : Key) : Observation :=
     ⟨before, after, "COMPATIBLE_WITH_RISK",
       [["PARAM_POINTEE_QUALIFIER_ADDED", "read_slot", before, after]], false, true, [23]⟩
 
-def observe (row : Scenario) : Observation := observeKey (typesKey row)
+def observe (transport : Transport) (row : Scenario) : Observation :=
+  observeKey transport (typesKey row)
 
-theorem compaction_preserves_observation (row : Scenario) :
-    ∃ kept ∈ compact, observe kept = observe row :=
+theorem compaction_preserves_observation (transport : Transport) (row : Scenario) :
+    ∃ kept ∈ compact, observe transport kept = observe transport row :=
   ⟨representative (typesKey row),
     List.mem_map_of_mem representative (keys_complete (typesKey row)), rfl⟩
 
-theorem receiver_edit_rejects_both_source_clients (row : Scenario)
+theorem receiver_edit_rejects_both_source_clients (transport : Transport) (row : Scenario)
     (different : row.1.1.1 ≠ row.2.1.1) :
-    (observe row).typedClientAccepts = false ∧ (observe row).directClientAccepts = false := by
+    (observe transport row).typedClientAccepts = false ∧
+      (observe transport row).directClientAccepts = false := by
   simp [observe, observeKey, typesKey, different]
 
-theorem frozen_client_runs_for_same_receiver (row : Scenario) :
-    (observe row).frozenClient = (if row.1.1.1 == row.2.1.1 then [23] else []) := by
+theorem frozen_client_runs_for_same_receiver (transport : Transport) (row : Scenario) :
+    (observe transport row).frozenClient = (if row.1.1.1 == row.2.1.1 then [23] else []) := by
   obtain ⟨⟨⟨r₁, p₁⟩, _⟩, ⟨⟨r₂, p₂⟩, _⟩⟩ := row
   cases r₁ <;> cases p₁ <;> cases r₂ <;> cases p₂ <;> rfl
 
-private theorem parameter_type_separates (a b : State)
-    (same : parameterType a = parameterType b) : a = b := by
+private theorem parameter_type_separates (transport : Transport) (a b : State)
+    (same : parameterType transport a = parameterType transport b) : a = b := by
   obtain ⟨r₁, p₁⟩ := a
   obtain ⟨r₂, p₂⟩ := b
-  cases r₁ <;> cases p₁ <;> cases r₂ <;> cases p₂ <;> simp_all [parameterType]
+  cases transport <;> cases r₁ <;> cases p₁ <;> cases r₂ <;> cases p₂ <;>
+    simp_all [parameterType, Transport.spelling]
 
-theorem minimum_exact_pairs (schedule : List Scenario)
-    (covers : ∀ row : Scenario, endpointTypes (typesKey row) ∈
-      schedule.map (endpointTypes ∘ typesKey)) :
+theorem minimum_exact_pairs (transport : Transport) (schedule : List Scenario)
+    (covers : ∀ row : Scenario, endpointTypes transport (typesKey row) ∈
+      schedule.map (endpointTypes transport ∘ typesKey)) :
     16 ≤ schedule.length := by
   have distinct : keys.Nodup := by decide
   have size : keys.length = 16 := by decide
@@ -92,8 +111,8 @@ theorem minimum_exact_pairs (schedule : List Scenario)
     intro key _
     obtain ⟨kept, included, same⟩ := List.mem_map.mp (covers (representative key))
     have equal : typesKey kept = key := Prod.ext
-      (parameter_type_separates _ _ (congrArg Prod.fst same))
-      (parameter_type_separates _ _ (congrArg Prod.snd same))
+      (parameter_type_separates transport _ _ (congrArg Prod.fst same))
+      (parameter_type_separates transport _ _ (congrArg Prod.snd same))
     exact List.mem_map.mpr ⟨kept, included, equal⟩
   simpa [size] using AbiLean.PackIndexing.required_length keys (schedule.map typesKey)
     distinct observedKeys

@@ -10,7 +10,10 @@ from ..model.callback_noexcept import (
     callable_pointer_type,
     member_pointer_type_with_owner,
 )
-from ..model.member_pointer_reference import direct_member_pointer_parameter
+from ..model.member_pointer_reference import (
+    direct_member_pointer_parameter,
+    member_function_pointer_value_cv,
+)
 from .declined_comparisons import record_declined
 
 if TYPE_CHECKING:
@@ -21,12 +24,12 @@ if TYPE_CHECKING:
 def member_pointer_qualifier_spellings(
     left: Function, right: Function
 ) -> dict[int, tuple[str, str]]:
-    """Pair exact types for one ordinary pointer around a member pointer."""
+    """Pair exact types for an ordinary pointer or a reference to a method pointer."""
     spellings = {}
     for index, (old, new) in enumerate(zip(left.params, right.params)):
         before, after = (
-            old.resolved_member_pointer_type,
-            new.resolved_member_pointer_type,
+            old.resolved_member_pointer_reference or old.resolved_member_pointer_type,
+            new.resolved_member_pointer_reference or new.resolved_member_pointer_type,
         )
         if before is None or after is None:
             continue
@@ -35,7 +38,15 @@ def member_pointer_qualifier_spellings(
         if (
             old_pointer is not None
             and new_pointer is not None
-            and old_pointer.outer_indirection == new_pointer.outer_indirection == "*"
+            and old_pointer.outer_indirection == new_pointer.outer_indirection
+            and (
+                old_pointer.outer_indirection == "*"
+                or (
+                    old_pointer.is_reference
+                    and member_function_pointer_value_cv(before) is not None
+                    and member_function_pointer_value_cv(after) is not None
+                )
+            )
         ):
             spellings[index] = (before, after)
     return spellings

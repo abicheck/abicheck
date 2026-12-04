@@ -13,6 +13,17 @@ def optionalBool (receipt : Json) (name : String) : Except String Bool :=
   | .ok json => fromJson? json
   | .error _ => pure false
 
+def methodTransport (receipt : Json) :
+    Except String AbiLean.MemberMethodPointerQualifierAliases.Transport := do
+  let spelling ← match receipt.getObjVal? "method_indirection" with
+    | .ok json => fromJson? (α := String) json
+    | .error _ => pure "*"
+  match spelling with
+  | "*" => pure .pointer
+  | "&" => pure .lvalue
+  | "&&" => pure .rvalue
+  | other => throw s!"unsupported method indirection {other}"
+
 def verify (receipt : Json) : Except String Unit := do
   let standard ← receipt.getObjValAs? String "standard"
   unless standard ∈ ["c++17", "c++20", "c++23"] do
@@ -21,14 +32,17 @@ def verify (receipt : Json) : Except String Unit := do
   let comparisons ← receipt.getObjValAs? Nat "executed_scenarios"
   let arrayMember ← optionalBool receipt "array_member"
   let methodMember ← optionalBool receipt "method_member"
+  let transport ← methodTransport receipt
   if arrayMember && methodMember then
     throw "expected a single member shape"
+  unless methodMember || transport.spelling == "*" do
+    throw "method reference requires a method replay"
   let (counts, observations) :=
     if methodMember then
       let reference := AbiLean.MemberMethodPointerQualifierAliases.reference
       let compact := AbiLean.MemberMethodPointerQualifierAliases.compact
       ([(12, reference.length), (4, compact.length)],
-        compact.map AbiLean.MemberMethodPointerQualifierAliases.observe)
+        compact.map (AbiLean.MemberMethodPointerQualifierAliases.observe transport))
     else
       ([(6, reference.length), (2, compact.length)], compact.map (observe arrayMember))
   unless (releases, comparisons) ∈ counts do

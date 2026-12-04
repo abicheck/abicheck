@@ -589,15 +589,52 @@ reduces 144 ordered spelling and type pairs to 16. All 16 exact ordered type
 pairs are needed for this observation. The compiler replay checks the same
 partition in 18 configurations on Linux x86-64 with GCC 14, Clang 19 and
 Clang 22, C++17/20/23 and both header readers. The model holds the class,
-argument, result and C linkage fixed. Qualification through an outer
-reference, deeper indirection, method ref-qualifiers and exception
-specifications require separate evidence.
+argument, result and C linkage fixed. Deeper indirection, method
+ref-qualifiers and exception specifications require separate evidence.
 
 ```sh
 python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --method-member
 python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --method-member --reduced
 cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+### Const on a member-function pointer passed by reference
+
+The method replay also runs with a fixed outer `&` or a fixed outer `&&`.
+Its source client passes the old lvalue or casts the named argument back
+to its old rvalue-reference type. In each category, adding const to the
+member-pointer value preserves that direct call and the checker reports
+`COMPATIBLE_WITH_RISK`. Removing const rejects the direct call and reports
+`API_BREAK`. Both edits reject the old function-pointer binding. A change
+to const on the receiver still reports `FUNC_PARAMS_CHANGED`, including
+the joint edit. The frozen executable prints 23 for pairs whose receiver
+types agree. As in the pointer replay, receiver edits have no runtime
+observation.
+
+In a separate category-change control, a const lvalue reference accepts
+the old mutable rvalue, while the mutable rvalue reference rejects the
+old const lvalue. Both transitions report `FUNC_PARAMS_CHANGED` with exact
+types. Live and stored CLI comparisons exercise both directions.
+
+An additional compiler control adds volatile to an already const member
+pointer. The const lvalue reference loses binding to a temporary and
+reports `API_BREAK`. The const rvalue reference preserves the direct
+call and reports `COMPATIBLE_WITH_RISK`. This control is outside the
+const-only reduction.
+
+Lean proves the same reduction from 144 to 16 ordered pairs within each
+reference category. It proves that the two categories have distinct exact
+types for every pair of method and member-pointer qualifications. The
+full and compact replays agree across the 18 Linux x86-64 configurations
+above for each category. Qualification on references to data-member
+pointers and mixed-category runtime calls are outside these replays.
+
+```sh
+python -m abiforge.run.member_pointer_qualifier_aliases lvalue.json --cc g++ --std c++20 --backend clang --method-reference lvalue
+python -m abiforge.run.member_pointer_qualifier_aliases rvalue.json --cc g++ --std c++20 --backend clang --method-reference rvalue --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../lvalue.json ../../rvalue.json
 ```
 
 ## Loader and C++ runtime crosswalk
