@@ -171,7 +171,8 @@ _ACCESS_RANK: dict[str, int] = {"public": 0, "protected": 1, "private": 2}
 def _base_labels(old: RecordType, new: RecordType) -> dict[str, str] | None:
     """Reuse displayed names when they map one-to-one to the captured identities."""
     before, after = old.cxx_direct_bases_fact, new.cxx_direct_bases_fact
-    if not before.is_present or not after.is_present:
+    usable = (FactStatus.PRESENT, FactStatus.PARTIAL)
+    if before.status not in usable or after.status not in usable:
         return None
     labels: dict[str, str] = {}
     owners: dict[str, str] = {}
