@@ -29,10 +29,18 @@ _ARRAY_REFERENCE = re.compile(
     rf"{_BASE}\s*\(\s*{_SLOT}\s*\)"
     rf"(?P<bounds>\s*(?:\[\s*\]|{_FIXED_BOUND})(?:\s*{_FIXED_BOUND})*)"
 )
-_METHOD_REFERENCE = re.compile(
-    rf"(?P<base>{_ATOM}(?:\s*(?:&&?|\*\s*{_CV}))?)\s*\(\s*{_SLOT}\s*\)\s*"
+_METHOD_DECLARATOR = (
+    rf"\(\s*{_SLOT}\s*\)\s*"
     rf"\((?P<args>(?:[^()]|\([^()]*\))*)\)\s*(?P<method_cv>{_CV})(?P<method_ref>&&?)?"
     r"(?:\s*(?P<spec>noexcept)(?:\(\s*(?P<literal>true|false|0|1)\s*\))?)?"
+)
+_METHOD_REFERENCE = re.compile(
+    rf"(?P<base>{_ATOM}(?:\s*(?:&&?|\*\s*{_CV}))?)\s*{_METHOD_DECLARATOR}"
+)
+_CALLBACK_RESULT_REFERENCE = re.compile(
+    rf"{_BASE}\s*\(\s*\*\s*(?P<callback_cv>{_CV}){_METHOD_DECLARATOR}\s*\)"
+    r"\s*\((?P<callback_args>[^()]*)\)"
+    r"(?:\s*(?P<callback_spec>noexcept)(?:\(\s*(?P<callback_literal>true|false|0|1)\s*\))?)?"
 )
 
 
@@ -145,11 +153,15 @@ def direct_member_pointer_reference(
     The caller must establish the owner and all named leaves. An unknown
     outer array bound and positive fixed bounds stay in declarator order.
     Simple method results and arguments may include one indirection each.
-    A method argument may also be a pointer to a function with simple leaves.
+    A method argument or result may be a pointer to a function with simple leaves.
     """
     if "::*" not in spelling:
         return None
     method = _METHOD_REFERENCE.fullmatch(spelling)
+    callback_result = (
+        _CALLBACK_RESULT_REFERENCE.fullmatch(spelling) if method is None else None
+    )
+    method = method or callback_result
     array = _ARRAY_REFERENCE.fullmatch(spelling) if method is None else None
     match = method or array or _DATA_REFERENCE.fullmatch(spelling)
     if match is None:
@@ -158,7 +170,7 @@ def direct_member_pointer_reference(
     if leaf is None:
         return None
     base, name = leaf
-    named_types = (name,) if name is not None else ()
+    named_types: tuple[str, ...] = (name,) if name is not None else ()
     owner = match["owner"].removeprefix("::")
     outer_ref = match["outer_ref"]
     value_cv = _cv(match["value_cv"])
@@ -181,10 +193,31 @@ def direct_member_pointer_reference(
         suffix += f" {method['method_ref']}"
     if method["spec"] and method["literal"] not in ("false", "0"):
         suffix += " noexcept"
+    prototype = f"({pointer})({args}){suffix}"
+    named_types += named_arguments
+    if callback_result is not None:
+        callback_arguments = _arguments(callback_result["callback_args"])
+        if callback_arguments is None:
+            return None
+        written, callback_names = callback_arguments
+        cv = _cv(callback_result["callback_cv"])
+        star = f"*{cv} " if cv else "*"
+        spec = (
+            " noexcept"
+            if callback_result["callback_spec"]
+            and callback_result["callback_literal"] not in ("false", "0")
+            else ""
+        )
+        return DirectMemberPointerReference(
+            owner,
+            outer_ref,
+            f"{base} ({star}{prototype})({written}){spec}",
+            named_types + callback_names,
+        )
     separator = "" if base.endswith(("*", "&")) else " "
     return DirectMemberPointerReference(
         owner,
         outer_ref,
-        f"{base}{separator}({pointer})({args}){suffix}",
-        named_types + named_arguments,
+        f"{base}{separator}{prototype}",
+        named_types,
     )

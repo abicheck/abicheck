@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.model import ParamKind
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.run.member_pointer_reference_aliases import (
     Release,
@@ -66,6 +67,8 @@ def test_member_pointer_reference_aliases_live_and_saved(
             for fn in snapshot.declarations.functions
             if fn.mangled in types
         } == types
+        factory = snapshot.function_map["invoke_callback_factory"].params[0]
+        assert (factory.kind, factory.pointer_depth) == (ParamKind.REFERENCE, 0)
         earlier = snapshot.function_map["earlier_element"].params[0]
         assert earlier.resolved_member_pointer_reference in (
             None,
@@ -111,7 +114,7 @@ def test_member_pointer_reference_aliases_live_and_saved(
             )
             assert proc.returncode == (4 if expected else 0), proc.stderr
             report = json.loads(output.read_text(encoding="utf-8"))
-            assert (report["verdict"] == "BREAKING") == bool(expected)
+            assert report["verdict"] == ("BREAKING" if expected else "NO_CHANGE")
             assert all(
                 row["kind"] != "param_pointer_level_changed"
                 for row in report["changes"]

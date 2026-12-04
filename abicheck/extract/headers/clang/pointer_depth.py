@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import re
 
+from abicheck.model.member_pointer_reference import direct_member_pointer_reference
+
 __all__ = ["_pointer_depth"]
 
 _TYPE_OPERAND = re.compile(
@@ -36,6 +38,15 @@ def _pointer_depth(type_str: str) -> int:
     """
     group = _declarator_group(type_str)
     if group is not None:
+        # In a supported reference to a method returning a callback, the
+        # surrounding group belongs to the result. The referenced method
+        # pointer is inside that group and has no ordinary pointer layers.
+        if (
+            "(" in group
+            and "::*" in group
+            and direct_member_pointer_reference(type_str) is not None
+        ):
+            return 0
         # ``R (*)(A)`` / ``T (**)[N]``: castxml's type graph is PointerType
         # nodes over the FunctionType/ArrayType, so only the ``*``s of the
         # parenthesised declarator count -- not the return type's, and not a

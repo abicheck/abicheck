@@ -11,7 +11,7 @@ from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from abiforge.checkers.abicheck import CHECKER, REFUSED
+from abiforge.checkers.abicheck import CHECKER
 from abiforge.run.member_pointer_base_adjustment import STANDARDS, observe_client
 from abiforge.run.single_factors import inspect, run
 from abiforge.run.toolchains import resolve_driver
@@ -55,6 +55,14 @@ def callback_type(release: Release) -> str:
     )
 
 
+def callback_factory_type(release: Release) -> str:
+    arg = "long" if release.field else "int"
+    return (
+        "int (*(api::D::*const &)(int (*)(int) noexcept) const & noexcept)"
+        f"(const element::Record &, {arg})" + (" noexcept" if release.method else "")
+    )
+
+
 def expected_types(release: Release) -> dict[str, str]:
     field = "long" if release.field else "int"
     owner = "control::D" if release.method else "api::D"
@@ -93,6 +101,7 @@ def expected_types(release: Release) -> dict[str, str]:
         "invoke_callback": (
             f"int (api::D::*const &)(int, {callback_type(release)}, int) const & noexcept"
         ),
+        "invoke_callback_factory": callback_factory_type(release),
     }
 
 
@@ -133,6 +142,10 @@ def build(
         "invoke_inner_argument": ("InnerMethod const&", "InnerMethodArgument"),
         "invoke_inner_result": ("ResultMethod&&", "ResultMethodArgument"),
         "invoke_callback": ("CallbackMethod const&", "CallbackMethodArgument"),
+        "invoke_callback_factory": (
+            "CallbackFactory const&",
+            "CallbackFactoryArgument",
+        ),
     }
     aliases = {fn: f"api::{whole_alias}" for fn, (_, whole_alias) in params.items()}
     public = aliases
@@ -179,6 +192,8 @@ struct D {{
 namespace api {{
 using CallbackInput = {callback_input};
 using Callback = int (*)(CallbackInput, bool, const element::Record&) noexcept({callback_nothrow});
+using Selector = int (*)(int) noexcept;
+using ReturnedCallback = int (*)(const element::Record&, CallbackInput) noexcept({callback_nothrow});
 struct D {{
     int value = 23;
     long wide = 37;
@@ -234,6 +249,7 @@ struct D {{
             return first + initial + last + 50;
         }}
     }}
+    ReturnedCallback callback_factory(Selector select) const & noexcept;
 }};
 using Owner = {owner};
 using Field = {field} D::*;
@@ -260,6 +276,7 @@ using InnerResult = const {elements}::Record {result_indirection};
 using InnerMethod = const element::Record& (D::*)(InnerArgument) const & noexcept;
 using ResultMethod = const {elements}::Record {result_indirection} (D::*)(const element::Record&) const & noexcept;
 using CallbackMethod = int (D::*)(int, Callback, int) const & noexcept;
+using CallbackFactory = ReturnedCallback (D::*)(Selector) const & noexcept;
 using ArrayArgument = Array const&;
 using MatrixArgument = Matrix&&;
 using RankArgument = Rank const&;
@@ -272,9 +289,11 @@ using NamedMethodArgument = NamedMethod const&;
 using InnerMethodArgument = InnerMethod const&;
 using ResultMethodArgument = ResultMethod&&;
 using CallbackMethodArgument = CallbackMethod const&;
+using CallbackFactoryArgument = CallbackFactory const&;
 }}
 {declarations}
 extern "C" void set_probe_callback(const void*);
+extern "C" void get_probe_result(void*);
 namespace late_element {{ using namespace element; }}
 extern "C" int earlier_element(const late_element::Record (::api::D::*const &)[2]);
 extern "C" int earlier_method(element::Record (api::D::*const &)
@@ -309,17 +328,31 @@ namespace late_element {{ struct Record {{ int marker; }}; }}
         f"api::D receiver; element::Record probe{{41}}; return {argument_read};",
         f"api::D receiver; return (receiver.*value)({{41}}){result_member_access}marker;",
         "api::D receiver; return (receiver.*value)(3, saved_callback, 7);",
+        "api::D receiver; saved_result = (receiver.*value)(&select_callback); return saved_result != nullptr;",
     )
     provider = "\n".join(
         f'extern "C" int {fn}({param} value) {{ {body} }}'
         for (fn, param), body in zip(aliases.items(), bodies, strict=True)
     )
     provider = (
-        """
+        f"""
 static api::Callback saved_callback;
-extern "C" void set_probe_callback(const void* slot) {
+static api::ReturnedCallback saved_result;
+static int select_callback(int marker) noexcept {{ return marker + 1; }}
+template<bool NoThrow>
+static int returned_callback(const element::Record& probe, api::CallbackInput input) noexcept(NoThrow) {{
+    if constexpr (!NoThrow) {{ if (input == 0) throw 11; }}
+    return probe.marker + (input > 100 ? 29 : 17);
+}}
+api::ReturnedCallback api::D::callback_factory(Selector select) const & noexcept {{
+    return select(41) == 42 ? &returned_callback<{callback_nothrow}> : nullptr;
+}}
+extern "C" void set_probe_callback(const void* slot) {{
     saved_callback = *static_cast<const api::Callback*>(slot);
-}
+}}
+extern "C" void get_probe_result(void* slot) {{
+    *static_cast<api::ReturnedCallback*>(slot) = saved_result;
+}}
 """
         + provider
     )
@@ -393,7 +426,17 @@ int main() {{
     api::CallbackMethod callback_method = &api::D::relay_callback;
     api::Callback callback = &frozen_callback<{callback_nothrow}>;
     set_probe_callback(&callback);
-    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
+    api::CallbackFactory factory = &api::D::callback_factory;
+    if (!invoke_callback_factory(factory)) return 1;
+    api::ReturnedCallback returned = nullptr;
+    get_probe_result(&returned);
+    if (!returned) return 2;
+    const element::Record probe{{41}};
+    const int initial = returned(probe, {callback_value});
+    int callback_result;
+    try {{ callback_result = initial + returned(probe, 0); }}
+    catch (int) {{ callback_result = initial + 60; }}
+    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
                 read_category(static_cast<api::CategoryArgument>(category)),
                 invoke_exception(static_cast<api::ExceptionArgument>(exception)),
                 read_array(array), read_matrix(static_cast<api::MatrixArgument>(matrix)),
@@ -403,12 +446,12 @@ int main() {{
                 read_named_scalar(scalar), invoke_named(named_method),
                 invoke_inner_argument(inner_method),
                 invoke_inner_result(static_cast<api::ResultMethodArgument>(result_method)),
-                invoke_callback(callback_method));
+                invoke_callback(callback_method), callback_result);
 }}
 """,
     )
     imports = run(["nm", "-u", "client"], root).stdout
-    if not {*public, "set_probe_callback"} <= {
+    if not {*public, "set_probe_callback", "get_probe_result"} <= {
         line.split()[-1] for line in imports.splitlines()
     }:
         raise ValueError(
@@ -455,6 +498,7 @@ def replay(
     rows = {}
     named_record_values = ((23, 41), (31, 43))
     callback_values = ((77, 44), (89, 68))
+    returned_values = ((118, 116), (130, 128))
     for old, new in schedule if reduced else product(releases, repeat=2):
         judgement = CHECKER.judge(snapshots[old], snapshots[new])
         findings = sorted(
@@ -463,6 +507,7 @@ def replay(
             if change.kind == "FUNC_PARAMS_CHANGED"
         )
         changed = expected_changes(old, new)
+        verdict = "BREAKING" if changed else "NO_CHANGE"
         old_types, new_types = expected_types(old), expected_types(new)
         expected_findings = sorted((fn, old_types[fn], new_types[fn]) for fn in changed)
         if (
@@ -471,8 +516,7 @@ def replay(
                 change.kind == "PARAM_POINTER_LEVEL_CHANGED"
                 for change in judgement.findings
             )
-            or judgement.verdict == REFUSED
-            or (judgement.verdict == "BREAKING") != bool(changed)
+            or judgement.verdict != verdict
         ):
             raise ValueError(
                 f"{backend} {old} -> {new}: {judgement.verdict}, {findings}"
@@ -498,6 +542,7 @@ def replay(
                 34 if inner_argument_type(old).endswith("*") else 23,
                 31 if old.field else 23,
                 callback_values[old.field][old.method],
+                returned_values[old.field][old.method],
             )
             if client != expected:
                 raise ValueError(

@@ -341,7 +341,7 @@ python -m abiforge.run.member_pointer_base_adjustment references.json --backend 
 The reference-alias replay compares three spellings on stable ELF exports.
 It uses the whole parameter alias `api::FieldArgument`, a reference around the
 member-pointer alias `api::Field const&`, and a fully spelled declarator
-`int ::api::D::*const &`. A frozen executable imports sixteen compared exports. The
+`int ::api::D::*const &`. A frozen executable imports seventeen compared exports. The
 compiler checks their exact function types, and the frozen client produces
 the same values through all three spellings whenever the effective types
 agree. The other transitions compare the declarations and report the changed
@@ -354,7 +354,7 @@ It accepts builtin leaves and named record or enum leaves visible through
 ordinary namespace paths. This includes scalar fields, array elements and
 simple method results and arguments, each optionally through one pointer
 or lvalue or rvalue reference. One nesting level of free-function pointer
-arguments is supported when the callback itself has simple leaves. It retains
+arguments or results is supported when the callback itself has simple leaves. It retains
 element cv-qualification, an unknown outer bound and positive fixed bounds in order.
 CastXML uses its structural reference kind and Clang's complete type joined to the same
 export parameter, which preserves the method qualifiers the XML can omit.
@@ -404,6 +404,13 @@ and catches the requested exception on the throwing path. The raw spelling
 also uses top-level const on the callback pointer and an explicit noexcept
 literal. The exported call returns a distinct marker in each matching state, and
 the outer method's qualifiers and pointer depth remain stable.
+The companion method receives a fixed selector callback and returns a
+function from the provider. The frozen client calls the returned function
+and catches the exception on the throwing path. The returned function's
+integer argument type and exception specification vary independently. The
+method's own `const & noexcept` and outer parameter reference kind stay
+fixed. The star in the grouped return declarator belongs to the callback,
+and the outer parameter has pointer depth zero.
 Snapshots without the optional type evidence need a new extraction to gain it.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerReferenceAliases.lean)
@@ -412,7 +419,7 @@ release. One changes the scalar and array element types, selects the nominal
 array element, selects the outer bound of the bound control and changes the
 method result. The other changes array shape, owners, outer reference
 category and method qualifiers, and selects the method argument type.
-The callback control uses the first bit for argument width and the second
+Both callback controls use the first bit for argument width and the second
 for the exception specification.
 Both bits reach the one-dimensional array control, the bound control, each
 named-array control and the method signature. Each has four combinations.
@@ -421,8 +428,8 @@ schedule covering the exact observations must include a joint result and
 argument edit. The four shapes of the inner argument already require all
 16 ordered type pairs under the exact-type observation. The four result
 types also require 16 pairs under the same observation.
-The callback's four types require the same 16 endpoint pairs when observed
-in isolation.
+The argument callback and returned callback each have four types and
+require the same 16 endpoint pairs when observed in isolation.
 Sixteen of 144 ordered comparisons are
 necessary and sufficient to preserve the exact old and new parameter types,
 changed exports and available runtime observations. The theorem holds for
@@ -431,7 +438,7 @@ observations match in all 18 tested configurations across GCC 14, Clang 19,
 Clang 22, C++17, C++20, C++23 and both
 header readers on Linux x86-64. Independently varying the controls that share
 a state bit, dependent bounds and leaf types, alias lookup for named
-leaves, grouped callback results, more callback nesting, and deeper
+leaves, further grouping inside a returned callback, more callback nesting, and deeper
 indirection around the member pointer require separate evidence.
 Passing the member pointer by value is also a separate profile.
 
