@@ -332,9 +332,7 @@ class TypeIdentityIndex:
         match = _INDIRECT_MEMBER_ALIAS.fullmatch(spelling)
         if match is None:
             return None
-        if self._lexical_declarations is None:
-            self._lexical_declarations = LexicalDeclarationIndex(self._root)
-        path = self._lexical_declarations.visible_name_path(
+        path = self.lexical_declarations.visible_name_path(
             match["alias"], entry.scope, entry.node
         )
         if (
@@ -346,11 +344,17 @@ class TypeIdentityIndex:
         alias, owner = target
         return (
             owner
-            if self._lexical_declarations.file_scope_alias_visible(
+            if self.lexical_declarations.file_scope_alias_visible(
                 alias.scope, alias.node, entry.node
             )
             else None
         )
+
+    @property
+    def lexical_declarations(self) -> LexicalDeclarationIndex:
+        if self._lexical_declarations is None:
+            self._lexical_declarations = LexicalDeclarationIndex(self._root)
+        return self._lexical_declarations
 
     def _namespaces(self, node: dict[str, Any], scope: tuple[str, ...]) -> None:
         # Same shape contract as the parser's own walk (dumper_clang._walk):

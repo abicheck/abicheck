@@ -498,6 +498,9 @@ def test_cv_base_alias_preserves_callback_parameter(
         assert ("TYPEDEF_BASE_CHANGED", "SelectedBase") in {
             (finding.kind, finding.symbol) for finding in result.findings
         }
+        assert ("TYPE_BASE_CHANGED", "Selected") not in {
+            (finding.kind, finding.symbol) for finding in result.findings
+        }
         assert all(finding.symbol != EXPORT for finding in result.findings)
         assert observe_client(left, right) == (23,)
 

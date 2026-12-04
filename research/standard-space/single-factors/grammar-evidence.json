@@ -943,6 +943,14 @@
         "reference": 144,
         "minimum": 16
       }
+    ],
+    "canonical-direct-base-layout": [
+      {
+        "proof": "formal/lean/AbiLean/BaseAliasLayout.lean#compact_is_minimal",
+        "observation": "Ordered direct base identities, virtuality, scoped checker findings and frozen-client values",
+        "reference": 144,
+        "minimum": 16
+      }
     ]
   },
   "replays": [
@@ -13941,6 +13949,126 @@
         "g++ (Debian 14.2.0-19) 14.2.0 / clang"
       ],
       "schedule": "aliased-base-lookup"
+    },
+    {
+      "edition": "c++11",
+      "heads": [
+        "base-specifier"
+      ],
+      "runner": "abiforge/run/base_alias_layout.py",
+      "arguments": [
+        "--std",
+        "c++11"
+      ],
+      "profiles": [
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 22.1.8 (4) / clang",
+        "Debian clang version 22.1.8 (4) / castxml"
+      ],
+      "schedule": "canonical-direct-base-layout"
+    },
+    {
+      "edition": "c++14",
+      "heads": [
+        "base-specifier"
+      ],
+      "runner": "abiforge/run/base_alias_layout.py",
+      "arguments": [
+        "--std",
+        "c++14"
+      ],
+      "profiles": [
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 22.1.8 (4) / clang",
+        "Debian clang version 22.1.8 (4) / castxml"
+      ],
+      "schedule": "canonical-direct-base-layout"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "base-specifier"
+      ],
+      "runner": "abiforge/run/base_alias_layout.py",
+      "arguments": [
+        "--std",
+        "c++17"
+      ],
+      "profiles": [
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 22.1.8 (4) / clang",
+        "Debian clang version 22.1.8 (4) / castxml"
+      ],
+      "schedule": "canonical-direct-base-layout"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "base-specifier"
+      ],
+      "runner": "abiforge/run/base_alias_layout.py",
+      "arguments": [
+        "--std",
+        "c++20"
+      ],
+      "profiles": [
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 22.1.8 (4) / clang",
+        "Debian clang version 22.1.8 (4) / castxml"
+      ],
+      "schedule": "canonical-direct-base-layout"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "base-specifier"
+      ],
+      "runner": "abiforge/run/base_alias_layout.py",
+      "arguments": [
+        "--std",
+        "c++23"
+      ],
+      "profiles": [
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 22.1.8 (4) / clang",
+        "Debian clang version 22.1.8 (4) / castxml"
+      ],
+      "schedule": "canonical-direct-base-layout"
+    },
+    {
+      "edition": "c++26",
+      "heads": [
+        "base-specifier"
+      ],
+      "runner": "abiforge/run/base_alias_layout.py",
+      "arguments": [
+        "--std",
+        "c++26"
+      ],
+      "profiles": [
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 22.1.8 (4) / clang",
+        "Debian clang version 22.1.8 (4) / castxml"
+      ],
+      "schedule": "canonical-direct-base-layout"
     }
   ]
 }

@@ -29,6 +29,7 @@ class LexicalDeclarationIndex:
             NamePath, dict[str, tuple[int, NamePath | None]]
         ] = {}
         self._class_bases: dict[NamePath, tuple[int, tuple[BaseLink, ...]]] = {}
+        self._bases_by_node: dict[int, tuple[BaseLink, ...]] = {}
         self.opaque: dict[tuple[str, ...], int] = {}
         self._implicit_bindings: dict[tuple[str, ...], int] = {}
         self._directives: dict[
@@ -112,6 +113,9 @@ class LexicalDeclarationIndex:
             return None
         return self._resolve_visible(spelling, scope, function_at)
 
+    def direct_base_links(self, node: dict[str, Any]) -> tuple[BaseLink, ...] | None:
+        return self._bases_by_node.get(id(node))
+
     def _record_class_bases(
         self, node: dict[str, Any], scope: LexicalScope, path: NamePath, position: int
     ) -> None:
@@ -125,7 +129,10 @@ class LexicalDeclarationIndex:
                 return
             resolved.append((base, specifier.get("isVirtual") is True))
         # A missing entry means the base list was not fully resolved.
-        self._class_bases[path] = (position, tuple(resolved))
+        links = tuple(resolved)
+        self._class_bases[path] = (position, links)
+        if links:
+            self._bases_by_node[id(node)] = links
 
     def _resolve_base_path(
         self, info: dict[str, Any], scope: NamePath, position: int

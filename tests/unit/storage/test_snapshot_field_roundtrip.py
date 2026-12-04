@@ -76,6 +76,7 @@ from abicheck.model import (
 from abicheck.model.availability import FactStatus
 from abicheck.model.declaration_store import Declarations
 from abicheck.model.dwarf_facts import AdvancedDwarfMetadata, AdvancedExtractionStatus
+from abicheck.model.entities import DirectBase
 from abicheck.model.extraction_scope import EntityOwnership, ExtractionScope
 from abicheck.model.fact import Fact
 from abicheck.model.header_exclusion_record import KNOWN_MATCHING_RULES
@@ -291,6 +292,8 @@ def _nondefault_value(cls: type, fname: str) -> Any:
         return {"_ZTI7Derived": {"_ZTI4Base": True}}
     if cls is RecordType and fname == "cxx_designator_order":
         return ("first", "second")
+    if cls is RecordType and fname == "cxx_direct_bases_fact":
+        return Fact.present((DirectBase("api::Base", False, "public"),))
     if fname == "fact_generations":
         return this_build_generations()
     if fname == "stale_fact_families":

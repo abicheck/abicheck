@@ -30,6 +30,7 @@ import AbiLean.UnknownArrayMemberPointerReference
 import AbiLean.ArrayMemberPointerValueQualifiers
 import AbiLean.ScalarMemberPointerValueQualifiers
 import AbiLean.PointerValuedMemberFields
+import AbiLean.BaseAliasLayout
 import AbiLean.PackIndexOverloadReturns
 import AbiLean.PackIndexMethodReplacements
 import AbiLean.CallablePackIndexSlots

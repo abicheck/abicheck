@@ -1259,19 +1259,52 @@ out of 144 spelling pairs. The full and compact schedules agree across
 both readers and the value and mutable lvalue-reference transports.
 
 A separate C++20 control changes only the cv qualification on the
-public alias. Both readers preserve the exact
-parameter and frozen-client result and report the type alias change.
-The Clang record comparator also reports `TYPE_BASE_CHANGED` in this
-control because Clang prints a different base name when the alias gains
-`const`. Canonical base equality for layout comparisons needs separate
-checker support. Dependent bases and aliases used as lookup qualifiers
-need their own replays.
+public alias. Both readers preserve the exact parameter and frozen-client
+result and report the type alias change. Dependent bases and aliases used
+as lookup qualifiers need their own replays.
 
 ```sh
 python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup aliased-virtual-dominance
 python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup aliased-virtual-dominance --reduced
 cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Direct base identity and virtuality
+
+Both header readers retain the qualified record identity, order, virtuality
+and access of fully resolved ordinary direct bases. The checker compares
+these identities when both snapshots carry them. A one-to-one correspondence
+with the old spelling retains that spelling in the report. Older snapshots
+and unresolved base lists retain their original evidence. The new facts
+persist in the optional declarations extension.
+
+The replay selects one of two `Base` classes in different namespaces and
+varies whether the base is virtual. Each state has three spellings: the
+direct name, `Selected`, and a `const`-qualified `Selected` alias. The
+compiler confirms the selected base with `__is_base_of` and checks whether
+a static downcast is permitted. The frozen client runs on identity- and
+virtuality-preserving pairs. The checker detects a real base replacement
+with unchanged alias spelling, detects a virtuality change, and keeps
+base findings empty for pure respelling. The alias declaration itself can
+still contribute a typedef change.
+
+Lean proves that 16 of the 144 ordered pairs retain the exact base identity
+and virtuality before and after each transition, its base findings, and
+the observation of the frozen client. The full and compact schedules agree
+across 36 Linux x86-64 profiles with GCC 14, Clang 19 and 22, both header
+readers, and C++11, 14, 17, 20, 23 and the implemented C++26 draft modes.
+Both cross-edits of identity and virtuality stay scheduled. A separate pair
+reorders two same-named bases and narrows access to one. It checks the first
+subobject address and whether a direct upcast is permitted. The certificate
+concerns the single-base replay. Template or unresolved bases and arbitrary
+layout or call effects require separate evidence.
+
+```sh
+python -m abiforge.run.base_alias_layout full.json --cc g++ --std c++20 --backend castxml
+python -m abiforge.run.base_alias_layout compact.json --cc g++ --std c++20 --backend castxml --reduced
+cd formal/lean
+lake env lean --run BaseAliasLayoutVerify.lean ../../full.json ../../compact.json
 ```
 
 ### Public aliases to callback-valued data members

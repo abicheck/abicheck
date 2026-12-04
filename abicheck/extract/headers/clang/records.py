@@ -81,6 +81,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from ....model import Fact, RecordType, TypeField
+from ....model.entities import DirectBase
 from ....model.identity import InlineNamespace, Namespace, entity_id_for_type
 from ...builtin_abi import BuiltinAbi, builtin_type_fact
 from .aggregate_designators import designator_order
@@ -191,6 +192,20 @@ def parse_types(
             )
         )
         if type_identities is not None:
+            node = rec[0].node
+            if node.get("bases") and (
+                links := type_identities.lexical_declarations.direct_base_links(node)
+            ):
+                out[-1].cxx_direct_bases_fact = Fact.present(
+                    tuple(
+                        DirectBase(
+                            "::".join(path), virtual, specifier.get("access", "")
+                        )
+                        for (path, virtual), specifier in zip(
+                            links, node["bases"], strict=True
+                        )
+                    )
+                )
             for member in out[-1].fields:
                 if (
                     type_identities.by_value_fact(
