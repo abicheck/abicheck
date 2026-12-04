@@ -146,6 +146,9 @@ class Param:
     member_pointer_owner: str | None = field(
         default=None, kw_only=True, compare=False, metadata={"wire": False}
     )
+    resolved_member_pointer_reference: str | None = field(
+        default=None, kw_only=True, compare=False, metadata={"wire": False}
+    )
 
     def __post_init__(self, is_va_list: bool) -> None:
         _, self.is_va_list_fact = bridge_legacy_and_fact(

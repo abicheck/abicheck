@@ -1,0 +1,223 @@
+"""Compare compiler-equivalent spellings of member-pointer references."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import tempfile
+from itertools import product
+from pathlib import Path
+from typing import TYPE_CHECKING, NamedTuple
+
+from abiforge.checkers.abicheck import CHECKER, REFUSED
+from abiforge.run.member_pointer_base_adjustment import STANDARDS, observe_client
+from abiforge.run.single_factors import inspect, run
+from abiforge.run.toolchains import resolve_driver
+
+if TYPE_CHECKING:
+    from abiforge.checkers.abicheck import AbiSnapshot
+
+TABLE = (
+    Path(__file__).resolve().parents[2] / "formal/fixtures/pack_index_array_returns.csv"
+)
+
+
+class Release(NamedTuple):
+    field: bool
+    method: bool
+    spelled: bool = False
+
+
+def expected_types(release: Release) -> dict[str, str]:
+    field = "long" if release.field else "int"
+    owner = "control::D" if release.method else "api::D"
+    category = "&&" if release.method else "&"
+    spec = " noexcept" if release.method else ""
+    return {
+        "read_field": f"{field} api::D::*const &",
+        "invoke_owner": f"int ({owner}::*const &)() const",
+        "read_category": f"int api::D::*{category}",
+        "invoke_exception": f"int (api::D::*&&)() const{spec}",
+    }
+
+
+def build(
+    root: Path, cc: str, standard: str, backend: str, release: Release
+) -> AbiSnapshot:
+    root.mkdir()
+    field = "long" if release.field else "int"
+    owner = "::control::D" if release.method else "D"
+    category = "&&" if release.method else "&"
+    spec = " noexcept" if release.method else ""
+    params = {
+        "read_field": ("Field const&", "FieldArgument"),
+        "invoke_owner": ("Method const&", "OwnerArgument"),
+        "read_category": (f"BaseField{category}", "CategoryArgument"),
+        "invoke_exception": ("ExceptionMethod&&", "ExceptionArgument"),
+    }
+    public = {
+        fn: f"api::{forms[0 if release.spelled else 1]}" for fn, forms in params.items()
+    }
+    declarations = "\n".join(
+        f'extern "C" int {fn}({param});' for fn, param in public.items()
+    )
+    header = root / "api.hpp"
+    header.write_text(
+        f"""#pragma once
+namespace control {{ struct D {{ int read() const noexcept {{ return 31; }} }}; }}
+namespace api {{
+struct D {{ int value = 23; long wide = 37; int read() const noexcept {{ return value; }} }};
+using Owner = {owner};
+using Field = {field} D::*;
+using Method = int (Owner::*)() const;
+using BaseField = int D::*;
+using ExceptionMethod = int (D::*)() const{spec};
+using FieldArgument = Field const&;
+using OwnerArgument = Method const&;
+using CategoryArgument = BaseField{category};
+using ExceptionArgument = ExceptionMethod&&;
+}}
+{declarations}
+""",
+        encoding="utf-8",
+    )
+    bodies = (
+        "return static_cast<int>(api::D{}.*value);",
+        "return (api::Owner{}.*value)();",
+        "return api::D{}.*value;",
+        "return (api::D{}.*value)();",
+    )
+    provider = "\n".join(
+        f'extern "C" int {fn}({param} value) {{ {body} }}'
+        for (fn, param), body in zip(public.items(), bodies, strict=True)
+    )
+    flag = f"-std={standard}"
+    common = [cc, flag, "-pedantic-errors", "-x", "c++", "-"]
+    library = root / "libprobe.so"
+    run(
+        [*common, "-shared", "-fPIC", "-s", "-o", library],
+        root,
+        '#include "api.hpp"\n' + provider,
+    )
+    statements = [
+        f"static_assert(__is_same(decltype(&{fn}), int (*)({type_})));"
+        for fn, type_ in expected_types(release).items()
+    ]
+    field_member = "wide" if release.field else "value"
+    run(
+        [*common, "-L.", "-lprobe", "-o", "client"],
+        root,
+        '#include "api.hpp"\n#include <cstdio>\n'
+        + "\n".join(statements)
+        + f"""
+int main() {{
+    api::Field field = &api::D::{field_member};
+    api::Method method = &api::Owner::read;
+    api::BaseField category = &api::D::value;
+    api::ExceptionMethod exception = &api::D::read;
+    std::printf("%d %d %d %d\\n", read_field(field), invoke_owner(method),
+                read_category(static_cast<api::CategoryArgument>(category)),
+                invoke_exception(static_cast<api::ExceptionArgument>(exception)));
+}}
+""",
+    )
+    imports = run(["nm", "-u", "client"], root).stdout
+    if not public.keys() <= {line.split()[-1] for line in imports.splitlines()}:
+        raise ValueError(
+            f"{release}: the frozen client does not import every test export"
+        )
+    return inspect(
+        library, header, backend, [flag], castxml_compiler=cc, clang_compiler=cc
+    )
+
+
+def expected_changes(old: Release, new: Release) -> set[str]:
+    before, after = expected_types(old), expected_types(new)
+    return {fn for fn in before if before[fn] != after[fn]}
+
+
+def replay(
+    root: Path, cc: str, standard: str, backend: str, *, reduced: bool = False
+) -> dict:
+    cc = resolve_driver(cc)
+    releases = [Release(*bits) for bits in product((False, True), repeat=3)]
+    canonical = [release for release in releases if not release.spelled]
+    with TABLE.open(encoding="utf-8") as table:
+        schedule = [
+            (
+                Release(bool(field), bool(method)),
+                Release(bool(next_field), bool(next_method)),
+            )
+            for field, method, next_field, next_method in (
+                map(int, row) for row in csv.reader(table)
+            )
+        ]
+    if len(schedule) != 16 or set(schedule) != set(product(canonical, repeat=2)):
+        raise ValueError("invalid schedule for ordered field and method states")
+    snapshots = {}
+    paths = {}
+    for release in canonical if reduced else releases:
+        path = root / "-".join(str(int(value)) for value in release)
+        paths[release] = path
+        snapshots[release] = build(path, cc, standard, backend, release)
+    rows = {}
+    for old, new in schedule if reduced else product(releases, repeat=2):
+        judgement = CHECKER.judge(snapshots[old], snapshots[new])
+        findings = sorted(
+            (change.symbol, change.old_value, change.new_value)
+            for change in judgement.findings
+            if change.kind == "FUNC_PARAMS_CHANGED"
+        )
+        changed = expected_changes(old, new)
+        old_types, new_types = expected_types(old), expected_types(new)
+        expected_findings = sorted((fn, old_types[fn], new_types[fn]) for fn in changed)
+        if (
+            findings != expected_findings
+            or judgement.verdict == REFUSED
+            or (judgement.verdict == "BREAKING") != bool(changed)
+        ):
+            raise ValueError(
+                f"{backend} {old} -> {new}: {judgement.verdict}, {findings}"
+            )
+        client = None
+        if not changed:
+            client = observe_client(paths[old], paths[new])
+            expected = (37 if old.field else 23, 31 if old.method else 23, 23, 23)
+            if client != expected:
+                raise ValueError(
+                    f"{old} -> {new}: unexpected frozen client values {client}"
+                )
+        rows[old, new] = (findings, judgement.verdict, client)
+    for (old, new), values in rows.items():
+        if values != rows[old._replace(spelled=False), new._replace(spelled=False)]:
+            raise ValueError("reference alias spelling changed the observed comparison")
+    return {
+        "compiler": run([cc, "--version"], root).stdout.splitlines()[0],
+        "backend": backend,
+        "standard": standard,
+        "compiled_releases": len(snapshots),
+        "executed_scenarios": len(rows),
+        "compact_rows": [rows[pair] for pair in schedule],
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--cc", default="clang++")
+    parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
+    parser.add_argument("--std", choices=STANDARDS, default="c++17")
+    parser.add_argument("--reduced", action="store_true")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(
+        prefix="abiforge-member-reference-aliases-"
+    ) as tmp:
+        receipt = replay(
+            Path(tmp), args.cc, args.std, args.backend, reduced=args.reduced
+        )
+    args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

@@ -148,17 +148,35 @@ def callable_pointer_qualifiers(proto: dict[str, Any]) -> CallableQualifiers | N
 def named_aliases(
     node: dict[str, Any], scope: tuple[str, ...] = ()
 ) -> Iterator[tuple[tuple[str, ...], dict[str, Any]]]:
+    return named_type_declarations(node, scope)
+
+
+def named_type_declarations(
+    node: dict[str, Any],
+    scope: tuple[str, ...] = (),
+    *,
+    include_records: bool = False,
+) -> Iterator[tuple[tuple[str, ...], dict[str, Any]]]:
     for child in ast_inner(node):
         kind = child.get("kind")
         name = child.get("name")
         if not isinstance(name, str):
             name = ""
-        if kind in _ALIAS_KINDS and name and not child.get("isImplicit"):
+        local = name and not child.get("isImplicit")
+        if local and (
+            kind in _ALIAS_KINDS
+            or include_records
+            and kind in {"CXXRecordDecl", "RecordDecl", "EnumDecl"}
+        ):
             yield (*scope, name), child
-        elif kind in _SCOPES and name and not child.get("isImplicit"):
-            yield from named_aliases(child, (*scope, name))
+        if local and (kind in _SCOPES or include_records and kind == "RecordDecl"):
+            yield from named_type_declarations(
+                child, (*scope, name), include_records=include_records
+            )
         elif kind in _LINKAGE:
-            yield from named_aliases(child, scope)
+            yield from named_type_declarations(
+                child, scope, include_records=include_records
+            )
 
 
 def _resolved_callable_alias_type(alias: dict[str, Any]) -> str | None:

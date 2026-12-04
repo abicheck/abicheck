@@ -149,7 +149,11 @@ def _unwrap(node: dict[str, Any]) -> tuple[dict[str, Any], tuple[str, ...]]:
     return node, tuple(word for word in _QUALIFIERS if word in qualifiers)
 
 
-def _leaf_spelling(node: dict[str, Any]) -> str | None:
+def _leaf_spelling(
+    node: dict[str, Any], named_types: dict[str, str] | None
+) -> str | None:
+    if named_types is not None and node.get("kind") != "BuiltinType":
+        return named_types.get((node.get("decl") or {}).get("id", ""))
     spelling = (node.get("type") or {}).get("qualType")
     if not isinstance(spelling, str) or not spelling:
         return None
@@ -196,16 +200,21 @@ def _pointer_declarator(prefix: str, cv: tuple[str, ...], declarator: str) -> st
     return pointer + declarator
 
 
-def _render_type(request: _TypeRequest) -> _Rendered | _Prototype | None:
+def _render_type(
+    request: _TypeRequest, named_types: dict[str, str] | None
+) -> _Rendered | _Prototype | None:
     node, cv = _unwrap(request.node)
     if request.parameter:
         # The type of a by-value parameter erases its top-level cv.
         cv = ()
-    return _render_indirections(node, cv, request.declarator)
+    return _render_indirections(node, cv, request.declarator, named_types)
 
 
 def _render_indirections(
-    node: dict[str, Any], cv: tuple[str, ...], declarator: str
+    node: dict[str, Any],
+    cv: tuple[str, ...],
+    declarator: str,
+    named_types: dict[str, str] | None,
 ) -> _Rendered | _Prototype | None:
     prefix_pending = False
     while (kind := node.get("kind")) in _INDIRECTIONS:
@@ -225,7 +234,7 @@ def _render_indirections(
             cv = tuple(word for word in _QUALIFIERS if word in cv or word in element_cv)
         else:
             if kind == "MemberPointerType":
-                prefix = _member_pointer_prefix(children[0])
+                prefix = _member_pointer_prefix(children[0], named_types)
                 if prefix is None:
                     return None
             else:
@@ -233,7 +242,7 @@ def _render_indirections(
             declarator = _pointer_declarator(prefix, cv, declarator)
             prefix_pending = True
             node, cv = _unwrap(children[-1])
-    if kind in _LEAVES and (spelling := _leaf_spelling(node)) is not None:
+    if kind in _LEAVES and (spelling := _leaf_spelling(node, named_types)) is not None:
         return _Rendered(" ".join((*cv, spelling, declarator)).rstrip(), 0)
     if prefix_pending and kind == "FunctionProtoType" and not cv:
         return _prepare_prototype(node, declarator)
@@ -249,11 +258,13 @@ def _array_suffix(node: dict[str, Any]) -> str | None:
     return None
 
 
-def _member_pointer_prefix(owner: dict[str, Any]) -> str | None:
+def _member_pointer_prefix(
+    owner: dict[str, Any], named_types: dict[str, str] | None
+) -> str | None:
     record, qualifiers = _unwrap(owner)
     if record.get("kind") != "RecordType" or qualifiers:
         return None
-    owner_type = _leaf_spelling(record)
+    owner_type = _leaf_spelling(record, named_types)
     return f"{owner_type}::*" if owner_type is not None else None
 
 
@@ -271,14 +282,16 @@ def _prepare_prototype(proto: dict[str, Any], declarator: str) -> _Prototype | N
     )
 
 
-def _render(node: dict[str, Any]) -> _Rendered | None:
+def _render(
+    node: dict[str, Any], named_types: dict[str, str] | None = None
+) -> _Rendered | None:
     """Use a work stack to render parameters before the enclosing return type."""
     pending: list[_TypeRequest | _Prototype | _FinishPrototype] = [_TypeRequest(node)]
     completed: list[_Rendered] = []
     while pending:
         task = pending.pop()
         if isinstance(task, _TypeRequest):
-            part = _render_type(task)
+            part = _render_type(task, named_types)
             if part is None:
                 return None
             if isinstance(part, _Rendered):
@@ -309,6 +322,23 @@ def _render(node: dict[str, Any]) -> _Rendered | None:
                 )
             )
     return completed.pop()
+
+
+def render_member_pointer_reference(
+    node: dict[str, Any], named_types: dict[str, str]
+) -> str | None:
+    """Render one reference around an exact Clang member-pointer type."""
+    reference, cv = _unwrap(node)
+    if cv or reference.get("kind") not in _REFERENCES:
+        return None
+    referents = ast_inner(reference)
+    if (
+        len(referents) != 1
+        or _unwrap(referents[0])[0].get("kind") != "MemberPointerType"
+    ):
+        return None
+    rendered = _render(node, named_types)
+    return rendered.spelling if rendered is not None else None
 
 
 def nested_callable_signature(

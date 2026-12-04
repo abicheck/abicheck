@@ -509,18 +509,18 @@ def parse_functions(
         params = [
             Param(
                 name=str(p.get("name", "")),
-                # Top-level `restrict` is `is_restrict` below, not the type.
                 type=without_top_level_restrict(_qualtype(p)),
                 resolved_callable_type=callable_alias_target(p) if is_cxx else None,
-                member_pointer_owner=type_identities.member_pointer_owner(p, entry)
-                if type_identities and is_cxx
-                else None,
+                **(
+                    type_identities.member_pointer_parameter(p, entry)
+                    if type_identities and is_cxx
+                    else {}
+                ),
                 resolved_pack_index_type=pack_index_aliases.resolve(
                     p, global_scope=not entry.scope
                 )
                 if is_extern_c and pack_index_aliases
                 else None,
-                # Desugar aliases before classifying indirection or record passing.
                 trivial_for_calls_fact=type_identities.parameter_call_trait(
                     _qualtype_desugared(p), entry.scope
                 )

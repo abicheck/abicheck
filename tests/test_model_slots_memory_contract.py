@@ -276,7 +276,9 @@ class TestSlottingDidNotChangeBehaviour:
         # 13: resolved_pack_index_type is carried by the declarations section extension.
         # 14: callback_noexcept_observed is written only for observed CastXML parameters.
         # 15: resolved_callable_type is carried by the declarations extension.
-        assert len(dataclasses.fields(Param)) == 15
+        # 16: member_pointer_owner is carried by the declarations extension.
+        # 17: resolved_member_pointer_reference is carried by the declarations extension.
+        assert len(dataclasses.fields(Param)) == 17
         assert len(dataclasses.fields(Fact)) == 4
 
 

@@ -29,6 +29,14 @@ def with_callable_alias_spellings(
         return old, new
     left_types, right_types = None, None
     for i, (a, b, p, q) in enumerate(zip(before, after, left.params, right.params)):
+        ref_a = p.resolved_member_pointer_reference
+        ref_b = q.resolved_member_pointer_reference
+        if ref_a is not None and ref_b is not None:
+            if (ref_a, ref_b) != (a, b):
+                if left_types is None or right_types is None:
+                    left_types, right_types = list(before), list(after)
+                left_types[i], right_types[i] = ref_a, ref_b
+            continue
         owner_a, owner_b = p.member_pointer_owner, q.member_pointer_owner
         alias_a, alias_b = p.resolved_callable_type, q.resolved_callable_type
         resolved_a: str | None

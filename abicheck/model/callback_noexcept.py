@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 
 CallableQualifier = bool | str
+MEMBER_POINTER_REFERENCE_EVIDENCE = "member-pointer-reference:"
 
 # Match the pointed-to function's own suffix. Nested declarators and
 # nonliteral expressions require separate compiler evidence.
@@ -37,9 +38,18 @@ def valid_callable_qualifier(value: object) -> bool:
     return isinstance(value, bool) or (
         isinstance(value, str)
         and (
-            value in MEMBER_POINTER_SUFFIXES or callable_pointer_type(value) is not None
+            value in MEMBER_POINTER_SUFFIXES
+            or callable_pointer_type(value) is not None
+            or member_pointer_reference_evidence(value) is not None
         )
     )
+
+
+def member_pointer_reference_evidence(value: str) -> str | None:
+    if not value.startswith(MEMBER_POINTER_REFERENCE_EVIDENCE):
+        return None
+    spelling = value.removeprefix(MEMBER_POINTER_REFERENCE_EVIDENCE)
+    return spelling if "::*" in spelling and "&" in spelling else None
 
 
 def direct_callback_exception_spec(spelling: str) -> tuple[str, bool] | None:

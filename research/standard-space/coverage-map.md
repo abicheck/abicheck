@@ -305,9 +305,8 @@ node. Clang follows the parameter alias ID for `api::MethodLRef` and
 unattributed. Raw wrapped declarators in Clang and nested, dependent and
 anonymous owners require separate evidence. Replacing a reference alias in an
 export with its spelled-out reference type leaves the compiled type and the
-client observations equal. Both readers can still report a parameter change
-for that rewrite. The schedule below varies `using` versus `typedef` with a
-fixed alias name at the export.
+client observations equal. The base-layout schedule varies `using` versus
+`typedef` with a fixed alias name at the export.
 
 The runtime result is scoped to this nonvirtual Itanium C++ ABI fixture
 with mixed class definitions.
@@ -333,6 +332,43 @@ python -m abiforge.run.member_pointer_base_adjustment compact.json --backend cas
 python -m abiforge.run.member_pointer_base_adjustment direct.json --backend clang --direct
 python -m abiforge.run.member_pointer_base_adjustment indirect.json --backend clang --indirect
 python -m abiforge.run.member_pointer_base_adjustment references.json --backend castxml --references --std c++23
+```
+
+### Equivalent spellings of a member-pointer reference
+
+The reference-alias replay compares a whole parameter alias such as
+`api::FieldArgument` with its equivalent declaration `api::Field const&` on a
+stable ELF export. A frozen executable imports all four exports. The compiler
+checks their exact function types, and the frozen client produces the same values
+through either spelling whenever all four effective types agree. The other
+transitions compare the compiler-confirmed declarations and report the changed
+export identities without running a mismatched call.
+
+Clang follows the parameter's alias ID or resolves an earlier named member-pointer
+alias under a reference at file scope. CastXML uses its structural reference kind
+and Clang's complete type joined to the same export parameter, which preserves
+the `noexcept` that CastXML can omit. Live and saved comparisons retain findings
+when the field type, method owner, reference category or exception specification
+changes. The declaration extension is optional. Snapshots without the new type
+evidence need a new extraction to compare these spellings with that evidence.
+
+The [Lean model](../../formal/lean/AbiLean/MemberPointerReferenceAliases.lean)
+compares two independent semantic edits, the field type and the state of the
+other three controls, with a separate spelling bit on each release. The owner,
+reference category and exception specification controls edit separate exports
+and share a state bit in this replay. Sixteen of 64 ordered comparisons are
+necessary and sufficient to preserve the exact old and new parameter types,
+changed exports and available runtime observations. The reduction is scoped
+to this schedule. The full and compact observations match in all 18 tested
+configurations across GCC 14, Clang 19, Clang 22, C++17, C++20, C++23 and both
+header readers on Linux x86-64. The replay spells the reference around a named
+member-pointer type. Fully writing the member-pointer declarator inside the
+reference, adding indirection or switching to by-value transport requires
+separate evidence.
+
+```sh
+python -m abiforge.run.member_pointer_reference_aliases full.json --backend clang
+python -m abiforge.run.member_pointer_reference_aliases compact.json --backend castxml --reduced
 ```
 
 ## Loader and C++ runtime crosswalk

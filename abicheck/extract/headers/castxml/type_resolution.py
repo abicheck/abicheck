@@ -606,9 +606,9 @@ def top_level_param_kind(
     """*id_*'s own top-level indirection kind: value/pointer/reference/
     rvalue-reference, straight from castxml's real type-graph structure.
 
-    Mirrors :func:`pointer_depth_uncached`'s exact ``CvQualifiedType``/
-    ``Typedef`` unwrapping so the two stay consistent (a typedef'd pointer
-    counts for both), but distinguishes ``PointerType`` from
+    Like :func:`pointer_depth_uncached`, this unwraps qualifiers and aliases.
+    CastXML can represent a qualified alias name with an additional
+    ``ElaboratedType`` node. The underlying kind distinguishes ``PointerType`` from
     ``ReferenceType``/``RValueReferenceType`` -- the same distinction
     ``dwarf_snapshot.py``'s own ``_process_param`` already makes from
     ``DW_TAG_reference_type``/``DW_TAG_rvalue_reference_type``. Structural,
@@ -632,7 +632,7 @@ def top_level_param_kind(
         return ParamKind.REFERENCE
     if el.tag == "RValueReferenceType":
         return ParamKind.RVALUE_REF
-    if el.tag in ("CvQualifiedType", "Typedef"):
+    if el.tag in ("CvQualifiedType", "Typedef", "ElaboratedType"):
         return top_level_param_kind(ctx, el.get("type", ""), depth + 1)
     return ParamKind.VALUE
 

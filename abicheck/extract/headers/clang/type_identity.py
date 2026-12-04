@@ -15,6 +15,10 @@ from .ast_inner import ast_inner
 from .callable_alias_types import member_pointer_owner_id, record_alias_target_id
 from .context import _Decl, qualified_name
 from .lexical_declarations import LexicalDeclarationIndex
+from .member_pointer_references import (
+    MemberPointerParameterFacts,
+    MemberPointerReferences,
+)
 from .templates import (
     _specialization_spelling,
     _template_param_defaults,
@@ -225,6 +229,7 @@ class TypeIdentityIndex:
         self._member_owner_decls = (records, aliases)
         self._rendered_member_owners: dict[str, str] | None = None
         self._root = root
+        self._member_pointer_references: MemberPointerReferences | None = None
         self._lexical_declarations: LexicalDeclarationIndex | None = None
         self._member_pointer_owners: dict[str, str] = {}
         self._named_direct_member_aliases: dict[str, tuple[_Decl, str]] = {}
@@ -276,6 +281,21 @@ class TypeIdentityIndex:
         # can be a global record even inside a namespace with a namesake.
         return self._rendered_member_owners.get(owner)
 
+    def member_pointer_parameter(
+        self, parameter: dict[str, Any], entry: _Decl
+    ) -> MemberPointerParameterFacts:
+        owner = self.member_pointer_owner(parameter, entry)
+        if owner is None:
+            return {}
+        if self._member_pointer_references is None:
+            self._member_pointer_references = MemberPointerReferences(self._root)
+        return {
+            "member_pointer_owner": owner,
+            "resolved_member_pointer_reference": self._member_pointer_references.resolve(
+                parameter, entry.node, entry.scope
+            ),
+        }
+
     def _indirect_member_alias_owner(self, spelling: str, entry: _Decl) -> str | None:
         # Clang records no TypeAliasDecl ID beneath a pointer or reference.
         # At file scope, a visible namespace alias can be joined by name.
@@ -296,19 +316,13 @@ class TypeIdentityIndex:
         alias, owner = target
         if self._lexical_declarations is None:
             self._lexical_declarations = LexicalDeclarationIndex(self._root)
-        lexical = self._lexical_declarations
-        node_id = id(entry.node)
-        function_at = lexical.positions.get(node_id)
-        if node_id not in lexical.namespace_functions or function_at is None:
-            return None
-        if lexical.positions.get(id(alias.node), function_at) >= function_at:
-            return None
-        if any(
-            lexical.opaque.get(alias.scope[:depth], function_at) < function_at
-            for depth in range(len(alias.scope) + 1)
-        ):
-            return None
-        return owner
+        return (
+            owner
+            if self._lexical_declarations.file_scope_alias_visible(
+                alias.scope, alias.node, entry.node
+            )
+            else None
+        )
 
     def _namespaces(self, node: dict[str, Any], scope: tuple[str, ...]) -> None:
         # Same shape contract as the parser's own walk (dumper_clang._walk):

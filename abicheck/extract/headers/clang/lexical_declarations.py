@@ -52,6 +52,20 @@ class LexicalDeclarationIndex:
                 continue
             pending.extend((child, child_scope) for child in reversed(ast_inner(node)))
 
+    def file_scope_alias_visible(
+        self, scope: tuple[str, ...], alias: dict[str, Any], function: dict[str, Any]
+    ) -> bool:
+        """An earlier alias in an ordinary namespace visible at file scope."""
+        function_at = self.positions.get(id(function))
+        if id(function) not in self.namespace_functions or function_at is None:
+            return False
+        if self.positions.get(id(alias), function_at) >= function_at:
+            return False
+        return all(
+            self.opaque.get(scope[:depth], function_at) >= function_at
+            for depth in range(len(scope) + 1)
+        )
+
     def _record_binding(
         self, node: dict[str, Any], scope: LexicalScope, position: int
     ) -> None:
