@@ -637,6 +637,48 @@ cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../lvalue.json ../../rvalue.json
 ```
 
+### Const on an array-member pointer passed by reference
+
+The array-member replay varies the member-pointer value's const and the
+array extent independently. It holds the owner, C linkage and nominal
+element type `const element::Record` fixed, and chooses extent 2 or 3.
+It builds each exact type as a whole-type alias, a member-pointer alias
+and a direct declarator. The replay runs separately with `&` and `&&`.
+
+For each category and extent, adding const to the member-pointer value
+preserves the old direct source call and reports `COMPATIBLE_WITH_RISK`.
+Removing const rejects the direct call and reports `API_BREAK`. Both
+directions reject the old function-pointer binding. The frozen client
+prints 23 with either qualification when the old and new extents agree.
+A bound edit rejects both old source clients and reports
+`FUNC_PARAMS_CHANGED` with the exact types, including when the
+member-pointer qualification also changes. The receipt omits the frozen
+call for a bound edit because it would pass a different member type.
+
+Separate live and saved CLI controls report the exact types on a change
+between a const lvalue reference and a mutable rvalue reference. The const
+lvalue reference accepts the old mutable rvalue in the compiler control.
+Adding volatile to an already const pointer loses temporary binding for
+`&`, which reports `API_BREAK`. The same edit on `&&` preserves the
+direct call and reports `COMPATIBLE_WITH_RISK`.
+
+The [Lean model](../../formal/lean/AbiLean/ArrayMemberPointerReferenceQualifiers.lean)
+proves that preserving the exact types and observations requires 16
+ordered pairs out of 144 for each reference category. Full and compact
+replays agree in each category across 18 Linux x86-64 configurations
+using GCC 14, Clang 19 and Clang 22, C++17/20/23 and both header readers.
+Each replay uses the same compiler, standard and reader for both releases.
+The category and volatile controls are outside that reduction, as are
+changes to the element qualification, other ranks and bounds, and
+non-array data-member pointers.
+
+```sh
+python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --array-reference lvalue
+python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --array-reference lvalue --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
 ## Loader and C++ runtime crosswalk
 
 GCC 14.2, Linux x86-64. Replay both scripts with bash. These are contracts for the two-DSO client that requires shared state. A library exposing only private state can intentionally choose different visibility.

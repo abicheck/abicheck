@@ -47,7 +47,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 from ..diff_helpers import make_change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.execution_cache import memoized
-from ..model.member_pointer_reference import member_function_pointer_value_cv
+from ..model.member_pointer_reference import member_pointer_value_cv
 from ..model.type_indirection import unresolved_pair_verdict
 from ..name_classification import (
     canonicalize_type_name,
@@ -353,7 +353,7 @@ def pointee_qualifier_changes(
     * a qualifier lost, or gained at a deeper level (``char **`` ->
       ``const char **`` is not an implicit conversion): direct callers break.
     * for a resolved C++ pointer to a member pointer or reference to a
-      method pointer, adding cv to the member pointer generally widens direct
+      method or array-member pointer, adding cv to the member pointer widens direct
       calls. Adding volatile to a const lvalue reference loses rvalue binding.
     """
     changes: list[Change] = []
@@ -409,20 +409,20 @@ def _pointee_qualifier_delta(
     if not old or not new or old == new:
         return None
     if resolved_member_pointer:
-        method_old = member_function_pointer_value_cv(old)
-        method_new = member_function_pointer_value_cv(new)
-        if method_old is not None or method_new is not None:
+        slot_old = member_pointer_value_cv(old)
+        slot_new = member_pointer_value_cv(new)
+        if slot_old is not None or slot_new is not None:
             if (
-                method_old is None
-                or method_new is None
-                or method_old.prototype != method_new.prototype
+                slot_old is None
+                or slot_new is None
+                or slot_old.prototype != slot_new.prototype
             ):
                 return None
-            old_cv, new_cv = method_old.qualifiers, method_new.qualifiers
+            old_cv, new_cv = slot_old.qualifiers, slot_new.qualifiers
             if old_cv == new_cv:
                 return None
             loses_rvalue_binding = (
-                method_old.indirection == "&"
+                slot_old.indirection == "&"
                 and old_cv == {"const"}
                 and "volatile" in new_cv
             )

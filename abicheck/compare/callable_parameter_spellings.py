@@ -12,7 +12,7 @@ from ..model.callback_noexcept import (
 )
 from ..model.member_pointer_reference import (
     direct_member_pointer_parameter,
-    member_function_pointer_value_cv,
+    member_pointer_value_cv,
 )
 from .declined_comparisons import record_declined
 
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 def member_pointer_qualifier_spellings(
     left: Function, right: Function
 ) -> dict[int, tuple[str, str]]:
-    """Pair exact types for an ordinary pointer or a reference to a method pointer."""
+    """Pair exact types for pointer wrappers and supported member-pointer references."""
     spellings = {}
     for index, (old, new) in enumerate(zip(left.params, right.params)):
         before, after = (
@@ -43,8 +43,8 @@ def member_pointer_qualifier_spellings(
                 old_pointer.outer_indirection == "*"
                 or (
                     old_pointer.is_reference
-                    and member_function_pointer_value_cv(before) is not None
-                    and member_function_pointer_value_cv(after) is not None
+                    and member_pointer_value_cv(before) is not None
+                    and member_pointer_value_cv(after) is not None
                 )
             )
         ):

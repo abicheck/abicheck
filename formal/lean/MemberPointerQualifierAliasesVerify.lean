@@ -1,5 +1,5 @@
 import Lean
-import AbiLean.MemberMethodPointerQualifierAliases
+import AbiLean.ArrayMemberPointerReferenceQualifiers
 
 open Lean
 open AbiLean.MemberPointerQualifierAliases
@@ -13,16 +13,19 @@ def optionalBool (receipt : Json) (name : String) : Except String Bool :=
   | .ok json => fromJson? json
   | .error _ => pure false
 
-def methodTransport (receipt : Json) :
+def pointerTransport (receipt : Json) :
     Except String AbiLean.MemberMethodPointerQualifierAliases.Transport := do
-  let spelling ← match receipt.getObjVal? "method_indirection" with
+  let spelling ← match receipt.getObjVal? "indirection" with
     | .ok json => fromJson? (α := String) json
-    | .error _ => pure "*"
+    | .error _ =>
+      match receipt.getObjVal? "method_indirection" with
+      | .ok json => fromJson? (α := String) json
+      | .error _ => pure "*"
   match spelling with
   | "*" => pure .pointer
   | "&" => pure .lvalue
   | "&&" => pure .rvalue
-  | other => throw s!"unsupported method indirection {other}"
+  | other => throw s!"unsupported member-pointer indirection {other}"
 
 def verify (receipt : Json) : Except String Unit := do
   let standard ← receipt.getObjValAs? String "standard"
@@ -32,17 +35,21 @@ def verify (receipt : Json) : Except String Unit := do
   let comparisons ← receipt.getObjValAs? Nat "executed_scenarios"
   let arrayMember ← optionalBool receipt "array_member"
   let methodMember ← optionalBool receipt "method_member"
-  let transport ← methodTransport receipt
+  let transport ← pointerTransport receipt
   if arrayMember && methodMember then
     throw "expected a single member shape"
-  unless methodMember || transport.spelling == "*" do
-    throw "method reference requires a method replay"
+  unless methodMember || arrayMember || transport.spelling == "*" do
+    throw "a reference requires an array or method replay"
   let (counts, observations) :=
-    if methodMember then
+    if methodMember || (arrayMember && transport.spelling != "*") then
       let reference := AbiLean.MemberMethodPointerQualifierAliases.reference
       let compact := AbiLean.MemberMethodPointerQualifierAliases.compact
+      let observe := if methodMember then
+        AbiLean.MemberMethodPointerQualifierAliases.observe
+      else
+        AbiLean.ArrayMemberPointerReferenceQualifiers.observe
       ([(12, reference.length), (4, compact.length)],
-        compact.map (AbiLean.MemberMethodPointerQualifierAliases.observe transport))
+        compact.map (observe transport))
     else
       ([(6, reference.length), (2, compact.length)], compact.map (observe arrayMember))
   unless (releases, comparisons) ∈ counts do

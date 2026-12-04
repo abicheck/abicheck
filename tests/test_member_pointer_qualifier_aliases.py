@@ -30,7 +30,16 @@ from tests._callable_alias_reports import require_modern_clang
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize(
-    "shape", ["scalar", "array", "method", "method-lref", "method-rref"]
+    "shape",
+    [
+        "scalar",
+        "array",
+        "array-lref",
+        "array-rref",
+        "method",
+        "method-lref",
+        "method-rref",
+    ],
 )
 def test_member_pointer_qualifier_alias_schedule(
     tmp_path: Path, backend: str, shape: str, monkeypatch: pytest.MonkeyPatch
@@ -40,11 +49,11 @@ def test_member_pointer_qualifier_alias_schedule(
         pytest.skip("CastXML is required")
     compact_path = tmp_path / "compact"
     compact_path.mkdir()
-    indirection = {"method-lref": "&", "method-rref": "&&"}.get(shape, "*")
+    indirection = {"lref": "&", "rref": "&&"}.get(shape.rsplit("-", 1)[-1], "*")
     shapes = {
-        "array_member": shape == "array",
+        "array_member": shape.startswith("array"),
         "method_member": shape.startswith("method"),
-        "method_indirection": indirection,
+        "indirection": indirection,
     }
     reference = replay(tmp_path, "clang++", "c++20", backend, **shapes)
     compact = replay(
@@ -55,7 +64,7 @@ def test_member_pointer_qualifier_alias_schedule(
         reduced=True,
         **shapes,
     )
-    states = 4 if shape.startswith("method") else 2
+    states = 4 if shape.startswith("method") or indirection != "*" else 2
     assert (reference["compiled_releases"], reference["executed_scenarios"]) == (
         states * 3,
         (states * 3) ** 2,
@@ -77,6 +86,26 @@ def test_member_pointer_qualifier_alias_schedule(
             Release(False, array_extent=2), Release(True, array_extent=2), id="array"
         ),
         pytest.param(
+            Release(False, array_extent=2, indirection="&"),
+            Release(True, array_extent=2, indirection="&"),
+            id="array-lref",
+        ),
+        pytest.param(
+            Release(False, array_extent=2, indirection="&&"),
+            Release(True, array_extent=2, indirection="&&"),
+            id="array-rref",
+        ),
+        pytest.param(
+            Release(False, array_extent=2, indirection="&"),
+            Release(True, array_extent=3, indirection="&"),
+            id="array-lref-bound",
+        ),
+        pytest.param(
+            Release(True, array_extent=2, indirection="&"),
+            Release(False, array_extent=2, indirection="&&"),
+            id="array-ref-category",
+        ),
+        pytest.param(
             Release(False, method_const=True),
             Release(True, method_const=True),
             id="method-pointer",
@@ -92,18 +121,18 @@ def test_member_pointer_qualifier_alias_schedule(
             id="method-joint",
         ),
         pytest.param(
-            Release(False, method_const=True, method_indirection="&"),
-            Release(True, method_const=True, method_indirection="&"),
+            Release(False, method_const=True, indirection="&"),
+            Release(True, method_const=True, indirection="&"),
             id="method-lref",
         ),
         pytest.param(
-            Release(False, method_const=True, method_indirection="&&"),
-            Release(True, method_const=True, method_indirection="&&"),
+            Release(False, method_const=True, indirection="&&"),
+            Release(True, method_const=True, indirection="&&"),
             id="method-rref",
         ),
         pytest.param(
-            Release(True, method_const=True, method_indirection="&"),
-            Release(False, method_const=True, method_indirection="&&"),
+            Release(True, method_const=True, indirection="&"),
+            Release(False, method_const=True, indirection="&&"),
             id="method-ref-category",
         ),
     ],
@@ -126,8 +155,12 @@ def test_member_pointer_qualifier_alias_live_and_saved(
         (left, right, first, second),
         (right, left, second, first),
     ):
-        category_changed = before.method_indirection != after.method_indirection
-        if category_changed or before.method_const != after.method_const:
+        category_changed = before.indirection != after.indirection
+        if (
+            category_changed
+            or before.method_const != after.method_const
+            or before.array_extent != after.array_extent
+        ):
             kind, verdict, code = SIGNATURE_CHANGE, "BREAKING", 4
         elif before.qualified:
             kind, verdict, code = QUALIFIER_CHANGE, "API_BREAK", 2
@@ -138,7 +171,7 @@ def test_member_pointer_qualifier_alias_live_and_saved(
             # rvalue reference cannot bind the old const lvalue.
             assert source_client_accepts(
                 new, "clang++", "c++20", before, address=False
-            ) == (before.method_indirection == "&&")
+            ) == (before.indirection == "&&")
         live = [
             old / "libprobe.so",
             new / "libprobe.so",
@@ -203,12 +236,21 @@ def test_array_member_pointer_qualification_keeps_bound_change(
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize("indirection", ["&", "&&"], ids=["lvalue", "rvalue"])
-def test_adding_volatile_to_const_method_pointer_reference(
-    tmp_path: Path, backend: str, indirection: str, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("shape", ["method", "array"])
+def test_adding_volatile_to_const_member_pointer_reference(
+    tmp_path: Path,
+    backend: str,
+    indirection: str,
+    shape: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     require_modern_clang(tmp_path, monkeypatch)
     if backend == "castxml" and not shutil.which("castxml"):
         pytest.skip("CastXML is required")
+    if shape == "array":
+        member, suffix_type, read = "int value[2]{23, 22};", "[2]", "[0]"
+    else:
+        member, suffix_type, read = "int value(int n) { return n; }", "(int)", "(23)"
     snapshots = []
     accepted = []
     for suffix in ("const", "const volatile"):
@@ -216,8 +258,8 @@ def test_adding_volatile_to_const_method_pointer_reference(
         root.mkdir()
         header = root / "api.hpp"
         header.write_text(
-            "namespace api { struct D { int value(int n) { return n; } }; }\n"
-            "using Field = int (api::D::*)(int);\n"
+            f"namespace api {{ struct D {{ {member} }}; }}\n"
+            f"using Field = int (api::D::*){suffix_type};\n"
             f'extern "C" int {EXPORT}(Field {suffix}{indirection});\n',
             encoding="utf-8",
         )
@@ -227,7 +269,7 @@ def test_adding_volatile_to_const_method_pointer_reference(
             [*compiler, "-shared", "-fPIC", "-s", "-o", library],
             root,
             '#include "api.hpp"\n'
-            + f"int {EXPORT}(Field {suffix}{indirection} slot) {{ return (api::D{{}}.*slot)(23); }}",
+            + f"int {EXPORT}(Field {suffix}{indirection} slot) {{ return (api::D{{}}.*slot){read}; }}",
         )
         snapshots.append(
             inspect(
@@ -256,7 +298,7 @@ def test_adding_volatile_to_const_method_pointer_reference(
     ] == [
         (
             QUALIFIER_ADDITION if preserves_rvalue else QUALIFIER_CHANGE,
-            f"int (api::D::*const {indirection})(int)",
-            f"int (api::D::*const volatile {indirection})(int)",
+            f"int (api::D::*const {indirection}){suffix_type}",
+            f"int (api::D::*const volatile {indirection}){suffix_type}",
         )
     ]

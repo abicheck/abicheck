@@ -38,9 +38,17 @@ ARRAY_MEMBERS = """struct D {
 using Field2 = const element::Record (D::*)[2];
 using MutableSlot2 = Field2*;
 using ConstSlot2 = Field2 const*;
+using MutableSlotL2 = Field2&;
+using ConstSlotL2 = Field2 const&;
+using MutableSlotR2 = Field2&&;
+using ConstSlotR2 = Field2 const&&;
 using Field3 = const element::Record (D::*)[3];
 using MutableSlot3 = Field3*;
 using ConstSlot3 = Field3 const*;
+using MutableSlotL3 = Field3&;
+using ConstSlotL3 = Field3 const&;
+using MutableSlotR3 = Field3&&;
+using ConstSlotR3 = Field3 const&&;
 """
 METHOD_MEMBERS = """struct D {
     int value0(int n) { return n + 19; }
@@ -68,13 +76,13 @@ class Release(NamedTuple):
     spelling: Spelling = Spelling.PARAMETER_ALIAS
     array_extent: int | None = None
     method_const: bool | None = None
-    method_indirection: Literal["*", "&", "&&"] = "*"
+    indirection: Literal["*", "&", "&&"] = "*"
 
 
 def parameter_type(
     release: Release, *, name: str = "", outer_const: bool = False
 ) -> str:
-    indirection = release.method_indirection
+    indirection = release.indirection
     pointer = "api::D::*" + ("const " if release.qualified else "") + indirection
     if outer_const and indirection == "*":
         pointer += "const"
@@ -92,24 +100,21 @@ def build(
     root: Path, cc: str, standard: str, backend: str, release: Release
 ) -> AbiSnapshot:
     root.mkdir()
-    indirection = release.method_indirection
-    argument = "&field"
+    indirection = release.indirection
+    if indirection == "*":
+        argument, access = "&field", "*slot"
+    elif indirection == "&&":
+        argument, access = "static_cast<decltype(field)&&>(field)", "slot"
+    else:
+        argument, access = "field", "slot"
     if release.method_const is not None:
         suffix = str(int(release.method_const))
         declarations = METHOD_MEMBERS
-        if indirection == "*":
-            result = "(api::D{}.*(*slot))(4)"
-        else:
-            result = "(api::D{}.*slot)(4)"
-            argument = (
-                "static_cast<decltype(field)&&>(field)"
-                if indirection == "&&"
-                else "field"
-            )
+        result = f"(api::D{{}}.*({access}))(4)"
     elif release.array_extent is not None:
         suffix = str(release.array_extent)
         declarations = ARRAY_MEMBERS
-        result = "(api::D{}.*(*slot))[0].marker"
+        result = f"(api::D{{}}.*({access}))[0].marker"
     else:
         suffix = ""
         declarations = SCALAR_MEMBERS
@@ -165,7 +170,7 @@ def source_client_accepts(
 ) -> bool:
     """Recompile an old direct call or a client holding the old function pointer."""
     argument = "slot"
-    if old.method_indirection == "&&":
+    if old.indirection == "&&":
         argument = f"static_cast<{parameter_type(old)}>(slot)"
     source = (
         f"int (*frozen)({parameter_type(old)}) = &{EXPORT};\n"
@@ -191,24 +196,30 @@ def replay(
     *,
     array_member: bool = False,
     method_member: bool = False,
-    method_indirection: Literal["*", "&", "&&"] = "*",
+    indirection: Literal["*", "&", "&&"] = "*",
     reduced: bool = False,
 ) -> dict:
-    if method_indirection != "*":
+    if indirection != "*" and not array_member:
         method_member = True
     if array_member and method_member:
         raise ValueError("select a single member shape")
     cc = resolve_driver(cc)
-    extent = 2 if array_member else None
+    extents = (
+        (2, 3)
+        if array_member and indirection != "*"
+        else (2 if array_member else None,)
+    )
     receivers = (False, True) if method_member else (None,)
     states = tuple(
         Release(
             qualified,
             array_extent=extent,
             method_const=method_const,
-            method_indirection=method_indirection,
+            indirection=indirection,
         )
-        for method_const, qualified in product(receivers, (False, True))
+        for extent, method_const, qualified in product(
+            extents, receivers, (False, True)
+        )
     )
     releases = (
         states
@@ -220,7 +231,7 @@ def replay(
     )
     paths = {
         release: root
-        / f"{release.method_const}-{int(release.qualified)}-{int(release.spelling)}"
+        / f"{release.array_extent}-{release.method_const}-{int(release.qualified)}-{int(release.spelling)}"
         for release in releases
     }
     snapshots = {
@@ -237,14 +248,16 @@ def replay(
     for old, new in product(releases, repeat=2):
         result = CHECKER.judge(snapshots[old], snapshots[new])
         before, after = parameter_type(old), parameter_type(new)
-        receiver_changed = old.method_const != new.method_const
+        member_type_changed = (
+            old.method_const != new.method_const or old.array_extent != new.array_extent
+        )
         qualifier_changed = old.qualified != new.qualified
         findings = sorted(
             (finding.kind, finding.symbol, finding.old_value, finding.new_value)
             for finding in result.findings
         )
         verdict, expected = "NO_CHANGE", []
-        if receiver_changed:
+        if member_type_changed:
             verdict = "BREAKING"
             expected = [(SIGNATURE_CHANGE, EXPORT, before, after)]
         elif qualifier_changed:
@@ -257,16 +270,18 @@ def replay(
         old_type = old._replace(spelling=Spelling.PARAMETER_ALIAS)
         typed = source_clients[old_type, new, True]
         direct = source_clients[old_type, new, False]
-        expected_typed = not receiver_changed and not qualifier_changed
-        expected_direct = not receiver_changed and (not old.qualified or new.qualified)
-        # A frozen client would pass a different member-function type here.
-        frozen = () if receiver_changed else observe_client(paths[old], paths[new])
+        expected_typed = not member_type_changed and not qualifier_changed
+        expected_direct = not member_type_changed and (
+            not old.qualified or new.qualified
+        )
+        # A frozen client would pass a pointer to a different member type here.
+        frozen = () if member_type_changed else observe_client(paths[old], paths[new])
         if findings != expected or result.verdict != verdict:
             raise ValueError(f"{backend} {old} -> {new}: {result.verdict}, {findings}")
         if (
             typed != expected_typed
             or direct != expected_direct
-            or (not receiver_changed and frozen != (23,))
+            or (not member_type_changed and frozen != (23,))
         ):
             raise ValueError(
                 f"{backend} {old} -> {new}: typed {typed}, direct {direct}, frozen {frozen}"
@@ -293,7 +308,7 @@ def replay(
         "backend": backend,
         "array_member": array_member,
         "method_member": method_member,
-        "method_indirection": method_indirection,
+        "indirection": indirection,
         "compiled_releases": len(releases),
         "executed_scenarios": len(rows),
         "compact_rows": [rows[pair] for pair in product(states, repeat=2)],
@@ -308,6 +323,7 @@ def main() -> None:
     parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
     shape = parser.add_mutually_exclusive_group()
     shape.add_argument("--array-member", action="store_true")
+    shape.add_argument("--array-reference", choices=("lvalue", "rvalue"))
     shape.add_argument("--method-member", action="store_true")
     shape.add_argument("--method-reference", choices=("lvalue", "rvalue"))
     parser.add_argument("--reduced", action="store_true")
@@ -320,10 +336,10 @@ def main() -> None:
             args.cc,
             args.std,
             args.backend,
-            array_member=args.array_member,
+            array_member=args.array_member or args.array_reference is not None,
             method_member=args.method_member,
-            method_indirection={"lvalue": "&", "rvalue": "&&"}.get(
-                args.method_reference, "*"
+            indirection={"lvalue": "&", "rvalue": "&&"}.get(
+                args.method_reference or args.array_reference, "*"
             ),
             reduced=args.reduced,
         )

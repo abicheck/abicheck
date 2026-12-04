@@ -150,24 +150,26 @@ def _callback_argument(spelling: str) -> tuple[str, tuple[str, ...]] | None:
     return f"{base}{separator}({callback.indirection})({rendered}){spec}", names
 
 
-class MemberFunctionPointerCV(NamedTuple):
+class MemberPointerValueCV(NamedTuple):
     prototype: str
     qualifiers: frozenset[str]
     indirection: str
 
 
-def member_function_pointer_value_cv(spelling: str) -> MemberFunctionPointerCV | None:
-    """Separate the member-pointer value cv from its resolved method prototype."""
+def member_pointer_value_cv(spelling: str) -> MemberPointerValueCV | None:
+    """Separate pointer-value cv from a method or referenced array-member type."""
     match = _METHOD_REFERENCE.fullmatch(
         spelling
     ) or _CALLBACK_RESULT_REFERENCE.fullmatch(spelling)
     if match is None:
-        return None
+        match = _ARRAY_PARAMETER.fullmatch(spelling)
+        if match is None or match["outer_ref"] is None:
+            return None
     indirection = match["outer_pointer"] or match["outer_ref"]
     if indirection is None:
         return None
     start, end = match.span("value_cv")
-    return MemberFunctionPointerCV(
+    return MemberPointerValueCV(
         spelling[:start] + spelling[end:],
         frozenset(match["value_cv"].split()),
         indirection,

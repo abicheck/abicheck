@@ -101,9 +101,10 @@ private theorem parameter_type_separates (transport : Transport) (a b : State)
   cases transport <;> cases r₁ <;> cases p₁ <;> cases r₂ <;> cases p₂ <;>
     simp_all [parameterType, Transport.spelling]
 
-theorem minimum_exact_pairs (transport : Transport) (schedule : List Scenario)
-    (covers : ∀ row : Scenario, endpointTypes transport (typesKey row) ∈
-      schedule.map (endpointTypes transport ∘ typesKey)) :
+theorem minimum_exact_pairs_of_injective_type (spelling : State → String)
+    (separates : ∀ a b, spelling a = spelling b → a = b) (schedule : List Scenario)
+    (covers : ∀ row : Scenario, (spelling row.1.1, spelling row.2.1) ∈
+      schedule.map (fun kept => (spelling kept.1.1, spelling kept.2.1))) :
     16 ≤ schedule.length := by
   have distinct : keys.Nodup := by decide
   have size : keys.length = 16 := by decide
@@ -111,10 +112,17 @@ theorem minimum_exact_pairs (transport : Transport) (schedule : List Scenario)
     intro key _
     obtain ⟨kept, included, same⟩ := List.mem_map.mp (covers (representative key))
     have equal : typesKey kept = key := Prod.ext
-      (parameter_type_separates transport _ _ (congrArg Prod.fst same))
-      (parameter_type_separates transport _ _ (congrArg Prod.snd same))
+      (separates _ _ (congrArg Prod.fst same))
+      (separates _ _ (congrArg Prod.snd same))
     exact List.mem_map.mpr ⟨kept, included, equal⟩
   simpa [size] using AbiLean.PackIndexing.required_length keys (schedule.map typesKey)
     distinct observedKeys
+
+theorem minimum_exact_pairs (transport : Transport) (schedule : List Scenario)
+    (covers : ∀ row : Scenario, endpointTypes transport (typesKey row) ∈
+      schedule.map (endpointTypes transport ∘ typesKey)) :
+    16 ≤ schedule.length :=
+  minimum_exact_pairs_of_injective_type (parameterType transport)
+    (parameter_type_separates transport) schedule covers
 
 end AbiLean.MemberMethodPointerQualifierAliases
