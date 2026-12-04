@@ -119,10 +119,24 @@ class MemberPointerReferences:
             self._lexical = LexicalDeclarationIndex(self._root)
         path = self._lexical.visible_name_path(name, scope, function)
         if path is None:
-            return None
-        resolved = "::".join(path)
-        if resolve_alias and (target := self._nominal_aliases.get(path)) is not None:
-            resolved = self._named_types.get(target, resolved)
+            if (
+                not resolve_alias
+                or (
+                    target := self._lexical.specialization_member_record_id(
+                        name, scope, function
+                    )
+                )
+                is None
+            ):
+                return None
+            resolved = self._named_types.get(target, "")
+        else:
+            resolved = "::".join(path)
+            if (
+                resolve_alias
+                and (target := self._nominal_aliases.get(path)) is not None
+            ):
+                resolved = self._named_types.get(target, resolved)
         return resolved if self._named_kinds.get(resolved) in kinds else None
 
     def resolve(

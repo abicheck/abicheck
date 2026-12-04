@@ -286,6 +286,72 @@ def test_instantiated_record_alias_uses_the_substituted_type() -> None:
     )
 
 
+def test_specialization_member_lookup_uses_the_definition_after_a_forward_declaration() -> (
+    None
+):
+    def specialization(
+        identity: str, *, previous: str | None = None, member: str | None = None
+    ) -> dict:
+        node = {
+            "kind": "ClassTemplateSpecializationDecl",
+            "id": identity,
+            "name": "Box",
+        }
+        if previous is not None:
+            node["previousDecl"] = previous
+        if member is not None:
+            node["completeDefinition"] = True
+            node["inner"] = [
+                {
+                    "kind": "TypeAliasDecl",
+                    "name": "Item",
+                    "inner": [{"kind": "RecordType", "decl": {"id": member}}],
+                }
+            ]
+        return node
+
+    alias = {
+        "kind": "TypeAliasDecl",
+        "name": "Selected",
+        "id": "alias",
+        "inner": [
+            {
+                "kind": "TemplateSpecializationType",
+                "inner": [
+                    {"kind": "TemplateArgument", "value": 0},
+                    {
+                        "kind": "RecordType",
+                        "decl": {
+                            "kind": "ClassTemplateSpecializationDecl",
+                            "id": "first",
+                        },
+                    },
+                ],
+            }
+        ],
+    }
+    before = {"kind": "FunctionDecl", "name": "before"}
+    after = {"kind": "FunctionDecl", "name": "after"}
+    index = LexicalDeclarationIndex(
+        {
+            "kind": "TranslationUnitDecl",
+            "inner": [
+                specialization("other", member="right"),
+                specialization("first"),
+                specialization("redeclared", previous="first"),
+                alias,
+                before,
+                specialization("definition", previous="redeclared", member="left"),
+                after,
+            ],
+        }
+    )
+
+    assert index.specialization_member_record_id("Selected::Item", (), before) is None
+    assert index.specialization_member_record_id("Selected::Item", (), after) == "left"
+    assert index.specialization_member_record_id("Selected::Absent", (), after) is None
+
+
 @pytest.mark.parametrize("malformed", ["not-a-dict", {"type": "not-a-type"}, {}])
 def test_aliased_base_uses_record_identity_from_an_earlier_declaration(
     malformed,
@@ -574,8 +640,31 @@ def test_cv_class_alias_preserves_callback_parameter(
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-def test_alias_template_arguments_can_share_the_callback_type(
-    tmp_path: Path, backend: str, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("lookup", "other_item", "first_spelling", "second_spelling"),
+    [
+        (
+            CallbackLookup.ALIAS_TEMPLATE_QUALIFIER,
+            True,
+            "Pick<OldOwner>",
+            "Pick<NewOwner>",
+        ),
+        (
+            CallbackLookup.FORWARD_SPECIALIZATION_QUALIFIER,
+            False,
+            "Selected = Left;",
+            "Selected = Box<false>;",
+        ),
+    ],
+)
+def test_qualified_class_spellings_can_share_the_callback_type(
+    tmp_path: Path,
+    backend: str,
+    lookup: CallbackLookup,
+    other_item: bool,
+    first_spelling: str,
+    second_spelling: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     require_modern_clang(tmp_path, monkeypatch)
     if backend == "castxml" and not shutil.which("castxml"):
@@ -587,23 +676,23 @@ def test_alias_template_arguments_can_share_the_callback_type(
             "clang++",
             "c++20",
             backend,
-            Release(False, True, Spelling.DIRECT),
+            Release(False, other_item, Spelling.DIRECT),
             "&",
             variation=Variation.NAMESPACED_CALLBACK,
-            lookup=CallbackLookup.ALIAS_TEMPLATE_QUALIFIER,
+            lookup=lookup,
         )
 
     first, second = tmp_path / "first", tmp_path / "second"
     before = build_release(first)
     declarations = CallbackLookup.declarations
 
-    def other_argument(self: CallbackLookup, namespace: str) -> tuple[str, str | None]:
+    def other_qualifier(self: CallbackLookup, namespace: str) -> tuple[str, str | None]:
         source, argument = declarations(self, namespace)
-        assert "using Selected = Pick<OldOwner>;" in source
-        return source.replace("Pick<OldOwner>", "Pick<NewOwner>"), argument
+        assert first_spelling in source
+        return source.replace(first_spelling, second_spelling), argument
 
     with monkeypatch.context() as fixture:
-        fixture.setattr(CallbackLookup, "declarations", other_argument)
+        fixture.setattr(CallbackLookup, "declarations", other_qualifier)
         after = build_release(second)
     for old, new, left, right in (
         (before, after, first, second),

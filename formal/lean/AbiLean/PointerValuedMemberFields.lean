@@ -327,4 +327,29 @@ theorem alias_template_without_substitution_has_no_member_lookup
     (lookup : String → String → Option String) (arguments : List String) (member : String) :
     lookupClassAliasMember lookup (.instantiatedAlias arguments .unresolved) member = none := rfl
 
+structure SpecializationDefinition where
+  declarationIds : List String
+  definedAt : Nat
+  memberRecordId : String → Option String
+
+def specializationMemberAt (definition : SpecializationDefinition)
+    (identity member : String) (lookupAt : Nat) : Option String :=
+  if identity ∈ definition.declarationIds ∧ definition.definedAt < lookupAt then
+    definition.memberRecordId member
+  else none
+
+theorem linked_specialization_declarations_preserve_member_lookup
+    (definition : SpecializationDefinition) (old new member : String) (lookupAt : Nat)
+    (oldLinked : old ∈ definition.declarationIds)
+    (newLinked : new ∈ definition.declarationIds) :
+    specializationMemberAt definition old member lookupAt =
+      specializationMemberAt definition new member lookupAt := by
+  simp [specializationMemberAt, oldLinked, newLinked]
+
+theorem specialization_members_are_unavailable_before_definition
+    (definition : SpecializationDefinition) (identity member : String) (lookupAt : Nat)
+    (early : lookupAt ≤ definition.definedAt) :
+    specializationMemberAt definition identity member lookupAt = none := by
+  simp [specializationMemberAt, Nat.not_lt.mpr early]
+
 end AbiLean.PointerValuedMemberFields

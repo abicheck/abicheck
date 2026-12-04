@@ -1333,12 +1333,51 @@ C++17/20/23, both readers and the three routes. The six value-transport
 runs use Clang 22 and C++20. This replay covers nondependent uses with an
 ordinary named alias and a resolved ordinary class target. Direct
 `Pick<T>::Item` spellings with only a parameter type string, dependent
-qualifiers and member lookup in a class template specialization require
-separate evidence.
+qualifiers require separate evidence. Lookup in a concrete class template
+specialization has its own replay below.
 
 ```sh
 python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup specialized-alias-template-qualifier
 python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup specialized-alias-template-qualifier --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Direct member aliases of a concrete class template specialization
+
+When `Selected` names `Box<T>`, Clang provides the ID of the concrete
+specialization in the typed alias. Both readers follow that ID to its
+completed definition and use a direct member alias such as `Selected::Item`
+to recover the callback argument's record type. If Clang provides an
+earlier ID, the reader follows the `previousDecl` chain and uses the
+definition only once it is visible. A specialization's completeness
+affects member lookup and can cause implicit instantiation. [N4950 implicit instantiation](https://timsong-cpp.github.io/cppwp/n4950/temp.inst)
+
+The reference replays select an implicitly instantiated primary template,
+one of two forward-declared explicit specializations, or a specialization
+nominated by an imported alias template. The implicit routes instantiate
+the selected class in each release so the spelling of the callback
+parameter cannot itself change which member declarations are emitted.
+The compiler checks the exact callback type while the checker compares
+the stable C export. A separate control compares aliases through the
+forward declaration and the definition of the same specialization. The
+exact callback type and frozen-client result agree in both directions,
+and the checker reports no finding on the export.
+
+Lean proves that linked IDs reach the same member at any given lookup
+point, and that the member is unavailable before the completed definition.
+Each fixed route needs 16 ordered exact type pairs from the 144 reference
+spelling pairs. The schedules agree across 60 Linux x86-64 profiles. The
+lvalue-reference runs cross GCC 14, Clang 19 and 22, C++17/20/23, both
+readers and the three routes. The six value-transport runs use Clang 22 and
+C++20. The replay covers direct aliases of unqualified ordinary record
+types in completed namespace-scope specializations. Dependent names,
+inherited specialization members and qualified template-ids with only a
+type string require separate evidence.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup forward-specialization-qualifier
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup forward-specialization-qualifier --reduced
 cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```

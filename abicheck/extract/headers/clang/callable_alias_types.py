@@ -67,10 +67,7 @@ def record_alias_target_id(
     wrappers = _CV_UNQUALIFIED_TYPE_WRAPPERS if cv_unqualified else _TYPE_WRAPPERS
     wrappers = wrappers | {"SubstTemplateTypeParmType"}
     target = _unwrapped(roots[0], wrappers)
-    while (
-        target.get("kind") == "TemplateSpecializationType"
-        and target.get("isAlias") is True
-    ):
+    while target.get("kind") == "TemplateSpecializationType":
         children = ast_inner(target)
         if (
             not children
@@ -78,13 +75,20 @@ def record_alias_target_id(
             or not all(isinstance(child, dict) for child in children)
         ):
             return None
-        # Clang appends the substituted type after the template arguments.
+        # Clang appends the substituted type or concrete record after the arguments.
         # A record-valued argument alone says nothing about the alias target.
         if children[-1].get("kind") == "TemplateArgument" or any(
             child.get("kind") != "TemplateArgument" for child in children[:-1]
         ):
             return None
-        target = _unwrapped(children[-1], wrappers)
+        result = children[-1]
+        if target.get("isAlias") is not True and (
+            result.get("kind") != "RecordType"
+            or not isinstance(declaration := result.get("decl"), dict)
+            or declaration.get("kind") != "ClassTemplateSpecializationDecl"
+        ):
+            return None
+        target = _unwrapped(result, wrappers)
     return _record_id(target, wrappers)
 
 

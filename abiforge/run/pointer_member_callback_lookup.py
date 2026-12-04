@@ -42,6 +42,9 @@ class CallbackLookup(Enum):
     ALIAS_TEMPLATE_QUALIFIER = "alias-template-qualifier"
     CHAINED_ALIAS_TEMPLATE_QUALIFIER = "chained-alias-template-qualifier"
     SPECIALIZED_ALIAS_TEMPLATE_QUALIFIER = "specialized-alias-template-qualifier"
+    CLASS_SPECIALIZATION_QUALIFIER = "class-specialization-qualifier"
+    FORWARD_SPECIALIZATION_QUALIFIER = "forward-specialization-qualifier"
+    ALIASED_SPECIALIZATION_QUALIFIER = "aliased-specialization-qualifier"
 
     @property
     def uses_directives(self) -> bool:
@@ -309,6 +312,35 @@ class CallbackLookup(Enum):
                 f"using Selected = Pick<{selected}>;\n",
                 "Selected::Item",
             )
+        if self is CallbackLookup.CLASS_SPECIALIZATION_QUALIFIER:
+            return (
+                "template<class T> struct Box { using Item = T; };\n"
+                f"using Selected = Box<::{namespace}::Item>;\n"
+                f"static_assert(__is_same(Selected::Item, ::{namespace}::Item));\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.FORWARD_SPECIALIZATION_QUALIFIER:
+            selected = "Left" if namespace == "first" else "Right"
+            return (
+                "template<bool> struct Box;\n"
+                "template<> struct Box<false>;\n"
+                "template<> struct Box<true>;\n"
+                "using Left = Box<false>;\nusing Right = Box<true>;\n"
+                "template<> struct Box<false> { using Item = ::first::Item; };\n"
+                "template<> struct Box<true> { using Item = ::published::first::Item; };\n"
+                f"using Selected = {selected};\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.ALIASED_SPECIALIZATION_QUALIFIER:
+            return (
+                "namespace detail {\n"
+                "template<class T> struct Box { using Item = T; };\n"
+                "template<class T> using Relay = const Box<T>;\n"
+                f"using Selected = Relay<::{namespace}::Item>;\n"
+                f"static_assert(__is_same(Selected::Item, ::{namespace}::Item));\n"
+                "}\nusing detail::Selected;\n",
+                "::published::Selected::Item",
+            )
         return "", None
 
 
@@ -339,4 +371,7 @@ CLASS_CALLBACK_LOOKUPS = {
     CallbackLookup.ALIAS_TEMPLATE_QUALIFIER,
     CallbackLookup.CHAINED_ALIAS_TEMPLATE_QUALIFIER,
     CallbackLookup.SPECIALIZED_ALIAS_TEMPLATE_QUALIFIER,
+    CallbackLookup.CLASS_SPECIALIZATION_QUALIFIER,
+    CallbackLookup.FORWARD_SPECIALIZATION_QUALIFIER,
+    CallbackLookup.ALIASED_SPECIALIZATION_QUALIFIER,
 }

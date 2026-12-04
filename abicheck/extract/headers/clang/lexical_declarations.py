@@ -38,6 +38,8 @@ class LexicalDeclarationIndex:
         self._paths_by_id: dict[str, tuple[str, ...]] = {}
         self._record_ids_by_alias: dict[str, str] = {}
         self._record_ids_by_qualifier: dict[NamePath, str] = {}
+        self._specializations: dict[str, tuple[int, dict[str, Any]]] = {}
+        self._specialization_predecessors: dict[str, str] = {}
         pending: list[tuple[Any, LexicalScope, tuple[str, ...] | None]] = [
             (root, (), ())
         ]
@@ -51,6 +53,16 @@ class LexicalDeclarationIndex:
                 continue
             position += 1
             name = node.get("name")
+            if isinstance(scope, tuple) and not node.get("parentDeclContextId"):
+                if kind == "ClassTemplateSpecializationDecl":
+                    self._record_specialization(node, position)
+                elif kind == "ClassTemplateDecl":
+                    for child in ast_inner(node):
+                        if (
+                            isinstance(child, dict)
+                            and child.get("kind") == "ClassTemplateSpecializationDecl"
+                        ):
+                            self._record_specialization(child, position)
             if kind in _DECLARATIONS:
                 self.positions[id(node)] = position
             if (
@@ -117,6 +129,53 @@ class LexicalDeclarationIndex:
 
     def direct_base_links(self, node: dict[str, Any]) -> tuple[BaseLink, ...] | None:
         return self._bases_by_node.get(id(node))
+
+    def specialization_member_record_id(
+        self, spelling: str, scope: NamePath, function: dict[str, Any]
+    ) -> str | None:
+        """Read a direct type alias from the specialization named by a qualifier."""
+        qualifier, _, member = spelling.rpartition("::")
+        if (
+            not qualifier
+            or (path := self.visible_name_path(qualifier, scope, function)) is None
+        ):
+            return None
+        record_id = self._record_ids_by_qualifier.get(path)
+        if (
+            record_id is None
+            or (definition := self._specializations.get(record_id)) is None
+        ):
+            return None
+        position, node = definition
+        if position >= self.positions[id(function)]:
+            return None
+        matches = [
+            child
+            for child in ast_inner(node)
+            if isinstance(child, dict)
+            and child.get("name") == member
+            and not child.get("isImplicit")
+        ]
+        if len(matches) != 1 or matches[0].get("kind") not in _TYPE_ALIASES:
+            return None
+        return record_alias_target_id(matches[0], cv_unqualified=True)
+
+    def _record_specialization(self, node: dict[str, Any], position: int) -> None:
+        record_id = node.get("id")
+        if not isinstance(record_id, str):
+            return
+        if isinstance(previous := node.get("previousDecl"), str):
+            self._specialization_predecessors[record_id] = previous
+        if node.get("completeDefinition") is not True:
+            return
+        # Clang can reference an earlier redeclaration of the specialization.
+        # Keep the completed body's own declaration point on every such ID.
+        while record_id not in self._specializations:
+            self._specializations[record_id] = (position, node)
+            previous = self._specialization_predecessors.get(record_id)
+            if previous is None:
+                break
+            record_id = previous
 
     def _record_class_bases(
         self, node: dict[str, Any], scope: LexicalScope, path: NamePath, position: int
