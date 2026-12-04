@@ -1115,8 +1115,9 @@ no change and the frozen client still prints 23.
 Moving the alias to the nested class preserves the exported function
 type and the frozen result. Both readers report the removal of the old
 public alias. That move requires a separate public-surface scenario.
-A dependent class member, a class named through another alias, and const
-or volatile alias targets need separate evidence.
+Dependent class members, class aliases used as lookup qualifiers such as
+`AliasToClass::Item`, and cv-qualified callback argument aliases need
+separate evidence.
 
 ```sh
 python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup nested-class-alias
@@ -1183,8 +1184,7 @@ The standard merges type declarations by their designated type. In a
 C++20 probe where each of two bases declares its own `using Item = First`,
 GCC 14 rejects the derived lookup as ambiguous. Clang 19 and 22 accept
 it. Merging distinct aliases with the same target needs separate evidence.
-Dependent bases and bases named through type aliases also need separate
-replays.
+Dependent bases also need separate replays.
 
 ```sh
 python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup virtual-class-diamond
@@ -1229,6 +1229,47 @@ unresolved or dependent base specifiers need separate evidence.
 ```sh
 python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup contained-virtual-base-dominance
 python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup contained-virtual-base-dominance --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Base specifiers named through a type alias
+
+When Clang supplies an alias declaration ID in a base specifier, both
+readers follow the alias's type nodes to the record ID and require that
+record's complete definition at the point of inheritance. This resolves
+an alias declared against a forward declaration and avoids binding a
+relative desugared spelling to a same-named class in the derived class's
+namespace. A base specifier ignores cv qualification of the designated
+class. [C++ direct base classes](https://eel.is/c++draft/class.derived)
+
+Three fixed routes cover a `using` alias retargeted between two complete
+bases, a chain involving a forward declaration and a cv-qualified
+`typedef`, and a retargeted alias selecting the overriding branch above
+a shared virtual base. The compiler and checker preserve the exact type
+of `Selected::Item` in each build. A change to that type is visible even
+when the export and the base specifier keep the same written names.
+An alias or target that cannot be resolved by ID leaves the edge unknown.
+
+Lean proves that the alias, qualification, elaboration and parentheses
+wrappers preserve the record identity. Within each fixed route the
+argument target and `noexcept` still give 16 ordered exact type pairs
+out of 144 spelling pairs. The full and compact schedules agree across
+108 Linux x86-64 profiles covering GCC 14, Clang 19 and 22, C++17/20/23,
+both readers and the value and mutable lvalue-reference transports.
+
+A separate C++20 control changes only the cv qualification on the
+public alias. Both readers preserve the exact
+parameter and frozen-client result and report the type alias change.
+The Clang record comparator also reports `TYPE_BASE_CHANGED` in this
+control because Clang prints a different base name when the alias gains
+`const`. Canonical base equality for layout comparisons needs separate
+checker support. Dependent bases and aliases used as lookup qualifiers
+need their own replays.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup aliased-virtual-dominance
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup aliased-virtual-dominance --reduced
 cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```

@@ -935,6 +935,14 @@
         "reference": 144,
         "minimum": 16
       }
+    ],
+    "aliased-base-lookup": [
+      {
+        "proof": "formal/lean/AbiLean/PointerValuedMemberFields.lean#direct_schedule_is_minimal",
+        "observation": "Ordered exact callback parameter types for an aliased base selecting the overriding declaration",
+        "reference": 144,
+        "minimum": 16
+      }
     ]
   },
   "replays": [
@@ -13855,6 +13863,84 @@
         "g++ (Debian 14.2.0-19) 14.2.0 / clang"
       ],
       "schedule": "virtual-base-dominance"
+    },
+    {
+      "edition": "c++17",
+      "heads": [
+        "base-specifier",
+        "nested-name-specifier"
+      ],
+      "runner": "abiforge/run/pointer_valued_member_fields.py",
+      "arguments": [
+        "--std",
+        "c++17",
+        "--transport",
+        "lvalue",
+        "--vary-namespaced-callback-field",
+        "--callback-lookup",
+        "aliased-virtual-dominance"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "aliased-base-lookup"
+    },
+    {
+      "edition": "c++20",
+      "heads": [
+        "base-specifier",
+        "nested-name-specifier"
+      ],
+      "runner": "abiforge/run/pointer_valued_member_fields.py",
+      "arguments": [
+        "--std",
+        "c++20",
+        "--transport",
+        "lvalue",
+        "--vary-namespaced-callback-field",
+        "--callback-lookup",
+        "aliased-virtual-dominance"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "aliased-base-lookup"
+    },
+    {
+      "edition": "c++23",
+      "heads": [
+        "base-specifier",
+        "nested-name-specifier"
+      ],
+      "runner": "abiforge/run/pointer_valued_member_fields.py",
+      "arguments": [
+        "--std",
+        "c++23",
+        "--transport",
+        "lvalue",
+        "--vary-namespaced-callback-field",
+        "--callback-lookup",
+        "aliased-virtual-dominance"
+      ],
+      "profiles": [
+        "Debian clang version 19.1.7 (3+b1) / castxml",
+        "Debian clang version 19.1.7 (3+b1) / clang",
+        "Debian clang version 22.1.8 (4) / castxml",
+        "Debian clang version 22.1.8 (4) / clang",
+        "g++ (Debian 14.2.0-19) 14.2.0 / castxml",
+        "g++ (Debian 14.2.0-19) 14.2.0 / clang"
+      ],
+      "schedule": "aliased-base-lookup"
     }
   ]
 }

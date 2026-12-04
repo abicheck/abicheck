@@ -6,10 +6,12 @@ from __future__ import annotations
 from typing import Any
 
 from .ast_inner import ast_inner
+from .callable_alias_types import record_alias_target_id
 
-_DECLARATIONS = {"FunctionDecl", "CXXMethodDecl", "TypeAliasDecl", "TypedefDecl"}
+_TYPE_ALIASES = {"TypeAliasDecl", "TypedefDecl"}
+_DECLARATIONS = {"FunctionDecl", "CXXMethodDecl"} | _TYPE_ALIASES
 _ORDERED_SCOPES = {"NamespaceDecl", "CXXRecordDecl", "RecordDecl"}
-_NAMED_TARGETS = _ORDERED_SCOPES | {"EnumDecl", "TypeAliasDecl", "TypedefDecl"}
+_NAMED_TARGETS = _ORDERED_SCOPES | {"EnumDecl"} | _TYPE_ALIASES
 LexicalScope = tuple[str, ...] | int
 NamePath = tuple[str, ...]
 BaseLink = tuple[NamePath, bool]
@@ -33,6 +35,7 @@ class LexicalDeclarationIndex:
             tuple[str, ...], list[tuple[int, tuple[str, ...] | None]]
         ] = {}
         self._paths_by_id: dict[str, tuple[str, ...]] = {}
+        self._record_ids_by_alias: dict[str, str] = {}
         pending: list[tuple[Any, LexicalScope, tuple[str, ...] | None]] = [
             (root, (), ())
         ]
@@ -48,6 +51,15 @@ class LexicalDeclarationIndex:
             name = node.get("name")
             if kind in _DECLARATIONS:
                 self.positions[id(node)] = position
+            if (
+                kind in _TYPE_ALIASES
+                and path is not None
+                and name
+                and not node.get("parentDeclContextId")
+                and isinstance(alias_id := node.get("id"), str)
+                and (target_id := record_alias_target_id(node)) is not None
+            ):
+                self._record_ids_by_alias[alias_id] = target_id
             self._record_binding(node, scope, path, position)
             if kind in {"TranslationUnitDecl", "LinkageSpecDecl"}:
                 child_scope = scope
@@ -108,19 +120,35 @@ class LexicalDeclarationIndex:
         for specifier in bases:
             if not isinstance(scope, tuple):
                 return
-            info = specifier.get("type", {})
-            spelling = info.get("qualType")
-            if info.get("typeAliasDeclId") or not isinstance(spelling, str):
-                return
-            base = self._resolve_visible(spelling, scope, position)
+            base = self._resolve_base_path(specifier.get("type", {}), scope, position)
             if base is None or base not in self._record_members or base == path:
-                return
-            canonical = info.get("desugaredQualType")
-            if canonical and canonical.removeprefix("::") != "::".join(base):
                 return
             resolved.append((base, specifier.get("isVirtual") is True))
         # A missing entry means the base list was not fully resolved.
         self._class_bases[path] = (position, tuple(resolved))
+
+    def _resolve_base_path(
+        self, info: dict[str, Any], scope: NamePath, position: int
+    ) -> NamePath | None:
+        alias_id = info.get("typeAliasDeclId")
+        if isinstance(alias_id, str):
+            target_id = self._record_ids_by_alias.get(alias_id)
+            # The desugared spelling can be relative to the alias's scope.
+            # Clang's record ID also covers aliases declared before the
+            # target's complete definition.
+            return self._paths_by_id.get(target_id) if target_id is not None else None
+        spelling = info.get("qualType")
+        if alias_id is not None or not isinstance(spelling, str):
+            return None
+        base = self._resolve_visible(spelling, scope, position)
+        canonical = info.get("desugaredQualType")
+        if (
+            base is not None
+            and canonical
+            and canonical.removeprefix("::") != "::".join(base)
+        ):
+            return None
+        return base
 
     def _resolve_visible(
         self, spelling: str, scope: NamePath, function_at: int

@@ -127,6 +127,9 @@ class CallbackLookup(Enum):
     VIRTUAL_BASE_DOMINANCE = "virtual-base-dominance"
     INDIRECT_VIRTUAL_BASE_DOMINANCE = "indirect-virtual-base-dominance"
     CONTAINED_VIRTUAL_BASE_DOMINANCE = "contained-virtual-base-dominance"
+    ALIASED_CLASS_BASE = "aliased-class-base"
+    CHAINED_CLASS_BASE_ALIAS = "chained-class-base-alias"
+    ALIASED_VIRTUAL_DOMINANCE = "aliased-virtual-dominance"
 
     @property
     def uses_directives(self) -> bool:
@@ -298,6 +301,40 @@ class CallbackLookup(Enum):
                 "struct Selected : Left, Right {};\n",
                 "Selected::Item",
             )
+        if self is CallbackLookup.ALIASED_CLASS_BASE:
+            base = "OldBase" if namespace == "first" else "NewBase"
+            return (
+                "struct OldBase { using Item = ::first::Item; };\n"
+                "struct NewBase { using Item = ::published::first::Item; };\n"
+                f"using SelectedBase = {base};\n"
+                "struct Selected : SelectedBase {};\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.CHAINED_CLASS_BASE_ALIAS:
+            return (
+                "namespace route {\n"
+                "struct Base;\n"
+                "typedef Base Initial;\n"
+                f"struct Base {{ using Item = ::{namespace}::Item; }};\n"
+                "using Chain = Initial;\n"
+                "}\n"
+                "struct Base { using Item = int; };\n"
+                "typedef const route::Chain SelectedBase;\n"
+                "struct Selected : SelectedBase {};\n",
+                "::published::Selected::Item",
+            )
+        if self is CallbackLookup.ALIASED_VIRTUAL_DOMINANCE:
+            base = "OldBase" if namespace == "first" else "NewBase"
+            return (
+                "struct Root { using Item = ::first::Item; };\n"
+                "using RootAlias = Root;\n"
+                "struct OldBase : virtual RootAlias { using Item = ::first::Item; };\n"
+                "struct NewBase : virtual RootAlias { using Item = ::published::first::Item; };\n"
+                f"using SelectedBase = {base};\n"
+                "struct Peer : virtual Root {};\n"
+                "struct Selected : Peer, SelectedBase {};\n",
+                "Selected::Item",
+            )
         return "", None
 
 
@@ -319,6 +356,9 @@ CLASS_CALLBACK_LOOKUPS = {
     CallbackLookup.VIRTUAL_BASE_DOMINANCE,
     CallbackLookup.INDIRECT_VIRTUAL_BASE_DOMINANCE,
     CallbackLookup.CONTAINED_VIRTUAL_BASE_DOMINANCE,
+    CallbackLookup.ALIASED_CLASS_BASE,
+    CallbackLookup.CHAINED_CLASS_BASE_ALIAS,
+    CallbackLookup.ALIASED_VIRTUAL_DOMINANCE,
 }
 TRANSPORTS = {"value": "", "lvalue": "&", "const-lvalue": "const &"}
 CALLBACK_VARIATIONS = {Variation.CALLBACK, Variation.NAMESPACED_CALLBACK}

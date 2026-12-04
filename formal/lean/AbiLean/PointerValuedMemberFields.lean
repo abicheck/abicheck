@@ -278,4 +278,28 @@ theorem same_virtual_ancestor_state_preserves_suffix
   unfold entersVirtualAncestor at same ⊢
   simp only [List.any_append, same]
 
+inductive BaseTypeWrapper where
+  | alias (spelling : String)
+  | cv
+  | elaborated
+  | parenthesized
+
+inductive BaseTypeEvidence where
+  | record (identity : String)
+  | wrapped (form : BaseTypeWrapper) (inner : BaseTypeEvidence)
+  | unresolved
+
+def baseRecordIdentity : BaseTypeEvidence → Option String
+  | .record identity => some identity
+  | .wrapped _ inner => baseRecordIdentity inner
+  | .unresolved => none
+
+theorem base_alias_wrappers_preserve_identity
+    (forms : List BaseTypeWrapper) (evidence : BaseTypeEvidence) :
+    baseRecordIdentity (forms.foldr BaseTypeEvidence.wrapped evidence) =
+      baseRecordIdentity evidence := by
+  induction forms with
+  | nil => rfl
+  | cons form rest ih => exact ih
+
 end AbiLean.PointerValuedMemberFields

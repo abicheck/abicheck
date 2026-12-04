@@ -240,6 +240,60 @@ def test_unqualified_record_alias_evidence_retains_the_cv_boundary() -> None:
     assert record_alias_target_id(qualified, cv_unqualified=True) is None
 
 
+def test_aliased_base_uses_record_identity_from_an_earlier_declaration() -> None:
+    def derived(name: str, alias_id: str) -> dict:
+        return {
+            "kind": "CXXRecordDecl",
+            "name": name,
+            "completeDefinition": True,
+            "bases": [
+                {
+                    "type": {
+                        "qualType": "Base",
+                        "desugaredQualType": "Base",
+                        "typeAliasDeclId": alias_id,
+                    }
+                }
+            ],
+        }
+
+    forward = {"kind": "CXXRecordDecl", "name": "Base", "id": "forward"}
+    record = {"kind": "RecordType", "decl": {"id": "forward"}}
+    alias = {"kind": "TypedefDecl", "name": "Alias", "id": "alias", "inner": [record]}
+    complete = {
+        **forward,
+        "id": "definition",
+        "completeDefinition": True,
+        "inner": [{"kind": "TypeAliasDecl", "name": "Item"}],
+    }
+    route = {
+        "kind": "NamespaceDecl",
+        "name": "route",
+        "inner": [forward, alias, complete],
+    }
+    published = {
+        "kind": "NamespaceDecl",
+        "name": "published",
+        "inner": [
+            {**complete, "id": "namesake"},
+            derived("Resolved", "alias"),
+            derived("Unresolved", "not-indexed"),
+        ],
+    }
+    function = {"kind": "FunctionDecl", "name": "read"}
+    index = LexicalDeclarationIndex(
+        {"kind": "TranslationUnitDecl", "inner": [route, published, function]}
+    )
+    assert index.visible_name_path("::published::Resolved::Item", (), function) == (
+        "route",
+        "Base",
+        "Item",
+    )
+    assert (
+        index.visible_name_path("::published::Unresolved::Item", (), function) is None
+    )
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize(("variation", "indirection", "lookup"), REPLAYS)
@@ -391,6 +445,61 @@ def test_diamond_virtuality_preserves_callback_parameter(
         }
         assert all(finding.symbol != EXPORT for finding in result.findings)
         assert observe_client(paths[old], paths[new]) == (23,)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_cv_base_alias_preserves_callback_parameter(
+    tmp_path: Path, backend: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    require_modern_clang(tmp_path, monkeypatch)
+    if backend == "castxml" and not shutil.which("castxml"):
+        pytest.skip("CastXML is required")
+
+    lookup = CallbackLookup.CHAINED_CLASS_BASE_ALIAS
+    release = Release(False, True, Spelling.DIRECT)
+    unqualified, qualified = tmp_path / "unqualified", tmp_path / "qualified"
+    declarations = CallbackLookup.declarations
+
+    def without_cv(self: CallbackLookup, namespace: str) -> tuple[str, str | None]:
+        source, argument = declarations(self, namespace)
+        return source.replace(
+            "typedef const route::Chain", "typedef route::Chain"
+        ), argument
+
+    with monkeypatch.context() as fixture:
+        fixture.setattr(CallbackLookup, "declarations", without_cv)
+        old = build(
+            unqualified,
+            "clang++",
+            "c++20",
+            backend,
+            release,
+            "&",
+            variation=Variation.NAMESPACED_CALLBACK,
+            lookup=lookup,
+        )
+    new = build(
+        qualified,
+        "clang++",
+        "c++20",
+        backend,
+        release,
+        "&",
+        variation=Variation.NAMESPACED_CALLBACK,
+        lookup=lookup,
+    )
+
+    for before, after, left, right in (
+        (old, new, unqualified, qualified),
+        (new, old, qualified, unqualified),
+    ):
+        result = CHECKER.judge(before, after)
+        assert ("TYPEDEF_BASE_CHANGED", "SelectedBase") in {
+            (finding.kind, finding.symbol) for finding in result.findings
+        }
+        assert all(finding.symbol != EXPORT for finding in result.findings)
+        assert observe_client(left, right) == (23,)
 
 
 @pytest.mark.integration
