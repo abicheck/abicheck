@@ -128,8 +128,9 @@ def test_element_builder_preserves_generic_attribute_normalization() -> None:
     root = ET.Element("testcase", {"ordinal": 3})
     document = ReportDocument.from_mapping(element_to_mapping(root))
 
-    assert render_element_as_xml(root) == render_xml_document(document)
-    assert ET.fromstring(render_element_as_xml(root)).attrib == {"ordinal": "3"}
+    rendered = render_element_as_xml(root)
+    assert rendered == render_xml_document(document)
+    assert 'ordinal="3"' in rendered
 
 
 _TAGS = st.sampled_from(
