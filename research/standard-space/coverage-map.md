@@ -948,8 +948,11 @@ actual owner and argument identities. The replay checks argument and
 `noexcept` edits independently and together for both transports.
 
 An explicitly anchored argument remains resolved in the presence of
-a local using-directive. When that directive supplies the relative
-argument, the readers leave the exact member-pointer type unrecorded.
+a local using-directive. The readers leave the exact member-pointer
+type unrecorded when a relative name also has a competing lexical binding.
+Clang 22 can omit an unnamed namespace when printing the member-pointer
+owner. The direct lookup leaves that spelling unresolved when it could
+refer to a same-named class in an unnamed namespace.
 Within each of the 36 namespaced profiles, the Lean model proves the
 same minimum of 16 ordered pairs for the exact types and observations.
 
@@ -978,14 +981,34 @@ cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
 
+Two further routes exercise a single earlier using-directive with no
+competing lexical binding. The directive exposes either the record name
+or a namespace alias used as the first component of a qualified argument.
+Both readers join the nominated namespace by Clang's declaration ID and
+report the retargeted callback argument. The compact schedule uses the
+direct declarator in each pair. The full schedule also compiles equivalent
+parameter and member-pointer aliases with fixed qualified argument types.
+The full and compact schedules agree in 72 profiles, with 36 compiler,
+standard, reader and transport configurations per route.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup directive-alias
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup directive-alias --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
 Joint edits to depth and owner, interactions between depth and const,
 field depths beyond two, switching the lookup route between releases,
-and other transports or qualifiers require separate replays. A Clang 19
-C++20 probe retargets a using-directive between the same-named records.
-Both readers still return `NO_CHANGE` on that probe.
+and other transports or qualifiers require separate replays. Multiple
+active using-directives, transitive nominations and lookup with a lexical
+rival still require separate lookup evidence.
 Another probe changes only the callback argument spelling inside a public
 type alias. The compiler confirms the same alias type. Clang reports
 `TYPEDEF_BASE_CHANGED`, while CastXML reports `NO_CHANGE`.
+Retargeting a namespace alias in a standalone public type alias changes
+the actual callback argument while keeping its written spelling. Both
+readers return `NO_CHANGE` on that probe.
 
 ## Loader and C++ runtime crosswalk
 

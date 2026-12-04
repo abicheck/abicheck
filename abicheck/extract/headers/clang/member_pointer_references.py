@@ -43,10 +43,16 @@ class MemberPointerReferences:
         self._direct: dict[tuple[str, ...], dict[str, Any]] = {}
         self._named_types: dict[str, str] = {}
         self._named_kinds: dict[str, str] = {}
+        self._unspelled_owners: set[str] = set()
         self._indexed = False
 
     def _index_aliases(self) -> None:
-        for name, node in named_type_declarations(self._root, include_records=True):
+        for name, node in named_type_declarations(
+            self._root, include_records=True, include_unnamed_namespaces=True
+        ):
+            if "" in name:
+                self._unspelled_owners.add(name[-1])
+                continue
             alias_id = node.get("id")
             if not isinstance(alias_id, str):
                 continue
@@ -67,16 +73,26 @@ class MemberPointerReferences:
     ) -> DirectMemberPointerParameter | None:
         if function.get("parentDeclContextId"):
             return None
+        if not self._indexed:
+            self._index_aliases()
         return direct_member_pointer_parameter(
             spelling,
             resolve_name=lambda name: self._named_type(
                 name, function, scope, _NAMED_KINDS
             ),
-            # Clang qualifies the member-pointer class even when its lack of a
-            # leading "::" would make that path relative in source.
-            resolve_owner=lambda name: self._named_type(
-                name, function, (), _RECORD_KINDS
-            ),
+            resolve_owner=lambda name: self._direct_owner(name, function),
+        )
+
+    def _direct_owner(self, name: str, function: dict[str, Any]) -> str | None:
+        # Clang prints the owner's declaration path, but can erase an unnamed
+        # namespace entirely. An unrooted namesake is then no identity evidence.
+        if (
+            not name.startswith("::")
+            and name.rsplit("::", 1)[-1] in self._unspelled_owners
+        ):
+            return None
+        return self._named_type(
+            f"::{name.removeprefix('::')}", function, (), _RECORD_KINDS
         )
 
     def _named_type(

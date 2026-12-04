@@ -156,7 +156,9 @@ def named_type_declarations(
     scope: tuple[str, ...] = (),
     *,
     include_records: bool = False,
+    include_unnamed_namespaces: bool = False,
 ) -> Iterator[tuple[tuple[str, ...], dict[str, Any]]]:
+    """Walk named types, optionally marking unnamed namespace components as empty."""
     for child in ast_inner(node):
         kind = child.get("kind")
         name = child.get("name")
@@ -169,13 +171,29 @@ def named_type_declarations(
             and kind in {"CXXRecordDecl", "RecordDecl", "EnumDecl"}
         ):
             yield (*scope, name), child
-        if local and (kind in _SCOPES or include_records and kind == "RecordDecl"):
+        unnamed = (
+            include_unnamed_namespaces
+            and kind == "NamespaceDecl"
+            and not name
+            and not child.get("isImplicit")
+        )
+        if (
+            unnamed
+            or local
+            and (kind in _SCOPES or include_records and kind == "RecordDecl")
+        ):
             yield from named_type_declarations(
-                child, (*scope, name), include_records=include_records
+                child,
+                (*scope, name),
+                include_records=include_records,
+                include_unnamed_namespaces=include_unnamed_namespaces,
             )
         elif kind in _LINKAGE:
             yield from named_type_declarations(
-                child, scope, include_records=include_records
+                child,
+                scope,
+                include_records=include_records,
+                include_unnamed_namespaces=include_unnamed_namespaces,
             )
 
 

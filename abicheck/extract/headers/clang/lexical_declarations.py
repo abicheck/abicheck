@@ -22,6 +22,10 @@ class LexicalDeclarationIndex:
         self.method_owners: dict[int, int] = {}
         self.bindings: dict[tuple[LexicalScope, str], tuple[int, str | None]] = {}
         self.opaque: dict[tuple[str, ...], int] = {}
+        self._implicit_bindings: dict[tuple[str, ...], int] = {}
+        self._directives: dict[
+            tuple[str, ...], list[tuple[int, tuple[str, ...] | None]]
+        ] = {}
         self._paths_by_id: dict[str, tuple[str, ...]] = {}
         pending: list[tuple[Any, LexicalScope]] = [(root, ())]
         position = 0
@@ -81,16 +85,44 @@ class LexicalDeclarationIndex:
         for depth in range(0 if spelling.startswith("::") else len(scope), -1, -1):
             base = scope[:depth]
             if self.opaque.get(base, function_at) < function_at:
-                return None
+                return (
+                    None
+                    if spelling.startswith("::")
+                    else self._resolve_directive(name, scope, function_at)
+                )
             binding = self.bindings.get((base, name[0]))
             if binding is not None and binding[0] < function_at:
                 return self._resolve_path((*base, *name), function_at)
         return None
 
-    def _resolve_path(
-        self, name: tuple[str, ...], function_at: int
+    def _resolve_directive(
+        self, name: tuple[str, ...], scope: tuple[str, ...], function_at: int
     ) -> tuple[str, ...] | None:
-        scope: tuple[str, ...] = ()
+        """Join a single nomination when no ordinary binding can compete."""
+        targets: list[tuple[str, ...] | None] = []
+        for depth in range(len(scope) + 1):
+            base = scope[:depth]
+            if self._implicit_bindings.get(base, function_at) < function_at:
+                return None
+            binding = self.bindings.get((base, name[0]))
+            if binding is not None and binding[0] < function_at:
+                # Directives can contribute at a common enclosing namespace.
+                # Leave that ranking unresolved when there is a lexical rival.
+                return None
+            targets.extend(
+                target
+                for position, target in self._directives.get(base, ())
+                if position < function_at
+            )
+        if len(targets) != 1 or (target := targets[0]) is None:
+            return None
+        # The nomination already names the namespace by ID. Only look up
+        # members from there, stopping at another directive or implicit scope.
+        return self._resolve_path(name, function_at, target)
+
+    def _resolve_path(
+        self, name: tuple[str, ...], function_at: int, scope: tuple[str, ...] = ()
+    ) -> tuple[str, ...] | None:
         for part in name:
             if self.opaque.get(scope, function_at) < function_at:
                 return None
@@ -114,11 +146,21 @@ class LexicalDeclarationIndex:
         if isinstance(scope, tuple):
             if kind == "FunctionDecl":
                 self.namespace_functions.add(id(node))
-            if kind in {"ExportDecl", "ImportDecl", "UsingDirectiveDecl"} or (
+            if kind == "UsingDirectiveDecl":
+                target_id = node.get("nominatedNamespace", {}).get("id")
+                target = (
+                    self._paths_by_id.get(target_id)
+                    if isinstance(target_id, str)
+                    else None
+                )
+                self._directives.setdefault(scope, []).append((position, target))
+                self.opaque.setdefault(scope, position)
+            elif kind in {"ExportDecl", "ImportDecl"} or (
                 kind == "NamespaceDecl" and (not name or node.get("isInline"))
             ):
                 # These can introduce unqualified bindings without a sibling
                 # declaration of that name at the point of lookup.
+                self._implicit_bindings.setdefault(scope, position)
                 self.opaque.setdefault(scope, position)
         elif kind == "CXXMethodDecl":
             self.method_owners[id(node)] = scope

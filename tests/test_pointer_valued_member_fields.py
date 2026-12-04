@@ -194,7 +194,13 @@ extern "C" int rooted(int (*::api::D::*)(::types::Item) noexcept);
 }
 namespace later {
 extern "C" int earlier(int (*::api::D::*)(types::Item) noexcept);
+using namespace published::imported;
 namespace types { struct Item { int marker; }; }
+}
+namespace relay { using namespace ::types; }
+namespace transitive {
+using namespace relay;
+extern "C" int via_relay(int (*::api::D::*)(Item) noexcept);
 }
 """,
         encoding="utf-8",
@@ -223,12 +229,17 @@ static_assert(__is_same(decltype(&published::rooted),
   int (*)(int (*api::D::*)(types::Item) noexcept)));
 static_assert(__is_same(decltype(&later::earlier),
   int (*)(int (*api::D::*)(types::Item) noexcept)));
+static_assert(__is_same(decltype(&transitive::via_relay),
+  int (*)(int (*api::D::*)(types::Item) noexcept)));
 namespace published {
 int unrooted(int (*::api::D::*)(types::Item) noexcept) { return 23; }
 int rooted(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
 }
 namespace later {
 int earlier(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
+}
+namespace transitive {
+int via_relay(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
 }
 """,
     )
@@ -240,9 +251,10 @@ int earlier(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
         castxml_compiler="clang++",
         clang_compiler="clang++",
     )
-    assert (
-        snapshot.function_map["unrooted"].params[0].resolved_member_pointer_type is None
-    )
+    for name in ("unrooted", "via_relay"):
+        assert (
+            snapshot.function_map[name].params[0].resolved_member_pointer_type is None
+        )
     for name in ("rooted", "earlier"):
         assert snapshot.function_map[name].params[0].resolved_member_pointer_type == (
             "int (*api::D::*)(types::Item) noexcept"

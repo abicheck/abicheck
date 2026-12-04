@@ -52,7 +52,8 @@ def verify (receipt : Json) : Except String Unit := do
     | .ok json => fromJson? (α := String) json
     | .error _ => pure "qualified"
   let usesImport := lookup != "qualified"
-  unless lookup ∈ ["qualified", "namespace-alias", "using-declaration", "chained-import"] do
+  unless lookup ∈ ["qualified", "namespace-alias", "using-declaration", "chained-import",
+      "using-directive", "directive-alias"] do
     throw s!"unsupported callback lookup {lookup}"
   if usesImport then
     unless namespacedCallbackField do

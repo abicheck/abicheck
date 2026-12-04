@@ -104,6 +104,8 @@ class CallbackLookup(Enum):
     NAMESPACE_ALIAS = "namespace-alias"
     USING_DECLARATION = "using-declaration"
     CHAINED_IMPORT = "chained-import"
+    USING_DIRECTIVE = "using-directive"
+    DIRECTIVE_ALIAS = "directive-alias"
 
     def declarations(self, namespace: str) -> tuple[str, str | None]:
         if self is CallbackLookup.NAMESPACE_ALIAS:
@@ -115,6 +117,14 @@ class CallbackLookup(Enum):
                 f"namespace target = ::{namespace};\n"
                 "namespace selected = target;\nusing selected::Item;\n",
                 "Item",
+            )
+        if self is CallbackLookup.USING_DIRECTIVE:
+            return f"using namespace ::{namespace};\n", "Item"
+        if self is CallbackLookup.DIRECTIVE_ALIAS:
+            return (
+                f"namespace forwarded {{ namespace selected = ::{namespace}; }}\n"
+                "using namespace forwarded;\n",
+                "selected::Item",
             )
         return "", None
 
@@ -206,7 +216,13 @@ def build(
     cxx = [cc, f"-std={standard}", "-pedantic-errors", "-x", "c++", "-"]
     header = root / "api.hpp"
     namespace = "published::first" if release.second else "first"
-    import_declarations, argument = lookup.declarations(namespace)
+    import_declarations, argument = (
+        lookup.declarations(namespace)
+        if release.spelling is Spelling.DIRECT
+        or lookup
+        not in {CallbackLookup.USING_DIRECTIVE, CallbackLookup.DIRECTIVE_ALIAS}
+        else ("", None)
+    )
     aliases = []
     for state in (Release(*bits) for bits in product((False, True), repeat=2)):
         alias = f"Field{state.suffix}"
@@ -518,7 +534,7 @@ def main() -> None:
         type=CallbackLookup,
         choices=list(CallbackLookup),
         default=CallbackLookup.QUALIFIED,
-        metavar="{qualified,namespace-alias,using-declaration,chained-import}",
+        metavar="{" + ",".join(lookup.value for lookup in CallbackLookup) + "}",
     )
     parser.add_argument("--reduced", action="store_true")
     args = parser.parse_args()
