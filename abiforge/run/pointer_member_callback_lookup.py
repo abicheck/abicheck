@@ -48,6 +48,9 @@ class CallbackLookup(Enum):
     INHERITED_SPECIALIZATION_MEMBER = "inherited-specialization-member"
     IMPORTED_SPECIALIZATION_MEMBER = "imported-specialization-member"
     VIRTUAL_SPECIALIZATION_MEMBER = "virtual-specialization-member"
+    IMPORT_FROM_TEMPLATE_BASE = "import-from-template-base"
+    IMPORT_FROM_EXPLICIT_BASE = "import-from-explicit-base"
+    INHERIT_FROM_ALIASED_TEMPLATE_BASE = "inherit-from-aliased-template-base"
 
     @property
     def uses_directives(self) -> bool:
@@ -380,6 +383,41 @@ class CallbackLookup(Enum):
                 f"static_assert(__is_same(Selected::Item, ::{namespace}::Item));\n",
                 "::published::Selected::Item",
             )
+        if self is CallbackLookup.IMPORT_FROM_TEMPLATE_BASE:
+            return (
+                "template<class T> struct Base { using Item = T; };\n"
+                "template<class T> struct Box : Base<::first::Item>, Base<::published::first::Item> {\n"
+                "  using typename Base<T>::Item;\n"
+                "};\n"
+                f"using Selected = Box<::{namespace}::Item>;\n"
+                f"static_assert(__is_same(Selected::Item, ::{namespace}::Item));\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.IMPORT_FROM_EXPLICIT_BASE:
+            owner = "FirstBase" if namespace == "first" else "SecondBase"
+            return (
+                "template<bool> struct Base;\n"
+                "template<> struct Base<false>;\ntemplate<> struct Base<true>;\n"
+                "using FirstBase = Base<false>;\nusing SecondBase = Base<true>;\n"
+                "template<> struct Base<false> { typedef ::first::Item Item; };\n"
+                "template<> struct Base<true> { typedef ::published::first::Item Item; };\n"
+                "template<bool> struct Box;\n"
+                "template<> struct Box<true> : FirstBase, SecondBase {\n"
+                f"  using {owner}::Item;\n"
+                "};\n"
+                "using Selected = Box<true>;\n"
+                f"static_assert(__is_same(Selected::Item, ::{namespace}::Item));\n",
+                "::published::Selected::Item",
+            )
+        if self is CallbackLookup.INHERIT_FROM_ALIASED_TEMPLATE_BASE:
+            return (
+                "template<class T> struct Base { using Item = T; };\n"
+                f"using ChosenBase = Base<::{namespace}::Item>;\n"
+                "template<bool> struct Box : ChosenBase {};\n"
+                "using Selected = Box<true>;\n"
+                f"static_assert(__is_same(Selected::Item, ::{namespace}::Item));\n",
+                "Selected::Item",
+            )
         return "", None
 
 
@@ -416,4 +454,7 @@ CLASS_CALLBACK_LOOKUPS = {
     CallbackLookup.INHERITED_SPECIALIZATION_MEMBER,
     CallbackLookup.IMPORTED_SPECIALIZATION_MEMBER,
     CallbackLookup.VIRTUAL_SPECIALIZATION_MEMBER,
+    CallbackLookup.IMPORT_FROM_TEMPLATE_BASE,
+    CallbackLookup.IMPORT_FROM_EXPLICIT_BASE,
+    CallbackLookup.INHERIT_FROM_ALIASED_TEMPLATE_BASE,
 }

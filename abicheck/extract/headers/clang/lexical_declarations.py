@@ -149,36 +149,63 @@ class LexicalDeclarationIndex:
         ):
             return None
         record_id = self._record_ids_by_qualifier.get(path)
-        if (
-            record_id is None
-            or (definition := self._specializations.get(record_id)) is None
-        ):
-            return None
-        position, node = definition
         function_at = self.positions[id(function)]
-        if position >= function_at or member == node.get("name"):
-            return None
-        matches = [
-            child
-            for child in ast_inner(node)
-            if isinstance(child, dict)
-            and not child.get("isImplicit")
-            and self._declares_member_name(child, member)
-        ]
-        if matches:
-            if len(matches) != 1:
+        seen = set()
+        while record_id is not None and record_id not in seen:
+            definition = self._specializations.get(record_id)
+            if definition is None:
                 return None
-            declaration = matches[0]
-            if declaration.get("kind") in _TYPE_ALIASES:
-                return record_alias_target_id(declaration, cv_unqualified=True)
-            if declaration.get("kind") == "UsingDecl":
-                return self._imported_member_record_id(node, member)
-            return None
-        if any(
-            isinstance(child, dict) and child.get("kind") == "UsingEnumDecl"
-            for child in ast_inner(node)
+            position, node = definition
+            if position >= function_at or member == node.get("name"):
+                return None
+            matches = [
+                child
+                for child in ast_inner(node)
+                if isinstance(child, dict)
+                and not child.get("isImplicit")
+                and self._declares_member_name(child, member)
+            ]
+            if matches:
+                if len(matches) != 1:
+                    return None
+                declaration = matches[0]
+                if declaration.get("kind") in _TYPE_ALIASES:
+                    return record_alias_target_id(declaration, cv_unqualified=True)
+                if declaration.get("kind") == "UsingDecl":
+                    return self._imported_member_record_id(node, member)
+                return None
+            if any(
+                isinstance(child, dict) and child.get("kind") == "UsingEnumDecl"
+                for child in ast_inner(node)
+            ):
+                return None
+            seen.add(record_id)
+            record_id = self._single_specialized_base(node)
+            if record_id is None:
+                return self._ordinary_inherited_member(
+                    node, member, position, function_at
+                )
+        return None
+
+    def _single_specialized_base(self, node: dict[str, Any]) -> str | None:
+        bases = node.get("bases")
+        if (
+            not isinstance(bases, list)
+            or len(bases) != 1
+            or not isinstance(bases[0], dict)
         ):
             return None
+        info = bases[0].get("type")
+        if not isinstance(info, dict) or not isinstance(
+            alias_id := info.get("typeAliasDeclId"), str
+        ):
+            return None
+        record_id = self._record_ids_by_alias.get(alias_id)
+        return record_id if record_id in self._specializations else None
+
+    def _ordinary_inherited_member(
+        self, node: dict[str, Any], member: str, position: int, function_at: int
+    ) -> str | None:
         links = self._resolved_base_links(node, (), position, stable_identity=True)
         if links is None:
             return None
@@ -195,7 +222,7 @@ class LexicalDeclarationIndex:
     def _imported_member_record_id(
         self, node: dict[str, Any], member: str
     ) -> str | None:
-        targets = set()
+        targets: dict[str, dict[str, Any]] = {}
         for child in ast_inner(node):
             if not isinstance(child, dict) or child.get("kind") != "UsingShadowDecl":
                 continue
@@ -205,13 +232,30 @@ class LexicalDeclarationIndex:
             decl_id = target.get("id")
             if target.get("kind") not in _TYPE_ALIASES or not isinstance(decl_id, str):
                 return None
-            path = self._paths_by_id.get(decl_id)
-            if path is None:
-                return None
-            targets.add(path)
+            targets.setdefault(decl_id, child)
         if len(targets) != 1:
             return None
-        return self._unqualified_member_targets.get(next(iter(targets)))
+        decl_id, shadow = next(iter(targets.items()))
+        if (path := self._paths_by_id.get(decl_id)) is not None:
+            return self._unqualified_member_targets.get(path)
+        # Clang can embed either the selected type alias declaration or the
+        # typedef type referring to it. Require the same declaration ID.
+        children = ast_inner(shadow)
+        if len(children) != 1 or not isinstance(target_type := children[0], dict):
+            return None
+        if (
+            target_type.get("kind") in _TYPE_ALIASES
+            and target_type.get("id") == decl_id
+        ):
+            return record_alias_target_id(target_type, cv_unqualified=True)
+        typed_declaration = target_type.get("decl")
+        if (
+            target_type.get("kind") == "TypedefType"
+            and isinstance(typed_declaration, dict)
+            and typed_declaration.get("id") == decl_id
+        ):
+            return record_alias_target_id(shadow, cv_unqualified=True)
+        return None
 
     def _record_specialization(self, node: dict[str, Any], position: int) -> None:
         record_id = node.get("id")

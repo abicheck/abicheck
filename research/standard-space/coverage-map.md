@@ -1413,13 +1413,50 @@ pairs preserve the exact type and twelve change it.
 The lvalue-reference matrix crosses GCC 14, Clang 19 and 22, C++17/20/23,
 both readers and the three routes on Linux x86-64. The six by-value profiles
 use Clang 22 and C++20 with both readers and all three routes.
-Alias members with top-level cv-qualification, base types known only by a
-relative spelling, and bases that are themselves class template
-specializations are outside this replay.
+Alias members with top-level cv-qualification and base types known only by
+a relative spelling are outside this replay. The next section records the
+separate cases for bases that are themselves class template specializations.
 
 ```sh
 python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup inherited-specialization-member
 python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup inherited-specialization-member --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Member aliases from concrete template base specializations
+
+A class using-declaration can select one of two types named `Item` from
+different instantiations of the same base template. Both readers follow
+the selected declaration ID in Clang's using shadow. Clang 19 embeds a
+typedef type referring to that ID, and Clang 22 embeds the selected alias
+declaration. The reader requires agreement with the ID before using
+either form. [N4950 using-declaration](https://timsong-cpp.github.io/cppwp/n4950/namespace.udecl)
+
+The replays select between implicit instantiations, select between explicit
+base specializations previously named through forward declarations, and
+inherit through a single base specifier named by a type alias to a
+specialization. The selected members alias ordinary, cv-unqualified record
+types. In the single-base route the compiler's alias ID identifies the
+concrete base and the checker searches that definition. Controls remove
+the import to show ambiguity, change the using qualifier while keeping the
+selected declaration, and add an equivalent alias for the base specifier.
+A Clang 22 control with both readers names the base specialization before
+its definition and checks the same callback type and frozen-client result.
+
+Lean verifies selection by matching declaration identity and the minimum
+schedule of 16 ordered exact type pairs per fixed route. The reference
+schedule has 144 ordered spelling pairs. The Linux x86-64 lvalue matrix
+crosses GCC 14, Clang 19 and 22, C++17/20/23, both readers and all three
+routes. The six by-value profiles use C++20 and Clang 22 with both readers
+and all three routes. Each replay checks the exact types, the frozen-client
+observations and the checker findings. General multiple-base inheritance
+without a compiler-resolved import and bases known only by a template-id
+type string remain outside this replay. [Lean model](../../formal/lean/AbiLean/PointerValuedMemberFields.lean)
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup import-from-template-base
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup import-from-template-base --reduced
 cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```

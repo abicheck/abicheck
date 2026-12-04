@@ -359,4 +359,21 @@ theorem specialization_base_entry_preserves_virtual_path_state
       ((edge.2 && virtualAncestors.contains edge.1) ||
         entersVirtualAncestor virtualAncestors path) := rfl
 
+def importedSpecializationMember (selected typed : String)
+    (unqualifiedRecord : Option String) : Option String :=
+  if selected = typed then unqualifiedRecord else none
+
+theorem equivalent_imports_preserve_the_selected_specialization_member
+    (selected old new : String) (member : Option String)
+    (oldResolves : selected = old) (newResolves : selected = new) :
+    importedSpecializationMember selected old member =
+      importedSpecializationMember selected new member := by
+  unfold importedSpecializationMember
+  rw [if_pos oldResolves, if_pos newResolves]
+
+theorem mismatched_import_does_not_supply_a_specialization_member
+    (selected typed : String) (member : Option String) (different : selected ≠ typed) :
+    importedSpecializationMember selected typed member = none := by
+  simp [importedSpecializationMember, different]
+
 end AbiLean.PointerValuedMemberFields

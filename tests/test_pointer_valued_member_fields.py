@@ -360,6 +360,20 @@ def test_specialization_member_lookup_uses_the_definition_after_a_forward_declar
         ([{"qualType": "::Base"}, {"qualType": "::Unknown"}], [], None),
         ([{"qualType": "::Base"}, {"qualType": "::Other"}], [], None),
         ([{"qualType": "::Qualified"}], [], None),
+        (
+            [{"qualType": "TemplateBase", "typeAliasDeclId": "template-base"}],
+            [],
+            "specialized-value",
+        ),
+        ([{"qualType": "::BaseTemplate<0>"}], [], None),
+        (
+            [
+                {"qualType": "TemplateBase", "typeAliasDeclId": "template-base"},
+                {"qualType": "::Base"},
+            ],
+            [],
+            None,
+        ),
         ([{"qualType": "::Base"}], [{"kind": "FieldDecl", "name": "Item"}], None),
         (
             [{"qualType": "::Base"}],
@@ -388,6 +402,19 @@ def test_specialization_inherited_lookup_requires_complete_unambiguous_type_evid
         }
 
     record = {"kind": "RecordType", "decl": {"id": "value"}}
+    base_specialization = {
+        **base(
+            "BaseTemplate", {"kind": "RecordType", "decl": {"id": "specialized-value"}}
+        ),
+        "kind": "ClassTemplateSpecializationDecl",
+        "id": "base-specialization",
+    }
+    aliased_base = {
+        "kind": "TypeAliasDecl",
+        "id": "template-base",
+        "name": "TemplateBase",
+        "inner": [{"kind": "RecordType", "decl": {"id": "base-specialization"}}],
+    }
     specialization = {
         "kind": "ClassTemplateSpecializationDecl",
         "name": "Box",
@@ -410,11 +437,55 @@ def test_specialization_inherited_lookup_requires_complete_unambiguous_type_evid
                 base("Base", record),
                 base("Other", {"kind": "RecordType", "decl": {"id": "other"}}),
                 base("Qualified", {"kind": "QualType", "inner": [record]}),
+                base_specialization,
+                aliased_base,
                 specialization,
                 selected,
                 function,
             ],
         }
+    )
+    assert (
+        index.specialization_member_record_id("Selected::Item", (), function)
+        == expected
+    )
+
+
+@pytest.mark.parametrize(
+    ("node_id", "qualified", "expected"),
+    [("chosen", False, "value"), ("other", False, None), ("chosen", True, None)],
+)
+def test_imported_specialization_member_requires_the_selected_unqualified_type(
+    node_id: str, qualified: bool, expected: str | None
+) -> None:
+    record = {"kind": "RecordType", "decl": {"id": "value"}}
+    target_type = {"kind": "QualType", "inner": [record]} if qualified else record
+    specialization = {
+        "kind": "ClassTemplateSpecializationDecl",
+        "name": "Box",
+        "id": "specialization",
+        "completeDefinition": True,
+        "inner": [
+            {"kind": "UsingDecl", "name": "Base<T>::Item"},
+            {
+                "kind": "UsingShadowDecl",
+                "isImplicit": True,
+                "target": {"kind": "TypeAliasDecl", "name": "Item", "id": "chosen"},
+                "inner": [
+                    {"kind": "TypeAliasDecl", "id": node_id, "inner": [target_type]}
+                ],
+            },
+        ],
+    }
+    alias = {
+        "kind": "TypeAliasDecl",
+        "name": "Selected",
+        "id": "alias",
+        "inner": [{"kind": "RecordType", "decl": {"id": "specialization"}}],
+    }
+    function = {"kind": "FunctionDecl", "name": "read"}
+    index = LexicalDeclarationIndex(
+        {"kind": "TranslationUnitDecl", "inner": [specialization, alias, function]}
     )
     assert (
         index.specialization_member_record_id("Selected::Item", (), function)
@@ -612,6 +683,11 @@ def test_virtual_dominance_requires_the_same_base_subobject(
             "",
         ),
         (
+            CallbackLookup.IMPORT_FROM_TEMPLATE_BASE,
+            "using typename Base<T>::Item;",
+            "",
+        ),
+        (
             CallbackLookup.VIRTUAL_SPECIALIZATION_MEMBER,
             "struct Left : virtual Root",
             "struct Left : Root",
@@ -777,6 +853,29 @@ def test_cv_class_alias_preserves_callback_parameter(
             True,
             "using typename T::Item;",
             "using Right::Item;",
+        ),
+        (
+            CallbackLookup.IMPORT_FROM_TEMPLATE_BASE,
+            True,
+            "using typename Base<T>::Item;",
+            "using Base<::published::first::Item>::Item;",
+        ),
+        (
+            CallbackLookup.INHERIT_FROM_ALIASED_TEMPLATE_BASE,
+            True,
+            "template<bool> struct Box : ChosenBase",
+            "using Relay = ChosenBase;\ntemplate<bool> struct Box : Relay",
+        ),
+        pytest.param(
+            CallbackLookup.INHERIT_FROM_ALIASED_TEMPLATE_BASE,
+            True,
+            "using ChosenBase = Base<::published::first::Item>;",
+            "template<> struct Base<::published::first::Item>;\n"
+            "using ChosenBase = Base<::published::first::Item>;\n"
+            "template<> struct Base<::published::first::Item> {\n"
+            "  using Item = ::published::first::Item;\n"
+            "};",
+            id="forward-declared-template-base",
         ),
     ],
 )
