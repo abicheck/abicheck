@@ -6,6 +6,10 @@ from __future__ import annotations
 import re
 from typing import Any, TypedDict
 
+from ....model.member_pointer_reference import (
+    DirectMemberPointerReference,
+    direct_member_pointer_reference,
+)
 from .ast_inner import ast_inner
 from .callable_alias_types import member_pointer_owner_id, named_type_declarations
 from .lexical_declarations import LexicalDeclarationIndex
@@ -25,7 +29,7 @@ class MemberPointerParameterFacts(TypedDict, total=False):
 
 
 class MemberPointerReferences:
-    """Use the compiler's alias ID or an earlier file-scope alias binding."""
+    """Resolve an AST alias or an earlier named type used at file scope."""
 
     def __init__(self, root: dict[str, Any]) -> None:
         self._root = root
@@ -33,6 +37,7 @@ class MemberPointerReferences:
         self._by_id: dict[str, dict[str, Any]] = {}
         self._direct: dict[tuple[str, ...], dict[str, Any]] = {}
         self._named_types: dict[str, str] = {}
+        self._record_names: set[str] = set()
         self._indexed = False
 
     def _index_aliases(self) -> None:
@@ -41,7 +46,10 @@ class MemberPointerReferences:
             if not isinstance(alias_id, str):
                 continue
             if node.get("kind") in {"CXXRecordDecl", "RecordDecl", "EnumDecl"}:
-                self._named_types[alias_id] = "::".join(name)
+                qualified = "::".join(name)
+                self._named_types[alias_id] = qualified
+                if node.get("kind") != "EnumDecl":
+                    self._record_names.add(qualified)
                 continue
             if (evidence := member_pointer_owner_id(node)) is None:
                 continue
@@ -49,6 +57,28 @@ class MemberPointerReferences:
             if not evidence[1]:
                 self._direct[name] = node
         self._indexed = True
+
+    def resolve_direct(
+        self, spelling: str, function: dict[str, Any], scope: tuple[str, ...]
+    ) -> DirectMemberPointerReference | None:
+        if scope or function.get("parentDeclContextId"):
+            return None
+        reference = direct_member_pointer_reference(spelling)
+        if reference is None:
+            return None
+        if not self._indexed:
+            self._index_aliases()
+        if reference.owner not in self._record_names:
+            return None
+        if self._lexical is None:
+            self._lexical = LexicalDeclarationIndex(self._root)
+        return (
+            reference
+            if self._lexical.file_scope_name_visible(
+                tuple(reference.owner.split("::")), function
+            )
+            else None
+        )
 
     def resolve(
         self,
@@ -58,11 +88,16 @@ class MemberPointerReferences:
     ) -> str | None:
         info = parameter.get("type", {})
         spelling = info.get("desugaredQualType", info.get("qualType", ""))
+        alias_id = info.get("typeAliasDeclId")
+        if not alias_id and "::*" in spelling:
+            direct = self.resolve_direct(spelling, function, scope)
+            return direct.spelling if direct is not None else None
         if not spelling.endswith("&"):
-            return None
+            if not alias_id or "::*" not in spelling:
+                return None
         if not self._indexed:
             self._index_aliases()
-        if alias_id := info.get("typeAliasDeclId"):
+        if alias_id:
             alias = self._by_id.get(alias_id)
             return (
                 render_member_pointer_reference(ast_inner(alias)[0], self._named_types)

@@ -12,6 +12,7 @@ import pytest
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.run.member_pointer_reference_aliases import (
     Release,
+    Spelling,
     build,
     expected_changes,
     expected_types,
@@ -33,7 +34,7 @@ def test_member_pointer_reference_alias_schedule(
     reduced.mkdir()
     full = replay(tmp_path, "clang++", "c++17", backend)
     compact = replay(reduced, "clang++", "c++17", backend, reduced=True)
-    assert (full["compiled_releases"], full["executed_scenarios"]) == (8, 64)
+    assert (full["compiled_releases"], full["executed_scenarios"]) == (12, 144)
     assert (compact["compiled_releases"], compact["executed_scenarios"]) == (4, 16)
     assert full["compact_rows"] == compact["compact_rows"]
 
@@ -49,10 +50,11 @@ def test_member_pointer_reference_aliases_live_and_saved(
     old_release = Release(False, False)
     comparisons = {
         "old": old_release,
-        "spelling": Release(False, False, True),
-        "field": Release(True, False, True),
+        "referent_alias": Release(False, False, Spelling.MEMBER_POINTER_ALIAS),
+        "direct": Release(False, False, Spelling.DIRECT),
+        "field": Release(True, False, Spelling.DIRECT),
         "method": Release(False, True),
-        "both": Release(True, True, True),
+        "both": Release(True, True, Spelling.DIRECT),
     }
     for name, release in comparisons.items():
         root = tmp_path / name
@@ -99,6 +101,10 @@ def test_member_pointer_reference_aliases_live_and_saved(
             assert proc.returncode == (4 if expected else 0), proc.stderr
             report = json.loads(output.read_text(encoding="utf-8"))
             assert (report["verdict"] == "BREAKING") == bool(expected)
+            assert all(
+                row["kind"] != "param_pointer_level_changed"
+                for row in report["changes"]
+            )
             assert {
                 row["symbol"]: (row["old_value"], row["new_value"])
                 for row in report["changes"]

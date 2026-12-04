@@ -66,6 +66,22 @@ class LexicalDeclarationIndex:
             for depth in range(len(scope) + 1)
         )
 
+    def file_scope_name_visible(
+        self, name: tuple[str, ...], function: dict[str, Any]
+    ) -> bool:
+        """Check an ordinary namespace path at the parameter's declaration."""
+        function_at = self.positions.get(id(function))
+        if id(function) not in self.namespace_functions or function_at is None:
+            return False
+        for depth, part in enumerate(name):
+            scope = name[:depth]
+            if self.opaque.get(scope, function_at) < function_at:
+                return False
+            binding = self.bindings.get((scope, part))
+            if binding is None or binding[0] >= function_at:
+                return False
+        return True
+
     def _record_binding(
         self, node: dict[str, Any], scope: LexicalScope, position: int
     ) -> None:

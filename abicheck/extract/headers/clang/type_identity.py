@@ -285,10 +285,23 @@ class TypeIdentityIndex:
         self, parameter: dict[str, Any], entry: _Decl
     ) -> MemberPointerParameterFacts:
         owner = self.member_pointer_owner(parameter, entry)
-        if owner is None:
+        raw = parameter.get("type", {}).get("qualType", "")
+        if owner is None and (
+            "::*" not in raw or entry.in_template or entry.template_param_kinds
+        ):
             return {}
         if self._member_pointer_references is None:
             self._member_pointer_references = MemberPointerReferences(self._root)
+        if owner is None:
+            direct = self._member_pointer_references.resolve_direct(
+                raw, entry.node, entry.scope
+            )
+            if direct is None:
+                return {}
+            return {
+                "member_pointer_owner": direct.owner,
+                "resolved_member_pointer_reference": direct.spelling,
+            }
         return {
             "member_pointer_owner": owner,
             "resolved_member_pointer_reference": self._member_pointer_references.resolve(

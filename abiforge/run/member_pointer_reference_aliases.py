@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import tempfile
+from enum import IntEnum
 from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
@@ -23,10 +24,16 @@ TABLE = (
 )
 
 
+class Spelling(IntEnum):
+    PARAMETER_ALIAS = 0
+    MEMBER_POINTER_ALIAS = 1
+    DIRECT = 2
+
+
 class Release(NamedTuple):
     field: bool
     method: bool
-    spelled: bool = False
+    spelling: Spelling = Spelling.PARAMETER_ALIAS
 
 
 def expected_types(release: Release) -> dict[str, str]:
@@ -36,9 +43,9 @@ def expected_types(release: Release) -> dict[str, str]:
     spec = " noexcept" if release.method else ""
     return {
         "read_field": f"{field} api::D::*const &",
-        "invoke_owner": f"int ({owner}::*const &)() const",
+        "invoke_owner": f"int ({owner}::*const &)(int) const",
         "read_category": f"int api::D::*{category}",
-        "invoke_exception": f"int (api::D::*&&)() const{spec}",
+        "invoke_exception": f"int (api::D::*&&)() const {category}{spec}",
     }
 
 
@@ -56,23 +63,35 @@ def build(
         "read_category": (f"BaseField{category}", "CategoryArgument"),
         "invoke_exception": ("ExceptionMethod&&", "ExceptionArgument"),
     }
-    public = {
-        fn: f"api::{forms[0 if release.spelled else 1]}" for fn, forms in params.items()
-    }
+    aliases = {fn: f"api::{whole_alias}" for fn, (_, whole_alias) in params.items()}
+    public = aliases
+    if release.spelling is Spelling.MEMBER_POINTER_ALIAS:
+        public = {fn: f"api::{referent}" for fn, (referent, _) in params.items()}
+    elif release.spelling is Spelling.DIRECT:
+        public = {
+            fn: type_.replace("api::", "::api::").replace("control::", "::control::")
+            for fn, type_ in expected_types(release).items()
+        }
     declarations = "\n".join(
         f'extern "C" int {fn}({param});' for fn, param in public.items()
     )
     header = root / "api.hpp"
     header.write_text(
         f"""#pragma once
-namespace control {{ struct D {{ int read() const noexcept {{ return 31; }} }}; }}
+namespace control {{ struct D {{ int read(int) const {{ return 31; }} }}; }}
 namespace api {{
-struct D {{ int value = 23; long wide = 37; int read() const noexcept {{ return value; }} }};
+struct D {{
+    int value = 23;
+    long wide = 37;
+    int read(int) const {{ return value; }}
+    int qualified() const & noexcept {{ return value; }}
+    int qualified() const && noexcept {{ return value; }}
+}};
 using Owner = {owner};
 using Field = {field} D::*;
-using Method = int (Owner::*)() const;
+using Method = int (Owner::*)(int) const;
 using BaseField = int D::*;
-using ExceptionMethod = int (D::*)() const{spec};
+using ExceptionMethod = int (D::*)() const {category}{spec};
 using FieldArgument = Field const&;
 using OwnerArgument = Method const&;
 using CategoryArgument = BaseField{category};
@@ -84,13 +103,15 @@ using ExceptionArgument = ExceptionMethod&&;
     )
     bodies = (
         "return static_cast<int>(api::D{}.*value);",
-        "return (api::Owner{}.*value)();",
+        "return (api::Owner{}.*value)(0);",
         "return api::D{}.*value;",
-        "return (api::D{}.*value)();",
+        "return (api::D{}.*value)();"
+        if release.method
+        else "api::D receiver; return (receiver.*value)();",
     )
     provider = "\n".join(
         f'extern "C" int {fn}({param} value) {{ {body} }}'
-        for (fn, param), body in zip(public.items(), bodies, strict=True)
+        for (fn, param), body in zip(aliases.items(), bodies, strict=True)
     )
     flag = f"-std={standard}"
     common = [cc, flag, "-pedantic-errors", "-x", "c++", "-"]
@@ -115,7 +136,7 @@ int main() {{
     api::Field field = &api::D::{field_member};
     api::Method method = &api::Owner::read;
     api::BaseField category = &api::D::value;
-    api::ExceptionMethod exception = &api::D::read;
+    api::ExceptionMethod exception = &api::D::qualified;
     std::printf("%d %d %d %d\\n", read_field(field), invoke_owner(method),
                 read_category(static_cast<api::CategoryArgument>(category)),
                 invoke_exception(static_cast<api::ExceptionArgument>(exception)));
@@ -141,8 +162,12 @@ def replay(
     root: Path, cc: str, standard: str, backend: str, *, reduced: bool = False
 ) -> dict:
     cc = resolve_driver(cc)
-    releases = [Release(*bits) for bits in product((False, True), repeat=3)]
-    canonical = [release for release in releases if not release.spelled]
+    releases = [
+        Release(*parts) for parts in product((False, True), (False, True), Spelling)
+    ]
+    canonical = [
+        release for release in releases if release.spelling is Spelling.PARAMETER_ALIAS
+    ]
     with TABLE.open(encoding="utf-8") as table:
         schedule = [
             (
@@ -174,6 +199,10 @@ def replay(
         expected_findings = sorted((fn, old_types[fn], new_types[fn]) for fn in changed)
         if (
             findings != expected_findings
+            or any(
+                change.kind == "PARAM_POINTER_LEVEL_CHANGED"
+                for change in judgement.findings
+            )
             or judgement.verdict == REFUSED
             or (judgement.verdict == "BREAKING") != bool(changed)
         ):
@@ -190,7 +219,13 @@ def replay(
                 )
         rows[old, new] = (findings, judgement.verdict, client)
     for (old, new), values in rows.items():
-        if values != rows[old._replace(spelled=False), new._replace(spelled=False)]:
+        if (
+            values
+            != rows[
+                old._replace(spelling=Spelling.PARAMETER_ALIAS),
+                new._replace(spelling=Spelling.PARAMETER_ALIAS),
+            ]
+        ):
             raise ValueError("reference alias spelling changed the observed comparison")
     return {
         "compiler": run([cc, "--version"], root).stdout.splitlines()[0],

@@ -52,12 +52,12 @@ def _pointer_depth(type_str: str) -> int:
         return depth
     depth = 0
     bracket = 0
-    for ch in type_str:
+    for idx, ch in enumerate(type_str):
         if ch in "<[(":
             bracket += 1
         elif ch in ">])":
             bracket = max(0, bracket - 1)
-        elif ch == "*" and bracket == 0:
+        elif ch == "*" and bracket == 0 and not type_str[:idx].rstrip().endswith("::"):
             depth += 1
     return depth
 

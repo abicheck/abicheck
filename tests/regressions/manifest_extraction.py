@@ -73,10 +73,9 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
     BugClass(
         id="extraction.castxml_function_type_collapsed_to_opaque_tag",
         invariant=(
-            "CastXML preserves callable signatures and declarators in parameters, "
-            "pointers, typedefs, fields and returns. It retains arity, types, variadics, "
-            "calling conventions, exception specs, member owners, qualifiers and bounds. "
-            "Alias parameters retain the resolved callable or member-pointer reference."
+            "CastXML preserves callable signatures in parameters, pointers, "
+            "typedefs, fields and returns. Owners, qualifiers, array bounds and "
+            "resolved callable types survive through alias and direct declarators."
         ),
         fixed_by=(1796, 2255),
         seed_tests=(
@@ -109,6 +108,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
                 "typedef",
                 "field",
                 "alias_parameter",
+                "member_pointer_reference",
             ),
         },
     ),

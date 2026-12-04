@@ -75,9 +75,15 @@ def _require_linux_tools(*tools):
         ("decltype((value)) (&)[3]", 0),
         ("typeof(value) (*)(int *)", 1),
         ("_BitInt(64) *", 1),
+        ("int Owner::*", 0),
+        ("int Owner::*&&", 0),
+        ("int Owner::**", 1),
+        ("int (Owner::*const &)() const &&", 0),
     ],
 )
-def test_grouped_declarator_follows_a_parenthesized_type_specifier(spelling, depth):
+def test_pointer_depth_respects_declarator_grouping_and_member_indirection(
+    spelling, depth
+):
     assert _pointer_depth(spelling) == depth
 
 

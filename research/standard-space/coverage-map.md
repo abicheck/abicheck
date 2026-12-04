@@ -336,35 +336,38 @@ python -m abiforge.run.member_pointer_base_adjustment references.json --backend 
 
 ### Equivalent spellings of a member-pointer reference
 
-The reference-alias replay compares a whole parameter alias such as
-`api::FieldArgument` with its equivalent declaration `api::Field const&` on a
-stable ELF export. A frozen executable imports all four exports. The compiler
-checks their exact function types, and the frozen client produces the same values
-through either spelling whenever all four effective types agree. The other
+The reference-alias replay compares three spellings on stable ELF exports.
+It uses the whole parameter alias `api::FieldArgument`, a reference around the
+member-pointer alias `api::Field const&`, and a fully spelled declarator
+`int ::api::D::*const &`. A frozen executable imports all four exports. The
+compiler checks their exact function types, and the frozen client produces
+the same values through all three spellings whenever the effective types agree. The other
 transitions compare the compiler-confirmed declarations and report the changed
 export identities without running a mismatched call.
 
-Clang follows the parameter's alias ID or resolves an earlier named member-pointer
-alias under a reference at file scope. CastXML uses its structural reference kind
-and Clang's complete type joined to the same export parameter, which preserves
-the `noexcept` that CastXML can omit. Live and saved comparisons retain findings
-when the field type, method owner, reference category or exception specification
-changes. The declaration extension is optional. Snapshots without the new type
-evidence need a new extraction to compare these spellings with that evidence.
+Clang follows the parameter's alias ID, resolves an earlier named member-pointer
+alias under a reference, or recognizes a simple fully spelled declarator at
+file scope. The last path checks the owner against visible named records and
+requires builtin data-member, result and argument types. CastXML uses its
+structural reference kind and Clang's complete type joined to the same
+export parameter, which preserves the method qualifiers the XML can omit.
+Clang counts ordinary pointer levels separately from `::*` and distinguishes
+the outer reference from a method ref-qualifier. Live and saved comparisons
+retain the field type, method owner, outer reference category, method
+ref-qualifier and exception specification findings. Snapshots without the
+optional type evidence need a new extraction to gain it.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerReferenceAliases.lean)
 compares two independent semantic edits, the field type and the state of the
-other three controls, with a separate spelling bit on each release. The owner,
-reference category and exception specification controls edit separate exports
-and share a state bit in this replay. Sixteen of 64 ordered comparisons are
+other three controls, across the three spellings on each release. Changes to
+the owner, outer reference category and method qualifiers affect separate
+exports and share a state bit in this replay. Sixteen of 144 ordered comparisons are
 necessary and sufficient to preserve the exact old and new parameter types,
 changed exports and available runtime observations. The reduction is scoped
 to this schedule. The full and compact observations match in all 18 tested
 configurations across GCC 14, Clang 19, Clang 22, C++17, C++20, C++23 and both
-header readers on Linux x86-64. The replay spells the reference around a named
-member-pointer type. Fully writing the member-pointer declarator inside the
-reference, adding indirection or switching to by-value transport requires
-separate evidence.
+header readers on Linux x86-64. Dependent or complex fully spelled types,
+additional indirection and by-value transport require separate evidence.
 
 ```sh
 python -m abiforge.run.member_pointer_reference_aliases full.json --backend clang
