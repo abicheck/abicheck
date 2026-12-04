@@ -321,9 +321,10 @@ def test_preprocessed_text_round_trips_through_the_document() -> None:
     assert got is not None and got.lines == {}
 
 
-def test_preprocess_command_shape(tmp_path: Path) -> None:
+@pytest.mark.parametrize("template_options", [[], ["--castxml-templates=1"]])
+def test_preprocess_command_shape(tmp_path: Path, template_options: list[str]) -> None:
     out = tmp_path / "m.txt"
-    cmd = ["castxml", "--castxml-output=1", "--castxml-cc-gnu", "gcc", "-x", "c",
+    cmd = ["castxml", "--castxml-output=1", *template_options, "--castxml-cc-gnu", "gcc", "-x", "c",
            "-o", "x.xml", "agg.h"]  # fmt: skip
     assert preprocess_command(cmd, out) == [
         "castxml", "--castxml-cc-gnu", "gcc", "-x", "c", "-o", str(out),
