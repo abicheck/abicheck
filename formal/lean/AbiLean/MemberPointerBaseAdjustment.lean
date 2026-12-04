@@ -2,8 +2,8 @@ import AbiLean.PackIndexing
 
 namespace AbiLean.MemberPointerBaseAdjustment
 
-/-- The release coordinates are base order and alias spelling. -/
-abbrev Release := Bool × Bool
+/-- Base order and the independent method and data-member alias spellings. -/
+abbrev Release := Bool × Bool × Bool
 abbrev Scenario := Release × Release
 abbrev Key := Bool × Bool
 
@@ -11,26 +11,31 @@ def layout (row : Scenario) : Key := (row.1.1, row.2.1)
 
 def keys : List Key := [(false, false), (false, true), (true, false), (true, true)]
 
-def canonical (key : Key) : Scenario := ((key.1, false), (key.2, false))
+def canonical (key : Key) : Scenario := ((key.1, false, false), (key.2, false, false))
 
 def compact : List Scenario := keys.map canonical
 
-def spellings (order : Bool) : List Release := [(order, false), (order, true)]
+def spellings (order : Bool) : List Release :=
+  [(order, false, false), (order, false, true), (order, true, false), (order, true, true)]
 
 def reference : List Scenario := keys.flatMap fun (old, new) =>
   (spellings old).flatMap fun before => (spellings new).map (before, ·)
 
-def observed (row : Scenario) : (Nat × Nat) × (Nat × Nat × Nat × Nat) × Bool :=
+abbrev ClientValues := Nat × Nat × Nat × Nat
+
+def observed (row : Scenario) : (Nat × Nat) × ClientValues × ClientValues × List String :=
   let (old, new) := layout row
   let moved := old != new
   let offsets := (if old then 0 else 4, if new then 0 else 4)
-  (offsets, (23, if moved then 11 else 23, 23, 31), moved)
+  let converted := if moved then 11 else 23
+  (offsets, (23, converted, 23, 31), (converted, 23, 37, 0),
+    if moved then ["invoke", "read_field"] else [])
 
 theorem keys_complete (key : Key) : key ∈ keys := by
   obtain ⟨old, new⟩ := key
   cases old <;> cases new <;> decide
 
-theorem reference_size : reference.length = 16 := by decide
+theorem reference_size : reference.length = 64 := by decide
 
 theorem compact_size : compact.length = 4 := by decide
 
@@ -40,8 +45,8 @@ theorem compact_preserves (row : Scenario) :
 
 theorem observed_separates_layouts (a b : Scenario)
     (same : observed a = observed b) : layout a = layout b := by
-  obtain ⟨⟨ao, aos⟩, ⟨an, ans⟩⟩ := a
-  obtain ⟨⟨bo, bos⟩, ⟨bn, bns⟩⟩ := b
+  obtain ⟨⟨ao, aos, aof⟩, ⟨an, ans, anf⟩⟩ := a
+  obtain ⟨⟨bo, bos, bof⟩, ⟨bn, bns, bnf⟩⟩ := b
   cases ao <;> cases an <;> cases bo <;> cases bn <;> simp_all [observed, layout]
 
 theorem minimum_rows (schedule : List Scenario)

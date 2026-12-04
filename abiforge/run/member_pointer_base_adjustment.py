@@ -1,4 +1,4 @@
-"""Replay a converted C++ member-function pointer across a base layout change."""
+"""Replay converted C++ member pointers across a base layout change."""
 
 from __future__ import annotations
 
@@ -23,15 +23,19 @@ KINDS = {"base_class_offset_changed", "base_class_position_changed"}
 
 class Release(NamedTuple):
     reordered: bool
-    typedef: bool = False
+    method_typedef: bool = False
+    field_typedef: bool = False
 
 
 CLIENT = r"""#include "api.hpp"
 #include <cstdio>
 int main() {
     api::PM converted = &api::Base::read;
-    std::printf("%d %d %d %d %d\n", direct(), invoke(converted),
-                unconverted(&api::Base::read), other(&control::D::read), base_offset());
+    api::Field field = &api::Base::value;
+    std::printf("%d %d %d %d %d %d %d %d %d\n", direct(), invoke(converted),
+                unconverted(&api::Base::read), other(&control::D::read),
+                read_field(field), unconverted_field(&api::Base::value),
+                other_field(&control::D::value), read_field(nullptr), base_offset());
 }
 """
 
@@ -47,6 +51,13 @@ extern "C" int unconverted(api::BasePM pm) {
     init(); return (static_cast<api::Base &>(object).*pm)();
 }
 extern "C" int other(control::PM pm) { return (control::D{}.*pm)(); }
+extern "C" int read_field(api::Field slot) {
+    init(); return slot ? object.*slot : 0;
+}
+extern "C" int unconverted_field(api::BaseField slot) {
+    init(); return static_cast<api::Base &>(object).*slot;
+}
+extern "C" int other_field(control::Field slot) { return control::D{37}.*slot; }
 extern "C" int base_offset() {
     return static_cast<int>(reinterpret_cast<std::uintptr_t>(static_cast<api::Base*>(&object))
                             - reinterpret_cast<std::uintptr_t>(&object));
@@ -57,27 +68,36 @@ extern "C" int base_offset() {
 def build(root: Path, cc: str, release: Release) -> None:
     root.mkdir()
     order = "Base, Other" if release.reordered else "Other, Base"
-    alias = (
+    method_alias = (
         "typedef int (D::*PM)() const;"
-        if release.typedef
+        if release.method_typedef
         else "using PM = int (D::*)() const;"
+    )
+    field_alias = (
+        "typedef int D::*Field;" if release.field_typedef else "using Field = int D::*;"
     )
     (root / "api.hpp").write_text(
         f"""namespace api {{
 struct Other {{ int value; }};
 struct Base {{ int value; int read() const; }};
 struct D : {order} {{}};
-{alias}
+{method_alias}
+{field_alias}
 using BasePM = int (Base::*)() const;
+using BaseField = int Base::*;
 }}
 namespace control {{
-struct D {{ int read() const; }};
+struct D {{ int value; int read() const; }};
 using PM = int (D::*)() const;
+using Field = int D::*;
 }}
 extern "C" int direct();
 extern "C" int invoke(api::PM);
 extern "C" int unconverted(api::BasePM);
 extern "C" int other(control::PM);
+extern "C" int read_field(api::Field);
+extern "C" int unconverted_field(api::BaseField);
+extern "C" int other_field(control::Field);
 extern "C" int base_offset();
 """,
         encoding="utf-8",
@@ -116,9 +136,16 @@ extern "C" int base_offset();
         CLIENT,
     )
     imports = run(["nm", "-u", "client"], root).stdout
-    if not {"direct", "invoke", "unconverted", "other", "base_offset"} <= {
-        line.split()[-1] for line in imports.splitlines()
-    }:
+    if not {
+        "direct",
+        "invoke",
+        "unconverted",
+        "other",
+        "read_field",
+        "unconverted_field",
+        "other_field",
+        "base_offset",
+    } <= {line.split()[-1] for line in imports.splitlines()}:
         raise ValueError(f"unexpected consumer imports in {root}")
 
 
@@ -150,28 +177,29 @@ def expected_findings(
     if old.reordered == new.reordered:
         return []
     before = ["Base", "Other"] if old.reordered else ["Other", "Base"]
+    users = ("invoke", "read_field")
     return [
-        ("base_class_offset_changed", "api::D", "0", "32", ("invoke",)),
-        ("base_class_offset_changed", "api::D", "32", "0", ("invoke",)),
+        ("base_class_offset_changed", "api::D", "0", "32", users),
+        ("base_class_offset_changed", "api::D", "32", "0", users),
         (
             "base_class_position_changed",
             "api::D",
             str(before),
             str(before[::-1]),
-            ("invoke",),
+            users,
         ),
     ]
 
 
 def replay(root: Path, cc: str, backend: str, *, reduced: bool = False) -> dict:
-    releases = [Release(*parts) for parts in product((False, True), repeat=2)]
-    roots = {row: root / f"{int(row.reordered)}-{int(row.typedef)}" for row in releases}
+    releases = [Release(*parts) for parts in product((False, True), repeat=3)]
+    roots = {row: root / "-".join(str(int(value)) for value in row) for row in releases}
     snapshots = {}
     matched = {}
     for row, path in roots.items():
         build(path, cc, row)
         matched[row] = observe_client(path, path)
-        if matched[row] != (23, 23, 23, 31, 0 if row.reordered else 4):
+        if matched[row] != (23, 23, 23, 31, 23, 23, 37, 0, 0 if row.reordered else 4):
             raise ValueError(f"{row}: unexpected matched client values {matched[row]}")
         snapshots[row] = inspect(
             path / "libprobe.so",
@@ -185,13 +213,24 @@ def replay(root: Path, cc: str, backend: str, *, reduced: bool = False) -> dict:
             (Release(bool(int(old))), Release(bool(int(new))))
             for old, new in csv.reader(table)
         ]
-    if len(canonical) != 4 or set(canonical) != set(product(releases[::2], repeat=2)):
+    if len(canonical) != 4 or set(canonical) != set(product(releases[::4], repeat=2)):
         raise ValueError("invalid Lean schedule for ordered base layouts")
     rows = {}
     for old, new in canonical if reduced else product(releases, repeat=2):
         changed = old.reordered != new.reordered
         client = observe_client(roots[old], roots[new])
-        expected_client = (23, 11 if changed else 23, 23, 31, matched[new][-1])
+        converted = 11 if changed else 23
+        expected_client = (
+            23,
+            converted,
+            23,
+            31,
+            converted,
+            23,
+            37,
+            0,
+            matched[new][-1],
+        )
         if client != expected_client:
             raise ValueError(f"{old} -> {new}: unexpected client values {client}")
         result = compare(snapshots[old], snapshots[new])
@@ -215,7 +254,7 @@ def replay(root: Path, cc: str, backend: str, *, reduced: bool = False) -> dict:
         if (verdict == "BREAKING") != changed:
             raise ValueError(f"{backend} {old} -> {new}: unexpected verdict {verdict}")
         rows[old, new] = {
-            "client": client[:4],
+            "client": client[:-1],
             "offsets": (matched[old][-1], client[-1]),
             "findings": findings,
             "verdict": verdict,
@@ -227,7 +266,7 @@ def replay(root: Path, cc: str, backend: str, *, reduced: bool = False) -> dict:
         "compiler": run([cc, "--version"], root).stdout.splitlines()[0],
         "backend": backend,
         "standard": "c++17",
-        "reference_scenarios": 16,
+        "reference_scenarios": 64,
         "executed_scenarios": len(rows),
         "compact_rows": [rows[pair] for pair in canonical],
     }

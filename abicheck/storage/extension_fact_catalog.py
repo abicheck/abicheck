@@ -788,7 +788,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         CALLBACK_NOEXCEPT_SPECS,
         MEMBER_POINTER_SPECS,
         callable_alias_parameters.RESOLVED_CALLABLE_PARAMETERS,
-        callable_alias_parameters.MEMBER_FUNCTION_POINTER_OWNERS,
+        callable_alias_parameters.MEMBER_POINTER_OWNERS,
         RESOLVED_PACK_INDEX_PARAMETERS,
         RESOLVED_PACK_INDEX_RETURNS,
         MODULE_FUNCTION_EXPORTS,

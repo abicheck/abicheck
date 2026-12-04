@@ -1,4 +1,4 @@
-"""Measure the converted receiver and require exact public export attribution."""
+"""Measure converted calls and reads and require exact public export attribution."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def test_member_pointer_base_adjustment_schedule(
     compact_root.mkdir()
     full = replay(tmp_path, "clang++", backend)
     compact = replay(compact_root, "clang++", backend, reduced=True)
-    assert full["executed_scenarios"] == 16
+    assert full["executed_scenarios"] == 64
     assert compact["executed_scenarios"] == 4
     assert full["compact_rows"] == compact["compact_rows"]
 
@@ -48,7 +48,7 @@ def test_member_pointer_base_adjustment_live_and_saved(
     if backend == "castxml" and not shutil.which("castxml"):
         pytest.skip("CastXML is required")
     old, new = [tmp_path / side for side in ("old", "new")]
-    before, after = Release(False), Release(True, True)
+    before, after = Release(False, True), Release(True, False, True)
     for path, release in zip((old, new), (before, after), strict=True):
         build(path, "clang++", release)
         snap = inspect(

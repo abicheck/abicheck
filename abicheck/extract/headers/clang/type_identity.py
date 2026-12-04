@@ -9,7 +9,7 @@ from typing import Any
 
 from ....model import Fact
 from .ast_inner import ast_inner
-from .callable_alias_types import member_function_pointer_owner_id
+from .callable_alias_types import member_pointer_owner_id
 from .context import _Decl
 from .templates import (
     _specialization_spelling,
@@ -187,7 +187,7 @@ class TypeIdentityIndex:
             in entry.node.get("type", {}).get(
                 "desugaredQualType", entry.node.get("type", {}).get("qualType", "")
             )
-            and (owner_id := member_function_pointer_owner_id(entry.node)) is not None
+            and (owner_id := member_pointer_owner_id(entry.node)) is not None
             and (owner := self.type_ids.get(owner_id)) is not None
         }
 

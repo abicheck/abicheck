@@ -198,7 +198,7 @@ For unrestricted C/C++, field counts and nesting depths have no common finite bo
 | V4 | [VTT entry](followup/cpp/checker.json) | identity | archived DWARF NO_CHANGE despite client difference |
 | M1 | open | open | open |
 | M2 | open | open | open |
-| M3 | [member access](member-pointers/probe.py) | optimized provider | open |
+| M3 | [member access](member-pointers/probe.py) and [converted data-member pointer replay](#converted-member-pointers-across-a-base-reorder) | unconverted pointer, null, unrelated same-named class and optimized provider | base changes on `api::D` list the affected export `read_field` |
 | M4 | [member access](member-pointers/probe.py) | optimized provider | open |
 | R1 | open | open | open |
 | R2 | open | open | open |
@@ -230,7 +230,7 @@ For unrestricted C/C++, field counts and nesting depths have no common finite bo
 | D4×M1 | open | open | open |
 | L1×C4 | open | open | open |
 | A2×D1 | [stride at index one](audit_interactions.py) | longer array and index zero | open |
-| H4×M4 | [converted member-function pointer replay](#converted-member-function-pointers-across-a-base-reorder) | same-layout replacements, direct call, unconverted pointer, same-named unrelated class and [optimized provider](audit_interactions.py) | base changes on `api::D` list the exact affected export `invoke` |
+| H4×M4 | [converted member-function pointer replay](#converted-member-pointers-across-a-base-reorder) | same-layout replacements, direct call, unconverted pointer, same-named unrelated class and [optimized provider](audit_interactions.py) | base changes on `api::D` list `invoke` for the method parameter |
 | H3×V2 | open | open | open |
 | V2×R1 | open | [base moves; one destructor, correct release address](audit_interactions.py) | open |
 | M2×S2 | [four name/version combinations](versioned-template/replay.sh) | stable BASE-version sibling in all four | open |
@@ -252,33 +252,36 @@ Replay `python research/standard-space/audit_interactions.py` and `bash research
 
 To extend the denominator add a new row when a clause or public client path yields a distinguishable outcome under its stated profile. For a new architecture or language revision create a separate clause crosswalk. These counts cover the named P0 inventory; language-wide completeness and a minimal set of consumers remain open.
 
-### Converted member-function pointers across a base reorder
+### Converted member pointers across a base reorder
 
 The C++17 replay builds both orders of two nonvirtual bases on Linux x86-64.
-Each order is compiled with a `using` and a `typedef` for the same
-member-function pointer. The old executable converts `&api::Base::read` to
-an `api::D` member pointer and passes its value to the replacement library.
-On a reordered replacement, the base moves between offsets 0 and 4 bytes.
-The old conversion adjusts the receiver to the other base and reads 11.
-Direct dispatch and the unconverted base member pointer continue to read 23.
-A separate member pointer for `control::D` always reads 31.
+Each order is compiled with independent `using` and `typedef` spellings for
+the method pointer and the data-member pointer. The old executable converts
+`&api::Base::read` and `&api::Base::value` to `api::D` member pointers and
+passes the values to the replacement library. On a reordered replacement,
+the base moves between offsets 0 and 4 bytes. Both converted pointers then
+read 11 instead of 23. The direct call and both unconverted pointers keep
+reading 23. The unrelated `control::D` pointers return 31 and 37, and the
+null data-member pointer takes the same control path and returns 0.
 
 abicheck keeps the base-offset and base-order findings on `api::D` and
-attributes them to `invoke` in the JSON report. Clang recognizes the owner
-from a resolved source alias. CastXML reads it from the method-type node.
+attributes them to `invoke` and `read_field` in the JSON report. Clang
+recognizes the owner from a resolved source alias. CastXML reads it from
+the method-type or offset-type node.
 The old and new binary symbols are stable. Live and saved reports preserve
-the exact attribution and omit the same-named control. Implicit uses through
-additional pointer indirection and data-member pointers require separate
-evidence. The runtime result is scoped to this nonvirtual Itanium C++ ABI
-fixture with mixed class definitions.
+the exact attribution and omit the same-named control. Additional pointer
+indirection and alias-free Clang parameters require separate evidence.
+The runtime result is scoped to this nonvirtual Itanium C++ ABI fixture
+with mixed class definitions.
 The replay passed with Clang 19, Clang 22 and GCC 14, each checked through
 the Clang and CastXML header readers.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerBaseAdjustment.lean)
-preserves the ordered base offsets, the four client values and the attribution
-decision. Four ordered layout pairs are necessary and sufficient under these
-observations. The full run checks 16 pairs across the two spellings, and the
-compact run checks the four exported rows against the same old clients.
+preserves the ordered base offsets, the eight client values and the
+affected export identities. Four ordered layout pairs are necessary and
+sufficient under these observations. The full run checks all 64 transitions
+across eight releases, and the compact run checks the four exported rows
+against the same old clients.
 
 ```sh
 python -m abiforge.run.member_pointer_base_adjustment full.json --backend clang

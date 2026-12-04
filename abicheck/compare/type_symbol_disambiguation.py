@@ -376,7 +376,7 @@ def _assign_affected_symbols_to_changes(
     if pointer_users:
         for fn in old_pub.values():
             for param in fn.params:
-                owner = param.member_function_pointer_owner
+                owner = param.member_pointer_owner
                 if owner is not None and owner in pointer_users:
                     pointer_users[owner].update((fn.name, fn.mangled))
     for c in type_changes:

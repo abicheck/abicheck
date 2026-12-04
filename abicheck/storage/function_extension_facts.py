@@ -6,7 +6,7 @@ from typing import Any
 
 from ..model.declarations import Function
 from .callable_alias_parameters import (
-    MEMBER_FUNCTION_POINTER_OWNERS,
+    MEMBER_POINTER_OWNERS,
     RESOLVED_CALLABLE_PARAMETERS,
     capture_callable_parameters,
     capture_member_pointer_owners,
@@ -85,9 +85,9 @@ FUNCTION_FACTS: tuple[_FunctionFact, ...] = (
         "resolved callable alias parameters",
     ),
     (
-        MEMBER_FUNCTION_POINTER_OWNERS,
+        MEMBER_POINTER_OWNERS,
         capture_member_pointer_owners,
         restore_member_pointer_owners,
-        "member-function pointer owners",
+        "member pointer owners",
     ),
 )
