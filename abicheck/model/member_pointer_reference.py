@@ -26,7 +26,10 @@ _MEMBER_SLOT = (
     rf"(?P<owner>{_QUALIFIED_NAME})::\s*\*\s*(?P<value_cv>{_CV})"
     rf"(?:(?P<outer_ref>&&?)|(?P<outer_pointer>\*)\s*{_CV})?"
 )
-_DATA_PARAMETER = re.compile(rf"(?P<base>{_ATOM}(?:\s*\*\s*{_CV}|\s+)){_MEMBER_SLOT}")
+_FIELD_POINTER = r"\s*\*(?:\s*(?:const|volatile)\b)*"
+_DATA_PARAMETER = re.compile(
+    rf"(?P<base>{_ATOM}(?:{_FIELD_POINTER})*)(?:\s+|(?<=\*)){_MEMBER_SLOT}"
+)
 _FIXED_BOUND = r"\[\s*[1-9][0-9]*\s*\]"
 _ARRAY_PARAMETER = re.compile(
     rf"{_BASE}\s*\(\s*{_MEMBER_SLOT}\s*\)"
@@ -107,6 +110,18 @@ def _leaf(
     return f"{base} *{qualifiers}", name
 
 
+def _data_member_type(spelling: str) -> tuple[str, str | None] | None:
+    target, *pointers = spelling.split("*")
+    leaf = _atom(target.strip(), drop_cv=False)
+    if leaf is None or not pointers:
+        return leaf
+    base, name = leaf
+    declarator = "".join(
+        f"*{cv} " if (cv := _cv(layer)) else "*" for layer in pointers
+    ).rstrip()
+    return f"{base} {declarator}", name
+
+
 def _arguments(
     spelling: str, *, allow_callback: bool = False
 ) -> tuple[str, tuple[str, ...]] | None:
@@ -154,7 +169,7 @@ class MemberPointerValueCV(NamedTuple):
     prototype: str
     qualifiers: frozenset[str]
     indirection: str
-    data_member: Literal["scalar", "array"] | None
+    data_member: Literal["scalar", "array", "pointer"] | None
 
 
 def member_pointer_value_cv(spelling: str) -> MemberPointerValueCV | None:
@@ -162,13 +177,14 @@ def member_pointer_value_cv(spelling: str) -> MemberPointerValueCV | None:
     match = _METHOD_REFERENCE.fullmatch(
         spelling
     ) or _CALLBACK_RESULT_REFERENCE.fullmatch(spelling)
-    data_member: Literal["scalar", "array"] | None = None
+    data_member: Literal["scalar", "array", "pointer"] | None = None
     if match is None:
         match = _ARRAY_PARAMETER.fullmatch(spelling)
         data_member = "array"
         if match is None:
             match = _DATA_PARAMETER.fullmatch(spelling)
-            data_member = "scalar"
+            if match is not None:
+                data_member = "pointer" if "*" in match["base"] else "scalar"
         if match is None or match["outer_pointer"] is not None:
             return None
     indirection = match["outer_pointer"] or match["outer_ref"] or ""
@@ -190,7 +206,7 @@ def direct_member_pointer_parameter(
 
     The caller must establish the owner and all named leaves. An unknown
     outer array bound and positive fixed bounds stay in declarator order.
-    A data member can also be a pointer to a simple leaf.
+    A data member can also have ordinary pointer levels around a simple leaf.
     Simple method results and arguments may include one indirection each.
     A method argument or result may be a pointer or reference to a function
     with simple leaves.
@@ -206,7 +222,11 @@ def direct_member_pointer_parameter(
     match = method or array or _DATA_PARAMETER.fullmatch(spelling)
     if match is None:
         return None
-    leaf = _leaf(match["base"])
+    leaf = (
+        _data_member_type(match["base"])
+        if method is None and array is None
+        else _leaf(match["base"])
+    )
     if leaf is None:
         return None
     base, name = leaf

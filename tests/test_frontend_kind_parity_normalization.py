@@ -199,7 +199,7 @@ _ALIASES = [
     ("rfnp_t", "char *(*)(int)", 1),  # the return type's `*` does not count
     ("arrp_t", "int (*)[4]", 1),
     ("memfn_t", "int (Foo::*)(int)", 0),  # member pointer, not PointerType
-    ("memdata_pp_t", "element::Record *Foo::**", 1),  # count the outer pointer only
+    ("memdata_pp_t", "element::Record **Foo::**", 1),  # count the outer pointer only
     ("count_t", "unsigned long", 0),
 ]
 

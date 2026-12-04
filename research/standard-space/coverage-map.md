@@ -843,7 +843,7 @@ lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../
 ### Pointer-valued fields selected by data-member pointers
 
 The export takes a pointer to a data member by value or by mutable
-lvalue reference. Each replay independently changes the owning class
+lvalue reference. The first replay independently changes the owning class
 (`api::D` or `peer::D`) and the field's pointee (`first::Item` or
 `second::Item`). The owning classes are unrelated and have equal
 layouts. The two pointee types also have equal layouts. Every release
@@ -864,13 +864,7 @@ proves that 16 of 144 ordered comparisons suffice and that each ordered
 exact-type pair is necessary to replay the complete observation. The
 full and compact runs agree in 36 Linux x86-64 profiles, covering GCC 14,
 Clang 19/22, C++17/20/23 and both header readers for each transport.
-The proof operates within one profile. Deeper pointer fields, callback
-fields and interactions with field qualification require separate replays.
-A direct declaration with an `Item**` field and a change between the two
-pointee namespaces currently gives `NO_CHANGE` on CastXML.
-In a Clang 19 C++20 probe, an old direct call still compiles after a
-by-value field type changes from `Item*` to `const Item* const`. Both
-readers report `API_BREAK` for that pair.
+The proof operates within one profile.
 
 ```sh
 python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend clang --transport lvalue
@@ -878,6 +872,53 @@ python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std 
 cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
+
+The second replay fixes the owner at `api::D` and independently selects
+one or two ordinary pointer levels in the field and the namespace of its
+ultimate pointee. A depth change, a namespace change and the joint edit
+all reject the two old source clients and produce `FUNC_PARAMS_CHANGED`
+with the exact types. Both readers keep the outer parameter pointer
+depth at zero, including with a two-level field. The frozen client
+follows the selected field's pointer chain and reads 23 for equal types.
+The same Lean model establishes the 16-pair minimum for this projection.
+The full and compact schedules agree in 36 additional profiles over the
+same compilers, dialects, readers and parameter transports.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport value --vary-field-depth
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport value --vary-field-depth --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+The third replay fixes the owning class and pointee name and varies
+const on the field pointer and its pointee independently. For a
+by-value parameter or a const lvalue reference, adding pointee const
+requires a const field pointer in the new type. A mutable lvalue
+reference rejects every field qualification edit. Removing either
+const also rejects the old direct call in each transport. An old
+function-pointer binding rejects every edit.
+
+Both readers report `PARAM_POINTEE_QUALIFIER_ADDED` and
+`COMPATIBLE_WITH_RISK` when the old direct call survives a change.
+They report `PARAM_POINTEE_QUALIFIER_CHANGED` and `API_BREAK` when it
+fails. The Lean model preserves the two client results and the exact
+diagnostic in the 16 retained pairs. Full and compact runs agree in 54
+Linux x86-64 profiles with the same compilers, dialects and readers,
+across all three transports.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport const-lvalue --vary-field-qualification
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport const-lvalue --vary-field-qualification --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+Joint edits to depth and owner, interactions between depth and const,
+field depths beyond two, and callback fields require separate replays.
+In a Clang 19 C++20 probe, CastXML reports `NO_CHANGE` when a directly
+declared member pointer selects a callback field whose argument changes
+between equally laid out, same-named records in different namespaces.
 
 ## Loader and C++ runtime crosswalk
 

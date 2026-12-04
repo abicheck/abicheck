@@ -19,7 +19,7 @@ def optionalBool (receipt : Json) (name : String) : Except String Bool :=
   | .error _ => pure false
 
 def pointerTransport (receipt : Json) :
-    Except String AbiLean.MemberMethodPointerQualifierAliases.Transport := do
+    Except String (AbiLean.MemberMethodPointerQualifierAliases.Transport × Bool) := do
   let spelling ← match receipt.getObjVal? "indirection" with
     | .ok json => fromJson? (α := String) json
     | .error _ =>
@@ -27,10 +27,11 @@ def pointerTransport (receipt : Json) :
       | .ok json => fromJson? (α := String) json
       | .error _ => pure "*"
   match spelling with
-  | "*" => pure .pointer
-  | "&" => pure .lvalue
-  | "&&" => pure .rvalue
-  | "" => pure .value
+  | "*" => pure (.pointer, false)
+  | "&" => pure (.lvalue, false)
+  | "&&" => pure (.rvalue, false)
+  | "" => pure (.value, false)
+  | "const &" => pure (.lvalue, true)
   | other => throw s!"unsupported member-pointer indirection {other}"
 
 def verify (receipt : Json) : Except String Unit := do
@@ -43,7 +44,15 @@ def verify (receipt : Json) : Except String Unit := do
   let methodMember ← optionalBool receipt "method_member"
   let unknownBound ← optionalBool receipt "unknown_bound"
   let pointerField ← optionalBool receipt "pointer_field"
-  let transport ← pointerTransport receipt
+  let variesFieldDepth ← optionalBool receipt "varies_field_depth"
+  let fieldQualification ← optionalBool receipt "field_qualification"
+  let (transport, constLvalue) ← pointerTransport receipt
+  if (variesFieldDepth || fieldQualification) && !pointerField then
+    throw "field depth and field qualification require a pointer-valued data-member replay"
+  if variesFieldDepth && fieldQualification then
+    throw "expected a single pointer-valued data-member variation"
+  if constLvalue && !fieldQualification then
+    throw "const lvalue-reference transport requires a field qualification replay"
   if pointerField && (arrayMember || methodMember || unknownBound ||
       (transport.spelling != "" && transport.spelling != "&")) then
     throw "pointer-valued data-member replay requires value or lvalue-reference transport"
@@ -65,7 +74,10 @@ def verify (receipt : Json) : Except String Unit := do
       let reference := AbiLean.MemberMethodPointerQualifierAliases.reference
       let compact := AbiLean.MemberMethodPointerQualifierAliases.compact
       let observe := if pointerField then
-        AbiLean.PointerValuedMemberFields.observe
+        let variation := if fieldQualification then
+          AbiLean.PointerValuedMemberFields.Variation.qualification
+        else if variesFieldDepth then .depth else .owner
+        fun transport => AbiLean.PointerValuedMemberFields.observe variation transport constLvalue
       else if methodMember then
         AbiLean.MemberMethodPointerQualifierAliases.observe
       else if unknownBound then

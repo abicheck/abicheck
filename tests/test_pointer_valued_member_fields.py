@@ -14,6 +14,7 @@ from abiforge.run.pointer_valued_member_fields import (
     EXPORT,
     Release,
     Spelling,
+    Variation,
     build,
     parameter_type,
     replay,
@@ -21,20 +22,44 @@ from abiforge.run.pointer_valued_member_fields import (
 from tests._abicheck_subprocess import abicheck_command
 from tests._callable_alias_reports import require_modern_clang
 
+REPLAYS = [
+    pytest.param(Variation.OWNER, "", id="owner-value"),
+    pytest.param(Variation.OWNER, "&", id="owner-lvalue"),
+    pytest.param(Variation.DEPTH, "", id="depth-value"),
+    pytest.param(Variation.DEPTH, "&", id="depth-lvalue"),
+    pytest.param(Variation.QUALIFICATION, "", id="qualification-value"),
+    pytest.param(Variation.QUALIFICATION, "&", id="qualification-lvalue"),
+    pytest.param(Variation.QUALIFICATION, "const &", id="qualification-const-lvalue"),
+]
+
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("indirection", ["", "&"], ids=["value", "lvalue"])
+@pytest.mark.parametrize(("variation", "indirection"), REPLAYS)
 def test_pointer_valued_member_field_schedule(
-    tmp_path: Path, backend: str, indirection: str, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    backend: str,
+    indirection: str,
+    variation: Variation,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     require_modern_clang(tmp_path, monkeypatch)
     if backend == "castxml" and not shutil.which("castxml"):
         pytest.skip("CastXML is required")
     reduced = tmp_path / "compact"
     reduced.mkdir()
-    full = replay(tmp_path, "clang++", "c++20", backend, indirection)
-    compact = replay(reduced, "clang++", "c++20", backend, indirection, reduced=True)
+    full = replay(
+        tmp_path, "clang++", "c++20", backend, indirection, variation=variation
+    )
+    compact = replay(
+        reduced,
+        "clang++",
+        "c++20",
+        backend,
+        indirection,
+        reduced=True,
+        variation=variation,
+    )
     assert (full["compiled_releases"], full["executed_scenarios"]) == (12, 144)
     assert (compact["compiled_releases"], compact["executed_scenarios"]) == (4, 16)
     assert full["compact_rows"] == compact["compact_rows"]
@@ -42,20 +67,43 @@ def test_pointer_valued_member_field_schedule(
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("indirection", ["", "&"], ids=["value", "lvalue"])
+@pytest.mark.parametrize(("variation", "indirection"), REPLAYS)
 def test_pointer_valued_member_fields_live_and_saved(
-    tmp_path: Path, backend: str, indirection: str, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    backend: str,
+    indirection: str,
+    variation: Variation,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     require_modern_clang(tmp_path, monkeypatch)
     if backend == "castxml" and not shutil.which("castxml"):
         pytest.skip("CastXML is required")
     before = Release(False, False, Spelling.DIRECT)
-    after = Release(False, True, Spelling.DIRECT)
+    after = Release(
+        variation is not Variation.OWNER,
+        variation is not Variation.DEPTH,
+        Spelling.DIRECT,
+    )
     old, new = tmp_path / "old", tmp_path / "new"
     for root, release in ((old, before), (new, after)):
-        snapshot = build(root, "clang++", "c++20", backend, release, indirection)
+        snapshot = build(
+            root,
+            "clang++",
+            "c++20",
+            backend,
+            release,
+            indirection,
+            variation=variation,
+        )
         save_snapshot(snapshot, root / "snapshot.json")
     for left, right, a, b in ((old, new, before, after), (new, old, after, before)):
+        widens = a == before and indirection != "&"
+        if variation is Variation.QUALIFICATION:
+            verdict, exit_code = (
+                ("COMPATIBLE_WITH_RISK", 0) if widens else ("API_BREAK", 2)
+            )
+        else:
+            verdict, exit_code = "BREAKING", 4
         live = [
             left / "libprobe.so",
             right / "libprobe.so",
@@ -78,17 +126,18 @@ def test_pointer_valued_member_fields_live_and_saved(
                 text=True,
                 timeout=60,
             )
-            assert proc.returncode == 4, proc.stderr
+            assert proc.returncode == exit_code, proc.stderr
             report = json.loads(output.read_text(encoding="utf-8"))
-            assert report["verdict"] == "BREAKING"
-            assert [
-                (row["kind"], row["symbol"], row["old_value"], row["new_value"])
-                for row in report["changes"]
-            ] == [
-                (
-                    "func_params_changed",
-                    EXPORT,
-                    parameter_type(a, indirection),
-                    parameter_type(b, indirection),
-                )
-            ]
+            assert report["verdict"] == verdict
+            (change,) = report["changes"]
+            if variation is not Variation.QUALIFICATION:
+                assert change["kind"] == "func_params_changed"
+            elif widens:
+                assert change["kind"] == "param_pointee_qualifier_added"
+            else:
+                assert change["kind"] == "param_pointee_qualifier_changed"
+            assert (change["symbol"], change["old_value"], change["new_value"]) == (
+                EXPORT,
+                parameter_type(a, indirection, variation=variation),
+                parameter_type(b, indirection, variation=variation),
+            )

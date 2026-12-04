@@ -444,6 +444,16 @@ def _pointee_qualifier_delta(
             binds_converted_member_pointer = (
                 slot_new.data_member == "array" and slot_new.qualifiers == {"const"}
             )
+            if slot_new.data_member == "pointer" and (
+                not slot_new.indirection
+                or (slot_new.indirection == "&" and slot_new.qualifiers == {"const"})
+            ):
+                # Compare the member-pointer values. A const lvalue reference
+                # can bind the temporary produced by this qualification conversion.
+                binds_converted_member_pointer = _qualification_converts(
+                    slot_old.prototype.removesuffix("&"),
+                    slot_new.prototype.removesuffix("&"),
+                )
     # Grouped array declarators also use this scan when both types are resolved.
     cv_only_differs = (
         func_signature_cv_only_differ

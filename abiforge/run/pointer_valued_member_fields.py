@@ -5,11 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import tempfile
+from enum import Enum
 from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from abicheck.model import ParamKind
 from abiforge.checkers.abicheck import CHECKER
 from abiforge.run.member_pointer_base_adjustment import STANDARDS, observe_client
 from abiforge.run.member_pointer_reference_aliases import Spelling
@@ -20,68 +20,152 @@ if TYPE_CHECKING:
     from abiforge.checkers.abicheck import AbiSnapshot
 
 EXPORT = "read_slot"
-HEADER = """#pragma once
+ITEMS = """#pragma once
 namespace first { struct Item { int marker; }; }
 namespace second { struct Item { int marker; }; }
+"""
+OWNER_HEADER = (
+    ITEMS
+    + """\
 namespace api { struct D { first::Item* left{}; second::Item* right{}; }; }
 namespace peer { struct D { first::Item* left{}; second::Item* right{}; }; }
 """
+)
+DEPTH_HEADER = (
+    ITEMS
+    + """\
+namespace api {
+struct D {
+  first::Item* left{}; second::Item* right{};
+  first::Item** deep_left{}; second::Item** deep_right{};
+};
+}
+"""
+)
+
+
+QUALIFICATION_HEADER = """#pragma once
+namespace element { struct Item { int marker; }; }
+namespace api {
+struct D {
+  element::Item* qual00{}; const element::Item* qual01{};
+  element::Item* const qual10{}; const element::Item* const qual11{};
+};
+}
+"""
+
+
+class Variation(Enum):
+    OWNER = OWNER_HEADER
+    DEPTH = DEPTH_HEADER
+    QUALIFICATION = QUALIFICATION_HEADER
+
+
+TRANSPORTS = {"value": "", "lvalue": "&", "const-lvalue": "const &"}
 
 
 class Release(NamedTuple):
-    peer_owner: bool
-    second_pointee: bool
+    alternate: bool
+    second: bool
     spelling: Spelling = Spelling.PARAMETER_ALIAS
 
+    @property
+    def suffix(self) -> str:
+        return f"{int(self.alternate)}{int(self.second)}"
 
-def parameter_type(release: Release, indirection: str) -> str:
-    namespace = "second" if release.second_pointee else "first"
-    owner = "peer::D" if release.peer_owner else "api::D"
-    return f"{namespace}::Item *{owner}::*{indirection}"
+
+class Field(NamedTuple):
+    owner: str
+    pointee: str
+    name: str
+    depth: int
+    const_pointer: bool = False
+
+
+def _field(release: Release, variation: Variation) -> Field:
+    if variation is Variation.QUALIFICATION:
+        pointee = "const element::Item" if release.second else "element::Item"
+        return Field("api::D", pointee, f"qual{release.suffix}", 1, release.alternate)
+    deep = variation is Variation.DEPTH and release.alternate
+    return Field(
+        "peer::D" if variation is Variation.OWNER and release.alternate else "api::D",
+        "second::Item" if release.second else "first::Item",
+        ("deep_" if deep else "") + ("right" if release.second else "left"),
+        2 if deep else 1,
+    )
+
+
+def parameter_type(
+    release: Release, indirection: str, *, variation: Variation = Variation.OWNER
+) -> str:
+    field = _field(release, variation)
+    pointers = "*" * field.depth + ("const " if field.const_pointer else "")
+    return f"{field.pointee} {pointers}{field.owner}::*{indirection}"
 
 
 def build(
-    root: Path, cc: str, standard: str, backend: str, release: Release, indirection: str
+    root: Path,
+    cc: str,
+    standard: str,
+    backend: str,
+    release: Release,
+    indirection: str,
+    *,
+    variation: Variation = Variation.OWNER,
 ) -> AbiSnapshot:
     root.mkdir()
     cxx = [cc, f"-std={standard}", "-pedantic-errors", "-x", "c++", "-"]
     header = root / "api.hpp"
     aliases = []
     for state in (Release(*bits) for bits in product((False, True), repeat=2)):
-        suffix = f"{int(state.peer_owner)}{int(state.second_pointee)}"
-        aliases.append(f"using Field{suffix} = {parameter_type(state, '')};\n")
-        aliases.append(f"using Slot{suffix} = Field{suffix}{indirection};\n")
-    suffix = f"{int(release.peer_owner)}{int(release.second_pointee)}"
-    canonical = parameter_type(release, indirection)
+        alias = f"Field{state.suffix}"
+        aliases.append(
+            f"using {alias} = {parameter_type(state, '', variation=variation)};\n"
+        )
+        slot = f"{alias} {indirection}".rstrip()
+        aliases.append(f"using Slot{state.suffix} = {slot};\n")
+    suffix = release.suffix
+    canonical = parameter_type(release, indirection, variation=variation)
     value_cv = "" if indirection else " const"
+    aliased_member = (
+        f"Field{suffix} {indirection}" if indirection else f"Field{suffix} const"
+    )
     spelling = {
         Spelling.PARAMETER_ALIAS: f"Slot{suffix}",
-        Spelling.MEMBER_POINTER_ALIAS: f"Field{suffix}{indirection or value_cv}",
+        Spelling.MEMBER_POINTER_ALIAS: aliased_member,
         Spelling.DIRECT: canonical + value_cv,
     }[release.spelling]
     header.write_text(
-        HEADER + "".join(aliases) + f'extern "C" int {EXPORT}({spelling});\n',
+        variation.value + "".join(aliases) + f'extern "C" int {EXPORT}({spelling});\n',
         encoding="utf-8",
     )
-    namespace = "second" if release.second_pointee else "first"
-    member = "right" if release.second_pointee else "left"
-    owner = "peer::D" if release.peer_owner else "api::D"
+    field = _field(release, variation)
+    if variation is Variation.QUALIFICATION:
+        setup = (
+            "  element::Item item{23};\n  api::D object{&item, &item, &item, &item};\n"
+        )
+    else:
+        setup = f"  {field.owner} object{{}};\n  {field.pointee} item{{23}};\n"
+        if field.depth == 2:
+            setup += "  auto link = &item;\n  object.*field = &link;\n"
+        else:
+            setup += "  object.*field = &item;\n"
+    selected_pointer = "*(object.*field)" if field.depth == 2 else "object.*field"
     library = root / "libprobe.so"
     run(
         [*cxx, "-shared", "-fPIC", "-s", "-o", library],
         root,
         '#include "api.hpp"\n'
         + f'extern "C" int {EXPORT}(Slot{suffix} field) {{\n'
-        + f"  {owner} object{{}};\n"
-        + f"  {namespace}::Item item{{23}};\n"
-        + "  object.*field = &item;\n  return (object.*field)->marker;\n}\n",
+        + setup
+        + f"  return ({selected_pointer})->marker;\n}}\n",
     )
     run(
         [*cxx, "-L.", "-lprobe", "-o", "client"],
         root,
         '#include "api.hpp"\n#include <cstdio>\n'
         + f"static_assert(__is_same(decltype(&{EXPORT}), int (*)({canonical})));\n"
-        + f'int main() {{ auto field = &{owner}::{member}; std::printf("%d\\n", {EXPORT}(field)); }}',
+        + f'int main() {{ auto field = &{field.owner}::{field.name}; std::printf("%d\\n", {EXPORT}(field)); }}',
     )
     if EXPORT not in {
         line.split()[-1]
@@ -100,14 +184,11 @@ def build(
     exact = (
         param.resolved_member_pointer_reference or param.resolved_member_pointer_type
     )
-    expected_kind = ParamKind.REFERENCE if indirection else ParamKind.POINTER
-    if (exact, param.member_pointer_owner, param.kind, param.pointer_depth) != (
-        canonical,
-        owner,
-        expected_kind,
-        0,
-    ):
-        raise ValueError(f"{backend} {release}: expected {canonical}, captured {param}")
+    expected_kind = "reference" if indirection else "pointer"
+    actual = (exact, param.member_pointer_owner, param.kind.value, param.pointer_depth)
+    expected = (canonical, field.owner, expected_kind, 0)
+    if actual != expected:
+        raise ValueError(f"{backend} {release}: expected {expected}, captured {actual}")
     return snapshot
 
 
@@ -138,6 +219,7 @@ def replay(
     indirection: str,
     *,
     reduced: bool = False,
+    variation: Variation = Variation.OWNER,
 ) -> dict:
     cc = resolve_driver(cc)
     canonical = tuple(Release(*bits) for bits in product((False, True), repeat=2))
@@ -150,22 +232,25 @@ def replay(
         )
     )
     paths = {release: root / f"release-{i}" for i, release in enumerate(releases)}
+    types = {
+        release: parameter_type(release, indirection, variation=variation)
+        for release in releases
+    }
     snapshots = {
-        release: build(path, cc, standard, backend, release, indirection)
+        release: build(
+            path, cc, standard, backend, release, indirection, variation=variation
+        )
         for release, path in paths.items()
     }
     source_clients = {
-        (parameter_type(old, indirection), new, typed): _source_accepts(
-            paths[new], cc, standard, parameter_type(old, indirection), typed=typed
+        (types[old], new, typed): _source_accepts(
+            paths[new], cc, standard, types[old], typed=typed
         )
         for old, new, typed in product(canonical, releases, (True, False))
     }
     rows = {}
     for old, new in product(releases, repeat=2):
-        before, after = (
-            parameter_type(old, indirection),
-            parameter_type(new, indirection),
-        )
+        before, after = types[old], types[new]
         same = before == after
         result = CHECKER.judge(snapshots[old], snapshots[new])
         findings = sorted(
@@ -175,11 +260,30 @@ def replay(
         typed = source_clients[before, new, True]
         direct = source_clients[before, new, False]
         frozen = observe_client(paths[old], paths[new]) if same else ()
+        expected_direct = same
+        if same:
+            verdict, expected_findings = "NO_CHANGE", []
+        else:
+            if variation is Variation.QUALIFICATION:
+                expected_direct = (
+                    indirection != "&"
+                    and (not old.alternate or new.alternate)
+                    and (not old.second or new.second)
+                    and (old.second == new.second or new.alternate)
+                )
+                verdict, kind = (
+                    ("COMPATIBLE_WITH_RISK", "PARAM_POINTEE_QUALIFIER_ADDED")
+                    if expected_direct
+                    else ("API_BREAK", "PARAM_POINTEE_QUALIFIER_CHANGED")
+                )
+            else:
+                verdict, kind = "BREAKING", "FUNC_PARAMS_CHANGED"
+            expected_findings = [(kind, EXPORT, before, after)]
         if (result.verdict, findings, typed, direct, frozen) != (
-            "NO_CHANGE" if same else "BREAKING",
-            [] if same else [("FUNC_PARAMS_CHANGED", EXPORT, before, after)],
+            verdict,
+            expected_findings,
             same,
-            same,
+            expected_direct,
             (23,) if same else (),
         ):
             raise ValueError(
@@ -207,6 +311,8 @@ def replay(
         "backend": backend,
         "indirection": indirection,
         "pointer_field": True,
+        "varies_field_depth": variation is Variation.DEPTH,
+        "field_qualification": variation is Variation.QUALIFICATION,
         "compiled_releases": len(releases),
         "executed_scenarios": len(rows),
         "compact_rows": [rows[pair] for pair in product(canonical, repeat=2)],
@@ -219,17 +325,37 @@ def main() -> None:
     parser.add_argument("--cc", default="clang++")
     parser.add_argument("--std", choices=STANDARDS, default="c++20")
     parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
-    parser.add_argument("--transport", choices=("value", "lvalue"), default="value")
+    parser.add_argument("--transport", choices=TRANSPORTS, default="value")
+    variations = parser.add_mutually_exclusive_group()
+    variations.add_argument(
+        "--vary-field-depth",
+        dest="variation",
+        action="store_const",
+        const=Variation.DEPTH,
+    )
+    variations.add_argument(
+        "--vary-field-qualification",
+        dest="variation",
+        action="store_const",
+        const=Variation.QUALIFICATION,
+    )
+    parser.set_defaults(variation=Variation.OWNER)
     parser.add_argument("--reduced", action="store_true")
     args = parser.parse_args()
+    if (
+        args.transport == "const-lvalue"
+        and args.variation is not Variation.QUALIFICATION
+    ):
+        parser.error("const-lvalue transport requires --vary-field-qualification")
     with tempfile.TemporaryDirectory(prefix="pointer-valued-member-fields-") as temp:
         report = replay(
             Path(temp),
             args.cc,
             args.std,
             args.backend,
-            "&" if args.transport == "lvalue" else "",
+            TRANSPORTS[args.transport],
             reduced=args.reduced,
+            variation=args.variation,
         )
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 

@@ -7,48 +7,95 @@ open AbiLean.MemberMethodPointerQualifierAliases
   (State Scenario Key Transport compact representative typesKey keys_complete
     minimum_exact_pairs_of_injective_type)
 
--- The bits select the owning class and the pointee of the field, respectively.
-def parameterType (transport : Transport) (state : State) : String :=
-  (if state.2 then "second" else "first") ++ "::Item *" ++
-    (if state.1 then "peer::D::*" else "api::D::*") ++ transport.spelling
+inductive Variation where
+  | owner
+  | depth
+  | qualification
+  deriving DecidableEq
 
-def observeKey (transport : Transport) (key : Key) : Observation :=
-  let before := parameterType transport key.1
-  let after := parameterType transport key.2
+def parameterType (variation : Variation) (transport : Transport)
+    (constLvalue : Bool) (state : State) : String :=
+  let pointee := if state.2 then "second" else "first"
+  let field := match variation with
+    | .owner => pointee ++ "::Item *" ++ (if state.1 then "peer::D::*" else "api::D::*")
+    | .depth => pointee ++ "::Item *" ++ (if state.1 then "*api::D::*" else "api::D::*")
+    | .qualification =>
+      (if state.2 then "const " else "") ++ "element::Item *" ++
+        (if state.1 then "const api::D::*" else "api::D::*")
+  field ++ (if constLvalue then "const &" else transport.spelling)
+
+-- In the qualification replay the bits describe const on the field pointer
+-- and on its pointee. Adding pointee const requires const on the field pointer.
+def qualificationConverts (old new : State) : Bool :=
+  (!old.1 || new.1) && (!old.2 || new.2) && (old.2 == new.2 || new.1)
+
+def qualificationDirectCall (transport : Transport) (constLvalue : Bool) (key : Key) : Bool :=
+  key.1 == key.2 ||
+    ((transport.spelling == "" || constLvalue) && qualificationConverts key.1 key.2)
+
+def observeKey (variation : Variation) (transport : Transport)
+    (constLvalue : Bool) (key : Key) : Observation :=
+  let before := parameterType variation transport constLvalue key.1
+  let after := parameterType variation transport constLvalue key.2
   if key.1 == key.2 then
     ⟨before, after, "NO_CHANGE", [], true, true, [23]⟩
   else
-    ⟨before, after, "BREAKING",
-      [["FUNC_PARAMS_CHANGED", "read_slot", before, after]], false, false, []⟩
+    match variation with
+    | .qualification =>
+      let direct := qualificationDirectCall transport constLvalue key
+      let verdict := if direct then "COMPATIBLE_WITH_RISK" else "API_BREAK"
+      let kind := if direct then "PARAM_POINTEE_QUALIFIER_ADDED"
+        else "PARAM_POINTEE_QUALIFIER_CHANGED"
+      ⟨before, after, verdict, [[kind, "read_slot", before, after]], false, direct, []⟩
+    | .owner | .depth =>
+      ⟨before, after, "BREAKING",
+        [["FUNC_PARAMS_CHANGED", "read_slot", before, after]], false, false, []⟩
 
-def observe (transport : Transport) (row : Scenario) : Observation :=
-  observeKey transport (typesKey row)
+def observe (variation : Variation) (transport : Transport)
+    (constLvalue : Bool) (row : Scenario) : Observation :=
+  observeKey variation transport constLvalue (typesKey row)
 
-theorem compaction_preserves_observation (transport : Transport) (row : Scenario) :
-    ∃ kept ∈ compact, observe transport kept = observe transport row :=
+theorem compaction_preserves_observation (variation : Variation) (transport : Transport)
+    (constLvalue : Bool) (row : Scenario) :
+    ∃ kept ∈ compact, observe variation transport constLvalue kept =
+      observe variation transport constLvalue row :=
   ⟨representative (typesKey row),
     List.mem_map_of_mem representative (keys_complete (typesKey row)), rfl⟩
 
-theorem changing_type_rejects_both_source_clients (transport : Transport)
-    (key : Key) (different : key.1 ≠ key.2) :
-    (observeKey transport key).typedClientAccepts = false ∧
-      (observeKey transport key).directClientAccepts = false := by
-  simp [observeKey, different]
+theorem changing_type_rejects_function_pointer (variation : Variation) (transport : Transport)
+    (constLvalue : Bool) (key : Key) (different : key.1 ≠ key.2) :
+    (observeKey variation transport constLvalue key).typedClientAccepts = false := by
+  cases variation <;> simp [observeKey, different]
 
-private theorem parameter_type_separates (transport : Transport) (a b : State)
-    (same : parameterType transport a = parameterType transport b) : a = b := by
-  obtain ⟨aOwner, aPointee⟩ := a
-  obtain ⟨bOwner, bPointee⟩ := b
-  cases transport <;> cases aOwner <;> cases aPointee <;> cases bOwner <;> cases bPointee <;>
+theorem mutable_lvalue_rejects_qualification_edit (key : Key) (different : key.1 ≠ key.2) :
+    qualificationDirectCall .lvalue false key = false := by
+  simp [qualificationDirectCall, Transport.spelling, different]
+
+theorem missing_intermediate_const_blocks_qualification
+    (old new : State) (oldMutable : old.2 = false) (newConst : new.2 = true)
+    (pointerMutable : new.1 = false) : qualificationConverts old new = false := by
+  simp [qualificationConverts, oldMutable, newConst, pointerMutable]
+
+private theorem parameter_type_separates (variation : Variation) (transport : Transport)
+    (constLvalue : Bool) (a b : State)
+    (same : parameterType variation transport constLvalue a =
+      parameterType variation transport constLvalue b) : a = b := by
+  obtain ⟨aFirst, aPointee⟩ := a
+  obtain ⟨bFirst, bPointee⟩ := b
+  cases variation <;> cases transport <;> cases constLvalue <;> cases aFirst <;> cases aPointee <;>
+    cases bFirst <;> cases bPointee <;>
     simp_all [parameterType, Transport.spelling]
 
-theorem minimum_exact_pairs (transport : Transport) (schedule : List Scenario)
+theorem minimum_exact_pairs (variation : Variation) (transport : Transport)
+    (constLvalue : Bool) (schedule : List Scenario)
     (covers : ∀ row : Scenario,
-      (parameterType transport row.1.1, parameterType transport row.2.1) ∈
+      (parameterType variation transport constLvalue row.1.1,
+        parameterType variation transport constLvalue row.2.1) ∈
         schedule.map (fun kept =>
-          (parameterType transport kept.1.1, parameterType transport kept.2.1))) :
+          (parameterType variation transport constLvalue kept.1.1,
+            parameterType variation transport constLvalue kept.2.1))) :
     16 ≤ schedule.length :=
-  minimum_exact_pairs_of_injective_type (parameterType transport)
-    (parameter_type_separates transport) schedule covers
+  minimum_exact_pairs_of_injective_type (parameterType variation transport constLvalue)
+    (parameter_type_separates variation transport constLvalue) schedule covers
 
 end AbiLean.PointerValuedMemberFields

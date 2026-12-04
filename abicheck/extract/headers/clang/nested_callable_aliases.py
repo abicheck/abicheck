@@ -349,8 +349,12 @@ def render_member_pointer_parameter(
         value, _ = _unwrap(children[-1])
         value_kind = value.get("kind")
         if value_kind == "PointerType":
-            pointee = ast_inner(value)
-            if len(pointee) != 1 or _unwrap(pointee[0])[0].get("kind") not in _LEAVES:
+            while value.get("kind") == "PointerType":
+                pointee = ast_inner(value)
+                if len(pointee) != 1:
+                    return None
+                value, _ = _unwrap(pointee[0])
+            if value.get("kind") not in _LEAVES:
                 return None
         elif value_kind not in _MEMBER_VALUE_TARGETS:
             return None
