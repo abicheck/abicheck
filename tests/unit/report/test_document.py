@@ -119,20 +119,23 @@ def test_sarif_crosses_document_boundary(
 
 def test_junit_crosses_document_boundary(monkeypatch: pytest.MonkeyPatch) -> None:
     from abicheck.junit_report import to_junit_xml
+    from abicheck.report import render_xml
 
     result = compare(AbiSnapshot("lib.so", "1"), AbiSnapshot("lib.so", "2"))
-    calls = 0
-    original = ReportDocument.from_mapping
+    documents: list[ReportDocument] = []
+    original = render_xml.render_xml_document
 
-    def recording_builder(value: dict[str, object]) -> ReportDocument:
-        nonlocal calls
-        calls += 1
-        return original(value)
+    def recording_renderer(document: ReportDocument, *, indent: bool = True) -> str:
+        documents.append(document)
+        return original(document, indent=indent)
 
-    monkeypatch.setattr(ReportDocument, "from_mapping", staticmethod(recording_builder))
+    monkeypatch.setattr(render_xml, "render_xml_document", recording_renderer)
 
     assert to_junit_xml(result).startswith("<?xml")
-    assert calls == 1
+    assert len(documents) == 1
+    assert isinstance(documents[0], ReportDocument)
+    assert isinstance(documents[0].root, FrozenObject)
+    assert documents[0].to_mapping()["tag"] == "testsuites"
 
 
 def test_not_comparable_sarif_crosses_document_boundary(
