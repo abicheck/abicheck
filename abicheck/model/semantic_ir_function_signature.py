@@ -231,7 +231,9 @@ def _facts_from_inputs(inputs: tuple[Any, ...]) -> dict[str, Any]:
         "parameter_va_list": _present(va_list),
         "return_pointer_depth": _present(return_depth),
         "return_type_spelling": _present(return_type),
-        "resolved_pack_index_return": _optional(pack_index_return),
+        "resolved_pack_index_return": (
+            _NOT_COLLECTED if pack_index_return is None else _present(pack_index_return)
+        ),
         "parameter_type_spellings": _present(types),
         "resolved_pack_index_types": _present(pack_index_types)
         if any(pack_index_types)

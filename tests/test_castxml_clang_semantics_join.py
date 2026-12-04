@@ -26,6 +26,7 @@ from abicheck.extract.headers.castxml.clang_semantics import (
     SEMANTICS_ATTR,
     CastxmlClangSemantics,
     load_clang_semantics,
+    valid_semantics_sidecar,
 )
 from abicheck.extract.headers.castxml.clang_semantics_join import (
     clang_noexcept_map,
@@ -201,6 +202,54 @@ def test_semantics_round_trip_through_the_root_attribute() -> None:
         sem.concepts,
     )
     assert load_clang_semantics(Element("CastXML")).noexcept is None
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid"),
+    [
+        ("callback_noexcept", {"_1:0": "throwing"}),
+        ("callable_alias_suffixes", {"_1": " & const"}),
+        ("nested_callable_alias_signatures", {"_1": ""}),
+        ("deduced_returns", {"f": None}),
+        ("literal_values", {"s": [256]}),
+        ("literal_values", {"s": [True]}),
+        ("deleted_comparisons", {}),
+        ("lambda_aliases", []),
+        ("designator_orders", {"S": [1]}),
+        ("enum_using_rows", {"": [["S", "E"]]}),
+        ("pack_index_values", {"selected": 32}),
+        ("class_template_arities", [["S", -1, "/i/api.h"]]),
+        ("class_template_arities", [["S", True, "/i/api.h"]]),
+        ("constexpr", {"f": 1}),
+        ("record_call_traits", {"S": 1}),
+        ("template_defaults", [["S", [True], "/i/api.h"]]),
+        ("variable_alignment", {"v": True}),
+        ("noexcept", {"f": 1}),
+        ("concepts", [["S", "conj:"]]),
+    ],
+)
+def test_semantics_cache_rejects_a_corrupt_fact(field: str, invalid: object) -> None:
+    sidecar = {
+        "callback_noexcept": {"_1:0": False},
+        "callable_alias_suffixes": {"_1": " & noexcept"},
+        "nested_callable_alias_signatures": {"_1": "void (*)(int (*)(char))"},
+        "deduced_returns": {"f": "int"},
+        "literal_values": {"s": [0, 255], "i": 42, "r": "0x1p0"},
+        "deleted_comparisons": [],
+        "lambda_aliases": {},
+        "designator_orders": {"S": ["x", "y"]},
+        "enum_using_rows": {"": [["", "E", "S"]]},
+        "pack_index_values": {"selected": "32"},
+        "class_template_arities": [["S", 0, "/i/api.h"]],
+        "constexpr": {"f": False},
+        "record_call_traits": {"S": True},
+        "template_defaults": [["S", ["int"], "/i/api.h"]],
+        "variable_alignment": {"v": 8},
+        "noexcept": {"f": False},
+        "concepts": [["S", "conj:", "/i/api.h"]],
+    }
+    assert valid_semantics_sidecar(sidecar) is not None
+    assert valid_semantics_sidecar({**sidecar, field: invalid}) is None
 
 
 def test_a_c_parse_that_spells_no_alignment_is_never_joined(tmp_path: Path) -> None:

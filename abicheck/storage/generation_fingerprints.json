@@ -160,7 +160,7 @@
       "abicheck/extract/headers/clang/explicit_specifier.py": "f4046b43deadd4af7da2e13717039b84cfdb56685c5b871005d31cb625e8a8db",
       "abicheck/extract/headers/clang/expr.py": "da2554d914f005f8525e0a411b36e93e3dd3dc80957cc7597245c9257b875994",
       "abicheck/extract/headers/clang/function_template_defaults.py": "af4a42ea00a91238ef8f111fe05c4b6aa625b84fd2fd4e39230b48953ebaf566",
-      "abicheck/extract/headers/clang/functions.py": "7d52471ce2c04daca41080c74c04fdec07fc2a393e2239a15e625d784791f5d4",
+      "abicheck/extract/headers/clang/functions.py": "d6f52f8d95516681a4654ed158e9dc849d8a9e3eb3db93996d027f14edac59c3",
       "abicheck/extract/headers/clang/inline_semantics.py": "8284b543b4fa45da23c50fee0f16fd11dab8c43cf43f1cf07334572a822ad04d",
       "abicheck/extract/headers/clang/integer_literal_value.py": "182acfb8c638ca34708ceea2e2c7c45f3019a03c573d93e299c9ee4eec612729",
       "abicheck/extract/headers/clang/lambda_aliases.py": "cf5e277c87f013e70324553cc79efd5f386f281762981c703f8a742333a427d5",
@@ -280,9 +280,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "f44a702766826ab6cc53e47b67f240ffb04ec9274baae7d94b1d492f65276a60",
+    "fingerprint": "27d6e141ea8b15c440325f0d32df1fd05c3346068053b106ded9508078905b9d",
     "generation": 130,
-    "reason": "Preserve the existing calling convention facts when Clang emits a prefix attribute."
+    "reason": "Keep Clang return facts explicit for the capability audit without changing extraction semantics."
   },
   "resolver": {
     "files": {

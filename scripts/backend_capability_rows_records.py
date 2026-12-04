@@ -715,6 +715,18 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
     ),
     FactRow(
         "Function",
+        "resolved_pack_index_return",
+        _PARTIAL,
+        _PARTIAL,
+        note=(
+            "Both frontends resolve supported concrete pack-index returns "
+            "for stable C-linkage exports. CastXML joins Clang type evidence "
+            "to its own declaration. The declarations-section extension "
+            "preserves the resolved spelling in saved snapshots."
+        ),
+    ),
+    FactRow(
+        "Function",
         "return_type_identities_fact",
         _FULL,
         _PARTIAL,

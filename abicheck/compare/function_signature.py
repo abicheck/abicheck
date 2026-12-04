@@ -40,6 +40,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from ..diff_helpers import bool_transition, make_change
+from ..model.availability import FactStatus
 from ..model.callback_noexcept import (
     direct_callback_exception_spec,
     direct_member_pointer_qualifiers,
@@ -95,6 +96,7 @@ def signature_of(entity: CanonicalEntity | None) -> FunctionSignature:
     def value(fact: Fact[Any]) -> Any:
         return fact.value if fact.is_present else None
 
+    pack_return = entity.resolved_pack_index_return
     return FunctionSignature(
         return_spelling=value(entity.return_type_spelling),
         param_types=value(entity.parameter_type_spellings),
@@ -111,7 +113,9 @@ def signature_of(entity: CanonicalEntity | None) -> FunctionSignature:
         exception_spec=value(entity.exception_spec),
         vtable_index=value(entity.vtable_index),
         resolved_pack_index_types=value(entity.resolved_pack_index_types),
-        resolved_pack_index_return=value(entity.resolved_pack_index_return),
+        resolved_pack_index_return=pack_return.value
+        if pack_return.status in (FactStatus.PRESENT, FactStatus.PARTIAL)
+        else None,
     )
 
 

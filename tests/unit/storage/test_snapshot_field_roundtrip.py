@@ -128,6 +128,7 @@ _MAX_DEPTH = 6
 _STR_DOMAINS: dict[str, tuple[str, ...]] = {
     "dependency_scope": ("filtered", "full"),
     "excluded_header_matching": tuple(sorted(KNOWN_MATCHING_RULES)),
+    "resolved_callable_type": ("int (*)(char) noexcept",),
 }
 _NO_AVOID: Any = object()
 
@@ -452,7 +453,7 @@ def _build_case(
     if value is _NO_AVOID:
         value = _nondefault_value(cls, fname)
     leaf = _construct(cls, {fname: value})
-    if cls is Function and fname == "module_export":
+    if cls is Function and fname in {"module_export", "resolved_pack_index_return"}:
         leaf.is_extern_c = True
     if cls.__name__ == "FieldInfo" and fname == "legacy_unit_bytes":
         # DWARF records a legacy storage unit only on a bit-field.

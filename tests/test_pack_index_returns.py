@@ -31,7 +31,7 @@ from abiforge.run.pack_index_returns import (
 )
 from abiforge.run.single_factors import run
 from tests._abicheck_subprocess import abicheck_command
-from tests.test_pack_index_callable import _standard
+from tests._callable_alias_reports import require_pack_index_standard
 
 
 def test_castxml_pack_return_tracks_ordered_alias_modifiers() -> None:
@@ -143,9 +143,9 @@ def test_pack_index_return_extension_discards_conflicting_declarations() -> None
     ],
 )
 def test_pack_index_return_compact_schedule(
-    tmp_path: Path, backend: str, mode: ReturnMode
+    tmp_path: Path, backend: str, mode: ReturnMode, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _standard(tmp_path, backend)
+    require_pack_index_standard(tmp_path, backend, monkeypatch)
     compact_root = tmp_path / "compact"
     compact_root.mkdir()
     full = replay(tmp_path, "clang++", backend, mode=mode)
@@ -173,9 +173,9 @@ def test_pack_index_return_compact_schedule(
     ],
 )
 def test_pack_index_returns_survive_live_and_saved_comparison(
-    tmp_path: Path, backend: str, mode: ReturnMode
+    tmp_path: Path, backend: str, mode: ReturnMode, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    standard = _standard(tmp_path, backend)
+    standard = require_pack_index_standard(tmp_path, backend, monkeypatch)
     flag = f"-std={standard}"
     roots = [tmp_path / name for name in ("before", "after", "same")]
     saved = [root / "snapshot.json" for root in roots]

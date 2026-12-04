@@ -1,11 +1,51 @@
 """Check callable alias reports from live headers and frozen snapshots."""
 
 import json
+import os
+import platform
+import shutil
 import subprocess
 
+import pytest
+
 from abicheck.storage.snapshot_codec import save_snapshot
+from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.run.single_factors import inspect, run
+from abiforge.run.toolchains import _identify, std_flag_for_driver
 from tests._abicheck_subprocess import abicheck_command
+
+
+def require_modern_clang(tmp_path, monkeypatch):
+    """Use the same supported Clang for the compiled oracle and the checker."""
+    if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
+        pytest.skip("requires Linux x86-64")
+    installed = _identify("clang++")
+    if installed and installed[0] == "clang" and installed[1] >= 19:
+        return
+    clang = shutil.which("clang-19")
+    clangxx = shutil.which("clang++-19")
+    if not clang or not clangxx:
+        pytest.skip("requires Clang 19 or newer")
+    drivers = tmp_path / "clang-drivers"
+    drivers.mkdir()
+    (drivers / "clang").symlink_to(clang)
+    (drivers / "clang++").symlink_to(clangxx)
+    monkeypatch.setenv("PATH", str(drivers), prepend=os.pathsep)
+
+
+def require_pack_index_standard(tmp_path, backend, monkeypatch):
+    require_modern_clang(tmp_path, monkeypatch)
+    if not shutil.which("nm") or (backend == "castxml" and not shutil.which("castxml")):
+        pytest.skip(f"requires nm and the {backend} header frontend")
+    standard = std_flag_for_driver("clang++", STANDARD_BY_NAME["c++26"])
+    if standard is None:
+        pytest.skip("clang++ cannot select C++26")
+    macros = run(
+        ["clang++", f"-std={standard}", "-dM", "-E", "-x", "c++", "-"], tmp_path, ""
+    ).stdout
+    if "#define __cpp_pack_indexing " not in macros:
+        pytest.skip("clang++ lacks C++26 pack indexing")
+    return standard
 
 
 def assert_callable_alias_reports(

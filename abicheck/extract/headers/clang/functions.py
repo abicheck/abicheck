@@ -569,7 +569,6 @@ def parse_functions(
         # boolean for its own extern-"C" bare-name normalization.
         is_const = bool(re.search(r"\bconst\b", quals))
         is_volatile = bool(re.search(r"\bvolatile\b", quals))
-        # Only this declaration's ellipsis makes the function variadic.
         is_variadic = bool(node.get("variadic"))
         vis, surface_facts = _visibility_and_surface_facts(
             exported_dynamic,
@@ -598,7 +597,9 @@ def parse_functions(
                 resolved_pack_index_return=pack_index_aliases.resolve_return(ret_type)
                 if is_extern_c and not entry.scope and pack_index_aliases
                 else None,
-                **rt,
+                return_type_identities_fact=rt["return_type_identities_fact"],
+                return_type_abi_fact=rt["return_type_abi_fact"],
+                return_by_value_fact=rt["return_by_value_fact"],
                 params=params,
                 visibility=vis,
                 **surface_facts,

@@ -3,39 +3,25 @@
 from __future__ import annotations
 
 import json
-import platform
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from abicheck.serialization import save_snapshot
-from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.model.pack_indexing import SHAPES
 from abiforge.run.pack_indexing import PROBE_SYMBOLS, _compile_release, replay
-from abiforge.run.single_factors import run
-from abiforge.run.toolchains import std_flag_for_driver
 from tests._abicheck_subprocess import abicheck_command
+from tests._callable_alias_reports import require_pack_index_standard
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ("clang", "castxml"))
 def test_concrete_pack_index_alias_survives_saved_compare(
-    tmp_path: Path, backend: str
+    tmp_path: Path, backend: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    tools = ("clang++", "nm", "castxml") if backend == "castxml" else ("clang++", "nm")
-    if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
-        shutil.which(tool) for tool in tools
-    ):
-        pytest.skip("requires the Linux x86-64 compiler and header frontend")
-    standard = std_flag_for_driver("clang++", STANDARD_BY_NAME["c++26"])
-    if standard is None:
-        pytest.skip("clang++ cannot select C++26")
+    standard = require_pack_index_standard(tmp_path, backend, monkeypatch)
     flag = f"-std={standard}"
-    macros = run(["clang++", flag, "-dM", "-E", "-x", "c++", "-"], tmp_path, "").stdout
-    if "#define __cpp_pack_indexing " not in macros:
-        pytest.skip("clang++ lacks C++26 pack indexing")
 
     receipt = replay(tmp_path, "clang++", backend)
     assert receipt["reference_scenarios"] == 64

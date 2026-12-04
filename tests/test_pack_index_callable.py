@@ -3,43 +3,25 @@
 from __future__ import annotations
 
 import json
-import platform
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from abicheck.storage.snapshot_codec import save_snapshot
-from abiforge.model.config import STANDARD_BY_NAME
 from abiforge.run.pack_index_callable import CONTROLS, PROFILES, compile_release, replay
 from abiforge.run.single_factors import run
-from abiforge.run.toolchains import std_flag_for_driver
 from tests._abicheck_subprocess import abicheck_command
+from tests._callable_alias_reports import require_pack_index_standard
 
 pytestmark = pytest.mark.integration
 
 
-def _standard(root: Path, backend: str) -> str:
-    tools = ("clang++", "castxml") if backend == "castxml" else ("clang++",)
-    if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
-        shutil.which(tool) for tool in tools
-    ):
-        pytest.skip("requires Clang and the selected header frontend on Linux x86-64")
-    standard = std_flag_for_driver("clang++", STANDARD_BY_NAME["c++26"])
-    if standard is None:
-        pytest.skip("clang++ cannot select C++26")
-    macros = run(
-        ["clang++", f"-std={standard}", "-dM", "-E", "-x", "c++", "-"], root, ""
-    ).stdout
-    if "#define __cpp_pack_indexing " not in macros:
-        pytest.skip("clang++ lacks C++26 pack indexing")
-    return standard
-
-
 @pytest.mark.parametrize("backend", ("clang", "castxml"))
-def test_pack_index_callable_schedule(tmp_path: Path, backend: str) -> None:
-    _standard(tmp_path, backend)
+def test_pack_index_callable_schedule(
+    tmp_path: Path, backend: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    require_pack_index_standard(tmp_path, backend, monkeypatch)
     reference = replay(tmp_path, "clang++", backend)
     compact_root = tmp_path / "compact"
     compact_root.mkdir()
@@ -51,9 +33,9 @@ def test_pack_index_callable_schedule(tmp_path: Path, backend: str) -> None:
 
 @pytest.mark.parametrize("backend", ("clang", "castxml"))
 def test_pack_index_callable_reported_types_compile(
-    tmp_path: Path, backend: str
+    tmp_path: Path, backend: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    standard = _standard(tmp_path, backend)
+    standard = require_pack_index_standard(tmp_path, backend, monkeypatch)
     flag = f"-std={standard}"
     releases = [tmp_path / side for side in ("before", "after", "same")]
     saved = [release / "snapshot.json" for release in releases]

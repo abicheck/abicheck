@@ -284,6 +284,7 @@ UNCOVERED: dict[str, str] = {
     "CanonicalEntity.callable_alias_target": "H1 lacks resolved callable chains.",
     "CanonicalEntity.nested_callable_alias_signature": "H1 lacks nested callables.",
     "CanonicalEntity.resolved_pack_index_types": _DECLARATION_PROJECTION,
+    "CanonicalEntity.resolved_pack_index_return": _DECLARATION_PROJECTION,
     "CanonicalEntity.return_pointer_depth": _DECLARATION_PROJECTION,
     "CanonicalEntity.return_type_spelling": _DECLARATION_PROJECTION,
     "CanonicalEntity.vtable_index": _DECLARATION_PROJECTION,

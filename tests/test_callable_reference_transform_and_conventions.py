@@ -10,7 +10,10 @@ from abiforge.run.callable_aliases import _build
 from abiforge.run.callable_reference_transform_and_conventions import replay
 from abiforge.run.nested_callable_aliases import check_alias_replay
 from abiforge.run.single_factors import inspect
-from tests._callable_alias_reports import assert_callable_alias_reports
+from tests._callable_alias_reports import (
+    assert_callable_alias_reports,
+    require_modern_clang,
+)
 
 
 def _require_clang(backend):
@@ -27,8 +30,10 @@ def _require_clang(backend):
 @pytest.mark.parametrize("conventions", [False, True], ids=["reference", "conventions"])
 @pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
 def test_reference_transform_and_conventions_follow_compiler(
-    tmp_path, backend, conventions, reduced
+    tmp_path, backend, conventions, reduced, monkeypatch
 ):
+    if conventions:
+        require_modern_clang(tmp_path, monkeypatch)
     _require_clang(backend)
     report = replay(
         tmp_path, "clang++", "c++17", backend, reduced=reduced, conventions=conventions
