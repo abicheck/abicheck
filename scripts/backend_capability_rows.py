@@ -363,10 +363,9 @@ LEADING_ROWS: tuple[FactRow, ...] = (
             "prefilter (`extract/headers/clang/explicit_instantiation.py`); "
             "PARTIAL because a class-template scope is spelled by its bare name, "
             "so two instances of one template in a translation unit read "
-            "UNSUPPORTED. castxml records only an explicit specialization (its "
-            "template<> line, `castxml/explicit_instantiation.py`); an explicit "
-            "instantiation carries the primary template's line in castxml, so it "
-            "reads as NOT_COLLECTED there."
+            "UNSUPPORTED. Template-enabled CastXML reports the instantiation kind "
+            "directly. With older producers only an explicit specialization "
+            "is recognizable from its template<> line."
         ),
     ),
     FactRow(

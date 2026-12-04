@@ -82,6 +82,7 @@ from .probe import (
     _castxml_cpp_retry_allowed,
     _validate_castxml_output,
     castxml_dump_excluding_unparseable,
+    castxml_supports_templates,
     check_scan_deadline,
     record_unparseable_headers,
     run_castxml,
@@ -218,6 +219,7 @@ def castxml_dump(
     _selected_meta_out: list[tuple[str, bool]] | None = None,
     exported_symbols: frozenset[str] = frozenset(),
     _coordinated: bool = False,
+    _template_capability: bool | None = None,
     _expected_acquisition_key: str | None = None,
     run: CastxmlRunner = run_castxml,
     check_deadline: Callable[[], None] = check_scan_deadline,
@@ -240,6 +242,9 @@ def castxml_dump(
     force_cpp = _resolve_force_cpp(
         lang, headers, gcc_options, gcc_option_tokens, exported_symbols
     )
+    # The key, coordinated producer and parse must share the same probe result.
+    if _template_capability is None and force_cpp:
+        _template_capability = castxml_supports_templates(castxml_bin)
     force_cpp20 = force_cpp and _detect_cpp20_headers(headers)
     resolved_compiler = compiler
     if not force_cpp and not gcc_path and not gcc_prefix:
@@ -277,6 +282,7 @@ def castxml_dump(
             force_cpp=force_cpp,
             force_cpp20=force_cpp20,
             invocation_tool=(cc_bin, cc_id, castxml_bin),
+            castxml_templates=bool(_template_capability),
         )
 
     key = _make_key()
@@ -348,6 +354,7 @@ def castxml_dump(
                 _selected_meta_out=produced_meta,
                 exported_symbols=exported_symbols,
                 _coordinated=True,
+                _template_capability=_template_capability,
                 _expected_acquisition_key=key,
                 run=run,
                 check_deadline=check_deadline,
@@ -394,6 +401,7 @@ def castxml_dump(
                 gcc_options=gcc_options,
                 gcc_option_tokens=gcc_option_tokens,
                 force_cpp=force_cpp,
+                castxml_templates=bool(_template_capability),
                 castxml_bin=castxml_bin,
                 run=run,
                 dep_args=parse_deps.args,
@@ -421,6 +429,7 @@ def castxml_dump(
                     gcc_options=gcc_options,
                     gcc_option_tokens=gcc_option_tokens,
                     force_cpp=True,
+                    castxml_templates=castxml_supports_templates(castxml_bin),
                     castxml_bin=castxml_bin,
                     run=run,
                     dep_args=parse_deps.args,
@@ -487,6 +496,7 @@ def _run_castxml_attempt(
     gcc_options: str | None,
     gcc_option_tokens: tuple[str, ...] = (),
     force_cpp: bool,
+    castxml_templates: bool = False,
     castxml_bin: str = "castxml",
     run: CastxmlRunner = run_castxml,
     dep_args: Callable[[], list[str]] = list,
@@ -520,6 +530,7 @@ def _run_castxml_attempt(
         gcc_option_tokens=gcc_option_tokens,
         force_cpp=force_cpp,
         force_cpp20=force_cpp20,
+        castxml_templates=castxml_templates,
         castxml_bin=castxml_bin,
     )
     # The depfile request rides only on the parse run, not on the

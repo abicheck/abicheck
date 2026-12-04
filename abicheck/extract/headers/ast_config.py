@@ -116,6 +116,7 @@ def _cache_key(
     force_cpp20: bool = False,
     frontend_context: str = "host",
     invocation_tool: tuple[str, ...] = (),
+    castxml_templates: bool = False,
 ) -> str:
     if backend == "castxml":
         return _castxml_store_key(
@@ -136,6 +137,7 @@ def _cache_key(
             force_cpp=force_cpp,
             force_cpp20=force_cpp20,
             invocation_tool=invocation_tool,
+            castxml_templates=castxml_templates,
         )
     h = hashlib.sha256()
     h.update(f"backend={backend}".encode())
@@ -251,6 +253,7 @@ def _castxml_store_key(
     force_cpp: bool | None,
     force_cpp20: bool,
     invocation_tool: tuple[str, ...],
+    castxml_templates: bool,
 ) -> str:
     """The castxml entry key: a content-addressed parse-store key (Phase 6).
 
@@ -303,6 +306,7 @@ def _castxml_store_key(
                 force_cpp=bool(force_cpp),
                 force_cpp20=force_cpp20,
                 system_includes=system_includes,
+                castxml_templates=castxml_templates,
             )
         )
     return content_key(parts)
@@ -342,6 +346,7 @@ def _invocation_digest(
     force_cpp: bool,
     force_cpp20: bool,
     system_includes: tuple[str, ...],
+    castxml_templates: bool = False,
 ) -> str:
     """Hash the aggregate header and command line a run would use.
 
@@ -386,6 +391,7 @@ def _invocation_digest(
             force_cpp=force_cpp,
             force_cpp20=force_cpp20,
             castxml_bin=castxml_bin,
+            castxml_templates=castxml_templates,
         )
     h = hashlib.sha256(text.encode())
     h.update("\0".join(argv).encode())
@@ -680,6 +686,7 @@ def _build_castxml_command(
     force_cpp: bool = False,
     force_cpp20: bool = False,
     castxml_bin: str = "castxml",
+    castxml_templates: bool = False,
 ) -> list[str]:
     """Build the castxml command line."""
     # CastXML needs its language-specific compiler-emulation id in C mode.
@@ -733,6 +740,7 @@ def _build_castxml_command(
     return [
         castxml_bin,
         "--castxml-output=1",
+        *(["--castxml-templates=1"] if force_cpp and castxml_templates else []),
         f"--castxml-cc-{castxml_cc_id}",
         *emulated_compiler_command(cc_bin, castxml_cc_id, cmd),
         *cmd,
