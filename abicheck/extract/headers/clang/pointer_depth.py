@@ -39,13 +39,13 @@ def _pointer_depth(type_str: str) -> int:
     group = _declarator_group(type_str)
     if group is not None:
         # In a supported method pointer returning a callback, the surrounding
-        # group belongs to the result. The parameter has no ordinary pointer layers.
+        # group belongs to the result. Count the parameter's own outer pointer.
         if (
             "(" in group
             and "::*" in group
-            and direct_member_pointer_parameter(type_str) is not None
+            and (member := direct_member_pointer_parameter(type_str)) is not None
         ):
-            return 0
+            return int(member.outer_indirection == "*")
         # ``R (*)(A)`` / ``T (**)[N]``: castxml's type graph is PointerType
         # nodes over the FunctionType/ArrayType, so only the ``*``s of the
         # parenthesised declarator count -- not the return type's, and not a

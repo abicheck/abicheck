@@ -133,6 +133,7 @@ def expected_types(release: Release) -> dict[str, str]:
         "invoke_callback_transport": callback_transport_type(release),
         "read_named_array_value": f"const {elements}::Record (api::D::*)[{extent}]",
         "read_named_scalar_value": f"const {elements}::Record {owner}::*",
+        "read_named_scalar_indirect": f"const {elements}::Record {owner}::*const *",
     }
 
 
@@ -193,6 +194,10 @@ def build(
         ),
         "read_named_array_value": ("NamedRecord", "NamedArrayValueArgument"),
         "read_named_scalar_value": ("NamedScalarValue", "NamedScalarValueArgument"),
+        "read_named_scalar_indirect": (
+            "NamedScalarValue const*",
+            "NamedScalarIndirectArgument",
+        ),
     }
     aliases = {fn: f"api::{whole_alias}" for fn, (_, whole_alias) in params.items()}
     public = aliases
@@ -209,6 +214,9 @@ def build(
         # A second leading :: would attach to the preceding nominal leaf.
         public["read_named_scalar"] = types["read_named_scalar"]
         public["read_named_scalar_value"] = types["read_named_scalar_value"] + "const"
+        public["read_named_scalar_indirect"] = (
+            types["read_named_scalar_indirect"] + "const"
+        )
         public["invoke_named"] = public["invoke_named"].replace(
             "::Code,", "::Code const,"
         )
@@ -363,6 +371,7 @@ using NamedCodeArgument = NamedCode&&;
 using ScalarArgument = Scalar const&;
 using NamedScalarValue = const {elements}::Record Owner::*;
 using NamedScalarValueArgument = NamedScalarValue;
+using NamedScalarIndirectArgument = NamedScalarValue const*;
 using NamedMethodArgument = NamedMethod const&;
 using InnerMethodArgument = InnerMethod const&;
 using ResultMethodArgument = ResultMethod&&;
@@ -417,6 +426,7 @@ namespace late_element {{ struct Record {{ int marker; }}; }}
         "api::D receiver; return (receiver.*value)(3, *saved_reference_callback, 11);",
         f"return (api::D{{}}.*value)[{extent - 1}].marker;",
         "return (api::Owner{}.*value).marker;",
+        "return (api::Owner{}.*(*value)).marker;",
     )
     provider = "\n".join(
         f'extern "C" int {fn}({param} value) {{ {body} }}'
@@ -559,7 +569,8 @@ int main() {{
     set_probe_reference(&reference_callback);
     api::TransportMethod transport_method = &api::D::relay_transport;
     api::NamedScalarValue scalar_value = &api::Owner::{named_member}_scalar;
-    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
+    api::NamedScalarValue const indirect_scalar = scalar_value;
+    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
                 read_category(static_cast<api::CategoryArgument>(category)),
                 invoke_exception(static_cast<api::ExceptionArgument>(exception)),
                 read_array(array), read_matrix(static_cast<api::MatrixArgument>(matrix)),
@@ -572,7 +583,7 @@ int main() {{
                 invoke_callback(callback_method), callback_result, reference_result,
                 invoke_callback_reference_argument(reference_callback_method),
                 invoke_callback_transport(transport_method), read_named_array_value(named_record),
-                read_named_scalar_value(scalar_value));
+                read_named_scalar_value(scalar_value), read_named_scalar_indirect(&indirect_scalar));
 }}
 """,
     )
@@ -678,6 +689,7 @@ def replay(
                 83 if old.method else 112,
                 83 if old.method else 112,
                 named_record_values[old.field][old.method],
+                named_scalar_values[old.field][old.method],
                 named_scalar_values[old.field][old.method],
             )
             if client != expected:

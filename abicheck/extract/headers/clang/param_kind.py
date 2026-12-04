@@ -63,9 +63,9 @@ def param_kind(type_str: str) -> ParamKind:
     ``the stale 'param_kind' fact family (model.snapshot_reliability)``).
     """
     if (member := direct_member_pointer_parameter(type_str)) is not None:
-        if member.outer_ref == "&&":
+        if member.outer_indirection == "&&":
             return ParamKind.RVALUE_REF
-        return ParamKind.REFERENCE if member.outer_ref else ParamKind.POINTER
+        return ParamKind.REFERENCE if member.is_reference else ParamKind.POINTER
     bracket = 0
     last: str | None = None
     i = 0

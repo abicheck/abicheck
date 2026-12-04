@@ -333,11 +333,17 @@ def _render(
 def render_member_pointer_parameter(
     node: dict[str, Any], named_types: dict[str, str], *, by_value: bool = False
 ) -> str | None:
-    """Render a member pointer through one reference, or a supported value."""
+    """Render a supported member pointer with at most one outer indirection."""
     outer, cv = _unwrap(node)
     children = ast_inner(outer)
     value_kind = None
+    ordinary_pointer = by_value and outer.get("kind") == "PointerType"
     if by_value:
+        if ordinary_pointer:
+            if len(children) != 1:
+                return None
+            outer, _ = _unwrap(children[0])
+            children = ast_inner(outer)
         if outer.get("kind") != "MemberPointerType" or len(children) != 2:
             return None
         value_kind = _unwrap(children[-1])[0].get("kind")
@@ -353,6 +359,7 @@ def render_member_pointer_parameter(
     rendered = _render(node, named_types, parameter=by_value)
     if (
         value_kind == "FunctionProtoType"
+        and not ordinary_pointer
         and rendered is not None
         and rendered.callable_depth < 2
     ):

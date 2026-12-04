@@ -16,10 +16,11 @@ from .callable_alias_types import member_pointer_owner_id, named_type_declaratio
 from .lexical_declarations import LexicalDeclarationIndex
 from .nested_callable_aliases import render_member_pointer_parameter
 
-_ALIAS_REFERENCE = re.compile(
+_ALIAS_WRAPPER = re.compile(
     r"(?P<before>(?:(?:const|volatile)\s+)*)"
     r"(?P<alias>(?:::)?[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)"
-    r"(?P<after>(?:\s+(?:const|volatile)\b)*)\s*(?P<ref>&&?)"
+    r"(?P<after>(?:\s+(?:const|volatile)\b)*)\s*"
+    r"(?:(?P<ref>&&?)|(?P<pointer>\*)\s*(?:(?:const|volatile)\b\s*)*)"
 )
 _REFERENCE_KIND = {"&": "LValueReferenceType", "&&": "RValueReferenceType"}
 _RECORD_KINDS = {"CXXRecordDecl", "RecordDecl"}
@@ -103,11 +104,11 @@ class MemberPointerReferences:
             return (
                 direct.spelling
                 if direct is not None
-                and bool(direct.outer_ref) != by_value
+                and direct.is_reference != by_value
                 and (not by_value or callable_pointer_type(direct.spelling) is None)
                 else None
             )
-        if not alias_id and (by_value or not spelling.endswith("&")):
+        if not alias_id and "*" not in spelling and not spelling.endswith("&"):
             return None
         if not self._indexed:
             self._index_aliases()
@@ -122,8 +123,8 @@ class MemberPointerReferences:
             )
         if scope or function.get("parentDeclContextId"):
             return None
-        match = _ALIAS_REFERENCE.fullmatch(spelling)
-        if match is None:
+        match = _ALIAS_WRAPPER.fullmatch(spelling)
+        if match is None or bool(match["pointer"]) != by_value:
             return None
         name = tuple(match["alias"].removeprefix("::").split("::"))
         named = self._direct.get(name)
@@ -145,6 +146,10 @@ class MemberPointerReferences:
                 "inner": [target],
             }
         return render_member_pointer_parameter(
-            {"kind": _REFERENCE_KIND[match["ref"]], "inner": [target]},
+            {
+                "kind": "PointerType" if by_value else _REFERENCE_KIND[match["ref"]],
+                "inner": [target],
+            },
             self._named_types,
+            by_value=by_value,
         )

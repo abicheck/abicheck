@@ -23,7 +23,8 @@ _INDIRECT_LEAF = re.compile(
     rf"(?P<target>{_ATOM})\s*(?:(?P<reference>&&?)|\*\s*(?P<pointer_cv>{_CV}))"
 )
 _MEMBER_SLOT = (
-    rf"(?P<owner>{_QUALIFIED_NAME})::\s*\*\s*(?P<value_cv>{_CV})(?P<outer_ref>&&?)?"
+    rf"(?P<owner>{_QUALIFIED_NAME})::\s*\*\s*(?P<value_cv>{_CV})"
+    rf"(?:(?P<outer_ref>&&?)|(?P<outer_pointer>\*)\s*{_CV})?"
 )
 _DATA_PARAMETER = re.compile(rf"{_BASE}\s+{_MEMBER_SLOT}")
 _FIXED_BOUND = r"\[\s*[1-9][0-9]*\s*\]"
@@ -49,9 +50,13 @@ _CALLBACK_RESULT_REFERENCE = re.compile(
 
 class DirectMemberPointerParameter(NamedTuple):
     owner: str
-    outer_ref: str
+    outer_indirection: str
     spelling: str
     named_types: tuple[str, ...] = ()
+
+    @property
+    def is_reference(self) -> bool:
+        return self.outer_indirection in {"&", "&&"}
 
 
 def _builtin(spelling: str) -> str | None:
@@ -148,7 +153,7 @@ def _callback_argument(spelling: str) -> tuple[str, tuple[str, ...]] | None:
 def direct_member_pointer_parameter(
     spelling: str,
 ) -> DirectMemberPointerParameter | None:
-    """Read a supported member pointer by value or through one outer reference.
+    """Read a supported member pointer with at most one outer indirection.
 
     The caller must establish the owner and all named leaves. An unknown
     outer array bound and positive fixed bounds stay in declarator order.
@@ -173,17 +178,17 @@ def direct_member_pointer_parameter(
     base, name = leaf
     named_types: tuple[str, ...] = (name,) if name is not None else ()
     owner = match["owner"].removeprefix("::")
-    outer_ref = match["outer_ref"] or ""
-    value_cv = _cv(match["value_cv"]) if outer_ref else ""
-    pointer = f"{owner}::*" + (f"{value_cv} " if value_cv else "") + outer_ref
+    outer = match["outer_ref"] or match["outer_pointer"] or ""
+    value_cv = _cv(match["value_cv"]) if outer else ""
+    pointer = f"{owner}::*" + (f"{value_cv} " if value_cv else "") + outer
     if array is not None:
         bounds = "".join(array["bounds"].split())
         return DirectMemberPointerParameter(
-            owner, outer_ref, f"{base} ({pointer}){bounds}", named_types
+            owner, outer, f"{base} ({pointer}){bounds}", named_types
         )
     if method is None:
         return DirectMemberPointerParameter(
-            owner, outer_ref, f"{base} {pointer}", named_types
+            owner, outer, f"{base} {pointer}", named_types
         )
     parsed_arguments = _arguments(method["args"], allow_callback=True)
     if parsed_arguments is None:
@@ -211,14 +216,14 @@ def direct_member_pointer_parameter(
         )
         return DirectMemberPointerParameter(
             owner,
-            outer_ref,
+            outer,
             f"{base} ({indirection}{prototype})({written}){spec}",
             named_types + callback_names,
         )
     separator = "" if base.endswith(("*", "&")) else " "
     return DirectMemberPointerParameter(
         owner,
-        outer_ref,
+        outer,
         f"{base}{separator}{prototype}",
         named_types,
     )

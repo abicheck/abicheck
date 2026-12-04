@@ -303,7 +303,7 @@ class TypeIdentityIndex:
             if direct is None:
                 return facts
             facts["member_pointer_owner"] = direct.owner
-            if direct.outer_ref:
+            if direct.is_reference:
                 facts["resolved_member_pointer_reference"] = direct.spelling
             elif callable_pointer_type(direct.spelling) is None:
                 facts["resolved_member_pointer_type"] = direct.spelling

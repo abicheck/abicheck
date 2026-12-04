@@ -446,6 +446,14 @@ in different namespaces. Top-level const on the member-pointer value
 is erased. The field remains const-qualified in both spellings. The
 frozen client passes a compatible pointer to each matching provider,
 which reads a distinct marker in each state.
+The outer-pointer control preserves one ordinary pointer around a
+data-member pointer. It independently varies the nominal field type
+and owning class. Const qualification on the inner member pointer
+survives all three spellings. The direct declaration also spells
+top-level const on the outer pointer, which is erased from the
+parameter type. The frozen client passes the address of a real
+member pointer, and the provider dereferences it to read the
+selected member.
 Snapshots without the optional type evidence need a new extraction to gain it.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerReferenceAliases.lean)
@@ -474,6 +482,11 @@ and needs 16 directed endpoint pairs. Its two axes are the nominal
 element type and the fixed array extent.
 The non-array control needs 16 directed endpoint pairs for
 its four types, selected independently by the field type and owning class.
+The outer-pointer control also needs 16 directed endpoint pairs for
+its four exact types with the inner const qualification held fixed.
+In a separate C-linkage probe, changing only the inner const reports a
+source break for direct spellings. The same change through aliases
+still has a separate source-API coverage obligation.
 Sixteen of 144 ordered comparisons are
 necessary and sufficient to preserve the exact old and new parameter types,
 changed exports and available runtime observations. The theorem holds for

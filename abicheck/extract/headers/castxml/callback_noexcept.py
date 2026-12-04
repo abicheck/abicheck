@@ -78,7 +78,12 @@ def _clang_parameters(
                         yield slot, callable_alias_target(param)
                         continue
                     spelling = info.get("qualType", "")
-                    if kind in {"DataMemberPointer", "MethodType", "MethodAlias"}:
+                    if kind in {
+                        "DataMemberPointer",
+                        "IndirectMemberPointer",
+                        "MethodType",
+                        "MethodAlias",
+                    }:
                         if (
                             kind == "MethodType"
                             and (
@@ -108,6 +113,21 @@ def _clang_parameters(
             yield from _clang_parameters(
                 node, keys, target_triple, references, (*scope, name) if name else scope
             )
+
+
+def _is_member_pointer(target: Element, index: dict[str, Element]) -> bool:
+    for _ in range(12):
+        if target.tag == "OffsetType":
+            return True
+        child = index.get(target.get("type", ""))
+        if child is None:
+            return False
+        if target.tag == "PointerType":
+            return child.tag == "MethodType"
+        if target.tag not in {"CvQualifiedType", "Typedef", "ElaboratedType"}:
+            return False
+        target = child
+    return False
 
 
 def _callback_parameters(
@@ -156,6 +176,8 @@ def _callback_parameters(
                     kind = "MethodAlias" if aliased else target.tag
                 elif include_functions and target.tag == "FunctionType":
                     kind = "Typedef" if aliased else target.tag
+                elif _is_member_pointer(target, index):
+                    kind = "IndirectMemberPointer"
             if kind is not None:
                 yield (
                     f"{fn.get('id')}:{i}",
@@ -193,6 +215,7 @@ def resolve_callback_noexcept(
             kind
             in {
                 "DataMemberPointer",
+                "IndirectMemberPointer",
                 "MemberPointerReference",
                 "MethodType",
                 "MethodAlias",

@@ -87,6 +87,9 @@ def test_member_pointer_reference_aliases_live_and_saved(
         assert scalar_value.member_pointer_owner == (
             "control::D" if release.method else "api::D"
         )
+        indirect = snapshot.function_map["read_named_scalar_indirect"].params[0]
+        assert (indirect.kind, indirect.pointer_depth) == (ParamKind.POINTER, 1)
+        assert indirect.member_pointer_owner == scalar_value.member_pointer_owner
         earlier = snapshot.function_map["earlier_element"].params[0]
         assert earlier.resolved_member_pointer_reference in (
             None,
