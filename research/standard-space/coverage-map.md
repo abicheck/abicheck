@@ -339,35 +339,43 @@ python -m abiforge.run.member_pointer_base_adjustment references.json --backend 
 The reference-alias replay compares three spellings on stable ELF exports.
 It uses the whole parameter alias `api::FieldArgument`, a reference around the
 member-pointer alias `api::Field const&`, and a fully spelled declarator
-`int ::api::D::*const &`. A frozen executable imports all four exports. The
+`int ::api::D::*const &`. A frozen executable imports all eight exports. The
 compiler checks their exact function types, and the frozen client produces
-the same values through all three spellings whenever the effective types agree. The other
-transitions compare the compiler-confirmed declarations and report the changed
+the same values through all three spellings whenever the effective types
+agree. The other transitions compare the declarations and report the changed
 export identities without running a mismatched call.
 
 Clang follows the parameter's alias ID, resolves an earlier named member-pointer
 alias under a reference, or recognizes a simple fully spelled declarator at
 file scope. The last path checks the owner against visible named records and
-requires builtin data-member, result and argument types. CastXML uses its
+requires builtin data-member, array element, result and argument types. It
+retains every positive fixed array bound in order. CastXML uses its
 structural reference kind and Clang's complete type joined to the same
 export parameter, which preserves the method qualifiers the XML can omit.
 Clang counts ordinary pointer levels separately from `::*` and distinguishes
 the outer reference from a method ref-qualifier. Live and saved comparisons
 retain the field type, method owner, outer reference category, method
-ref-qualifier and exception specification findings. Snapshots without the
-optional type evidence need a new extraction to gain it.
+ref-qualifier and exception specification findings. The array controls retain
+element type, owner, extent, dimension order and rank on stable record layouts.
+For the same six initial elements, `[2][3]` and `[3][2]` return 37 and 31 at
+`[1][0]` in matched calls. The `[6]` and `[2][3]` control returns 41 from the
+same flat position with both types, and the checker still reports the rank
+change. Snapshots without the optional type evidence need a new extraction
+to gain it.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerReferenceAliases.lean)
-compares two independent semantic edits, the field type and the state of the
-other three controls, across the three spellings on each release. Changes to
-the owner, outer reference category and method qualifiers affect separate
-exports and share a state bit in this replay. Sixteen of 144 ordered comparisons are
+compares two independent state bits across the three spellings on each
+release. One changes the scalar and array element types. The other changes
+array shape, owners, outer reference category and method qualifiers. Both
+bits reach the one-dimensional array control, which exercises all four
+element-type and extent combinations. Sixteen of 144 ordered comparisons are
 necessary and sufficient to preserve the exact old and new parameter types,
 changed exports and available runtime observations. The reduction is scoped
 to this schedule. The full and compact observations match in all 18 tested
 configurations across GCC 14, Clang 19, Clang 22, C++17, C++20, C++23 and both
-header readers on Linux x86-64. Dependent or complex fully spelled types,
-additional indirection and by-value transport require separate evidence.
+header readers on Linux x86-64. Independently varying the controls that share
+a state bit, unknown bounds, complex or dependent leaf types, additional
+indirection and by-value transport require separate evidence.
 
 ```sh
 python -m abiforge.run.member_pointer_reference_aliases full.json --backend clang

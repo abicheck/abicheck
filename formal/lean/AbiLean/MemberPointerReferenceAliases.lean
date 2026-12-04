@@ -2,8 +2,8 @@ import AbiLean.PackIndexArrayReturns
 
 namespace AbiLean.MemberPointerReferenceAliases
 
-/- The field and method edits reuse the two-axis schedule. Each release has
-   three declarator spellings with the same semantic types. -/
+/- The element type and the state of the method and array controls reuse the
+   two-axis schedule. Three spellings share the same semantic types. -/
 open AbiLean.PackIndexArrayReturns
 
 inductive Spelling where
@@ -40,12 +40,19 @@ def parameters (state : State) : List String :=
   if state.2 then
     [if state.1 then "long api::D::*const &" else "int api::D::*const &",
       "int (control::D::*const &)(int) const", "int api::D::*&&",
-      "int (api::D::*&&)() const && noexcept"]
+      "int (api::D::*&&)() const && noexcept",
+      if state.1 then "long (api::D::*const &)[3]" else "int (api::D::*const &)[3]",
+      "int (api::D::*&&)[3][2]", "int (api::D::*const &)[2][3]",
+      "int (control::D::*&)[2]"]
   else
     [if state.1 then "long api::D::*const &" else "int api::D::*const &",
-      "int (api::D::*const &)(int) const", "int api::D::*&", "int (api::D::*&&)() const &"]
+      "int (api::D::*const &)(int) const", "int api::D::*&", "int (api::D::*&&)() const &",
+      if state.1 then "long (api::D::*const &)[2]" else "int (api::D::*const &)[2]",
+      "int (api::D::*&&)[2][3]", "int (api::D::*const &)[6]", "int (api::D::*&)[2]"]
 
-def names : List String := ["read_field", "invoke_owner", "read_category", "invoke_exception"]
+def names : List String :=
+  ["read_field", "invoke_owner", "read_category", "invoke_exception",
+    "read_array", "read_matrix", "read_rank", "read_array_owner"]
 
 def projected (key : Key) : List String × List String × List String × Option (List Nat) :=
   let before := parameters key.1
@@ -53,7 +60,9 @@ def projected (key : Key) : List String × List String × List String × Option 
   let changed := ((List.zip names (List.zip before after)).filter
     (fun (_, old, new) => old != new)).map Prod.fst
   let client := if before == after then
-    some [if key.1.1 then 37 else 23, if key.1.2 then 31 else 23, 23, 23] else none
+    some [if key.1.1 then 37 else 23, if key.1.2 then 31 else 23, 23, 23,
+      if key.1.2 then 37 else 23, if key.1.2 then 31 else 37, 41,
+      if key.1.2 then 31 else 23] else none
   (before, after, changed, client)
 
 def observe (row : Scenario) := projected (layout row)

@@ -41,11 +41,18 @@ def expected_types(release: Release) -> dict[str, str]:
     owner = "control::D" if release.method else "api::D"
     category = "&&" if release.method else "&"
     spec = " noexcept" if release.method else ""
+    extent = 3 if release.method else 2
+    matrix = "[3][2]" if release.method else "[2][3]"
+    rank = "[2][3]" if release.method else "[6]"
     return {
         "read_field": f"{field} api::D::*const &",
         "invoke_owner": f"int ({owner}::*const &)(int) const",
         "read_category": f"int api::D::*{category}",
         "invoke_exception": f"int (api::D::*&&)() const {category}{spec}",
+        "read_array": f"{field} (api::D::*const &)[{extent}]",
+        "read_matrix": f"int (api::D::*&&){matrix}",
+        "read_rank": f"int (api::D::*const &){rank}",
+        "read_array_owner": f"int ({owner}::*&)[2]",
     }
 
 
@@ -57,11 +64,19 @@ def build(
     owner = "::control::D" if release.method else "D"
     category = "&&" if release.method else "&"
     spec = " noexcept" if release.method else ""
+    extent = 3 if release.method else 2
+    matrix = "[3][2]" if release.method else "[2][3]"
+    rank = "[2][3]" if release.method else "[6]"
+    rank_index = "[1][1]" if release.method else "[4]"
     params = {
         "read_field": ("Field const&", "FieldArgument"),
         "invoke_owner": ("Method const&", "OwnerArgument"),
         "read_category": (f"BaseField{category}", "CategoryArgument"),
         "invoke_exception": ("ExceptionMethod&&", "ExceptionArgument"),
+        "read_array": ("Array const&", "ArrayArgument"),
+        "read_matrix": ("Matrix&&", "MatrixArgument"),
+        "read_rank": ("Rank const&", "RankArgument"),
+        "read_array_owner": ("OwnerArray&", "ArrayOwnerArgument"),
     }
     aliases = {fn: f"api::{whole_alias}" for fn, (_, whole_alias) in params.items()}
     public = aliases
@@ -78,11 +93,22 @@ def build(
     header = root / "api.hpp"
     header.write_text(
         f"""#pragma once
-namespace control {{ struct D {{ int read(int) const {{ return 31; }} }}; }}
+namespace control {{ struct D {{
+    int owner_values[2] = {{11, 31}};
+    int read(int) const {{ return 31; }}
+}}; }}
 namespace api {{
 struct D {{
     int value = 23;
     long wide = 37;
+    int narrow2[2] = {{11, 23}};
+    int narrow3[3] = {{11, 23, 37}};
+    long wide2[2] = {{11, 23}};
+    long wide3[3] = {{11, 23, 37}};
+    int matrix23[2][3] = {{{{11, 23, 31}}, {{37, 41, 43}}}};
+    int matrix32[3][2] = {{{{11, 23}}, {{31, 37}}, {{41, 43}}}};
+    int flat[6] = {{11, 23, 31, 37, 41, 43}};
+    int owner_values[2] = {{11, 23}};
     int read(int) const {{ return value; }}
     int qualified() const & noexcept {{ return value; }}
     int qualified() const && noexcept {{ return value; }}
@@ -96,6 +122,14 @@ using FieldArgument = Field const&;
 using OwnerArgument = Method const&;
 using CategoryArgument = BaseField{category};
 using ExceptionArgument = ExceptionMethod&&;
+using Array = {field} (D::*)[{extent}];
+using Matrix = int (D::*){matrix};
+using Rank = int (D::*){rank};
+using OwnerArray = int (Owner::*)[2];
+using ArrayArgument = Array const&;
+using MatrixArgument = Matrix&&;
+using RankArgument = Rank const&;
+using ArrayOwnerArgument = OwnerArray&;
 }}
 {declarations}
 """,
@@ -108,6 +142,10 @@ using ExceptionArgument = ExceptionMethod&&;
         "return (api::D{}.*value)();"
         if release.method
         else "api::D receiver; return (receiver.*value)();",
+        f"return static_cast<int>((api::D{{}}.*value)[{extent - 1}]);",
+        "return (api::D{}.*value)[1][0];",
+        f"return (api::D{{}}.*value){rank_index};",
+        "return (api::Owner{}.*value)[1];",
     )
     provider = "\n".join(
         f'extern "C" int {fn}({param} value) {{ {body} }}'
@@ -125,7 +163,11 @@ using ExceptionArgument = ExceptionMethod&&;
         f"static_assert(__is_same(decltype(&{fn}), int (*)({type_})));"
         for fn, type_ in expected_types(release).items()
     ]
+    # Keep the owner's layout fixed so signatures can be checked independently.
     field_member = "wide" if release.field else "value"
+    array_member = f"{'wide' if release.field else 'narrow'}{extent}"
+    matrix_member = "matrix32" if release.method else "matrix23"
+    rank_member = "matrix23" if release.method else "flat"
     run(
         [*common, "-L.", "-lprobe", "-o", "client"],
         root,
@@ -137,9 +179,15 @@ int main() {{
     api::Method method = &api::Owner::read;
     api::BaseField category = &api::D::value;
     api::ExceptionMethod exception = &api::D::qualified;
-    std::printf("%d %d %d %d\\n", read_field(field), invoke_owner(method),
+    api::Array array = &api::D::{array_member};
+    api::Matrix matrix = &api::D::{matrix_member};
+    api::Rank rank = &api::D::{rank_member};
+    api::OwnerArray owner_array = &api::Owner::owner_values;
+    std::printf("%d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
                 read_category(static_cast<api::CategoryArgument>(category)),
-                invoke_exception(static_cast<api::ExceptionArgument>(exception)));
+                invoke_exception(static_cast<api::ExceptionArgument>(exception)),
+                read_array(array), read_matrix(static_cast<api::MatrixArgument>(matrix)),
+                read_rank(rank), read_array_owner(owner_array));
 }}
 """,
     )
@@ -212,7 +260,16 @@ def replay(
         client = None
         if not changed:
             client = observe_client(paths[old], paths[new])
-            expected = (37 if old.field else 23, 31 if old.method else 23, 23, 23)
+            expected = (
+                37 if old.field else 23,
+                31 if old.method else 23,
+                23,
+                23,
+                37 if old.method else 23,
+                31 if old.method else 37,
+                41,
+                31 if old.method else 23,
+            )
             if client != expected:
                 raise ValueError(
                     f"{old} -> {new}: unexpected frozen client values {client}"

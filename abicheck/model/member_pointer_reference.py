@@ -13,6 +13,10 @@ _BUILTIN = r"[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*"
 _CV = r"(?:(?:const|volatile)\b\s*)*"
 _SLOT = rf"(?P<owner>{_OWNER})::\s*\*\s*(?P<value_cv>{_CV})(?P<outer_ref>&&?)"
 _DATA_REFERENCE = re.compile(rf"(?P<base>{_BUILTIN})\s+{_SLOT}")
+_BOUND = r"\[\s*([1-9][0-9]*)\s*\]"
+_ARRAY_REFERENCE = re.compile(
+    rf"(?P<base>{_BUILTIN})\s*\(\s*{_SLOT}\s*\)(?P<bounds>(?:\s*{_BOUND})+)"
+)
 _METHOD_REFERENCE = re.compile(
     rf"(?P<base>{_BUILTIN})\s*\(\s*{_SLOT}\s*\)\s*"
     rf"\((?P<args>[^()]*)\)\s*(?P<method_cv>{_CV})(?P<method_ref>&&?)?"
@@ -58,17 +62,24 @@ def direct_member_pointer_reference(
     """Read a single outer reference with a named owner and builtin leaves.
 
     The caller must separately establish which record the owner names.
+    Array members require positive fixed bounds, in declarator order.
     """
     if "::*" not in spelling:
         return None
     method = _METHOD_REFERENCE.fullmatch(spelling)
-    match = method or _DATA_REFERENCE.fullmatch(spelling)
+    array = _ARRAY_REFERENCE.fullmatch(spelling) if method is None else None
+    match = method or array or _DATA_REFERENCE.fullmatch(spelling)
     if match is None or (base := _builtin(match["base"])) is None:
         return None
     owner = match["owner"].removeprefix("::")
     outer_ref = match["outer_ref"]
     value_cv = _cv(match["value_cv"])
     pointer = f"{owner}::*" + (f"{value_cv} " if value_cv else "") + outer_ref
+    if array is not None:
+        bounds = "".join(f"[{bound}]" for bound in re.findall(_BOUND, array["bounds"]))
+        return DirectMemberPointerReference(
+            owner, outer_ref, f"{base} ({pointer}){bounds}"
+        )
     if method is None:
         return DirectMemberPointerReference(owner, outer_ref, f"{base} {pointer}")
     args = _arguments(method["args"])

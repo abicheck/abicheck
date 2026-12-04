@@ -112,7 +112,7 @@ __all__ = [
 ]
 
 #: Version 59 combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v62"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v63"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
