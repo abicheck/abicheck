@@ -60,10 +60,32 @@ def _record_id(
 def record_alias_target_id(
     alias: dict[str, Any], *, cv_unqualified: bool = False
 ) -> str | None:
-    """Get the record ID, rejecting cv-qualified targets when requested."""
+    """Read the record ID of the compiler-resolved type alias."""
     roots = ast_inner(alias)
+    if len(roots) != 1:
+        return None
     wrappers = _CV_UNQUALIFIED_TYPE_WRAPPERS if cv_unqualified else _TYPE_WRAPPERS
-    return _record_id(roots[0], wrappers) if len(roots) == 1 else None
+    wrappers = wrappers | {"SubstTemplateTypeParmType"}
+    target = _unwrapped(roots[0], wrappers)
+    while (
+        target.get("kind") == "TemplateSpecializationType"
+        and target.get("isAlias") is True
+    ):
+        children = ast_inner(target)
+        if (
+            not children
+            or target.get("isDependent")
+            or not all(isinstance(child, dict) for child in children)
+        ):
+            return None
+        # Clang appends the substituted type after the template arguments.
+        # A record-valued argument alone says nothing about the alias target.
+        if children[-1].get("kind") == "TemplateArgument" or any(
+            child.get("kind") != "TemplateArgument" for child in children[:-1]
+        ):
+            return None
+        target = _unwrapped(children[-1], wrappers)
+    return _record_id(target, wrappers)
 
 
 def member_pointer_owner_id(alias: dict[str, Any]) -> tuple[str, bool] | None:

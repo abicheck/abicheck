@@ -39,6 +39,9 @@ class CallbackLookup(Enum):
     CLASS_ALIAS_QUALIFIER = "class-alias-qualifier"
     CHAINED_CLASS_ALIAS_QUALIFIER = "chained-class-alias-qualifier"
     INHERITED_CLASS_ALIAS_QUALIFIER = "inherited-class-alias-qualifier"
+    ALIAS_TEMPLATE_QUALIFIER = "alias-template-qualifier"
+    CHAINED_ALIAS_TEMPLATE_QUALIFIER = "chained-alias-template-qualifier"
+    SPECIALIZED_ALIAS_TEMPLATE_QUALIFIER = "specialized-alias-template-qualifier"
 
     @property
     def uses_directives(self) -> bool:
@@ -272,6 +275,40 @@ class CallbackLookup(Enum):
                 "struct Selected : Peer, Base {};\n",
                 "Selected::Owner::Item",
             )
+        if self in {
+            CallbackLookup.ALIAS_TEMPLATE_QUALIFIER,
+            CallbackLookup.CHAINED_ALIAS_TEMPLATE_QUALIFIER,
+            CallbackLookup.SPECIALIZED_ALIAS_TEMPLATE_QUALIFIER,
+        }:
+            owners = (
+                "struct OldOwner { using Item = ::first::Item; };\n"
+                "struct NewOwner { using Item = ::published::first::Item; };\n"
+            )
+            owner = "OldOwner" if namespace == "first" else "NewOwner"
+            if self is CallbackLookup.ALIAS_TEMPLATE_QUALIFIER:
+                return (
+                    owners + f"template<class> using Pick = const {owner};\n"
+                    "using Selected = Pick<OldOwner>;\n",
+                    "Selected::Item",
+                )
+            if self is CallbackLookup.CHAINED_ALIAS_TEMPLATE_QUALIFIER:
+                return (
+                    owners + "namespace detail {\n"
+                    "template<class T> using Bind = volatile T;\n"
+                    "template<class T> using Relay = Bind<T>;\n"
+                    f"using Selected = Relay<{owner}>;\n"
+                    "}\nusing detail::Selected;\n",
+                    "::published::Selected::Item",
+                )
+            selected = "false" if namespace == "first" else "true"
+            return (
+                owners + "template<bool> struct Choice;\n"
+                "template<> struct Choice<false> { using Target = OldOwner; };\n"
+                "template<> struct Choice<true> { using Target = NewOwner; };\n"
+                "template<bool B> using Pick = typename Choice<B>::Target;\n"
+                f"using Selected = Pick<{selected}>;\n",
+                "Selected::Item",
+            )
         return "", None
 
 
@@ -299,4 +336,7 @@ CLASS_CALLBACK_LOOKUPS = {
     CallbackLookup.CLASS_ALIAS_QUALIFIER,
     CallbackLookup.CHAINED_CLASS_ALIAS_QUALIFIER,
     CallbackLookup.INHERITED_CLASS_ALIAS_QUALIFIER,
+    CallbackLookup.ALIAS_TEMPLATE_QUALIFIER,
+    CallbackLookup.CHAINED_ALIAS_TEMPLATE_QUALIFIER,
+    CallbackLookup.SPECIALIZED_ALIAS_TEMPLATE_QUALIFIER,
 }

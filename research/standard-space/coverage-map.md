@@ -1295,12 +1295,50 @@ pairs out of the 144 reference spelling pairs. The full and compact
 schedules agree across 60 Linux x86-64 profiles. The lvalue-reference
 replays cross GCC 14, Clang 19 and 22, C++17/20/23, both header readers,
 and the three routes. Six value-transport profiles use Clang 22 and
-C++20. Dependent qualifiers, alias templates, and lookup through inline
-or unnamed namespaces require separate evidence.
+C++20. Dependent qualifiers and lookup through inline or unnamed
+namespaces require separate evidence.
 
 ```sh
 python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup chained-class-alias-qualifier
 python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup chained-class-alias-qualifier --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Instantiated alias templates used through a named qualifier
+
+An alias template specialization designates the type obtained by
+substitution in its defining type. In `using Selected = Pick<T>`, Clang's
+typed AST places the substituted type after the template arguments. Both
+readers follow that type to the ordinary class declaration when looking
+up `Selected::Item`. A record-valued template argument by itself provides
+no evidence of the class that `Selected` designates. [N4950 alias templates](https://timsong-cpp.github.io/cppwp/n4950/temp.alias)
+
+The three routes retarget an alias template with a fixed argument, pass a
+new argument through an imported two-link alias chain, and select the
+result through a class template's explicit specializations. Each route
+holds the C export and its direct parameter spelling fixed when changing
+the callback's argument. A separate control changes an ignored template
+argument and keeps the substituted class fixed. The compiler's exact type,
+the absence of an export finding and the frozen client agree for that
+control in both directions.
+
+For a fixed class member lookup, Lean proves that two instantiated aliases
+with the same resolved record identity give the same result and that an
+unresolved substitution provides no member lookup. Within each fixed route,
+the exact callback argument and `noexcept` states require 16 ordered pairs
+out of 144 spelling pairs. The schedules agree across 60 Linux x86-64
+profiles. The lvalue-reference runs cross GCC 14, Clang 19 and 22,
+C++17/20/23, both readers and the three routes. The six value-transport
+runs use Clang 22 and C++20. This replay covers nondependent uses with an
+ordinary named alias and a resolved ordinary class target. Direct
+`Pick<T>::Item` spellings with only a parameter type string, dependent
+qualifiers and member lookup in a class template specialization require
+separate evidence.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup specialized-alias-template-qualifier
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup specialized-alias-template-qualifier --reduced
 cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```

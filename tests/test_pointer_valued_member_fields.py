@@ -12,7 +12,7 @@ import pytest
 from abicheck.extract.headers.clang.callable_alias_types import record_alias_target_id
 from abicheck.extract.headers.clang.lexical_declarations import LexicalDeclarationIndex
 from abicheck.storage.snapshot_codec import save_snapshot
-from abiforge.checkers.abicheck import CHECKER
+from abiforge.checkers.abicheck import CHECKER, REFUSED
 from abiforge.run.member_pointer_base_adjustment import observe_client
 from abiforge.run.pointer_valued_member_fields import (
     CLASS_CALLBACK_LOOKUPS,
@@ -258,6 +258,32 @@ def test_unqualified_record_alias_evidence_retains_the_cv_boundary() -> None:
     }
     assert record_alias_target_id(direct, cv_unqualified=True) == "record"
     assert record_alias_target_id(qualified, cv_unqualified=True) is None
+
+
+def test_instantiated_record_alias_uses_the_substituted_type() -> None:
+    argument = {"kind": "RecordType", "decl": {"id": "argument"}}
+    result = {"kind": "RecordType", "decl": {"id": "result"}}
+    substitution = {"kind": "SubstTemplateTypeParmType", "inner": [result]}
+    alias = {"kind": "TemplateSpecializationType", "isAlias": True}
+    template_argument = {"kind": "TemplateArgument", "inner": [argument]}
+
+    def alias_target(template, *children, cv_unqualified=False):
+        return record_alias_target_id(
+            {"kind": "TypeAliasDecl", "inner": [{**template, "inner": list(children)}]},
+            cv_unqualified=cv_unqualified,
+        )
+
+    assert alias_target(alias, template_argument, substitution) == "result"
+    assert alias_target(alias, template_argument) is None
+    assert (
+        alias_target({**alias, "isDependent": True}, template_argument, result) is None
+    )
+    assert alias_target({**alias, "isAlias": False}, template_argument, result) is None
+    qualified = {"kind": "QualType", "qualifiers": "const", "inner": [substitution]}
+    assert alias_target(alias, template_argument, qualified) == "result"
+    assert (
+        alias_target(alias, template_argument, qualified, cv_unqualified=True) is None
+    )
 
 
 @pytest.mark.parametrize("malformed", ["not-a-dict", {"type": "not-a-type"}, {}])
@@ -542,6 +568,49 @@ def test_cv_class_alias_preserves_callback_parameter(
         findings = {(finding.kind, finding.symbol) for finding in result.findings}
         assert ("TYPEDEF_BASE_CHANGED", typedef_name) in findings
         assert ("TYPE_BASE_CHANGED", "Selected") not in findings
+        assert all(finding.symbol != EXPORT for finding in result.findings)
+        assert observe_client(left, right) == (23,)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_alias_template_arguments_can_share_the_callback_type(
+    tmp_path: Path, backend: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    require_modern_clang(tmp_path, monkeypatch)
+    if backend == "castxml" and not shutil.which("castxml"):
+        pytest.skip("CastXML is required")
+
+    def build_release(path: Path):
+        return build(
+            path,
+            "clang++",
+            "c++20",
+            backend,
+            Release(False, True, Spelling.DIRECT),
+            "&",
+            variation=Variation.NAMESPACED_CALLBACK,
+            lookup=CallbackLookup.ALIAS_TEMPLATE_QUALIFIER,
+        )
+
+    first, second = tmp_path / "first", tmp_path / "second"
+    before = build_release(first)
+    declarations = CallbackLookup.declarations
+
+    def other_argument(self: CallbackLookup, namespace: str) -> tuple[str, str | None]:
+        source, argument = declarations(self, namespace)
+        assert "using Selected = Pick<OldOwner>;" in source
+        return source.replace("Pick<OldOwner>", "Pick<NewOwner>"), argument
+
+    with monkeypatch.context() as fixture:
+        fixture.setattr(CallbackLookup, "declarations", other_argument)
+        after = build_release(second)
+    for old, new, left, right in (
+        (before, after, first, second),
+        (after, before, second, first),
+    ):
+        result = CHECKER.judge(old, new)
+        assert result.verdict != REFUSED
         assert all(finding.symbol != EXPORT for finding in result.findings)
         assert observe_client(left, right) == (23,)
 

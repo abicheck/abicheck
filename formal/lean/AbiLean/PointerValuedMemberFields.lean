@@ -287,11 +287,13 @@ inductive BaseTypeWrapper where
 inductive BaseTypeEvidence where
   | record (identity : String)
   | wrapped (form : BaseTypeWrapper) (inner : BaseTypeEvidence)
+  | instantiatedAlias (arguments : List String) (substituted : BaseTypeEvidence)
   | unresolved
 
 def baseRecordIdentity : BaseTypeEvidence → Option String
   | .record identity => some identity
   | .wrapped _ inner => baseRecordIdentity inner
+  | .instantiatedAlias _ substituted => baseRecordIdentity substituted
   | .unresolved => none
 
 theorem base_alias_wrappers_preserve_identity
@@ -312,5 +314,17 @@ theorem class_alias_wrappers_preserve_member_lookup
     lookupClassAliasMember lookup (forms.foldr BaseTypeEvidence.wrapped evidence) member =
       lookupClassAliasMember lookup evidence member := by
   simp only [lookupClassAliasMember, base_alias_wrappers_preserve_identity]
+
+theorem alias_template_lookup_preserves_a_shared_substitution
+    (lookup : String → String → Option String) (oldArgs newArgs : List String)
+    (oldResult newResult : BaseTypeEvidence) (member : String)
+    (same : baseRecordIdentity oldResult = baseRecordIdentity newResult) :
+    lookupClassAliasMember lookup (.instantiatedAlias oldArgs oldResult) member =
+      lookupClassAliasMember lookup (.instantiatedAlias newArgs newResult) member := by
+  simp only [lookupClassAliasMember, baseRecordIdentity, same]
+
+theorem alias_template_without_substitution_has_no_member_lookup
+    (lookup : String → String → Option String) (arguments : List String) (member : String) :
+    lookupClassAliasMember lookup (.instantiatedAlias arguments .unresolved) member = none := rfl
 
 end AbiLean.PointerValuedMemberFields
