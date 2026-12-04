@@ -93,6 +93,18 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
     ),
     FactRow(
         "RecordType",
+        "cxx_direct_bases_fact",
+        _FULL,
+        _PARTIAL,
+        note=(
+            "Ordered direct-base identities, virtuality and access. CastXML "
+            "follows base declaration IDs in XML. Direct Clang records a list "
+            "when every base resolves through its supported lexical or alias "
+            "lookup. Unresolved lists remain unknown."
+        ),
+    ),
+    FactRow(
+        "RecordType",
         "vtable",
         _FULL,
         _FULL,
@@ -728,18 +740,6 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
             "both backends: castxml `Fact.present` since generation 91 "
             "(`unsupported` before, never compared), clang `Fact.partial` "
             "around the same x86-64-System-V-only determination."
-        ),
-    ),
-    FactRow(
-        "Function",
-        "resolved_pack_index_return",
-        _PARTIAL,
-        _PARTIAL,
-        note=(
-            "Both frontends resolve supported concrete pack-index returns "
-            "for stable C-linkage exports. CastXML joins Clang type evidence "
-            "to its own declaration. The declarations-section extension "
-            "preserves the resolved spelling in saved snapshots."
         ),
     ),
     FactRow(

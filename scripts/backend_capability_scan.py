@@ -242,6 +242,19 @@ def _clang_member_pointer_param_evidence(directory: Path) -> dict[str, Evidence]
     }
 
 
+def _has_field_assignment(path: Path, field: str) -> bool:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return any(
+        isinstance(node, ast.Assign)
+        and not _is_placeholder_literal(node.value)
+        and any(
+            isinstance(target, ast.Attribute) and target.attr == field
+            for target in node.targets
+        )
+        for node in ast.walk(tree)
+    )
+
+
 def clang_evidence() -> dict[str, dict[str, Evidence]]:
     """What ``dumper_clang.py`` and its split-out entity modules populate."""
     directory = PKG_DIR / "extract" / "headers" / "clang"
@@ -249,19 +262,11 @@ def clang_evidence() -> dict[str, dict[str, Evidence]]:
         [PKG_DIR / "dumper_clang.py", *_entity_module_paths(directory)]
     )
     evidence["Param"].update(_clang_member_pointer_param_evidence(directory))
-    # This Clang-only pass receives Function objects from the header parser.
-    # Limit assignment evidence to its known field and declaration owner.
-    module_exports = ast.parse(
-        (directory / "module_exports.py").read_text(encoding="utf-8")
-    )
-    if any(
-        isinstance(node, ast.Assign)
-        and not _is_placeholder_literal(node.value)
-        and any(
-            isinstance(target, ast.Attribute) and target.attr == "module_export"
-            for target in node.targets
-        )
-        for node in ast.walk(module_exports)
+    # Each pass assigns its known field to declarations of the given owner.
+    for module, owner, field in (
+        ("module_exports.py", "Function", "module_export"),
+        ("records.py", "RecordType", "cxx_direct_bases_fact"),
     ):
-        evidence["Function"]["module_export"] = Evidence.EXTRACTED
+        if _has_field_assignment(directory / module, field):
+            evidence[owner][field] = Evidence.EXTRACTED
     return evidence

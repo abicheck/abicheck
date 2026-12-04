@@ -426,6 +426,18 @@ LEADING_ROWS: tuple[FactRow, ...] = (
             "Persisted in `AbiSnapshot.extraction_scope`."
         ),
     ),
+    FactRow(
+        "Function",
+        "resolved_pack_index_return",
+        _PARTIAL,
+        _PARTIAL,
+        note=(
+            "Both frontends resolve supported concrete pack-index returns "
+            "for stable C-linkage exports. CastXML joins Clang type evidence "
+            "to its own declaration. The declarations-section extension "
+            "preserves the resolved spelling in saved snapshots."
+        ),
+    ),
     # ── Variable ───────────────────────────────────────────────────────────
     FactRow("Variable", "name", _FULL, _FULL),
     FactRow(

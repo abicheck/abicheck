@@ -35,9 +35,14 @@ fully-evidenced case is unchanged.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
+import pytest
+
 from abicheck.checker import compare
 from abicheck.checker_policy import ChangeKind
 from abicheck.model import AbiSnapshot, Fact, RecordType
+from abicheck.model.entities import DirectBase
 
 
 def _snap(types: list[RecordType]) -> AbiSnapshot:
@@ -46,6 +51,40 @@ def _snap(types: list[RecordType]) -> AbiSnapshot:
 
 def _kinds(result: object) -> set[ChangeKind]:
     return {c.kind for c in result.changes}  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(
+    "missing",
+    [Fact.not_collected(), Fact.unsupported(), Fact.failed("base lookup unavailable")],
+)
+def test_missing_canonical_base_identities_reuse_legacy_layout(
+    missing: Fact[tuple[DirectBase, ...]],
+) -> None:
+    removed = DirectBase("Base", False, "public")
+    retained = DirectBase("Point", False, "public")
+    old = RecordType(
+        name="Derived",
+        kind="class",
+        bases=["Base", "Point"],
+        cxx_direct_bases_fact=Fact.present((removed, retained)),
+    )
+    new = RecordType(
+        name="Derived",
+        kind="class",
+        bases=["Point"],
+        cxx_direct_bases_fact=Fact.present((retained,)),
+    )
+    old_ablated = replace(old, cxx_direct_bases_fact=missing)
+    new_ablated = replace(new, cxx_direct_bases_fact=missing)
+    for left, right in (
+        (old, new),
+        (old_ablated, new),
+        (old, new_ablated),
+        (old_ablated, new_ablated),
+    ):
+        assert ChangeKind.TYPE_BASE_CHANGED in _kinds(
+            compare(_snap([left]), _snap([right]))
+        )
 
 
 class TestBaseClassChangesEvidenceGating:
