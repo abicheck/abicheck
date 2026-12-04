@@ -50,21 +50,22 @@ class PackIndexAliases:
     def resolve_return(
         self, spelling: str, entry: _Decl, *, is_extern_c: bool
     ) -> str | None:
-        """Resolve file-scope C returns and anchored aliases of C++ free functions."""
+        """Resolve file-scope C returns and anchored aliases of C++ functions and methods."""
         if not self.direct_returns:
             return None
         if is_extern_c:
             if entry.scope:
                 return None
-        elif entry.node.get("kind") != "FunctionDecl" or not entry.node.get(
-            "mangledName"
-        ):
+        elif entry.node.get("kind") not in {
+            "FunctionDecl",
+            "CXXMethodDecl",
+        } or not entry.node.get("mangledName"):
             return None
         if match := _RETURN.fullmatch(spelling):
             before, name, after, operator = match.groups()
             # A relative name in a C++ signature can bind inside an enclosing
-            # namespace or through a using directive. FunctionDecl has no
-            # return TypeAliasDecl ID to disambiguate that lookup.
+            # namespace, record or using directive. The function AST has
+            # no return TypeAliasDecl ID to disambiguate that lookup.
             if not is_extern_c and not name.startswith("::"):
                 return None
             target = self.direct_returns.get(name.removeprefix("::"))

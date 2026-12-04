@@ -19,8 +19,47 @@ from abiforge.run.toolchains import std_flag_for_driver
 if TYPE_CHECKING:
     from abiforge.checkers.abicheck import AbiSnapshot
 
-PROBES = {"short": "_ZN3api5probeEs", "long": "_ZN3api5probeEl"}
-CONTROL = "_ZN3api5probeEc"
+
+class Overload(NamedTuple):
+    declarator: str
+    symbol: str
+    client_parameter: str
+    call: str
+
+
+class OverloadSet(NamedTuple):
+    owner: str
+    overloads: tuple[Overload, Overload, Overload]
+
+
+FREE = OverloadSet(
+    "",
+    (
+        Overload("probe(short)", "_ZN3api5probeEs", "short value", "api::probe(value)"),
+        Overload("probe(long)", "_ZN3api5probeEl", "long value", "api::probe(value)"),
+        Overload("probe(char)", "_ZN3api5probeEc", "char value", "api::probe(value)"),
+    ),
+)
+MEMBERS = OverloadSet(
+    "Owner",
+    (
+        Overload(
+            "probe() const &",
+            "_ZNKR3api5Owner5probeEv",
+            "const api::Owner &value",
+            "value.probe()",
+        ),
+        Overload(
+            "probe() &&",
+            "_ZNO3api5Owner5probeEv",
+            "api::Owner &&value",
+            "static_cast<api::Owner &&>(value).probe()",
+        ),
+        Overload(
+            "probe() &", "_ZNR3api5Owner5probeEv", "api::Owner &value", "value.probe()"
+        ),
+    ),
+)
 
 
 class State(NamedTuple):
@@ -29,25 +68,26 @@ class State(NamedTuple):
     spelling: int = 0
 
 
-def expected_returns(state: State) -> dict[str, str]:
+def expected_returns(state: State, fixture: OverloadSet = FREE) -> dict[str, str]:
     return {
-        symbol: f"{('int', 'long')[index]} (*(*)[][2])(char)"
-        for symbol, index in zip(PROBES.values(), state[:2], strict=True)
+        overload.symbol: f"{('int', 'long')[index]} (*(*)[][2])(char)"
+        for overload, index in zip(fixture.overloads[:2], state[:2], strict=True)
     }
 
 
-def check_client_types(root: Path, cc: str, flag: str, returns: dict[str, str]) -> None:
+def check_client_types(
+    root: Path, cc: str, flag: str, returns: dict[str, str], fixture: OverloadSet = FREE
+) -> None:
     checks = ['#include "api.hpp"']
-    for parameter, symbol in PROBES.items():
-        checks.append(f"using Expected_{parameter} = {returns[symbol]};")
+    types = {**returns, fixture.overloads[-1].symbol: "int *"}
+    for index, overload in enumerate(fixture.overloads):
+        checks.append(f"using Expected_{index} = {types[overload.symbol]};")
         checks.append(
-            f"static_assert(__is_same(decltype(api::probe({parameter}{{}})), Expected_{parameter}));"
+            f"Expected_{index} import_{index}({overload.client_parameter}) {{\n"
+            f"    static_assert(__is_same(decltype({overload.call}), Expected_{index}));\n"
+            f"    return {overload.call};\n"
+            "}"
         )
-        checks.append(
-            f"Expected_{parameter} import_{parameter}({parameter} value) {{ return api::probe(value); }}"
-        )
-    checks.append("static_assert(__is_same(decltype(api::probe('c')), int *));")
-    checks.append("int *import_control(char value) { return api::probe(value); }")
     client = root / "client.o"
     run(
         [cc, flag, "-pedantic-errors", "-x", "c++", "-", "-c", "-o", client],
@@ -56,18 +96,37 @@ def check_client_types(root: Path, cc: str, flag: str, returns: dict[str, str]) 
     )
     imports = run(["nm", "-u", client], root).stdout
     if {line.split()[-1] for line in imports.splitlines()} != {
-        *PROBES.values(),
-        CONTROL,
+        overload.symbol for overload in fixture.overloads
     }:
         raise ValueError(f"unexpected client imports in {root}")
 
 
 def compile_release(
-    root: Path, cc: str, flag: str, backend: str, state: State
+    root: Path,
+    cc: str,
+    flag: str,
+    backend: str,
+    state: State,
+    fixture: OverloadSet = FREE,
 ) -> AbiSnapshot:
     root.mkdir()
     header, library = root / "api.hpp", root / "libprobe.so"
     short, long = (f"0 + {i}" if state.spelling else str(i) for i in state[:2])
+    types = ("::types::ShortGrid *", "::types::LongGrid *", "types::ShortGrid *")
+    declarations = "\n".join(
+        f"auto {overload.declarator} -> {target};"
+        for overload, target in zip(fixture.overloads, types, strict=True)
+    )
+    qualifier = "api::"
+    if fixture.owner:
+        declarations = (
+            f"struct {fixture.owner} {{\n"
+            "struct types { using ShortGrid = int; };\n"
+            f"{declarations}\n}};"
+        )
+        qualifier += f"{fixture.owner}::"
+    else:
+        declarations = f"namespace types {{ using ShortGrid = int; }}\n{declarations}"
     header.write_text(
         f"""#pragma once
 namespace types {{
@@ -80,19 +139,18 @@ using ShortGrid = ShortRow[];
 using LongGrid = LongRow[];
 }}
 namespace api {{
-namespace types {{ using ShortGrid = int; }}
-auto probe(short) -> ::types::ShortGrid *;
-auto probe(long) -> ::types::LongGrid *;
-auto probe(char) -> types::ShortGrid *;
+{declarations}
 }}
 """,
         encoding="utf-8",
     )
-    source = """#include "api.hpp"
-auto api::probe(short) -> ::types::ShortGrid * { return nullptr; }
-auto api::probe(long) -> ::types::LongGrid * { return nullptr; }
-auto api::probe(char) -> types::ShortGrid * { return nullptr; }
-"""
+    source = "\n".join(
+        ['#include "api.hpp"']
+        + [
+            f"auto {qualifier}{overload.declarator} -> {target} {{ return nullptr; }}"
+            for overload, target in zip(fixture.overloads, types, strict=True)
+        ]
+    )
     run(
         [
             cc,
@@ -112,15 +170,21 @@ auto api::probe(char) -> types::ShortGrid * { return nullptr; }
     )
     exports = run(["nm", "-D", "--defined-only", library], root).stdout
     if {line.split()[-1] for line in exports.splitlines()} != {
-        *PROBES.values(),
-        CONTROL,
+        overload.symbol for overload in fixture.overloads
     }:
         raise ValueError(f"unexpected exports in {library}")
-    check_client_types(root, cc, flag, expected_returns(state))
+    check_client_types(root, cc, flag, expected_returns(state, fixture), fixture)
     return inspect(library, header, backend, [flag], castxml_compiler=cc)
 
 
-def replay(root: Path, cc: str, backend: str, *, reduced: bool = False) -> dict:
+def replay(
+    root: Path,
+    cc: str,
+    backend: str,
+    *,
+    reduced: bool = False,
+    fixture: OverloadSet = FREE,
+) -> dict:
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME[EDITION])
     if standard is None:
         raise ValueError(f"{cc} cannot select {EDITION}")
@@ -128,19 +192,19 @@ def replay(root: Path, cc: str, backend: str, *, reduced: bool = False) -> dict:
     flag = f"-std={standard}"
     releases = {
         state: compile_release(
-            root / "-".join(map(str, state)), cc, flag, backend, state
+            root / "-".join(map(str, state)), cc, flag, backend, state, fixture
         )
         for state in states
     }
     observations = {}
+    symbols = {overload.symbol for overload in fixture.overloads}
     for state, snapshot in releases.items():
         observed = {
             fn.mangled: fn.resolved_pack_index_return
             for fn in snapshot.declarations.functions
-            if fn.mangled in {*PROBES.values(), CONTROL}
-            and fn.resolved_pack_index_return is not None
+            if fn.mangled in symbols and fn.resolved_pack_index_return is not None
         }
-        if observed != expected_returns(state):
+        if observed != expected_returns(state, fixture):
             raise ValueError(
                 f"{backend} {state}: unexpected return evidence {observed}"
             )
@@ -183,6 +247,7 @@ def replay(root: Path, cc: str, backend: str, *, reduced: bool = False) -> dict:
         "grammar": GRAMMAR_HEAD,
         "compiler": run([cc, "--version"], root).stdout.splitlines()[0],
         "backend": backend,
+        "scope": "member" if fixture.owner else "free",
         "reference_scenarios": len(states) ** 2,
         "executed_scenarios": len(rows),
         "compact_rows": [rows[pair] for pair in canonical],
@@ -195,11 +260,15 @@ def main() -> None:
     parser.add_argument("--cc", default="clang++")
     parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--members", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(
         prefix="abiforge-pack-index-overload-returns-"
     ) as tmp:
-        receipt = replay(Path(tmp), args.cc, args.backend, reduced=args.reduced)
+        fixture = MEMBERS if args.members else FREE
+        receipt = replay(
+            Path(tmp), args.cc, args.backend, reduced=args.reduced, fixture=fixture
+        )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
 

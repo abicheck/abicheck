@@ -659,7 +659,7 @@ def parse_function_element(
         if ctx.vector_spellings
         and (
             (is_extern_c and is_global_scope(ctx, el))
-            or (not is_extern_c and el.tag == "Function" and raw_mangled)
+            or (not is_extern_c and el.tag in {"Function", "Method"} and raw_mangled)
         )
         else None,
         return_type_identities_fact=Fact.present(

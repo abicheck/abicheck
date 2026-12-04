@@ -3587,15 +3587,22 @@ Here the two coordinates identify the two overload returns. It retains
 types and per-overload findings. Swapping two different returns changes both
 overloads even though the same two types remain present. All eight release
 spellings are compiled. Clang uses globally anchored alias names in free
-function declarations with namespace-qualified names. CastXML uses the XML
-return type chain. The receipt covers declarations and ELF import/export
-identity on Linux x86-64.
-Relative Clang lookup, member functions and other target ABIs have separate
-coverage obligations.
+function and member declarations. CastXML uses the XML return type chain.
+
+With `--members`, the same proof maps the two coordinates to the
+`const &` and `&&` overloads of one class member. A mutable `&` overload
+uses a class-local shadowing alias as the control. The qualifiers are fixed for each
+symbol and both selected returns vary independently. Typed client calls
+verify the exact qualified overload, and the ELF import and export names
+stay fixed throughout the matrix. Each run covers declarations and ELF
+linkage on Linux x86-64. Relative Clang lookup, changes to method qualifiers,
+other target ABIs and runtime calling behavior have separate coverage
+obligations.
 
 ```sh
 python -m abiforge.run.pack_index_overload_returns pack-overload-returns.json --backend clang
 python -m abiforge.run.pack_index_overload_returns pack-overload-returns-compact.json --backend castxml --reduced
+python -m abiforge.run.pack_index_overload_returns pack-member-returns.json --backend clang --members
 ```
 
 ### C++26 pack-index expressions
