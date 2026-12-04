@@ -35,4 +35,39 @@ theorem minimum_rows (schedule : List Row)
   simpa [canonical_size] using PackIndexing.required_length
     (canonical.map observe) (schedule.map observe) unique subset
 
+-- For a public alias to a callback field, the same two bits select the
+-- nominal argument and its exception specification. The spelling bit
+-- chooses a namespace alias or the argument's qualified declaration.
+def memberCallbackType (qualified : Bool) (state : Bool × Bool) : String :=
+  "int (*Owner::*" ++ (if qualified then "const" else "") ++ ")(" ++
+    (if state.1 then "second::Item" else "first::Item") ++ ")" ++
+    (if state.2 then " noexcept" else "")
+
+def memberCallbackObservation (qualified : Bool)
+    (key : (Bool × Bool) × (Bool × Bool)) : String × String × Option (List String) :=
+  let old := memberCallbackType qualified key.1
+  let new := memberCallbackType qualified key.2
+  (old, new, if old == new then none else some ["TYPEDEF_BASE_CHANGED", old, new])
+
+def observeMemberCallback (qualified : Bool) (row : Row) :=
+  memberCallbackObservation qualified (observe row)
+
+theorem member_callback_covers (qualified : Bool) (row : Row) :
+    observeMemberCallback qualified row ∈ canonical.map (observeMemberCallback qualified) := by
+  obtain ⟨kept, member, equality⟩ := List.mem_map.mp (canonical_covers row)
+  exact List.mem_map.mpr ⟨kept, member, congrArg (memberCallbackObservation qualified) equality⟩
+
+theorem member_callback_minimum_rows (qualified : Bool) (schedule : List Row)
+    (covered : ∀ row, observeMemberCallback qualified row ∈ schedule.map (observeMemberCallback qualified)) :
+    16 ≤ schedule.length := by
+  have unique : (canonical.map (observeMemberCallback qualified)).Nodup := by
+    cases qualified <;> decide
+  have subset : canonical.map (observeMemberCallback qualified) ⊆ schedule.map (observeMemberCallback qualified) := by
+    intro key member
+    obtain ⟨row, _, rfl⟩ := List.mem_map.mp member
+    exact covered row
+  simpa [canonical_size] using PackIndexing.required_length
+    (canonical.map (observeMemberCallback qualified))
+    (schedule.map (observeMemberCallback qualified)) unique subset
+
 end AbiLean.NestedCallableAliases

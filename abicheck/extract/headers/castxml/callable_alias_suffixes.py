@@ -10,7 +10,12 @@ from ..clang.callable_alias_types import (
     callable_pointer_qualifiers,
     named_aliases,
 )
-from ..clang.nested_callable_aliases import nested_callable_signature
+from ..clang.nested_callable_aliases import (
+    callable_type_names,
+    member_callback_alias_type,
+    nested_callable_signature,
+    render_member_callback_alias,
+)
 
 if TYPE_CHECKING:
     from xml.etree.ElementTree import Element
@@ -45,8 +50,7 @@ def _xml_scope(el: Element, index: dict[str, Element]) -> tuple[str, ...] | None
     return None
 
 
-def _xml_target_kind(el: Element, index: dict[str, Element]) -> str | None:
-    type_id = el.get("type", "")
+def _xml_unwrap(type_id: str, index: dict[str, Element]) -> Element | None:
     seen: set[str] = set()
     pointer = index.get(type_id)
     while pointer is not None and pointer.tag in {"Typedef", "CvQualifiedType"}:
@@ -55,7 +59,24 @@ def _xml_target_kind(el: Element, index: dict[str, Element]) -> str | None:
         seen.add(type_id)
         type_id = pointer.get("type", "")
         pointer = index.get(type_id)
-    if pointer is None or pointer.tag != "PointerType":
+    return pointer
+
+
+def _xml_target_kind(el: Element, index: dict[str, Element]) -> str | None:
+    pointer = _xml_unwrap(el.get("type", ""), index)
+    if pointer is None:
+        return None
+    if pointer.tag == "OffsetType":
+        field = _xml_unwrap(pointer.get("type", ""), index)
+        if field is None or field.tag != "PointerType":
+            return None
+        target = _xml_unwrap(field.get("type", ""), index)
+        return (
+            "OffsetType"
+            if target is not None and target.tag == "FunctionType"
+            else None
+        )
+    if pointer.tag != "PointerType":
         return None
     target = index.get(pointer.get("type", ""))
     return _XML_TARGET_KIND.get(target.tag) if target is not None else None
@@ -102,6 +123,7 @@ def resolve_callable_alias_evidence(
     seen: set[str] = set()
     suffixes = evidence["callable_alias_suffixes"]
     signatures = evidence["nested_callable_alias_signatures"]
+    named_types = None
     for key, node in named_aliases(root):
         candidate = candidates.get(key)
         if candidate is None:
@@ -110,6 +132,16 @@ def resolve_callable_alias_evidence(
         if identity in seen:
             suffixes.pop(identity, None)
             signatures.pop(identity, None)
+        elif pointer_kind == "OffsetType":
+            if (member_callback := member_callback_alias_type(node)) is not None:
+                if named_types is None:
+                    named_types = callable_type_names(root)
+                if (
+                    signature := render_member_callback_alias(
+                        member_callback, named_types
+                    )
+                ) is not None:
+                    signatures[identity] = signature
         else:
             pointer = callable_pointer_prototype(node)
             if (

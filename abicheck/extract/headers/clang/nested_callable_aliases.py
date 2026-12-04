@@ -3,11 +3,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from typing import Any, NamedTuple
 
 from .ast_inner import ast_inner
-from .callable_alias_types import _POINTER_ARITY, _TYPE_WRAPPERS, named_aliases
+from .callable_alias_types import (
+    _POINTER_ARITY,
+    _TYPE_WRAPPERS,
+    named_aliases,
+    named_type_declarations,
+)
 
 _QUALIFIERS = ("const", "volatile")
 _LEAVES = {"BuiltinType", "EnumType", "RecordType"}
@@ -408,29 +412,63 @@ def nested_callable_signature(
     return None
 
 
-def nested_callable_alias_signatures(
-    aliases: Iterable[tuple[str, dict[str, Any]]],
-    *,
-    include_plain: bool,
-) -> dict[str, str]:
-    """Resolve a stable signature only when the alias binds uniquely."""
-    seen: set[str] = set()
-    signatures: dict[str, str] = {}
-    for name, alias in aliases:
-        if name in seen:
-            signatures.pop(name, None)
-        elif (
-            signature := nested_callable_signature(alias, include_plain=include_plain)
-        ) is not None:
-            signatures[name] = signature
-        seen.add(name)
-    return signatures
+def member_callback_alias_type(alias: dict[str, Any]) -> dict[str, Any] | None:
+    """Find the full type of an alias to a data member holding a callback."""
+    children = ast_inner(alias)
+    if len(children) != 1 or not isinstance(declaration := children[0], dict):
+        return None
+    outer, _ = _unwrap(declaration)
+    member = ast_inner(outer)
+    if outer.get("kind") != "MemberPointerType" or len(member) != 2:
+        return None
+    field, _ = _unwrap(member[-1])
+    pointee = ast_inner(field)
+    if field.get("kind") != "PointerType" or len(pointee) != 1:
+        return None
+    if _unwrap(pointee[0])[0].get("kind") != "FunctionProtoType":
+        return None
+    return declaration
+
+
+def callable_type_names(root: dict[str, Any]) -> dict[str, str]:
+    """Index stable, fully qualified nominal leaves by compiler ID."""
+    return {
+        identity: "::".join(path)
+        for path, node in named_type_declarations(root, include_records=True)
+        if node.get("kind") in {"RecordDecl", "CXXRecordDecl", "EnumDecl"}
+        and isinstance(identity := node.get("id"), str)
+    }
+
+
+def render_member_callback_alias(
+    node: dict[str, Any], named_types: dict[str, str]
+) -> str | None:
+    """Render an alias's target, preserving its outer cv qualification."""
+    rendered = _render(node, named_types)
+    return rendered.spelling if rendered is not None else None
 
 
 def clang_nested_callable_alias_signatures(
     root: dict[str, Any], *, include_plain: bool
 ) -> dict[str, str]:
-    return nested_callable_alias_signatures(
-        (("::".join(scope), alias) for scope, alias in named_aliases(root)),
-        include_plain=include_plain,
-    )
+    """Resolve a stable signature only when the alias binds uniquely."""
+    seen: set[str] = set()
+    signatures: dict[str, str] = {}
+    named_types = None
+    for scope, alias in named_aliases(root):
+        name = "::".join(scope)
+        if name in seen:
+            signatures.pop(name, None)
+        else:
+            if (member_callback := member_callback_alias_type(alias)) is not None:
+                if named_types is None:
+                    named_types = callable_type_names(root)
+                signature = render_member_callback_alias(member_callback, named_types)
+            else:
+                signature = nested_callable_signature(
+                    alias, include_plain=include_plain
+                )
+            if signature is not None:
+                signatures[name] = signature
+        seen.add(name)
+    return signatures

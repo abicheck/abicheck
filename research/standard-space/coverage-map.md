@@ -1003,12 +1003,36 @@ field depths beyond two, switching the lookup route between releases,
 and other transports or qualifiers require separate replays. Multiple
 active using-directives, transitive nominations and lookup with a lexical
 rival still require separate lookup evidence.
-Another probe changes only the callback argument spelling inside a public
-type alias. The compiler confirms the same alias type. Clang reports
-`TYPEDEF_BASE_CHANGED`, while CastXML reports `NO_CHANGE`.
-Retargeting a namespace alias in a standalone public type alias changes
-the actual callback argument while keeping its written spelling. Both
-readers return `NO_CHANGE` on that probe.
+
+### Public aliases to callback-valued data members
+
+Clang and CastXML retain the canonical signature of a public alias to a
+callback-valued data member. A spelling change between a qualified record
+and a namespace alias keeps the type. Retargeting that namespace alias
+changes the type even when the public alias's written declarator is the
+same. The comparison uses canonical signatures when both snapshots have
+them. Older snapshots retain their written-type comparison.
+
+The replay edits the argument record and the callback's `noexcept`
+independently and together. Its four declaration profiles use `using` or
+`typedef`, with the member pointer unqualified or const-qualified. Each
+profile exercises all 64 ordered pairs of two exact type bits and a spelling
+bit. Lean proves that 16 pairs suffice to preserve the exact before and
+after types and the `TYPEDEF_BASE_CHANGED` finding. The compact schedule
+uses the namespace alias on both sides to exercise retargeting even when
+the written type stays the same. The two schedules agree in 72 Linux x86-64
+profiles across GCC 14, Clang 19 and 22, C++17/20/23, and both readers.
+Changes to the declaration form or outer qualification between releases
+are separate profiles to replay.
+A separate C++20 regression checks `Prototype* Owner::*` in both readers
+when `Prototype` is a named function type.
+
+```sh
+python -m abiforge.run.nested_callable_aliases full.json --cc g++ --std c++20 --backend castxml --member-callback-fields
+python -m abiforge.run.nested_callable_aliases compact.json --cc g++ --std c++20 --backend castxml --member-callback-fields --reduced
+cd formal/lean
+lake env lean --run MemberCallbackAliasVerify.lean ../../full.json ../../compact.json
+```
 
 ## Loader and C++ runtime crosswalk
 
