@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Point-of-declaration evidence from ordinary Clang lexical scopes."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .ast_inner import ast_inner
+
+_DECLARATIONS = {"FunctionDecl", "CXXMethodDecl", "TypeAliasDecl", "TypedefDecl"}
+_ORDERED_SCOPES = {"NamespaceDecl", "CXXRecordDecl", "RecordDecl"}
+LexicalScope = tuple[str, ...] | int
+
+
+class LexicalDeclarationIndex:
+    """Declaration positions and named bindings in namespaces and records."""
+
+    def __init__(self, root: dict[str, Any]) -> None:
+        self.positions: dict[int, int] = {}
+        self.namespace_functions: set[int] = set()
+        self.method_owners: dict[int, int] = {}
+        self.bindings: dict[tuple[LexicalScope, str], tuple[int, str | None]] = {}
+        self.opaque: dict[tuple[str, ...], int] = {}
+        pending: list[tuple[Any, LexicalScope]] = [(root, ())]
+        position = 0
+        while pending:
+            node, scope = pending.pop()
+            if not isinstance(node, dict):
+                continue
+            kind = node.get("kind")
+            if node.get("isImplicit") and kind != "UsingShadowDecl":
+                continue
+            position += 1
+            name = node.get("name")
+            if kind in _DECLARATIONS:
+                self.positions[id(node)] = position
+            self._record_binding(node, scope, position)
+            if kind in {"TranslationUnitDecl", "LinkageSpecDecl"}:
+                child_scope = scope
+            elif (
+                kind in _ORDERED_SCOPES
+                and name
+                and not node.get("isInline")
+                and not node.get("parentDeclContextId")
+            ):
+                child_scope = (
+                    (*scope, name)
+                    if isinstance(scope, tuple) and kind == "NamespaceDecl"
+                    else id(node)
+                )
+            else:
+                continue
+            pending.extend((child, child_scope) for child in reversed(ast_inner(node)))
+
+    def _record_binding(
+        self, node: dict[str, Any], scope: LexicalScope, position: int
+    ) -> None:
+        kind = node.get("kind")
+        name = node.get("name")
+        if isinstance(scope, tuple):
+            if kind == "FunctionDecl":
+                self.namespace_functions.add(id(node))
+            if kind in {"ExportDecl", "ImportDecl", "UsingDirectiveDecl"} or (
+                kind == "NamespaceDecl" and (not name or node.get("isInline"))
+            ):
+                # These can introduce unqualified bindings without a sibling
+                # declaration of that name at the point of lookup.
+                self.opaque.setdefault(scope, position)
+        elif kind == "CXXMethodDecl":
+            self.method_owners[id(node)] = scope
+        if kind == "UsingShadowDecl":
+            target = node.get("target", {})
+            if isinstance(target, dict) and isinstance(
+                target_name := target.get("name"), str
+            ):
+                target_id = target.get("id")
+                self.bindings.setdefault(
+                    (scope, target_name),
+                    (position, target_id if isinstance(target_id, str) else None),
+                )
+        elif isinstance(scope, tuple) and kind != "UsingDecl" and isinstance(name, str):
+            self.bindings.setdefault((scope, name), (position, None))

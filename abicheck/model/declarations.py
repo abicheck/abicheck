@@ -141,8 +141,8 @@ class Param:
     resolved_callable_type: str | None = field(
         default=None, kw_only=True, compare=False, metadata={"wire": False}
     )
-    # Compiler-resolved class of an outer member pointer. Its
-    # subobject layout matters without passing the class itself by value.
+    # Compiler-resolved class of a member pointer, optionally reached through
+    # one ordinary pointer. Its subobject layout matters to the caller.
     member_pointer_owner: str | None = field(
         default=None, kw_only=True, compare=False, metadata={"wire": False}
     )

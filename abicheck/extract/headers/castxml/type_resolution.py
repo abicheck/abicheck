@@ -375,8 +375,9 @@ def type_identities(ctx: CastxmlParserContext, id_: str) -> tuple[str, ...]:
 
 
 def member_pointer_owner(ctx: CastxmlParserContext, type_id: str) -> str | None:
-    """Read the owner of a directly passed member pointer from XML."""
+    """Read the member-pointer owner through at most one ordinary pointer."""
     node = ctx.resolve(type_id)
+    indirect = False
     for _ in range(16):
         if node is None:
             return None
@@ -385,8 +386,14 @@ def member_pointer_owner(ctx: CastxmlParserContext, type_id: str) -> str | None:
             continue
         if node.tag == "PointerType":
             target = ctx.resolve(node.get("type", ""))
-            if target is None or target.tag != "MethodType":
+            if target is None:
                 return None
+            if target.tag != "MethodType":
+                if indirect:
+                    return None
+                indirect = True
+                node = target
+                continue
             node = target
         elif node.tag != "OffsetType":
             return None

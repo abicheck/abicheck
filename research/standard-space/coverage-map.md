@@ -278,9 +278,22 @@ spelling. The comparison canonicalizes the owner when both sides supply
 that evidence. Changes to the field type, the method's qualifier or the
 resolved owner still produce parameter findings.
 The old and new binary symbols are stable. Live and saved reports preserve
-the exact attribution and omit the same-named control. A parameter with an
-extra pointer layer does not supply a direct member-pointer owner. Nested,
-dependent and anonymous owner forms require separate evidence.
+the exact attribution and omit the same-named control.
+
+The `--indirect` profile passes the addresses of converted member-pointer
+values. `invoke` uses `api::MethodSlot`, a named alias for a pointer to a
+method-pointer value. `read_slot` declares `api::Field const*` directly.
+Both still read 11 instead of 23 after the reorder. A null stored member
+pointer and a null outer pointer both return 0. The live and saved findings
+name exactly `invoke` and `read_slot`. CastXML follows the resolved type
+nodes. Clang follows an alias declaration ID or resolves a named
+member-pointer alias under one ordinary pointer at file scope. A control
+uses a namespace introduced by a using directive before a same-spelled
+namespace is declared. Clang leaves the owner unresolved in that case.
+The checker declines two added pointer layers in this profile. References,
+other declarator forms and nested, dependent and anonymous owners require
+separate evidence.
+
 The runtime result is scoped to this nonvirtual Itanium C++ ABI fixture
 with mixed class definitions.
 The replay passed with Clang 19, Clang 22 and GCC 14, each checked through
@@ -290,14 +303,18 @@ The [Lean model](../../formal/lean/AbiLean/MemberPointerBaseAdjustment.lean)
 preserves the ordered base offsets, the eight client values and the
 affected export identities. Four ordered layout pairs are necessary and
 sufficient under these observations. Each declarator profile checks all 64
-transitions across eight releases against the four exported rows. The direct
+transitions across eight releases against the four exported rows. The
+reduced replay compiles only the two releases used by those four rows. The direct
 profile varies the method and field qualifications independently. The alias
-profile varies their `using` and `typedef` spellings independently.
+and indirect profiles vary their `using` and `typedef` spellings independently.
+The proof preserves the distinct affected export names for the indirect
+profile.
 
 ```sh
 python -m abiforge.run.member_pointer_base_adjustment full.json --backend clang
 python -m abiforge.run.member_pointer_base_adjustment compact.json --backend castxml --reduced
 python -m abiforge.run.member_pointer_base_adjustment direct.json --backend clang --direct
+python -m abiforge.run.member_pointer_base_adjustment indirect.json --backend clang --indirect
 ```
 
 ## Loader and C++ runtime crosswalk

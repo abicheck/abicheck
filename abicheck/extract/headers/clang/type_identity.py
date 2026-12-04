@@ -9,11 +9,12 @@ from typing import Any
 
 from ....model import Fact
 from ....model.callback_noexcept import direct_member_pointer_owner
-from ....model.identity import entity_id_for_type
+from ....model.identity import Namespace, entity_id_for_type
 from ....model.type_label import qualified_spelling
 from .ast_inner import ast_inner
 from .callable_alias_types import member_pointer_owner_id, record_alias_target_id
-from .context import _Decl
+from .context import _Decl, qualified_name
+from .lexical_declarations import LexicalDeclarationIndex
 from .templates import (
     _specialization_spelling,
     _template_param_defaults,
@@ -24,6 +25,11 @@ from .templates import (
 _CV = re.compile(r"\b(?:const|volatile|restrict|struct|class|union|enum)\b")
 #: Marks a name that matches two declarations at one depth (never confirmed).
 _AMBIGUOUS = "\0ambiguous"
+_INDIRECT_MEMBER_ALIAS = re.compile(
+    r"(?:(?:const|volatile)\s+)*"
+    r"(?P<alias>(?:::)?[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)"
+    r"(?:\s+(?:const|volatile)\b)*\s*\*(?:\s*(?:const|volatile)\b)*"
+)
 #: Builtin type words: a return of only these is a scalar, never a record.
 _BUILTIN_WORDS = frozenset(
     {
@@ -218,17 +224,31 @@ class TypeIdentityIndex:
         self.memo: dict[tuple[str, tuple[str, ...]], Fact[tuple[str, ...]]] = {}
         self._member_owner_decls = (records, aliases)
         self._rendered_member_owners: dict[str, str] | None = None
-        self._member_pointer_owners = {
-            entry.node["id"]: owner
-            for entry in aliases
-            if entry.node.get("id")
-            and "::*"
-            in entry.node.get("type", {}).get(
-                "desugaredQualType", entry.node.get("type", {}).get("qualType", "")
-            )
-            and (owner_id := member_pointer_owner_id(entry.node)) is not None
-            and (owner := self.type_ids.get(owner_id)) is not None
-        }
+        self._root = root
+        self._lexical_declarations: LexicalDeclarationIndex | None = None
+        self._member_pointer_owners: dict[str, str] = {}
+        self._named_direct_member_aliases: dict[str, tuple[_Decl, str]] = {}
+        for alias in aliases:
+            alias_id = alias.node.get("id")
+            info = alias.node.get("type", {})
+            spelling = info.get("desugaredQualType", info.get("qualType", ""))
+            if not alias_id or "*" not in spelling:
+                continue
+            evidence = member_pointer_owner_id(alias.node)
+            if evidence is None:
+                continue
+            owner_id, indirect = evidence
+            owner = self.type_ids.get(owner_id)
+            if owner is None:
+                continue
+            self._member_pointer_owners[alias_id] = owner
+            if not indirect and all(
+                isinstance(seg, Namespace) for seg in alias.scope_path
+            ):
+                self._named_direct_member_aliases[qualified_name(alias)] = (
+                    alias,
+                    owner,
+                )
 
     def member_pointer_owner(
         self, parameter: dict[str, Any], entry: _Decl
@@ -237,8 +257,10 @@ class TypeIdentityIndex:
         if alias_id := info.get("typeAliasDeclId"):
             return self._member_pointer_owners.get(alias_id)
         spelling = info.get("qualType", "")
-        if "::*" not in spelling or entry.in_template or entry.template_param_kinds:
+        if entry.in_template or entry.template_param_kinds or "*" not in spelling:
             return None
+        if "::*" not in spelling:
+            return self._indirect_member_alias_owner(spelling, entry)
         owner = direct_member_pointer_owner(spelling)
         if owner is None:
             return None
@@ -249,6 +271,40 @@ class TypeIdentityIndex:
         # The qualifier is Clang's printed declaration identity. A bare owner
         # can be a global record even inside a namespace with a namesake.
         return self._rendered_member_owners.get(owner)
+
+    def _indirect_member_alias_owner(self, spelling: str, entry: _Decl) -> str | None:
+        # Clang records no TypeAliasDecl ID beneath an ordinary pointer. At
+        # file scope, a visible ordinary namespace alias can be joined by name.
+        if (
+            not self._named_direct_member_aliases
+            or entry.scope
+            or entry.node.get("parentDeclContextId")
+        ):
+            return None
+        match = _INDIRECT_MEMBER_ALIAS.fullmatch(spelling)
+        if match is None:
+            return None
+        target = self._named_direct_member_aliases.get(
+            match["alias"].removeprefix("::")
+        )
+        if target is None:
+            return None
+        alias, owner = target
+        if self._lexical_declarations is None:
+            self._lexical_declarations = LexicalDeclarationIndex(self._root)
+        lexical = self._lexical_declarations
+        node_id = id(entry.node)
+        function_at = lexical.positions.get(node_id)
+        if node_id not in lexical.namespace_functions or function_at is None:
+            return None
+        if lexical.positions.get(id(alias.node), function_at) >= function_at:
+            return None
+        if any(
+            lexical.opaque.get(alias.scope[:depth], function_at) < function_at
+            for depth in range(len(alias.scope) + 1)
+        ):
+            return None
+        return owner
 
     def _namespaces(self, node: dict[str, Any], scope: tuple[str, ...]) -> None:
         # Same shape contract as the parser's own walk (dumper_clang._walk):

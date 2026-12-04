@@ -9,8 +9,8 @@ from typing import Any
 
 from ....model.fundamental_type import is_fundamental_type_spelling
 from ..pack_index_returns import PackIndexReturn, wrap_pack_index_return
-from .ast_inner import ast_inner
 from .context import _Decl, qualified_name
+from .lexical_declarations import LexicalDeclarationIndex, LexicalScope
 from .pack_index_callback_returns import resolve_callback_return
 from .typedefs import decorated_pack_return_alias, pack_index_alias_target
 
@@ -22,79 +22,6 @@ _RETURN_NAME = r"((?:::)?(?:[A-Za-z_]\w*::)*[A-Za-z_]\w*)"
 _RETURN = re.compile(
     rf"((?:(?:const|volatile)\s+)*){_RETURN_NAME}((?:\s+(?:const|volatile))*)\s*(&&|[&*])?"
 )
-_RETURN_DECLS = {"FunctionDecl", "CXXMethodDecl", "TypeAliasDecl", "TypedefDecl"}
-_ORDERED_SCOPES = {"NamespaceDecl", "CXXRecordDecl", "RecordDecl"}
-_LookupScope = tuple[str, ...] | int
-
-
-class _ReturnVisibility:
-    """Declaration positions and named bindings in namespaces and records."""
-
-    def __init__(self, root: dict[str, Any]) -> None:
-        self.positions: dict[int, int] = {}
-        self.namespace_functions: set[int] = set()
-        self.method_owners: dict[int, int] = {}
-        self.bindings: dict[tuple[_LookupScope, str], tuple[int, str | None]] = {}
-        self.opaque: dict[tuple[str, ...], int] = {}
-        pending: list[tuple[Any, _LookupScope]] = [(root, ())]
-        position = 0
-        while pending:
-            node, scope = pending.pop()
-            if not isinstance(node, dict):
-                continue
-            kind = node.get("kind")
-            if node.get("isImplicit") and kind != "UsingShadowDecl":
-                continue
-            position += 1
-            name = node.get("name")
-            if kind in _RETURN_DECLS:
-                self.positions[id(node)] = position
-            self._record_binding(node, scope, position)
-            if kind in {"TranslationUnitDecl", "LinkageSpecDecl"}:
-                child_scope = scope
-            elif (
-                kind in _ORDERED_SCOPES
-                and name
-                and not node.get("isInline")
-                and not node.get("parentDeclContextId")
-            ):
-                child_scope = (
-                    (*scope, name)
-                    if isinstance(scope, tuple) and kind == "NamespaceDecl"
-                    else id(node)
-                )
-            else:
-                continue
-            pending.extend((child, child_scope) for child in reversed(ast_inner(node)))
-
-    def _record_binding(
-        self, node: dict[str, Any], scope: _LookupScope, position: int
-    ) -> None:
-        kind = node.get("kind")
-        name = node.get("name")
-        if isinstance(scope, tuple):
-            if kind == "FunctionDecl":
-                self.namespace_functions.add(id(node))
-            if kind in {"ExportDecl", "ImportDecl", "UsingDirectiveDecl"} or (
-                kind == "NamespaceDecl" and (not name or node.get("isInline"))
-            ):
-                # These can introduce unqualified bindings without a sibling
-                # declaration of that name at the point of lookup.
-                self.opaque.setdefault(scope, position)
-        elif kind == "CXXMethodDecl":
-            self.method_owners[id(node)] = scope
-        if kind == "UsingShadowDecl":
-            target = node.get("target", {})
-            if isinstance(target, dict) and isinstance(
-                target_name := target.get("name"), str
-            ):
-                target_id = target.get("id")
-                self.bindings.setdefault(
-                    (scope, target_name),
-                    (position, target_id if isinstance(target_id, str) else None),
-                )
-        elif isinstance(scope, tuple) and kind != "UsingDecl" and isinstance(name, str):
-            self.bindings.setdefault((scope, name), (position, None))
 
 
 class PackIndexAliases:
@@ -110,7 +37,7 @@ class PackIndexAliases:
         self._returns_by_id: dict[str, str | PackIndexReturn] = {}
         self._return_names: set[str] = set()
         self._root = root
-        self._visibility: _ReturnVisibility | None = None
+        self._visibility: LexicalDeclarationIndex | None = None
         for alias in aliases:
             target = pack_index_alias_target(alias.node)
             resolved = (
@@ -167,7 +94,7 @@ class PackIndexAliases:
         ):
             return None
         if self._visibility is None:
-            self._visibility = _ReturnVisibility(self._root)
+            self._visibility = LexicalDeclarationIndex(self._root)
         visibility = self._visibility
         function_node = id(entry.node)
         function_at = visibility.positions.get(function_node)
@@ -185,7 +112,7 @@ class PackIndexAliases:
             # The explicit using-declaration supplies the target ID. Match
             # its lexical scope and point of declaration, including for a
             # class that exposes one of several same-named base aliases.
-            using_scope: _LookupScope | None
+            using_scope: LexicalScope | None
             if in_namespace:
                 if visibility.opaque.get(entry.scope, function_at) < function_at:
                     return None
@@ -217,7 +144,7 @@ class PackIndexAliases:
         name: str,
         entry: _Decl,
         depth: int,
-        visibility: _ReturnVisibility,
+        visibility: LexicalDeclarationIndex,
         function_at: int,
     ) -> str | PackIndexReturn | None:
         key = "::".join((*entry.scope[:depth], name))

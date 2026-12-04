@@ -60,16 +60,23 @@ def record_alias_target_id(alias: dict[str, Any]) -> str | None:
     return _record_id(roots[0]) if len(roots) == 1 else None
 
 
-def member_pointer_owner_id(alias: dict[str, Any]) -> str | None:
-    """Get the record ID on a member-pointer alias's outer declarator."""
+def member_pointer_owner_id(alias: dict[str, Any]) -> tuple[str, bool] | None:
+    """Get the record ID and flag one additional ordinary pointer layer."""
     roots = ast_inner(alias)
     if len(roots) != 1:
         return None
     pointer = _unwrapped(roots[0])
+    indirect = pointer.get("kind") == "PointerType"
+    if indirect:
+        pointees = ast_inner(pointer)
+        if len(pointees) != 1:
+            return None
+        pointer = _unwrapped(pointees[0])
     slots = ast_inner(pointer)
     if pointer.get("kind") != "MemberPointerType" or len(slots) != 2:
         return None
-    return _record_id(slots[0])
+    owner_id = _record_id(slots[0])
+    return (owner_id, indirect) if owner_id is not None else None
 
 
 class CallableQualifiers(NamedTuple):

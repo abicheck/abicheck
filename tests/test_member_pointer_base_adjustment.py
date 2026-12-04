@@ -22,30 +22,48 @@ from abiforge.run.single_factors import inspect, run
 from tests._abicheck_subprocess import abicheck_command
 from tests._callable_alias_reports import require_modern_clang
 
+_DECLARATORS = [
+    pytest.param(False, False, id="parameter-alias"),
+    pytest.param(True, False, id="direct"),
+    pytest.param(False, True, id="indirect"),
+]
+
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("direct", [False, True], ids=["parameter-alias", "direct"])
+@pytest.mark.parametrize(("direct", "indirect"), _DECLARATORS)
 def test_member_pointer_base_adjustment_schedule(
-    tmp_path: Path, backend: str, direct: bool, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    backend: str,
+    direct: bool,
+    indirect: bool,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     require_modern_clang(tmp_path, monkeypatch)
     if backend == "castxml" and not shutil.which("castxml"):
         pytest.skip("CastXML is required")
     compact_root = tmp_path / "compact"
     compact_root.mkdir()
-    full = replay(tmp_path, "clang++", backend, direct=direct)
-    compact = replay(compact_root, "clang++", backend, reduced=True, direct=direct)
+    full = replay(tmp_path, "clang++", backend, direct=direct, indirect=indirect)
+    compact = replay(
+        compact_root, "clang++", backend, reduced=True, direct=direct, indirect=indirect
+    )
     assert full["executed_scenarios"] == 64
     assert compact["executed_scenarios"] == 4
+    assert full["compiled_releases"] == 8
+    assert compact["compiled_releases"] == 2
     assert full["compact_rows"] == compact["compact_rows"]
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("direct", [False, True], ids=["parameter-alias", "direct"])
+@pytest.mark.parametrize(("direct", "indirect"), _DECLARATORS)
 def test_member_pointer_base_adjustment_live_and_saved(
-    tmp_path: Path, backend: str, direct: bool, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    backend: str,
+    direct: bool,
+    indirect: bool,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     require_modern_clang(tmp_path, monkeypatch)
     if backend == "castxml" and not shutil.which("castxml"):
@@ -53,7 +71,7 @@ def test_member_pointer_base_adjustment_live_and_saved(
     old, new = [tmp_path / side for side in ("old", "new")]
     before, after = Release(False, True), Release(True, False, True)
     for path, release in zip((old, new), (before, after), strict=True):
-        build(path, "clang++", release, direct=direct)
+        build(path, "clang++", release, direct=direct, indirect=indirect)
         snap = inspect(
             path / "libprobe.so",
             path / "api.hpp",
@@ -61,16 +79,19 @@ def test_member_pointer_base_adjustment_live_and_saved(
             ["-std=c++17"],
             castxml_compiler="clang++",
         )
-        if direct:
+        if direct or indirect:
             owners = {
                 "invoke": "api::D",
-                "read_field": "api::D",
+                "read_slot" if indirect else "read_field": "api::D",
                 "unconverted": "api::Base",
                 "unconverted_field": "api::Base",
                 "other": "control::D",
                 "other_field": "control::D",
                 "nested_field": None,
+                "deep_field": None,
             }
+            if indirect:
+                owners["late_alias"] = "control::D" if backend == "castxml" else None
             assert {
                 fn.mangled: fn.params[0].member_pointer_owner
                 for fn in snap.declarations.functions
@@ -102,7 +123,9 @@ def test_member_pointer_base_adjustment_live_and_saved(
         assert proc.returncode == 4, proc.stderr
         report = json.loads(output.read_text(encoding="utf-8"))
         assert report["verdict"] == "BREAKING"
-        assert affected(report["changes"]) == expected_findings(before, after)
+        assert affected(report["changes"]) == expected_findings(
+            before, after, indirect=indirect
+        )
 
 
 @pytest.mark.integration
