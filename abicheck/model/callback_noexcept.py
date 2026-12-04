@@ -1,17 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Exception specifications on a direct pointer to a function."""
+"""Exception specifications on direct callable declarators."""
 
 from __future__ import annotations
 
 import re
+from typing import NamedTuple
 
 CallableQualifier = bool | str
 MEMBER_POINTER_REFERENCE_EVIDENCE = "member-pointer-reference:"
 
-# Match the pointed-to function's own suffix. Nested declarators and
+# Match the pointed-to or referenced function's own suffix. Nested declarators and
 # nonliteral expressions require separate compiler evidence.
-_DIRECT_CALLBACK = re.compile(
-    r"(?P<result>[^()]+)\(\s*\*\s*(?:(?:const|volatile)\b\s*)*\)(?P<args>\([^()]*\))"
+_DIRECT_FUNCTION_INDIRECTION = re.compile(
+    r"(?P<result>[^()]+)\(\s*(?:(?P<ref>&&?)\s*|\*\s*(?:(?:const|volatile)\b\s*)*)\)"
+    r"\((?P<args>[^()]*)\)"
     r"(?:\s+(?P<spec>noexcept(?:\(\s*(?P<literal>true|false|0|1)\s*\))?))?"
 )
 
@@ -56,12 +58,29 @@ def member_pointer_reference_evidence(value: str) -> str | None:
     return spelling if "::*" in spelling and "&" in spelling else None
 
 
-def direct_callback_exception_spec(spelling: str) -> tuple[str, bool] | None:
-    match = _DIRECT_CALLBACK.fullmatch(spelling)
+class DirectFunctionIndirection(NamedTuple):
+    result: str
+    indirection: str
+    arguments: str
+    nonthrowing: bool
+
+
+def direct_function_indirection(spelling: str) -> DirectFunctionIndirection | None:
+    """Read a single pointer or reference around an ungrouped function type."""
+    match = _DIRECT_FUNCTION_INDIRECTION.fullmatch(spelling)
     if match is None:
         return None
     nonthrowing = bool(match["spec"]) and match["literal"] not in ("false", "0")
-    return f"{match['result'].rstrip()} (*){match['args']}", nonthrowing
+    return DirectFunctionIndirection(
+        match["result"].rstrip(), match["ref"] or "*", match["args"], nonthrowing
+    )
+
+
+def direct_callback_exception_spec(spelling: str) -> tuple[str, bool] | None:
+    callback = direct_function_indirection(spelling)
+    if callback is None or callback.indirection != "*":
+        return None
+    return f"{callback.result} (*)({callback.arguments})", callback.nonthrowing
 
 
 def direct_member_pointer_qualifiers(spelling: str) -> tuple[str, str] | None:

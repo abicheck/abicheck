@@ -67,9 +67,13 @@ def test_member_pointer_reference_aliases_live_and_saved(
             for fn in snapshot.declarations.functions
             if fn.mangled in types
         } == types
-        for fn in ("invoke_callback_factory", "invoke_callback_reference"):
-            factory = snapshot.function_map[fn].params[0]
-            assert (factory.kind, factory.pointer_depth) == (ParamKind.REFERENCE, 0)
+        for fn in (
+            "invoke_callback_factory",
+            "invoke_callback_reference",
+            "invoke_callback_reference_argument",
+        ):
+            parameter = snapshot.function_map[fn].params[0]
+            assert (parameter.kind, parameter.pointer_depth) == (ParamKind.REFERENCE, 0)
         earlier = snapshot.function_map["earlier_element"].params[0]
         assert earlier.resolved_member_pointer_reference in (
             None,

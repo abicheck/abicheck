@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from typing import NamedTuple
 
-from .callback_noexcept import direct_callback_exception_spec
+from .callback_noexcept import direct_function_indirection
 from .fundamental_type import is_fundamental_type_spelling
 from .signature_token_scan import _split_top_level_commas
 
@@ -128,22 +128,19 @@ def _arguments(
 
 
 def _callback_argument(spelling: str) -> tuple[str, tuple[str, ...]] | None:
-    callback = direct_callback_exception_spec(spelling)
+    callback = direct_function_indirection(spelling)
     if callback is None:
         return None
-    declarator, nonthrowing = callback
-    # The direct callback parser emits a flat result and a grouped (*) declarator.
-    result, _, arguments = declarator.partition(" (*)(")
-    leaf = _leaf(result)
-    parameters = _arguments(arguments[:-1])
+    leaf = _leaf(callback.result)
+    parameters = _arguments(callback.arguments)
     if leaf is None or parameters is None:
         return None
     base, name = leaf
     rendered, named_parameters = parameters
     names = (name, *named_parameters) if name is not None else named_parameters
     separator = "" if base.endswith(("*", "&")) else " "
-    spec = " noexcept" if nonthrowing else ""
-    return f"{base}{separator}(*)({rendered}){spec}", names
+    spec = " noexcept" if callback.nonthrowing else ""
+    return f"{base}{separator}({callback.indirection})({rendered}){spec}", names
 
 
 def direct_member_pointer_reference(
@@ -154,8 +151,8 @@ def direct_member_pointer_reference(
     The caller must establish the owner and all named leaves. An unknown
     outer array bound and positive fixed bounds stay in declarator order.
     Simple method results and arguments may include one indirection each.
-    A method argument or result may be a pointer to a function with simple leaves.
-    The result may also be a reference to that function type.
+    A method argument or result may be a pointer or reference to a function
+    with simple leaves.
     """
     if "::*" not in spelling:
         return None
