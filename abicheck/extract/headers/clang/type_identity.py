@@ -8,7 +8,10 @@ import re
 from typing import Any
 
 from ....model import Fact
-from ....model.callback_noexcept import direct_member_pointer_owner
+from ....model.callback_noexcept import (
+    callable_pointer_type,
+    direct_member_pointer_owner,
+)
 from ....model.identity import Namespace, entity_id_for_type
 from ....model.type_label import qualified_spelling
 from .ast_inner import ast_inner
@@ -284,12 +287,13 @@ class TypeIdentityIndex:
     def member_pointer_parameter(
         self, parameter: dict[str, Any], entry: _Decl
     ) -> MemberPointerParameterFacts:
+        facts: MemberPointerParameterFacts = {}
         owner = self.member_pointer_owner(parameter, entry)
         raw = parameter.get("type", {}).get("qualType", "")
         if owner is None and (
             "::*" not in raw or entry.in_template or entry.template_param_kinds
         ):
-            return {}
+            return facts
         if self._member_pointer_references is None:
             self._member_pointer_references = MemberPointerReferences(self._root)
         if owner is None:
@@ -297,17 +301,26 @@ class TypeIdentityIndex:
                 raw, entry.node, entry.scope
             )
             if direct is None:
-                return {}
-            return {
-                "member_pointer_owner": direct.owner,
-                "resolved_member_pointer_reference": direct.spelling,
-            }
-        return {
-            "member_pointer_owner": owner,
-            "resolved_member_pointer_reference": self._member_pointer_references.resolve(
-                parameter, entry.node, entry.scope
-            ),
-        }
+                return facts
+            facts["member_pointer_owner"] = direct.owner
+            if direct.outer_ref:
+                facts["resolved_member_pointer_reference"] = direct.spelling
+            elif callable_pointer_type(direct.spelling) is None:
+                facts["resolved_method_pointer_type"] = direct.spelling
+            return facts
+        facts["member_pointer_owner"] = owner
+        reference = self._member_pointer_references.resolve(
+            parameter, entry.node, entry.scope
+        )
+        if reference is not None:
+            facts["resolved_member_pointer_reference"] = reference
+        elif (
+            value := self._member_pointer_references.resolve(
+                parameter, entry.node, entry.scope, by_value=True
+            )
+        ) is not None:
+            facts["resolved_method_pointer_type"] = value
+        return facts
 
     def _indirect_member_alias_owner(self, spelling: str, entry: _Decl) -> str | None:
         # Clang records no TypeAliasDecl ID beneath a pointer or reference.

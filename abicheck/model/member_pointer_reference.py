@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Read simple references to member pointers from compiler-rendered types."""
+"""Read member-pointer parameters from compiler-rendered types."""
 
 from __future__ import annotations
 
@@ -22,7 +22,8 @@ _BASE = rf"(?P<base>{_ATOM})"
 _INDIRECT_LEAF = re.compile(
     rf"(?P<target>{_ATOM})\s*(?:(?P<reference>&&?)|\*\s*(?P<pointer_cv>{_CV}))"
 )
-_SLOT = rf"(?P<owner>{_QUALIFIED_NAME})::\s*\*\s*(?P<value_cv>{_CV})(?P<outer_ref>&&?)"
+_MEMBER_SLOT = rf"(?P<owner>{_QUALIFIED_NAME})::\s*\*\s*(?P<value_cv>{_CV})"
+_SLOT = rf"{_MEMBER_SLOT}(?P<outer_ref>&&?)"
 _DATA_REFERENCE = re.compile(rf"{_BASE}\s+{_SLOT}")
 _FIXED_BOUND = r"\[\s*[1-9][0-9]*\s*\]"
 _ARRAY_REFERENCE = re.compile(
@@ -30,7 +31,7 @@ _ARRAY_REFERENCE = re.compile(
     rf"(?P<bounds>\s*(?:\[\s*\]|{_FIXED_BOUND})(?:\s*{_FIXED_BOUND})*)"
 )
 _METHOD_DECLARATOR = (
-    rf"\(\s*{_SLOT}\s*\)\s*"
+    rf"\(\s*{_MEMBER_SLOT}(?P<outer_ref>&&?)?\s*\)\s*"
     rf"\((?P<args>(?:[^()]|\([^()]*\))*)\)\s*(?P<method_cv>{_CV})(?P<method_ref>&&?)?"
     r"(?:\s*(?P<spec>noexcept)(?:\(\s*(?P<literal>true|false|0|1)\s*\))?)?"
 )
@@ -45,7 +46,7 @@ _CALLBACK_RESULT_REFERENCE = re.compile(
 )
 
 
-class DirectMemberPointerReference(NamedTuple):
+class DirectMemberPointerParameter(NamedTuple):
     owner: str
     outer_ref: str
     spelling: str
@@ -143,10 +144,10 @@ def _callback_argument(spelling: str) -> tuple[str, tuple[str, ...]] | None:
     return f"{base}{separator}({callback.indirection})({rendered}){spec}", names
 
 
-def direct_member_pointer_reference(
+def direct_member_pointer_parameter(
     spelling: str,
-) -> DirectMemberPointerReference | None:
-    """Read a single outer reference to a member pointer.
+) -> DirectMemberPointerParameter | None:
+    """Read a method pointer by value or a single reference to a member pointer.
 
     The caller must establish the owner and all named leaves. An unknown
     outer array bound and positive fixed bounds stay in declarator order.
@@ -171,16 +172,16 @@ def direct_member_pointer_reference(
     base, name = leaf
     named_types: tuple[str, ...] = (name,) if name is not None else ()
     owner = match["owner"].removeprefix("::")
-    outer_ref = match["outer_ref"]
-    value_cv = _cv(match["value_cv"])
+    outer_ref = match["outer_ref"] or ""
+    value_cv = _cv(match["value_cv"]) if outer_ref else ""
     pointer = f"{owner}::*" + (f"{value_cv} " if value_cv else "") + outer_ref
     if array is not None:
         bounds = "".join(array["bounds"].split())
-        return DirectMemberPointerReference(
+        return DirectMemberPointerParameter(
             owner, outer_ref, f"{base} ({pointer}){bounds}", named_types
         )
     if method is None:
-        return DirectMemberPointerReference(
+        return DirectMemberPointerParameter(
             owner, outer_ref, f"{base} {pointer}", named_types
         )
     parsed_arguments = _arguments(method["args"], allow_callback=True)
@@ -207,14 +208,14 @@ def direct_member_pointer_reference(
             and callback_result["callback_literal"] not in ("false", "0")
             else ""
         )
-        return DirectMemberPointerReference(
+        return DirectMemberPointerParameter(
             owner,
             outer_ref,
             f"{base} ({indirection}{prototype})({written}){spec}",
             named_types + callback_names,
         )
     separator = "" if base.endswith(("*", "&")) else " "
-    return DirectMemberPointerReference(
+    return DirectMemberPointerParameter(
         owner,
         outer_ref,
         f"{base}{separator}{prototype}",

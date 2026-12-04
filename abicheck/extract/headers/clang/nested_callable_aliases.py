@@ -283,10 +283,15 @@ def _prepare_prototype(proto: dict[str, Any], declarator: str) -> _Prototype | N
 
 
 def _render(
-    node: dict[str, Any], named_types: dict[str, str] | None = None
+    node: dict[str, Any],
+    named_types: dict[str, str] | None = None,
+    *,
+    parameter: bool = False,
 ) -> _Rendered | None:
     """Use a work stack to render parameters before the enclosing return type."""
-    pending: list[_TypeRequest | _Prototype | _FinishPrototype] = [_TypeRequest(node)]
+    pending: list[_TypeRequest | _Prototype | _FinishPrototype] = [
+        _TypeRequest(node, parameter=parameter)
+    ]
     completed: list[_Rendered] = []
     while pending:
         task = pending.pop()
@@ -324,20 +329,29 @@ def _render(
     return completed.pop()
 
 
-def render_member_pointer_reference(
-    node: dict[str, Any], named_types: dict[str, str]
+def render_member_pointer_parameter(
+    node: dict[str, Any], named_types: dict[str, str], *, by_value: bool = False
 ) -> str | None:
-    """Render one reference around an exact Clang member-pointer type."""
-    reference, cv = _unwrap(node)
-    if cv or reference.get("kind") not in _REFERENCES:
-        return None
-    referents = ast_inner(reference)
-    if (
-        len(referents) != 1
-        or _unwrap(referents[0])[0].get("kind") != "MemberPointerType"
+    """Render a reference to a member pointer or a by-value method pointer."""
+    outer, cv = _unwrap(node)
+    children = ast_inner(outer)
+    if by_value:
+        if (
+            outer.get("kind") != "MemberPointerType"
+            or len(children) != 2
+            or _unwrap(children[-1])[0].get("kind") != "FunctionProtoType"
+        ):
+            return None
+    elif (
+        cv
+        or outer.get("kind") not in _REFERENCES
+        or len(children) != 1
+        or _unwrap(children[0])[0].get("kind") != "MemberPointerType"
     ):
         return None
-    rendered = _render(node, named_types)
+    rendered = _render(node, named_types, parameter=by_value)
+    if by_value and rendered is not None and rendered.callable_depth < 2:
+        return None  # Plain method pointers retain the existing alias evidence.
     return rendered.spelling if rendered is not None else None
 
 

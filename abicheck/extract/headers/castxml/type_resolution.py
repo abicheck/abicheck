@@ -594,7 +594,11 @@ def pointer_depth_uncached(ctx: CastxmlParserContext, id_: str, depth: int = 0) 
     if el is None:
         return 0
     if el.tag == "PointerType":
-        return 1 + pointer_depth(ctx, el.get("type", ""), depth + 1)
+        target_id = el.get("type", "")
+        target = ctx.resolve(target_id)
+        if target is not None and target.tag == "MethodType":
+            return 0  # This pointer node encodes the member pointer itself.
+        return 1 + pointer_depth(ctx, target_id, depth + 1)
     if el.tag in ("CvQualifiedType", "Typedef"):
         return pointer_depth(ctx, el.get("type", ""), depth + 1)
     return 0

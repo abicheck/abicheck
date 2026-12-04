@@ -63,7 +63,10 @@ def test_member_pointer_reference_aliases_live_and_saved(
         snapshot = build(root, "clang++", standard, backend, release)
         types = expected_types(release)
         assert {
-            fn.mangled: fn.params[0].resolved_member_pointer_reference
+            fn.mangled: (
+                fn.params[0].resolved_member_pointer_reference
+                or fn.params[0].resolved_method_pointer_type
+            )
             for fn in snapshot.declarations.functions
             if fn.mangled in types
         } == types
@@ -74,6 +77,9 @@ def test_member_pointer_reference_aliases_live_and_saved(
         ):
             parameter = snapshot.function_map[fn].params[0]
             assert (parameter.kind, parameter.pointer_depth) == (ParamKind.REFERENCE, 0)
+        transport = snapshot.function_map["invoke_callback_transport"].params[0]
+        expected_kind = ParamKind.REFERENCE if release.field else ParamKind.POINTER
+        assert (transport.kind, transport.pointer_depth) == (expected_kind, 0)
         earlier = snapshot.function_map["earlier_element"].params[0]
         assert earlier.resolved_member_pointer_reference in (
             None,

@@ -1,19 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Resolve one reference to a member-pointer value from Clang type nodes."""
+"""Resolve exact member-pointer parameter types from Clang evidence."""
 
 from __future__ import annotations
 
 import re
 from typing import Any, TypedDict
 
+from ....model.callback_noexcept import callable_pointer_type
 from ....model.member_pointer_reference import (
-    DirectMemberPointerReference,
-    direct_member_pointer_reference,
+    DirectMemberPointerParameter,
+    direct_member_pointer_parameter,
 )
 from .ast_inner import ast_inner
 from .callable_alias_types import member_pointer_owner_id, named_type_declarations
 from .lexical_declarations import LexicalDeclarationIndex
-from .nested_callable_aliases import render_member_pointer_reference
+from .nested_callable_aliases import render_member_pointer_parameter
 
 _ALIAS_REFERENCE = re.compile(
     r"(?P<before>(?:(?:const|volatile)\s+)*)"
@@ -28,6 +29,7 @@ _NAMED_KINDS = _RECORD_KINDS | {"EnumDecl"}
 class MemberPointerParameterFacts(TypedDict, total=False):
     member_pointer_owner: str | None
     resolved_member_pointer_reference: str | None
+    resolved_method_pointer_type: str | None
 
 
 class MemberPointerReferences:
@@ -61,10 +63,10 @@ class MemberPointerReferences:
 
     def resolve_direct(
         self, spelling: str, function: dict[str, Any], scope: tuple[str, ...]
-    ) -> DirectMemberPointerReference | None:
+    ) -> DirectMemberPointerParameter | None:
         if scope or function.get("parentDeclContextId"):
             return None
-        reference = direct_member_pointer_reference(spelling)
+        reference = direct_member_pointer_parameter(spelling)
         if reference is None:
             return None
         if not self._indexed:
@@ -90,22 +92,31 @@ class MemberPointerReferences:
         parameter: dict[str, Any],
         function: dict[str, Any],
         scope: tuple[str, ...],
+        *,
+        by_value: bool = False,
     ) -> str | None:
         info = parameter.get("type", {})
         spelling = info.get("desugaredQualType", info.get("qualType", ""))
         alias_id = info.get("typeAliasDeclId")
         if not alias_id and "::*" in spelling:
             direct = self.resolve_direct(spelling, function, scope)
-            return direct.spelling if direct is not None else None
-        if not spelling.endswith("&"):
-            if not alias_id or "::*" not in spelling:
-                return None
+            return (
+                direct.spelling
+                if direct is not None
+                and bool(direct.outer_ref) != by_value
+                and (not by_value or callable_pointer_type(direct.spelling) is None)
+                else None
+            )
+        if not alias_id and (by_value or not spelling.endswith("&")):
+            return None
         if not self._indexed:
             self._index_aliases()
         if alias_id:
             alias = self._by_id.get(alias_id)
             return (
-                render_member_pointer_reference(ast_inner(alias)[0], self._named_types)
+                render_member_pointer_parameter(
+                    ast_inner(alias)[0], self._named_types, by_value=by_value
+                )
                 if alias
                 else None
             )
@@ -133,7 +144,7 @@ class MemberPointerReferences:
                 "qualifiers": " ".join(qualifiers),
                 "inner": [target],
             }
-        return render_member_pointer_reference(
+        return render_member_pointer_parameter(
             {"kind": _REFERENCE_KIND[match["ref"]], "inner": [target]},
             self._named_types,
         )

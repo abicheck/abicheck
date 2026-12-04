@@ -278,7 +278,8 @@ class TestSlottingDidNotChangeBehaviour:
         # 15: resolved_callable_type is carried by the declarations extension.
         # 16: member_pointer_owner is carried by the declarations extension.
         # 17: resolved_member_pointer_reference is carried by the declarations extension.
-        assert len(dataclasses.fields(Param)) == 17
+        # 18: resolved_method_pointer_type is carried by the declarations extension.
+        assert len(dataclasses.fields(Param)) == 18
         assert len(dataclasses.fields(Fact)) == 4
 
 

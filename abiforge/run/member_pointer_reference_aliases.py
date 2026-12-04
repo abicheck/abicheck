@@ -80,6 +80,15 @@ def callback_reference_argument_type(release: Release) -> str:
     )
 
 
+def callback_transport_type(release: Release) -> str:
+    transport = "const &" if release.field else ""
+    spec = " noexcept" if release.method else ""
+    return (
+        f"int (api::D::*{transport})(int, int (&)(const element::Record &, int)"
+        f"{spec}, int) const & noexcept"
+    )
+
+
 def expected_types(release: Release) -> dict[str, str]:
     field = "long" if release.field else "int"
     owner = "control::D" if release.method else "api::D"
@@ -121,6 +130,7 @@ def expected_types(release: Release) -> dict[str, str]:
         "invoke_callback_factory": callback_factory_type(release),
         "invoke_callback_reference": callback_reference_factory_type(release),
         "invoke_callback_reference_argument": callback_reference_argument_type(release),
+        "invoke_callback_transport": callback_transport_type(release),
     }
 
 
@@ -145,6 +155,7 @@ def build(
     callback_value = "8589934609L" if release.field else "17"
     callback_nothrow = "true" if release.method else "false"
     callback_reference = "&&" if release.field else "&"
+    transport = " const&" if release.field else ""
     params = {
         "read_field": ("Field const&", "FieldArgument"),
         "invoke_owner": ("Method const&", "OwnerArgument"),
@@ -174,6 +185,10 @@ def build(
             "ReferenceCallbackMethod const&",
             "ReferenceCallbackMethodArgument",
         ),
+        "invoke_callback_transport": (
+            f"TransportMethod{transport}",
+            "TransportArgument",
+        ),
     }
     aliases = {fn: f"api::{whole_alias}" for fn, (_, whole_alias) in params.items()}
     public = aliases
@@ -200,6 +215,10 @@ def build(
             callback_type(release).replace("element::", "::element::"),
             f"int (*const)({callback_input}, bool, const ::element::Record &) noexcept({callback_nothrow})",
         )
+        if not release.field:
+            public["invoke_callback_transport"] = public[
+                "invoke_callback_transport"
+            ].replace("::api::D::*)", "::api::D::*const)")
     declarations = "\n".join(
         f'extern "C" int {fn}({param});' for fn, param in public.items()
     )
@@ -290,6 +309,9 @@ struct D {{
             return first + initial + last + 70;
         }}
     }}
+    int relay_transport(int first, ReferencedCallback& callback, int last) const & noexcept {{
+        return relay_reference_callback(first, static_cast<CallbackReference>(callback), last);
+    }}
 }};
 using Owner = {owner};
 using Field = {field} D::*;
@@ -319,6 +341,7 @@ using CallbackMethod = int (D::*)(int, Callback, int) const & noexcept;
 using CallbackFactory = ReturnedCallback (D::*)(Selector) const & noexcept;
 using CallbackReferenceFactory = CallbackReference (D::*)() const & noexcept;
 using ReferenceCallbackMethod = int (D::*)(int, CallbackReference, int) const & noexcept;
+using TransportMethod = int (D::*)(int, ReferencedCallback&, int) const & noexcept;
 using ArrayArgument = Array const&;
 using MatrixArgument = Matrix&&;
 using RankArgument = Rank const&;
@@ -334,6 +357,7 @@ using CallbackMethodArgument = CallbackMethod const&;
 using CallbackFactoryArgument = CallbackFactory const&;
 using CallbackReferenceArgument = CallbackReferenceFactory const&;
 using ReferenceCallbackMethodArgument = ReferenceCallbackMethod const&;
+using TransportArgument = TransportMethod{transport};
 }}
 {declarations}
 extern "C" void set_probe_callback(const void*);
@@ -377,6 +401,7 @@ namespace late_element {{ struct Record {{ int marker; }}; }}
         "api::D receiver; saved_result = (receiver.*value)(&select_callback); return saved_result != nullptr;",
         "api::D receiver; auto&& target = (receiver.*value)(); saved_reference = &target; return 1;",
         "api::D receiver; return (receiver.*value)(3, static_cast<api::CallbackReference>(*saved_reference_callback), 11);",
+        "api::D receiver; return (receiver.*value)(3, *saved_reference_callback, 11);",
     )
     provider = "\n".join(
         f'extern "C" int {fn}({param} value) {{ {body} }}'
@@ -517,7 +542,8 @@ int main() {{
     api::ReferenceCallbackMethod reference_callback_method = &api::D::relay_reference_callback;
     api::ReferencedCallback* reference_callback = &frozen_referenced_callback<{callback_nothrow}>;
     set_probe_reference(&reference_callback);
-    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
+    api::TransportMethod transport_method = &api::D::relay_transport;
+    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
                 read_category(static_cast<api::CategoryArgument>(category)),
                 invoke_exception(static_cast<api::ExceptionArgument>(exception)),
                 read_array(array), read_matrix(static_cast<api::MatrixArgument>(matrix)),
@@ -528,7 +554,8 @@ int main() {{
                 invoke_inner_argument(inner_method),
                 invoke_inner_result(static_cast<api::ResultMethodArgument>(result_method)),
                 invoke_callback(callback_method), callback_result, reference_result,
-                invoke_callback_reference_argument(reference_callback_method));
+                invoke_callback_reference_argument(reference_callback_method),
+                invoke_callback_transport(transport_method));
 }}
 """,
     )
@@ -630,6 +657,7 @@ def replay(
                 callback_values[old.field][old.method],
                 returned_values[old.field][old.method],
                 116 if old.method else 135,
+                83 if old.method else 112,
                 83 if old.method else 112,
             )
             if client != expected:

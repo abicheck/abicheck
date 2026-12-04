@@ -425,6 +425,15 @@ stay fixed. The library calls the frozen client's function twice and
 catches the requested exception. The result distinguishes the two
 exception paths for either reference category. The exact types and C++
 symbols distinguish all four variants.
+One transport control crosses a by-value member-function pointer and a
+const lvalue reference to that pointer with the nested callback's
+exception specification. The inner callback remains an lvalue reference.
+A top-level const on the by-value spelling is erased in the parameter
+type. Both transport forms have zero ordinary pointer layers. The frozen
+client uses a matching provider for each transport, invokes a nonnull
+method pointer and observes both exception paths. C++ linkage distinguishes
+all four signatures, including transport changes with identical results
+for matching clients.
 Snapshots without the optional type evidence need a new extraction to gain it.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerReferenceAliases.lean)
@@ -436,7 +445,9 @@ category and method qualifiers, and selects the method argument type.
 The two function-pointer callback controls use the first bit for argument width and the second
 for the exception specification. The two function-reference controls
 use the first bit for their inner reference category and the second for
-the referenced function's exception specification.
+the referenced function's exception specification. The transport control
+uses the first bit for the outer transport and the second for the
+callback's exception specification.
 Both bits reach the one-dimensional array control, the bound control, each
 named-array control and the method signature. Each has four combinations.
 The Lean model witnesses all four method edit masks and proves that a
@@ -444,7 +455,7 @@ schedule covering the exact observations must include a joint result and
 argument edit. The four shapes of the inner argument already require all
 16 ordered type pairs under the exact-type observation. The four result
 types also require 16 pairs under the same observation.
-Each of the four callback controls has four types and requires 16
+Each of the five callback controls has four types and requires 16
 endpoint pairs when the exact types are observed in isolation.
 Sixteen of 144 ordered comparisons are
 necessary and sufficient to preserve the exact old and new parameter types,
@@ -456,7 +467,7 @@ header readers on Linux x86-64. Independently varying the controls that share
 a state bit, dependent bounds and leaf types, alias lookup for named
 leaves, further grouping inside a callback, more callback nesting, and
 deeper indirection around the member pointer require separate evidence.
-Passing the member pointer by value is also a separate profile.
+Other by-value member-pointer shapes have separate coverage obligations.
 
 The compiler stays fixed within each schedule. In a separate C++20 probe
 with identical sources, swapping Clang 19 and GCC 14 providers preserved

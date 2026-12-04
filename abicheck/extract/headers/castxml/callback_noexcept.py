@@ -9,10 +9,12 @@ from typing import TYPE_CHECKING, Any
 from ....model.callback_noexcept import (
     MEMBER_POINTER_REFERENCE_EVIDENCE,
     MEMBER_POINTER_SUFFIXES,
+    METHOD_POINTER_VALUE_EVIDENCE,
     CallableQualifier,
     direct_callback_exception_spec,
     direct_member_pointer_qualifiers,
     member_pointer_reference_evidence,
+    method_pointer_value_evidence,
 )
 from ....model.name_decoration.macho_underscore import strip_darwin_itanium_decoration
 from ..clang.ast_inner import ast_inner
@@ -76,11 +78,31 @@ def _clang_parameters(
                         yield slot, callable_alias_target(param)
                         continue
                     spelling = info.get("qualType", "")
-                    spec = (
-                        direct_member_pointer_qualifiers(spelling)
-                        if kind == "MethodType"
-                        else direct_callback_exception_spec(spelling)
-                    )
+                    if kind in {"MethodType", "MethodAlias"}:
+                        if (
+                            kind == "MethodType"
+                            and (
+                                qualifiers := direct_member_pointer_qualifiers(spelling)
+                            )
+                            is not None
+                        ):
+                            yield slot, qualifiers[1]
+                            continue
+                        method = (
+                            references.resolve(param, node, scope, by_value=True)
+                            if references
+                            else None
+                        )
+                        yield (
+                            slot,
+                            METHOD_POINTER_VALUE_EVIDENCE + method
+                            if method is not None
+                            else callable_alias_target(param)
+                            if kind == "MethodAlias"
+                            else None,
+                        )
+                        continue
+                    spec = direct_callback_exception_spec(spelling)
                     yield slot, spec[1] if spec is not None else None
         elif kind in {"NamespaceDecl", "LinkageSpecDecl", "ExternCContextDecl"}:
             yield from _clang_parameters(
@@ -127,12 +149,11 @@ def _callback_parameters(
                     target is not None and target.tag == "MethodType"
                 ):
                     kind = "MemberPointerReference"
-            elif target is not None and (
-                target.tag == "MethodType"
-                or include_functions
-                and target.tag == "FunctionType"
-            ):
-                kind = "Typedef" if aliased else target.tag
+            elif target is not None:
+                if target.tag == "MethodType":
+                    kind = "MethodAlias" if aliased else target.tag
+                elif include_functions and target.tag == "FunctionType":
+                    kind = "Typedef" if aliased else target.tag
             if kind is not None:
                 yield (
                     f"{fn.get('id')}:{i}",
@@ -166,7 +187,10 @@ def resolve_callback_noexcept(
     slots = list(_callback_parameters(root, local_ids, include_functions))
     references = (
         MemberPointerReferences(clang_root)
-        if any(kind == "MemberPointerReference" for _, _, kind in slots)
+        if any(
+            kind in {"MemberPointerReference", "MethodType", "MethodAlias"}
+            for _, _, kind in slots
+        )
         else None
     )
     by_parameter: dict[ParameterKey, set[CallableQualifier | None]] = {}
@@ -186,13 +210,15 @@ def resolve_callback_noexcept(
 
 def callback_parameter_evidence(
     value: CallableQualifier | None,
-) -> tuple[str, bool, str | None, str | None]:
+) -> tuple[str, bool, str | None, str | None, str | None]:
     if value is None:
-        return "", False, None, None
+        return "", False, None, None, None
     if isinstance(value, bool):
-        return (" noexcept" if value else ""), True, None, None
+        return (" noexcept" if value else ""), True, None, None, None
     if value in MEMBER_POINTER_SUFFIXES:
-        return value, True, None, None
+        return value, True, None, None, None
     if (reference := member_pointer_reference_evidence(value)) is not None:
-        return "", False, None, reference
-    return "", False, value, None
+        return "", False, None, reference, None
+    if (method := method_pointer_value_evidence(value)) is not None:
+        return "", False, None, None, method
+    return "", False, value, None, None
