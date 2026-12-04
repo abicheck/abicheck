@@ -99,6 +99,7 @@ _VERSIONING = (
         expected=frozenset({"FUNC_ADDED", "SYMBOL_VERSION_DEFINED_ADDED"}),
         **_COMPAT_ONLY,
         **_BINARY,
+        edit_classes=("function/version_change",),
     ),
     _op(
         "version_script_dropped",
@@ -156,6 +157,7 @@ _VERSIONING = (
         expected=frozenset({"SYMBOL_VERSION_ALIAS_CHANGED"}),
         **_AT_MOST_RISK,
         **_BINARY,
+        edit_classes=("function/version_change",),
     ),
 )
 
@@ -406,6 +408,7 @@ _SYMBOLS = (
         expected=frozenset({"SYMBOL_BINDING_CHANGED"}),
         **_AT_MOST_RISK,
         **_BINARY,
+        edit_classes=("function/binding_change",),
     ),
     _op(
         "weak_became_global",
@@ -415,6 +418,7 @@ _SYMBOLS = (
         expected=frozenset({"SYMBOL_BINDING_STRENGTHENED"}),
         **_AT_MOST_RISK,
         **_BINARY,
+        edit_classes=("function/binding_change",),
     ),
     _op(
         "func_became_protected",
@@ -424,6 +428,7 @@ _SYMBOLS = (
         expected=frozenset({"FUNC_VISIBILITY_PROTECTED_CHANGED"}),
         **_RISK,
         **_BINARY,
+        edit_classes=("function/visibility_change",),
     ),
     _op(
         "object_became_protected",
@@ -433,6 +438,7 @@ _SYMBOLS = (
         expected=frozenset({"PROTECTED_VISIBILITY_CHANGED"}),
         verdict_min="COMPATIBLE_WITH_RISK",
         **_BINARY,
+        edit_classes=("variable/visibility_change",),
     ),
     _op(
         "object_hidden",
@@ -454,6 +460,7 @@ _SYMBOLS = (
             ),
         ),
         **_BINARY,
+        edit_classes=("variable/visibility_change",),
     ),
     _op(
         "object_added",
@@ -463,6 +470,8 @@ _SYMBOLS = (
         expected=frozenset({"VAR_ADDED"}),
         **_COMPAT_ONLY,
         **_BINARY,
+        constructs=("variable",),
+        edit_classes=("variable/variable_added",),
     ),
     _op(
         "object_removed",
@@ -478,6 +487,7 @@ _SYMBOLS = (
             ),
         ),
         **_BINARY,
+        edit_classes=("variable/variable_removed",),
     ),
     _op(
         "object_became_const",
@@ -486,6 +496,7 @@ _SYMBOLS = (
         "writes to a now-const object no longer compile",
         expected=frozenset({"VAR_BECAME_CONST"}),
         verdict_min="API_BREAK",
+        edit_classes=("variable/cv_change",),
     ),
     _op(
         "object_lost_const",
@@ -494,6 +505,7 @@ _SYMBOLS = (
         "the object becomes writable: consumers that folded the constant diverge",
         expected=frozenset({"VAR_LOST_CONST"}),
         verdict_min="COMPATIBLE_WITH_RISK",
+        edit_classes=("variable/cv_change",),
     ),
     _op(
         "const_object_value_changed",
@@ -502,6 +514,7 @@ _SYMBOLS = (
         "the value lives in the library; consumers read it at run time",
         expected=frozenset({"VAR_VALUE_CHANGED"}),
         **_AT_MOST_RISK,
+        edit_classes=("variable/initial_value_change",),
     ),
     _op(
         "object_array_grew",
@@ -514,6 +527,7 @@ _SYMBOLS = (
         "a copy-relocated object's size is fixed in every consumer",
         expected=frozenset({"SYMBOL_SIZE_CHANGED"}),
         **_BINARY,
+        edit_classes=("variable/size_grows",),
     ),
     _op(
         "const_string_object_grew",
@@ -539,6 +553,7 @@ _SYMBOLS = (
             ),
         ),
         **_BINARY,
+        edit_classes=("variable/size_grows",),
     ),
     _op(
         "tls_export_became_protected",
@@ -573,6 +588,7 @@ _SYMBOLS = (
         "STT_OBJECT becomes STT_TLS: consumers' relocations no longer match",
         expected=frozenset({"SYMBOL_TYPE_CHANGED"}),
         **_BINARY,
+        edit_classes=("variable/tls_change",),
     ),
     _op(
         "func_became_ifunc",
@@ -588,6 +604,7 @@ _SYMBOLS = (
         expected=frozenset({"IFUNC_INTRODUCED"}),
         **_AT_MOST_RISK,
         **_BINARY,
+        edit_classes=("function/symbol_type_change",),
     ),
 )
 
@@ -611,6 +628,7 @@ _TYPES = (
         expected=frozenset({"CONSTANT_ADDED"}),
         **_COMPAT_ONLY,
         **_HEADERS,
+        constructs=("header_constant",),
     ),
     _op(
         "header_constant_removed",
@@ -649,6 +667,7 @@ _TYPES = (
         _decl("elf.flags", "struct flags { int a; int b : 4; int c; };"),
         "a 4-bit field shares storage with its neighbours: c moves",
         expected=frozenset({"FIELD_BITFIELD_CHANGED"}),
+        edit_classes=("struct/field_to_bitfield",),
     ),
     _op(
         "field_renamed",
@@ -666,6 +685,8 @@ _TYPES = (
         expected=frozenset({"FIELD_RENAMED"}),
         **_SOURCE_BREAK,
         **_HEADERS,
+        constructs=("struct",),
+        edit_classes=("struct/member_rename",),
     ),
     _op(
         "field_became_const",
@@ -675,6 +696,7 @@ _TYPES = (
         expected=frozenset({"FIELD_BECAME_CONST"}),
         **_SOURCE_BREAK,
         **_HEADERS,
+        edit_classes=("struct/member_cv_change",),
     ),
     _op(
         "field_became_volatile",
@@ -685,6 +707,7 @@ _TYPES = (
         verdict_min="COMPATIBLE_WITH_RISK",
         verdict_max="API_BREAK",
         **_HEADERS,
+        edit_classes=("struct/member_cv_change",),
     ),
     _op(
         "field_became_atomic",
@@ -719,6 +742,8 @@ _TYPES = (
         expected=frozenset({"TYPE_BECAME_OPAQUE"}),
         verdict_min="API_BREAK",
         **_HEADERS,
+        constructs=("struct",),
+        edit_classes=("struct/record_opaque",),
     ),
     _op(
         "record_became_packed",
@@ -744,6 +769,7 @@ _TYPES = (
                 "The specialized packing finding requires LP64 or DWARF.",
             ),
         ),
+        edit_classes=("struct/packing_change",),
     ),
     _op(
         "struct_became_union",
@@ -759,6 +785,8 @@ _TYPES = (
         ),
         "a struct becoming a union overlaps its members",
         expected=frozenset({"TYPE_KIND_CHANGED"}),
+        constructs=("struct",),
+        edit_classes=("struct/record_kind_change",),
     ),
     _op(
         "record_added",
@@ -771,6 +799,8 @@ _TYPES = (
         "a new type and function are compatible",
         expected=frozenset({"TYPE_ADDED", "FUNC_ADDED"}),
         **_COMPAT_ONLY,
+        constructs=("struct",),
+        edit_classes=("struct/record_added",),
     ),
     _op(
         "record_removed",
@@ -779,6 +809,8 @@ _TYPES = (
         "struct ctx and the function taking it are gone",
         expected=frozenset({"TYPE_REMOVED"}),
         any_of=(_REMOVED,),
+        constructs=("struct",),
+        edit_classes=("struct/record_removed",),
     ),
     _op(
         "typedef_removed",
@@ -796,6 +828,8 @@ _TYPES = (
         expected=frozenset({"TYPEDEF_REMOVED"}),
         **_SOURCE_BREAK,
         **_HEADERS,
+        constructs=("typedef",),
+        edit_classes=("typedef/typedef_removed",),
     ),
     _op(
         "enum_member_renamed",
@@ -813,6 +847,8 @@ _TYPES = (
         expected=frozenset({"ENUM_MEMBER_RENAMED"}),
         **_SOURCE_BREAK,
         **_HEADERS,
+        constructs=("enum",),
+        edit_classes=("enum/enumerator_renamed",),
     ),
     _op(
         "enum_sentinel_moved",
@@ -823,6 +859,7 @@ _TYPES = (
         "a member inserted before the LAST sentinel changes the sentinel's value",
         expected=frozenset({"ENUM_LAST_MEMBER_VALUE_CHANGED"}),
         verdict_min="COMPATIBLE_WITH_RISK",
+        edit_classes=("enum/enumerator_inserted",),
     ),
 )
 
@@ -901,6 +938,7 @@ _FUNCTIONS = (
         ),
         "a variadic callee follows the variadic calling convention (%al on x86-64)",
         expected=frozenset({"FUNC_VARIADIC_ADDED"}),
+        edit_classes=("function/variadic_change",),
     ),
     _op(
         "func_lost_variadic",
@@ -908,6 +946,7 @@ _FUNCTIONS = (
         _decl("elf.vfmt", "int vfmt(int n);", "int vfmt(int n) { return n * 4; }"),
         "callers passing extra arguments no longer compile; the convention changes",
         expected=frozenset({"FUNC_VARIADIC_REMOVED"}),
+        edit_classes=("function/variadic_change",),
     ),
     _op(
         "param_restrict_added",
@@ -933,6 +972,7 @@ _FUNCTIONS = (
         ),
         "int * -> int **: the callee dereferences what the caller passed once more",
         expected=frozenset({"PARAM_POINTER_LEVEL_CHANGED"}),
+        edit_classes=("function/param_pointer_level",),
     ),
     _op(
         "return_pointer_level_changed",
@@ -944,6 +984,7 @@ _FUNCTIONS = (
         ),
         "int * -> int **: callers dereference the wrong level",
         expected=frozenset({"RETURN_POINTER_LEVEL_CHANGED"}),
+        edit_classes=("function/return_pointer_level",),
     ),
     _op(
         "param_pointee_const_added",
@@ -957,6 +998,7 @@ _FUNCTIONS = (
         expected=frozenset({"PARAM_POINTEE_QUALIFIER_ADDED"}),
         **_RISK,
         **_HEADERS,
+        edit_classes=("function/param_pointee_cv",),
     ),
     _op(
         "return_pointee_const_added",
@@ -970,6 +1012,7 @@ _FUNCTIONS = (
         expected=frozenset({"FUNC_RETURN_POINTEE_QUALIFIER_ADDED"}),
         **_SOURCE_BREAK,
         **_HEADERS,
+        edit_classes=("function/return_pointee_cv",),
     ),
 )
 

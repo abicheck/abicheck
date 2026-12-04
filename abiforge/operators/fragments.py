@@ -298,6 +298,7 @@ def _op(
     why: str,
     *,
     construct: str,
+    edit_classes: tuple[str, ...] = (),
     rebuild: Callable[[Flags], Flags] | None = None,
     carrier: frozenset[str] = frozenset(),
 ) -> EditOp:
@@ -330,6 +331,7 @@ def _op(
         precondition=plan.precondition,
         exact=plan.exact,
         constructs=(construct,),
+        edit_classes=edit_classes,
         touches=(fx.role,),
         # The model is x86-64 SysV; another host CPU makes the cell unavailable.
         host_arch=_X86_HOSTS,
@@ -461,6 +463,21 @@ _UNION_OPS = (
 )
 
 
+# The edit class of each width step (``a -> b``): whether the step moves a later
+# member's offset or is absorbed by the unit the width change lands in.
+_WIDTH_EDIT_CLASS: dict[tuple[int, int], str] = {
+    (1, 7): "bitfield_width_shifts",
+    (7, 8): "bitfield_width_shifts",
+    (8, 9): "bitfield_width_shifts",
+    (9, 15): "bitfield_width_shifts",
+    (15, 16): "bitfield_width_shifts",
+    (16, 17): "bitfield_width_shifts",
+    (17, 31): "bitfield_width_absorbed",
+    (31, 32): "bitfield_width_absorbed",
+    (17, 16): "bitfield_width_shifts",
+}
+
+
 def _width_op(a: int, b: int, fid: str) -> EditOp:
     return _op(
         f"bitfield_width_{a}_to_{b}" + ("_shrink" if b < a else ""),
@@ -470,6 +487,7 @@ def _width_op(a: int, b: int, fid: str) -> EditOp:
         "moves only when a+b crosses the 32-bit unit (and sizeof may stay); "
         "packed, every later bit-field moves by the width delta",
         construct="struct",
+        edit_classes=(f"struct/{_WIDTH_EDIT_CLASS[(a, b)]}",),
     )
 
 
@@ -486,6 +504,7 @@ _BITFIELD_OPS = (
         "a: 16 -> 17 with a :0 barrier before b: unpacked the barrier already "
         "puts b at the next unit, so only a's width changes (absorbed)",
         construct="struct",
+        edit_classes=("struct/bitfield_width_absorbed",),
     ),
     _op(
         "bitfield_barrier_inserted_before_7",
@@ -494,6 +513,7 @@ _BITFIELD_OPS = (
         "unsigned :0 inserted before b after a 7-bit a: b, c and tail move to "
         "the next unit (gcc -fpack-struct=1 ignores the barrier)",
         construct="struct",
+        edit_classes=("struct/bitfield_barrier_shifts",),
     ),
     _op(
         "bitfield_barrier_inserted_before_17",
@@ -502,6 +522,7 @@ _BITFIELD_OPS = (
         "unsigned :0 inserted before b after a 17-bit a: unpacked b already "
         "starts the next unit, so nothing moves",
         construct="struct",
+        edit_classes=("struct/bitfield_barrier_absorbed",),
     ),
     _op(
         "bitfield_barrier_inserted_after_17",
@@ -510,6 +531,7 @@ _BITFIELD_OPS = (
         "unsigned :0 inserted after b: c and tail move to the next unit and "
         "sizeof grows 8 -> 12 (unpacked)",
         construct="struct",
+        edit_classes=("struct/bitfield_barrier_shifts",),
     ),
     _op(
         "bitfield_barrier_removed_after_17",
@@ -517,6 +539,7 @@ _BITFIELD_OPS = (
         (bitfield_record("brem17_after", 17, "none"),),
         "the :0 barrier after b is removed: c and tail move back",
         construct="struct",
+        edit_classes=("struct/bitfield_barrier_shifts",),
     ),
     _op(
         "bitfield_barrier_removed_before_7",
@@ -524,6 +547,7 @@ _BITFIELD_OPS = (
         (bitfield_record("brem7_before", 7, "none"),),
         "the :0 barrier before b is removed: b, c and tail move back",
         construct="struct",
+        edit_classes=("struct/bitfield_barrier_shifts",),
     ),
     *(
         _op(
@@ -532,13 +556,24 @@ _BITFIELD_OPS = (
             (bitfield_record(f"brem{w}_{where}", w, "none"),),
             f"the :0 barrier {where} b is removed after a {w}-bit a: {why}",
             construct="struct",
+            edit_classes=(f"struct/bitfield_barrier_{cls}",),
         )
-        for w, where, why in (
-            (6, "after", "c moves back; unpacked tail too, clang packed size too"),
-            (1, "before", "b, c, tail move back and sizeof shrinks"),
-            (14, "after", "unpacked nothing moves; packed c moves back"),
-            (16, "after", "b already ends on the unit: nothing moves"),
-            (30, "before", "unpacked nothing moves; packed b and c move back"),
+        for w, where, why, cls in (
+            (
+                6,
+                "after",
+                "c moves back; unpacked tail too, clang packed size too",
+                "shifts",
+            ),
+            (1, "before", "b, c, tail move back and sizeof shrinks", "shifts"),
+            (14, "after", "unpacked nothing moves; packed c moves back", "absorbed"),
+            (16, "after", "b already ends on the unit: nothing moves", "absorbed"),
+            (
+                30,
+                "before",
+                "unpacked nothing moves; packed b and c move back",
+                "absorbed",
+            ),
         )
     ),
     *(
@@ -548,10 +583,19 @@ _BITFIELD_OPS = (
             (bitfield_record(f"bw1_{where}", 2, where),),
             f"a: 1 -> 2 bits with a :0 barrier {where} b: {why}",
             construct="struct",
+            edit_classes=(f"struct/{cls}",),
         )
-        for where, why in (
-            ("after", "b moves inside its unit, the barrier holds c and tail"),
-            ("before", "the barrier holds b, c and tail: only a's width changes"),
+        for where, why, cls in (
+            (
+                "after",
+                "b moves inside its unit, the barrier holds c and tail",
+                "bitfield_width_shifts",
+            ),
+            (
+                "before",
+                "the barrier holds b, c and tail: only a's width changes",
+                "bitfield_width_absorbed",
+            ),
         )
     ),
     _op(
@@ -563,6 +607,7 @@ _BITFIELD_OPS = (
         construct="struct",
         rebuild=_with(pack=1),
         carrier=_BUILD_RECORD,
+        edit_classes=("struct/packing_change",),
     ),
     _op(
         "bitfield_rebuild_optimized",

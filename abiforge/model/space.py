@@ -401,54 +401,12 @@ def role_construct(role: str) -> str:
     raise KeyError(f"seed role {role!r} has no construct in ROLE_CONSTRUCT")
 
 
-# Operators whose roles name a carrier (``elf.extra``, a ``func.*`` or class
-# seed role holding several declarations) rather than what the edit changes:
-# the role-derived construct is not the one the edit touches. A key must be a real operator (``test_edit_corpus_edit_axis``).
-OP_CONSTRUCT: dict[str, tuple[str, ...]] = {
-    # cxx_dialect: -std= (a build flag) retypes a function's parameter.
-    "dialect_cxx17_noexcept_in_function_type": ("function",),
-    "dialect_cxx20_char8_t_parameter": ("function",),
-    # A -std= rebuild that retypes nothing: a compile-option control.
-    "dialect_rebuild_cxx23_control": ("compile_option",),
-    # declarations of another construct added next to the seed's functions
-    "object_added": ("variable",),
-    "source_only_var_export_added": ("variable",),
-    "header_constant_added": ("header_constant",),
-    "record_added": ("struct",),
-    # record, typedef and enum edits whose second role is a carrier function
-    "field_renamed": ("struct",),
-    "record_became_opaque": ("struct",),
-    "struct_became_union": ("struct",),
-    "record_removed": ("struct",),
-    "typedef_removed": ("typedef",),
-    "enum_member_renamed": ("enum",),
-    "serialization_tag_swapped": ("enum",),
-    "internal_table_grown": ("variable",),
-    # free functions declared beside the seed's class
-    "extern_c_linkage_removed": ("function",),
-    "param_default_value_changed": ("function",),
-    "param_default_value_removed": ("function",),
-    "param_restrict_removed": ("function",),
-    # the same sources rebuilt with other flags
-    "rebuild_hidden_visibility": ("compile_option",),
-    "rebuild_optimized": ("compile_option",),
-    "rebuild_m32": ("compile_option",),
-    # a class edit that is also the class's first virtual (a vptr appears)
-    "vptr_introduced": ("class", "class_virtual"),
-    # a base added to the polymorphic Shape: a base-subobject edit
-    "base_class_add": ("inheritance",),
-    # the same library dumped with less evidence on its new side
-    "new_side_dumped_without_headers": ("compile_option",),
-}
-
-
 def op_constructs(op: EditOp) -> tuple[str, ...]:
-    """The constructs *op* exercises: as declared, else ``OP_CONSTRUCT``'s,
-    else its features', else its roles'."""
+    """The constructs *op* exercises: as declared (``EditOp.constructs``, which
+    also names a carrier operator's real construct), else its features', else
+    its roles'."""
     if op.constructs:
         names = list(op.constructs)
-    elif op.name in OP_CONSTRUCT:
-        names = list(OP_CONSTRUCT[op.name])
     elif op.features:
         names = [FEATURE_CONSTRUCT[f] for f in op.features]
     else:
@@ -466,339 +424,12 @@ def op_constructs(op: EditOp) -> tuple[str, ...]:
 # construct is unsound: the same edit can be absorbed or not depending on the
 # layout it lands in.
 #
-# ``OP_EDIT_CLASS`` is the other direction: which model class each operator
-# of a split construct exercises. It may only name classes the model has, and
-# every operator of a split construct must be in it (no catch-all class). A
-# model class no operator maps to is reported by
-# ``edit_classes_without_operator`` as an explicit uncovered gap.
+# Each operator of a split construct declares the class it generates in
+# ``EditOp.edit_classes`` (``"<construct>/<class>"``); the model above stays the
+# only source of class names, and ``tests/test_edit_corpus_edit_axis.py``
+# checks every declaration names one and every split construct is covered.
 
 ANY_EDIT = _model.ANY_EDIT
-
-OP_EDIT_CLASS: dict[str, dict[str, str]] = {
-    "struct": {
-        "struct_append_field": "insert_tail_shifts",
-        "field_added_in_tail_padding": "insert_tail_absorbed",
-        "field_inserted_in_padding": "insert_middle_absorbed",
-        "struct_remove_trailing_field": "remove_tail_shifts",
-        "field_removed_without_shrink": "remove_middle_absorbed",
-        "struct_swap_fields": "reorder",
-        "member_data_reordered": "reorder",
-        "pressure_payload_reordered": "reorder",
-        "array_element_stride_grew": "array_grow_shifts",
-        "struct_field_widen": "retype_grows",
-        "struct_array_grow": "array_grow_shifts",
-        "struct_array_shrink_in_padding": "array_shrink_absorbed",
-        "rebuild_pack_struct": "packing_change",
-        "record_became_packed": "packing_change",
-        "field_became_bitfield": "field_to_bitfield",
-        "field_renamed": "member_rename",
-        "tree_anonymous_type_coordinates_shifted": "declaration_text_only",
-        "tree_pointee_type_renamed": "pointee_rename",
-        "tree_private_pointee_type_renamed": "pointee_rename",
-        "field_became_const": "member_cv_change",
-        "field_became_volatile": "member_cv_change",
-        "record_became_opaque": "record_opaque",
-        "struct_became_union": "record_kind_change",
-        "record_removed": "record_removed",
-        "record_added": "record_added",
-        "returned_struct_grew_past_registers": "insert_tail_shifts",
-        # Holder embeds detail::Impl by value; Impl grows, moving Holder::x: a
-        # member whose type grew, not a member appended at the tail.
-        "internal_type_grew": "retype_grows",
-        # One mid-record insertion, judged per exposure (operators/attribution).
-        "private_record_grew": "insert_middle_shifts",
-        "public_record_grew": "insert_middle_shifts",
-        "func_removed_and_private_record_grew": "insert_middle_shifts",
-        "by_value_struct_became_nontrivial": "record_triviality_change",
-        "polymorphic_record_gained_storage": "insert_tail_shifts",
-        "field_inserted_at_head": "insert_head_shifts",
-        "field_inserted_in_middle": "insert_middle_shifts",
-        "field_removed_at_head": "remove_head_shifts",
-        "field_removed_in_middle": "remove_middle_shifts",
-        "field_removed_into_tail_padding": "remove_tail_absorbed",
-        "field_retyped_same_layout": "retype_same_layout",
-        "field_retyped_smaller": "retype_shrinks",
-        "field_retyped_alignment_only": "retype_align_only",
-        "array_shrunk_shifting": "array_shrink_shifts",
-        "array_grown_into_padding": "array_grow_absorbed",
-        "bitfield_width_within_unit": "bitfield_width_absorbed",
-        "bitfield_width_crosses_unit": "bitfield_width_shifts",
-        "bitfield_became_field": "bitfield_to_field",
-        # c_layout bit-field fragments (operators/fragments): the class each
-        # takes under default packing, where the model reads it.
-        "bitfield_width_1_to_7": "bitfield_width_shifts",
-        "bitfield_width_7_to_8": "bitfield_width_shifts",
-        "bitfield_width_8_to_9": "bitfield_width_shifts",
-        "bitfield_width_9_to_15": "bitfield_width_shifts",
-        "bitfield_width_15_to_16": "bitfield_width_shifts",
-        "bitfield_width_16_to_17": "bitfield_width_shifts",
-        "bitfield_width_17_to_31": "bitfield_width_absorbed",
-        "bitfield_width_31_to_32": "bitfield_width_absorbed",
-        "bitfield_width_17_to_16_shrink": "bitfield_width_shifts",
-        "bitfield_width_16_to_17_behind_barrier": "bitfield_width_absorbed",
-        "bitfield_barrier_inserted_before_7": "bitfield_barrier_shifts",
-        "bitfield_barrier_inserted_before_17": "bitfield_barrier_absorbed",
-        "bitfield_barrier_inserted_after_17": "bitfield_barrier_shifts",
-        "bitfield_barrier_removed_after_17": "bitfield_barrier_shifts",
-        "bitfield_barrier_removed_before_7": "bitfield_barrier_shifts",
-        "bitfield_barrier_removed_after_6": "bitfield_barrier_shifts",
-        "bitfield_barrier_removed_before_1": "bitfield_barrier_shifts",
-        "bitfield_barrier_removed_after_14": "bitfield_barrier_absorbed",
-        "bitfield_barrier_removed_after_16": "bitfield_barrier_absorbed",
-        "bitfield_barrier_removed_before_30": "bitfield_barrier_absorbed",
-        "bitfield_width_1_to_2_after_barrier": "bitfield_width_shifts",
-        "bitfield_width_1_to_2_before_barrier": "bitfield_width_absorbed",
-        "bitfield_rebuild_packed_alignment_only": "packing_change",
-        "record_alignment_raised": "record_align_change",
-        "cxx_record_added": "record_added",
-        "record_lost_trivially_copyable": "record_triviality_change",
-        "record_lost_standard_layout": "member_access_change",
-        "reserved_field_used": "member_rename",
-        "nonpod_field_added_in_tail_padding": "insert_tail_absorbed",
-        "opaque_record_defined": "record_defined",
-        "struct_became_class": "record_kind_change",
-        "field_retyped_abi_equivalent": "retype_same_layout",
-    },
-    "inheritance": {
-        "base_became_virtual": "base_became_virtual",
-        "bases_reordered": "base_reorder",
-        "diamond_construction_tables_reordered": "base_reorder",
-        "primary_base_grew": "base_layout_changed",
-        "vtt_grew": "base_add_virtual",
-        "base_removed": "base_remove",
-        "base_added_nonvirtual": "base_add_nonvirtual",
-        "base_class_add": "base_add_nonvirtual",
-        "base_became_nonvirtual": "base_became_nonvirtual",
-        "exception_base_became_private": "base_access_changed",
-        "base_access_narrowed": "base_access_changed",
-        "virtual_bases_reordered": "base_reorder",
-        "secondary_base_became_polymorphic": "base_layout_changed",
-    },
-    "function": {
-        # cxx_dialect: the standard, not the source, retypes the parameter.
-        "dialect_cxx17_noexcept_in_function_type": "exception_spec_change",
-        "dialect_cxx20_char8_t_parameter": "param_retyped",
-        "func_param_append": "param_added",
-        "func_param_remove": "param_removed",
-        "func_param_type_change": "param_retyped",
-        "param_became_va_list": "param_retyped",
-        "param_lost_va_list": "param_retyped",
-        "param_pointer_level_changed": "param_pointer_level",
-        "param_pointee_const_added": "param_pointee_cv",
-        "param_pointee_const_to_volatile": "param_pointee_cv",
-        "param_rename_header_only": "param_renamed",
-        "params_reordered": "params_reordered",
-        "default_argument_added": "default_argument_changed",
-        "param_default_value_changed": "default_argument_changed",
-        "param_default_value_removed": "default_argument_changed",
-        "param_restrict_removed": "param_qualifier_change",
-        "func_return_type_change": "return_retyped",
-        "return_pointer_level_changed": "return_pointer_level",
-        "return_pointee_const_added": "return_pointee_cv",
-        "return_pointee_const_removed": "return_pointee_cv",
-        "return_deep_pointee_const_removed": "return_pointee_cv",
-        "func_became_variadic": "variadic_change",
-        "func_lost_variadic": "variadic_change",
-        "func_became_ms_abi": "calling_convention_change",
-        "func_exception_spec_widened": "exception_spec_change",
-        "func_contract_attribute_added": "attribute_change",
-        "func_contract_attribute_removed": "attribute_change",
-        "func_became_extern_c": "language_linkage_change",
-        "extern_c_linkage_removed": "language_linkage_change",
-        "func_out_of_line_to_inline": "became_inline",
-        "inline_function_outlined": "became_out_of_line",
-        "imported_symbol_added": "body_change",
-        "imported_symbol_removed": "body_change",
-        "glibc_version_required_added": "body_change",
-        "glibc_older_version_required": "body_change",
-        "glibc_floor_raised": "body_change",
-        "import_left_unprovided": "body_change",
-        "glibc_version_requirement_dropped": "body_change",
-        "fortified_call_dropped": "body_change",
-        "text_relocation_introduced": "body_change",
-        "text_relocation_removed": "body_change",
-        "writable_executable_segment": "body_change",
-        "overload_added": "overload_added",
-        "func_add": "function_added",
-        "export_surface_exploded": "function_added",
-        "allocator_replacement_added": "function_added",
-        "std_template_instance_exported": "function_added",
-        "func_remove": "function_removed",
-        "func_removed_and_private_record_grew": "function_removed",
-        "src_default_argument_changed": "default_argument_changed",
-        "src_public_entry_calls_internal": "body_change",
-        "src_public_entry_depends_on_hidden": "body_change",
-        "src_public_function_added": "function_added",
-        "src_public_function_removed": "function_removed",
-        "src_undocumented_export_added": "export_declaration_mismatch",
-        "tree_private_declaration_exported": "export_declaration_mismatch",
-        "allocator_replacement_removed": "function_removed",
-        "symbols_prefixed_batch": "function_renamed",
-        "api_version_suffix_bumped": "function_renamed",
-        "declared_but_not_exported": "export_declaration_mismatch",
-        "exported_but_undeclared": "export_declaration_mismatch",
-        "source_only_export_added": "export_declaration_mismatch",
-        "declared_exports_defined": "export_declaration_mismatch",
-        "func_became_weak": "binding_change",
-        "weak_became_global": "binding_change",
-        "func_became_protected": "visibility_change",
-        "func_lose_default_visibility": "visibility_change",
-        "internal_helper_hidden": "visibility_change",
-        "version_node_added_for_new_symbol": "version_change",
-        "symbol_moved_version_node_keeping_alias": "version_change",
-        "unversioned_export_added": "version_change",
-        "func_became_ifunc": "symbol_type_change",
-        "ifunc_removed": "symbol_type_change",
-        # adds functions (and a STB_GNU_UNIQUE static inside one): no existing
-        # symbol changes type
-        "gnu_unique_static_added": "function_added",
-        "comment_only": "declaration_text_only",
-        "cpu_dispatch_variants_dropped": "function_removed",
-        "overload_retyped": "param_retyped",
-        "experimental_api_graduated": "function_added",
-        "experimental_api_removed": "function_removed",
-        "function_became_customization_object": "function_removed",
-        "template_return_argument_changed": "return_retyped",
-        "template_param_argument_changed": "param_retyped",
-        "declared_function_lost_definition": "export_declaration_mismatch",
-        "declared_function_export_became_c_namesake": "export_declaration_mismatch",
-        "unnamed_type_api_added": "function_added",
-        "reorder_declarations": "declaration_text_only",
-    },
-    "class_virtual": {
-        "virtual_appended_after_last_slot": "vfunc_appended",
-        # Shape::perimeter goes between area and kind: kind's slot moves.
-        "virtual_method_add": "vfunc_inserted",
-        "virtual_remove": "vfunc_removed",
-        "virtual_reorder": "vfunc_reordered",
-        "member_virtual_slots_reordered": "vfunc_reordered",
-        "method_const_drop": "vfunc_signature_changed",
-        "override_return_became_covariant": "vfunc_return_covariant",
-        "method_noexcept_add": "vfunc_exception_spec_change",
-        "virtual_noexcept_added": "vfunc_exception_spec_change",
-        "virtual_become_pure": "vfunc_became_pure",
-        "type_lost_abstract": "vfunc_lost_pure",
-        "pure_virtual_added": "pure_vfunc_added",
-        "method_became_virtual": "method_became_virtual",
-        "method_became_nonvirtual": "method_became_nonvirtual",
-        "override_added": "override_added",
-        "override_removed": "override_removed",
-        "override_specifier_added": "override_specifier_change",
-        "override_specifier_removed": "override_specifier_change",
-        "virtual_became_final": "final_specifier_change",
-        "virtual_lost_final": "final_specifier_change",
-        "destructor_became_virtual": "virtual_dtor_added",
-        "destructor_became_nonvirtual": "virtual_dtor_removed",
-        "key_function_inlined": "key_function_change",
-        "vptr_introduced": "became_polymorphic",
-        "last_virtual_removed": "lost_polymorphism",
-        "polymorphic_type_added_without_virtual_dtor": "polymorphic_class_added",
-        "class_rtti_became_protected": "vtable_symbol_visibility",
-        "class_visibility_hidden": "vtable_symbol_visibility",
-        # a new public subclass overriding SrcBase::f
-        "src_virtual_dispatch_target_added": "polymorphic_class_added",
-        # a private polymorphic class gets an out-of-line key function, so the
-        # library now emits (and exports) its vtable and typeinfo
-        "tree_internal_rtti_exported": "key_function_change",
-    },
-    "enum": {
-        "enum_append_member": "enumerator_appended",
-        "enum_sentinel_moved": "enumerator_inserted",
-        "enum_remove_member": "enumerator_removed",
-        "enum_replace_member_with_aliases": "enumerator_removed",
-        "enum_change_value": "enumerator_value_changed",
-        "serialization_tag_swapped": "enumerator_values_swapped",
-        "enum_member_renamed": "enumerator_renamed",
-        "enum_enumerator_alias_added": "enumerator_alias_added",
-        "enum_append_wide_value": "range_exceeds_underlying",
-        "rebuild_short_enums": "underlying_type_change",
-        "enum_became_scoped": "scoped_change",
-        "enum_added": "enum_added",
-        "enum_removed": "enum_removed",
-    },
-    "enum_fixed_underlying": {
-        "fixed_enum_enumerator_appended": "enumerator_appended",
-        "fixed_enum_enumerator_inserted": "enumerator_inserted",
-        "fixed_enum_enumerator_removed": "enumerator_removed",
-        "fixed_enum_enumerator_value_changed": "enumerator_value_changed",
-        "fixed_enum_enumerator_values_swapped": "enumerator_values_swapped",
-        "fixed_enum_enumerator_renamed": "enumerator_renamed",
-        "fixed_enum_enumerator_alias_added": "enumerator_alias_added",
-        # An unscoped enum's underlying type becomes fixed (unsigned char).
-        "enum_underlying_narrow": "underlying_type_change",
-        "fixed_enum_became_scoped": "scoped_change",
-        "fixed_enum_added": "enum_added",
-        "fixed_enum_removed": "enum_removed",
-        "fixed_enum_became_opaque": "became_opaque",
-    },
-    "enum_class": {
-        "enum_class_append": "enumerator_appended",
-        "enum_class_enumerator_inserted": "enumerator_inserted",
-        "enum_class_remove": "enumerator_removed",
-        "enum_class_enumerator_aliases_replaced": "enumerator_removed",
-        "enum_class_change_value": "enumerator_value_changed",
-        "enum_class_enumerator_values_swapped": "enumerator_values_swapped",
-        "enum_class_enumerator_renamed": "enumerator_renamed",
-        "enum_class_enumerator_alias_added": "enumerator_alias_added",
-        "enum_class_underlying_narrow": "underlying_type_change",
-        "enum_lost_scoped": "scoped_change",
-        "enum_class_added": "enum_added",
-        "enum_class_removed": "enum_removed",
-        "enum_class_became_opaque": "became_opaque",
-    },
-    "variable": {
-        "object_retyped_same_size": "retyped_same_size",
-        # int -> long long
-        "var_type_change": "size_grows",
-        "object_array_grew": "size_grows",
-        "const_string_object_grew": "size_grows",
-        "internal_table_grown": "size_grows",
-        "object_shrank": "size_shrinks",
-        "object_became_const": "cv_change",
-        "object_lost_const": "cv_change",
-        "const_object_value_changed": "initial_value_change",
-        "object_became_tls": "tls_change",
-        "object_became_protected": "visibility_change",
-        "object_hidden": "visibility_change",
-        "object_became_weak": "binding_change",
-        "object_alignment_reduced": "alignment_change",
-        "var_alignment_raised": "alignment_change",
-        "object_moved_version_node": "version_change",
-        "object_added": "variable_added",
-        "object_removed": "variable_removed",
-        "object_renamed": "variable_renamed",
-        "source_only_var_export_added": "export_declaration_mismatch",
-        "object_became_inline_variable": "became_inline",
-    },
-    "typedef": {
-        # int -> long long
-        "typedef_retarget": "retarget_size_change",
-        "integer_typedef_widened": "retarget_size_change",
-        "typedef_retargeted_same_size": "retarget_same_size",
-        "handle_typedef_retargeted": "retarget_pointee",
-        "typedef_removed": "typedef_removed",
-        "version_sentinel_typedef_bumped": "typedef_renamed",
-        "typedef_added": "typedef_added",
-        "typedef_respelled_as_alias": "respelled",
-    },
-    "template": {
-        "template_default_arg_change": "default_argument_change",
-        "exported_instantiation_default_changed": "default_argument_change",
-        "template_param_added_defaulted": "param_added_defaulted",
-        "mandatory_template_param_added": "param_added_mandatory",
-        "template_param_removed": "param_removed",
-        "template_nontype_param_retyped": "param_retyped",
-        "template_instantiation_added": "instantiation_added",
-        "explicit_instantiation_dropped": "instantiation_dropped",
-        "internal_template_instance_dropped": "instantiation_dropped",
-        "template_specialization_added": "specialization_added",
-        "template_specialization_removed": "specialization_removed",
-        "tag_type_renamed": "argument_renamed",
-        "src_template_body_changed": "definition_changed",
-        "template_added": "template_added",
-        "src_uninstantiated_template_removed": "template_removed",
-    },
-}
 
 
 def edit_values(construct: str) -> tuple[str, ...]:
@@ -806,27 +437,38 @@ def edit_values(construct: str) -> tuple[str, ...]:
     return _model.model_classes(construct)
 
 
-def edit_class(op: EditOp, construct: str) -> str:
-    """The edit class *op* exercises under *construct*.
+def _registry() -> tuple[EditOp, ...]:
+    """The operator registry. Imported on use: the operators import ``EditOp``,
+    which imports this module, so a module-level import would be a cycle."""
+    from abiforge.operators import OPERATORS
 
-    Raises ``KeyError`` for an operator of a split construct that
-    ``OP_EDIT_CLASS`` does not place: a new operator must say which class it
-    generates (``test_edit_corpus_edit_axis`` names it).
+    return OPERATORS
+
+
+def edit_class(op: EditOp, construct: str) -> str:
+    """The edit class *op* exercises under *construct*: its ``EditOp.edit_classes``
+    entry for that construct, or ``any`` when the construct is not split.
+
+    Raises ``KeyError`` for an operator of a split construct that declares no
+    class for it (``test_edit_corpus_edit_axis`` checks that none does).
     """
     if construct not in _model.EDIT_MODEL:
         return ANY_EDIT
-    try:
-        return OP_EDIT_CLASS[construct][op.name]
-    except KeyError:
-        raise KeyError(
-            f"operator {op.name!r} edits {construct!r} but has no edit class in "
-            "OP_EDIT_CLASS"
-        ) from None
+    prefix = f"{construct}/"
+    for entry in op.edit_classes:
+        if entry.startswith(prefix):
+            return entry[len(prefix) :]
+    raise KeyError(
+        f"operator {op.name!r} edits {construct!r} but has no edit class "
+        "(EditOp.edit_classes)"
+    )
 
 
 def edit_classes_without_operator() -> tuple[str, ...]:
     """Model classes (``construct/class``) no operator generates: the gaps."""
-    mapped = {(con, cls) for con, ops in OP_EDIT_CLASS.items() for cls in ops.values()}
+    mapped = {
+        tuple(entry.split("/", 1)) for op in _registry() for entry in op.edit_classes
+    }
     return tuple(
         c.id for c in _model.all_model_classes() if (c.construct, c.name) not in mapped
     )
@@ -835,14 +477,16 @@ def edit_classes_without_operator() -> tuple[str, ...]:
 def edit_class_report() -> dict[str, dict[str, list[str]]]:
     """Per split construct, each model class and the operators that generate it
     (an empty list is a gap)."""
-    out: dict[str, dict[str, list[str]]] = {}
-    for con, classes in _model.EDIT_MODEL.items():
-        ops = OP_EDIT_CLASS.get(con, {})
-        out[con] = {
-            c.name: sorted(o for o, cls in ops.items() if cls == c.name)
+    registry = _registry()
+    return {
+        con: {
+            c.name: sorted(
+                op.name for op in registry if f"{con}/{c.name}" in op.edit_classes
+            )
             for c in classes
         }
-    return out
+        for con, classes in _model.EDIT_MODEL.items()
+    }
 
 
 # --- config features --------------------------------------------------------
@@ -1146,8 +790,6 @@ __all__ = [
     "AXES",
     "CONFIG_AXIS",
     "CONSTRUCTS",
-    "OP_CONSTRUCT",
-    "OP_EDIT_CLASS",
     "Point",
     "edit_class",
     "edit_class_report",

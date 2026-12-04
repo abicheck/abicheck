@@ -96,6 +96,11 @@ class EditOp:
     # The language-space constructs the edit exercises, when its roles do not
     # say it (``abiforge.model.space.op_constructs``); empty = read the roles.
     constructs: tuple[str, ...] = ()
+    # The edit class the edit exercises within each split construct it touches,
+    # as ``"<construct>/<class>"`` (``abiforge.model.edit_model`` names the
+    # classes; ``abiforge.model.space.edit_class`` reads them). One entry per
+    # split construct the operator exercises; empty = it exercises none.
+    edit_classes: tuple[str, ...] = ()
     # The evidence atoms that carry the edit when it is a build-flag edit
     # (``-fpack-struct``, ``-fshort-enums``): the flag is in neither the binary
     # nor a distributed header, so a configuration sees the edit only if it

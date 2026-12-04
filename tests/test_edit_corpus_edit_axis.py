@@ -14,18 +14,19 @@ from __future__ import annotations
 
 import ast
 import json
+from dataclasses import replace
 from itertools import product
 from pathlib import Path
 
 import pytest
 
+import abiforge.operators as operators
 from abiforge import coverage as cov
 from abiforge.model import edit_model as model, space
 from abiforge.model.config import Toolchain, default_config
 from abiforge.model.space import (
     ANY_EDIT,
     CONSTRUCTS,
-    OP_EDIT_CLASS,
     Point,
     cell_points,
     coverage,
@@ -271,7 +272,16 @@ def test_a_class_with_no_operator_is_not_dropped_from_the_denominator(
     not shrink, and every one of its classes must turn into a reported gap."""
     before = _space_edits(construct, space.feasible_points())
     n_before = sum(1 for p in space.feasible_points() if p.construct == construct)
-    monkeypatch.setitem(space.OP_EDIT_CLASS, construct, {})
+    stripped = tuple(
+        replace(
+            op,
+            edit_classes=tuple(
+                e for e in op.edit_classes if not e.startswith(f"{construct}/")
+            ),
+        )
+        for op in OPERATORS
+    )
+    monkeypatch.setattr(operators, "OPERATORS", stripped)
     after = space.feasible_points()
     assert _space_edits(construct, after) == before == SPLIT[construct]
     assert sum(1 for p in after if p.construct == construct) == n_before
@@ -288,41 +298,43 @@ def test_non_split_constructs_have_the_single_any_class() -> None:
         assert edit_values(con.name) == (ANY_EDIT,), con.name
 
 
-# --- the operator -> class mapping ---------------------------------------------
+# --- the operator -> class declarations ----------------------------------------
 
 
-def test_the_operator_mapping_names_only_model_classes_and_real_operators() -> None:
-    for con, ops in OP_EDIT_CLASS.items():
-        assert con in SPLIT, (
-            f"OP_EDIT_CLASS maps a construct the model does not split: {con}"
-        )
-        for op_name, cls in ops.items():
-            assert cls in SPLIT[con], f"{op_name} -> {con}/{cls}: not a model class"
-            assert op_name in OP_BY_NAME, f"OP_EDIT_CLASS names no operator: {op_name}"
-            assert con in op_constructs(OP_BY_NAME[op_name]), (op_name, con)
-            assert edit_class(OP_BY_NAME[op_name], con) == cls
+def test_every_operator_declares_real_constructs_and_one_class_per_split_construct() -> (
+    None
+):
+    """Property over the registry: each declared construct is a space construct;
+    each ``edit_classes`` entry names a model class of a split construct the
+    operator exercises; and every split construct it exercises has exactly one
+    class, so no operator of a split construct is left unplaced."""
+    names = {c.name for c in CONSTRUCTS}
+    for op in OPERATORS:
+        assert set(op.constructs) <= names, op.name
+        exercised = op_constructs(op)
+        declared: dict[str, str] = {}
+        for entry in op.edit_classes:
+            con, _, cls = entry.partition("/")
+            assert con in SPLIT and cls in SPLIT[con], (
+                f"{op.name}: {entry!r} is not a model class"
+            )
+            assert con in exercised, f"{op.name} declares {entry!r} but not {con}"
+            assert con not in declared, f"{op.name} declares two {con} classes"
+            declared[con] = cls
+        for con in exercised:
+            if con in SPLIT:
+                assert con in declared, f"{op.name} edits {con} with no edit class"
+                assert edit_class(op, con) == declared[con]
 
 
-def test_every_operator_of_a_split_construct_is_placed() -> None:
-    unplaced = [
-        (op.name, con)
-        for op in OPERATORS
-        for con in op_constructs(op)
-        if con in SPLIT and op.name not in OP_EDIT_CLASS.get(con, {})
-    ]
-    assert not unplaced, f"place these operators in OP_EDIT_CLASS: {unplaced}"
-
-
-def test_an_unplaced_operator_of_a_split_construct_raises(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setitem(space.OP_EDIT_CLASS, "struct", {})
+def test_an_unplaced_operator_of_a_split_construct_raises() -> None:
+    op = replace(OP_BY_NAME["struct_append_field"], edit_classes=())
     with pytest.raises(KeyError, match="has no edit class"):
-        edit_class(OP_BY_NAME["struct_append_field"], "struct")
+        edit_class(op, "struct")
 
 
-def test_gaps_are_the_model_classes_no_operator_maps_to() -> None:
-    mapped = {(c, cls) for c, ops in OP_EDIT_CLASS.items() for cls in ops.values()}
+def test_gaps_are_the_model_classes_no_operator_declares() -> None:
+    mapped = {tuple(e.split("/", 1)) for op in OPERATORS for e in op.edit_classes}
     want = sorted(
         f"{con}/{cls}"
         for con, classes in SPLIT.items()
@@ -474,12 +486,24 @@ def test_a_pre_edit_axis_point_id_is_refused_not_guessed() -> None:
         point_from_id("a/b")
 
 
-def test_construct_placements_name_real_operators_and_constructs() -> None:
-    names = {c.name for c in CONSTRUCTS}
-    for op_name, cons in space.OP_CONSTRUCT.items():
-        assert op_name in OP_BY_NAME, op_name
-        assert set(cons) <= names, (op_name, cons)
-        assert op_constructs(OP_BY_NAME[op_name]) == cons, op_name
+@pytest.mark.parametrize(
+    "op_name,constructs,classes",
+    [
+        ("field_renamed", ("struct",), {"struct": "member_rename"}),
+        # One operator, two split constructs: the record and the function removed.
+        (
+            "func_removed_and_private_record_grew",
+            ("struct", "function"),
+            {"struct": "insert_middle_shifts", "function": "function_removed"},
+        ),
+    ],
+)
+def test_declared_constructs_and_classes_are_read_from_the_operator(
+    op_name: str, constructs: tuple[str, ...], classes: dict[str, str]
+) -> None:
+    op = OP_BY_NAME[op_name]
+    assert op_constructs(op) == constructs
+    assert {con: edit_class(op, con) for con in constructs if con in SPLIT} == classes
 
 
 def test_function_edits_name_the_signature_part_they_change() -> None:
