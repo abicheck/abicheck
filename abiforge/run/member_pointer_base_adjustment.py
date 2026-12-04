@@ -7,6 +7,7 @@ import csv
 import json
 import os
 import tempfile
+from enum import StrEnum
 from itertools import product
 from pathlib import Path
 from typing import NamedTuple
@@ -20,6 +21,22 @@ TABLE = (
     / "formal/fixtures/member_pointer_base_adjustment.csv"
 )
 KINDS = {"base_class_offset_changed", "base_class_position_changed"}
+STANDARDS = ("c++17", "c++20", "c++23")
+
+
+class Profile(StrEnum):
+    ALIAS = "alias"
+    DIRECT = "direct"
+    INDIRECT = "indirect"
+    REFERENCES = "references"
+
+
+EXPORTS = {
+    Profile.ALIAS: ("invoke", "read_field"),
+    Profile.DIRECT: ("invoke", "read_field"),
+    Profile.INDIRECT: ("invoke", "read_slot"),
+    Profile.REFERENCES: ("invoke", "invoke_rref", "read_lref", "read_rref"),
+}
 
 
 class Release(NamedTuple):
@@ -33,7 +50,15 @@ CLIENT = r"""#include "api.hpp"
 int main() {
     api::PM converted = &api::Base::read;
     api::Field field = &api::Base::value;
-#if INDIRECT
+#if REFERENCES
+    api::Field null_field = nullptr;
+    const int invoked = invoke(converted);
+    const int read = read_lref(field);
+    const int null_result = read_lref(null_field);
+    const int invoked_rref = invoke_rref(static_cast<api::PM&&>(converted));
+    const int read_rref_value = read_rref(static_cast<api::Field&&>(field));
+    if (read_rref(static_cast<api::Field&&>(null_field)) != 0) return 1;
+#elif INDIRECT
     api::Field null_field = nullptr;
     const int invoked = invoke(&converted);
     const int read = read_slot(&field);
@@ -44,10 +69,14 @@ int main() {
     const int read = read_field(field);
     const int null_result = read_field(nullptr);
 #endif
-    std::printf("%d %d %d %d %d %d %d %d %d\n", direct(), invoked,
+    std::printf("%d %d %d %d %d %d %d %d", direct(), invoked,
                 unconverted(&api::Base::read), other(&control::D::read),
                 read, unconverted_field(&api::Base::value),
-                other_field(&control::D::value), null_result, base_offset());
+                other_field(&control::D::value), null_result);
+#if REFERENCES
+    std::printf(" %d %d", invoked_rref, read_rref_value);
+#endif
+    std::printf(" %d\n", base_offset());
 }
 """
 
@@ -58,7 +87,21 @@ int control::D::read() const { return 31; }
 static api::D object;
 static void init() { object.Other::value = 11; object.Base::value = 23; }
 extern "C" int direct() { init(); return object.Base::read(); }
-#if INDIRECT
+#if REFERENCES
+extern "C" int invoke(api::MethodLRef pm) { init(); return (object.*pm)(); }
+extern "C" int invoke_rref(api::PM&& pm) { init(); return (object.*pm)(); }
+extern "C" int read_lref(api::Field const& field) {
+    init(); return field ? object.*field : 0;
+}
+extern "C" int read_rref(api::FieldRRef field) {
+    init(); return field ? object.*field : 0;
+}
+extern "C" int unconverted_field(api::BaseField const& slot) {
+    init(); return static_cast<api::Base &>(object).*slot;
+}
+extern "C" int other(control::PM const& pm) { return (control::D{}.*pm)(); }
+extern "C" int chained_reference(api::Field const*&) { return 0; }
+#elif INDIRECT
 extern "C" int invoke(api::MethodSlot pm) { init(); return (object.**pm)(); }
 extern "C" int read_slot(api::Field const* slot) {
     init(); return slot && *slot ? object.**slot : 0;
@@ -75,10 +118,12 @@ extern "C" int read_field(api::Field slot) {
 extern "C" int unconverted(api::BasePM pm) {
     init(); return (static_cast<api::Base &>(object).*pm)();
 }
+#if !REFERENCES
 extern "C" int other(control::PM pm) { return (control::D{}.*pm)(); }
 extern "C" int unconverted_field(api::BaseField slot) {
     init(); return static_cast<api::Base &>(object).*slot;
 }
+#endif
 extern "C" int other_field(control::Field slot) { return control::D{37}.*slot; }
 extern "C" int nested_field(int control::Owner::***) { return 0; }
 extern "C" int deep_field(api::DeepField) { return 0; }
@@ -94,10 +139,13 @@ def build(
     cc: str,
     release: Release,
     *,
-    direct: bool = False,
-    indirect: bool = False,
+    profile: Profile = Profile.ALIAS,
+    standard: str = "c++17",
 ) -> None:
     root.mkdir()
+    direct = profile == Profile.DIRECT
+    indirect = profile == Profile.INDIRECT
+    references = profile == Profile.REFERENCES
     order = "Base, Other" if release.reordered else "Other, Base"
     method_alias = (
         "typedef int (D::*PM)() const;"
@@ -113,16 +161,25 @@ def build(
     field_owner = "::api::Owner" if release.field_spelling else "api::Owner"
     method_param = f"int ({method_owner}::*)() const" if direct else "api::PM"
     field_param = f"int {field_owner}::*" if direct else "api::Field"
-    field_export = "read_slot" if indirect else "read_field"
+    field_export = "read_field"
     if indirect:
         method_param = "api::MethodSlot"
         field_param = "api::Field const*"
+        field_export = "read_slot"
+    elif references:
+        method_param = "api::MethodLRef"
+        field_param = "api::Field const&"
+        field_export = "read_lref"
     base_method = "int (api::Base::*)() const" if direct else "api::BasePM"
     base_field = "int api::Base::*" if direct else "api::BaseField"
     other_method = "int (control::Owner::*)() const" if direct else "control::PM"
     other_field = "int control::Owner::*" if direct else "control::Field"
+    if references:
+        base_field = "api::BaseField const&"
+        other_method = "control::PM const&"
     (root / "api.hpp").write_text(
         f"""#define INDIRECT {int(indirect)}
+#define REFERENCES {int(references)}
 namespace api {{
 struct Other {{ int value; }};
 struct Base {{ int value; int read() const; }};
@@ -133,6 +190,10 @@ using Owner = D;
 using BasePM = int (Base::*)() const;
 using BaseField = int Base::*;
 using MethodSlot = PM const*;
+#if REFERENCES
+using MethodLRef = PM const&;
+using FieldRRef = Field&&;
+#endif
 using DeepField = Field const**;
 }}
 namespace control {{
@@ -151,6 +212,11 @@ extern "C" int other_field({other_field});
 extern "C" int nested_field(int control::Owner::***);
 extern "C" int deep_field(api::DeepField);
 extern "C" int base_offset();
+#if REFERENCES
+extern "C" int invoke_rref(api::PM&&);
+extern "C" int read_rref(api::FieldRRef);
+extern "C" int chained_reference(api::Field const*&);
+#endif
 #if INDIRECT
 namespace shadow::late {{ using Field = int control::D::*; }}
 using namespace shadow;
@@ -163,7 +229,7 @@ namespace late {{ using Field = int api::D::*; }}
     run(
         [
             cc,
-            "-std=c++17",
+            f"-std={standard}",
             "-pedantic-errors",
             "-fPIC",
             "-shared",
@@ -180,7 +246,7 @@ namespace late {{ using Field = int api::D::*; }}
     run(
         [
             cc,
-            "-std=c++17",
+            f"-std={standard}",
             "-pedantic-errors",
             "-x",
             "c++",
@@ -196,10 +262,9 @@ namespace late {{ using Field = int api::D::*; }}
     imports = run(["nm", "-u", "client"], root).stdout
     if not {
         "direct",
-        "invoke",
+        *EXPORTS[profile],
         "unconverted",
         "other",
-        field_export,
         "unconverted_field",
         "other_field",
         "base_offset",
@@ -230,12 +295,12 @@ def affected(changes: list[dict]) -> list[tuple[str, str, str, str, tuple[str, .
 
 
 def expected_findings(
-    old: Release, new: Release, *, indirect: bool = False
+    old: Release, new: Release, *, profile: Profile = Profile.ALIAS
 ) -> list[tuple[str, str, str, str, tuple[str, ...]]]:
     if old.reordered == new.reordered:
         return []
     before = ["Base", "Other"] if old.reordered else ["Other", "Base"]
-    users = ("invoke", "read_slot" if indirect else "read_field")
+    users = EXPORTS[profile]
     return [
         ("base_class_offset_changed", "api::D", "0", "32", users),
         ("base_class_offset_changed", "api::D", "32", "0", users),
@@ -249,14 +314,31 @@ def expected_findings(
     ]
 
 
+def expected_client(old: Release, new: Release, profile: Profile) -> tuple[int, ...]:
+    converted = 11 if old.reordered != new.reordered else 23
+    via_reference = (converted, converted) if profile == Profile.REFERENCES else ()
+    return (
+        23,
+        converted,
+        23,
+        31,
+        converted,
+        23,
+        37,
+        0,
+        *via_reference,
+        0 if new.reordered else 4,
+    )
+
+
 def replay(
     root: Path,
     cc: str,
     backend: str,
     *,
     reduced: bool = False,
-    direct: bool = False,
-    indirect: bool = False,
+    profile: Profile = Profile.ALIAS,
+    standard: str = "c++17",
 ) -> dict:
     cc = resolve_driver(cc)
     releases = [Release(*parts) for parts in product((False, True), repeat=3)]
@@ -276,34 +358,22 @@ def replay(
     snapshots = {}
     matched = {}
     for row, path in roots.items():
-        build(path, cc, row, direct=direct, indirect=indirect)
+        build(path, cc, row, profile=profile, standard=standard)
         matched[row] = observe_client(path, path)
-        if matched[row] != (23, 23, 23, 31, 23, 23, 37, 0, 0 if row.reordered else 4):
+        if matched[row] != expected_client(row, row, profile):
             raise ValueError(f"{row}: unexpected matched client values {matched[row]}")
         snapshots[row] = inspect(
             path / "libprobe.so",
             path / "api.hpp",
             backend,
-            ["-std=c++17"],
+            [f"-std={standard}"],
             castxml_compiler=cc,
         )
     rows = {}
     for old, new in canonical if reduced else product(releases, repeat=2):
         changed = old.reordered != new.reordered
         client = observe_client(roots[old], roots[new])
-        converted = 11 if changed else 23
-        expected_client = (
-            23,
-            converted,
-            23,
-            31,
-            converted,
-            23,
-            37,
-            0,
-            matched[new][-1],
-        )
-        if client != expected_client:
+        if client != expected_client(old, new, profile):
             raise ValueError(f"{old} -> {new}: unexpected client values {client}")
         result = CHECKER.judge(snapshots[old], snapshots[new])
         if result.verdict == REFUSED:
@@ -322,7 +392,7 @@ def replay(
                 for c in result.findings
             ]
         )
-        if findings != expected_findings(old, new, indirect=indirect):
+        if findings != expected_findings(old, new, profile=profile):
             raise ValueError(
                 f"{backend} {old} -> {new}: unexpected attribution {findings}"
             )
@@ -341,9 +411,10 @@ def replay(
     return {
         "compiler": run([cc, "--version"], root).stdout.splitlines()[0],
         "backend": backend,
-        "standard": "c++17",
-        "direct": direct,
-        "indirect": indirect,
+        "standard": standard,
+        "direct": profile == Profile.DIRECT,
+        "indirect": profile == Profile.INDIRECT,
+        "profile": profile.value,
         "compiled_releases": len(roots),
         "reference_scenarios": 64,
         "executed_scenarios": len(rows),
@@ -356,10 +427,14 @@ def main() -> None:
     parser.add_argument("output", type=Path)
     parser.add_argument("--cc", default=os.environ.get("CXX", "clang++"))
     parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
+    parser.add_argument("--std", choices=STANDARDS, default="c++17")
     parser.add_argument("--reduced", action="store_true")
     profile = parser.add_mutually_exclusive_group()
-    profile.add_argument("--direct", action="store_true")
-    profile.add_argument("--indirect", action="store_true")
+    for name in (Profile.DIRECT, Profile.INDIRECT, Profile.REFERENCES):
+        profile.add_argument(
+            f"--{name}", dest="profile", action="store_const", const=name
+        )
+    parser.set_defaults(profile=Profile.ALIAS)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="abiforge-member-pointer-") as tmp:
         result = replay(
@@ -367,8 +442,8 @@ def main() -> None:
             args.cc,
             args.backend,
             reduced=args.reduced,
-            direct=args.direct,
-            indirect=args.indirect,
+            profile=args.profile,
+            standard=args.std,
         )
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
 

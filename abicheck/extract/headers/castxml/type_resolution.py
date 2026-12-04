@@ -375,13 +375,19 @@ def type_identities(ctx: CastxmlParserContext, id_: str) -> tuple[str, ...]:
 
 
 def member_pointer_owner(ctx: CastxmlParserContext, type_id: str) -> str | None:
-    """Read the member-pointer owner through at most one ordinary pointer."""
+    """Read the member-pointer owner through at most one pointer or reference."""
     node = ctx.resolve(type_id)
     indirect = False
     for _ in range(16):
         if node is None:
             return None
         if node.tag in {"Typedef", "ElaboratedType", "CvQualifiedType"}:
+            node = ctx.resolve(node.get("type", ""))
+            continue
+        if node.tag in {"ReferenceType", "RValueReferenceType"}:
+            if indirect:
+                return None
+            indirect = True
             node = ctx.resolve(node.get("type", ""))
             continue
         if node.tag == "PointerType":

@@ -254,7 +254,8 @@ To extend the denominator add a new row when a clause or public client path yiel
 
 ### Converted member pointers across a base reorder
 
-The C++17 replay builds both orders of two nonvirtual bases on Linux x86-64.
+The replay builds both orders of two nonvirtual bases on Linux x86-64 with
+C++17 as the default.
 Each order is compiled with independent `using` and `typedef` spellings for
 the method pointer and the data-member pointer. The old executable converts
 `&api::Base::read` and `&api::Base::value` to `api::D` member pointers and
@@ -290,31 +291,48 @@ nodes. Clang follows an alias declaration ID or resolves a named
 member-pointer alias under one ordinary pointer at file scope. A control
 uses a namespace introduced by a using directive before a same-spelled
 namespace is declared. Clang leaves the owner unresolved in that case.
-The checker declines two added pointer layers in this profile. References,
-other declarator forms and nested, dependent and anonymous owners require
-separate evidence.
+The checker declines two added pointer layers in this profile.
+
+The `--references` profile passes both converted values through const lvalue
+references and rvalue references. The four affected exports are `invoke`,
+`invoke_rref`, `read_lref` and `read_rref`. All four change from 23 to 11 on
+reordered providers. The unconverted base and unrelated owner still return 23
+and 31 through lvalue references. A reference bound to a null data-member pointer
+returns 0 through either reference category. CastXML follows the reference type
+node. Clang follows the parameter alias ID for `api::MethodLRef` and
+`api::FieldRRef`, or resolves the file-scope spelling `api::PM&&` or
+`api::Field const&`. The mixed reference-to-pointer control remains
+unattributed. Raw wrapped declarators in Clang and nested, dependent and
+anonymous owners require separate evidence. Replacing a reference alias in an
+export with its spelled-out reference type leaves the compiled type and the
+client observations equal. Both readers can still report a parameter change
+for that rewrite. The schedule below varies `using` versus `typedef` with a
+fixed alias name at the export.
 
 The runtime result is scoped to this nonvirtual Itanium C++ ABI fixture
 with mixed class definitions.
 The replay passed with Clang 19, Clang 22 and GCC 14, each checked through
-the Clang and CastXML header readers.
+the Clang and CastXML header readers. The reference profile's full and reduced
+observations matched in all 18 tested compiler, standard and reader configurations
+across C++17, C++20 and C++23.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerBaseAdjustment.lean)
-preserves the ordered base offsets, the eight client values and the
+preserves the ordered base offsets, eight or ten client values and the
 affected export identities. Four ordered layout pairs are necessary and
 sufficient under these observations. Each declarator profile checks all 64
 transitions across eight releases against the four exported rows. The
 reduced replay compiles only the two releases used by those four rows. The direct
-profile varies the method and field qualifications independently. The alias
-and indirect profiles vary their `using` and `typedef` spellings independently.
-The proof preserves the distinct affected export names for the indirect
-profile.
+profile varies the method and field qualifications independently. The alias,
+indirect and reference profiles vary their `using` and `typedef` spellings
+independently. The proof preserves the distinct affected export names for each
+fixed profile. The standard is fixed within each replay.
 
 ```sh
 python -m abiforge.run.member_pointer_base_adjustment full.json --backend clang
 python -m abiforge.run.member_pointer_base_adjustment compact.json --backend castxml --reduced
 python -m abiforge.run.member_pointer_base_adjustment direct.json --backend clang --direct
 python -m abiforge.run.member_pointer_base_adjustment indirect.json --backend clang --indirect
+python -m abiforge.run.member_pointer_base_adjustment references.json --backend castxml --references --std c++23
 ```
 
 ## Loader and C++ runtime crosswalk

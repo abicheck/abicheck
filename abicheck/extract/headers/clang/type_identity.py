@@ -28,7 +28,7 @@ _AMBIGUOUS = "\0ambiguous"
 _INDIRECT_MEMBER_ALIAS = re.compile(
     r"(?:(?:const|volatile)\s+)*"
     r"(?P<alias>(?:::)?[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)"
-    r"(?:\s+(?:const|volatile)\b)*\s*\*(?:\s*(?:const|volatile)\b)*"
+    r"(?:\s+(?:const|volatile)\b)*\s*(?:\*(?:\s*(?:const|volatile)\b)*|&&?)"
 )
 #: Builtin type words: a return of only these is a scalar, never a record.
 _BUILTIN_WORDS = frozenset(
@@ -232,7 +232,7 @@ class TypeIdentityIndex:
             alias_id = alias.node.get("id")
             info = alias.node.get("type", {})
             spelling = info.get("desugaredQualType", info.get("qualType", ""))
-            if not alias_id or "*" not in spelling:
+            if not alias_id or ("*" not in spelling and not spelling.endswith("&")):
                 continue
             evidence = member_pointer_owner_id(alias.node)
             if evidence is None:
@@ -257,7 +257,11 @@ class TypeIdentityIndex:
         if alias_id := info.get("typeAliasDeclId"):
             return self._member_pointer_owners.get(alias_id)
         spelling = info.get("qualType", "")
-        if entry.in_template or entry.template_param_kinds or "*" not in spelling:
+        if (
+            entry.in_template
+            or entry.template_param_kinds
+            or ("*" not in spelling and not spelling.endswith("&"))
+        ):
             return None
         if "::*" not in spelling:
             return self._indirect_member_alias_owner(spelling, entry)
@@ -273,8 +277,8 @@ class TypeIdentityIndex:
         return self._rendered_member_owners.get(owner)
 
     def _indirect_member_alias_owner(self, spelling: str, entry: _Decl) -> str | None:
-        # Clang records no TypeAliasDecl ID beneath an ordinary pointer. At
-        # file scope, a visible ordinary namespace alias can be joined by name.
+        # Clang records no TypeAliasDecl ID beneath a pointer or reference.
+        # At file scope, a visible namespace alias can be joined by name.
         if (
             not self._named_direct_member_aliases
             or entry.scope

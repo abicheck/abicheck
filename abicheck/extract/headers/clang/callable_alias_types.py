@@ -61,12 +61,16 @@ def record_alias_target_id(alias: dict[str, Any]) -> str | None:
 
 
 def member_pointer_owner_id(alias: dict[str, Any]) -> tuple[str, bool] | None:
-    """Get the record ID and flag one additional ordinary pointer layer."""
+    """Get the record ID and flag one outer pointer or reference."""
     roots = ast_inner(alias)
     if len(roots) != 1:
         return None
     pointer = _unwrapped(roots[0])
-    indirect = pointer.get("kind") == "PointerType"
+    indirect = pointer.get("kind") in {
+        "PointerType",
+        "LValueReferenceType",
+        "RValueReferenceType",
+    }
     if indirect:
         pointees = ast_inner(pointer)
         if len(pointees) != 1:

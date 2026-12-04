@@ -12,6 +12,8 @@ import pytest
 from abicheck.checker import compare
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.run.member_pointer_base_adjustment import (
+    EXPORTS,
+    Profile,
     Release,
     affected,
     build,
@@ -22,21 +24,14 @@ from abiforge.run.single_factors import inspect, run
 from tests._abicheck_subprocess import abicheck_command
 from tests._callable_alias_reports import require_modern_clang
 
-_DECLARATORS = [
-    pytest.param(False, False, id="parameter-alias"),
-    pytest.param(True, False, id="direct"),
-    pytest.param(False, True, id="indirect"),
-]
-
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize(("direct", "indirect"), _DECLARATORS)
+@pytest.mark.parametrize("profile", list(Profile))
 def test_member_pointer_base_adjustment_schedule(
     tmp_path: Path,
     backend: str,
-    direct: bool,
-    indirect: bool,
+    profile: Profile,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     require_modern_clang(tmp_path, monkeypatch)
@@ -44,10 +39,8 @@ def test_member_pointer_base_adjustment_schedule(
         pytest.skip("CastXML is required")
     compact_root = tmp_path / "compact"
     compact_root.mkdir()
-    full = replay(tmp_path, "clang++", backend, direct=direct, indirect=indirect)
-    compact = replay(
-        compact_root, "clang++", backend, reduced=True, direct=direct, indirect=indirect
-    )
+    full = replay(tmp_path, "clang++", backend, profile=profile)
+    compact = replay(compact_root, "clang++", backend, reduced=True, profile=profile)
     assert full["executed_scenarios"] == 64
     assert compact["executed_scenarios"] == 4
     assert full["compiled_releases"] == 8
@@ -57,12 +50,11 @@ def test_member_pointer_base_adjustment_schedule(
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize(("direct", "indirect"), _DECLARATORS)
+@pytest.mark.parametrize("profile", list(Profile))
 def test_member_pointer_base_adjustment_live_and_saved(
     tmp_path: Path,
     backend: str,
-    direct: bool,
-    indirect: bool,
+    profile: Profile,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     require_modern_clang(tmp_path, monkeypatch)
@@ -71,7 +63,7 @@ def test_member_pointer_base_adjustment_live_and_saved(
     old, new = [tmp_path / side for side in ("old", "new")]
     before, after = Release(False, True), Release(True, False, True)
     for path, release in zip((old, new), (before, after), strict=True):
-        build(path, "clang++", release, direct=direct, indirect=indirect)
+        build(path, "clang++", release, profile=profile)
         snap = inspect(
             path / "libprobe.so",
             path / "api.hpp",
@@ -79,10 +71,9 @@ def test_member_pointer_base_adjustment_live_and_saved(
             ["-std=c++17"],
             castxml_compiler="clang++",
         )
-        if direct or indirect:
+        if profile != Profile.ALIAS:
             owners = {
-                "invoke": "api::D",
-                "read_slot" if indirect else "read_field": "api::D",
+                **dict.fromkeys(EXPORTS[profile], "api::D"),
                 "unconverted": "api::Base",
                 "unconverted_field": "api::Base",
                 "other": "control::D",
@@ -90,8 +81,10 @@ def test_member_pointer_base_adjustment_live_and_saved(
                 "nested_field": None,
                 "deep_field": None,
             }
-            if indirect:
+            if profile == Profile.INDIRECT:
                 owners["late_alias"] = "control::D" if backend == "castxml" else None
+            if profile == Profile.REFERENCES:
+                owners["chained_reference"] = None
             assert {
                 fn.mangled: fn.params[0].member_pointer_owner
                 for fn in snap.declarations.functions
@@ -124,7 +117,7 @@ def test_member_pointer_base_adjustment_live_and_saved(
         report = json.loads(output.read_text(encoding="utf-8"))
         assert report["verdict"] == "BREAKING"
         assert affected(report["changes"]) == expected_findings(
-            before, after, indirect=indirect
+            before, after, profile=profile
         )
 
 

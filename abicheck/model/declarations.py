@@ -142,7 +142,7 @@ class Param:
         default=None, kw_only=True, compare=False, metadata={"wire": False}
     )
     # Compiler-resolved class of a member pointer, optionally reached through
-    # one ordinary pointer. Its subobject layout matters to the caller.
+    # one ordinary pointer or reference. Its subobject layout matters to the caller.
     member_pointer_owner: str | None = field(
         default=None, kw_only=True, compare=False, metadata={"wire": False}
     )
