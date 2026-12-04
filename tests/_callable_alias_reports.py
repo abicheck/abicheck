@@ -56,6 +56,7 @@ def assert_callable_alias_reports(
     *,
     cc="g++",
     standard="c++17",
+    castxml_compiler=None,
     assert_handle_stability=False,
 ):
     flag = f"-std={standard}"
@@ -64,7 +65,12 @@ def assert_callable_alias_reports(
     frozen = []
     for library, header in zip(libraries, headers, strict=True):
         path = library.with_name("snapshot.json")
-        save_snapshot(inspect(library, header, backend, [flag]), path)
+        save_snapshot(
+            inspect(
+                library, header, backend, [flag], castxml_compiler=castxml_compiler
+            ),
+            path,
+        )
         frozen.append(path)
     live = [
         *libraries,
@@ -77,6 +83,8 @@ def assert_callable_alias_reports(
         "--set",
         f"compile.std={standard}",
     ]
+    if backend == "castxml" and castxml_compiler is not None:
+        live.extend(("--set", f"compile.compiler={castxml_compiler}"))
     for index, inputs in enumerate((live, frozen)):
         output = tmp_path / f"composed-changes-{index}.json"
         proc = subprocess.run(

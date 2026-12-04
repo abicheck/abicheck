@@ -397,7 +397,12 @@ def run(
 
 
 def inspect(
-    library: Path, header: Path, backend: str, flags: Sequence[str]
+    library: Path,
+    header: Path,
+    backend: str,
+    flags: Sequence[str],
+    *,
+    castxml_compiler: str | None = None,
 ) -> AbiSnapshot:
     return snapshot(
         library,
@@ -405,6 +410,7 @@ def inspect(
         version="1",
         is_cxx=True,
         backend=backend,
+        compiler=castxml_compiler if backend == "castxml" else None,
         gcc_options=" ".join(flags),
     )
 

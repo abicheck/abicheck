@@ -111,7 +111,9 @@ def replay(root: Path, cc: str, backend: str, *, reduced: bool = False) -> dict:
         after.extend(declarations(profile, name, State(1, 1, 1), repeated=True))
         expected[name] = False
 
-    found = check_alias_replay(root, cc, flag, backend, before, after, expected)
+    found = check_alias_replay(
+        root, cc, flag, backend, before, after, expected, castxml_compiler=cc
+    )
     for row in rows:
         row["found"] = row["alias"] in found
     return {

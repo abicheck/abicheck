@@ -522,7 +522,7 @@ def compile_release(
     symbols = run(["nm", "-D", "--defined-only", library], root).stdout
     if {line.split()[-1] for line in symbols.splitlines()} != exports.keys():
         raise ValueError(f"unexpected exports in {library}")
-    return inspect(library, header, backend, [flag])
+    return inspect(library, header, backend, [flag], castxml_compiler=cc)
 
 
 def replay(

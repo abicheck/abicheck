@@ -94,7 +94,7 @@ def compile_release(
         root,
         '#include "api.hpp"\nextern "C" int anchor() { return 0; }\n',
     )
-    return inspect(library, header, backend, [flag])
+    return inspect(library, header, backend, [flag], castxml_compiler=cc)
 
 
 def replay(

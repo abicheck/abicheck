@@ -61,6 +61,7 @@ def test_pack_index_callable_reported_types_compile(
             f"compile.frontend={backend}",
             "--set",
             f"compile.std={standard}",
+            *(("--set", "compile.compiler=clang++") if backend == "castxml" else ()),
         ]
         for operands in (live, [saved[0], saved[other]]):
             report = tmp_path / "changes.json"

@@ -240,6 +240,7 @@ def test_pack_index_returns_survive_live_and_saved_comparison(
             f"compile.frontend={backend}",
             "--set",
             f"compile.std={standard}",
+            *(("--set", "compile.compiler=clang++") if backend == "castxml" else ()),
         ]
 
     for operands, expect_changes in (

@@ -85,6 +85,8 @@ def check_alias_replay(
     before: list[str],
     after: list[str],
     expected: dict[str, bool],
+    *,
+    castxml_compiler: str | None = None,
 ) -> set[str]:
     """Compile both operands and check the expected type relation on the consumer."""
     old = _build(root / "old", cc, flag, before)
@@ -104,7 +106,10 @@ def check_alias_replay(
         root,
         "\n".join(client),
     )
-    snapshots = [inspect(*release, backend, [flag]) for release in (old, new)]
+    snapshots = [
+        inspect(*release, backend, [flag], castxml_compiler=castxml_compiler)
+        for release in (old, new)
+    ]
     if any(not snap.from_headers or snap.ast_producer != backend for snap in snapshots):
         raise ValueError(f"{backend} header evidence unavailable")
     judgement = CHECKER.judge(*snapshots)

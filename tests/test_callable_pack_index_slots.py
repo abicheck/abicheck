@@ -60,7 +60,14 @@ def test_callable_pack_index_slot_reported_types_compile(
         expected[control] = False
     changed = {name for name, differs in expected.items() if differs}
     found = check_alias_replay(
-        tmp_path, "clang++", f"-std={standard}", backend, before, after, expected
+        tmp_path,
+        "clang++",
+        f"-std={standard}",
+        backend,
+        before,
+        after,
+        expected,
+        castxml_compiler="clang++",
     )
     assert found & expected.keys() == changed
     assert_callable_alias_reports(
@@ -69,6 +76,7 @@ def test_callable_pack_index_slot_reported_types_compile(
         changed,
         expected.keys(),
         cc="clang++",
+        castxml_compiler="clang++",
         standard=standard,
         assert_handle_stability=True,
     )
