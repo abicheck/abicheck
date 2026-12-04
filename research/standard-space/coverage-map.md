@@ -440,6 +440,12 @@ the member-pointer value is erased. The element's const qualification
 remains part of the type. The frozen client passes a real member pointer
 to each matching provider and the provider reads the last element.
 The outer parameter remains a member pointer with depth zero.
+The by-value control for non-array data members crosses two same-named record
+types of equal size and alignment with two same-named owning classes
+in different namespaces. Top-level const on the member-pointer value
+is erased. The field remains const-qualified in both spellings. The
+frozen client passes a compatible pointer to each matching provider,
+which reads a distinct marker in each state.
 Snapshots without the optional type evidence need a new extraction to gain it.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerReferenceAliases.lean)
@@ -466,6 +472,8 @@ endpoint pairs when the exact types are observed in isolation.
 The by-value array-member control also distinguishes four exact types
 and needs 16 directed endpoint pairs. Its two axes are the nominal
 element type and the fixed array extent.
+The non-array control needs 16 directed endpoint pairs for
+its four types, selected independently by the field type and owning class.
 Sixteen of 144 ordered comparisons are
 necessary and sufficient to preserve the exact old and new parameter types,
 changed exports and available runtime observations. The theorem holds for

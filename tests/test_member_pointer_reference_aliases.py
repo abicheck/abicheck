@@ -82,6 +82,11 @@ def test_member_pointer_reference_aliases_live_and_saved(
         assert (transport.kind, transport.pointer_depth) == (expected_kind, 0)
         array_value = snapshot.function_map["read_named_array_value"].params[0]
         assert (array_value.kind, array_value.pointer_depth) == (ParamKind.POINTER, 0)
+        scalar_value = snapshot.function_map["read_named_scalar_value"].params[0]
+        assert (scalar_value.kind, scalar_value.pointer_depth) == (ParamKind.POINTER, 0)
+        assert scalar_value.member_pointer_owner == (
+            "control::D" if release.method else "api::D"
+        )
         earlier = snapshot.function_map["earlier_element"].params[0]
         assert earlier.resolved_member_pointer_reference in (
             None,

@@ -14,6 +14,7 @@ _LEAVES = {"BuiltinType", "EnumType", "RecordType"}
 _REFERENCES = {"LValueReferenceType": "&", "RValueReferenceType": "&&"}
 _PREFIXES = {"PointerType": "*", **_REFERENCES}
 _ARRAYS = {"ConstantArrayType", "IncompleteArrayType"}
+_MEMBER_VALUE_TARGETS = _LEAVES | _ARRAYS | {"FunctionProtoType"}
 _INDIRECTIONS = _PREFIXES.keys() | _ARRAYS | _POINTER_ARITY.keys()
 _RESOLVED_WRAPPERS = _TYPE_WRAPPERS | {
     "AttributedType",
@@ -340,7 +341,7 @@ def render_member_pointer_parameter(
         if outer.get("kind") != "MemberPointerType" or len(children) != 2:
             return None
         value_kind = _unwrap(children[-1])[0].get("kind")
-        if value_kind != "FunctionProtoType" and value_kind not in _ARRAYS:
+        if value_kind not in _MEMBER_VALUE_TARGETS:
             return None
     elif (
         cv

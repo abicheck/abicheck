@@ -102,10 +102,10 @@
       "abicheck/extract/headers/castxml/abi_fundamental.py": "1317349eb6f7c59851d049270b8065a22c3d2465fa44b714ade2c9c45bda8d50",
       "abicheck/extract/headers/castxml/backend.py": "07e9fe4feed7c8652a68384c21eb8793c5106007484ce5833b7140d73d41674b",
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "dc35c97c4f6fa2988ab9cd81cfa57c2f41caa5931fdeaf54aad453208f9b6df9",
-      "abicheck/extract/headers/castxml/callback_noexcept.py": "59949661a09613919a4646c2408537f4a6ae84f2855b6f854441959e60bf638c",
+      "abicheck/extract/headers/castxml/callback_noexcept.py": "aec7e7bf17c3ba6b96428f64a343b51c6ad3e94041c401a04ac00e5bd73ca724",
       "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
       "abicheck/extract/headers/castxml/clang_semantics.py": "26044d7dc1009674fbc307d9e4234c3403421a7c6f0b3b4fda2c577db1d73d04",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "c2100707865c398ff3fbde5174c88993dff6c8c407551cd378cafe0ff6c63a1a",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "ea6e824845711939632b9e7e06d53191d2b721b565f30b99ad6bbd41bc9c2c0d",
       "abicheck/extract/headers/castxml/context.py": "22dc60f14f27f74252636fd54c2eaa7750585a5f4e208358d28c7d701b7e32e9",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "1480218726fc8db4dd5aa7bb925920f1427b6571f74dcc8b43a5657d87eedc9c",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -174,7 +174,7 @@
       "abicheck/extract/headers/clang/module_exports.py": "b7b15ed1485ef32d4b9f0e288d119691d774ad5839eb89e0cf01a4a134f9896b",
       "abicheck/extract/headers/clang/module_import_targets.py": "a4dbaeff5b7f1e6741a0df22cfc5787cdcf320c81b67dc81344b69304fba88d6",
       "abicheck/extract/headers/clang/module_reexports.py": "59ec48c05f10f20d113799a75a77e8079397612bd781383dc46839c8ee200b01",
-      "abicheck/extract/headers/clang/nested_callable_aliases.py": "2d136732e3f00e62e6ac2372e2d58ae13170a9e6571fde50d87fa3536aac37b2",
+      "abicheck/extract/headers/clang/nested_callable_aliases.py": "4ae5d9414fa6604f0397dcf4dfa6b46b3b75ebf5972b877c7006d1b6635340fe",
       "abicheck/extract/headers/clang/owned_tag.py": "61b5cd585abf22d1a2ad78e38d67c4dc32be54001001cb2a7bfe9adb5390a60c",
       "abicheck/extract/headers/clang/pack_index_callback_returns.py": "6e6d0700d65c6d386ac63019594c6a87b3238374d025646abad921bae6cafb7c",
       "abicheck/extract/headers/clang/pack_index_parameters.py": "3e1edfd866a880beffbcd83669d3dfb63388b19ae9ff46899f778b435d9abab6",
@@ -282,9 +282,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "4cfd3e5b6446303aac68534c897b935e7d53a998deb74fdf0b25cde6e3b99f7b",
+    "fingerprint": "1e833156c6afc3be7400c5d2e6a7d551fcc77ba4d9122f6d1b60a9238c9595c9",
     "generation": 131,
-    "reason": "Preserve linked pack-selected returns and exact array-member and nested member-function pointer types."
+    "reason": "Preserve linked pack-selected returns and exact data-member and nested method pointer types."
   },
   "resolver": {
     "files": {

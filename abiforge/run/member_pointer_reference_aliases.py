@@ -132,6 +132,7 @@ def expected_types(release: Release) -> dict[str, str]:
         "invoke_callback_reference_argument": callback_reference_argument_type(release),
         "invoke_callback_transport": callback_transport_type(release),
         "read_named_array_value": f"const {elements}::Record (api::D::*)[{extent}]",
+        "read_named_scalar_value": f"const {elements}::Record {owner}::*",
     }
 
 
@@ -191,6 +192,7 @@ def build(
             "TransportArgument",
         ),
         "read_named_array_value": ("NamedRecord", "NamedArrayValueArgument"),
+        "read_named_scalar_value": ("NamedScalarValue", "NamedScalarValueArgument"),
     }
     aliases = {fn: f"api::{whole_alias}" for fn, (_, whole_alias) in params.items()}
     public = aliases
@@ -206,6 +208,7 @@ def build(
         }
         # A second leading :: would attach to the preceding nominal leaf.
         public["read_named_scalar"] = types["read_named_scalar"]
+        public["read_named_scalar_value"] = types["read_named_scalar_value"] + "const"
         public["invoke_named"] = public["invoke_named"].replace(
             "::Code,", "::Code const,"
         )
@@ -239,6 +242,8 @@ struct Record {{ int marker; }};
 enum class Code : int {{ first = 11, second = 23, third = 41 }};
 struct D {{
     int owner_values[2] = {{11, 31}};
+    const element::Record first_scalar{{47}};
+    const control::Record second_scalar{{53}};
     int read(int) const {{ return 31; }}
 }}; }}
 namespace api {{
@@ -356,6 +361,8 @@ using NamedRecordArgument = NamedRecord const&;
 using NamedArrayValueArgument = NamedRecord;
 using NamedCodeArgument = NamedCode&&;
 using ScalarArgument = Scalar const&;
+using NamedScalarValue = const {elements}::Record Owner::*;
+using NamedScalarValueArgument = NamedScalarValue;
 using NamedMethodArgument = NamedMethod const&;
 using InnerMethodArgument = InnerMethod const&;
 using ResultMethodArgument = ResultMethod&&;
@@ -409,6 +416,7 @@ namespace late_element {{ struct Record {{ int marker; }}; }}
         "api::D receiver; return (receiver.*value)(3, static_cast<api::CallbackReference>(*saved_reference_callback), 11);",
         "api::D receiver; return (receiver.*value)(3, *saved_reference_callback, 11);",
         f"return (api::D{{}}.*value)[{extent - 1}].marker;",
+        "return (api::Owner{}.*value).marker;",
     )
     provider = "\n".join(
         f'extern "C" int {fn}({param} value) {{ {body} }}'
@@ -550,7 +558,8 @@ int main() {{
     api::ReferencedCallback* reference_callback = &frozen_referenced_callback<{callback_nothrow}>;
     set_probe_reference(&reference_callback);
     api::TransportMethod transport_method = &api::D::relay_transport;
-    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
+    api::NamedScalarValue scalar_value = &api::Owner::{named_member}_scalar;
+    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
                 read_category(static_cast<api::CategoryArgument>(category)),
                 invoke_exception(static_cast<api::ExceptionArgument>(exception)),
                 read_array(array), read_matrix(static_cast<api::MatrixArgument>(matrix)),
@@ -562,7 +571,8 @@ int main() {{
                 invoke_inner_result(static_cast<api::ResultMethodArgument>(result_method)),
                 invoke_callback(callback_method), callback_result, reference_result,
                 invoke_callback_reference_argument(reference_callback_method),
-                invoke_callback_transport(transport_method), read_named_array_value(named_record));
+                invoke_callback_transport(transport_method), read_named_array_value(named_record),
+                read_named_scalar_value(scalar_value));
 }}
 """,
     )
@@ -617,6 +627,7 @@ def replay(
         snapshots[release] = build(path, cc, standard, backend, release)
     rows = {}
     named_record_values = ((23, 41), (31, 43))
+    named_scalar_values = ((23, 47), (31, 53))
     callback_values = ((77, 44), (89, 68))
     returned_values = ((118, 116), (130, 128))
     for old, new in schedule if reduced else product(releases, repeat=2):
@@ -667,6 +678,7 @@ def replay(
                 83 if old.method else 112,
                 83 if old.method else 112,
                 named_record_values[old.field][old.method],
+                named_scalar_values[old.field][old.method],
             )
             if client != expected:
                 raise ValueError(

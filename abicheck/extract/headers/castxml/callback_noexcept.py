@@ -78,7 +78,7 @@ def _clang_parameters(
                         yield slot, callable_alias_target(param)
                         continue
                     spelling = info.get("qualType", "")
-                    if kind in {"ArrayMemberPointer", "MethodType", "MethodAlias"}:
+                    if kind in {"DataMemberPointer", "MethodType", "MethodAlias"}:
                         if (
                             kind == "MethodType"
                             and (
@@ -108,18 +108,6 @@ def _clang_parameters(
             yield from _clang_parameters(
                 node, keys, target_triple, references, (*scope, name) if name else scope
             )
-
-
-def _points_to_array(pointer: Element, index: dict[str, Element]) -> bool:
-    type_id = pointer.get("type", "")
-    for _ in range(12):
-        target = index.get(type_id)
-        if target is None:
-            return False
-        if target.tag not in {"CvQualifiedType", "Typedef", "ElaboratedType"}:
-            return target.tag == "ArrayType"
-        type_id = target.get("type", "")
-    return False
 
 
 def _callback_parameters(
@@ -161,8 +149,8 @@ def _callback_parameters(
                     target is not None and target.tag == "MethodType"
                 ):
                     kind = "MemberPointerReference"
-            elif pointer.tag == "OffsetType" and _points_to_array(pointer, index):
-                kind = "ArrayMemberPointer"
+            elif pointer.tag == "OffsetType":
+                kind = "DataMemberPointer"
             elif target is not None:
                 if target.tag == "MethodType":
                     kind = "MethodAlias" if aliased else target.tag
@@ -204,7 +192,7 @@ def resolve_callback_noexcept(
         if any(
             kind
             in {
-                "ArrayMemberPointer",
+                "DataMemberPointer",
                 "MemberPointerReference",
                 "MethodType",
                 "MethodAlias",

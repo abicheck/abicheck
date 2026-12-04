@@ -131,6 +131,16 @@ def namedArrayValuePair (key : Key) : String × String :=
 def namedArrayMarker (state : State) : Nat :=
   if state.1 then (if state.2 then 43 else 31) else (if state.2 then 41 else 23)
 
+def namedScalarValueType (state : State) : String :=
+  "const " ++ (if state.1 then "control" else "element") ++ "::Record " ++
+    (if state.2 then "control" else "api") ++ "::D::*"
+
+def namedScalarValuePair (key : Key) : String × String :=
+  (namedScalarValueType key.1, namedScalarValueType key.2)
+
+def namedScalarValueMarker (state : State) : Nat :=
+  if state.1 then (if state.2 then 53 else 31) else (if state.2 then 47 else 23)
+
 theorem inner_argument_type_separates (a b : State)
     (same : innerArgumentType a = innerArgumentType b) : a = b := by
   obtain ⟨af, am⟩ := a
@@ -179,6 +189,12 @@ theorem named_array_value_type_separates (a b : State)
   obtain ⟨bf, bm⟩ := b
   cases af <;> cases am <;> cases bf <;> cases bm <;> simp_all [namedArrayValueType]
 
+theorem named_scalar_value_type_separates (a b : State)
+    (same : namedScalarValueType a = namedScalarValueType b) : a = b := by
+  obtain ⟨af, am⟩ := a
+  obtain ⟨bf, bm⟩ := b
+  cases af <;> cases am <;> cases bf <;> cases bm <;> simp_all [namedScalarValueType]
+
 def parameters (state : State) : List String :=
   let bound := "int (api::D::*const &)" ++ boundShape state
   let elements := if state.1 then "control" else "element"
@@ -203,7 +219,7 @@ def parameters (state : State) : List String :=
       "int (control::D::*&)[2]", bound, namedRecord, namedCode, namedScalar, namedMethod,
       innerArgument, innerResult, callback, callbackFactoryType state,
       callbackReferenceFactoryType state, callbackReferenceArgumentType state,
-      callbackTransportType state, namedArrayValueType state]
+      callbackTransportType state, namedArrayValueType state, namedScalarValueType state]
   else
     [if state.1 then "long api::D::*const &" else "int api::D::*const &",
       "int (api::D::*const &)(int) const", "int api::D::*&", "int (api::D::*&&)() const &",
@@ -211,7 +227,7 @@ def parameters (state : State) : List String :=
       "int (api::D::*&&)[2][3]", "int (api::D::*const &)[6]", "int (api::D::*&)[2]", bound,
       namedRecord, namedCode, namedScalar, namedMethod, innerArgument, innerResult, callback,
       callbackFactoryType state, callbackReferenceFactoryType state, callbackReferenceArgumentType state,
-      callbackTransportType state, namedArrayValueType state]
+      callbackTransportType state, namedArrayValueType state, namedScalarValueType state]
 
 def names : List String :=
   ["read_field", "invoke_owner", "read_category", "invoke_exception",
@@ -219,7 +235,7 @@ def names : List String :=
     "read_named_record", "read_named_enum", "read_named_scalar", "invoke_named",
     "invoke_inner_argument", "invoke_inner_result", "invoke_callback", "invoke_callback_factory",
     "invoke_callback_reference", "invoke_callback_reference_argument", "invoke_callback_transport",
-    "read_named_array_value"]
+    "read_named_array_value", "read_named_scalar_value"]
 
 /- The C++17 profile passes a null pointer in the bound control. C++20 and later
    use a pointer to the matching member, including the unknown-bound form. -/
@@ -243,7 +259,8 @@ def projected (useMember : Bool) (key : Key) :
       if key.1.1 then (if key.1.2 then 68 else 89) else (if key.1.2 then 44 else 77),
       if key.1.1 then (if key.1.2 then 128 else 130) else (if key.1.2 then 116 else 118),
       callbackReferenceResult key.1, callbackReferenceArgumentResult key.1,
-      callbackReferenceArgumentResult key.1, namedArrayMarker key.1]
+      callbackReferenceArgumentResult key.1, namedArrayMarker key.1,
+      namedScalarValueMarker key.1]
     else none
   (before, after, changed, client)
 
@@ -299,6 +316,12 @@ theorem compaction_preserves_named_array_value_types (row : Scenario) :
       namedArrayValuePair (layout kept) = namedArrayValuePair (layout row) := by
   obtain ⟨kept, included, same⟩ := compaction_preserves_key row
   exact ⟨kept, included, congrArg namedArrayValuePair same⟩
+
+theorem compaction_preserves_named_scalar_value_types (row : Scenario) :
+    ∃ kept ∈ compact,
+      namedScalarValuePair (layout kept) = namedScalarValuePair (layout row) := by
+  obtain ⟨kept, included, same⟩ := compaction_preserves_key row
+  exact ⟨kept, included, congrArg namedScalarValuePair same⟩
 
 theorem parameters_separate (a b : State) (same : parameters a = parameters b) : a = b := by
   obtain ⟨af, am⟩ := a
@@ -400,5 +423,13 @@ theorem minimum_named_array_value_rows (schedule : List Scenario)
   minimum_rows_for namedArrayValuePair (fun a b same =>
     Prod.ext (named_array_value_type_separates a.1 b.1 (congrArg Prod.fst same))
       (named_array_value_type_separates a.2 b.2 (congrArg Prod.snd same))) schedule covers
+
+theorem minimum_named_scalar_value_rows (schedule : List Scenario)
+    (covers : ∀ row : Scenario,
+      namedScalarValuePair (layout row) ∈ schedule.map (namedScalarValuePair ∘ layout)) :
+    16 ≤ schedule.length :=
+  minimum_rows_for namedScalarValuePair (fun a b same =>
+    Prod.ext (named_scalar_value_type_separates a.1 b.1 (congrArg Prod.fst same))
+      (named_scalar_value_type_separates a.2 b.2 (congrArg Prod.snd same))) schedule covers
 
 end AbiLean.MemberPointerReferenceAliases

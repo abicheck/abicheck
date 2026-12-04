@@ -22,16 +22,17 @@ _BASE = rf"(?P<base>{_ATOM})"
 _INDIRECT_LEAF = re.compile(
     rf"(?P<target>{_ATOM})\s*(?:(?P<reference>&&?)|\*\s*(?P<pointer_cv>{_CV}))"
 )
-_MEMBER_SLOT = rf"(?P<owner>{_QUALIFIED_NAME})::\s*\*\s*(?P<value_cv>{_CV})"
-_SLOT = rf"{_MEMBER_SLOT}(?P<outer_ref>&&?)"
-_DATA_REFERENCE = re.compile(rf"{_BASE}\s+{_SLOT}")
+_MEMBER_SLOT = (
+    rf"(?P<owner>{_QUALIFIED_NAME})::\s*\*\s*(?P<value_cv>{_CV})(?P<outer_ref>&&?)?"
+)
+_DATA_PARAMETER = re.compile(rf"{_BASE}\s+{_MEMBER_SLOT}")
 _FIXED_BOUND = r"\[\s*[1-9][0-9]*\s*\]"
 _ARRAY_PARAMETER = re.compile(
-    rf"{_BASE}\s*\(\s*{_MEMBER_SLOT}(?P<outer_ref>&&?)?\s*\)"
+    rf"{_BASE}\s*\(\s*{_MEMBER_SLOT}\s*\)"
     rf"(?P<bounds>\s*(?:\[\s*\]|{_FIXED_BOUND})(?:\s*{_FIXED_BOUND})*)"
 )
 _METHOD_DECLARATOR = (
-    rf"\(\s*{_MEMBER_SLOT}(?P<outer_ref>&&?)?\s*\)\s*"
+    rf"\(\s*{_MEMBER_SLOT}\s*\)\s*"
     rf"\((?P<args>(?:[^()]|\([^()]*\))*)\)\s*(?P<method_cv>{_CV})(?P<method_ref>&&?)?"
     r"(?:\s*(?P<spec>noexcept)(?:\(\s*(?P<literal>true|false|0|1)\s*\))?)?"
 )
@@ -147,7 +148,7 @@ def _callback_argument(spelling: str) -> tuple[str, tuple[str, ...]] | None:
 def direct_member_pointer_parameter(
     spelling: str,
 ) -> DirectMemberPointerParameter | None:
-    """Read a method or array member pointer by value, or a single outer reference.
+    """Read a supported member pointer by value or through one outer reference.
 
     The caller must establish the owner and all named leaves. An unknown
     outer array bound and positive fixed bounds stay in declarator order.
@@ -163,7 +164,7 @@ def direct_member_pointer_parameter(
     )
     method = method or callback_result
     array = _ARRAY_PARAMETER.fullmatch(spelling) if method is None else None
-    match = method or array or _DATA_REFERENCE.fullmatch(spelling)
+    match = method or array or _DATA_PARAMETER.fullmatch(spelling)
     if match is None:
         return None
     leaf = _leaf(match["base"])
