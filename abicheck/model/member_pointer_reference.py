@@ -15,7 +15,11 @@ _TRAILING_CV = r"(?:\s+(?:const|volatile)\b)*"
 _NAMED_LEAF = re.compile(
     rf"(?P<leading_cv>{_CV})(?P<name>{_QUALIFIED_NAME})(?P<trailing_cv>{_TRAILING_CV})"
 )
-_BASE = rf"(?P<base>{_CV}{_QUALIFIED_NAME}{_TRAILING_CV}|{_BUILTIN})"
+_ATOM = rf"(?:{_CV}{_QUALIFIED_NAME}{_TRAILING_CV}|{_BUILTIN})"
+_BASE = rf"(?P<base>{_ATOM})"
+_INDIRECT_LEAF = re.compile(
+    rf"(?P<target>{_ATOM})\s*(?:(?P<reference>&&?)|\*\s*(?P<pointer_cv>{_CV}))"
+)
 _SLOT = rf"(?P<owner>{_QUALIFIED_NAME})::\s*\*\s*(?P<value_cv>{_CV})(?P<outer_ref>&&?)"
 _DATA_REFERENCE = re.compile(rf"{_BASE}\s+{_SLOT}")
 _FIXED_BOUND = r"\[\s*[1-9][0-9]*\s*\]"
@@ -24,7 +28,7 @@ _ARRAY_REFERENCE = re.compile(
     rf"(?P<bounds>\s*(?:\[\s*\]|{_FIXED_BOUND})(?:\s*{_FIXED_BOUND})*)"
 )
 _METHOD_REFERENCE = re.compile(
-    rf"{_BASE}\s*\(\s*{_SLOT}\s*\)\s*"
+    rf"(?P<base>{_ATOM}(?:\s*(?:&&?|\*\s*{_CV}))?)\s*\(\s*{_SLOT}\s*\)\s*"
     rf"\((?P<args>[^()]*)\)\s*(?P<method_cv>{_CV})(?P<method_ref>&&?)?"
     r"(?:\s*(?P<spec>noexcept)(?:\(\s*(?P<literal>true|false|0|1)\s*\))?)?"
 )
@@ -48,23 +52,41 @@ def _cv(spelling: str) -> str:
     return " ".join(word for word in ("const", "volatile") if word in words)
 
 
-def _leaf(
-    spelling: str, *, by_value_argument: bool = False
-) -> tuple[str, str | None] | None:
+def _atom(spelling: str, *, drop_cv: bool) -> tuple[str, str | None] | None:
     builtin = _builtin(spelling)
     if builtin is not None:
+        if drop_cv:
+            builtin = " ".join(
+                word for word in builtin.split() if word not in ("const", "volatile")
+            )
         return builtin, None
     nominal = _NAMED_LEAF.fullmatch(spelling)
     if nominal is None:
         return None
     name = nominal["name"].removeprefix("::")
-    # The function type erases top-level cv of a by-value argument.
     qualifiers = (
-        ""
-        if by_value_argument
-        else _cv(f"{nominal['leading_cv']} {nominal['trailing_cv']}")
+        "" if drop_cv else _cv(f"{nominal['leading_cv']} {nominal['trailing_cv']}")
     )
     return (f"{qualifiers} {name}" if qualifiers else name), name
+
+
+def _leaf(
+    spelling: str, *, by_value_argument: bool = False
+) -> tuple[str, str | None] | None:
+    spelling = spelling.strip()
+    indirect = _INDIRECT_LEAF.fullmatch(spelling)
+    if indirect is None:
+        return _atom(spelling, drop_cv=by_value_argument)
+    target = _atom(indirect["target"], drop_cv=False)
+    if target is None:
+        return None
+    base, name = target
+    reference = indirect["reference"]
+    if reference is not None:
+        return f"{base} {reference}", name
+    # Function parameters erase pointer cv, while pointee cv survives.
+    qualifiers = "" if by_value_argument else _cv(indirect["pointer_cv"])
+    return f"{base} *{qualifiers}", name
 
 
 def _arguments(spelling: str) -> tuple[str, tuple[str, ...]] | None:
@@ -94,6 +116,7 @@ def direct_member_pointer_reference(
 
     The caller must establish the owner and all named leaves. An unknown
     outer array bound and positive fixed bounds stay in declarator order.
+    Simple method results and arguments may include one indirection each.
     """
     if "::*" not in spelling:
         return None
@@ -129,9 +152,10 @@ def direct_member_pointer_reference(
         suffix += f" {method['method_ref']}"
     if method["spec"] and method["literal"] not in ("false", "0"):
         suffix += " noexcept"
+    separator = "" if base.endswith(("*", "&")) else " "
     return DirectMemberPointerReference(
         owner,
         outer_ref,
-        f"{base} ({pointer})({args}){suffix}",
+        f"{base}{separator}({pointer})({args}){suffix}",
         named_types + named_arguments,
     )

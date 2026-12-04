@@ -40,6 +40,14 @@ def bound_shape(release: Release) -> str:
     return ("[2]" if release.field else "[]") + ("[3]" if release.method else "")
 
 
+def inner_argument_type(release: Release) -> str:
+    types = (
+        ("const element::Record *", "const element::Record &"),
+        ("const element::Record &&", "element::Record"),
+    )
+    return types[release.field][release.method]
+
+
 def expected_types(release: Release) -> dict[str, str]:
     field = "long" if release.field else "int"
     owner = "control::D" if release.method else "api::D"
@@ -50,6 +58,7 @@ def expected_types(release: Release) -> dict[str, str]:
     rank = "[2][3]" if release.method else "[6]"
     elements = "control" if release.field else "element"
     arguments = "control" if release.method else "element"
+    result_indirection = "&&" if release.method else "*"
     return {
         "read_field": f"{field} api::D::*const &",
         "invoke_owner": f"int ({owner}::*const &)(int) const",
@@ -66,6 +75,13 @@ def expected_types(release: Release) -> dict[str, str]:
         "invoke_named": (
             f"{elements}::Record (api::D::*const &)"
             f"(int, {arguments}::Code, element::Record) const & noexcept"
+        ),
+        "invoke_inner_argument": (
+            f"const element::Record &(api::D::*const &)({inner_argument_type(release)}) const & noexcept"
+        ),
+        "invoke_inner_result": (
+            f"const {elements}::Record {result_indirection}(api::D::*&&)"
+            "(const element::Record &) const & noexcept"
         ),
     }
 
@@ -84,6 +100,9 @@ def build(
     rank_index = "[1][1]" if release.method else "[4]"
     elements = "control" if release.field else "element"
     arguments = "control" if release.method else "element"
+    result_indirection = "&&" if release.method else "*"
+    inner_argument = inner_argument_type(release)
+    pointer_argument = inner_argument.endswith("*")
     params = {
         "read_field": ("Field const&", "FieldArgument"),
         "invoke_owner": ("Method const&", "OwnerArgument"),
@@ -98,6 +117,8 @@ def build(
         "read_named_enum": ("NamedCode&&", "NamedCodeArgument"),
         "read_named_scalar": ("Scalar const&", "ScalarArgument"),
         "invoke_named": ("NamedMethod const&", "NamedMethodArgument"),
+        "invoke_inner_argument": ("InnerMethod const&", "InnerMethodArgument"),
+        "invoke_inner_result": ("ResultMethod&&", "ResultMethodArgument"),
     }
     aliases = {fn: f"api::{whole_alias}" for fn, (_, whole_alias) in params.items()}
     public = aliases
@@ -116,6 +137,10 @@ def build(
         public["invoke_named"] = public["invoke_named"].replace(
             "::Code,", "::Code const,"
         )
+        if pointer_argument:
+            public["invoke_inner_argument"] = public["invoke_inner_argument"].replace(
+                " *)", " *const)"
+            )
     declarations = "\n".join(
         f'extern "C" int {fn}({param});' for fn, param in public.items()
     )
@@ -162,6 +187,23 @@ struct D {{
     Result named(int seed, Code code, element::Record extra) const & noexcept {{
         return {{seed + static_cast<int>(code) + extra.marker}};
     }}
+    static int argument_marker(const element::Record& value) {{ return value.marker; }}
+    static int argument_marker(const element::Record* value) {{ return value ? value->marker : 0; }}
+    template<class Argument>
+    const element::Record& relay_argument(Argument argument) const & noexcept {{
+        return argument_marker(argument) == 41 ? first_scalar : first2[0];
+    }}
+    const element::Record& result_record(element::Record*) const {{ return first_scalar; }}
+    const control::Record& result_record(control::Record*) const {{ return second_scalar; }}
+    template<class Result, class Record>
+    Result relay_result(const element::Record& probe) const & noexcept {{
+        const Record& value = result_record(static_cast<Record*>(nullptr));
+        if constexpr (__is_same(Result, const Record*)) {{
+            return probe.marker ? &value : nullptr;
+        }} else {{
+            return static_cast<Result>(value);
+        }}
+    }}
 }};
 using Owner = {owner};
 using Field = {field} D::*;
@@ -183,6 +225,10 @@ using Scalar = const {elements}::Record D::*;
 using Result = {elements}::Record;
 using Input = {arguments}::Code;
 using NamedMethod = {elements}::Record (D::*)(int, {arguments}::Code, element::Record) const & noexcept;
+using InnerArgument = {inner_argument};
+using InnerResult = const {elements}::Record {result_indirection};
+using InnerMethod = const element::Record& (D::*)(InnerArgument) const & noexcept;
+using ResultMethod = const {elements}::Record {result_indirection} (D::*)(const element::Record&) const & noexcept;
 using ArrayArgument = Array const&;
 using MatrixArgument = Matrix&&;
 using RankArgument = Rank const&;
@@ -192,6 +238,8 @@ using NamedRecordArgument = NamedRecord const&;
 using NamedCodeArgument = NamedCode&&;
 using ScalarArgument = Scalar const&;
 using NamedMethodArgument = NamedMethod const&;
+using InnerMethodArgument = InnerMethod const&;
+using ResultMethodArgument = ResultMethod&&;
 }}
 {declarations}
 namespace late_element {{ using namespace element; }}
@@ -203,6 +251,12 @@ namespace late_element {{ struct Record {{ int marker; }}; }}
         encoding="utf-8",
     )
     bound_index = "[1][1]" if release.method else "[1]"
+    argument_read = (
+        "(receiver.*value)(&probe).marker + (receiver.*value)(nullptr).marker"
+        if pointer_argument
+        else "(receiver.*value)(static_cast<api::InnerArgument>(probe)).marker"
+    )
+    result_member_access = "." if release.method else "->"
     bodies = (
         "return static_cast<int>(api::D{}.*value);",
         "return (api::Owner{}.*value)(0);",
@@ -219,6 +273,8 @@ namespace late_element {{ struct Record {{ int marker; }}; }}
         f"return static_cast<int>((api::D{{}}.*value)[{extent - 1}]);",
         "return (api::D{}.*value).marker;",
         "api::D receiver; return (receiver.*value)(7, api::Input::second, {11}).marker;",
+        f"api::D receiver; element::Record probe{{41}}; return {argument_read};",
+        f"api::D receiver; return (receiver.*value)({{41}}){result_member_access}marker;",
     )
     provider = "\n".join(
         f'extern "C" int {fn}({param} value) {{ {body} }}'
@@ -283,14 +339,18 @@ int main() {{
     api::NamedCode named_code = &api::D::{named_member}_code{extent};
     api::Scalar scalar = &api::D::{named_member}_scalar;
     api::NamedMethod named_method = &api::D::named<api::Result, api::Input>;
-    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
+    api::InnerMethod inner_method = &api::D::relay_argument<api::InnerArgument>;
+    api::ResultMethod result_method = &api::D::relay_result<api::InnerResult, api::Result>;
+    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
                 read_category(static_cast<api::CategoryArgument>(category)),
                 invoke_exception(static_cast<api::ExceptionArgument>(exception)),
                 read_array(array), read_matrix(static_cast<api::MatrixArgument>(matrix)),
                 read_rank(rank), read_array_owner(owner_array), read_bound(bound),
                 read_named_record(named_record),
                 read_named_enum(static_cast<api::NamedCodeArgument>(named_code)),
-                read_named_scalar(scalar), invoke_named(named_method));
+                read_named_scalar(scalar), invoke_named(named_method),
+                invoke_inner_argument(inner_method),
+                invoke_inner_result(static_cast<api::ResultMethodArgument>(result_method)));
 }}
 """,
     )
@@ -379,6 +439,8 @@ def replay(
                 41 if old.method else 23,
                 31 if old.field else 23,
                 41,
+                34 if inner_argument_type(old).endswith("*") else 23,
+                31 if old.field else 23,
             )
             if client != expected:
                 raise ValueError(

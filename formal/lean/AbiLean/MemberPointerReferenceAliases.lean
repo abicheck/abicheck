@@ -53,6 +53,33 @@ theorem named_method_edit_pairs (result argument : Bool) :
   exact ⟨((false, false), (result, argument)),
     keys_complete _, by cases result <;> cases argument <;> decide⟩
 
+def innerArgumentType : State → String
+  | (false, false) => "const element::Record *"
+  | (false, true) => "const element::Record &"
+  | (true, false) => "const element::Record &&"
+  | (true, true) => "element::Record"
+
+def innerArgumentPair (key : Key) : String × String :=
+  (innerArgumentType key.1, innerArgumentType key.2)
+
+def innerResultType (state : State) : String :=
+  "const " ++ (namedMethodLeaves state).1 ++ (if state.2 then " &&" else " *")
+
+def innerResultPair (key : Key) : String × String :=
+  (innerResultType key.1, innerResultType key.2)
+
+theorem inner_argument_type_separates (a b : State)
+    (same : innerArgumentType a = innerArgumentType b) : a = b := by
+  obtain ⟨af, am⟩ := a
+  obtain ⟨bf, bm⟩ := b
+  cases af <;> cases am <;> cases bf <;> cases bm <;> simp_all [innerArgumentType]
+
+theorem inner_result_type_separates (a b : State)
+    (same : innerResultType a = innerResultType b) : a = b := by
+  obtain ⟨af, am⟩ := a
+  obtain ⟨bf, bm⟩ := b
+  cases af <;> cases am <;> cases bf <;> cases bm <;> simp_all [innerResultType, namedMethodLeaves]
+
 def parameters (state : State) : List String :=
   let bound := "int (api::D::*const &)" ++ boundShape state
   let elements := if state.1 then "control" else "element"
@@ -63,24 +90,30 @@ def parameters (state : State) : List String :=
   let namedScalar := "const " ++ result ++ " api::D::*const &"
   let namedMethod := result ++ " (api::D::*const &)(int, " ++ argument ++
     ", element::Record) const & noexcept"
+  let innerArgument := "const element::Record &(api::D::*const &)(" ++
+    innerArgumentType state ++ ") const & noexcept"
+  let innerResult := innerResultType state ++
+    "(api::D::*&&)(const element::Record &) const & noexcept"
   if state.2 then
     [if state.1 then "long api::D::*const &" else "int api::D::*const &",
       "int (control::D::*const &)(int) const", "int api::D::*&&",
       "int (api::D::*&&)() const && noexcept",
       if state.1 then "long (api::D::*const &)[3]" else "int (api::D::*const &)[3]",
       "int (api::D::*&&)[3][2]", "int (api::D::*const &)[2][3]",
-      "int (control::D::*&)[2]", bound, namedRecord, namedCode, namedScalar, namedMethod]
+      "int (control::D::*&)[2]", bound, namedRecord, namedCode, namedScalar, namedMethod,
+      innerArgument, innerResult]
   else
     [if state.1 then "long api::D::*const &" else "int api::D::*const &",
       "int (api::D::*const &)(int) const", "int api::D::*&", "int (api::D::*&&)() const &",
       if state.1 then "long (api::D::*const &)[2]" else "int (api::D::*const &)[2]",
       "int (api::D::*&&)[2][3]", "int (api::D::*const &)[6]", "int (api::D::*&)[2]", bound,
-      namedRecord, namedCode, namedScalar, namedMethod]
+      namedRecord, namedCode, namedScalar, namedMethod, innerArgument, innerResult]
 
 def names : List String :=
   ["read_field", "invoke_owner", "read_category", "invoke_exception",
     "read_array", "read_matrix", "read_rank", "read_array_owner", "read_bound",
-    "read_named_record", "read_named_enum", "read_named_scalar", "invoke_named"]
+    "read_named_record", "read_named_enum", "read_named_scalar", "invoke_named",
+    "invoke_inner_argument", "invoke_inner_result"]
 
 /- The C++17 profile passes a null pointer in the bound control. C++20 and later
    use a pointer to the matching member, including the unknown-bound form. -/
@@ -98,15 +131,29 @@ def projected (useMember : Bool) (key : Key) :
       if key.1.1 then (if key.1.2 then 43 else 31) else (if key.1.2 then 41 else 23),
       if key.1.2 then 41 else 23,
       if key.1.1 then 31 else 23,
-      41] else none
+      41,
+      if !key.1.1 && !key.1.2 then 34 else 23,
+      if key.1.1 then 31 else 23] else none
   (before, after, changed, client)
 
 def observe (useMember : Bool) (row : Scenario) := projected useMember (layout row)
 
+theorem compaction_preserves_key (row : Scenario) :
+    ∃ kept ∈ compact, layout kept = layout row :=
+  ⟨representative (layout row),
+    List.mem_map_of_mem representative (keys_complete (layout row)), rfl⟩
+
 theorem compaction_preserves_observation (useMember : Bool) (row : Scenario) :
     ∃ kept ∈ compact, observe useMember kept = observe useMember row := by
-  exact ⟨representative (layout row),
-    List.mem_map_of_mem representative (keys_complete (layout row)), rfl⟩
+  obtain ⟨kept, included, same⟩ := compaction_preserves_key row
+  exact ⟨kept, included, congrArg (projected useMember) same⟩
+
+theorem compaction_preserves_inner_types (row : Scenario) :
+    ∃ kept ∈ compact,
+      innerArgumentPair (layout kept) = innerArgumentPair (layout row) ∧
+      innerResultPair (layout kept) = innerResultPair (layout row) := by
+  obtain ⟨kept, included, same⟩ := compaction_preserves_key row
+  exact ⟨kept, included, congrArg innerArgumentPair same, congrArg innerResultPair same⟩
 
 theorem parameters_separate (a b : State) (same : parameters a = parameters b) : a = b := by
   obtain ⟨af, am⟩ := a
@@ -125,15 +172,39 @@ theorem named_method_joint_required (useMember : Bool) (schedule : List Scenario
   obtain ⟨row, included, same⟩ := List.mem_map.mp (covers (representative key))
   exact ⟨row, included, (projection_separates useMember (layout row) key same) ▸ edits⟩
 
-theorem minimum_reference_rows (useMember : Bool) (schedule : List Scenario)
-    (covers : ∀ row : Scenario, observe useMember row ∈ schedule.map (observe useMember)) :
+private theorem minimum_rows_for {Observation : Type} (observation : Key → Observation)
+    (separates : ∀ a b, observation a = observation b → a = b)
+    (schedule : List Scenario)
+    (covers : ∀ row : Scenario,
+      observation (layout row) ∈ schedule.map (observation ∘ layout)) :
     16 ≤ schedule.length := by
   have distinct : keys.Nodup := by decide
   have size : keys.length = 16 := by decide
   have observedKeys : keys ⊆ schedule.map layout := by
     intro key _
     obtain ⟨kept, included, same⟩ := List.mem_map.mp (covers (representative key))
-    exact List.mem_map.mpr ⟨kept, included, projection_separates useMember (layout kept) key same⟩
+    exact List.mem_map.mpr ⟨kept, included, separates (layout kept) key same⟩
   simpa [size] using PackIndexing.required_length keys (schedule.map layout) distinct observedKeys
+
+theorem minimum_reference_rows (useMember : Bool) (schedule : List Scenario)
+    (covers : ∀ row : Scenario, observe useMember row ∈ schedule.map (observe useMember)) :
+    16 ≤ schedule.length :=
+  minimum_rows_for (projected useMember) (projection_separates useMember) schedule covers
+
+theorem minimum_inner_argument_rows (schedule : List Scenario)
+    (covers : ∀ row : Scenario,
+      innerArgumentPair (layout row) ∈ schedule.map (innerArgumentPair ∘ layout)) :
+    16 ≤ schedule.length :=
+  minimum_rows_for innerArgumentPair (fun a b same =>
+    Prod.ext (inner_argument_type_separates a.1 b.1 (congrArg Prod.fst same))
+      (inner_argument_type_separates a.2 b.2 (congrArg Prod.snd same))) schedule covers
+
+theorem minimum_inner_result_rows (schedule : List Scenario)
+    (covers : ∀ row : Scenario,
+      innerResultPair (layout row) ∈ schedule.map (innerResultPair ∘ layout)) :
+    16 ≤ schedule.length :=
+  minimum_rows_for innerResultPair (fun a b same =>
+    Prod.ext (inner_result_type_separates a.1 b.1 (congrArg Prod.fst same))
+      (inner_result_type_separates a.2 b.2 (congrArg Prod.snd same))) schedule covers
 
 end AbiLean.MemberPointerReferenceAliases

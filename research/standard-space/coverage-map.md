@@ -341,7 +341,7 @@ python -m abiforge.run.member_pointer_base_adjustment references.json --backend 
 The reference-alias replay compares three spellings on stable ELF exports.
 It uses the whole parameter alias `api::FieldArgument`, a reference around the
 member-pointer alias `api::Field const&`, and a fully spelled declarator
-`int ::api::D::*const &`. A frozen executable imports thirteen test exports. The
+`int ::api::D::*const &`. A frozen executable imports fifteen test exports. The
 compiler checks their exact function types, and the frozen client produces
 the same values through all three spellings whenever the effective types
 agree. The other transitions compare the declarations and report the changed
@@ -352,8 +352,9 @@ alias under a reference, or recognizes a simple fully spelled declarator at
 file scope. The last path checks the owner against visible named records.
 It accepts builtin leaves and named record or enum leaves visible through
 ordinary namespace paths. This includes scalar fields, array elements and
-simple method results and by-value arguments. It retains element
-cv-qualification, an unknown outer bound and positive fixed bounds in order.
+simple method results and arguments, each optionally through one pointer
+or lvalue or rvalue reference. It retains element cv-qualification, an
+unknown outer bound and positive fixed bounds in order.
 CastXML uses its structural reference kind and Clang's complete type joined to the same
 export parameter, which preserves the method qualifiers the XML can omit.
 Clang counts ordinary pointer levels separately from `::*` and distinguishes
@@ -384,6 +385,16 @@ form uses a top-level `const` on the enum argument, which the function type
 erases. Matched calls return 41 in all four method states. The checker still
 reports the precise type pair for each actual change. A later shadow of an
 argument's record has the same guard as a later shadow of an array element.
+Another method crosses all four transport modes of an argument of the same
+record type. The pointer, lvalue reference and rvalue reference point to
+const data. Top-level const in the direct pointer argument spelling is
+erased by the function type. The frozen client observes 23 with a real
+record in the value and reference modes. The pointer mode records the
+sum 34 from calls with a real record and a null pointer. The
+companion method crosses record identity in its result with pointer
+versus rvalue reference, holding its lvalue reference argument fixed. It
+returns the member marker 23 or 31. A pointer in either part of the
+prototype leaves the exported parameter's outer pointer depth unchanged.
 Snapshots without the optional type evidence need a new extraction to gain it.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerReferenceAliases.lean)
@@ -396,7 +407,9 @@ Both bits reach the one-dimensional array control, the bound control, each
 named-array control and the method signature. Each has four combinations.
 The Lean model witnesses all four method edit masks and proves that a
 schedule covering the exact observations must include a joint result and
-argument edit.
+argument edit. The four shapes of the inner argument already require all
+16 ordered type pairs under the exact-type observation. The four result
+types also require 16 pairs under the same observation.
 Sixteen of 144 ordered comparisons are
 necessary and sufficient to preserve the exact old and new parameter types,
 changed exports and available runtime observations. The theorem holds for
@@ -404,9 +417,10 @@ both the null and the non-null client profiles. The full and compact
 observations match in all 18 tested configurations across GCC 14, Clang 19,
 Clang 22, C++17, C++20, C++23 and both
 header readers on Linux x86-64. Independently varying the controls that share
-a state bit, dependent bounds and leaf types, complex declarators, alias
-lookup for named leaves, and passing the member pointer through deeper
-indirection or by value require separate evidence.
+a state bit, dependent bounds and leaf types, alias lookup for named
+leaves, complex declarators, and deeper indirection inside the method
+prototype or around the member pointer require separate evidence.
+Passing the member pointer by value is also a separate profile.
 
 The compiler stays fixed within each schedule. In a separate C++20 probe
 with identical sources, swapping Clang 19 and GCC 14 providers preserved
