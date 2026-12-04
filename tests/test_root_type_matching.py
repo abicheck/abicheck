@@ -20,9 +20,11 @@ from abicheck.compare.finding_redundancy import (
     _root_pattern,
     match_root_type,
     root_type_name,
+    split_redundant,
 )
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.identity import EntityId, EntityKind, Namespace, Record
 
 _IDENT_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
 
@@ -137,3 +139,34 @@ def test_match_root_type_uses_the_given_patterns() -> None:
 def test_root_type_name(symbol, qualified, kind, expected) -> None:
     c = _change(kind=kind, symbol=symbol, qualified_name=qualified)
     assert root_type_name(c) == expected
+
+
+@pytest.mark.parametrize(
+    ("old_type", "new_type", "depends_on_alias"),
+    [
+        ("first::Item", "published::first::Item", False),
+        ("published::Other::Item", "published::Other::Item *", False),
+        ("published::Selected::Item", "::published::Selected::Item *", True),
+    ],
+)
+def test_scoped_typedef_root_matches_its_own_spelling(
+    old_type: str, new_type: str, depends_on_alias: bool
+) -> None:
+    alias = _change(
+        kind=ChangeKind.TYPEDEF_BASE_CHANGED,
+        symbol="Item",
+        entity_id=EntityId(
+            scope=(Namespace(name="published"), Record(name="Selected")),
+            kind=EntityKind.TYPEDEF,
+            leaf_name="Item",
+        ),
+    )
+    parameter = _change(old_value=old_type, new_value=new_type)
+    kept, redundant = split_redundant([alias, parameter])
+    if depends_on_alias:
+        assert kept == [alias]
+        assert redundant == [parameter]
+        assert parameter.caused_by_type == "published::Selected::Item"
+    else:
+        assert kept == [alias, parameter]
+        assert redundant == []

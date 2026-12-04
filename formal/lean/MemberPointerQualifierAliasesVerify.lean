@@ -51,18 +51,19 @@ def verify (receipt : Json) : Except String Unit := do
   let lookup ← match receipt.getObjVal? "callback_lookup" with
     | .ok json => fromJson? (α := String) json
     | .error _ => pure "qualified"
-  let usesImport := lookup != "qualified"
+  let usesDirectCompact := lookup != "qualified"
   unless lookup ∈ ["qualified", "namespace-alias", "using-declaration", "chained-import",
       "using-directive", "directive-alias", "multiple-directives", "transitive-directive",
       "multiple-transitive-directives", "ranked-directives", "ranked-lexical",
       "ranked-transitive", "qualified-directive", "qualified-transitive",
-      "qualified-shadow"] do
+      "qualified-shadow", "class-using-alias", "class-typedef",
+      "nested-class-alias"] do
     throw s!"unsupported callback lookup {lookup}"
-  if usesImport then
+  if usesDirectCompact then
     unless namespacedCallbackField do
-      throw "imported callback lookup requires a namespaced callback scope"
+      throw "custom callback lookup requires a namespaced callback scope"
     unless (← receipt.getObjValAs? Nat "compact_spelling") == 2 do
-      throw "imported callback lookup requires directly written compact rows"
+      throw "custom callback lookup requires directly written compact rows"
   let (transport, constLvalue) ← pointerTransport receipt
   if (variesFieldDepth || fieldQualification || callbackField) && !pointerField then
     throw "field variation requires a pointer-valued data-member replay"
@@ -91,7 +92,7 @@ def verify (receipt : Json) : Except String Unit := do
   let (counts, observations) :=
     if methodMember || transport.spelling != "*" then
       let reference := AbiLean.MemberMethodPointerQualifierAliases.reference
-      let compact := if usesImport then AbiLean.PointerValuedMemberFields.directCompact
+      let compact := if usesDirectCompact then AbiLean.PointerValuedMemberFields.directCompact
         else AbiLean.MemberMethodPointerQualifierAliases.compact
       let observe := if pointerField then
         let variation := if fieldQualification then

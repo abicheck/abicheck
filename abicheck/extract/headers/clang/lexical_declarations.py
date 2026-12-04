@@ -21,16 +21,19 @@ class LexicalDeclarationIndex:
         self.namespace_functions: set[int] = set()
         self.method_owners: dict[int, int] = {}
         self.bindings: dict[tuple[LexicalScope, str], tuple[int, str | None]] = {}
+        self._record_members: dict[tuple[str, ...], dict[str, int]] = {}
         self.opaque: dict[tuple[str, ...], int] = {}
         self._implicit_bindings: dict[tuple[str, ...], int] = {}
         self._directives: dict[
             tuple[str, ...], list[tuple[int, tuple[str, ...] | None]]
         ] = {}
         self._paths_by_id: dict[str, tuple[str, ...]] = {}
-        pending: list[tuple[Any, LexicalScope]] = [(root, ())]
+        pending: list[tuple[Any, LexicalScope, tuple[str, ...] | None]] = [
+            (root, (), ())
+        ]
         position = 0
         while pending:
-            node, scope = pending.pop()
+            node, scope, path = pending.pop()
             if not isinstance(node, dict):
                 continue
             kind = node.get("kind")
@@ -41,8 +44,16 @@ class LexicalDeclarationIndex:
             if kind in _DECLARATIONS:
                 self.positions[id(node)] = position
             self._record_binding(node, scope, position)
+            if (
+                isinstance(scope, int)
+                and path is not None
+                and kind in _NAMED_TARGETS
+                and name
+            ):
+                self._record_members[path].setdefault(name, position)
             if kind in {"TranslationUnitDecl", "LinkageSpecDecl"}:
                 child_scope = scope
+                child_path = path
             elif (
                 kind in _ORDERED_SCOPES
                 and name
@@ -54,9 +65,18 @@ class LexicalDeclarationIndex:
                     if isinstance(scope, tuple) and kind == "NamespaceDecl"
                     else id(node)
                 )
+                if isinstance(child_scope, tuple):
+                    child_path = child_scope
+                elif path is not None and node.get("completeDefinition") is True:
+                    child_path = (*path, name)
+                    self._record_members.setdefault(child_path, {})
+                else:
+                    child_path = None
             else:
                 continue
-            pending.extend((child, child_scope) for child in reversed(ast_inner(node)))
+            pending.extend(
+                (child, child_scope, child_path) for child in reversed(ast_inner(node))
+            )
 
     def file_scope_alias_visible(
         self, scope: tuple[str, ...], alias: dict[str, Any], function: dict[str, Any]
@@ -75,7 +95,7 @@ class LexicalDeclarationIndex:
     def visible_name_path(
         self, spelling: str, scope: tuple[str, ...], function: dict[str, Any]
     ) -> tuple[str, ...] | None:
-        """Resolve a name through ordinary namespaces at the declaration point."""
+        """Resolve a name through ordinary namespaces and direct class members."""
         function_at = self.positions.get(id(function))
         if id(function) not in self.namespace_functions or function_at is None:
             return None
@@ -147,6 +167,13 @@ class LexicalDeclarationIndex:
         self, name: tuple[str, ...], function_at: int, scope: tuple[str, ...] = ()
     ) -> tuple[str, ...] | None:
         for part in name:
+            if (members := self._record_members.get(scope)) is not None:
+                # A missing direct class member needs separate inheritance
+                # evidence. It cannot be recovered from namespace lookup.
+                if members.get(part, function_at) >= function_at:
+                    return None
+                scope = (*scope, part)
+                continue
             if self.opaque.get(scope, function_at) < function_at:
                 path = self._lookup_qualified_member(scope, part, function_at)
             else:

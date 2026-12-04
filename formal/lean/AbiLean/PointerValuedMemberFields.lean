@@ -166,4 +166,14 @@ theorem repeated_qualified_nominee_preserves_candidates
       name ∈ qualifiedBindings direct (branch :: nominees) := by
   cases direct <;> simp [qualifiedBindings, or_assoc]
 
+def functionFindings (findings : List (List String)) : List (List String) :=
+  findings.filter fun finding => finding[1]? == some "read_slot"
+
+theorem separate_alias_finding_preserves_function_findings
+    (findings : List (List String)) (kind symbol before after : String)
+    (separate : symbol ≠ "read_slot") :
+    functionFindings ([kind, symbol, before, after] :: findings) =
+      functionFindings findings := by
+  simp [functionFindings, separate]
+
 end AbiLean.PointerValuedMemberFields

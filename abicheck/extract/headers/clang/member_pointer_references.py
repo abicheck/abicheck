@@ -12,7 +12,11 @@ from ....model.member_pointer_reference import (
     direct_member_pointer_parameter,
 )
 from .ast_inner import ast_inner
-from .callable_alias_types import member_pointer_owner_id, named_type_declarations
+from .callable_alias_types import (
+    member_pointer_owner_id,
+    named_type_declarations,
+    record_alias_target_id,
+)
 from .lexical_declarations import LexicalDeclarationIndex
 from .nested_callable_aliases import render_member_pointer_parameter
 
@@ -34,7 +38,7 @@ class MemberPointerParameterFacts(TypedDict, total=False):
 
 
 class MemberPointerReferences:
-    """Resolve an AST alias or an earlier named type in an ordinary namespace."""
+    """Resolve member-pointer aliases and names in ordinary namespaces and classes."""
 
     def __init__(self, root: dict[str, Any]) -> None:
         self._root = root
@@ -43,6 +47,7 @@ class MemberPointerReferences:
         self._direct: dict[tuple[str, ...], dict[str, Any]] = {}
         self._named_types: dict[str, str] = {}
         self._named_kinds: dict[str, str] = {}
+        self._nominal_aliases: dict[tuple[str, ...], str] = {}
         self._unspelled_owners: set[str] = set()
         self._indexed = False
 
@@ -61,6 +66,10 @@ class MemberPointerReferences:
                 self._named_types[alias_id] = qualified
                 self._named_kinds[qualified] = kind
                 continue
+            if (
+                target := record_alias_target_id(node, cv_unqualified=True)
+            ) is not None:
+                self._nominal_aliases[name] = target
             if (evidence := member_pointer_owner_id(node)) is None:
                 continue
             self._by_id[alias_id] = node
@@ -78,7 +87,7 @@ class MemberPointerReferences:
         return direct_member_pointer_parameter(
             spelling,
             resolve_name=lambda name: self._named_type(
-                name, function, scope, _NAMED_KINDS
+                name, function, scope, _NAMED_KINDS, resolve_alias=True
             ),
             resolve_owner=lambda name: self._direct_owner(name, function),
         )
@@ -101,6 +110,8 @@ class MemberPointerReferences:
         function: dict[str, Any],
         scope: tuple[str, ...],
         kinds: set[str],
+        *,
+        resolve_alias: bool = False,
     ) -> str | None:
         if not self._indexed:
             self._index_aliases()
@@ -110,6 +121,8 @@ class MemberPointerReferences:
         if path is None:
             return None
         resolved = "::".join(path)
+        if resolve_alias and (target := self._nominal_aliases.get(path)) is not None:
+            resolved = self._named_types.get(target, resolved)
         return resolved if self._named_kinds.get(resolved) in kinds else None
 
     def resolve(

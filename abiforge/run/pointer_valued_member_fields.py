@@ -115,6 +115,9 @@ class CallbackLookup(Enum):
     QUALIFIED_DIRECTIVE = "qualified-directive"
     QUALIFIED_TRANSITIVE = "qualified-transitive"
     QUALIFIED_SHADOW = "qualified-shadow"
+    CLASS_USING_ALIAS = "class-using-alias"
+    CLASS_TYPEDEF = "class-typedef"
+    NESTED_CLASS_ALIAS = "nested-class-alias"
 
     @property
     def uses_directives(self) -> bool:
@@ -200,6 +203,22 @@ class CallbackLookup(Enum):
                 "namespace selected { using namespace relay; }\n",
                 "selected::entry::Item",
             )
+        if self is CallbackLookup.CLASS_USING_ALIAS:
+            return (
+                f"struct Selected {{ using Item = ::{namespace}::Item; }};\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.CLASS_TYPEDEF:
+            return (
+                f"struct Selected {{ typedef ::{namespace}::Item Item; }};\n",
+                "::published::Selected::Item",
+            )
+        if self is CallbackLookup.NESTED_CLASS_ALIAS:
+            return (
+                f"struct Selected {{ struct Nested {{ using Target = ::{namespace}::Item;\n"
+                "using Item = Target; }; };\n",
+                "Selected::Nested::Item",
+            )
         return "", None
 
 
@@ -207,6 +226,11 @@ RANKED_CALLBACK_LOOKUPS = {
     CallbackLookup.RANKED_DIRECTIVES,
     CallbackLookup.RANKED_LEXICAL,
     CallbackLookup.RANKED_TRANSITIVE,
+}
+CLASS_CALLBACK_LOOKUPS = {
+    CallbackLookup.CLASS_USING_ALIAS,
+    CallbackLookup.CLASS_TYPEDEF,
+    CallbackLookup.NESTED_CLASS_ALIAS,
 }
 TRANSPORTS = {"value": "", "lvalue": "&", "const-lvalue": "const &"}
 CALLBACK_VARIATIONS = {Variation.CALLBACK, Variation.NAMESPACED_CALLBACK}
@@ -460,7 +484,7 @@ def replay(
         and variation is not Variation.NAMESPACED_CALLBACK
     ):
         raise ValueError(
-            "imported callback lookup requires the namespaced callback field"
+            "custom callback lookup requires the namespaced callback field"
         )
     cc = resolve_driver(cc)
     representative_spelling = (
@@ -512,6 +536,9 @@ def replay(
         findings = sorted(
             (finding.kind, finding.symbol, finding.old_value, finding.new_value)
             for finding in result.findings
+            # A public class alias can also have its own finding. The
+            # class alias schedule certifies the exported function's findings.
+            if lookup not in CLASS_CALLBACK_LOOKUPS or finding.symbol == EXPORT
         )
         typed = source_clients[before, new, True]
         direct = source_clients[before, new, False]

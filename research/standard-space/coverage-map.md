@@ -1087,6 +1087,44 @@ field depths beyond two, switching the lookup route between releases,
 and other transports or qualifiers require separate replays. Lookup
 through implicit namespaces requires a separate model and evidence.
 
+#### Callback argument aliases declared in classes
+
+The Clang and CastXML readers resolve a qualified callback argument to an
+earlier type declaration in an ordinary class. They follow the alias's
+Clang AST record identity and retain the target's full name. The replay
+covers a direct `using` alias, a globally qualified class `typedef` and a
+two-alias chain inside a nested class. When a same-named record is the
+callback argument, the checker uses the public alias's qualified identity
+before deciding whether the export finding is redundant.
+
+Each fixed route crosses the argument target with the callback's
+`noexcept` specification, which is part of the function type from C++17.
+Lean proves that 16 pairs are necessary and sufficient to preserve the
+ordered exact types, with one representative per type pair for the export
+finding, overall verdict and the source and frozen-client observations.
+The 144-pair replay checks three declaration
+spellings per side, with the public alias present in each. A change to the
+alias can produce an independent finding. The replay checks the overall
+verdict and the findings on `read_slot`. The two schedules agree in 108
+Linux x86-64 profiles across GCC 14, Clang 19 and 22, C++17/20/23, both
+readers and the value and mutable lvalue-reference transports.
+
+A C++20 control changes a direct
+`using` to a same-scope `typedef` in both directions. Both readers report
+no change and the frozen client still prints 23.
+Moving the alias to the nested class preserves the exported function
+type and the frozen result. Both readers report the removal of the old
+public alias. That move requires a separate public-surface scenario.
+Inherited and dependent class members, a class named through
+another alias, and const or volatile alias targets need separate evidence.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup nested-class-alias
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup nested-class-alias --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
 ### Public aliases to callback-valued data members
 
 Clang and CastXML retain the canonical signature of a public alias to a

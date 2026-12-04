@@ -9,9 +9,13 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.extract.headers.clang.callable_alias_types import record_alias_target_id
 from abicheck.extract.headers.clang.lexical_declarations import LexicalDeclarationIndex
 from abicheck.storage.snapshot_codec import save_snapshot
+from abiforge.checkers.abicheck import CHECKER
+from abiforge.run.member_pointer_base_adjustment import observe_client
 from abiforge.run.pointer_valued_member_fields import (
+    CLASS_CALLBACK_LOOKUPS,
     EXPORT,
     CallbackLookup,
     Release,
@@ -107,6 +111,36 @@ def test_ranked_lookup_requires_a_unique_prefix_with_a_valid_tail() -> None:
     assert index.visible_name_path("::unresolved::selected::Item", (), before) is None
 
 
+def test_qualified_class_member_respects_definition_point() -> None:
+    before = {"kind": "FunctionDecl", "name": "before"}
+    after = {"kind": "FunctionDecl", "name": "after"}
+    forward = {"kind": "CXXRecordDecl", "name": "Selected"}
+    nested = {
+        "kind": "CXXRecordDecl",
+        "name": "Nested",
+        "completeDefinition": True,
+        "inner": [{"kind": "TypeAliasDecl", "name": "Item"}],
+    }
+    definition = {**forward, "completeDefinition": True, "inner": [nested]}
+    index = LexicalDeclarationIndex(
+        {"kind": "TranslationUnitDecl", "inner": [forward, before, definition, after]}
+    )
+    name = "::Selected::Nested::Item"
+    assert index.visible_name_path(name, (), before) is None
+    assert index.visible_name_path(name, (), after) == ("Selected", "Nested", "Item")
+
+
+def test_unqualified_record_alias_evidence_retains_the_cv_boundary() -> None:
+    record = {"kind": "RecordType", "decl": {"id": "record"}}
+    direct = {"kind": "TypeAliasDecl", "inner": [record]}
+    qualified = {
+        "kind": "TypeAliasDecl",
+        "inner": [{"kind": "QualType", "qualifiers": "const", "inner": [record]}],
+    }
+    assert record_alias_target_id(direct, cv_unqualified=True) == "record"
+    assert record_alias_target_id(qualified, cv_unqualified=True) is None
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize(("variation", "indirection", "lookup"), REPLAYS)
@@ -145,6 +179,45 @@ def test_pointer_valued_member_field_schedule(
     assert (full["compiled_releases"], full["executed_scenarios"]) == (12, 144)
     assert (compact["compiled_releases"], compact["executed_scenarios"]) == (4, 16)
     assert full["compact_rows"] == compact["compact_rows"]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_class_callback_lookup_route_change(
+    tmp_path: Path, backend: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    require_modern_clang(tmp_path, monkeypatch)
+    if backend == "castxml" and not shutil.which("castxml"):
+        pytest.skip("CastXML is required")
+    paths = {lookup: tmp_path / lookup.value for lookup in CLASS_CALLBACK_LOOKUPS}
+    snapshots = {
+        lookup: build(
+            path,
+            "clang++",
+            "c++20",
+            backend,
+            Release(False, True, Spelling.DIRECT),
+            "&",
+            variation=Variation.NAMESPACED_CALLBACK,
+            lookup=lookup,
+        )
+        for lookup, path in paths.items()
+    }
+    using = CallbackLookup.CLASS_USING_ALIAS
+    typedef = CallbackLookup.CLASS_TYPEDEF
+    nested = CallbackLookup.NESTED_CLASS_ALIAS
+    for old, new in ((using, typedef), (typedef, using)):
+        result = CHECKER.judge(snapshots[old], snapshots[new])
+        assert (result.verdict, result.findings) == ("NO_CHANGE", ())
+        assert observe_client(paths[old], paths[new]) == (23,)
+    for old, new in ((using, nested), (nested, using)):
+        result = CHECKER.judge(snapshots[old], snapshots[new])
+        assert result.verdict == "API_BREAK"
+        assert ("TYPEDEF_REMOVED", "Item") in {
+            (finding.kind, finding.symbol) for finding in result.findings
+        }
+        assert all(finding.symbol != EXPORT for finding in result.findings)
+        assert observe_client(paths[old], paths[new]) == (23,)
 
 
 @pytest.mark.integration
@@ -213,7 +286,11 @@ def test_pointer_valued_member_fields_live_and_saved(
             assert proc.returncode == exit_code, proc.stderr
             report = json.loads(output.read_text(encoding="utf-8"))
             assert report["verdict"] == verdict
-            (change,) = report["changes"]
+            (change,) = [
+                change
+                for change in report["changes"]
+                if lookup not in CLASS_CALLBACK_LOOKUPS or change["symbol"] == EXPORT
+            ]
             if variation is not Variation.QUALIFICATION:
                 assert change["kind"] == "func_params_changed"
             elif widens:

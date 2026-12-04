@@ -15,6 +15,7 @@ _SCOPES = {"NamespaceDecl", "CXXRecordDecl"}
 _LINKAGE = {"LinkageSpecDecl", "ExternCContextDecl"}
 _DECLARATOR_WRAPPERS = frozenset({"QualType", "ParenType"})
 _TYPE_WRAPPERS = _DECLARATOR_WRAPPERS | {"ElaboratedType", "TypedefType"}
+_CV_UNQUALIFIED_TYPE_WRAPPERS = _TYPE_WRAPPERS - {"QualType"}
 _POINTER_ARITY = {"PointerType": 1, "MemberPointerType": 2}
 
 
@@ -46,18 +47,23 @@ def callable_pointer_prototype(
     return (kind, prototype) if prototype.get("kind") == "FunctionProtoType" else None
 
 
-def _record_id(node: dict[str, Any]) -> str | None:
-    record = _unwrapped(node)
+def _record_id(
+    node: dict[str, Any], wrappers: frozenset[str] = _TYPE_WRAPPERS
+) -> str | None:
+    record = _unwrapped(node, wrappers)
     if record.get("kind") != "RecordType":
         return None
     record_id = record.get("decl", {}).get("id")
     return record_id if isinstance(record_id, str) else None
 
 
-def record_alias_target_id(alias: dict[str, Any]) -> str | None:
-    """Get the record ID when the alias directly names a class."""
+def record_alias_target_id(
+    alias: dict[str, Any], *, cv_unqualified: bool = False
+) -> str | None:
+    """Get the record ID, rejecting cv-qualified targets when requested."""
     roots = ast_inner(alias)
-    return _record_id(roots[0]) if len(roots) == 1 else None
+    wrappers = _CV_UNQUALIFIED_TYPE_WRAPPERS if cv_unqualified else _TYPE_WRAPPERS
+    return _record_id(roots[0], wrappers) if len(roots) == 1 else None
 
 
 def member_pointer_owner_id(alias: dict[str, Any]) -> tuple[str, bool] | None:
