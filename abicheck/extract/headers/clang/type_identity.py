@@ -9,6 +9,7 @@ from typing import Any
 
 from ....model import Fact
 from .ast_inner import ast_inner
+from .callable_alias_types import member_function_pointer_owner_id
 from .context import _Decl
 from .templates import (
     _specialization_spelling,
@@ -178,6 +179,22 @@ class TypeIdentityIndex:
         }
         self._usings(root, ())
         self.memo: dict[tuple[str, tuple[str, ...]], Fact[tuple[str, ...]]] = {}
+        self._member_pointer_owners = {
+            entry.node["id"]: owner
+            for entry in aliases
+            if entry.node.get("id")
+            and "::*"
+            in entry.node.get("type", {}).get(
+                "desugaredQualType", entry.node.get("type", {}).get("qualType", "")
+            )
+            and (owner_id := member_function_pointer_owner_id(entry.node)) is not None
+            and (owner := self.type_ids.get(owner_id)) is not None
+        }
+
+    def member_pointer_owner(self, parameter: dict[str, Any]) -> str | None:
+        return self._member_pointer_owners.get(
+            parameter.get("type", {}).get("typeAliasDeclId", "")
+        )
 
     def _namespaces(self, node: dict[str, Any], scope: tuple[str, ...]) -> None:
         # Same shape contract as the parser's own walk (dumper_clang._walk):

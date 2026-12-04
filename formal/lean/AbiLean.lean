@@ -20,6 +20,7 @@ import AbiLean.CallSiteUpgrade
 import AbiLean.ParameterInteractions
 import AbiLean.PackIndexing
 import AbiLean.PackIndexArrayReturns
+import AbiLean.MemberPointerBaseAdjustment
 import AbiLean.PackIndexOverloadReturns
 import AbiLean.PackIndexMethodReplacements
 import AbiLean.CallablePackIndexSlots

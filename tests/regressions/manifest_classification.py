@@ -1118,6 +1118,24 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
         },
     ),
     BugClass(
+        id="classification.member_pointer_base_layout_impact_identity",
+        invariant=(
+            "Use compiler-resolved member-pointer owners for base layout attribution. "
+            "A same-named record in another scope and a pointer to the base "
+            "are distinct from the affected derived record."
+        ),
+        fixed_by=(2255,),
+        seed_tests=("tests/test_member_pointer_base_adjustment.py",),
+        public_surfaces=("cli",),
+        axes={
+            "base layout": ("identity", "both reorder directions"),
+            "alias spelling": ("using", "typedef"),
+            "owner": ("derived", "base", "same leaf in another namespace"),
+            "frontend": ("clang", "castxml"),
+            "operand": ("live", "saved"),
+        },
+    ),
+    BugClass(
         id="classification.method_qualifier_replacement_identity",
         invariant=(
             "A qualifier finding across different symbols requires one removed "

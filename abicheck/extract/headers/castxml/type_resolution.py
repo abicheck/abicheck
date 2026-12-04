@@ -374,6 +374,26 @@ def type_identities(ctx: CastxmlParserContext, id_: str) -> tuple[str, ...]:
     return ()
 
 
+def member_function_pointer_owner(
+    ctx: CastxmlParserContext, type_id: str
+) -> str | None:
+    """Read the owner of a directly passed member-function pointer from XML."""
+    node = ctx.resolve(type_id)
+    for _ in range(16):
+        if node is None:
+            return None
+        if node.tag == "PointerType":
+            target = ctx.resolve(node.get("type", ""))
+            if target is not None and target.tag == "MethodType":
+                owner = type_identities(ctx, target.get("basetype", ""))
+                return owner[0] if owner else None
+            return None
+        if node.tag not in {"Typedef", "ElaboratedType", "CvQualifiedType"}:
+            return None
+        node = ctx.resolve(node.get("type", ""))
+    return None
+
+
 def cv_qualifies_pointer_value(ctx: CastxmlParserContext, type_id: str) -> bool:
     """True if a ``CvQualifiedType`` wrapping *type_id* qualifies a
     pointer/reference VALUE rather than pointee data.

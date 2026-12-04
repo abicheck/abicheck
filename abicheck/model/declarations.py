@@ -141,6 +141,11 @@ class Param:
     resolved_callable_type: str | None = field(
         default=None, kw_only=True, compare=False, metadata={"wire": False}
     )
+    # Compiler-resolved class of an outer member-function pointer. Its
+    # subobject layout matters without passing the class itself by value.
+    member_function_pointer_owner: str | None = field(
+        default=None, kw_only=True, compare=False, metadata={"wire": False}
+    )
 
     def __post_init__(self, is_va_list: bool) -> None:
         _, self.is_va_list_fact = bridge_legacy_and_fact(

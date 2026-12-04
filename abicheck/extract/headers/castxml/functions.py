@@ -78,6 +78,7 @@ from .return_by_value import castxml_return_by_value_fact, parameter_call_trait
 from .scope import scope_path
 from .type_resolution import (
     is_global_scope,
+    member_function_pointer_owner,
     param_is_va_list,
     pointer_depth,
     resolve_cv_restrict,
@@ -300,6 +301,9 @@ def parse_function_params(
                     type=p_type + suffix,
                     callback_noexcept_observed=observed,
                     resolved_callable_type=alias,
+                    member_function_pointer_owner=member_function_pointer_owner(
+                        ctx, p_type_id
+                    ),
                     # See top_level_param_kind's own docstring: real,
                     # structural evidence from castxml's type graph, not a
                     # spelling heuristic. Previously never set at all, so

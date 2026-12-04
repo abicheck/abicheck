@@ -9,13 +9,27 @@ from ..model.declarations import Function
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
 __all__ = [
+    "MEMBER_FUNCTION_POINTER_OWNERS",
     "RESOLVED_CALLABLE_PARAMETERS",
     "CallableAliasTable",
     "capture_callable_parameters",
+    "capture_member_pointer_owners",
     "restore_callable_parameters",
+    "restore_member_pointer_owners",
 ]
 
 CallableAliasTable = dict[str, list[str | None]]
+
+
+def _validate_owners(value: Any) -> CallableAliasTable:
+    if not isinstance(value, dict) or not all(
+        isinstance(symbol, str)
+        and isinstance(slots, list)
+        and all(owner is None or isinstance(owner, str) and owner for owner in slots)
+        for symbol, slots in value.items()
+    ):
+        raise TypeError("expected member-function pointer owners by declaration slot")
+    return value
 
 
 def _validate(value: Any) -> CallableAliasTable:
@@ -43,6 +57,42 @@ RESOLVED_CALLABLE_PARAMETERS: ExtensionFact[CallableAliasTable] = ExtensionFact(
     encode=_validate,
     decode=_validate,
 )
+
+MEMBER_FUNCTION_POINTER_OWNERS: ExtensionFact[CallableAliasTable] = ExtensionFact(
+    name="abicheck.member_function_pointer_owners",
+    section="declarations",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="the producer did not resolve member-function pointer owners",
+    owner="ADR-062",
+    encode=_validate_owners,
+    decode=_validate_owners,
+)
+
+
+def capture_member_pointer_owners(functions: Iterable[Function]) -> CallableAliasTable:
+    rows: CallableAliasTable = {}
+    conflicts: set[str] = set()
+    for fn in functions:
+        if not fn.mangled:
+            continue
+        slots = [param.member_function_pointer_owner for param in fn.params]
+        if rows.setdefault(fn.mangled, slots) != slots:
+            conflicts.add(fn.mangled)
+    return {
+        symbol: slots
+        for symbol, slots in rows.items()
+        if any(slots) and symbol not in conflicts
+    }
+
+
+def restore_member_pointer_owners(
+    functions: Iterable[Function], rows: Mapping[str, list[str | None]]
+) -> None:
+    for fn in functions:
+        slots = rows.get(fn.mangled)
+        if slots is not None and len(slots) == len(fn.params):
+            for param, owner in zip(fn.params, slots, strict=True):
+                param.member_function_pointer_owner = owner
 
 
 def capture_callable_parameters(functions: Iterable[Function]) -> CallableAliasTable:

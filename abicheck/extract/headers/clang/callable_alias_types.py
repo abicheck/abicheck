@@ -46,6 +46,23 @@ def callable_pointer_prototype(
     return (kind, prototype) if prototype.get("kind") == "FunctionProtoType" else None
 
 
+def member_function_pointer_owner_id(alias: dict[str, Any]) -> str | None:
+    roots = ast_inner(alias)
+    if len(roots) != 1:
+        return None
+    pointer = _unwrapped(roots[0])
+    slots = ast_inner(pointer)
+    if pointer.get("kind") != "MemberPointerType" or len(slots) != 2:
+        return None
+    owner = _unwrapped(slots[0])
+    if owner.get("kind") != "RecordType" or (
+        _unwrapped(slots[1], _DECLARATOR_WRAPPERS).get("kind") != "FunctionProtoType"
+    ):
+        return None
+    record_id = owner.get("decl", {}).get("id")
+    return record_id if isinstance(record_id, str) else None
+
+
 class CallableQualifiers(NamedTuple):
     ref: str
     nonthrowing: bool

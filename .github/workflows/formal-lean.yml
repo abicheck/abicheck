@@ -161,6 +161,8 @@ jobs:
           diff -u ../fixtures/pack_indexing.csv "$RUNNER_TEMP/pack-indexing.csv"
           lake env lean --run PackIndexArrayReturnsExport.lean > "$RUNNER_TEMP/pack-index-array-returns.csv"
           diff -u ../fixtures/pack_index_array_returns.csv "$RUNNER_TEMP/pack-index-array-returns.csv"
+          lake env lean --run MemberPointerBaseAdjustmentExport.lean > "$RUNNER_TEMP/member-pointer-base-adjustment.csv"
+          diff -u ../fixtures/member_pointer_base_adjustment.csv "$RUNNER_TEMP/member-pointer-base-adjustment.csv"
           lake env lean --run PackIndexExpressionExport.lean > "$RUNNER_TEMP/pack-index-expression.csv"
           diff -u ../fixtures/pack_index_expression.csv "$RUNNER_TEMP/pack-index-expression.csv"
           lake env lean --run UsingEnumExport.lean > "$RUNNER_TEMP/using-enum.csv"
