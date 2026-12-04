@@ -1371,13 +1371,55 @@ spelling pairs. The schedules agree across 60 Linux x86-64 profiles. The
 lvalue-reference runs cross GCC 14, Clang 19 and 22, C++17/20/23, both
 readers and the three routes. The six value-transport runs use Clang 22 and
 C++20. The replay covers direct aliases of unqualified ordinary record
-types in completed namespace-scope specializations. Dependent names,
-inherited specialization members and qualified template-ids with only a
-type string require separate evidence.
+types in completed namespace-scope specializations. Qualified template-ids
+with only a type string require separate evidence.
 
 ```sh
 python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup forward-specialization-qualifier
 python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup forward-specialization-qualifier --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Inherited member aliases of a concrete class template specialization
+
+Once a named qualifier identifies a completed specialization, both readers
+can resolve a callback argument alias in ordinary bases. An inherited
+lookup uses the existing class lookup graph when each direct base has a
+compiler-linked alias ID or a globally anchored spelling. A using-declaration
+in the specialization uses Clang's resolved target declaration ID and takes
+priority over the inherited candidates. Shared virtual base subobjects obey
+the same dominance rule as in ordinary classes. [N4950 member lookup](https://timsong-cpp.github.io/cppwp/n4950/class.member.lookup)
+
+The reference schedule tests three routes. A forward-declared explicit
+specialization inherits an alias from a base named through another alias.
+A dependent using-declaration selects one of two competing aliases during
+implicit instantiation. An implicit specialization inherits a declaration
+that hides an alias in a shared virtual base. A same-named decoy checks the
+base identity in the first route. Separate controls change a base spelling
+or replace a dependent using-declaration with a direct import of the same
+declaration. The exact argument type and the frozen-client result agree in
+both directions, and the checker reports no finding on the export.
+Removing the using-declaration makes `Item` ambiguous in the compiler
+controls. Making one path use a non-virtual base creates a distinct
+subobject and also makes `Item` ambiguous.
+
+The Lean model proves that a direct binding masks the bases and that
+starting traversal at a specialization's base edge preserves the state
+used for virtual dominance. Each fixed route has four exact parameter
+types. Its 16 ordered exact type pairs are necessary and sufficient for
+the schedule's observation, compared with 144 ordered spelling pairs. Four
+pairs preserve the exact type and twelve change it.
+The lvalue-reference matrix crosses GCC 14, Clang 19 and 22, C++17/20/23,
+both readers and the three routes on Linux x86-64. The six by-value profiles
+use Clang 22 and C++20 with both readers and all three routes.
+Alias members with top-level cv-qualification, base types known only by a
+relative spelling, and bases that are themselves class template
+specializations are outside this replay.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup inherited-specialization-member
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup inherited-specialization-member --reduced
 cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```

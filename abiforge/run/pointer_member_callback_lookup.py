@@ -45,6 +45,9 @@ class CallbackLookup(Enum):
     CLASS_SPECIALIZATION_QUALIFIER = "class-specialization-qualifier"
     FORWARD_SPECIALIZATION_QUALIFIER = "forward-specialization-qualifier"
     ALIASED_SPECIALIZATION_QUALIFIER = "aliased-specialization-qualifier"
+    INHERITED_SPECIALIZATION_MEMBER = "inherited-specialization-member"
+    IMPORTED_SPECIALIZATION_MEMBER = "imported-specialization-member"
+    VIRTUAL_SPECIALIZATION_MEMBER = "virtual-specialization-member"
 
     @property
     def uses_directives(self) -> bool:
@@ -341,6 +344,42 @@ class CallbackLookup(Enum):
                 "}\nusing detail::Selected;\n",
                 "::published::Selected::Item",
             )
+        if self is CallbackLookup.INHERITED_SPECIALIZATION_MEMBER:
+            owner = "Left" if namespace == "first" else "Right"
+            return (
+                "namespace detail {\n"
+                "struct Left { using Item = ::first::Item; };\n"
+                "struct Right { using Item = ::published::first::Item; };\n"
+                "}\n"
+                "struct Left { using Item = int; };\n"
+                f"using Base = detail::{owner};\n"
+                "template<bool> struct Box;\n"
+                "template<> struct Box<false>;\n"
+                "using Selected = Box<false>;\n"
+                "template<> struct Box<false> : Base {};\n"
+                f"static_assert(__is_same(Selected::Item, ::{namespace}::Item));\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.IMPORTED_SPECIALIZATION_MEMBER:
+            owner = "Left" if namespace == "first" else "Right"
+            return (
+                "struct Left { using Item = ::first::Item; };\n"
+                "struct Right { using Item = ::published::first::Item; };\n"
+                "template<class T> struct Box : Left, Right { using typename T::Item; };\n"
+                f"using Selected = Box<{owner}>;\n"
+                f"static_assert(__is_same(Selected::Item, ::{namespace}::Item));\n",
+                "Selected::Item",
+            )
+        if self is CallbackLookup.VIRTUAL_SPECIALIZATION_MEMBER:
+            return (
+                "struct Root { using Item = ::first::Item; };\n"
+                "struct Left : virtual Root {};\n"
+                f"struct Right : virtual Root {{ using Item = ::{namespace}::Item; }};\n"
+                "template<bool> struct Box : ::published::Left, ::published::Right {};\n"
+                "using Selected = Box<true>;\n"
+                f"static_assert(__is_same(Selected::Item, ::{namespace}::Item));\n",
+                "::published::Selected::Item",
+            )
         return "", None
 
 
@@ -374,4 +413,7 @@ CLASS_CALLBACK_LOOKUPS = {
     CallbackLookup.CLASS_SPECIALIZATION_QUALIFIER,
     CallbackLookup.FORWARD_SPECIALIZATION_QUALIFIER,
     CallbackLookup.ALIASED_SPECIALIZATION_QUALIFIER,
+    CallbackLookup.INHERITED_SPECIALIZATION_MEMBER,
+    CallbackLookup.IMPORTED_SPECIALIZATION_MEMBER,
+    CallbackLookup.VIRTUAL_SPECIALIZATION_MEMBER,
 }

@@ -66,7 +66,8 @@ def verify (receipt : Json) : Except String Unit := do
       "inherited-class-alias-qualifier", "alias-template-qualifier",
       "chained-alias-template-qualifier", "specialized-alias-template-qualifier",
       "class-specialization-qualifier", "forward-specialization-qualifier",
-      "aliased-specialization-qualifier"] do
+      "aliased-specialization-qualifier", "inherited-specialization-member",
+      "imported-specialization-member", "virtual-specialization-member"] do
     throw s!"unsupported callback lookup {lookup}"
   if usesDirectCompact then
     unless namespacedCallbackField do

@@ -352,4 +352,11 @@ theorem specialization_members_are_unavailable_before_definition
     specializationMemberAt definition identity member lookupAt = none := by
   simp [specializationMemberAt, Nat.not_lt.mpr early]
 
+theorem specialization_base_entry_preserves_virtual_path_state
+    (virtualAncestors : List String) (edge : String × Bool)
+    (path : List (String × Bool)) :
+    entersVirtualAncestor virtualAncestors (edge :: path) =
+      ((edge.2 && virtualAncestors.contains edge.1) ||
+        entersVirtualAncestor virtualAncestors path) := rfl
+
 end AbiLean.PointerValuedMemberFields

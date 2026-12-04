@@ -38,6 +38,7 @@ class LexicalDeclarationIndex:
         self._paths_by_id: dict[str, tuple[str, ...]] = {}
         self._record_ids_by_alias: dict[str, str] = {}
         self._record_ids_by_qualifier: dict[NamePath, str] = {}
+        self._unqualified_member_targets: dict[NamePath, str] = {}
         self._specializations: dict[str, tuple[int, dict[str, Any]]] = {}
         self._specialization_predecessors: dict[str, str] = {}
         pending: list[tuple[Any, LexicalScope, tuple[str, ...] | None]] = [
@@ -75,6 +76,13 @@ class LexicalDeclarationIndex:
             ):
                 self._record_ids_by_alias[alias_id] = target_id
                 self._record_ids_by_qualifier.setdefault((*path, name), target_id)
+                if (
+                    isinstance(scope, int)
+                    and record_alias_target_id(node, cv_unqualified=True) is not None
+                ):
+                    self._unqualified_member_targets.setdefault(
+                        (*path, name), target_id
+                    )
             self._record_binding(node, scope, path, position)
             if kind in {"TranslationUnitDecl", "LinkageSpecDecl"}:
                 child_scope = scope
@@ -133,7 +141,7 @@ class LexicalDeclarationIndex:
     def specialization_member_record_id(
         self, spelling: str, scope: NamePath, function: dict[str, Any]
     ) -> str | None:
-        """Read a direct type alias from the specialization named by a qualifier."""
+        """Find an unqualified record alias in a concrete specialization."""
         qualifier, _, member = spelling.rpartition("::")
         if (
             not qualifier
@@ -147,18 +155,63 @@ class LexicalDeclarationIndex:
         ):
             return None
         position, node = definition
-        if position >= self.positions[id(function)]:
+        function_at = self.positions[id(function)]
+        if position >= function_at or member == node.get("name"):
             return None
         matches = [
             child
             for child in ast_inner(node)
             if isinstance(child, dict)
-            and child.get("name") == member
             and not child.get("isImplicit")
+            and self._declares_member_name(child, member)
         ]
-        if len(matches) != 1 or matches[0].get("kind") not in _TYPE_ALIASES:
+        if matches:
+            if len(matches) != 1:
+                return None
+            declaration = matches[0]
+            if declaration.get("kind") in _TYPE_ALIASES:
+                return record_alias_target_id(declaration, cv_unqualified=True)
+            if declaration.get("kind") == "UsingDecl":
+                return self._imported_member_record_id(node, member)
             return None
-        return record_alias_target_id(matches[0], cv_unqualified=True)
+        if any(
+            isinstance(child, dict) and child.get("kind") == "UsingEnumDecl"
+            for child in ast_inner(node)
+        ):
+            return None
+        links = self._resolved_base_links(node, (), position, stable_identity=True)
+        if links is None:
+            return None
+        target = self._lookup_class_member(links, member, function_at)
+        return (
+            self._unqualified_member_targets.get(target) if target is not None else None
+        )
+
+    @staticmethod
+    def _declares_member_name(child: dict[str, Any], member: str) -> bool:
+        name = child.get("name")
+        return isinstance(name, str) and name.rsplit("::", 1)[-1] == member
+
+    def _imported_member_record_id(
+        self, node: dict[str, Any], member: str
+    ) -> str | None:
+        targets = set()
+        for child in ast_inner(node):
+            if not isinstance(child, dict) or child.get("kind") != "UsingShadowDecl":
+                continue
+            target = child.get("target")
+            if not isinstance(target, dict) or target.get("name") != member:
+                continue
+            decl_id = target.get("id")
+            if target.get("kind") not in _TYPE_ALIASES or not isinstance(decl_id, str):
+                return None
+            path = self._paths_by_id.get(decl_id)
+            if path is None:
+                return None
+            targets.add(path)
+        if len(targets) != 1:
+            return None
+        return self._unqualified_member_targets.get(next(iter(targets)))
 
     def _record_specialization(self, node: dict[str, Any], position: int) -> None:
         record_id = node.get("id")
@@ -180,25 +233,42 @@ class LexicalDeclarationIndex:
     def _record_class_bases(
         self, node: dict[str, Any], scope: LexicalScope, path: NamePath, position: int
     ) -> None:
-        bases = node.get("bases") or ()
-        if not isinstance(bases, (list, tuple)):
+        links = self._resolved_base_links(node, scope, position)
+        if links is None or any(base == path for base, _ in links):
             return
-        resolved = []
-        for specifier in bases:
-            if not isinstance(scope, tuple) or not isinstance(specifier, dict):
-                return
-            info = specifier.get("type")
-            if not isinstance(info, dict):
-                return
-            base = self._resolve_base_path(info, scope, position)
-            if base is None or base not in self._record_members or base == path:
-                return
-            resolved.append((base, specifier.get("isVirtual") is True))
-        # A missing entry means the base list was not fully resolved.
-        links = tuple(resolved)
         self._class_bases[path] = (position, links)
         if links:
             self._bases_by_node[id(node)] = links
+
+    def _resolved_base_links(
+        self,
+        node: dict[str, Any],
+        scope: LexicalScope,
+        position: int,
+        *,
+        stable_identity: bool = False,
+    ) -> tuple[BaseLink, ...] | None:
+        bases = node.get("bases") or ()
+        if not isinstance(bases, (list, tuple)):
+            return None
+        resolved = []
+        for specifier in bases:
+            if not isinstance(scope, tuple) or not isinstance(specifier, dict):
+                return None
+            info = specifier.get("type")
+            if not isinstance(info, dict):
+                return None
+            if stable_identity and not isinstance(info.get("typeAliasDeclId"), str):
+                # Substitution can change the scope in which a relative
+                # spelling was formed. Use declaration IDs or absolute names.
+                spelling = info.get("qualType")
+                if not isinstance(spelling, str) or not spelling.startswith("::"):
+                    return None
+            base = self._resolve_base_path(info, scope, position)
+            if base is None or base not in self._record_members:
+                return None
+            resolved.append((base, specifier.get("isVirtual") is True))
+        return tuple(resolved)
 
     def _resolve_base_path(
         self, info: dict[str, Any], scope: NamePath, position: int
@@ -305,7 +375,7 @@ class LexicalDeclarationIndex:
                     return None
                 scope = record
             if scope in self._record_members:
-                path = self._lookup_class_member(scope, part, function_at)
+                path = self._lookup_class_member(((scope, False),), part, function_at)
             elif self.opaque.get(scope, function_at) < function_at:
                 path = self._lookup_qualified_member(scope, part, function_at)
             else:
@@ -319,10 +389,10 @@ class LexicalDeclarationIndex:
         return scope
 
     def _lookup_class_member(
-        self, scope: NamePath, part: str, function_at: int
+        self, roots: tuple[BaseLink, ...], part: str, function_at: int
     ) -> NamePath | None:
         """Find a shared declaration or a declaration that hides virtual bases."""
-        pending = [scope]
+        pending = [base for base, _ in roots]
         visited: set[NamePath] = set()
         candidates: dict[NamePath, tuple[int, NamePath]] = {}
         while pending:
@@ -347,10 +417,12 @@ class LexicalDeclarationIndex:
         targets = {target for _, target in candidates.values()}
         if len(targets) < 2:
             return next(iter(targets), None)
-        return self._dominant_class_member(scope, candidates)
+        return self._dominant_class_member(roots, candidates)
 
     def _dominant_class_member(
-        self, scope: NamePath, candidates: dict[NamePath, tuple[int, NamePath]]
+        self,
+        roots: tuple[BaseLink, ...],
+        candidates: dict[NamePath, tuple[int, NamePath]],
     ) -> NamePath | None:
         # A class's bases precede its definition. The only possible single
         # dominating origin is therefore the latest candidate declaration.
@@ -358,7 +430,10 @@ class LexicalDeclarationIndex:
         virtual_ancestors = self._virtual_ancestors(winner)
         if not virtual_ancestors:
             return None
-        pending = [(scope, False)]
+        pending = [
+            (base, is_virtual and base in virtual_ancestors)
+            for base, is_virtual in roots
+        ]
         visited: set[tuple[NamePath, bool]] = set()
         while pending:
             record, shared = pending.pop()

@@ -352,6 +352,76 @@ def test_specialization_member_lookup_uses_the_definition_after_a_forward_declar
     assert index.specialization_member_record_id("Selected::Absent", (), after) is None
 
 
+@pytest.mark.parametrize(
+    ("base_types", "members", "expected"),
+    [
+        ([{"qualType": "::Base"}], [], "value"),
+        ([{"qualType": "Base"}], [], None),
+        ([{"qualType": "::Base"}, {"qualType": "::Unknown"}], [], None),
+        ([{"qualType": "::Base"}, {"qualType": "::Other"}], [], None),
+        ([{"qualType": "::Qualified"}], [], None),
+        ([{"qualType": "::Base"}], [{"kind": "FieldDecl", "name": "Item"}], None),
+        (
+            [{"qualType": "::Base"}],
+            [{"kind": "UsingDecl", "name": "Base::Item"}],
+            None,
+        ),
+    ],
+)
+def test_specialization_inherited_lookup_requires_complete_unambiguous_type_evidence(
+    base_types: list[dict], members: list[dict], expected: str | None
+) -> None:
+    def base(name: str, payload: dict) -> dict:
+        return {
+            "kind": "CXXRecordDecl",
+            "name": name,
+            "id": name,
+            "completeDefinition": True,
+            "inner": [
+                {
+                    "kind": "TypeAliasDecl",
+                    "id": f"{name}-item",
+                    "name": "Item",
+                    "inner": [payload],
+                }
+            ],
+        }
+
+    record = {"kind": "RecordType", "decl": {"id": "value"}}
+    specialization = {
+        "kind": "ClassTemplateSpecializationDecl",
+        "name": "Box",
+        "id": "specialization",
+        "completeDefinition": True,
+        "bases": [{"type": info} for info in base_types],
+        "inner": members,
+    }
+    selected = {
+        "kind": "TypeAliasDecl",
+        "id": "selected",
+        "name": "Selected",
+        "inner": [{"kind": "RecordType", "decl": {"id": "specialization"}}],
+    }
+    function = {"kind": "FunctionDecl", "name": "read"}
+    index = LexicalDeclarationIndex(
+        {
+            "kind": "TranslationUnitDecl",
+            "inner": [
+                base("Base", record),
+                base("Other", {"kind": "RecordType", "decl": {"id": "other"}}),
+                base("Qualified", {"kind": "QualType", "inner": [record]}),
+                specialization,
+                selected,
+                function,
+            ],
+        }
+    )
+    assert (
+        index.specialization_member_record_id("Selected::Item", (), function)
+        == expected
+    )
+
+
 @pytest.mark.parametrize("malformed", ["not-a-dict", {"type": "not-a-type"}, {}])
 def test_aliased_base_uses_record_identity_from_an_earlier_declaration(
     malformed,
@@ -532,6 +602,47 @@ def test_virtual_dominance_requires_the_same_base_subobject(
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("compiler", ["clang++", "g++"])
+@pytest.mark.parametrize(
+    ("lookup", "before", "after"),
+    [
+        (
+            CallbackLookup.IMPORTED_SPECIALIZATION_MEMBER,
+            "using typename T::Item;",
+            "",
+        ),
+        (
+            CallbackLookup.VIRTUAL_SPECIALIZATION_MEMBER,
+            "struct Left : virtual Root",
+            "struct Left : Root",
+        ),
+    ],
+)
+def test_specialization_member_lookup_rejects_competing_declarations(
+    tmp_path: Path, compiler: str, lookup: CallbackLookup, before: str, after: str
+) -> None:
+    if not shutil.which(compiler):
+        pytest.skip(f"{compiler} is required")
+    declarations, _ = lookup.declarations("published::first")
+    header = Variation.NAMESPACED_CALLBACK.value.removeprefix("#pragma once\n")
+    source = header + f"namespace published {{\n{declarations}\n}}\n"
+    command = [
+        compiler,
+        "-std=c++20",
+        "-pedantic-errors",
+        "-x",
+        "c++",
+        "-fsyntax-only",
+        "-",
+    ]
+    run(command, tmp_path, source)
+    assert before in declarations
+    rejected = run(command, tmp_path, source.replace(before, after), check=False)
+    assert rejected.returncode == 1
+    assert "Item" in rejected.stderr
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 def test_diamond_virtuality_preserves_callback_parameter(
     tmp_path: Path, backend: str, monkeypatch: pytest.MonkeyPatch
@@ -654,6 +765,18 @@ def test_cv_class_alias_preserves_callback_parameter(
             False,
             "Selected = Left;",
             "Selected = Box<false>;",
+        ),
+        (
+            CallbackLookup.INHERITED_SPECIALIZATION_MEMBER,
+            True,
+            "Box<false> : Base",
+            "Box<false> : ::published::detail::Right",
+        ),
+        (
+            CallbackLookup.IMPORTED_SPECIALIZATION_MEMBER,
+            True,
+            "using typename T::Item;",
+            "using Right::Item;",
         ),
     ],
 )
