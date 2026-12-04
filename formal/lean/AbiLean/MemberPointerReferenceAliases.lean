@@ -39,30 +39,48 @@ theorem reference_covers (row : Scenario) : row ∈ reference := by
 def boundShape (state : State) : String :=
   (if state.1 then "[2]" else "[]") ++ (if state.2 then "[3]" else "")
 
+def namedMethodLeaves (state : State) : String × String :=
+  (if state.1 then "control::Record" else "element::Record",
+   if state.2 then "control::Code" else "element::Code")
+
+def namedMethodEdits (key : Key) : Bool × Bool :=
+  let before := namedMethodLeaves key.1
+  let after := namedMethodLeaves key.2
+  (before.1 != after.1, before.2 != after.2)
+
+theorem named_method_edit_pairs (result argument : Bool) :
+    ∃ key ∈ keys, namedMethodEdits key = (result, argument) := by
+  exact ⟨((false, false), (result, argument)),
+    keys_complete _, by cases result <;> cases argument <;> decide⟩
+
 def parameters (state : State) : List String :=
   let bound := "int (api::D::*const &)" ++ boundShape state
   let elements := if state.1 then "control" else "element"
   let extent := if state.2 then "[3]" else "[2]"
   let namedRecord := "const " ++ elements ++ "::Record (api::D::*const &)" ++ extent
   let namedCode := elements ++ "::Code (api::D::*&&)" ++ extent
+  let (result, argument) := namedMethodLeaves state
+  let namedScalar := "const " ++ result ++ " api::D::*const &"
+  let namedMethod := result ++ " (api::D::*const &)(int, " ++ argument ++
+    ", element::Record) const & noexcept"
   if state.2 then
     [if state.1 then "long api::D::*const &" else "int api::D::*const &",
       "int (control::D::*const &)(int) const", "int api::D::*&&",
       "int (api::D::*&&)() const && noexcept",
       if state.1 then "long (api::D::*const &)[3]" else "int (api::D::*const &)[3]",
       "int (api::D::*&&)[3][2]", "int (api::D::*const &)[2][3]",
-      "int (control::D::*&)[2]", bound, namedRecord, namedCode]
+      "int (control::D::*&)[2]", bound, namedRecord, namedCode, namedScalar, namedMethod]
   else
     [if state.1 then "long api::D::*const &" else "int api::D::*const &",
       "int (api::D::*const &)(int) const", "int api::D::*&", "int (api::D::*&&)() const &",
       if state.1 then "long (api::D::*const &)[2]" else "int (api::D::*const &)[2]",
       "int (api::D::*&&)[2][3]", "int (api::D::*const &)[6]", "int (api::D::*&)[2]", bound,
-      namedRecord, namedCode]
+      namedRecord, namedCode, namedScalar, namedMethod]
 
 def names : List String :=
   ["read_field", "invoke_owner", "read_category", "invoke_exception",
     "read_array", "read_matrix", "read_rank", "read_array_owner", "read_bound",
-    "read_named_record", "read_named_enum"]
+    "read_named_record", "read_named_enum", "read_named_scalar", "invoke_named"]
 
 /- The C++17 profile passes a null pointer in the bound control. C++20 and later
    use a pointer to the matching member, including the unknown-bound form. -/
@@ -78,7 +96,9 @@ def projected (useMember : Bool) (key : Key) :
       if key.1.2 then 31 else 23,
       if useMember then (if key.1.2 then 41 else 23) else 0,
       if key.1.1 then (if key.1.2 then 43 else 31) else (if key.1.2 then 41 else 23),
-      if key.1.2 then 41 else 23] else none
+      if key.1.2 then 41 else 23,
+      if key.1.1 then 31 else 23,
+      41] else none
   (before, after, changed, client)
 
 def observe (useMember : Bool) (row : Scenario) := projected useMember (layout row)
@@ -97,6 +117,13 @@ theorem projection_separates (useMember : Bool) (a b : Key)
     (same : projected useMember a = projected useMember b) : a = b := by
   exact Prod.ext (parameters_separate a.1 b.1 (congrArg Prod.fst same))
     (parameters_separate a.2 b.2 (congrArg (fun projection => projection.2.1) same))
+
+theorem named_method_joint_required (useMember : Bool) (schedule : List Scenario)
+    (covers : ∀ row : Scenario, observe useMember row ∈ schedule.map (observe useMember)) :
+    ∃ row ∈ schedule, namedMethodEdits (layout row) = (true, true) := by
+  obtain ⟨key, _, edits⟩ := named_method_edit_pairs true true
+  obtain ⟨row, included, same⟩ := List.mem_map.mp (covers (representative key))
+  exact ⟨row, included, (projection_separates useMember (layout row) key same) ▸ edits⟩
 
 theorem minimum_reference_rows (useMember : Bool) (schedule : List Scenario)
     (covers : ∀ row : Scenario, observe useMember row ∈ schedule.map (observe useMember)) :

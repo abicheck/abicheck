@@ -49,6 +49,7 @@ def expected_types(release: Release) -> dict[str, str]:
     matrix = "[3][2]" if release.method else "[2][3]"
     rank = "[2][3]" if release.method else "[6]"
     elements = "control" if release.field else "element"
+    arguments = "control" if release.method else "element"
     return {
         "read_field": f"{field} api::D::*const &",
         "invoke_owner": f"int ({owner}::*const &)(int) const",
@@ -61,6 +62,11 @@ def expected_types(release: Release) -> dict[str, str]:
         "read_bound": f"int (api::D::*const &){bound_shape(release)}",
         "read_named_record": f"const {elements}::Record (api::D::*const &)[{extent}]",
         "read_named_enum": f"{elements}::Code (api::D::*&&)[{extent}]",
+        "read_named_scalar": f"const {elements}::Record api::D::*const &",
+        "invoke_named": (
+            f"{elements}::Record (api::D::*const &)"
+            f"(int, {arguments}::Code, element::Record) const & noexcept"
+        ),
     }
 
 
@@ -77,6 +83,7 @@ def build(
     rank = "[2][3]" if release.method else "[6]"
     rank_index = "[1][1]" if release.method else "[4]"
     elements = "control" if release.field else "element"
+    arguments = "control" if release.method else "element"
     params = {
         "read_field": ("Field const&", "FieldArgument"),
         "invoke_owner": ("Method const&", "OwnerArgument"),
@@ -89,18 +96,26 @@ def build(
         "read_bound": ("Bound const&", "BoundArgument"),
         "read_named_record": ("NamedRecord const&", "NamedRecordArgument"),
         "read_named_enum": ("NamedCode&&", "NamedCodeArgument"),
+        "read_named_scalar": ("Scalar const&", "ScalarArgument"),
+        "invoke_named": ("NamedMethod const&", "NamedMethodArgument"),
     }
     aliases = {fn: f"api::{whole_alias}" for fn, (_, whole_alias) in params.items()}
     public = aliases
     if release.spelling is Spelling.MEMBER_POINTER_ALIAS:
         public = {fn: f"api::{referent}" for fn, (referent, _) in params.items()}
     elif release.spelling is Spelling.DIRECT:
+        types = expected_types(release)
         public = {
             fn: type_.replace("api::", "::api::")
             .replace("control::", "::control::")
             .replace("element::", "::element::")
-            for fn, type_ in expected_types(release).items()
+            for fn, type_ in types.items()
         }
+        # A second leading :: would attach to the preceding nominal leaf.
+        public["read_named_scalar"] = types["read_named_scalar"]
+        public["invoke_named"] = public["invoke_named"].replace(
+            "::Code,", "::Code const,"
+        )
     declarations = "\n".join(
         f'extern "C" int {fn}({param});' for fn, param in public.items()
     )
@@ -138,9 +153,15 @@ struct D {{
     element::Code first_code3[3] = {{element::Code::first, element::Code::second, element::Code::third}};
     control::Code second_code2[2] = {{control::Code::first, control::Code::second}};
     control::Code second_code3[3] = {{control::Code::first, control::Code::second, control::Code::third}};
+    const element::Record first_scalar{{23}};
+    const control::Record second_scalar{{31}};
     int read(int) const {{ return value; }}
     int qualified() const & noexcept {{ return value; }}
     int qualified() const && noexcept {{ return value; }}
+    template<class Result, class Code>
+    Result named(int seed, Code code, element::Record extra) const & noexcept {{
+        return {{seed + static_cast<int>(code) + extra.marker}};
+    }}
 }};
 using Owner = {owner};
 using Field = {field} D::*;
@@ -158,6 +179,10 @@ using OwnerArray = int (Owner::*)[2];
 using Bound = int (D::*){bound_shape(release)};
 using NamedRecord = const {elements}::Record (D::*)[{extent}];
 using NamedCode = {elements}::Code (D::*)[{extent}];
+using Scalar = const {elements}::Record D::*;
+using Result = {elements}::Record;
+using Input = {arguments}::Code;
+using NamedMethod = {elements}::Record (D::*)(int, {arguments}::Code, element::Record) const & noexcept;
 using ArrayArgument = Array const&;
 using MatrixArgument = Matrix&&;
 using RankArgument = Rank const&;
@@ -165,10 +190,14 @@ using ArrayOwnerArgument = OwnerArray&;
 using BoundArgument = Bound const&;
 using NamedRecordArgument = NamedRecord const&;
 using NamedCodeArgument = NamedCode&&;
+using ScalarArgument = Scalar const&;
+using NamedMethodArgument = NamedMethod const&;
 }}
 {declarations}
 namespace late_element {{ using namespace element; }}
 extern "C" int earlier_element(const late_element::Record (::api::D::*const &)[2]);
+extern "C" int earlier_method(element::Record (api::D::*const &)
+                             (int, element::Code, late_element::Record) const & noexcept);
 namespace late_element {{ struct Record {{ int marker; }}; }}
 """,
         encoding="utf-8",
@@ -188,6 +217,8 @@ namespace late_element {{ struct Record {{ int marker; }}; }}
         f"return value ? (api::D{{}}.*value){bound_index} : 0;",
         f"return (api::D{{}}.*value)[{extent - 1}].marker;",
         f"return static_cast<int>((api::D{{}}.*value)[{extent - 1}]);",
+        "return (api::D{}.*value).marker;",
+        "api::D receiver; return (receiver.*value)(7, api::Input::second, {11}).marker;",
     )
     provider = "\n".join(
         f'extern "C" int {fn}({param} value) {{ {body} }}'
@@ -196,6 +227,11 @@ namespace late_element {{ struct Record {{ int marker; }}; }}
     provider += """
 extern "C" int earlier_element(const element::Record (api::D::*const &value)[2]) {
     return (api::D{}.*value)[1].marker;
+}
+extern "C" int earlier_method(element::Record (api::D::*const &value)
+                              (int, element::Code, element::Record) const & noexcept) {
+    api::D receiver;
+    return (receiver.*value)(7, element::Code::second, {11}).marker;
 }
 """
     flag = f"-std={standard}"
@@ -245,13 +281,16 @@ int main() {{
 #endif
     api::NamedRecord named_record = &api::D::{named_member}{extent};
     api::NamedCode named_code = &api::D::{named_member}_code{extent};
-    std::printf("%d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
+    api::Scalar scalar = &api::D::{named_member}_scalar;
+    api::NamedMethod named_method = &api::D::named<api::Result, api::Input>;
+    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
                 read_category(static_cast<api::CategoryArgument>(category)),
                 invoke_exception(static_cast<api::ExceptionArgument>(exception)),
                 read_array(array), read_matrix(static_cast<api::MatrixArgument>(matrix)),
                 read_rank(rank), read_array_owner(owner_array), read_bound(bound),
                 read_named_record(named_record),
-                read_named_enum(static_cast<api::NamedCodeArgument>(named_code)));
+                read_named_enum(static_cast<api::NamedCodeArgument>(named_code)),
+                read_named_scalar(scalar), invoke_named(named_method));
 }}
 """,
     )
@@ -338,6 +377,8 @@ def replay(
                 bound_value,
                 named_record_values[old.field][old.method],
                 41 if old.method else 23,
+                31 if old.field else 23,
+                41,
             )
             if client != expected:
                 raise ValueError(

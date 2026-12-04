@@ -11,19 +11,20 @@ from .fundamental_type import is_fundamental_type_spelling
 _QUALIFIED_NAME = r"(?:::)?[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*"
 _BUILTIN = r"[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*"
 _CV = r"(?:(?:const|volatile)\b\s*)*"
-_SLOT = rf"(?P<owner>{_QUALIFIED_NAME})::\s*\*\s*(?P<value_cv>{_CV})(?P<outer_ref>&&?)"
-_DATA_REFERENCE = re.compile(rf"(?P<base>{_BUILTIN})\s+{_SLOT}")
-_FIXED_BOUND = r"\[\s*[1-9][0-9]*\s*\]"
-_NAMED_ELEMENT = (
-    rf"(?P<leading_cv>{_CV})(?P<element>{_QUALIFIED_NAME})"
-    r"(?P<trailing_cv>(?:\s+(?:const|volatile)\b)*)"
+_TRAILING_CV = r"(?:\s+(?:const|volatile)\b)*"
+_NAMED_LEAF = re.compile(
+    rf"(?P<leading_cv>{_CV})(?P<name>{_QUALIFIED_NAME})(?P<trailing_cv>{_TRAILING_CV})"
 )
+_BASE = rf"(?P<base>{_CV}{_QUALIFIED_NAME}{_TRAILING_CV}|{_BUILTIN})"
+_SLOT = rf"(?P<owner>{_QUALIFIED_NAME})::\s*\*\s*(?P<value_cv>{_CV})(?P<outer_ref>&&?)"
+_DATA_REFERENCE = re.compile(rf"{_BASE}\s+{_SLOT}")
+_FIXED_BOUND = r"\[\s*[1-9][0-9]*\s*\]"
 _ARRAY_REFERENCE = re.compile(
-    rf"(?P<base>{_NAMED_ELEMENT}|{_BUILTIN})\s*\(\s*{_SLOT}\s*\)"
+    rf"{_BASE}\s*\(\s*{_SLOT}\s*\)"
     rf"(?P<bounds>\s*(?:\[\s*\]|{_FIXED_BOUND})(?:\s*{_FIXED_BOUND})*)"
 )
 _METHOD_REFERENCE = re.compile(
-    rf"(?P<base>{_BUILTIN})\s*\(\s*{_SLOT}\s*\)\s*"
+    rf"{_BASE}\s*\(\s*{_SLOT}\s*\)\s*"
     rf"\((?P<args>[^()]*)\)\s*(?P<method_cv>{_CV})(?P<method_ref>&&?)?"
     r"(?:\s*(?P<spec>noexcept)(?:\(\s*(?P<literal>true|false|0|1)\s*\))?)?"
 )
@@ -33,7 +34,7 @@ class DirectMemberPointerReference(NamedTuple):
     owner: str
     outer_ref: str
     spelling: str
-    named_element: str | None = None
+    named_types: tuple[str, ...] = ()
 
 
 def _builtin(spelling: str) -> str | None:
@@ -47,19 +48,43 @@ def _cv(spelling: str) -> str:
     return " ".join(word for word in ("const", "volatile") if word in words)
 
 
-def _arguments(spelling: str) -> str | None:
+def _leaf(
+    spelling: str, *, by_value_argument: bool = False
+) -> tuple[str, str | None] | None:
+    builtin = _builtin(spelling)
+    if builtin is not None:
+        return builtin, None
+    nominal = _NAMED_LEAF.fullmatch(spelling)
+    if nominal is None:
+        return None
+    name = nominal["name"].removeprefix("::")
+    # The function type erases top-level cv of a by-value argument.
+    qualifiers = (
+        ""
+        if by_value_argument
+        else _cv(f"{nominal['leading_cv']} {nominal['trailing_cv']}")
+    )
+    return (f"{qualifiers} {name}" if qualifiers else name), name
+
+
+def _arguments(spelling: str) -> tuple[str, tuple[str, ...]] | None:
     if spelling.strip() in {"", "void"}:
-        return ""
+        return "", ()
     parameters = [part.strip() for part in spelling.split(",")]
     rendered = []
+    named_types = []
     for index, param in enumerate(parameters):
         if param == "..." and index == len(parameters) - 1:
             rendered.append(param)
-        elif (name := _builtin(param)) is not None:
-            rendered.append(name)
-        else:
+            continue
+        leaf = _leaf(param, by_value_argument=True)
+        if leaf is None:
             return None
-    return ", ".join(rendered)
+        written, name = leaf
+        rendered.append(written)
+        if name is not None:
+            named_types.append(name)
+    return ", ".join(rendered), tuple(named_types)
 
 
 def direct_member_pointer_reference(
@@ -67,9 +92,8 @@ def direct_member_pointer_reference(
 ) -> DirectMemberPointerReference | None:
     """Read a single outer reference to a member pointer.
 
-    The caller must establish the owner and any named array element. Other
-    leaves are builtin. The pointer's array type can have an unknown outer
-    bound, with positive fixed bounds kept in declarator order.
+    The caller must establish the owner and all named leaves. An unknown
+    outer array bound and positive fixed bounds stay in declarator order.
     """
     if "::*" not in spelling:
         return None
@@ -78,14 +102,11 @@ def direct_member_pointer_reference(
     match = method or array or _DATA_REFERENCE.fullmatch(spelling)
     if match is None:
         return None
-    base = _builtin(match["base"])
-    named_element = None
-    if base is None:
-        if array is None or array["element"] is None:
-            return None
-        named_element = array["element"].removeprefix("::")
-        qualifiers = _cv(f"{array['leading_cv']} {array['trailing_cv']}")
-        base = f"{qualifiers} {named_element}" if qualifiers else named_element
+    leaf = _leaf(match["base"])
+    if leaf is None:
+        return None
+    base, name = leaf
+    named_types = (name,) if name is not None else ()
     owner = match["owner"].removeprefix("::")
     outer_ref = match["outer_ref"]
     value_cv = _cv(match["value_cv"])
@@ -93,18 +114,24 @@ def direct_member_pointer_reference(
     if array is not None:
         bounds = "".join(array["bounds"].split())
         return DirectMemberPointerReference(
-            owner, outer_ref, f"{base} ({pointer}){bounds}", named_element
+            owner, outer_ref, f"{base} ({pointer}){bounds}", named_types
         )
     if method is None:
-        return DirectMemberPointerReference(owner, outer_ref, f"{base} {pointer}")
-    args = _arguments(method["args"])
-    if args is None:
+        return DirectMemberPointerReference(
+            owner, outer_ref, f"{base} {pointer}", named_types
+        )
+    parsed_arguments = _arguments(method["args"])
+    if parsed_arguments is None:
         return None
+    args, named_arguments = parsed_arguments
     suffix = " " + _cv(method["method_cv"]) if method["method_cv"].strip() else ""
     if method["method_ref"]:
         suffix += f" {method['method_ref']}"
     if method["spec"] and method["literal"] not in ("false", "0"):
         suffix += " noexcept"
     return DirectMemberPointerReference(
-        owner, outer_ref, f"{base} ({pointer})({args}){suffix}"
+        owner,
+        outer_ref,
+        f"{base} ({pointer})({args}){suffix}",
+        named_types + named_arguments,
     )

@@ -71,6 +71,11 @@ def test_member_pointer_reference_aliases_live_and_saved(
             None,
             "const element::Record (api::D::*const &)[2]",
         )
+        method = snapshot.function_map["earlier_method"].params[0]
+        assert method.resolved_member_pointer_reference in (
+            None,
+            expected_types(Release(False, False))["invoke_named"],
+        )
         save_snapshot(snapshot, root / "snapshot.json")
 
     old = tmp_path / "old"

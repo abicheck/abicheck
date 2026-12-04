@@ -341,7 +341,7 @@ python -m abiforge.run.member_pointer_base_adjustment references.json --backend 
 The reference-alias replay compares three spellings on stable ELF exports.
 It uses the whole parameter alias `api::FieldArgument`, a reference around the
 member-pointer alias `api::Field const&`, and a fully spelled declarator
-`int ::api::D::*const &`. A frozen executable imports eleven test exports. The
+`int ::api::D::*const &`. A frozen executable imports thirteen test exports. The
 compiler checks their exact function types, and the frozen client produces
 the same values through all three spellings whenever the effective types
 agree. The other transitions compare the declarations and report the changed
@@ -350,9 +350,10 @@ export identities without running a mismatched call.
 Clang follows the parameter's alias ID, resolves an earlier named member-pointer
 alias under a reference, or recognizes a simple fully spelled declarator at
 file scope. The last path checks the owner against visible named records.
-It accepts builtin leaves, plus named record and enum array elements visible
-through an ordinary namespace path. It retains element cv-qualification,
-an unknown outer bound and every positive fixed bound in order.
+It accepts builtin leaves and named record or enum leaves visible through
+ordinary namespace paths. This includes scalar fields, array elements and
+simple method results and by-value arguments. It retains element
+cv-qualification, an unknown outer bound and positive fixed bounds in order.
 CastXML uses its structural reference kind and Clang's complete type joined to the same
 export parameter, which preserves the method qualifiers the XML can omit.
 Clang counts ordinary pointer levels separately from `::*` and distinguishes
@@ -375,15 +376,27 @@ values. The two enum types have the same underlying type and values. The
 checker retains the exact qualified identities in both cases. A name
 introduced by a using directive before a same-named record is declared
 never acquires the later record's identity.
+The scalar control switches between two const record fields of the same
+size and alignment. For the method control, the result changes between the
+two record types, and a by-value argument independently changes between the
+two scoped enums. An `int` and a second record argument stay fixed. The direct
+form uses a top-level `const` on the enum argument, which the function type
+erases. Matched calls return 41 in all four method states. The checker still
+reports the precise type pair for each actual change. A later shadow of an
+argument's record has the same guard as a later shadow of an array element.
 Snapshots without the optional type evidence need a new extraction to gain it.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerReferenceAliases.lean)
 compares two independent state bits across the three spellings on each
 release. One changes the scalar and array element types, selects the nominal
-array element and selects the outer bound of the bound control. The other
-changes array shape, owners, outer reference category and method qualifiers.
-Both bits reach the one-dimensional array control, the bound control and
-each named-element control. Each of those controls has four combinations.
+array element, selects the outer bound of the bound control and changes the
+method result. The other changes array shape, owners, outer reference
+category and method qualifiers, and selects the method argument type.
+Both bits reach the one-dimensional array control, the bound control, each
+named-array control and the method signature. Each has four combinations.
+The Lean model witnesses all four method edit masks and proves that a
+schedule covering the exact observations must include a joint result and
+argument edit.
 Sixteen of 144 ordered comparisons are
 necessary and sufficient to preserve the exact old and new parameter types,
 changed exports and available runtime observations. The theorem holds for
@@ -392,8 +405,15 @@ observations match in all 18 tested configurations across GCC 14, Clang 19,
 Clang 22, C++17, C++20, C++23 and both
 header readers on Linux x86-64. Independently varying the controls that share
 a state bit, dependent bounds and leaf types, complex declarators, alias
-lookup for named leaves, additional indirection and by-value transport
-require separate evidence.
+lookup for named leaves, and passing the member pointer through deeper
+indirection or by value require separate evidence.
+
+The compiler stays fixed within each schedule. In a separate C++20 probe
+with identical sources, swapping Clang 19 and GCC 14 providers preserved
+frozen-client values and parameter findings in both directions. The
+Clang-to-GCC comparison still reported the removed ELF constructor symbol
+`_ZN3api1DC2Ev`. The full ABI observation therefore distinguishes this
+mixed-compiler transition.
 
 ```sh
 python -m abiforge.run.member_pointer_reference_aliases full.json --backend clang

@@ -71,18 +71,16 @@ class MemberPointerReferences:
             self._index_aliases()
         if self._named_kinds.get(reference.owner) not in _RECORD_KINDS:
             return None
-        names = [reference.owner]
-        if reference.named_element is not None:
-            if reference.named_element not in self._named_kinds:
-                return None
-            names.append(reference.named_element)
         if self._lexical is None:
             self._lexical = LexicalDeclarationIndex(self._root)
         return (
             reference
             if all(
-                self._lexical.file_scope_name_visible(tuple(name.split("::")), function)
-                for name in names
+                name in self._named_kinds
+                and self._lexical.file_scope_name_visible(
+                    tuple(name.split("::")), function
+                )
+                for name in (reference.owner, *reference.named_types)
             )
             else None
         )

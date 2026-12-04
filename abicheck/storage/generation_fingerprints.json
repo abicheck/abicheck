@@ -105,7 +105,7 @@
       "abicheck/extract/headers/castxml/callback_noexcept.py": "743418d7d5c9dbe2b7adcdb7ad7f0a23cd7adf4ac6f43549dba6a87251f911c9",
       "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
       "abicheck/extract/headers/castxml/clang_semantics.py": "26044d7dc1009674fbc307d9e4234c3403421a7c6f0b3b4fda2c577db1d73d04",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "47e5e492e2d59fc7ef15ac90178cb017db613574bec2d67222cf961e2139a691",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "ffeed7fc157360600a9aa6dc19ab511c5f4f3af8c46d410d3e3a0673667c4396",
       "abicheck/extract/headers/castxml/context.py": "22dc60f14f27f74252636fd54c2eaa7750585a5f4e208358d28c7d701b7e32e9",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "1480218726fc8db4dd5aa7bb925920f1427b6571f74dcc8b43a5657d87eedc9c",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -170,7 +170,7 @@
       "abicheck/extract/headers/clang/literal_constant_probe.py": "ce1cc47d93ee0b2806e08162882418d353e30b8f74840844ca678839eecb34ec",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
       "abicheck/extract/headers/clang/macro_qualifier.py": "f6b4d8d39639759ec555345358771937b77b7b490dae2a25ab99e077cd5d5728",
-      "abicheck/extract/headers/clang/member_pointer_references.py": "000e868d422dd4c8f2d57aaa68649a1cadb84000df70491df6c884a610e21ad2",
+      "abicheck/extract/headers/clang/member_pointer_references.py": "d72c3daba6d771a78cc7b87fcc6c5649e65ffa762fd3ef6e2621343b9f368255",
       "abicheck/extract/headers/clang/module_exports.py": "b7b15ed1485ef32d4b9f0e288d119691d774ad5839eb89e0cf01a4a134f9896b",
       "abicheck/extract/headers/clang/module_import_targets.py": "a4dbaeff5b7f1e6741a0df22cfc5787cdcf320c81b67dc81344b69304fba88d6",
       "abicheck/extract/headers/clang/module_reexports.py": "59ec48c05f10f20d113799a75a77e8079397612bd781383dc46839c8ee200b01",
@@ -282,9 +282,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "7b4c1ab7d184177822a9b4ee5e35ae9eb08e7feca06a034b571969888ad53af6",
+    "fingerprint": "454413a75e819e57db56188183f9bed1c806ed8a0c0893dc215997944fa92e3c",
     "generation": 131,
-    "reason": "Capture callback array bounds, linked pack-selected returns and nominal element types for supported member-pointer references."
+    "reason": "Preserve linked pack-selected returns and named element, field and prototype types inside supported member-pointer references."
   },
   "resolver": {
     "files": {
