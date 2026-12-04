@@ -53,12 +53,34 @@ struct D {
 };
 }
 """
+CALLBACK_HEADER = (
+    ITEMS
+    + """\
+namespace api {
+struct D {
+  int (*callback00)(first::Item){};
+  int (*callback01)(second::Item){};
+  int (*callback10)(first::Item) noexcept{};
+  int (*callback11)(second::Item) noexcept{};
+};
+}
+"""
+)
+CALLBACK_INITIALIZERS = """\
+  api::D object{
+    [](first::Item value) { return value.marker; },
+    [](second::Item value) { return value.marker; },
+    [](first::Item value) noexcept { return value.marker; },
+    [](second::Item value) noexcept { return value.marker; },
+  };
+"""
 
 
 class Variation(Enum):
     OWNER = OWNER_HEADER
     DEPTH = DEPTH_HEADER
     QUALIFICATION = QUALIFICATION_HEADER
+    CALLBACK = CALLBACK_HEADER
 
 
 TRANSPORTS = {"value": "", "lvalue": "&", "const-lvalue": "const &"}
@@ -86,21 +108,37 @@ def _field(release: Release, variation: Variation) -> Field:
     if variation is Variation.QUALIFICATION:
         pointee = "const element::Item" if release.second else "element::Item"
         return Field("api::D", pointee, f"qual{release.suffix}", 1, release.alternate)
+    pointee = "second::Item" if release.second else "first::Item"
+    if variation is Variation.CALLBACK:
+        return Field("api::D", pointee, f"callback{release.suffix}", 1)
     deep = variation is Variation.DEPTH and release.alternate
     return Field(
         "peer::D" if variation is Variation.OWNER and release.alternate else "api::D",
-        "second::Item" if release.second else "first::Item",
+        pointee,
         ("deep_" if deep else "") + ("right" if release.second else "left"),
         2 if deep else 1,
     )
 
 
 def parameter_type(
-    release: Release, indirection: str, *, variation: Variation = Variation.OWNER
+    release: Release,
+    indirection: str,
+    *,
+    variation: Variation = Variation.OWNER,
+    name: str = "",
+    top_const: bool = False,
 ) -> str:
     field = _field(release, variation)
+    declarator = f"{field.owner}::*{indirection}"
+    if top_const:
+        declarator += " const"
+    if name:
+        declarator += f" {name}"
+    if variation is Variation.CALLBACK:
+        exception_spec = " noexcept" if release.alternate else ""
+        return f"int (*{declarator})({field.pointee}){exception_spec}"
     pointers = "*" * field.depth + ("const " if field.const_pointer else "")
-    return f"{field.pointee} {pointers}{field.owner}::*{indirection}"
+    return f"{field.pointee} {pointers}{declarator}"
 
 
 def build(
@@ -126,31 +164,41 @@ def build(
         aliases.append(f"using Slot{state.suffix} = {slot};\n")
     suffix = release.suffix
     canonical = parameter_type(release, indirection, variation=variation)
-    value_cv = "" if indirection else " const"
     aliased_member = (
         f"Field{suffix} {indirection}" if indirection else f"Field{suffix} const"
     )
+    direct = parameter_type(
+        release, indirection, variation=variation, top_const=not indirection
+    )
+    if variation is Variation.CALLBACK:
+        literal = "true" if release.alternate else "false"
+        direct = f"{direct.removesuffix(' noexcept')} noexcept({literal})"
     spelling = {
         Spelling.PARAMETER_ALIAS: f"Slot{suffix}",
         Spelling.MEMBER_POINTER_ALIAS: aliased_member,
-        Spelling.DIRECT: canonical + value_cv,
+        Spelling.DIRECT: direct,
     }[release.spelling]
     header.write_text(
         variation.value + "".join(aliases) + f'extern "C" int {EXPORT}({spelling});\n',
         encoding="utf-8",
     )
     field = _field(release, variation)
-    if variation is Variation.QUALIFICATION:
+    selected_pointer = "*(object.*field)" if field.depth == 2 else "object.*field"
+    if variation is Variation.CALLBACK:
+        setup = CALLBACK_INITIALIZERS
+        result_expression = f"(object.*field)({field.pointee}{{23}})"
+    elif variation is Variation.QUALIFICATION:
         setup = (
             "  element::Item item{23};\n  api::D object{&item, &item, &item, &item};\n"
         )
+        result_expression = "(object.*field)->marker"
     else:
         setup = f"  {field.owner} object{{}};\n  {field.pointee} item{{23}};\n"
         if field.depth == 2:
             setup += "  auto link = &item;\n  object.*field = &link;\n"
         else:
             setup += "  object.*field = &item;\n"
-    selected_pointer = "*(object.*field)" if field.depth == 2 else "object.*field"
+        result_expression = f"({selected_pointer})->marker"
     library = root / "libprobe.so"
     run(
         [*cxx, "-shared", "-fPIC", "-s", "-o", library],
@@ -158,7 +206,7 @@ def build(
         '#include "api.hpp"\n'
         + f'extern "C" int {EXPORT}(Slot{suffix} field) {{\n'
         + setup
-        + f"  return ({selected_pointer})->marker;\n}}\n",
+        + f"  return {result_expression};\n}}\n",
     )
     run(
         [*cxx, "-L.", "-lprobe", "-o", "client"],
@@ -193,13 +241,21 @@ def build(
 
 
 def _source_accepts(
-    root: Path, cc: str, standard: str, old: str, *, typed: bool
+    root: Path,
+    cc: str,
+    standard: str,
+    old: Release,
+    indirection: str,
+    variation: Variation,
+    *,
+    typed: bool,
 ) -> bool:
-    client = (
-        f"int (*frozen)({old}) = &{EXPORT};"
-        if typed
-        else f"int call({old} field) {{ return {EXPORT}(field); }}"
-    )
+    if typed:
+        param = parameter_type(old, indirection, variation=variation)
+        client = f"int (*frozen)({param}) = &{EXPORT};"
+    else:
+        param = parameter_type(old, indirection, variation=variation, name="field")
+        client = f"int call({param}) {{ return {EXPORT}(field); }}"
     result = run(
         [cc, f"-std={standard}", "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
         root,
@@ -244,7 +300,7 @@ def replay(
     }
     source_clients = {
         (types[old], new, typed): _source_accepts(
-            paths[new], cc, standard, types[old], typed=typed
+            paths[new], cc, standard, old, indirection, variation, typed=typed
         )
         for old, new, typed in product(canonical, releases, (True, False))
     }
@@ -313,6 +369,7 @@ def replay(
         "pointer_field": True,
         "varies_field_depth": variation is Variation.DEPTH,
         "field_qualification": variation is Variation.QUALIFICATION,
+        "callback_field": variation is Variation.CALLBACK,
         "compiled_releases": len(releases),
         "executed_scenarios": len(rows),
         "compact_rows": [rows[pair] for pair in product(canonical, repeat=2)],
@@ -338,6 +395,12 @@ def main() -> None:
         dest="variation",
         action="store_const",
         const=Variation.QUALIFICATION,
+    )
+    variations.add_argument(
+        "--vary-callback-field",
+        dest="variation",
+        action="store_const",
+        const=Variation.CALLBACK,
     )
     parser.set_defaults(variation=Variation.OWNER)
     parser.add_argument("--reduced", action="store_true")

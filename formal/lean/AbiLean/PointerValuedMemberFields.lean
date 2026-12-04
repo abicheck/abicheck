@@ -11,18 +11,24 @@ inductive Variation where
   | owner
   | depth
   | qualification
+  | callback
   deriving DecidableEq
 
 def parameterType (variation : Variation) (transport : Transport)
     (constLvalue : Bool) (state : State) : String :=
   let pointee := if state.2 then "second" else "first"
-  let field := match variation with
-    | .owner => pointee ++ "::Item *" ++ (if state.1 then "peer::D::*" else "api::D::*")
-    | .depth => pointee ++ "::Item *" ++ (if state.1 then "*api::D::*" else "api::D::*")
-    | .qualification =>
-      (if state.2 then "const " else "") ++ "element::Item *" ++
-        (if state.1 then "const api::D::*" else "api::D::*")
-  field ++ (if constLvalue then "const &" else transport.spelling)
+  let outer := if constLvalue then "const &" else transport.spelling
+  match variation with
+  | .owner =>
+    pointee ++ "::Item *" ++ (if state.1 then "peer::D::*" else "api::D::*") ++ outer
+  | .depth =>
+    pointee ++ "::Item *" ++ (if state.1 then "*api::D::*" else "api::D::*") ++ outer
+  | .qualification =>
+    (if state.2 then "const " else "") ++ "element::Item *" ++
+      (if state.1 then "const api::D::*" else "api::D::*") ++ outer
+  | .callback =>
+    "int (*api::D::*" ++ outer ++ ")(" ++ pointee ++ "::Item)" ++
+      (if state.1 then " noexcept" else "")
 
 -- In the qualification replay the bits describe const on the field pointer
 -- and on its pointee. Adding pointee const requires const on the field pointer.
@@ -47,7 +53,7 @@ def observeKey (variation : Variation) (transport : Transport)
       let kind := if direct then "PARAM_POINTEE_QUALIFIER_ADDED"
         else "PARAM_POINTEE_QUALIFIER_CHANGED"
       ⟨before, after, verdict, [[kind, "read_slot", before, after]], false, direct, []⟩
-    | .owner | .depth =>
+    | .owner | .depth | .callback =>
       ⟨before, after, "BREAKING",
         [["FUNC_PARAMS_CHANGED", "read_slot", before, after]], false, false, []⟩
 
@@ -66,6 +72,11 @@ theorem changing_type_rejects_function_pointer (variation : Variation) (transpor
     (constLvalue : Bool) (key : Key) (different : key.1 ≠ key.2) :
     (observeKey variation transport constLvalue key).typedClientAccepts = false := by
   cases variation <;> simp [observeKey, different]
+
+theorem callback_field_edit_rejects_direct_call (transport : Transport)
+    (key : Key) (different : key.1 ≠ key.2) :
+    (observeKey .callback transport false key).directClientAccepts = false := by
+  simp [observeKey, different]
 
 theorem mutable_lvalue_rejects_qualification_edit (key : Key) (different : key.1 ≠ key.2) :
     qualificationDirectCall .lvalue false key = false := by

@@ -451,8 +451,8 @@ def _pointee_qualifier_delta(
                 # Compare the member-pointer values. A const lvalue reference
                 # can bind the temporary produced by this qualification conversion.
                 binds_converted_member_pointer = _qualification_converts(
-                    slot_old.prototype.removesuffix("&"),
-                    slot_new.prototype.removesuffix("&"),
+                    slot_old.pointer_field_value_type,
+                    slot_new.pointer_field_value_type,
                 )
     # Grouped array declarators also use this scan when both types are resolved.
     cv_only_differs = (

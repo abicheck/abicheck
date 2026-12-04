@@ -914,11 +914,36 @@ cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
 
+The fourth replay selects a field that stores a function pointer. It
+holds the owning class and callback result fixed and independently
+changes the callback's argument between two equally laid out,
+same-named records and its `noexcept` specification. Direct declarations
+write `noexcept(true)` or `noexcept(false)` and the compiler confirms
+their equivalence to the corresponding alias types.
+
+Changing either part of the callback type rejects both old source
+clients for by-value and mutable lvalue-reference parameters.
+Removing `noexcept` still changes the type of the selected data member.
+Both readers retain the qualified argument type, exception
+specification and owner. The checker reports `FUNC_PARAMS_CHANGED`
+for each edit and the frozen client calls through the field and reads
+23 for equal types. The Lean model proves the 16-pair minimum in each
+of the 36 Linux x86-64 profiles over the same compilers, dialects and
+readers for these two transports.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-callback-field
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-callback-field --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
 Joint edits to depth and owner, interactions between depth and const,
-field depths beyond two, and callback fields require separate replays.
-In a Clang 19 C++20 probe, CastXML reports `NO_CHANGE` when a directly
-declared member pointer selects a callback field whose argument changes
-between equally laid out, same-named records in different namespaces.
+field depths beyond two, and combinations of callback fields with
+other parameter transports or qualifiers require separate replays.
+The callback replay declares its C export at file scope. In a separate
+Clang 19 C++20 probe, placing that declaration inside a namespace still
+causes CastXML to miss the callback argument's namespace change.
 
 ## Loader and C++ runtime crosswalk
 

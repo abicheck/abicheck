@@ -40,8 +40,12 @@ _METHOD_DECLARATOR = (
     rf"\((?P<args>(?:[^()]|\([^()]*\))*)\)\s*(?P<method_cv>{_CV})(?P<method_ref>&&?)?"
     r"(?:\s*(?P<spec>noexcept)(?:\(\s*(?P<literal>true|false|0|1)\s*\))?)?"
 )
-_METHOD_REFERENCE = re.compile(
-    rf"(?P<base>{_ATOM}(?:\s*(?:&&?|\*\s*{_CV}))?)\s*{_METHOD_DECLARATOR}"
+_CALLABLE_RESULT = rf"(?P<base>{_ATOM}(?:\s*(?:&&?|\*\s*{_CV}))?)"
+_METHOD_REFERENCE = re.compile(rf"{_CALLABLE_RESULT}\s*{_METHOD_DECLARATOR}")
+_CALLBACK_FIELD_PARAMETER = re.compile(
+    rf"{_CALLABLE_RESULT}\s*\(\s*\*\s*(?P<field_cv>{_CV}){_MEMBER_SLOT}\s*\)"
+    r"\s*\((?P<args>[^()]*)\)"
+    r"(?:\s*(?P<spec>noexcept)(?:\(\s*(?P<literal>true|false|0|1)\s*\))?)?"
 )
 _CALLBACK_RESULT_REFERENCE = re.compile(
     rf"{_BASE}\s*\(\s*(?:(?P<callback_ref>&&?)|\*\s*(?P<callback_cv>{_CV}))"
@@ -170,13 +174,16 @@ class MemberPointerValueCV(NamedTuple):
     qualifiers: frozenset[str]
     indirection: str
     data_member: Literal["scalar", "array", "pointer"] | None
+    pointer_field_value_type: str | None
 
 
 def member_pointer_value_cv(spelling: str) -> MemberPointerValueCV | None:
-    """Separate pointer-value cv from the resolved member type."""
-    match = _METHOD_REFERENCE.fullmatch(
-        spelling
-    ) or _CALLBACK_RESULT_REFERENCE.fullmatch(spelling)
+    """Separate pointer-value cv and capture the value type for pointer fields."""
+    match = (
+        _METHOD_REFERENCE.fullmatch(spelling)
+        or _CALLBACK_RESULT_REFERENCE.fullmatch(spelling)
+        or _CALLBACK_FIELD_PARAMETER.fullmatch(spelling)
+    )
     data_member: Literal["scalar", "array", "pointer"] | None = None
     if match is None:
         match = _ARRAY_PARAMETER.fullmatch(spelling)
@@ -196,6 +203,7 @@ def member_pointer_value_cv(spelling: str) -> MemberPointerValueCV | None:
         frozenset(match["value_cv"].split()) if indirection else frozenset(),
         indirection,
         data_member,
+        spelling[:start] if data_member == "pointer" else None,
     )
 
 
@@ -206,7 +214,8 @@ def direct_member_pointer_parameter(
 
     The caller must establish the owner and all named leaves. An unknown
     outer array bound and positive fixed bounds stay in declarator order.
-    A data member can also have ordinary pointer levels around a simple leaf.
+    A data member can also have ordinary pointer levels around a simple leaf,
+    or be a pointer to a function with simple arguments and result.
     Simple method results and arguments may include one indirection each.
     A method argument or result may be a pointer or reference to a function
     with simple leaves.
@@ -219,12 +228,17 @@ def direct_member_pointer_parameter(
     )
     method = method or callback_result
     array = _ARRAY_PARAMETER.fullmatch(spelling) if method is None else None
-    match = method or array or _DATA_PARAMETER.fullmatch(spelling)
+    callback_field = (
+        _CALLBACK_FIELD_PARAMETER.fullmatch(spelling)
+        if method is None and array is None
+        else None
+    )
+    match = method or array or callback_field or _DATA_PARAMETER.fullmatch(spelling)
     if match is None:
         return None
     leaf = (
         _data_member_type(match["base"])
-        if method is None and array is None
+        if method is None and array is None and callback_field is None
         else _leaf(match["base"])
     )
     if leaf is None:
@@ -235,13 +249,32 @@ def direct_member_pointer_parameter(
     outer = match["outer_ref"] or match["outer_pointer"] or ""
     value_cv = _cv(match["value_cv"]) if outer else ""
     pointer = f"{owner}::*" + (f"{value_cv} " if value_cv else "") + outer
+    separator = "" if base.endswith(("*", "&")) else " "
     if array is not None:
         bounds = "".join(array["bounds"].split())
         return DirectMemberPointerParameter(
             owner, outer, f"{base} ({pointer}){bounds}", named_types
         )
+    if callback_field is not None:
+        arguments = _arguments(callback_field["args"])
+        if arguments is None:
+            return None
+        args, named_arguments = arguments
+        field_cv = _cv(callback_field["field_cv"])
+        field = f"*{field_cv} " if field_cv else "*"
+        spec = (
+            " noexcept"
+            if callback_field["spec"]
+            and callback_field["literal"] not in ("false", "0")
+            else ""
+        )
+        return DirectMemberPointerParameter(
+            owner,
+            outer,
+            f"{base}{separator}({field}{pointer})({args}){spec}",
+            named_types + named_arguments,
+        )
     if method is None:
-        separator = "" if base.endswith("*") else " "
         return DirectMemberPointerParameter(
             owner, outer, f"{base}{separator}{pointer}", named_types
         )
@@ -275,7 +308,6 @@ def direct_member_pointer_parameter(
             f"{base} ({indirection}{prototype})({written}){spec}",
             named_types + callback_names,
         )
-    separator = "" if base.endswith(("*", "&")) else " "
     return DirectMemberPointerParameter(
         owner,
         outer,

@@ -72,6 +72,13 @@ def test_graph_keeps_the_data_member_owner_and_field_type(
     ]
 
 
+@pytest.mark.parametrize("wrapper", ["", "&", "const &"])
+def test_graph_keeps_the_owner_and_callback_field_signature(wrapper: str) -> None:
+    assert _resolve_nested_type_names(
+        f"result::Value (*api::D::*{wrapper})(element::Record) noexcept"
+    ) == ["result::Value", "api::D", "element::Record"]
+
+
 # --- Builtin exclusion is independent of the producer's spelling ----------
 #
 # Oracle: C11 6.7.2p2's list of valid arithmetic type-specifier multisets,

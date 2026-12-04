@@ -30,6 +30,8 @@ REPLAYS = [
     pytest.param(Variation.QUALIFICATION, "", id="qualification-value"),
     pytest.param(Variation.QUALIFICATION, "&", id="qualification-lvalue"),
     pytest.param(Variation.QUALIFICATION, "const &", id="qualification-const-lvalue"),
+    pytest.param(Variation.CALLBACK, "", id="callback-value"),
+    pytest.param(Variation.CALLBACK, "&", id="callback-lvalue"),
 ]
 
 

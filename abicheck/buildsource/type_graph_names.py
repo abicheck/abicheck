@@ -242,7 +242,10 @@ def _matching_close_paren(s: str, open_idx: int) -> int:
 #: paren groups — the declarator wrapper ``"(*)"`` and the actual parameter
 #: list ``"(detail::Impl)"`` — and only the second is the real parameter
 #: list (Codex review).
-_DECLARATOR_ONLY_RE = re.compile(r"^(\*|&|(?P<owner>[\w:]+)::\*)?$")
+_DECLARATOR_ONLY_RE = re.compile(
+    r"^(?:\*|&|(?:\*\s*(?:(?:const|volatile)\b\s*)*)?"
+    r"(?P<owner>[\w:]+)::\*\s*(?:(?:const|volatile)\b\s*)*(?:&&?|\*)?)?$"
+)
 
 #: A pointer-to-*member-data* spelling (no parens at all — distinct from a
 #: pointer-to-member-*function*, which is parenthesized and matched by

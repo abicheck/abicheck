@@ -21,7 +21,7 @@ _DIRECT_FUNCTION_INDIRECTION = re.compile(
 # Receiver cv-qualification is part of the base. The CastXML sidecar
 # carries only the two qualifiers absent from MethodType.
 _MEMBER_POINTER = re.compile(
-    r"(?P<result>[^()]+)\(\s*(?P<owner>[^()]+?)::\s*\*\s*"
+    r"(?P<result>[^()]+)\(\s*(?P<owner>[^\s()*][^()]*?)::\s*\*\s*"
     r"(?:(?:const|volatile)\b\s*)*\)(?P<args>\([^()]*\))"
     r"(?P<cv>(?:\s+(?:const|volatile)\b)*)\s*(?P<ref>&&|&)?"
     r"(?:\s+(?P<spec>noexcept(?:\(\s*(?P<literal>true|false|0|1)\s*\))?))?"

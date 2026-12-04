@@ -36,16 +36,11 @@ def _pointer_depth(type_str: str) -> int:
     ``int **`` → 2), ignoring any inside template/array brackets. Stable for the
     pointer-depth-change detector even though it is a spelling heuristic.
     """
+    if (member := direct_member_pointer_parameter(type_str)) is not None:
+        # Indirections in a member's type contribute nothing to parameter depth.
+        return int(member.outer_indirection == "*")
     group = _declarator_group(type_str)
     if group is not None:
-        # In a supported method pointer returning a callback, the surrounding
-        # group belongs to the result. Count the parameter's own outer pointer.
-        if (
-            "(" in group
-            and "::*" in group
-            and (member := direct_member_pointer_parameter(type_str)) is not None
-        ):
-            return int(member.outer_indirection == "*")
         # ``R (*)(A)`` / ``T (**)[N]``: castxml's type graph is PointerType
         # nodes over the FunctionType/ArrayType, so only the ``*``s of the
         # parenthesised declarator count -- not the return type's, and not a
@@ -60,9 +55,6 @@ def _pointer_depth(type_str: str) -> int:
             elif ch == "*" and nest == 0 and not group[:idx].rstrip().endswith("::"):
                 depth += 1
         return depth
-    if (member := direct_member_pointer_parameter(type_str)) is not None:
-        # A pointer-valued field contributes nothing to the parameter's depth.
-        return int(member.outer_indirection == "*")
     depth = 0
     bracket = 0
     for idx, ch in enumerate(type_str):
