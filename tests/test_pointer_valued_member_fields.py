@@ -164,6 +164,15 @@ def test_class_alias_lookup_uses_visible_base_and_explicit_using_target() -> Non
             record("Blocked", {"kind": "FieldDecl", "name": "Item"}, bases=("Relay",)),
             record("Ambiguous", bases=("Base", "Relay")),
             record("Imported", imported_item, bases=("Base", "Relay")),
+            record("Peer"),
+            record("OneCandidate", bases=("Peer", "Relay")),
+            record("Reversed", bases=("Relay", "Peer")),
+            record("OtherRelay", bases=("::Base",)),
+            record("Diamond", bases=("Relay", "OtherRelay")),
+            {"kind": "TypeAliasDecl", "name": "BaseAlias"},
+            record("Opaque", bases=("BaseAlias",)),
+            record("Incomplete", bases=("Relay", "Opaque")),
+            record("BlockedBranch", bases=("Relay", "Blocked")),
             after,
         ],
     }
@@ -180,6 +189,11 @@ def test_class_alias_lookup_uses_visible_base_and_explicit_using_target() -> Non
         "Blocked": None,
         "Ambiguous": None,
         "Imported": ("Base", "Item"),
+        "OneCandidate": ("Base", "Item"),
+        "Reversed": ("Base", "Item"),
+        "Diamond": ("Base", "Item"),
+        "Incomplete": None,
+        "BlockedBranch": None,
     }
     for owner, path in expected.items():
         assert index.visible_name_path(f"{owner}::Item", ("published",), after) == path
@@ -270,6 +284,42 @@ def test_class_callback_lookup_route_change(
         assert result.verdict == "API_BREAK"
         assert ("TYPEDEF_REMOVED", "Item") in {
             (finding.kind, finding.symbol) for finding in result.findings
+        }
+        assert all(finding.symbol != EXPORT for finding in result.findings)
+        assert observe_client(paths[old], paths[new]) == (23,)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_diamond_virtuality_preserves_callback_parameter(
+    tmp_path: Path, backend: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    require_modern_clang(tmp_path, monkeypatch)
+    if backend == "castxml" and not shutil.which("castxml"):
+        pytest.skip("CastXML is required")
+    nonvirtual = CallbackLookup.NONVIRTUAL_CLASS_DIAMOND
+    virtual = CallbackLookup.VIRTUAL_CLASS_DIAMOND
+    paths = {lookup: tmp_path / lookup.value for lookup in (nonvirtual, virtual)}
+    snapshots = {
+        lookup: build(
+            path,
+            "clang++",
+            "c++20",
+            backend,
+            Release(False, True, Spelling.DIRECT),
+            "&",
+            variation=Variation.NAMESPACED_CALLBACK,
+            lookup=lookup,
+        )
+        for lookup, path in paths.items()
+    }
+    for old, new in ((nonvirtual, virtual), (virtual, nonvirtual)):
+        result = CHECKER.judge(snapshots[old], snapshots[new])
+        assert result.verdict == "BREAKING"
+        assert {"Left", "Right"} <= {
+            finding.symbol
+            for finding in result.findings
+            if finding.kind == "BASE_CLASS_VIRTUAL_CHANGED"
         }
         assert all(finding.symbol != EXPORT for finding in result.findings)
         assert observe_client(paths[old], paths[new]) == (23,)

@@ -121,6 +121,9 @@ class CallbackLookup(Enum):
     INHERITED_CLASS_ALIAS = "inherited-class-alias"
     TRANSITIVE_CLASS_ALIAS = "transitive-class-alias"
     BASE_USING_ALIAS = "base-using-alias"
+    MULTIPLE_CLASS_BASES = "multiple-class-bases"
+    NONVIRTUAL_CLASS_DIAMOND = "nonvirtual-class-diamond"
+    VIRTUAL_CLASS_DIAMOND = "virtual-class-diamond"
 
     @property
     def uses_directives(self) -> bool:
@@ -243,6 +246,29 @@ class CallbackLookup(Enum):
                 f"struct Selected : Rival, Base {{ using {selected}::Item; }};\n",
                 "Selected::Item",
             )
+        if self is CallbackLookup.MULTIPLE_CLASS_BASES:
+            return (
+                f"struct Base {{ using Item = ::{namespace}::Item; }};\n"
+                "struct Peer { struct Nested { using Item = int; }; };\n"
+                "struct Selected : Peer, Base {};\n",
+                "Selected::Item",
+            )
+        if self in {
+            CallbackLookup.NONVIRTUAL_CLASS_DIAMOND,
+            CallbackLookup.VIRTUAL_CLASS_DIAMOND,
+        }:
+            base = (
+                "virtual Base"
+                if self is CallbackLookup.VIRTUAL_CLASS_DIAMOND
+                else "Base"
+            )
+            return (
+                f"struct Base {{ using Item = ::{namespace}::Item; }};\n"
+                f"struct Left : {base} {{}};\n"
+                f"struct Right : {base} {{}};\n"
+                "struct Selected : Left, Right {};\n",
+                "::published::Selected::Item",
+            )
         return "", None
 
 
@@ -258,6 +284,9 @@ CLASS_CALLBACK_LOOKUPS = {
     CallbackLookup.INHERITED_CLASS_ALIAS,
     CallbackLookup.TRANSITIVE_CLASS_ALIAS,
     CallbackLookup.BASE_USING_ALIAS,
+    CallbackLookup.MULTIPLE_CLASS_BASES,
+    CallbackLookup.NONVIRTUAL_CLASS_DIAMOND,
+    CallbackLookup.VIRTUAL_CLASS_DIAMOND,
 }
 TRANSPORTS = {"value": "", "lvalue": "&", "const-lvalue": "const &"}
 CALLBACK_VARIATIONS = {Variation.CALLBACK, Variation.NAMESPACED_CALLBACK}

@@ -25,7 +25,7 @@ class LexicalDeclarationIndex:
         self._record_members: dict[
             NamePath, dict[str, tuple[int, NamePath | None]]
         ] = {}
-        self._single_bases: dict[NamePath, tuple[int, NamePath]] = {}
+        self._class_bases: dict[NamePath, tuple[int, tuple[NamePath, ...]]] = {}
         self.opaque: dict[tuple[str, ...], int] = {}
         self._implicit_bindings: dict[tuple[str, ...], int] = {}
         self._directives: dict[
@@ -67,8 +67,7 @@ class LexicalDeclarationIndex:
                 elif path is not None and node.get("completeDefinition") is True:
                     child_path = (*path, name)
                     self._record_members.setdefault(child_path, {})
-                    if isinstance(scope, tuple):
-                        self._record_single_base(node, scope, name, position)
+                    self._record_class_bases(node, scope, child_path, position)
                 else:
                     child_path = None
             else:
@@ -100,23 +99,27 @@ class LexicalDeclarationIndex:
             return None
         return self._resolve_visible(spelling, scope, function_at)
 
-    def _record_single_base(
-        self, node: dict[str, Any], scope: NamePath, name: str, position: int
+    def _record_class_bases(
+        self, node: dict[str, Any], scope: LexicalScope, path: NamePath, position: int
     ) -> None:
         bases = node.get("bases", ())
-        if len(bases) != 1:
-            return
-        info = bases[0].get("type", {})
-        spelling = info.get("qualType")
-        if info.get("typeAliasDeclId") or not isinstance(spelling, str):
-            return
-        base = self._resolve_visible(spelling, scope, position)
-        if base is None or base not in self._record_members or base == (*scope, name):
-            return
-        canonical = info.get("desugaredQualType")
-        if canonical and canonical.removeprefix("::") != "::".join(base):
-            return
-        self._single_bases[(*scope, name)] = (position, base)
+        resolved = []
+        for specifier in bases:
+            if not isinstance(scope, tuple):
+                return
+            info = specifier.get("type", {})
+            spelling = info.get("qualType")
+            if info.get("typeAliasDeclId") or not isinstance(spelling, str):
+                return
+            base = self._resolve_visible(spelling, scope, position)
+            if base is None or base not in self._record_members or base == path:
+                return
+            canonical = info.get("desugaredQualType")
+            if canonical and canonical.removeprefix("::") != "::".join(base):
+                return
+            resolved.append(base)
+        # A missing entry means the base list was not fully resolved.
+        self._class_bases[path] = (position, tuple(resolved))
 
     def _resolve_visible(
         self, spelling: str, scope: NamePath, function_at: int
@@ -206,16 +209,30 @@ class LexicalDeclarationIndex:
     def _lookup_class_member(
         self, scope: NamePath, part: str, function_at: int
     ) -> NamePath | None:
-        while True:
-            if (member := self._record_members[scope].get(part)) is not None:
-                if member[0] < function_at:
-                    return member[1]
-            # The injected class name shadows any inherited namesake. An
-            # unresolved or multiple base cannot supply a unique binding here.
-            link = self._single_bases.get(scope)
-            if part == scope[-1] or link is None or link[0] >= function_at:
+        """Find one declaration shared by all branches that supply a type."""
+        pending = [scope]
+        visited: set[NamePath] = set()
+        candidate = None
+        while pending:
+            record = pending.pop()
+            if record in visited:
+                continue
+            visited.add(record)
+            member = self._record_members[record].get(part)
+            if member is not None and member[0] < function_at:
+                target = member[1]
+                if target is None or (candidate is not None and candidate != target):
+                    return None
+                candidate = target
+                # A direct declaration ends this branch's search into bases.
+                continue
+            # An injected class name or an incomplete base graph cannot
+            # establish that this branch contributes no candidate.
+            bases = self._class_bases.get(record)
+            if part == record[-1] or bases is None or bases[0] >= function_at:
                 return None
-            scope = link[1]
+            pending.extend(bases[1])
+        return candidate
 
     def _lookup_qualified_member(
         self, scope: tuple[str, ...], part: str, function_at: int

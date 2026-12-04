@@ -198,4 +198,32 @@ theorem direct_class_binding_masks_bases (identity : String) (chain : List Class
 theorem direct_non_type_blocks_inherited_member (chain : List ClassMember) :
     singleBaseMember (.nonType :: chain) = none := rfl
 
+-- Each fully resolved branch supplies the declaration that ended its lookup,
+-- or an empty list. Qualification is certified only for a unique candidate.
+def uniqueClassDeclaration (identity : String) (branches : List (List String)) : Prop :=
+  identity ∈ branches.flatten ∧ ∀ candidate ∈ branches.flatten, candidate = identity
+
+theorem empty_base_preserves_class_declaration (identity : String)
+    (branches : List (List String)) :
+    uniqueClassDeclaration identity ([] :: branches) ↔
+      uniqueClassDeclaration identity branches := Iff.rfl
+
+theorem repeated_base_preserves_class_declaration (identity : String)
+    (branch : List String) (branches : List (List String)) :
+    uniqueClassDeclaration identity (branch :: branch :: branches) ↔
+      uniqueClassDeclaration identity (branch :: branches) := by
+  simp [uniqueClassDeclaration, or_assoc]
+
+theorem base_order_preserves_class_declaration (identity : String)
+    {before after : List (List String)} (order : before.Perm after) :
+    uniqueClassDeclaration identity before ↔ uniqueClassDeclaration identity after := by
+  simp [uniqueClassDeclaration, List.mem_flatten, order.mem_iff]
+
+theorem different_base_declarations_are_not_unique (branches : List (List String))
+    (left right : String) (different : left ≠ right)
+    (leftFound : left ∈ branches.flatten) (rightFound : right ∈ branches.flatten) :
+    ∀ identity, ¬ uniqueClassDeclaration identity branches := by
+  intro identity found
+  exact different ((found.2 left leftFound).trans (found.2 right rightFound).symm)
+
 end AbiLean.PointerValuedMemberFields

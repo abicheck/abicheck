@@ -1146,15 +1146,50 @@ The full and compact schedules agree across 108 Linux x86-64 profiles
 covering GCC 14, Clang 19 and 22, C++17/20/23, both readers and the value
 and mutable lvalue-reference transports.
 
-Implicit lookup across multiple bases, dependent bases, bases named
-through type aliases, and virtual-base lookup need separate replays.
-In a C++20 probe where each of two bases declares `using Item = First`,
-GCC 14 rejects lookup through the derived class as ambiguous. Clang 19
-and 22 accept it.
-
 ```sh
 python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup base-using-alias
 python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup base-using-alias --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### One inherited type declaration across multiple bases
+
+Both readers follow the known bases of a namespace-scope class at its
+definition point. A direct declaration ends lookup on that branch. The
+readers recover the exact callback argument when every relevant branch
+is resolved and all nonempty branches reach the same type declaration.
+This includes a base with an empty lookup result and a declaration
+reached by two paths in either a nonvirtual or a virtual diamond.
+[C++ member name lookup](https://eel.is/c++draft/class.member.lookup)
+
+The three fixed routes vary the target of the same inherited alias and
+the callback's `noexcept` specification. Lean proves that an empty
+branch, a repeat of a known branch, or a permutation of the resolved
+branches preserves the unique declaration. The ordered exact type pairs
+still require 16 of the 144 comparisons. The checker verdict and client
+observations keep the base graph and its order fixed within each replay.
+The full and compact schedules agree across 108 Linux x86-64 profiles
+covering GCC 14, Clang 19 and 22, C++17/20/23, both readers and the value
+and mutable lvalue-reference transports.
+
+A separate C++20 comparison changes the diamond from nonvirtual to
+virtual and back with the alias target held fixed. The export's exact
+parameter type and frozen result are preserved. Both readers report
+the change to the public bases of `Left` and `Right`, so cross-diamond
+edits have their own layout scenario.
+
+The standard merges type declarations by their designated type. In a
+C++20 probe where each of two bases declares its own `using Item = First`,
+GCC 14 rejects the derived lookup as ambiguous. Clang 19 and 22 accept
+it. Merging distinct aliases with the same target and using virtual-base
+dominance to select among different declarations need separate evidence.
+Dependent bases and bases named through type aliases also need separate
+replays.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup virtual-class-diamond
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup virtual-class-diamond --reduced
 cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
