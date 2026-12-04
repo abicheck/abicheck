@@ -266,11 +266,21 @@ null data-member pointer takes the same control path and returns 0.
 
 abicheck keeps the base-offset and base-order findings on `api::D` and
 attributes them to `invoke` and `read_field` in the JSON report. Clang
-recognizes the owner from a resolved source alias. CastXML reads it from
-the method-type or offset-type node.
+reads the declaration ID for a parameter alias. For a direct pointer
+declarator it joins the owner name printed by Clang to an exact named class
+or uses the class alias declaration's target ID. For example, the
+`--direct` profile passes `int api::Owner::*` and the direct method-pointer
+form through both qualified and globally anchored spellings. The parameter
+owner resolves to `api::D` and a same-named `control::Owner` resolves to
+`control::D`. CastXML reads the class from the method-type or offset-type node.
+Clang 22 can retain the leading `::` in a direct data-member pointer's type
+spelling. The comparison canonicalizes the owner when both sides supply
+that evidence. Changes to the field type, the method's qualifier or the
+resolved owner still produce parameter findings.
 The old and new binary symbols are stable. Live and saved reports preserve
-the exact attribution and omit the same-named control. Additional pointer
-indirection and alias-free Clang parameters require separate evidence.
+the exact attribution and omit the same-named control. A parameter with an
+extra pointer layer does not supply a direct member-pointer owner. Nested,
+dependent and anonymous owner forms require separate evidence.
 The runtime result is scoped to this nonvirtual Itanium C++ ABI fixture
 with mixed class definitions.
 The replay passed with Clang 19, Clang 22 and GCC 14, each checked through
@@ -279,13 +289,15 @@ the Clang and CastXML header readers.
 The [Lean model](../../formal/lean/AbiLean/MemberPointerBaseAdjustment.lean)
 preserves the ordered base offsets, the eight client values and the
 affected export identities. Four ordered layout pairs are necessary and
-sufficient under these observations. The full run checks all 64 transitions
-across eight releases, and the compact run checks the four exported rows
-against the same old clients.
+sufficient under these observations. Each declarator profile checks all 64
+transitions across eight releases against the four exported rows. The direct
+profile varies the method and field qualifications independently. The alias
+profile varies their `using` and `typedef` spellings independently.
 
 ```sh
 python -m abiforge.run.member_pointer_base_adjustment full.json --backend clang
 python -m abiforge.run.member_pointer_base_adjustment compact.json --backend castxml --reduced
+python -m abiforge.run.member_pointer_base_adjustment direct.json --backend clang --direct
 ```
 
 ## Loader and C++ runtime crosswalk

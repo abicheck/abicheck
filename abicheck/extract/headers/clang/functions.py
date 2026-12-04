@@ -512,7 +512,7 @@ def parse_functions(
                 # Top-level `restrict` is `is_restrict` below, not the type.
                 type=without_top_level_restrict(_qualtype(p)),
                 resolved_callable_type=callable_alias_target(p) if is_cxx else None,
-                member_pointer_owner=type_identities.member_pointer_owner(p)
+                member_pointer_owner=type_identities.member_pointer_owner(p, entry)
                 if type_identities and is_cxx
                 else None,
                 resolved_pack_index_type=pack_index_aliases.resolve(

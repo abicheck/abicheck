@@ -2,7 +2,8 @@ import AbiLean.PackIndexing
 
 namespace AbiLean.MemberPointerBaseAdjustment
 
-/-- Base order and the independent method and data-member alias spellings. -/
+/-- Base order and the independent method and data-member declarator spellings.
+    Each compiler replay checks a fixed declarator profile. -/
 abbrev Release := Bool × Bool × Bool
 abbrev Scenario := Release × Release
 abbrev Key := Bool × Bool

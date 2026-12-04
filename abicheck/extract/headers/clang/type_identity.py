@@ -8,8 +8,11 @@ import re
 from typing import Any
 
 from ....model import Fact
+from ....model.callback_noexcept import direct_member_pointer_owner
+from ....model.identity import entity_id_for_type
+from ....model.type_label import qualified_spelling
 from .ast_inner import ast_inner
-from .callable_alias_types import member_pointer_owner_id
+from .callable_alias_types import member_pointer_owner_id, record_alias_target_id
 from .context import _Decl
 from .templates import (
     _specialization_spelling,
@@ -138,6 +141,40 @@ def record_call_traits(root: dict[str, Any]) -> dict[str, bool]:
     return {k: v for k, v in traits.items() if k not in ambiguous}
 
 
+def _rendered_member_pointer_owners(
+    records: list[_Decl], aliases: list[_Decl]
+) -> dict[str, str]:
+    """Join the owner's qualification as printed by Clang to named AST decls."""
+    record_ids = {}
+    unspelled_leaves = set()
+    for entry in records:
+        leaf = entry.node.get("name")
+        record_id = entry.node.get("id")
+        if not leaf or not record_id:
+            continue
+        if name := qualified_spelling(entity_id_for_type(entry.scope_path, leaf)):
+            record_ids[record_id] = name
+        else:
+            # Clang can omit anonymous scopes entirely in its type spelling.
+            unspelled_leaves.add(leaf)
+    owners = {name: name for name in record_ids.values()}
+    for entry in aliases:
+        leaf = entry.node.get("name")
+        if not leaf:
+            continue
+        if (
+            name := qualified_spelling(entity_id_for_type(entry.scope_path, leaf))
+        ) is None:
+            unspelled_leaves.add(leaf)
+        elif (record_id := record_alias_target_id(entry.node)) in record_ids:
+            owners[name] = record_ids[record_id]
+    return {
+        name: owner
+        for name, owner in owners.items()
+        if name.rsplit("::", 1)[-1] not in unspelled_leaves
+    }
+
+
 class TypeIdentityIndex:
     """One parse-local index; ambiguous lookup never confirms a record identity."""
 
@@ -179,6 +216,8 @@ class TypeIdentityIndex:
         }
         self._usings(root, ())
         self.memo: dict[tuple[str, tuple[str, ...]], Fact[tuple[str, ...]]] = {}
+        self._member_owner_decls = (records, aliases)
+        self._rendered_member_owners: dict[str, str] | None = None
         self._member_pointer_owners = {
             entry.node["id"]: owner
             for entry in aliases
@@ -191,10 +230,25 @@ class TypeIdentityIndex:
             and (owner := self.type_ids.get(owner_id)) is not None
         }
 
-    def member_pointer_owner(self, parameter: dict[str, Any]) -> str | None:
-        return self._member_pointer_owners.get(
-            parameter.get("type", {}).get("typeAliasDeclId", "")
-        )
+    def member_pointer_owner(
+        self, parameter: dict[str, Any], entry: _Decl
+    ) -> str | None:
+        info = parameter.get("type", {})
+        if alias_id := info.get("typeAliasDeclId"):
+            return self._member_pointer_owners.get(alias_id)
+        spelling = info.get("qualType", "")
+        if "::*" not in spelling or entry.in_template or entry.template_param_kinds:
+            return None
+        owner = direct_member_pointer_owner(spelling)
+        if owner is None:
+            return None
+        if self._rendered_member_owners is None:
+            self._rendered_member_owners = _rendered_member_pointer_owners(
+                *self._member_owner_decls
+            )
+        # The qualifier is Clang's printed declaration identity. A bare owner
+        # can be a global record even inside a namespace with a namesake.
+        return self._rendered_member_owners.get(owner)
 
     def _namespaces(self, node: dict[str, Any], scope: tuple[str, ...]) -> None:
         # Same shape contract as the parser's own walk (dumper_clang._walk):

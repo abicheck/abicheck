@@ -22,6 +22,12 @@ _MEMBER_POINTER = re.compile(
     r"(?P<cv>(?:\s+(?:const|volatile)\b)*)\s*(?P<ref>&&|&)?"
     r"(?:\s+(?P<spec>noexcept(?:\(\s*(?P<literal>true|false|0|1)\s*\))?))?"
 )
+_NAMED_OWNER = r"(?:::)?[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*"
+_SIMPLE_OWNER = re.compile(_NAMED_OWNER)
+_DATA_MEMBER_POINTER = re.compile(
+    rf"[^()]+?\s+(?P<owner>{_NAMED_OWNER})::\s*\*\s*"
+    r"(?:(?:const|volatile)\b\s*)*"
+)
 MEMBER_POINTER_SUFFIXES = frozenset(
     {"", " &", " &&", " noexcept", " & noexcept", " && noexcept"}
 )
@@ -53,6 +59,28 @@ def direct_member_pointer_qualifiers(spelling: str) -> tuple[str, str] | None:
     if match["spec"] and match["literal"] not in ("false", "0"):
         suffix += " noexcept"
     return base, suffix
+
+
+def _direct_member_pointer_match(spelling: str) -> re.Match[str] | None:
+    match = _MEMBER_POINTER.fullmatch(spelling) or _DATA_MEMBER_POINTER.fullmatch(
+        spelling
+    )
+    return match if match and _SIMPLE_OWNER.fullmatch(match["owner"].strip()) else None
+
+
+def direct_member_pointer_owner(spelling: str) -> str | None:
+    """The named owner in a direct method or data-member pointer declarator."""
+    match = _direct_member_pointer_match(spelling)
+    return match["owner"].strip().removeprefix("::") if match else None
+
+
+def member_pointer_type_with_owner(spelling: str, owner: str) -> str | None:
+    """Replace the written owner of a direct declarator with its resolved name."""
+    match = _direct_member_pointer_match(spelling)
+    if match is None:
+        return None
+    start, end = match.span("owner")
+    return spelling[:start] + owner + spelling[end:]
 
 
 def callable_pointer_type(spelling: str) -> str | None:

@@ -1129,7 +1129,7 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
         public_surfaces=("cli",),
         axes={
             "base layout": ("identity", "both reorder directions"),
-            "method and data-member alias spellings": ("using", "typedef"),
+            "declarator": ("using", "typedef", "direct named owner"),
             "owner": ("derived", "base", "same leaf in another namespace"),
             "frontend": ("clang", "castxml"),
             "operand": ("live", "saved"),

@@ -23,8 +23,8 @@ KINDS = {"base_class_offset_changed", "base_class_position_changed"}
 
 class Release(NamedTuple):
     reordered: bool
-    method_typedef: bool = False
-    field_typedef: bool = False
+    method_spelling: bool = False
+    field_spelling: bool = False
 
 
 CLIENT = r"""#include "api.hpp"
@@ -58,6 +58,7 @@ extern "C" int unconverted_field(api::BaseField slot) {
     init(); return static_cast<api::Base &>(object).*slot;
 }
 extern "C" int other_field(control::Field slot) { return control::D{37}.*slot; }
+extern "C" int nested_field(int control::Owner::**) { return 0; }
 extern "C" int base_offset() {
     return static_cast<int>(reinterpret_cast<std::uintptr_t>(static_cast<api::Base*>(&object))
                             - reinterpret_cast<std::uintptr_t>(&object));
@@ -65,22 +66,33 @@ extern "C" int base_offset() {
 """
 
 
-def build(root: Path, cc: str, release: Release) -> None:
+def build(root: Path, cc: str, release: Release, *, direct: bool = False) -> None:
     root.mkdir()
     order = "Base, Other" if release.reordered else "Other, Base"
     method_alias = (
         "typedef int (D::*PM)() const;"
-        if release.method_typedef
+        if release.method_spelling and not direct
         else "using PM = int (D::*)() const;"
     )
     field_alias = (
-        "typedef int D::*Field;" if release.field_typedef else "using Field = int D::*;"
+        "typedef int D::*Field;"
+        if release.field_spelling and not direct
+        else "using Field = int D::*;"
     )
+    method_owner = "::api::Owner" if release.method_spelling else "api::Owner"
+    field_owner = "::api::Owner" if release.field_spelling else "api::Owner"
+    method_param = f"int ({method_owner}::*)() const" if direct else "api::PM"
+    field_param = f"int {field_owner}::*" if direct else "api::Field"
+    base_method = "int (api::Base::*)() const" if direct else "api::BasePM"
+    base_field = "int api::Base::*" if direct else "api::BaseField"
+    other_method = "int (control::Owner::*)() const" if direct else "control::PM"
+    other_field = "int control::Owner::*" if direct else "control::Field"
     (root / "api.hpp").write_text(
         f"""namespace api {{
 struct Other {{ int value; }};
 struct Base {{ int value; int read() const; }};
 struct D : {order} {{}};
+using Owner = D;
 {method_alias}
 {field_alias}
 using BasePM = int (Base::*)() const;
@@ -88,16 +100,18 @@ using BaseField = int Base::*;
 }}
 namespace control {{
 struct D {{ int value; int read() const; }};
+using Owner = D;
 using PM = int (D::*)() const;
 using Field = int D::*;
 }}
 extern "C" int direct();
-extern "C" int invoke(api::PM);
-extern "C" int unconverted(api::BasePM);
-extern "C" int other(control::PM);
-extern "C" int read_field(api::Field);
-extern "C" int unconverted_field(api::BaseField);
-extern "C" int other_field(control::Field);
+extern "C" int invoke({method_param});
+extern "C" int unconverted({base_method});
+extern "C" int other({other_method});
+extern "C" int read_field({field_param});
+extern "C" int unconverted_field({base_field});
+extern "C" int other_field({other_field});
+extern "C" int nested_field(int control::Owner::**);
 extern "C" int base_offset();
 """,
         encoding="utf-8",
@@ -191,13 +205,15 @@ def expected_findings(
     ]
 
 
-def replay(root: Path, cc: str, backend: str, *, reduced: bool = False) -> dict:
+def replay(
+    root: Path, cc: str, backend: str, *, reduced: bool = False, direct: bool = False
+) -> dict:
     releases = [Release(*parts) for parts in product((False, True), repeat=3)]
     roots = {row: root / "-".join(str(int(value)) for value in row) for row in releases}
     snapshots = {}
     matched = {}
     for row, path in roots.items():
-        build(path, cc, row)
+        build(path, cc, row, direct=direct)
         matched[row] = observe_client(path, path)
         if matched[row] != (23, 23, 23, 31, 23, 23, 37, 0, 0 if row.reordered else 4):
             raise ValueError(f"{row}: unexpected matched client values {matched[row]}")
@@ -261,11 +277,12 @@ def replay(root: Path, cc: str, backend: str, *, reduced: bool = False) -> dict:
         }
     for (old, new), observed in rows.items():
         if observed != rows[Release(old.reordered), Release(new.reordered)]:
-            raise ValueError("alias spelling changed the projected observation")
+            raise ValueError("declarator spelling changed the projected observation")
     return {
         "compiler": run([cc, "--version"], root).stdout.splitlines()[0],
         "backend": backend,
         "standard": "c++17",
+        "direct": direct,
         "reference_scenarios": 64,
         "executed_scenarios": len(rows),
         "compact_rows": [rows[pair] for pair in canonical],
@@ -278,9 +295,12 @@ def main() -> None:
     parser.add_argument("--cc", default=os.environ.get("CXX", "clang++"))
     parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
     parser.add_argument("--reduced", action="store_true")
+    parser.add_argument("--direct", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="abiforge-member-pointer-") as tmp:
-        result = replay(Path(tmp), args.cc, args.backend, reduced=args.reduced)
+        result = replay(
+            Path(tmp), args.cc, args.backend, reduced=args.reduced, direct=args.direct
+        )
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
 
 

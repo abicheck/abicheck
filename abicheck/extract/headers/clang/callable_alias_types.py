@@ -46,6 +46,20 @@ def callable_pointer_prototype(
     return (kind, prototype) if prototype.get("kind") == "FunctionProtoType" else None
 
 
+def _record_id(node: dict[str, Any]) -> str | None:
+    record = _unwrapped(node)
+    if record.get("kind") != "RecordType":
+        return None
+    record_id = record.get("decl", {}).get("id")
+    return record_id if isinstance(record_id, str) else None
+
+
+def record_alias_target_id(alias: dict[str, Any]) -> str | None:
+    """Get the record ID when the alias directly names a class."""
+    roots = ast_inner(alias)
+    return _record_id(roots[0]) if len(roots) == 1 else None
+
+
 def member_pointer_owner_id(alias: dict[str, Any]) -> str | None:
     """Get the record ID on a member-pointer alias's outer declarator."""
     roots = ast_inner(alias)
@@ -55,11 +69,7 @@ def member_pointer_owner_id(alias: dict[str, Any]) -> str | None:
     slots = ast_inner(pointer)
     if pointer.get("kind") != "MemberPointerType" or len(slots) != 2:
         return None
-    owner = _unwrapped(slots[0])
-    if owner.get("kind") != "RecordType":
-        return None
-    record_id = owner.get("decl", {}).get("id")
-    return record_id if isinstance(record_id, str) else None
+    return _record_id(slots[0])
 
 
 class CallableQualifiers(NamedTuple):
