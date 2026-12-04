@@ -96,11 +96,11 @@ def _contextual_callback_signatures(
             old_clang
             or pa.callback_noexcept_observed
             or pa.resolved_callable_type is not None
-            or pa.resolved_method_pointer_type is not None,
+            or pa.resolved_member_pointer_type is not None,
             new_clang
             or pb.callback_noexcept_observed
             or pb.resolved_callable_type is not None
-            or pb.resolved_method_pointer_type is not None,
+            or pb.resolved_member_pointer_type is not None,
         ):
             record_declined(mangled, reason)
             if restored is None:

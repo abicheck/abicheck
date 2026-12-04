@@ -8,7 +8,7 @@ from typing import NamedTuple
 
 CallableQualifier = bool | str
 MEMBER_POINTER_REFERENCE_EVIDENCE = "member-pointer-reference:"
-METHOD_POINTER_VALUE_EVIDENCE = "method-pointer-value:"
+MEMBER_POINTER_VALUE_EVIDENCE = "member-pointer-value:"
 
 # Match the pointed-to or referenced function's own suffix. Nested declarators and
 # nonliteral expressions require separate compiler evidence.
@@ -48,7 +48,7 @@ def valid_callable_qualifier(value: object) -> bool:
             value in MEMBER_POINTER_SUFFIXES
             or callable_pointer_type(value) is not None
             or member_pointer_reference_evidence(value) is not None
-            or method_pointer_value_evidence(value) is not None
+            or member_pointer_value_evidence(value) is not None
         )
     )
 
@@ -60,10 +60,10 @@ def member_pointer_reference_evidence(value: str) -> str | None:
     return spelling if "::*" in spelling and "&" in spelling else None
 
 
-def method_pointer_value_evidence(value: str) -> str | None:
-    if not value.startswith(METHOD_POINTER_VALUE_EVIDENCE):
+def member_pointer_value_evidence(value: str) -> str | None:
+    if not value.startswith(MEMBER_POINTER_VALUE_EVIDENCE):
         return None
-    spelling = value.removeprefix(METHOD_POINTER_VALUE_EVIDENCE)
+    spelling = value.removeprefix(MEMBER_POINTER_VALUE_EVIDENCE)
     return spelling if "::*" in spelling else None
 
 

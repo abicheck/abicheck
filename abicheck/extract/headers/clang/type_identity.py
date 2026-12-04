@@ -306,7 +306,7 @@ class TypeIdentityIndex:
             if direct.outer_ref:
                 facts["resolved_member_pointer_reference"] = direct.spelling
             elif callable_pointer_type(direct.spelling) is None:
-                facts["resolved_method_pointer_type"] = direct.spelling
+                facts["resolved_member_pointer_type"] = direct.spelling
             return facts
         facts["member_pointer_owner"] = owner
         reference = self._member_pointer_references.resolve(
@@ -319,7 +319,7 @@ class TypeIdentityIndex:
                 parameter, entry.node, entry.scope, by_value=True
             )
         ) is not None:
-            facts["resolved_method_pointer_type"] = value
+            facts["resolved_member_pointer_type"] = value
         return facts
 
     def _indirect_member_alias_owner(self, spelling: str, entry: _Decl) -> str | None:

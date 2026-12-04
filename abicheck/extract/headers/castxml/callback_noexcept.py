@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Join exception specifications for direct function-pointer parameters."""
+"""Join callable qualifications and exact member-pointer parameter types."""
 
 from __future__ import annotations
 
@@ -9,12 +9,12 @@ from typing import TYPE_CHECKING, Any
 from ....model.callback_noexcept import (
     MEMBER_POINTER_REFERENCE_EVIDENCE,
     MEMBER_POINTER_SUFFIXES,
-    METHOD_POINTER_VALUE_EVIDENCE,
+    MEMBER_POINTER_VALUE_EVIDENCE,
     CallableQualifier,
     direct_callback_exception_spec,
     direct_member_pointer_qualifiers,
     member_pointer_reference_evidence,
-    method_pointer_value_evidence,
+    member_pointer_value_evidence,
 )
 from ....model.name_decoration.macho_underscore import strip_darwin_itanium_decoration
 from ..clang.ast_inner import ast_inner
@@ -78,7 +78,7 @@ def _clang_parameters(
                         yield slot, callable_alias_target(param)
                         continue
                     spelling = info.get("qualType", "")
-                    if kind in {"MethodType", "MethodAlias"}:
+                    if kind in {"ArrayMemberPointer", "MethodType", "MethodAlias"}:
                         if (
                             kind == "MethodType"
                             and (
@@ -88,15 +88,15 @@ def _clang_parameters(
                         ):
                             yield slot, qualifiers[1]
                             continue
-                        method = (
+                        member = (
                             references.resolve(param, node, scope, by_value=True)
                             if references
                             else None
                         )
                         yield (
                             slot,
-                            METHOD_POINTER_VALUE_EVIDENCE + method
-                            if method is not None
+                            MEMBER_POINTER_VALUE_EVIDENCE + member
+                            if member is not None
                             else callable_alias_target(param)
                             if kind == "MethodAlias"
                             else None,
@@ -108,6 +108,18 @@ def _clang_parameters(
             yield from _clang_parameters(
                 node, keys, target_triple, references, (*scope, name) if name else scope
             )
+
+
+def _points_to_array(pointer: Element, index: dict[str, Element]) -> bool:
+    type_id = pointer.get("type", "")
+    for _ in range(12):
+        target = index.get(type_id)
+        if target is None:
+            return False
+        if target.tag not in {"CvQualifiedType", "Typedef", "ElaboratedType"}:
+            return target.tag == "ArrayType"
+        type_id = target.get("type", "")
+    return False
 
 
 def _callback_parameters(
@@ -149,6 +161,8 @@ def _callback_parameters(
                     target is not None and target.tag == "MethodType"
                 ):
                     kind = "MemberPointerReference"
+            elif pointer.tag == "OffsetType" and _points_to_array(pointer, index):
+                kind = "ArrayMemberPointer"
             elif target is not None:
                 if target.tag == "MethodType":
                     kind = "MethodAlias" if aliased else target.tag
@@ -188,7 +202,13 @@ def resolve_callback_noexcept(
     references = (
         MemberPointerReferences(clang_root)
         if any(
-            kind in {"MemberPointerReference", "MethodType", "MethodAlias"}
+            kind
+            in {
+                "ArrayMemberPointer",
+                "MemberPointerReference",
+                "MethodType",
+                "MethodAlias",
+            }
             for _, _, kind in slots
         )
         else None
@@ -219,6 +239,6 @@ def callback_parameter_evidence(
         return value, True, None, None, None
     if (reference := member_pointer_reference_evidence(value)) is not None:
         return "", False, None, reference, None
-    if (method := method_pointer_value_evidence(value)) is not None:
-        return "", False, None, None, method
+    if (member_value := member_pointer_value_evidence(value)) is not None:
+        return "", False, None, None, member_value
     return "", False, value, None, None

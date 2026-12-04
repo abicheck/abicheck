@@ -131,6 +131,7 @@ def expected_types(release: Release) -> dict[str, str]:
         "invoke_callback_reference": callback_reference_factory_type(release),
         "invoke_callback_reference_argument": callback_reference_argument_type(release),
         "invoke_callback_transport": callback_transport_type(release),
+        "read_named_array_value": f"const {elements}::Record (api::D::*)[{extent}]",
     }
 
 
@@ -189,6 +190,7 @@ def build(
             f"TransportMethod{transport}",
             "TransportArgument",
         ),
+        "read_named_array_value": ("NamedRecord", "NamedArrayValueArgument"),
     }
     aliases = {fn: f"api::{whole_alias}" for fn, (_, whole_alias) in params.items()}
     public = aliases
@@ -219,6 +221,9 @@ def build(
             public["invoke_callback_transport"] = public[
                 "invoke_callback_transport"
             ].replace("::api::D::*)", "::api::D::*const)")
+        public["read_named_array_value"] = public["read_named_array_value"].replace(
+            "::api::D::*)", "::api::D::*const)"
+        )
     declarations = "\n".join(
         f'extern "C" int {fn}({param});' for fn, param in public.items()
     )
@@ -348,6 +353,7 @@ using RankArgument = Rank const&;
 using ArrayOwnerArgument = OwnerArray&;
 using BoundArgument = Bound const&;
 using NamedRecordArgument = NamedRecord const&;
+using NamedArrayValueArgument = NamedRecord;
 using NamedCodeArgument = NamedCode&&;
 using ScalarArgument = Scalar const&;
 using NamedMethodArgument = NamedMethod const&;
@@ -402,6 +408,7 @@ namespace late_element {{ struct Record {{ int marker; }}; }}
         "api::D receiver; auto&& target = (receiver.*value)(); saved_reference = &target; return 1;",
         "api::D receiver; return (receiver.*value)(3, static_cast<api::CallbackReference>(*saved_reference_callback), 11);",
         "api::D receiver; return (receiver.*value)(3, *saved_reference_callback, 11);",
+        f"return (api::D{{}}.*value)[{extent - 1}].marker;",
     )
     provider = "\n".join(
         f'extern "C" int {fn}({param} value) {{ {body} }}'
@@ -543,7 +550,7 @@ int main() {{
     api::ReferencedCallback* reference_callback = &frozen_referenced_callback<{callback_nothrow}>;
     set_probe_reference(&reference_callback);
     api::TransportMethod transport_method = &api::D::relay_transport;
-    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
+    std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\\n", read_field(field), invoke_owner(method),
                 read_category(static_cast<api::CategoryArgument>(category)),
                 invoke_exception(static_cast<api::ExceptionArgument>(exception)),
                 read_array(array), read_matrix(static_cast<api::MatrixArgument>(matrix)),
@@ -555,7 +562,7 @@ int main() {{
                 invoke_inner_result(static_cast<api::ResultMethodArgument>(result_method)),
                 invoke_callback(callback_method), callback_result, reference_result,
                 invoke_callback_reference_argument(reference_callback_method),
-                invoke_callback_transport(transport_method));
+                invoke_callback_transport(transport_method), read_named_array_value(named_record));
 }}
 """,
     )
@@ -659,6 +666,7 @@ def replay(
                 116 if old.method else 135,
                 83 if old.method else 112,
                 83 if old.method else 112,
+                named_record_values[old.field][old.method],
             )
             if client != expected:
                 raise ValueError(

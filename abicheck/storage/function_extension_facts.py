@@ -9,15 +9,15 @@ from .callable_alias_parameters import (
     MEMBER_POINTER_OWNERS,
     RESOLVED_CALLABLE_PARAMETERS,
     RESOLVED_MEMBER_POINTER_REFERENCES,
-    RESOLVED_METHOD_POINTER_TYPES,
+    RESOLVED_MEMBER_POINTER_TYPES,
     capture_callable_parameters,
     capture_member_pointer_owners,
     capture_member_pointer_references,
-    capture_method_pointer_types,
+    capture_member_pointer_types,
     restore_callable_parameters,
     restore_member_pointer_owners,
     restore_member_pointer_references,
-    restore_method_pointer_types,
+    restore_member_pointer_types,
 )
 from .callback_noexcept_specs import (
     CALLBACK_NOEXCEPT_SPECS,
@@ -103,9 +103,9 @@ FUNCTION_FACTS: tuple[_FunctionFact, ...] = (
         "resolved member pointer references",
     ),
     (
-        RESOLVED_METHOD_POINTER_TYPES,
-        capture_method_pointer_types,
-        restore_method_pointer_types,
-        "resolved by-value method pointer types",
+        RESOLVED_MEMBER_POINTER_TYPES,
+        capture_member_pointer_types,
+        restore_member_pointer_types,
+        "resolved by-value member pointer types",
     ),
 )

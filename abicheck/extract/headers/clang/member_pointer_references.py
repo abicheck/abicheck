@@ -29,7 +29,7 @@ _NAMED_KINDS = _RECORD_KINDS | {"EnumDecl"}
 class MemberPointerParameterFacts(TypedDict, total=False):
     member_pointer_owner: str | None
     resolved_member_pointer_reference: str | None
-    resolved_method_pointer_type: str | None
+    resolved_member_pointer_type: str | None
 
 
 class MemberPointerReferences:

@@ -434,6 +434,12 @@ client uses a matching provider for each transport, invokes a nonnull
 method pointer and observes both exception paths. C++ linkage distinguishes
 all four signatures, including transport changes with identical results
 for matching clients.
+The by-value array-member control crosses two same-named records of
+equal size and alignment with extents two and three. Top-level const on
+the member-pointer value is erased. The element's const qualification
+remains part of the type. The frozen client passes a real member pointer
+to each matching provider and the provider reads the last element.
+The outer parameter remains a member pointer with depth zero.
 Snapshots without the optional type evidence need a new extraction to gain it.
 
 The [Lean model](../../formal/lean/AbiLean/MemberPointerReferenceAliases.lean)
@@ -457,6 +463,9 @@ argument edit. The four shapes of the inner argument already require all
 types also require 16 pairs under the same observation.
 Each of the five callback controls has four types and requires 16
 endpoint pairs when the exact types are observed in isolation.
+The by-value array-member control also distinguishes four exact types
+and needs 16 directed endpoint pairs. Its two axes are the nominal
+element type and the fixed array extent.
 Sixteen of 144 ordered comparisons are
 necessary and sufficient to preserve the exact old and new parameter types,
 changed exports and available runtime observations. The theorem holds for
@@ -467,7 +476,8 @@ header readers on Linux x86-64. Independently varying the controls that share
 a state bit, dependent bounds and leaf types, alias lookup for named
 leaves, further grouping inside a callback, more callback nesting, and
 deeper indirection around the member pointer require separate evidence.
-Other by-value member-pointer shapes have separate coverage obligations.
+Other by-value member-pointer shapes have separate coverage obligations,
+including the runtime use of an unknown outer array bound.
 
 The compiler stays fixed within each schedule. In a separate C++20 probe
 with identical sources, swapping Clang 19 and GCC 14 providers preserved

@@ -26,8 +26,8 @@ _MEMBER_SLOT = rf"(?P<owner>{_QUALIFIED_NAME})::\s*\*\s*(?P<value_cv>{_CV})"
 _SLOT = rf"{_MEMBER_SLOT}(?P<outer_ref>&&?)"
 _DATA_REFERENCE = re.compile(rf"{_BASE}\s+{_SLOT}")
 _FIXED_BOUND = r"\[\s*[1-9][0-9]*\s*\]"
-_ARRAY_REFERENCE = re.compile(
-    rf"{_BASE}\s*\(\s*{_SLOT}\s*\)"
+_ARRAY_PARAMETER = re.compile(
+    rf"{_BASE}\s*\(\s*{_MEMBER_SLOT}(?P<outer_ref>&&?)?\s*\)"
     rf"(?P<bounds>\s*(?:\[\s*\]|{_FIXED_BOUND})(?:\s*{_FIXED_BOUND})*)"
 )
 _METHOD_DECLARATOR = (
@@ -147,7 +147,7 @@ def _callback_argument(spelling: str) -> tuple[str, tuple[str, ...]] | None:
 def direct_member_pointer_parameter(
     spelling: str,
 ) -> DirectMemberPointerParameter | None:
-    """Read a method pointer by value or a single reference to a member pointer.
+    """Read a method or array member pointer by value, or a single outer reference.
 
     The caller must establish the owner and all named leaves. An unknown
     outer array bound and positive fixed bounds stay in declarator order.
@@ -162,7 +162,7 @@ def direct_member_pointer_parameter(
         _CALLBACK_RESULT_REFERENCE.fullmatch(spelling) if method is None else None
     )
     method = method or callback_result
-    array = _ARRAY_REFERENCE.fullmatch(spelling) if method is None else None
+    array = _ARRAY_PARAMETER.fullmatch(spelling) if method is None else None
     match = method or array or _DATA_REFERENCE.fullmatch(spelling)
     if match is None:
         return None

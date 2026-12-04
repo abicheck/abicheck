@@ -630,7 +630,7 @@ def top_level_param_kind(
     el = ctx.resolve(id_)
     if el is None:
         return ParamKind.VALUE
-    if el.tag == "PointerType":
+    if el.tag in {"PointerType", "OffsetType"}:
         return ParamKind.POINTER
     if el.tag == "ReferenceType":
         return ParamKind.REFERENCE

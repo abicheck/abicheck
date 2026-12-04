@@ -790,7 +790,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         callable_alias_parameters.RESOLVED_CALLABLE_PARAMETERS,
         callable_alias_parameters.MEMBER_POINTER_OWNERS,
         callable_alias_parameters.RESOLVED_MEMBER_POINTER_REFERENCES,
-        callable_alias_parameters.RESOLVED_METHOD_POINTER_TYPES,
+        callable_alias_parameters.RESOLVED_MEMBER_POINTER_TYPES,
         RESOLVED_PACK_INDEX_PARAMETERS,
         RESOLVED_PACK_INDEX_RETURNS,
         MODULE_FUNCTION_EXPORTS,

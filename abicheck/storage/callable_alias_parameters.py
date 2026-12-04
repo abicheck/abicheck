@@ -10,18 +10,18 @@ from .extension_fact_types import ExtensionFact, ReaderSemantics
 
 __all__ = [
     "MEMBER_POINTER_OWNERS",
-    "RESOLVED_METHOD_POINTER_TYPES",
+    "RESOLVED_MEMBER_POINTER_TYPES",
     "RESOLVED_MEMBER_POINTER_REFERENCES",
     "RESOLVED_CALLABLE_PARAMETERS",
     "CallableAliasTable",
     "capture_callable_parameters",
     "capture_member_pointer_owners",
     "capture_member_pointer_references",
-    "capture_method_pointer_types",
+    "capture_member_pointer_types",
     "restore_callable_parameters",
     "restore_member_pointer_owners",
     "restore_member_pointer_references",
-    "restore_method_pointer_types",
+    "restore_member_pointer_types",
 ]
 
 CallableAliasTable = dict[str, list[str | None]]
@@ -85,11 +85,12 @@ RESOLVED_MEMBER_POINTER_REFERENCES: ExtensionFact[CallableAliasTable] = Extensio
     decode=_validate_member_pointer_slots,
 )
 
-RESOLVED_METHOD_POINTER_TYPES: ExtensionFact[CallableAliasTable] = ExtensionFact(
+RESOLVED_MEMBER_POINTER_TYPES: ExtensionFact[CallableAliasTable] = ExtensionFact(
+    # Retain the wire name introduced for by-value method pointers.
     name="abicheck.resolved_method_pointer_types",
     section="declarations",
     semantics=ReaderSemantics.OPTIONAL,
-    absent_reads_as="the producer did not resolve nested by-value method-pointer types",
+    absent_reads_as="the producer did not resolve by-value member-pointer types",
     owner="ADR-062",
     encode=_validate_member_pointer_slots,
     decode=_validate_member_pointer_slots,
@@ -128,9 +129,9 @@ def capture_member_pointer_references(
     )
 
 
-def capture_method_pointer_types(functions: Iterable[Function]) -> CallableAliasTable:
+def capture_member_pointer_types(functions: Iterable[Function]) -> CallableAliasTable:
     return _capture_member_pointer_slots(
-        functions, lambda param: param.resolved_method_pointer_type
+        functions, lambda param: param.resolved_member_pointer_type
     )
 
 
@@ -154,14 +155,14 @@ def restore_member_pointer_references(
                 param.resolved_member_pointer_reference = reference
 
 
-def restore_method_pointer_types(
+def restore_member_pointer_types(
     functions: Iterable[Function], rows: Mapping[str, list[str | None]]
 ) -> None:
     for fn in functions:
         slots = rows.get(fn.mangled)
         if slots is not None and len(slots) == len(fn.params):
             for param, spelling in zip(fn.params, slots, strict=True):
-                param.resolved_method_pointer_type = spelling
+                param.resolved_member_pointer_type = spelling
 
 
 def capture_callable_parameters(functions: Iterable[Function]) -> CallableAliasTable:

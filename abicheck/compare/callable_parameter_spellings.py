@@ -29,8 +29,8 @@ def with_callable_alias_spellings(
         return old, new
     left_types, right_types = None, None
     for i, (a, b, p, q) in enumerate(zip(before, after, left.params, right.params)):
-        exact_a = p.resolved_member_pointer_reference or p.resolved_method_pointer_type
-        exact_b = q.resolved_member_pointer_reference or q.resolved_method_pointer_type
+        exact_a = p.resolved_member_pointer_reference or p.resolved_member_pointer_type
+        exact_b = q.resolved_member_pointer_reference or q.resolved_member_pointer_type
         if exact_a is not None and exact_b is not None:
             if (exact_a, exact_b) != (a, b):
                 if left_types is None or right_types is None:
@@ -38,8 +38,8 @@ def with_callable_alias_spellings(
                 left_types[i], right_types[i] = exact_a, exact_b
             continue
         owner_a, owner_b = p.member_pointer_owner, q.member_pointer_owner
-        alias_a = p.resolved_method_pointer_type or p.resolved_callable_type
-        alias_b = q.resolved_method_pointer_type or q.resolved_callable_type
+        alias_a = p.resolved_member_pointer_type or p.resolved_callable_type
+        alias_b = q.resolved_member_pointer_type or q.resolved_callable_type
         resolved_a: str | None
         resolved_b: str | None
         if alias_a is None and alias_b is None:

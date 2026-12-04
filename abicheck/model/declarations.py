@@ -149,8 +149,8 @@ class Param:
     resolved_member_pointer_reference: str | None = field(
         default=None, kw_only=True, compare=False, metadata={"wire": False}
     )
-    # Exact by-value member-function pointer type, including nested callables.
-    resolved_method_pointer_type: str | None = field(
+    # Exact by-value member-pointer type for a resolved array member or nested method.
+    resolved_member_pointer_type: str | None = field(
         default=None, kw_only=True, compare=False, metadata={"wire": False}
     )
 

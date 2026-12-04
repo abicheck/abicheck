@@ -332,15 +332,15 @@ def _render(
 def render_member_pointer_parameter(
     node: dict[str, Any], named_types: dict[str, str], *, by_value: bool = False
 ) -> str | None:
-    """Render a reference to a member pointer or a by-value method pointer."""
+    """Render a member pointer through one reference, or a supported value."""
     outer, cv = _unwrap(node)
     children = ast_inner(outer)
+    value_kind = None
     if by_value:
-        if (
-            outer.get("kind") != "MemberPointerType"
-            or len(children) != 2
-            or _unwrap(children[-1])[0].get("kind") != "FunctionProtoType"
-        ):
+        if outer.get("kind") != "MemberPointerType" or len(children) != 2:
+            return None
+        value_kind = _unwrap(children[-1])[0].get("kind")
+        if value_kind != "FunctionProtoType" and value_kind not in _ARRAYS:
             return None
     elif (
         cv
@@ -350,7 +350,11 @@ def render_member_pointer_parameter(
     ):
         return None
     rendered = _render(node, named_types, parameter=by_value)
-    if by_value and rendered is not None and rendered.callable_depth < 2:
+    if (
+        value_kind == "FunctionProtoType"
+        and rendered is not None
+        and rendered.callable_depth < 2
+    ):
         return None  # Plain method pointers retain the existing alias evidence.
     return rendered.spelling if rendered is not None else None
 

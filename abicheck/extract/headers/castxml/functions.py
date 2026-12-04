@@ -286,8 +286,8 @@ def parse_function_params(
                 if ctx.clang_semantics.callback_noexcept
                 else None
             )
-            suffix, observed, alias, reference, method = callback_parameter_evidence(
-                callback_spec
+            suffix, observed, alias, reference, member_value = (
+                callback_parameter_evidence(callback_spec)
             )
             p_depth = pointer_depth(ctx, p_type_id)
             _, _, p_restrict = resolve_cv_restrict(ctx, p_type_id)
@@ -300,7 +300,7 @@ def parse_function_params(
                     callback_noexcept_observed=observed,
                     resolved_callable_type=alias,
                     resolved_member_pointer_reference=reference,
-                    resolved_method_pointer_type=method,
+                    resolved_member_pointer_type=member_value,
                     member_pointer_owner=member_pointer_owner(ctx, p_type_id),
                     # See top_level_param_kind's own docstring: real,
                     # structural evidence from castxml's type graph, not a
