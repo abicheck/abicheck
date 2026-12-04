@@ -12,6 +12,7 @@ here as invariants instead of being implied by one caller's golden output.
 
 from __future__ import annotations
 
+import io
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -21,6 +22,7 @@ from abicheck.report.document import ReportDocument
 from abicheck.report.render_xml import (
     element_from_mapping,
     element_to_mapping,
+    render_element_as_xml,
     render_xml_document,
 )
 
@@ -110,6 +112,26 @@ def test_declaration_and_indentation_belong_to_the_projection() -> None:
     assert "\n  <testsuite" not in flat
 
 
+def test_projection_matches_utf8_writer_for_text_and_attributes() -> None:
+    root = ET.Element("testsuites", {"name": "liβ\udcff & fixture"})
+    ET.SubElement(root, "failure").text = "Δ > zéro\udcff"
+    document = ReportDocument.from_mapping(element_to_mapping(root))
+    expected = io.BytesIO()
+    ET.ElementTree(root).write(expected, encoding="UTF-8", xml_declaration=True)
+
+    assert render_xml_document(document, indent=False) == expected.getvalue().decode(
+        "UTF-8"
+    )
+
+
+def test_element_builder_preserves_generic_attribute_normalization() -> None:
+    root = ET.Element("testcase", {"ordinal": 3})
+    document = ReportDocument.from_mapping(element_to_mapping(root))
+
+    assert render_element_as_xml(root) == render_xml_document(document)
+    assert ET.fromstring(render_element_as_xml(root)).attrib == {"ordinal": "3"}
+
+
 _TAGS = st.sampled_from(
     ["testsuites", "testsuite", "testcase", "failure", "properties"]
 )
@@ -166,6 +188,7 @@ def test_encoding_is_lossless_for_any_tree(element: ET.Element) -> None:
     restored = element_from_mapping(document.to_mapping())
 
     assert element_to_mapping(restored) == element_to_mapping(element)
+    assert render_element_as_xml(element) == render_xml_document(document)
 
 
 @pytest.mark.parametrize(

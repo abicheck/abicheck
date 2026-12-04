@@ -26,7 +26,7 @@ from __future__ import annotations
 import io
 import xml.etree.ElementTree as ET
 
-from .document import ReportDocument
+from .document import FrozenJSON, FrozenObject, ReportDocument
 
 
 def element_to_mapping(element: ET.Element) -> dict[str, object]:
@@ -46,6 +46,33 @@ def element_to_mapping(element: ET.Element) -> dict[str, object]:
         node["tail"] = element.tail
     node["children"] = [element_to_mapping(child) for child in element]
     return node
+
+
+def _freeze_element(element: ET.Element) -> FrozenObject:
+    """Build the report document's XML encoding without an intermediate tree."""
+    text, tail = element.text, element.tail
+    attributes = tuple(element.attrib.items())
+    if (
+        not isinstance(element.tag, str)
+        or (text is not None and not isinstance(text, str))
+        or (tail is not None and not isinstance(tail, str))
+        or not all(
+            isinstance(key, str) and isinstance(value, str) for key, value in attributes
+        )
+    ):
+        # Preserve the generic JSON validation and normalization for callers
+        # that put non-string values into an Element.
+        return ReportDocument.from_mapping(element_to_mapping(element)).root
+    fields: list[tuple[str, FrozenJSON]] = [
+        ("tag", element.tag),
+        ("attrib", FrozenObject(attributes)),
+    ]
+    if text is not None:
+        fields.append(("text", text))
+    if tail is not None:
+        fields.append(("tail", tail))
+    fields.append(("children", tuple(_freeze_element(child) for child in element)))
+    return FrozenObject(tuple(fields))
 
 
 def element_from_mapping(node: object) -> ET.Element:
@@ -79,9 +106,12 @@ def render_xml_document(document: ReportDocument, *, indent: bool = True) -> str
     root = element_from_mapping(document.to_mapping())
     if indent:
         ET.indent(root)
-    buf = io.BytesIO()
-    ET.ElementTree(root).write(buf, encoding="UTF-8", xml_declaration=True)
-    return buf.getvalue().decode("UTF-8")
+    buf = io.StringIO()
+    buf.write("<?xml version='1.0' encoding='UTF-8'?>\n")
+    ET.ElementTree(root).write(buf, encoding="unicode", xml_declaration=False)
+    # Match ElementTree's UTF-8 writer for strings containing lone surrogates
+    # while doing any character-reference conversion once for the whole report.
+    return buf.getvalue().encode("UTF-8", errors="xmlcharrefreplace").decode("UTF-8")
 
 
 def render_element_as_xml(root: ET.Element) -> str:
@@ -93,4 +123,4 @@ def render_element_as_xml(root: ET.Element) -> str:
     freeze one step rather than three, so a caller cannot skip it by reaching
     straight for ``ElementTree.write``.
     """
-    return render_xml_document(ReportDocument.from_mapping(element_to_mapping(root)))
+    return render_xml_document(ReportDocument(_freeze_element(root)))
