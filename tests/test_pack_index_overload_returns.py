@@ -30,6 +30,7 @@ _PROFILES = [
     pytest.param(FREE, Lookup.RELATIVE, id="relative-free"),
     pytest.param(MEMBERS, Lookup.RELATIVE, id="relative-members"),
     pytest.param(NESTED_FREE, Lookup.NAMESPACE, id="namespace-free"),
+    pytest.param(MEMBERS, Lookup.BASE_USING, id="base-using-members"),
 ]
 
 

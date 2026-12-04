@@ -339,7 +339,7 @@ def test_inventory_emits_edition_specific_receipts_and_scoped_proofs(
             "abiforge/run/pack_index_overload_returns.py",
         }
     ]
-    assert len(pack_return_replays) == 7
+    assert len(pack_return_replays) == 8
     assert {
         (entry["source"], tuple(entry["arguments"])) for entry in pack_return_replays
     } == {
@@ -350,6 +350,7 @@ def test_inventory_emits_edition_specific_receipts_and_scoped_proofs(
         ("abiforge/run/pack_index_overload_returns.py", ("--relative",)),
         ("abiforge/run/pack_index_overload_returns.py", ("--members", "--relative")),
         ("abiforge/run/pack_index_overload_returns.py", ("--namespace-lookup",)),
+        ("abiforge/run/pack_index_overload_returns.py", ("--base-using",)),
     }
     for entry in pack_return_replays:
         [proof] = entry["certificates"]

@@ -38,6 +38,7 @@ class Lookup(StrEnum):
     ANCHORED = "anchored"
     RELATIVE = "relative"
     NAMESPACE = "namespace"
+    BASE_USING = "base-using"
 
 
 FREE = OverloadSet(
@@ -149,6 +150,8 @@ def compile_release(
     types = ("::types::ShortGrid *", "::types::LongGrid *", "types::ShortGrid *")
     if lookup != Lookup.ANCHORED:
         types = ("types::ShortGrid *", "LongGrid *", "types::Keep *")
+    if lookup == Lookup.BASE_USING:
+        types = ("ShortGrid *", "LongGrid *", "Keep *")
     declarations = [
         f"auto {overload.declarator} -> {target};"
         for overload, target in zip(fixture.overloads, types, strict=True)
@@ -163,6 +166,7 @@ using LongGrid = LongRow[];
 """
     scope_keyword = "struct" if fixture.owner else "namespace"
     scope_end = "};" if fixture.owner else "}"
+    bases = ""
     if lookup == Lookup.RELATIVE:
         global_types = "namespace types { using Keep = int; }"
         local_api = [
@@ -188,6 +192,31 @@ using LongGrid = LongRow[];
         # The first return binds outside api::inner. Its definition must continue
         # to use that type after the namespace alias shadows the outer name.
         definition_types = ("::api::types::ShortGrid *", types[1], "::controls::Keep *")
+    elif lookup == Lookup.BASE_USING:
+        global_types = f"""namespace types {{
+{aliases}
+}}
+namespace api {{
+struct First {{
+    using ShortGrid = ::types::ShortGrid;
+    using LongGrid = short;
+    using Keep = ShortGrid;
+}};
+struct Second {{
+    using ShortGrid = short;
+    using LongGrid = ::types::LongGrid;
+    using Keep = int;
+}};
+}}
+"""
+        bases = " : First, Second"
+        local_api = [
+            "using First::ShortGrid;",
+            "using Second::LongGrid;",
+            "using Second::Keep;",
+            *declarations,
+        ]
+        definition_types = types
     else:
         global_types = f"namespace types {{\n{aliases}}}"
         local_api = [
@@ -199,7 +228,7 @@ using LongGrid = LongRow[];
     if fixture.owner:
         qualifier += f"{fixture.owner}::"
     if fixture.owner:
-        local_api = [f"struct {fixture.owner} {{", *local_api, "};"]
+        local_api = [f"struct {fixture.owner}{bases} {{", *local_api, "};"]
     header.write_text(
         "\n".join(
             [
@@ -259,6 +288,8 @@ def replay(
 ) -> dict:
     if (lookup == Lookup.NAMESPACE) != (fixture == NESTED_FREE):
         raise ValueError("namespace lookup requires the nested free-function fixture")
+    if lookup == Lookup.BASE_USING and fixture != MEMBERS:
+        raise ValueError("base using-declarations require the member fixture")
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME[EDITION])
     if standard is None:
         raise ValueError(f"{cc} cannot select {EDITION}")
@@ -352,6 +383,9 @@ def main() -> None:
         action="store_const",
         const=Lookup.NAMESPACE,
     )
+    lookup.add_argument(
+        "--base-using", dest="lookup", action="store_const", const=Lookup.BASE_USING
+    )
     parser.set_defaults(lookup=Lookup.ANCHORED)
     args = parser.parse_args()
     if args.members and args.lookup == Lookup.NAMESPACE:
@@ -359,7 +393,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(
         prefix="abiforge-pack-index-overload-returns-"
     ) as tmp:
-        fixture = MEMBERS if args.members else FREE
+        fixture = MEMBERS if args.members or args.lookup == Lookup.BASE_USING else FREE
         if args.lookup == Lookup.NAMESPACE:
             fixture = NESTED_FREE
         receipt = replay(

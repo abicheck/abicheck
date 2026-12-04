@@ -24,17 +24,19 @@ _RETURN = re.compile(
 )
 _RETURN_DECLS = {"FunctionDecl", "CXXMethodDecl", "TypeAliasDecl", "TypedefDecl"}
 _ORDERED_SCOPES = {"NamespaceDecl", "CXXRecordDecl", "RecordDecl"}
+_LookupScope = tuple[str, ...] | int
 
 
 class _ReturnVisibility:
-    """Declaration positions and visible name introductions in ordinary namespaces."""
+    """Declaration positions and named bindings in namespaces and records."""
 
     def __init__(self, root: dict[str, Any]) -> None:
         self.positions: dict[int, int] = {}
         self.namespace_functions: set[int] = set()
-        self.bindings: dict[tuple[tuple[str, ...], str], tuple[int, str | None]] = {}
+        self.method_owners: dict[int, int] = {}
+        self.bindings: dict[tuple[_LookupScope, str], tuple[int, str | None]] = {}
         self.opaque: dict[tuple[str, ...], int] = {}
-        pending: list[tuple[Any, tuple[str, ...] | None]] = [(root, ())]
+        pending: list[tuple[Any, _LookupScope]] = [(root, ())]
         position = 0
         while pending:
             node, scope = pending.pop()
@@ -47,8 +49,7 @@ class _ReturnVisibility:
             name = node.get("name")
             if kind in _RETURN_DECLS:
                 self.positions[id(node)] = position
-            if scope is not None:
-                self._record_binding(node, scope, position)
+            self._record_binding(node, scope, position)
             if kind in {"TranslationUnitDecl", "LinkageSpecDecl"}:
                 child_scope = scope
             elif (
@@ -59,35 +60,40 @@ class _ReturnVisibility:
             ):
                 child_scope = (
                     (*scope, name)
-                    if scope is not None and kind == "NamespaceDecl"
-                    else None
+                    if isinstance(scope, tuple) and kind == "NamespaceDecl"
+                    else id(node)
                 )
             else:
                 continue
             pending.extend((child, child_scope) for child in reversed(ast_inner(node)))
 
     def _record_binding(
-        self, node: dict[str, Any], scope: tuple[str, ...], position: int
+        self, node: dict[str, Any], scope: _LookupScope, position: int
     ) -> None:
         kind = node.get("kind")
         name = node.get("name")
-        if kind == "FunctionDecl":
-            self.namespace_functions.add(id(node))
-        if kind in {"ExportDecl", "ImportDecl", "UsingDirectiveDecl"} or (
-            kind == "NamespaceDecl" and (not name or node.get("isInline"))
-        ):
-            # These can introduce unqualified bindings without a sibling
-            # declaration of that name at the point of lookup.
-            self.opaque.setdefault(scope, position)
+        if isinstance(scope, tuple):
+            if kind == "FunctionDecl":
+                self.namespace_functions.add(id(node))
+            if kind in {"ExportDecl", "ImportDecl", "UsingDirectiveDecl"} or (
+                kind == "NamespaceDecl" and (not name or node.get("isInline"))
+            ):
+                # These can introduce unqualified bindings without a sibling
+                # declaration of that name at the point of lookup.
+                self.opaque.setdefault(scope, position)
+        elif kind == "CXXMethodDecl":
+            self.method_owners[id(node)] = scope
         if kind == "UsingShadowDecl":
             target = node.get("target", {})
             if isinstance(target, dict) and isinstance(
                 target_name := target.get("name"), str
             ):
+                target_id = target.get("id")
                 self.bindings.setdefault(
-                    (scope, target_name), (position, target.get("id"))
+                    (scope, target_name),
+                    (position, target_id if isinstance(target_id, str) else None),
                 )
-        elif kind != "UsingDecl" and isinstance(name, str):
+        elif isinstance(scope, tuple) and kind != "UsingDecl" and isinstance(name, str):
             self.bindings.setdefault((scope, name), (position, None))
 
 
@@ -163,7 +169,8 @@ class PackIndexAliases:
         if self._visibility is None:
             self._visibility = _ReturnVisibility(self._root)
         visibility = self._visibility
-        function_at = visibility.positions.get(id(entry.node))
+        function_node = id(entry.node)
+        function_at = visibility.positions.get(function_node)
         if function_at is None:
             return None
         local = self._earlier_return(
@@ -171,14 +178,30 @@ class PackIndexAliases:
         )
         if local is not None:
             return local
-        if id(entry.node) not in visibility.namespace_functions:
-            return None
 
         head, separator, _ = name.partition("::")
+        in_namespace = function_node in visibility.namespace_functions
+        if not separator:
+            # The explicit using-declaration supplies the target ID. Match
+            # its lexical scope and point of declaration, including for a
+            # class that exposes one of several same-named base aliases.
+            using_scope: _LookupScope | None
+            if in_namespace:
+                if visibility.opaque.get(entry.scope, function_at) < function_at:
+                    return None
+                using_scope = entry.scope
+            else:
+                using_scope = visibility.method_owners.get(function_node)
+            if using_scope is not None:
+                binding = visibility.bindings.get((using_scope, name))
+                if binding is not None and binding[0] < function_at and binding[1]:
+                    return self._returns_by_id.get(binding[1])
+            return None
+        if not in_namespace:
+            return None
+
         # A qualified name searches outward for its first component alone.
         # Once it finds a binding, an outer lookalike cannot supply the tail.
-        # An explicit unqualified using-declaration in this namespace gives
-        # the target's actual alias ID through its implicit UsingShadowDecl.
         for depth in range(len(entry.scope), -1, -1):
             scope = entry.scope[:depth]
             if visibility.opaque.get(scope, function_at) < function_at:
@@ -186,11 +209,7 @@ class PackIndexAliases:
             binding = visibility.bindings.get((scope, head))
             if binding is None or binding[0] >= function_at:
                 continue
-            if separator:
-                return self._earlier_return(name, entry, depth, visibility, function_at)
-            if depth == len(entry.scope) and (target := binding[1]) is not None:
-                return self._returns_by_id.get(target)
-            return None
+            return self._earlier_return(name, entry, depth, visibility, function_at)
         return None
 
     def _earlier_return(
