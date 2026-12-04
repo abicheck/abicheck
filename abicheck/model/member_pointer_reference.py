@@ -4,11 +4,14 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import Literal, NamedTuple
 
 from .callback_noexcept import direct_function_indirection
 from .fundamental_type import is_fundamental_type_spelling
 from .signature_token_scan import _split_top_level_commas
+
+_NameResolver = Callable[[str], str | None]
 
 _QUALIFIED_NAME = r"(?:::)?[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*"
 _BUILTIN = r"[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*"
@@ -77,7 +80,13 @@ def _cv(spelling: str) -> str:
     return " ".join(word for word in ("const", "volatile") if word in words)
 
 
-def _atom(spelling: str, *, drop_cv: bool) -> tuple[str, str | None] | None:
+def _without_global_qualifier(name: str) -> str:
+    return name.removeprefix("::")
+
+
+def _atom(
+    spelling: str, resolve_name: _NameResolver, *, drop_cv: bool
+) -> tuple[str, str | None] | None:
     builtin = _builtin(spelling)
     if builtin is not None:
         if drop_cv:
@@ -88,7 +97,9 @@ def _atom(spelling: str, *, drop_cv: bool) -> tuple[str, str | None] | None:
     nominal = _NAMED_LEAF.fullmatch(spelling)
     if nominal is None:
         return None
-    name = nominal["name"].removeprefix("::")
+    name = resolve_name(nominal["name"])
+    if name is None:
+        return None
     qualifiers = (
         "" if drop_cv else _cv(f"{nominal['leading_cv']} {nominal['trailing_cv']}")
     )
@@ -96,13 +107,13 @@ def _atom(spelling: str, *, drop_cv: bool) -> tuple[str, str | None] | None:
 
 
 def _leaf(
-    spelling: str, *, by_value_argument: bool = False
+    spelling: str, resolve_name: _NameResolver, *, by_value_argument: bool = False
 ) -> tuple[str, str | None] | None:
     spelling = spelling.strip()
     indirect = _INDIRECT_LEAF.fullmatch(spelling)
     if indirect is None:
-        return _atom(spelling, drop_cv=by_value_argument)
-    target = _atom(indirect["target"], drop_cv=False)
+        return _atom(spelling, resolve_name, drop_cv=by_value_argument)
+    target = _atom(indirect["target"], resolve_name, drop_cv=False)
     if target is None:
         return None
     base, name = target
@@ -114,9 +125,11 @@ def _leaf(
     return f"{base} *{qualifiers}", name
 
 
-def _data_member_type(spelling: str) -> tuple[str, str | None] | None:
+def _data_member_type(
+    spelling: str, resolve_name: _NameResolver
+) -> tuple[str, str | None] | None:
     target, *pointers = spelling.split("*")
-    leaf = _atom(target.strip(), drop_cv=False)
+    leaf = _atom(target.strip(), resolve_name, drop_cv=False)
     if leaf is None or not pointers:
         return leaf
     base, name = leaf
@@ -127,7 +140,7 @@ def _data_member_type(spelling: str) -> tuple[str, str | None] | None:
 
 
 def _arguments(
-    spelling: str, *, allow_callback: bool = False
+    spelling: str, resolve_name: _NameResolver, *, allow_callback: bool = False
 ) -> tuple[str, tuple[str, ...]] | None:
     if spelling.strip() in {"", "void"}:
         return "", ()
@@ -138,14 +151,17 @@ def _arguments(
         if param == "..." and index == len(parameters) - 1:
             rendered.append(param)
             continue
-        leaf = _leaf(param, by_value_argument=True)
+        leaf = _leaf(param, resolve_name, by_value_argument=True)
         if leaf is not None:
             written, name = leaf
             rendered.append(written)
             if name is not None:
                 named_types.append(name)
         else:
-            if not allow_callback or (callback := _callback_argument(param)) is None:
+            if (
+                not allow_callback
+                or (callback := _callback_argument(param, resolve_name)) is None
+            ):
                 return None
             written, names = callback
             rendered.append(written)
@@ -153,12 +169,14 @@ def _arguments(
     return ", ".join(rendered), tuple(named_types)
 
 
-def _callback_argument(spelling: str) -> tuple[str, tuple[str, ...]] | None:
+def _callback_argument(
+    spelling: str, resolve_name: _NameResolver
+) -> tuple[str, tuple[str, ...]] | None:
     callback = direct_function_indirection(spelling)
     if callback is None:
         return None
-    leaf = _leaf(callback.result)
-    parameters = _arguments(callback.arguments)
+    leaf = _leaf(callback.result, resolve_name)
+    parameters = _arguments(callback.arguments, resolve_name)
     if leaf is None or parameters is None:
         return None
     base, name = leaf
@@ -209,10 +227,13 @@ def member_pointer_value_cv(spelling: str) -> MemberPointerValueCV | None:
 
 def direct_member_pointer_parameter(
     spelling: str,
+    *,
+    resolve_name: _NameResolver = _without_global_qualifier,
+    resolve_owner: _NameResolver = _without_global_qualifier,
 ) -> DirectMemberPointerParameter | None:
     """Read a supported member pointer with at most one outer indirection.
 
-    The caller must establish the owner and all named leaves. An unknown
+    The caller can supply declaration lookup for the owner and named leaves. An unknown
     outer array bound and positive fixed bounds stay in declarator order.
     A data member can also have ordinary pointer levels around a simple leaf,
     or be a pointer to a function with simple arguments and result.
@@ -236,16 +257,18 @@ def direct_member_pointer_parameter(
     match = method or array or callback_field or _DATA_PARAMETER.fullmatch(spelling)
     if match is None:
         return None
+    owner = resolve_owner(match["owner"])
+    if owner is None:
+        return None
     leaf = (
-        _data_member_type(match["base"])
+        _data_member_type(match["base"], resolve_name)
         if method is None and array is None and callback_field is None
-        else _leaf(match["base"])
+        else _leaf(match["base"], resolve_name)
     )
     if leaf is None:
         return None
     base, name = leaf
     named_types: tuple[str, ...] = (name,) if name is not None else ()
-    owner = match["owner"].removeprefix("::")
     outer = match["outer_ref"] or match["outer_pointer"] or ""
     value_cv = _cv(match["value_cv"]) if outer else ""
     pointer = f"{owner}::*" + (f"{value_cv} " if value_cv else "") + outer
@@ -256,7 +279,7 @@ def direct_member_pointer_parameter(
             owner, outer, f"{base} ({pointer}){bounds}", named_types
         )
     if callback_field is not None:
-        arguments = _arguments(callback_field["args"])
+        arguments = _arguments(callback_field["args"], resolve_name)
         if arguments is None:
             return None
         args, named_arguments = arguments
@@ -278,7 +301,7 @@ def direct_member_pointer_parameter(
         return DirectMemberPointerParameter(
             owner, outer, f"{base}{separator}{pointer}", named_types
         )
-    parsed_arguments = _arguments(method["args"], allow_callback=True)
+    parsed_arguments = _arguments(method["args"], resolve_name, allow_callback=True)
     if parsed_arguments is None:
         return None
     args, named_arguments = parsed_arguments
@@ -290,7 +313,7 @@ def direct_member_pointer_parameter(
     prototype = f"({pointer})({args}){suffix}"
     named_types += named_arguments
     if callback_result is not None:
-        callback_arguments = _arguments(callback_result["callback_args"])
+        callback_arguments = _arguments(callback_result["callback_args"], resolve_name)
         if callback_arguments is None:
             return None
         written, callback_names = callback_arguments

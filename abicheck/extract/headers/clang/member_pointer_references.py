@@ -34,7 +34,7 @@ class MemberPointerParameterFacts(TypedDict, total=False):
 
 
 class MemberPointerReferences:
-    """Resolve an AST alias or an earlier named type used at file scope."""
+    """Resolve an AST alias or an earlier named type in an ordinary namespace."""
 
     def __init__(self, root: dict[str, Any]) -> None:
         self._root = root
@@ -65,28 +65,36 @@ class MemberPointerReferences:
     def resolve_direct(
         self, spelling: str, function: dict[str, Any], scope: tuple[str, ...]
     ) -> DirectMemberPointerParameter | None:
-        if scope or function.get("parentDeclContextId"):
+        if function.get("parentDeclContextId"):
             return None
-        reference = direct_member_pointer_parameter(spelling)
-        if reference is None:
-            return None
+        return direct_member_pointer_parameter(
+            spelling,
+            resolve_name=lambda name: self._named_type(
+                name, function, scope, _NAMED_KINDS
+            ),
+            # Clang qualifies the member-pointer class even when its lack of a
+            # leading "::" would make that path relative in source.
+            resolve_owner=lambda name: self._named_type(
+                name, function, (), _RECORD_KINDS
+            ),
+        )
+
+    def _named_type(
+        self,
+        name: str,
+        function: dict[str, Any],
+        scope: tuple[str, ...],
+        kinds: set[str],
+    ) -> str | None:
         if not self._indexed:
             self._index_aliases()
-        if self._named_kinds.get(reference.owner) not in _RECORD_KINDS:
-            return None
         if self._lexical is None:
             self._lexical = LexicalDeclarationIndex(self._root)
-        return (
-            reference
-            if all(
-                name in self._named_kinds
-                and self._lexical.file_scope_name_visible(
-                    tuple(name.split("::")), function
-                )
-                for name in (reference.owner, *reference.named_types)
-            )
-            else None
-        )
+        path = self._lexical.visible_name_path(name, scope, function)
+        if path is None:
+            return None
+        resolved = "::".join(path)
+        return resolved if self._named_kinds.get(resolved) in kinds else None
 
     def resolve(
         self,
@@ -97,7 +105,10 @@ class MemberPointerReferences:
         by_value: bool = False,
     ) -> str | None:
         info = parameter.get("type", {})
-        spelling = info.get("desugaredQualType", info.get("qualType", ""))
+        written = info.get("qualType", "")
+        # Relative names must be resolved in their written scope. A desugared
+        # spelling can have dropped the original qualification.
+        spelling = written if scope else info.get("desugaredQualType", written)
         alias_id = info.get("typeAliasDeclId")
         if not alias_id and "::*" in spelling:
             direct = self.resolve_direct(spelling, function, scope)
@@ -121,22 +132,19 @@ class MemberPointerReferences:
                 if alias
                 else None
             )
-        if scope or function.get("parentDeclContextId"):
+        if function.get("parentDeclContextId"):
             return None
         match = _ALIAS_WRAPPER.fullmatch(spelling)
         if match is None or bool(match["pointer"]) != by_value:
             return None
-        name = tuple(match["alias"].removeprefix("::").split("::"))
-        named = self._direct.get(name)
-        if named is None:
-            return None
         if self._lexical is None:
             self._lexical = LexicalDeclarationIndex(self._root)
+        name = self._lexical.visible_name_path(match["alias"], scope, function)
+        if name is None or (named := self._direct.get(name)) is None:
+            return None
         alias_scope = name[:-1]
         if not self._lexical.file_scope_alias_visible(alias_scope, named, function):
             return None
-        if (alias_scope, name[-1]) not in self._lexical.bindings:
-            return None  # The alias is a class member, outside this lexical join.
         target = ast_inner(named)[0]
         qualifiers = (*match["before"].split(), *match["after"].split())
         if qualifiers:

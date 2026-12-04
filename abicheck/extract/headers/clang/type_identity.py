@@ -324,24 +324,26 @@ class TypeIdentityIndex:
 
     def _indirect_member_alias_owner(self, spelling: str, entry: _Decl) -> str | None:
         # Clang records no TypeAliasDecl ID beneath a pointer or reference.
-        # At file scope, a visible namespace alias can be joined by name.
-        if (
-            not self._named_direct_member_aliases
-            or entry.scope
-            or entry.node.get("parentDeclContextId")
+        # In ordinary namespaces, a visible alias can be joined by name.
+        if not self._named_direct_member_aliases or entry.node.get(
+            "parentDeclContextId"
         ):
             return None
         match = _INDIRECT_MEMBER_ALIAS.fullmatch(spelling)
         if match is None:
             return None
-        target = self._named_direct_member_aliases.get(
-            match["alias"].removeprefix("::")
-        )
-        if target is None:
-            return None
-        alias, owner = target
         if self._lexical_declarations is None:
             self._lexical_declarations = LexicalDeclarationIndex(self._root)
+        path = self._lexical_declarations.visible_name_path(
+            match["alias"], entry.scope, entry.node
+        )
+        if (
+            path is None
+            or (target := self._named_direct_member_aliases.get("::".join(path)))
+            is None
+        ):
+            return None
+        alias, owner = target
         return (
             owner
             if self._lexical_declarations.file_scope_alias_visible(

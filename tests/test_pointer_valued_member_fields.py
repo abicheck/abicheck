@@ -19,6 +19,7 @@ from abiforge.run.pointer_valued_member_fields import (
     parameter_type,
     replay,
 )
+from abiforge.run.single_factors import inspect, run
 from tests._abicheck_subprocess import abicheck_command
 from tests._callable_alias_reports import require_modern_clang
 
@@ -32,6 +33,8 @@ REPLAYS = [
     pytest.param(Variation.QUALIFICATION, "const &", id="qualification-const-lvalue"),
     pytest.param(Variation.CALLBACK, "", id="callback-value"),
     pytest.param(Variation.CALLBACK, "&", id="callback-lvalue"),
+    pytest.param(Variation.NAMESPACED_CALLBACK, "", id="namespaced-callback-value"),
+    pytest.param(Variation.NAMESPACED_CALLBACK, "&", id="namespaced-callback-lvalue"),
 ]
 
 
@@ -143,3 +146,79 @@ def test_pointer_valued_member_fields_live_and_saved(
                 parameter_type(a, indirection, variation=variation),
                 parameter_type(b, indirection, variation=variation),
             )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_namespaced_callback_respects_lexical_bindings(
+    tmp_path: Path, backend: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    require_modern_clang(tmp_path, monkeypatch)
+    if backend == "castxml" and not shutil.which("castxml"):
+        pytest.skip("CastXML is required")
+    header = tmp_path / "api.hpp"
+    header.write_text(
+        """\
+namespace types { struct Item { int marker; }; }
+namespace api { struct D {}; }
+namespace published {
+namespace imported { namespace types { struct Item { int marker; }; } }
+using namespace imported;
+extern "C" int unrooted(int (*::api::D::*)(types::Item) noexcept);
+extern "C" int rooted(int (*::api::D::*)(::types::Item) noexcept);
+}
+namespace later {
+extern "C" int earlier(int (*::api::D::*)(types::Item) noexcept);
+namespace types { struct Item { int marker; }; }
+}
+""",
+        encoding="utf-8",
+    )
+    library = tmp_path / "libprobe.so"
+    run(
+        [
+            "clang++",
+            "-std=c++20",
+            "-pedantic-errors",
+            "-shared",
+            "-fPIC",
+            "-s",
+            "-x",
+            "c++",
+            "-",
+            "-o",
+            library,
+        ],
+        tmp_path,
+        """\
+#include "api.hpp"
+static_assert(__is_same(decltype(&published::unrooted),
+  int (*)(int (*api::D::*)(published::imported::types::Item) noexcept)));
+static_assert(__is_same(decltype(&published::rooted),
+  int (*)(int (*api::D::*)(types::Item) noexcept)));
+static_assert(__is_same(decltype(&later::earlier),
+  int (*)(int (*api::D::*)(types::Item) noexcept)));
+namespace published {
+int unrooted(int (*::api::D::*)(types::Item) noexcept) { return 23; }
+int rooted(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
+}
+namespace later {
+int earlier(int (*::api::D::*)(::types::Item) noexcept) { return 23; }
+}
+""",
+    )
+    snapshot = inspect(
+        library,
+        header,
+        backend,
+        ["-std=c++20"],
+        castxml_compiler="clang++",
+        clang_compiler="clang++",
+    )
+    assert (
+        snapshot.function_map["unrooted"].params[0].resolved_member_pointer_type is None
+    )
+    for name in ("rooted", "earlier"):
+        assert snapshot.function_map[name].params[0].resolved_member_pointer_type == (
+            "int (*api::D::*)(types::Item) noexcept"
+        )

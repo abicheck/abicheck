@@ -12,6 +12,7 @@ inductive Variation where
   | depth
   | qualification
   | callback
+  | namespacedCallback
   deriving DecidableEq
 
 def parameterType (variation : Variation) (transport : Transport)
@@ -28,6 +29,10 @@ def parameterType (variation : Variation) (transport : Transport)
       (if state.1 then "const api::D::*" else "api::D::*") ++ outer
   | .callback =>
     "int (*api::D::*" ++ outer ++ ")(" ++ pointee ++ "::Item)" ++
+      (if state.1 then " noexcept" else "")
+  | .namespacedCallback =>
+    "int (*api::D::*" ++ outer ++ ")(" ++
+      (if state.2 then "published::first::Item)" else "first::Item)") ++
       (if state.1 then " noexcept" else "")
 
 -- In the qualification replay the bits describe const on the field pointer
@@ -53,7 +58,7 @@ def observeKey (variation : Variation) (transport : Transport)
       let kind := if direct then "PARAM_POINTEE_QUALIFIER_ADDED"
         else "PARAM_POINTEE_QUALIFIER_CHANGED"
       ⟨before, after, verdict, [[kind, "read_slot", before, after]], false, direct, []⟩
-    | .owner | .depth | .callback =>
+    | .owner | .depth | .callback | .namespacedCallback =>
       ⟨before, after, "BREAKING",
         [["FUNC_PARAMS_CHANGED", "read_slot", before, after]], false, false, []⟩
 
@@ -74,9 +79,10 @@ theorem changing_type_rejects_function_pointer (variation : Variation) (transpor
   cases variation <;> simp [observeKey, different]
 
 theorem callback_field_edit_rejects_direct_call (transport : Transport)
-    (key : Key) (different : key.1 ≠ key.2) :
-    (observeKey .callback transport false key).directClientAccepts = false := by
-  simp [observeKey, different]
+    (namespaced : Bool) (key : Key) (different : key.1 ≠ key.2) :
+    (observeKey (if namespaced then .namespacedCallback else .callback)
+      transport false key).directClientAccepts = false := by
+  cases namespaced <;> simp [observeKey, different]
 
 theorem mutable_lvalue_rejects_qualification_edit (key : Key) (different : key.1 ≠ key.2) :
     qualificationDirectCall .lvalue false key = false := by

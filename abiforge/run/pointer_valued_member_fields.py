@@ -66,13 +66,28 @@ struct D {
 }
 """
 )
+NAMESPACED_CALLBACK_HEADER = """#pragma once
+namespace first { struct Item { int marker; }; }
+namespace published {
+namespace first { struct Item { int marker; }; }
+namespace api { struct D { int unused; }; }
+}
+namespace api {
+struct D {
+  int (*callback00)(::first::Item){};
+  int (*callback01)(published::first::Item){};
+  int (*callback10)(::first::Item) noexcept{};
+  int (*callback11)(published::first::Item) noexcept{};
+};
+}
+"""
 CALLBACK_INITIALIZERS = """\
-  api::D object{
-    [](first::Item value) { return value.marker; },
-    [](second::Item value) { return value.marker; },
-    [](first::Item value) noexcept { return value.marker; },
-    [](second::Item value) noexcept { return value.marker; },
-  };
+  ::api::D object{{
+    [](::first::Item value) {{ return value.marker; }},
+    []({other} value) {{ return value.marker; }},
+    [](::first::Item value) noexcept {{ return value.marker; }},
+    []({other} value) noexcept {{ return value.marker; }},
+  }};
 """
 
 
@@ -81,9 +96,11 @@ class Variation(Enum):
     DEPTH = DEPTH_HEADER
     QUALIFICATION = QUALIFICATION_HEADER
     CALLBACK = CALLBACK_HEADER
+    NAMESPACED_CALLBACK = NAMESPACED_CALLBACK_HEADER
 
 
 TRANSPORTS = {"value": "", "lvalue": "&", "const-lvalue": "const &"}
+CALLBACK_VARIATIONS = {Variation.CALLBACK, Variation.NAMESPACED_CALLBACK}
 
 
 class Release(NamedTuple):
@@ -108,8 +125,13 @@ def _field(release: Release, variation: Variation) -> Field:
     if variation is Variation.QUALIFICATION:
         pointee = "const element::Item" if release.second else "element::Item"
         return Field("api::D", pointee, f"qual{release.suffix}", 1, release.alternate)
-    pointee = "second::Item" if release.second else "first::Item"
-    if variation is Variation.CALLBACK:
+    other = (
+        "published::first::Item"
+        if variation is Variation.NAMESPACED_CALLBACK
+        else "second::Item"
+    )
+    pointee = other if release.second else "first::Item"
+    if variation in CALLBACK_VARIATIONS:
         return Field("api::D", pointee, f"callback{release.suffix}", 1)
     deep = variation is Variation.DEPTH and release.alternate
     return Field(
@@ -127,6 +149,7 @@ def parameter_type(
     variation: Variation = Variation.OWNER,
     name: str = "",
     top_const: bool = False,
+    written: bool = False,
 ) -> str:
     field = _field(release, variation)
     declarator = f"{field.owner}::*{indirection}"
@@ -134,9 +157,13 @@ def parameter_type(
         declarator += " const"
     if name:
         declarator += f" {name}"
-    if variation is Variation.CALLBACK:
+    if variation in CALLBACK_VARIATIONS:
+        argument = field.pointee
+        if written and variation is Variation.NAMESPACED_CALLBACK:
+            declarator = f"::{declarator}"
+            argument = "first::Item" if release.second else "::first::Item"
         exception_spec = " noexcept" if release.alternate else ""
-        return f"int (*{declarator})({field.pointee}){exception_spec}"
+        return f"int (*{declarator})({argument}){exception_spec}"
     pointers = "*" * field.depth + ("const " if field.const_pointer else "")
     return f"{field.pointee} {pointers}{declarator}"
 
@@ -158,7 +185,7 @@ def build(
     for state in (Release(*bits) for bits in product((False, True), repeat=2)):
         alias = f"Field{state.suffix}"
         aliases.append(
-            f"using {alias} = {parameter_type(state, '', variation=variation)};\n"
+            f"using {alias} = {parameter_type(state, '', variation=variation, written=True)};\n"
         )
         slot = f"{alias} {indirection}".rstrip()
         aliases.append(f"using Slot{state.suffix} = {slot};\n")
@@ -168,9 +195,13 @@ def build(
         f"Field{suffix} {indirection}" if indirection else f"Field{suffix} const"
     )
     direct = parameter_type(
-        release, indirection, variation=variation, top_const=not indirection
+        release,
+        indirection,
+        variation=variation,
+        top_const=not indirection,
+        written=True,
     )
-    if variation is Variation.CALLBACK:
+    if variation in CALLBACK_VARIATIONS:
         literal = "true" if release.alternate else "false"
         direct = f"{direct.removesuffix(' noexcept')} noexcept({literal})"
     spelling = {
@@ -178,15 +209,24 @@ def build(
         Spelling.MEMBER_POINTER_ALIAS: aliased_member,
         Spelling.DIRECT: direct,
     }[release.spelling]
+    namespaced = variation is Variation.NAMESPACED_CALLBACK
+    scope_start = "namespace published {\n" if namespaced else ""
+    scope_end = "}\n" if namespaced else ""
     header.write_text(
-        variation.value + "".join(aliases) + f'extern "C" int {EXPORT}({spelling});\n',
+        variation.value
+        + scope_start
+        + "".join(aliases)
+        + f'extern "C" int {EXPORT}({spelling});\n'
+        + scope_end,
         encoding="utf-8",
     )
     field = _field(release, variation)
     selected_pointer = "*(object.*field)" if field.depth == 2 else "object.*field"
-    if variation is Variation.CALLBACK:
-        setup = CALLBACK_INITIALIZERS
-        result_expression = f"(object.*field)({field.pointee}{{23}})"
+    if variation in CALLBACK_VARIATIONS:
+        setup = CALLBACK_INITIALIZERS.format(
+            other="::published::first::Item" if namespaced else "::second::Item"
+        )
+        result_expression = f"(object.*field)(::{field.pointee}{{23}})"
     elif variation is Variation.QUALIFICATION:
         setup = (
             "  element::Item item{23};\n  api::D object{&item, &item, &item, &item};\n"
@@ -204,16 +244,19 @@ def build(
         [*cxx, "-shared", "-fPIC", "-s", "-o", library],
         root,
         '#include "api.hpp"\n'
+        + scope_start
         + f'extern "C" int {EXPORT}(Slot{suffix} field) {{\n'
         + setup
-        + f"  return {result_expression};\n}}\n",
+        + f"  return {result_expression};\n}}\n"
+        + scope_end,
     )
+    export = f"published::{EXPORT}" if namespaced else EXPORT
     run(
         [*cxx, "-L.", "-lprobe", "-o", "client"],
         root,
         '#include "api.hpp"\n#include <cstdio>\n'
-        + f"static_assert(__is_same(decltype(&{EXPORT}), int (*)({canonical})));\n"
-        + f'int main() {{ auto field = &{field.owner}::{field.name}; std::printf("%d\\n", {EXPORT}(field)); }}',
+        + f"static_assert(__is_same(decltype(&{export}), int (*)({canonical})));\n"
+        + f'int main() {{ auto field = &{field.owner}::{field.name}; std::printf("%d\\n", {export}(field)); }}',
     )
     if EXPORT not in {
         line.split()[-1]
@@ -250,12 +293,15 @@ def _source_accepts(
     *,
     typed: bool,
 ) -> bool:
+    export = (
+        f"published::{EXPORT}" if variation is Variation.NAMESPACED_CALLBACK else EXPORT
+    )
     if typed:
         param = parameter_type(old, indirection, variation=variation)
-        client = f"int (*frozen)({param}) = &{EXPORT};"
+        client = f"int (*frozen)({param}) = &{export};"
     else:
         param = parameter_type(old, indirection, variation=variation, name="field")
-        client = f"int call({param}) {{ return {EXPORT}(field); }}"
+        client = f"int call({param}) {{ return {export}(field); }}"
     result = run(
         [cc, f"-std={standard}", "-pedantic-errors", "-fsyntax-only", "-x", "c++", "-"],
         root,
@@ -369,7 +415,8 @@ def replay(
         "pointer_field": True,
         "varies_field_depth": variation is Variation.DEPTH,
         "field_qualification": variation is Variation.QUALIFICATION,
-        "callback_field": variation is Variation.CALLBACK,
+        "callback_field": variation in CALLBACK_VARIATIONS,
+        "namespaced_callback_field": variation is Variation.NAMESPACED_CALLBACK,
         "compiled_releases": len(releases),
         "executed_scenarios": len(rows),
         "compact_rows": [rows[pair] for pair in product(canonical, repeat=2)],
@@ -401,6 +448,12 @@ def main() -> None:
         dest="variation",
         action="store_const",
         const=Variation.CALLBACK,
+    )
+    variations.add_argument(
+        "--vary-namespaced-callback-field",
+        dest="variation",
+        action="store_const",
+        const=Variation.NAMESPACED_CALLBACK,
     )
     parser.set_defaults(variation=Variation.OWNER)
     parser.add_argument("--reduced", action="store_true")

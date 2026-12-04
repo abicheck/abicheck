@@ -938,12 +938,35 @@ cd formal/lean
 lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
 ```
 
+The fifth replay puts the C export in `published`. In this scope
+`first::Item` names the local record and `::first::Item` names a
+different global record of the same layout. The member-pointer owner
+stays at global `api::D` even though `published::api::D` also exists.
+Clang prints the member-pointer class with its declaration path, while
+the argument can keep its relative spelling. Both readers retain the
+actual owner and argument identities. The replay checks argument and
+`noexcept` edits independently and together for both transports.
+
+An explicitly anchored argument remains resolved in the presence of
+a local using-directive. When that directive supplies the relative
+argument, the readers leave the exact member-pointer type unrecorded.
+Within each of the 36 namespaced profiles, the Lean model proves the
+same minimum of 16 ordered pairs for the exact types and observations.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
 Joint edits to depth and owner, interactions between depth and const,
 field depths beyond two, and combinations of callback fields with
 other parameter transports or qualifiers require separate replays.
-The callback replay declares its C export at file scope. In a separate
-Clang 19 C++20 probe, placing that declaration inside a namespace still
-causes CastXML to miss the callback argument's namespace change.
+Relative names introduced through namespace aliases or using-declarations
+require separate lookup evidence.
+In a Clang 19 C++20 probe, retargeting either form between the two
+same-named records still gives `NO_CHANGE` with both readers.
 
 ## Loader and C++ runtime crosswalk
 

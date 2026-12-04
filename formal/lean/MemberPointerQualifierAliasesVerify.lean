@@ -47,11 +47,14 @@ def verify (receipt : Json) : Except String Unit := do
   let variesFieldDepth ← optionalBool receipt "varies_field_depth"
   let fieldQualification ← optionalBool receipt "field_qualification"
   let callbackField ← optionalBool receipt "callback_field"
+  let namespacedCallbackField ← optionalBool receipt "namespaced_callback_field"
   let (transport, constLvalue) ← pointerTransport receipt
   if (variesFieldDepth || fieldQualification || callbackField) && !pointerField then
     throw "field variation requires a pointer-valued data-member replay"
   if [variesFieldDepth, fieldQualification, callbackField].count true > 1 then
     throw "expected a single pointer-valued data-member variation"
+  if namespacedCallbackField && !callbackField then
+    throw "namespaced callback scope requires a callback field replay"
   if constLvalue && !fieldQualification then
     throw "const lvalue-reference transport requires a field qualification replay"
   if pointerField && (arrayMember || methodMember || unknownBound ||
@@ -78,6 +81,7 @@ def verify (receipt : Json) : Except String Unit := do
         let variation := if fieldQualification then
           AbiLean.PointerValuedMemberFields.Variation.qualification
         else if variesFieldDepth then .depth
+        else if namespacedCallbackField then .namespacedCallback
         else if callbackField then .callback
         else .owner
         fun transport => AbiLean.PointerValuedMemberFields.observe variation transport constLvalue

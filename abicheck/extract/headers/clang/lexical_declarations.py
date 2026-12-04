@@ -66,13 +66,27 @@ class LexicalDeclarationIndex:
             for depth in range(len(scope) + 1)
         )
 
-    def file_scope_name_visible(
-        self, name: tuple[str, ...], function: dict[str, Any]
-    ) -> bool:
-        """Check an ordinary namespace path at the parameter's declaration."""
+    def visible_name_path(
+        self, spelling: str, scope: tuple[str, ...], function: dict[str, Any]
+    ) -> tuple[str, ...] | None:
+        """Resolve a name through ordinary namespaces at the declaration point."""
         function_at = self.positions.get(id(function))
         if id(function) not in self.namespace_functions or function_at is None:
-            return False
+            return None
+        name = tuple(spelling.removeprefix("::").split("::"))
+        # A relative qualified name looks up only its first component outward.
+        # A closer binding blocks a fallback, even if we cannot resolve its tail.
+        for depth in range(0 if spelling.startswith("::") else len(scope), -1, -1):
+            base = scope[:depth]
+            if self.opaque.get(base, function_at) < function_at:
+                return None
+            binding = self.bindings.get((base, name[0]))
+            if binding is not None and binding[0] < function_at:
+                path = (*base, *name)
+                return path if self._path_visible(path, function_at) else None
+        return None
+
+    def _path_visible(self, name: tuple[str, ...], function_at: int) -> bool:
         for depth, part in enumerate(name):
             scope = name[:depth]
             if self.opaque.get(scope, function_at) < function_at:
