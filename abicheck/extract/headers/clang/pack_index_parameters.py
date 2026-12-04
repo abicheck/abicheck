@@ -26,25 +26,69 @@ _RETURN_DECLS = {"FunctionDecl", "CXXMethodDecl", "TypeAliasDecl", "TypedefDecl"
 _ORDERED_SCOPES = {"NamespaceDecl", "CXXRecordDecl", "RecordDecl"}
 
 
-def _declaration_order(root: dict[str, Any]) -> dict[int, int]:
-    """Preorder of ordinary declarations in the TU's lexical declaration lists."""
-    positions: dict[int, int] = {}
-    pending = [root]
-    while pending:
-        node = pending.pop()
-        if not isinstance(node, dict) or node.get("isImplicit"):
-            continue
+class _ReturnVisibility:
+    """Declaration positions and visible name introductions in ordinary namespaces."""
+
+    def __init__(self, root: dict[str, Any]) -> None:
+        self.positions: dict[int, int] = {}
+        self.namespace_functions: set[int] = set()
+        self.bindings: dict[tuple[tuple[str, ...], str], tuple[int, str | None]] = {}
+        self.opaque: dict[tuple[str, ...], int] = {}
+        pending: list[tuple[Any, tuple[str, ...] | None]] = [(root, ())]
+        position = 0
+        while pending:
+            node, scope = pending.pop()
+            if not isinstance(node, dict):
+                continue
+            kind = node.get("kind")
+            if node.get("isImplicit") and kind != "UsingShadowDecl":
+                continue
+            position += 1
+            name = node.get("name")
+            if kind in _RETURN_DECLS:
+                self.positions[id(node)] = position
+            if scope is not None:
+                self._record_binding(node, scope, position)
+            if kind in {"TranslationUnitDecl", "LinkageSpecDecl"}:
+                child_scope = scope
+            elif (
+                kind in _ORDERED_SCOPES
+                and name
+                and not node.get("isInline")
+                and not node.get("parentDeclContextId")
+            ):
+                child_scope = (
+                    (*scope, name)
+                    if scope is not None and kind == "NamespaceDecl"
+                    else None
+                )
+            else:
+                continue
+            pending.extend((child, child_scope) for child in reversed(ast_inner(node)))
+
+    def _record_binding(
+        self, node: dict[str, Any], scope: tuple[str, ...], position: int
+    ) -> None:
         kind = node.get("kind")
-        if kind in _RETURN_DECLS:
-            positions[id(node)] = len(positions)
-        elif kind in {"TranslationUnitDecl", "LinkageSpecDecl"} or (
-            kind in _ORDERED_SCOPES
-            and node.get("name")
-            and not node.get("isInline")
-            and not node.get("parentDeclContextId")
+        name = node.get("name")
+        if kind == "FunctionDecl":
+            self.namespace_functions.add(id(node))
+        if kind in {"ExportDecl", "ImportDecl", "UsingDirectiveDecl"} or (
+            kind == "NamespaceDecl" and (not name or node.get("isInline"))
         ):
-            pending.extend(reversed(ast_inner(node)))
-    return positions
+            # These can introduce unqualified bindings without a sibling
+            # declaration of that name at the point of lookup.
+            self.opaque.setdefault(scope, position)
+        if kind == "UsingShadowDecl":
+            target = node.get("target", {})
+            if isinstance(target, dict) and isinstance(
+                target_name := target.get("name"), str
+            ):
+                self.bindings.setdefault(
+                    (scope, target_name), (position, target.get("id"))
+                )
+        elif kind != "UsingDecl" and isinstance(name, str):
+            self.bindings.setdefault((scope, name), (position, None))
 
 
 class PackIndexAliases:
@@ -57,8 +101,10 @@ class PackIndexAliases:
         self.by_name: dict[str, str] = {}
         self.direct_returns: dict[str, str | PackIndexReturn] = {}
         self._return_decls: dict[str, _Decl] = {}
+        self._returns_by_id: dict[str, str | PackIndexReturn] = {}
+        self._return_names: set[str] = set()
         self._root = root
-        self._positions: dict[int, int] | None = None
+        self._visibility: _ReturnVisibility | None = None
         for alias in aliases:
             target = pack_index_alias_target(alias.node)
             resolved = (
@@ -71,11 +117,15 @@ class PackIndexAliases:
             name = qualified_name(alias)
             self.direct_returns[name] = resolved
             self._return_decls[name] = alias
+            self._return_names.add(name.rsplit("::", 1)[-1])
+            node_id = alias.node.get("id")
+            if isinstance(node_id, str):
+                self._returns_by_id[node_id] = resolved
             if target is None or alias.node.get("kind") != "TypeAliasDecl":
                 continue
             if not is_fundamental_type_spelling(target):
                 continue
-            if isinstance(node_id := alias.node.get("id"), str):
+            if isinstance(node_id, str):
                 self.by_id[node_id] = target
             self.by_name[name] = target
 
@@ -100,28 +150,63 @@ class PackIndexAliases:
                     return None
                 target = self.direct_returns.get(name.removeprefix("::"))
             else:
-                target = self._visible_local_return(name, entry)
+                target = self._visible_return(name, entry)
             qualifiers = tuple(before.split() + after.split())
             return wrap_pack_index_return(target, operator or "", qualifiers)
         return resolve_callback_return(spelling, self.by_name) if is_extern_c else None
 
-    def _visible_local_return(
-        self, name: str, entry: _Decl
+    def _visible_return(self, name: str, entry: _Decl) -> str | PackIndexReturn | None:
+        if name.rsplit("::", 1)[-1] not in self._return_names or entry.node.get(
+            "parentDeclContextId"
+        ):
+            return None
+        if self._visibility is None:
+            self._visibility = _ReturnVisibility(self._root)
+        visibility = self._visibility
+        function_at = visibility.positions.get(id(entry.node))
+        if function_at is None:
+            return None
+        local = self._earlier_return(
+            name, entry, len(entry.scope), visibility, function_at
+        )
+        if local is not None:
+            return local
+        if id(entry.node) not in visibility.namespace_functions:
+            return None
+
+        head, separator, _ = name.partition("::")
+        # A qualified name searches outward for its first component alone.
+        # Once it finds a binding, an outer lookalike cannot supply the tail.
+        # An explicit unqualified using-declaration in this namespace gives
+        # the target's actual alias ID through its implicit UsingShadowDecl.
+        for depth in range(len(entry.scope), -1, -1):
+            scope = entry.scope[:depth]
+            if visibility.opaque.get(scope, function_at) < function_at:
+                return None
+            binding = visibility.bindings.get((scope, head))
+            if binding is None or binding[0] >= function_at:
+                continue
+            if separator:
+                return self._earlier_return(name, entry, depth, visibility, function_at)
+            if depth == len(entry.scope) and (target := binding[1]) is not None:
+                return self._returns_by_id.get(target)
+            return None
+        return None
+
+    def _earlier_return(
+        self,
+        name: str,
+        entry: _Decl,
+        depth: int,
+        visibility: _ReturnVisibility,
+        function_at: int,
     ) -> str | PackIndexReturn | None:
-        # The function AST gives no binding for a written return name. A
-        # direct declaration in its own lexical scope wins before any lookup
-        # in an enclosing scope. Do not search outward or follow imports.
-        key = "::".join((*entry.scope, name))
+        key = "::".join((*entry.scope[:depth], name))
         alias = self._return_decls.get(key)
-        if alias is None or entry.node.get("parentDeclContextId"):
+        scope_path = entry.scope_path[:depth]
+        if alias is None or alias.scope_path[:depth] != scope_path:
             return None
-        if alias.scope_path[: len(entry.scope_path)] != entry.scope_path:
-            return None
-        if self._positions is None:
-            self._positions = _declaration_order(self._root)
-        alias_at = self._positions.get(id(alias.node))
-        function_at = self._positions.get(id(entry.node))
-        if alias_at is not None and function_at is not None and alias_at < function_at:
+        if visibility.positions.get(id(alias.node), function_at) < function_at:
             return self.direct_returns[key]
         return None
 

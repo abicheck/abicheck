@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import tempfile
+from enum import StrEnum
 from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
@@ -30,6 +31,13 @@ class Overload(NamedTuple):
 class OverloadSet(NamedTuple):
     owner: str
     overloads: tuple[Overload, Overload, Overload]
+    namespace: str = "api"
+
+
+class Lookup(StrEnum):
+    ANCHORED = "anchored"
+    RELATIVE = "relative"
+    NAMESPACE = "namespace"
 
 
 FREE = OverloadSet(
@@ -39,6 +47,30 @@ FREE = OverloadSet(
         Overload("probe(long)", "_ZN3api5probeEl", "long value", "api::probe(value)"),
         Overload("probe(char)", "_ZN3api5probeEc", "char value", "api::probe(value)"),
     ),
+)
+NESTED_FREE = OverloadSet(
+    "",
+    (
+        Overload(
+            "probe(short)",
+            "_ZN3api5inner5probeEs",
+            "short value",
+            "api::inner::probe(value)",
+        ),
+        Overload(
+            "probe(long)",
+            "_ZN3api5inner5probeEl",
+            "long value",
+            "api::inner::probe(value)",
+        ),
+        Overload(
+            "probe(char)",
+            "_ZN3api5inner5probeEc",
+            "char value",
+            "api::inner::probe(value)",
+        ),
+    ),
+    namespace="api::inner",
 )
 MEMBERS = OverloadSet(
     "Owner",
@@ -109,16 +141,14 @@ def compile_release(
     state: State,
     fixture: OverloadSet = FREE,
     *,
-    relative: bool = False,
+    lookup: Lookup = Lookup.ANCHORED,
 ) -> AbiSnapshot:
     root.mkdir()
     header, library = root / "api.hpp", root / "libprobe.so"
     short, long = (f"0 + {i}" if state.spelling else str(i) for i in state[:2])
-    types = (
-        ("types::ShortGrid *", "LongGrid *", "types::Keep *")
-        if relative
-        else ("::types::ShortGrid *", "::types::LongGrid *", "types::ShortGrid *")
-    )
+    types = ("::types::ShortGrid *", "::types::LongGrid *", "types::ShortGrid *")
+    if lookup != Lookup.ANCHORED:
+        types = ("types::ShortGrid *", "LongGrid *", "types::Keep *")
     declarations = [
         f"auto {overload.declarator} -> {target};"
         for overload, target in zip(fixture.overloads, types, strict=True)
@@ -133,7 +163,7 @@ using LongGrid = LongRow[];
 """
     scope_keyword = "struct" if fixture.owner else "namespace"
     scope_end = "};" if fixture.owner else "}"
-    if relative:
+    if lookup == Lookup.RELATIVE:
         global_types = "namespace types { using Keep = int; }"
         local_api = [
             declarations[-1],
@@ -144,6 +174,20 @@ using LongGrid = LongRow[];
         # The out-of-line control definition occurs after the nested types.
         # Preserve the type selected at the earlier declaration.
         definition_types = (*types[:2], "::types::Keep *")
+    elif lookup == Lookup.NAMESPACE:
+        global_types = (
+            f"namespace api::types {{\n{aliases}using Keep = ShortGrid;\n}}\n"
+            "namespace controls { using Keep = int; }"
+        )
+        local_api = [
+            "using ::api::types::LongGrid;",
+            *declarations[:2],
+            "namespace types = controls;",
+            declarations[-1],
+        ]
+        # The first return binds outside api::inner. Its definition must continue
+        # to use that type after the namespace alias shadows the outer name.
+        definition_types = ("::api::types::ShortGrid *", types[1], "::controls::Keep *")
     else:
         global_types = f"namespace types {{\n{aliases}}}"
         local_api = [
@@ -151,12 +195,21 @@ using LongGrid = LongRow[];
             *declarations,
         ]
         definition_types = types
-    qualifier = f"api::{fixture.owner}::" if fixture.owner else "api::"
+    qualifier = f"{fixture.namespace}::"
+    if fixture.owner:
+        qualifier += f"{fixture.owner}::"
     if fixture.owner:
         local_api = [f"struct {fixture.owner} {{", *local_api, "};"]
     header.write_text(
         "\n".join(
-            ["#pragma once", global_types, "namespace api {", *local_api, "}", ""]
+            [
+                "#pragma once",
+                global_types,
+                f"namespace {fixture.namespace} {{",
+                *local_api,
+                "}",
+                "",
+            ]
         ),
         encoding="utf-8",
     )
@@ -202,8 +255,10 @@ def replay(
     *,
     reduced: bool = False,
     fixture: OverloadSet = FREE,
-    relative: bool = False,
+    lookup: Lookup = Lookup.ANCHORED,
 ) -> dict:
+    if (lookup == Lookup.NAMESPACE) != (fixture == NESTED_FREE):
+        raise ValueError("namespace lookup requires the nested free-function fixture")
     standard = std_flag_for_driver(cc, STANDARD_BY_NAME[EDITION])
     if standard is None:
         raise ValueError(f"{cc} cannot select {EDITION}")
@@ -217,7 +272,7 @@ def replay(
             backend,
             state,
             fixture,
-            relative=relative,
+            lookup=lookup,
         )
         for state in states
     }
@@ -273,7 +328,7 @@ def replay(
         "compiler": run([cc, "--version"], root).stdout.splitlines()[0],
         "backend": backend,
         "scope": "member" if fixture.owner else "free",
-        "lookup": "relative" if relative else "anchored",
+        "lookup": lookup.value,
         "reference_scenarios": len(states) ** 2,
         "executed_scenarios": len(rows),
         "compact_rows": [rows[pair] for pair in canonical],
@@ -287,19 +342,33 @@ def main() -> None:
     parser.add_argument("--backend", choices=("clang", "castxml"), default="clang")
     parser.add_argument("--reduced", action="store_true")
     parser.add_argument("--members", action="store_true")
-    parser.add_argument("--relative", action="store_true")
+    lookup = parser.add_mutually_exclusive_group()
+    lookup.add_argument(
+        "--relative", dest="lookup", action="store_const", const=Lookup.RELATIVE
+    )
+    lookup.add_argument(
+        "--namespace-lookup",
+        dest="lookup",
+        action="store_const",
+        const=Lookup.NAMESPACE,
+    )
+    parser.set_defaults(lookup=Lookup.ANCHORED)
     args = parser.parse_args()
+    if args.members and args.lookup == Lookup.NAMESPACE:
+        parser.error("--namespace-lookup is available for free functions")
     with tempfile.TemporaryDirectory(
         prefix="abiforge-pack-index-overload-returns-"
     ) as tmp:
         fixture = MEMBERS if args.members else FREE
+        if args.lookup == Lookup.NAMESPACE:
+            fixture = NESTED_FREE
         receipt = replay(
             Path(tmp),
             args.cc,
             args.backend,
             reduced=args.reduced,
             fixture=fixture,
-            relative=args.relative,
+            lookup=args.lookup,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 

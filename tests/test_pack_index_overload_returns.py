@@ -12,6 +12,8 @@ from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.run.pack_index_overload_returns import (
     FREE,
     MEMBERS,
+    NESTED_FREE,
+    Lookup,
     OverloadSet,
     State,
     check_client_types,
@@ -22,29 +24,36 @@ from abiforge.run.pack_index_overload_returns import (
 from tests._abicheck_subprocess import abicheck_command
 from tests._callable_alias_reports import require_pack_index_standard
 
+_PROFILES = [
+    pytest.param(FREE, Lookup.ANCHORED, id="anchored-free"),
+    pytest.param(MEMBERS, Lookup.ANCHORED, id="anchored-members"),
+    pytest.param(FREE, Lookup.RELATIVE, id="relative-free"),
+    pytest.param(MEMBERS, Lookup.RELATIVE, id="relative-members"),
+    pytest.param(NESTED_FREE, Lookup.NAMESPACE, id="namespace-free"),
+]
+
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("fixture", [FREE, MEMBERS], ids=["free", "members"])
-@pytest.mark.parametrize("relative", [False, True], ids=["anchored", "relative"])
+@pytest.mark.parametrize(("fixture", "lookup"), _PROFILES)
 def test_pack_index_overload_return_schedule(
     tmp_path: Path,
     backend: str,
     fixture: OverloadSet,
-    relative: bool,
+    lookup: Lookup,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     require_pack_index_standard(tmp_path, backend, monkeypatch)
     compact_root = tmp_path / "compact"
     compact_root.mkdir()
-    full = replay(tmp_path, "clang++", backend, fixture=fixture, relative=relative)
+    full = replay(tmp_path, "clang++", backend, fixture=fixture, lookup=lookup)
     compact = replay(
         compact_root,
         "clang++",
         backend,
         reduced=True,
         fixture=fixture,
-        relative=relative,
+        lookup=lookup,
     )
     assert full["executed_scenarios"] == 64
     assert compact["executed_scenarios"] == 16
@@ -53,13 +62,12 @@ def test_pack_index_overload_return_schedule(
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("fixture", [FREE, MEMBERS], ids=["free", "members"])
-@pytest.mark.parametrize("relative", [False, True], ids=["anchored", "relative"])
+@pytest.mark.parametrize(("fixture", "lookup"), _PROFILES)
 def test_pack_index_overload_returns_live_and_saved(
     tmp_path: Path,
     backend: str,
     fixture: OverloadSet,
-    relative: bool,
+    lookup: Lookup,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     dialect = require_pack_index_standard(tmp_path, backend, monkeypatch)
@@ -75,7 +83,7 @@ def test_pack_index_overload_returns_live_and_saved(
     for name, state in states.items():
         root = roots[name]
         snapshot = compile_release(
-            root, "clang++", flag, backend, state, fixture, relative=relative
+            root, "clang++", flag, backend, state, fixture, lookup=lookup
         )
         save_snapshot(snapshot, root / "snapshot.json")
 

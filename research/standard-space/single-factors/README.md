@@ -3606,10 +3606,23 @@ are checked by compiling the actual declarations and client for all eight
 release spellings in each profile. The full and compact replays compare
 observations separately for each profile and frontend.
 
+With `--namespace-lookup`, two free-function overloads in `api::inner` use
+aliases from `api::types`. The first return finds `types::ShortGrid` through
+the enclosing namespace. The second uses `LongGrid` introduced by an explicit
+`using` declaration in `api::inner`. Direct Clang follows the imported
+alias's AST declaration ID. The control is declared after a local namespace
+alias named `types` appears. It always returns `int *` through that nearer
+binding, while the same-spelled `Keep` in the enclosing namespace changes
+with the pack. The compiler checks each type and import independently.
+This profile preserves the same two return observations and validates the
+same 16-row Lean schedule against all 64 comparisons.
+
 These runs cover declarations and ELF linkage on Linux x86-64 with Clang 19
-and 22 and the Clang and CastXML header readers. Clang lookup through enclosing
-scopes, imports, templates, and out-of-line definitions has separate coverage
-obligations, along with other target ABIs and runtime calling behavior.
+and 22 and the Clang and CastXML header readers. Clang's enclosing-scope
+lookup here is limited to qualified names in ordinary namespaces. Explicit
+imports use an unqualified name introduced in the function's own namespace.
+Using directives, class bases, templates and out-of-line definitions need
+separate evidence, along with other target ABIs and runtime calling behavior.
 
 ```sh
 python -m abiforge.run.pack_index_overload_returns pack-overload-returns.json --backend clang
@@ -3617,6 +3630,7 @@ python -m abiforge.run.pack_index_overload_returns pack-overload-returns-compact
 python -m abiforge.run.pack_index_overload_returns pack-member-returns.json --backend clang --members
 python -m abiforge.run.pack_index_overload_returns pack-relative-returns.json --backend clang --relative
 python -m abiforge.run.pack_index_overload_returns pack-relative-members.json --backend castxml --members --relative --reduced
+python -m abiforge.run.pack_index_overload_returns pack-namespace-returns.json --backend clang --namespace-lookup --reduced
 ```
 
 #### Pack-selected returns across method symbol replacement
