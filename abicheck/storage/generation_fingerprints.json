@@ -25,7 +25,7 @@
       "abicheck/extract/cache_dep_manifest.py": "7542e355161f8f9cb5e6c2c74402064e15e5bcb0ccee67429c99e74122a31080",
       "abicheck/extract/cache_digest_store.py": "c333f2bf9170d5c87c011f434d3638c944edf07e9670fd4cb84e2f73ac0775f1",
       "abicheck/extract/cache_header_scan.py": "04fc927afed680495c7f8112c230cf4f5d93966dd398a7472533648657eff994",
-      "abicheck/extract/cache_input_digest.py": "96bd4e555741e4d9dba100e2dcd3e0772dada625b307b9b9ca74a347a9e26755",
+      "abicheck/extract/cache_input_digest.py": "2f9e77d2badc544ac1ec1baa11ab3c6e8a6fbda917196817976cfa5b8c9549ac",
       "abicheck/extract/castxml_compiler_emulation.py": "da713be283b31c31ab8c4c5486f0c70d4adf403365f630f88b718589ed03f763",
       "abicheck/extract/castxml_header_compat.py": "8d754cf6c1f15ad1b219c2bdccfa32171d34c364728c5c1a9b34d7ab79d48cf6",
       "abicheck/extract/compile_header_inputs.py": "38655d35c5309694ebf12be60e5e4fcd3fa5c8ea7eb8a73a9b4ab2fcf46338b9",
@@ -283,9 +283,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "97277bd2623106f5c3b846fa7ba3e0d3468d3c959b6873f157638bc893e277a6",
+    "fingerprint": "2396fb852c5a58637e2bda7271f23b8ef3121d3d85b627ebab49c096fa69ee24",
     "generation": 131,
-    "reason": "Follow compiler-linked type aliases from concrete template base specializations"
+    "reason": "cache_input_digest: a run's own output files are left out of cache-key include-root digests; no extracted fact or snapshot content changes"
   },
   "resolver": {
     "files": {
