@@ -66,7 +66,6 @@ __all__ = [
     "build_manifest",
     "entry_valid",
     "depfile_args",
-    "fallback_manifest",
     "note",
     "parse_depfile",
     "recall",
@@ -279,23 +278,6 @@ def build_manifest(
     absent = frozenset(c for c in candidates - files.keys() if not os.path.lexists(c))
     flush_digest_store()
     return DepManifest(files, absent, {})
-
-
-def fallback_manifest(
-    search_dirs: Iterable[str], project_roots: Iterable[str | Path] = ()
-) -> DepManifest:
-    """The identity for a parse whose frontend wrote no depfile.
-
-    The system directories enter by spelling only (they are already in the
-    key): hashing every file under them made such a dump walk whole SDK
-    trees (the Windows SDK and MSVC include dirs hold tens of thousands of
-    files) on every lookup, recorded in ``known-gaps.md``. The project
-    include *roots* get their full content digest here, because the key
-    folds only the names of their non-header files
-    (`cache_input_digest.root_digest`) and no depfile says which were read.
-    """
-    del search_dirs
-    return DepManifest(trees=project_root_trees(project_roots))
 
 
 def project_root_trees(project_roots: Iterable[str | Path]) -> dict[str, str]:

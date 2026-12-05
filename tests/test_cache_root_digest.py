@@ -25,6 +25,16 @@ def _root(tmp_path: Path) -> Path:
     return root
 
 
+def _no_depfile_manifest(roots: list[Path]) -> cdm.DepManifest:
+    deps = cdm.ParseDeps(enabled=False, project_roots=roots)
+    try:
+        manifest = deps.manifest(search_dirs=("/usr/include",), exclude=lambda _: False)
+    finally:
+        deps.close()
+    assert manifest is not None
+    return manifest
+
+
 REWRITTEN = ["report.json", "out.abi.json.zst", "build.log", "sub/notes.md", "x.sarif"]
 
 
@@ -82,7 +92,7 @@ def test_a_file_valued_include_still_digests_its_content(tmp_path: Path) -> None
 def test_a_parse_without_a_depfile_records_full_root_content(tmp_path: Path) -> None:
     root = _root(tmp_path)
     (root / "report.json").write_text("1")
-    manifest = cdm.fallback_manifest(["/usr/include"], [root, root / "api.h"])
+    manifest = _no_depfile_manifest([root, root / "api.h"])
     assert set(manifest.trees) == {str(root)}
     assert cdm.verify(manifest)
     (root / "report.json").write_text("2")
@@ -123,7 +133,7 @@ def test_fallback_validation_sees_a_run_output_rewrite(tmp_path: Path) -> None:
     out = root / "detail.inc"
     out.write_text("int a;")
     with excluding_run_outputs([out]):
-        manifest = cdm.fallback_manifest([], [root])
+        manifest = _no_depfile_manifest([root])
         out.write_text('{"snapshot": 1}')
         assert not cdm.verify(manifest)
 

@@ -238,7 +238,7 @@ def root_digest(root: Path | str) -> str:
     they are rewritten. A parse that did read such a file lists it in its
     depfile, so the entry's dependency manifest validates it; a parse with
     no depfile records this root's full :func:`tree_digest` instead
-    (:func:`~.cache_dep_manifest.fallback_manifest`).
+    (:class:`~.cache_dep_manifest.ParseDeps`'s no-depfile witness).
     """
     return _tree_digest(root, listing_only=_LISTED_ONLY_SUFFIXES)
 
