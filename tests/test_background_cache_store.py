@@ -66,3 +66,17 @@ def test_a_failed_fork_falls_back_inline(monkeypatch):
     with bs.background_stores():
         bs.run_store(lambda: ran.append(1))
     assert ran == [1]
+
+
+@linux_only
+def test_a_failing_child_and_a_vanished_child_leave_nothing_pending(monkeypatch):
+    monkeypatch.delenv(bs.BACKGROUND_ENV, raising=False)
+    monkeypatch.setattr(bs.threading, "active_count", lambda: 1)
+
+    def boom() -> None:
+        raise RuntimeError("store failed")
+
+    with bs.background_stores():
+        bs.run_store(boom)
+        bs._PENDING.append(2**22 + 7)  # not our child: waitpid raises ChildProcessError
+    assert bs._PENDING == []
