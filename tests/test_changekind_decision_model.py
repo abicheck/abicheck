@@ -2,7 +2,7 @@
 
 The BFS (``check_changekind_decision.py``) is an independent transcription of
 the TLA+ spec. Pinned here: the MC subset's constants match the registry, the
-reachable state count matches TLC's (385152 for ChangeKindDecision_ok.cfg),
+reachable state count matches TLC's (321956 for ChangeKindDecision_ok.cfg),
 every seeded mutant is caught by the invariant it targets, and every real fold
 edge passes the model on its own.
 """
@@ -48,7 +48,7 @@ def test_mc_subset_constants_are_the_registry_values() -> None:
 
 def test_mc_subset_holds_with_tlc_state_count() -> None:
     n, inv, _ = chk.mc_model("none").check()
-    assert (n, inv) == (385152, None)
+    assert (n, inv) == (321956, None)
 
 
 @pytest.mark.parametrize(
@@ -148,8 +148,11 @@ def test_tla_fixture_is_the_python_fixture_edge_for_edge() -> None:
 
 @pytest.mark.parametrize("mode", chk.MODES)
 def test_only_breaks_accept_lifts_an_acknowledged_break_off_the_gate(mode: str) -> None:
-    """Acknowledge keeps gating in the default mode; Accept exists only under
-    ``breaks: accept`` and only for an API_BREAK or BREAKING finding."""
+    """Acknowledge keeps gating in the default mode. Under ``breaks: accept``
+    an acknowledged API_BREAK or BREAKING finding is accepted and leaves the
+    gate; it never stays acknowledged-and-gating, as
+    ``policy/disposition_acknowledgment`` records it NON_GATING (review,
+    2026-12-05). Any other acknowledged finding still gates."""
     m = chk.mc_model("none", n_findings=1)
     marks: dict[int, set[str]] = {}
     for s in m.initial_states():
@@ -166,9 +169,7 @@ def test_only_breaks_accept_lifts_an_acknowledged_break_off_the_gate(mode: str) 
                 assert done[7] == chk.LEGACY_EXIT[expected]
     for rank, seen in marks.items():
         acceptable = mode == "accept" and rank in chk.ACCEPTABLE_RANKS
-        assert seen == (
-            {"acknowledged", "accepted"} if acceptable else {"acknowledged"}
-        )
+        assert seen == ({"accepted"} if acceptable else {"acknowledged"})
     assert set(marks) >= {1, 3, 4}
 
 
@@ -207,6 +208,17 @@ def test_only_a_replay_pair_folds_one_for_one(
     assert _most_folds_into_one(m, ("a", "a", "b")) == folded
 
 
+def test_catalog_restated_replay_pair_still_folds_one_for_one() -> None:
+    """concept_constraint_changed/concept_tightened is a RESTATEMENTS entry
+    (its verdicts differ, so it leaves Twins) yet a REPLAY_TWINS pair: one
+    header copy absorbs one replay copy (review, 2026-12-05)."""
+    d, s = "concept_constraint_changed", "concept_tightened"
+    assert (d, s) in chk.RESTATEMENTS and (d, s) in chk.replay_twin_edges()
+    m = chk.catalog_pair_model(d, s)
+    assert (d, s) not in m.twins and (d, s) in m.replay_pairs
+    assert _most_folds_into_one(m, (d, d, s)) == 1
+
+
 def test_catalog_elf_only_pair_absorbs_every_copy() -> None:
     """The real ELF-only/visibility pair sits on two tiers (binary, header),
     yet ``finding_dedup`` drops every ELF-only copy of the symbol; only
@@ -227,7 +239,6 @@ def test_every_replay_twin_fold_is_one_for_one_in_the_catalog_model() -> None:
     checked = 0
     for d, s in chk.replay_twin_edges():
         m = chk.catalog_pair_model(d, s)
-        if (d, s) in m.twins:  # not a RESTATEMENTS entry
-            assert (d, s) in m.replay_pairs
-            checked += 1
+        assert (d, s) in m.replay_pairs  # RESTATEMENTS entries included
+        checked += 1
     assert checked

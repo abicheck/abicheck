@@ -30,7 +30,8 @@
      header-tier partner, a dedup-category pair, registry variant_of /
      same_event_as / subsumed_by. A fold along a Twins pair drops one copy of
      ONE fact; a fold along a DropEdges pair outside Twins drops a consequence.
-   - ReplayPairs \subseteq Twins are the REPLAY_TWINS pairs, which the runtime
+   - ReplayPairs are the REPLAY_TWINS pairs (a RESTATEMENTS pair stays one,
+     though it leaves Twins), which the runtime
      pairs one for one (source_replay_twins._pair_one_twin). Other Twins folds,
      such as an ELF-only removal into its visibility partner, absorb every copy.
    TwinVerdictEqual: a same-fact fold keeps a survivor whose verdict equals the
@@ -110,11 +111,12 @@ Reclassify(f, r) ==
               ELSE facts
   /\ UNCHANGED <<phase, kindOf, gone, survivor, exit, mode>>
 
-(* An acknowledgment records intent and keeps gating; only an acknowledgment
-   in the explicit acceptance mode (breaks: accept) lifts the finding off the
-   gate. *)
+(* An acknowledgment records intent and keeps gating. Under the explicit
+   acceptance mode (breaks: accept), acknowledging an acceptable break IS
+   accepting it (policy/disposition_acknowledgment), so that case is Accept. *)
 Acknowledge(f) ==
   /\ phase = "policy" /\ f \notin gone /\ disp[f] = "none"
+  /\ ~(mode = "accept" /\ eff[f] \in AcceptableRanks)
   /\ disp' = [disp EXCEPT ![f] = "acknowledged"]
   /\ UNCHANGED <<phase, kindOf, facts, gone, survivor, eff, exit, mode>>
 

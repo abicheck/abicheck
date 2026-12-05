@@ -14,7 +14,7 @@ or from the seven-kind subset MC_ChangeKindDecision.tla fixes for TLC.
     python3 formal/tla/check_changekind_decision.py --mutant escalate
     python3 formal/tla/check_changekind_decision.py --catalog-pairs # real edges
 
-TLC on ChangeKindDecision_ok.cfg finds 385152 distinct states; this BFS must
+TLC on ChangeKindDecision_ok.cfg finds 321956 distinct states; this BFS must
 find the same number for the MC subset (tests/test_changekind_decision_model.py).
 """
 
@@ -150,8 +150,12 @@ class Model:
                 (a, b) for a, b in self.twins if self.tier_of[a] != self.tier_of[b]
             )
         )
-        if not self.replay_pairs <= self.twins:
-            raise ValueError("replay_pairs must be a subset of twins")
+        # A replay pair need not be in twins: RESTATEMENTS take a pair out of
+        # twins (verdict equality) but not out of one-for-one pairing.
+        if not self.replay_pairs <= self.twins | self.edges | {
+            (b, a) for a, b in self.edges
+        }:
+            raise ValueError("replay_pairs must be twins or fold edges")
         unknown = set(invariants) - set(INVARIANTS)
         if unknown:
             raise ValueError(f"unknown invariants {sorted(unknown)}")
@@ -235,10 +239,11 @@ class Model:
                         ex,
                         mode,
                     )
-                marks = ["acknowledged"]
-                if mode == "accept" and eff[f] in ACCEPTABLE_RANKS:
-                    marks.append("accepted")
-                for mark in marks:
+                # Under breaks: accept, acknowledging an acceptable break IS
+                # accepting it (disposition_acknowledgment): it cannot stay
+                # acknowledged-and-gating.
+                eligible = mode == "accept" and eff[f] in ACCEPTABLE_RANKS
+                for mark in ("accepted",) if eligible else ("acknowledged",):
                     yield (
                         phase,
                         kinds,
@@ -551,8 +556,14 @@ def catalog_pair_model(d: str, s: str, n: int = 3) -> Model:
     sub = {d: ranks[d], s: ranks[s]}
     tw = {p for p in twins if set(p) <= set(sub)}
     replay = {q for e in replay_twin_edges() for q in (e, e[::-1])}
+    pair = {(d, s), (s, d)}
     return Model(
-        n, sub, {(d, s)}, tier_of=catalog_tiers(sub), twins=tw, replay_pairs=tw & replay
+        n,
+        sub,
+        {(d, s)},
+        tier_of=catalog_tiers(sub),
+        twins=tw,
+        replay_pairs=pair & replay,
     )
 
 
