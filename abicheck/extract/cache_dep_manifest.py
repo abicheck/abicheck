@@ -42,6 +42,7 @@ while it is open, so the whole-snapshot dump cache can store their union.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import tempfile
@@ -64,6 +65,7 @@ __all__ = [
     "DepManifest",
     "ParseDeps",
     "build_manifest",
+    "entry_gate",
     "entry_valid",
     "depfile_args",
     "note",
@@ -390,11 +392,17 @@ def read_sidecar(entry: Path) -> DepManifest | None:
 def entry_valid(entry: Path) -> bool:
     """The lookup gate: *entry* has a manifest and every file in it is
     unchanged. A passing manifest is remembered for :func:`recall`."""
+    return entry_gate(entry) is not None
+
+
+def entry_gate(entry: Path) -> Callable[[], bool] | None:
+    """:func:`entry_valid`, returning ``None`` for a miss, else a check bound
+    to the manifest verified now -- not to whatever sidecar later replaces it."""
     manifest = read_sidecar(entry)
     if manifest is None or not verify(manifest):
-        return False
+        return None
     remember(str(entry), manifest)
-    return True
+    return functools.partial(verify, manifest)
 
 
 # --------------------------------------------------------------------------

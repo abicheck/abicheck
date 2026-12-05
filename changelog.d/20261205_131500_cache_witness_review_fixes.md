@@ -14,3 +14,7 @@
 - The in-process AST handoff carries its parse's own dependency check, so
   a self-healed (C to C++) parse whose disk entry sits under another key is
   still revalidated before reuse.
+- A header AST loaded from disk and handed to the next consumer is now checked
+  against the dependency manifest that was valid when it was loaded, not the
+  current sidecar. A newer AST published under the same key can no longer
+  validate a stale handoff.

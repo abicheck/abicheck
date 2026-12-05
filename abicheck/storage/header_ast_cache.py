@@ -706,11 +706,12 @@ def load_cached_ast(
     *,
     memoize: bool = True,
     on_disk_load: Callable[[Any], Any] | None = None,
-    entry_valid: Callable[[Path], bool] | None = None,
+    entry_gate: Callable[[Path], Callable[[], bool] | None] | None = None,
 ) -> Any | None:
     """Return a previously-parsed AST for (*backend*, *key*), or ``None``.
 
-    *entry_valid* -- the entry's gate beyond its key; ``False`` is a miss.
+    *entry_gate* -- the entry's gate beyond its key: ``None`` is a miss, else
+    a check bound to the dependencies just verified, which gates the memo.
 
     *cache_path* is the caller's own already-resolved :func:`_cache_path`
     result, not recomputed here -- callers that patch ``_cache_path`` in
@@ -764,7 +765,8 @@ def load_cached_ast(
         return slot[2]
     # A derived-artifact consumer gets the entry's path before anything is
     # read (the parse avoided is the point); a stale entry's forms are gone.
-    if entry_valid is not None and not entry_valid(cache_path):
+    bound = None if entry_gate is None else entry_gate(cache_path)
+    if entry_gate is not None and bound is None:
         cache_integrity.evict_with_derived(cache_path)  # stale, with its forms
     superseded = offer_derived_ast_source(cache_path, is_cache_entry=True)
     if superseded is not None:
@@ -794,6 +796,5 @@ def load_cached_ast(
         root = on_disk_load(root)
     ast_parse_exclusions.attach_parse_exclusions(root, cache_path)
     if memoize:
-        check = None if entry_valid is None else (lambda: entry_valid(cache_path))
-        store_cached_ast(key, backend, root, still_valid=check)
+        store_cached_ast(key, backend, root, still_valid=bound)
     return root

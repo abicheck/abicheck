@@ -403,7 +403,7 @@ def clang_header_dump(
         cached,
         memoize=_memoize,
         on_disk_load=materialize_locations,
-        entry_valid=cache_dep_manifest.entry_valid,
+        entry_gate=cache_dep_manifest.entry_gate,
     )
     if _cached_result is not None:
         manifest = cache_dep_manifest.recall(str(cached), cached)
