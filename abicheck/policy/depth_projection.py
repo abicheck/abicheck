@@ -92,10 +92,8 @@ plus its own ``constant_entity_ids`` sidecar (cleared together
 unconditionally, same reasoning), ``python_api``,
 ``from_headers``, ``semantic_ir`` (kept with DWARF-derived declarations at
 the joint structural evidence floor), and ``surface_graph`` (the
-header-only semantic graph; since ADR-063 Phase 10 a *pack-less*
-snapshot's ``surface_graph`` is also its L5 evidence, so
-:func:`project_snapshot_to_depth` drops it below
-``source`` too whenever no pack survives), ``contract`` (an ADR-050
+header-only semantic graph and L5 fallback, dropped below ``source`` when
+no pack survives), ``contract`` (an ADR-050
 ``ExtractionContract`` computed from the same header-scope/compile-context
 inputs this module discards — left alone, it can still make
 ``checker.compare()`` raise a scope/profile mismatch error from two sides'
@@ -382,10 +380,7 @@ def _strip_header_and_above_evidence(
         snap.declarations.variables = [*variables_b, *extra_variables]
     # A DWARF-sourced pair's declarations are already binary-depth facts --
     # a debug subprogram's signature, a hidden-but-defined function's
-    # visibility -- so they stay as the binary-only dump recorded them:
-    # projecting a binary-only dump to `binary` is the identity.
-
-    # Preserve canonical occurrences with DWARF declarations. Rebuilding
+    # visibility -- so they and their canonical occurrences stay intact. Rebuilding
     # typedefs through the legacy adapter can change which field findings
     # fold into a typedef retarget even when the DWARF evidence is unchanged.
     if dwarf_sourced:
