@@ -1086,7 +1086,14 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"GLIBCXX_DUAL_ABI_CHANGED"}),
         # Symbols alone show the old names gone; a tool that pairs by demangled
         # name sees std::__cxx11::basic_string become std::basic_string instead.
-        any_of=(_REMOVED | {"FUNC_PARAMS_CHANGED", "FUNC_RETURN_CHANGED"},),
+        # A stripped header dump parses the unchanged header at the default
+        # ABI, so it still declares the __cxx11 name: "declared, no longer
+        # exported" (FUNC_VISIBILITY_CHANGED) is the true reading there, as for
+        # rebuild_against_libcxx and the dialect renames.
+        any_of=(
+            _REMOVED
+            | {"FUNC_PARAMS_CHANGED", "FUNC_RETURN_CHANGED", "FUNC_VISIBILITY_CHANGED"},
+        ),
         precondition=_libstdcxx,
         rebuild=_with(cxx11_abi=0),
         needs_libstdcxx=True,
