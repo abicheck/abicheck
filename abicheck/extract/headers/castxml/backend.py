@@ -361,7 +361,14 @@ def castxml_dump(
             )
             return produced, produced_meta[-1]
 
-        root, selected_meta = run_ast_acquisition("castxml", key, _produce)
+        root, selected_meta = run_ast_acquisition(
+            "castxml",
+            key,
+            _produce,
+            still_valid=lambda _got: cache_dep_manifest.entry_still_current(
+                store.path(key)
+            ),
+        )
         served = store.path(key)
         cache_dep_manifest.note(cache_dep_manifest.recall(str(served), served))
         if _selected_meta_out is not None:

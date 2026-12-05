@@ -357,6 +357,7 @@ def clang_header_dump(
                 _expected_acquisition_key=key,
                 run_ast=run_ast,
             ),
+            lambda got: cache_dep_manifest.entry_still_current(_entry_path(got)),
         )
         # Served from the request's table, a result names its dependencies
         # only through the entry it was stored as.

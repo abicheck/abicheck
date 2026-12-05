@@ -395,8 +395,15 @@ class AstAcquisitionScope:
                 self._ungrouped.pop(lookup, None)
 
     def run(
-        self, backend: str, key: str, producer: Callable[[], _T], group: Any = None
+        self,
+        backend: str,
+        key: str,
+        producer: Callable[[], _T],
+        group: Any = None,
+        still_valid: Callable[[_T], bool] | None = None,
     ) -> _T:
+        """*still_valid* gates a result this call did not produce itself: one
+        whose inputs changed since is discarded and acquired again."""
         lookup = (backend, key)
         with self._lock:
             if group is not None:
@@ -436,19 +443,22 @@ class AstAcquisitionScope:
                 # The producer was cancelled because *its* request's dump
                 # failed, not because this waiter gave up. This waiter still
                 # needs the value, so acquire it again as leader or follower.
-                return self.run(backend, key, producer, group=group)
+                return self.run(backend, key, producer, group, still_valid)
             except FutureTimeoutError:
-                if future.done():
-                    return cast("_T", future.result())
-                # Do not cancel the shared producer: another member may still
-                # need it.  The waiter's own request deadline is nevertheless
-                # authoritative and must bound queue time as well as compiler
-                # time.
-                left_after = deadline.remaining()
-                raise deadline.DeadlineExceeded(
-                    left_after if left_after is not None else 0.0
-                )
-            deadline.check()
+                if not future.done():
+                    # Do not cancel the shared producer: another member may
+                    # still need it. The waiter's own deadline still bounds
+                    # queue time as well as compiler time.
+                    left_after = deadline.remaining()
+                    raise deadline.DeadlineExceeded(
+                        left_after if left_after is not None else 0.0
+                    ) from None
+                result = future.result()
+            else:
+                deadline.check()
+            if still_valid is not None and not still_valid(result):
+                self.discard_result(backend, key, result)
+                return self.run(backend, key, producer, group, still_valid)
             return cast("_T", result)
         try:
             result = produce_ast_once_across_processes(backend, key, producer, group)
@@ -515,7 +525,11 @@ def ast_acquisition_scope() -> Iterator[AstAcquisitionScope]:
 
 
 def run_ast_acquisition(
-    backend: str, key: str, producer: Callable[[], _T], group: Any = None
+    backend: str,
+    key: str,
+    producer: Callable[[], _T],
+    group: Any = None,
+    still_valid: Callable[[_T], bool] | None = None,
 ) -> _T:
     """Run *producer* once per request and effective AST cache key.
 
@@ -549,7 +563,7 @@ def run_ast_acquisition(
     scope = _ast_acquisition_scope.get()
     if scope is None:
         return producer()
-    return scope.run(backend, key, producer, group=group)
+    return scope.run(backend, key, producer, group, still_valid)
 
 
 def run_ast_acquisition_offering_entry(
@@ -557,6 +571,7 @@ def run_ast_acquisition_offering_entry(
     key: str,
     entry_path: Path | Callable[[_T], Path],
     producer: Callable[[], _T],
+    still_valid: Callable[[_T], bool] | None = None,
 ) -> _T:
     """:func:`run_ast_acquisition` for a producer whose result is ``(ast, ...)``.
 
@@ -577,7 +592,7 @@ def run_ast_acquisition_offering_entry(
         return producer()
 
     while True:
-        result = run_ast_acquisition(backend, key, _tracked)
+        result = run_ast_acquisition(backend, key, _tracked, None, still_valid)
         if ran or not carries_superseded_ast(result):
             break
         # Served another consumer's derived answer: its `derived_ast_scope`
@@ -713,38 +728,22 @@ def load_cached_ast(
     *entry_gate* -- the entry's gate beyond its key: ``None`` is a miss, else
     a check bound to the dependencies just verified, which gates the memo.
 
-    *cache_path* is the caller's own already-resolved :func:`_cache_path`
-    result, not recomputed here -- callers that patch ``_cache_path`` in
-    their own module namespace (as several tests do) must have that
-    override actually govern the disk path this function reads, which a
-    second, independent ``_cache_path`` call from this module could not see.
+    *cache_path* is the caller's resolved :func:`_cache_path`, so a caller's
+    (or test's) patched ``_cache_path`` governs the path read here.
 
     *on_disk_load* -- applied only to a tree decoded from disk, before it is
-    memoized (clang passes ``materialize_locations``; storage cannot import
-    ``extract``).
+    memoized (clang's ``materialize_locations``; storage cannot import extract).
 
-    *memoize* -- ``False`` for a caller that is itself the *final* consumer
-    of this AST (the header-graph attach step, when the primary snapshot
-    pass used ``castxml`` and never wrote a memo entry of its own): a disk
-    hit there has no further same-thread reader to hand off to, so setting
-    this thread's slot would just hold a potentially multi-GB tree for no
-    benefit (Codex review). The primary snapshot pass's own call keeps the
-    default ``True`` -- that write *is* the intended handoff
-    :func:`store_cached_ast`'s docstring describes.
+    *memoize* -- ``False`` for the *final* consumer of this AST (the
+    header-graph attach after a castxml primary pass): it has no same-thread
+    reader to hand off to, so the slot would only hold a multi-GB tree. The
+    primary pass keeps ``True``, the handoff :func:`store_cached_ast` describes.
 
-    Checks this thread's own pending slot first (see :data:`_ast_memo_slot`'s
-    own docstring) -- consuming it only when its ``(backend, key)`` matches
-    the request (a mismatch means this thread's slot holds something
-    unrelated, e.g. a stale leftover from an earlier, differently-shaped
-    call in a reused worker thread; left alone rather than guessed at) --
-    falling back to the on-disk cache, deadline-checked the same way the
-    original inline disk-cache read was (once before the parse, so an
-    already-exceeded deadline skips it, and once after, since parsing a
-    huge cached AST can itself eat the rest of the budget). A
-    corrupt/unreadable cache file is evicted, same as before.
-
-    A slot hit is deadline-checked too, so ``--budget`` is enforced on every
-    path out of this function (the disk-hit contract of PR #591).
+    Consumes this thread's pending slot (:data:`_ast_memo_slot`) only when
+    its ``(backend, key)`` matches -- a mismatch is an unrelated leftover,
+    left alone -- else reads the disk cache, evicting a corrupt entry. Every
+    path is deadline-checked (before a read and after decoding a huge tree),
+    so ``--budget`` holds on all of them (the disk-hit contract of PR #591).
     """
     slot = _ast_memo_slot.value
     check = _ast_memo_slot.still_valid  # inputs the key does not cover

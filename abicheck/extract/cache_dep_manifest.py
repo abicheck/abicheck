@@ -66,6 +66,7 @@ __all__ = [
     "ParseDeps",
     "build_manifest",
     "entry_gate",
+    "entry_still_current",
     "entry_valid",
     "depfile_args",
     "note",
@@ -269,11 +270,13 @@ def build_manifest(
         if exclude(dep):
             continue
         try:
+            # Digest first: an edit landing before or during the read still
+            # leaves a timestamp at or after the parse start, checked next.
+            files[dep] = file_digest(dep)
             if started_ns is not None:
                 st = os.stat(dep)
                 if max(st.st_mtime_ns, st.st_ctime_ns) >= started_ns:
                     return None
-            files[dep] = file_digest(dep)
         except OSError:
             return None
         candidates.update(_shadow_candidates(dep, dirs))
@@ -393,6 +396,14 @@ def entry_valid(entry: Path) -> bool:
     """The lookup gate: *entry* has a manifest and every file in it is
     unchanged. A passing manifest is remembered for :func:`recall`."""
     return entry_gate(entry) is not None
+
+
+def entry_still_current(entry: Path) -> bool:
+    """For a result served from the request's acquisition table: whether the
+    manifest recorded for the *entry* it was stored as still holds. A result
+    with no known manifest stays shared, as before it could be checked."""
+    manifest = recall(str(entry), entry)
+    return manifest is None or verify(manifest)
 
 
 def entry_gate(entry: Path) -> Callable[[], bool] | None:

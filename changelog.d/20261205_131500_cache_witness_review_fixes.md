@@ -18,3 +18,8 @@
   against the dependency manifest that was valid when it was loaded, not the
   current sidecar. A newer AST published under the same key can no longer
   validate a stale handoff.
+- An AST shared through the request's acquisition table is re-checked
+  against its dependency manifest before each hand-out. A stale one is
+  discarded and parsed again.
+- A dependency edited while its digest is being taken no longer produces
+  a manifest: the timestamp check now runs after the digest.

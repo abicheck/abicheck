@@ -28,11 +28,19 @@ from abicheck.extract.headers.clang.backend import clang_header_dump
 from abicheck.storage import cache_integrity, header_ast_cache as dumper_cache
 
 
+@pytest.mark.parametrize("handoff", ["memo-slot", "acquisition-table"])
 @pytest.mark.parametrize("depfile", [False, True], ids=["root-witness", "depfile"])
 @pytest.mark.parametrize("edit", [False, True])
 def test_a_self_healed_memo_handoff_revalidates_its_dependencies(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, edit: bool, depfile: bool
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    edit: bool,
+    depfile: bool,
+    handoff: str,
 ) -> None:
+    """Both in-request handoffs -- the thread's memo slot and the request's
+    acquisition table -- serve a parse to a later consumer of the same key;
+    each must re-check the parse's dependencies first."""
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     monkeypatch.setattr(compiler_driver, "clang_available", lambda *a, **k: True)
     monkeypatch.setattr(toolchain, "_detect_cpp_headers", lambda *a, **k: False)
@@ -60,8 +68,14 @@ def test_a_self_healed_memo_handoff_revalidates_its_dependencies(
     strict.expect(argv_matches=_lang("c"), returns=c_fails, label="C attempt")
     strict.expect(argv_matches=_lang("c++"), returns=_cxx_ok, label="C++ retry")
     runner = _as_runner(strict)
-    with dumper_cache.ast_memoize_scope():
-        clang_header_dump([header], [inc], memoize=True, run_ast=runner)
+    memo = handoff == "memo-slot"
+    scope = (
+        dumper_cache.ast_memoize_scope()
+        if memo
+        else dumper_cache.ast_acquisition_scope()
+    )
+    with scope:
+        clang_header_dump([header], [inc], memoize=memo, run_ast=runner)
         strict.assert_exhausted()
         if edit:  # stale handoff: the follow-up re-parses, healing again
             table.write_text("2, an included non-header changed\n")
@@ -121,3 +135,36 @@ def test_a_disk_loaded_handoff_is_bound_to_the_manifest_it_was_loaded_with(
         publish({"ast": "B"})
         again = dumper_cache.load_cached_ast("k", "clang", entry, entry_gate=gate)
     assert again == {"ast": "B"}
+
+
+@pytest.mark.parametrize("valid", [True, False])
+def test_the_acquisition_table_re_acquires_a_result_that_is_no_longer_valid(
+    valid: bool,
+) -> None:
+    produced: list[int] = []
+    checked: list[int] = []
+
+    def producer() -> int:
+        produced.append(len(produced))
+        return produced[-1]
+
+    def still_valid(result: int) -> bool:
+        checked.append(result)
+        return valid
+
+    with dumper_cache.ast_acquisition_scope():
+        first = dumper_cache.run_ast_acquisition(
+            "castxml", "k", producer, None, still_valid
+        )
+        second = dumper_cache.run_ast_acquisition(
+            "castxml", "k", producer, None, still_valid
+        )
+        third = dumper_cache.run_ast_acquisition(
+            "castxml", "k", producer, None, still_valid
+        )
+    # The producer's own result is never checked against itself; a shared one
+    # is, and a failed check replaces it with a fresh acquisition.
+    assert first == 0
+    assert (second, third) == ((0, 0) if valid else (1, 2))
+    assert produced == ([0] if valid else [0, 1, 2])
+    assert checked == ([0, 0] if valid else [0, 1])
