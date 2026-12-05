@@ -90,11 +90,11 @@ changes on a header-derived snapshot are still caught independently through
 the untouched ``snap.dwarf`` fields, never through these), ``constants``
 plus its own ``constant_entity_ids`` sidecar (cleared together
 unconditionally, same reasoning), ``python_api``,
-``from_headers``, ``semantic_ir`` and ``surface_graph`` (both L2+
-header-AST/header-graph facts, gated the same as ``from_headers`` —
-``_attach_header_graph``'s own docstring: "the header-only (L2) semantic
-graph"; since ADR-063 Phase 10 a *pack-less* snapshot's ``surface_graph`` is
-also its L5 evidence, so :func:`project_snapshot_to_depth` drops it below
+``from_headers``, ``semantic_ir`` (kept with DWARF-derived declarations at
+the joint structural evidence floor), and ``surface_graph`` (the
+header-only semantic graph; since ADR-063 Phase 10 a *pack-less*
+snapshot's ``surface_graph`` is also its L5 evidence, so
+:func:`project_snapshot_to_depth` drops it below
 ``source`` too whenever no pack survives), ``contract`` (an ADR-050
 ``ExtractionContract`` computed from the same header-scope/compile-context
 inputs this module discards — left alone, it can still make
@@ -385,12 +385,16 @@ def _strip_header_and_above_evidence(
     # visibility -- so they stay as the binary-only dump recorded them:
     # projecting a binary-only dump to `binary` is the identity.
 
+    # Preserve canonical occurrences with DWARF declarations. Rebuilding
+    # typedefs through the legacy adapter can change which field findings
+    # fold into a typedef retarget even when the DWARF evidence is unchanged.
     if dwarf_sourced:
         for t in snap.declarations.types:
             t.origin = ScopeOrigin.UNKNOWN
         for e in snap.declarations.enums:
             e.origin = ScopeOrigin.UNKNOWN
     else:
+        snap.semantic_ir = None
         snap.declarations.types = []
         snap.declarations.enums = []
         snap.declarations.typedefs = {}
@@ -439,7 +443,6 @@ def _strip_header_and_above_evidence(
     snap.declarations.constant_entity_ids = {}
     snap.from_headers = False
     snap.python_api = None
-    snap.semantic_ir = None
     # `_attach_header_graph`'s own docstring: "the header-only (L2) semantic graph" -- an L2 fact like the others above,
     # not the L4/L5 `build_source.source_graph` this function leaves untouched.
     snap.surface_graph = None
