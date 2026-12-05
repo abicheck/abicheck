@@ -501,6 +501,7 @@ def clang_header_dump(
                     *compiler_search_dirs(clang_bin, cpp=cur_fcpp),
                 ),
                 exclude=lambda dep: dep == agg_name,
+                project_roots=(*headers, *extra_includes, *extra_hash_dirs),
             )
             if result.returncode == 0
             else None

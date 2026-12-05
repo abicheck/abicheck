@@ -756,20 +756,6 @@ A GCC 14 MinGW cross-build confirmed that a client linked to the old DLL's expor
   **Status (re-verified 2026-10-09 at `456989f`): OPEN.** The per-member header evidence is still stored once per member. abicheck/storage/import_bundle_facts.py:107 still has _BUNDLE_FACTS_SCHEMA_VERSION = 3, so it still refuses schema 4.
   <!-- no-canary: storage-size residual (per-member header copies); measured, not asserted -->
 
-#### Any file written under an include root invalidates the snapshot and header-AST caches (2026-12-05)
-
-**Status (2026-12-05): PARTIAL.** Project include roots enter both cache keys
-by the content of *every* file under them (ADR-062 D11), so a log, report or
-snapshot written beside the headers changes the key and the next run misses.
-`dump` now leaves its own `-o` file out of those digests
-(`extract.cache_input_digest.excluding_run_outputs`); before that, `dump -H
-dir/api.h -o dir/out.json` never hit its cache (20 s per run instead of 8 s on
-a 190 MB snapshot). Still open: `compare -o` reports and unrelated files. The
-general fix is to key project roots by spelling and validate them through the
-dependency manifest, as system directories already are; that needs a
-quote-include shadowing check the manifest does not have yet.
-<!-- no-canary: cache-key scope residual; the fixed case is pinned by tests/test_cache_key_excludes_run_outputs.py -->
-
 #### Interpreter startup dominates a small-input CLI run
 
 **Status (2026-11-08): PARTIAL.** Root command implementations now load on demand.

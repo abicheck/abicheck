@@ -277,17 +277,26 @@ def build_manifest(
     return DepManifest(files, absent, {})
 
 
-def fallback_manifest(search_dirs: Iterable[str]) -> DepManifest:
-    """The identity for a parse whose frontend wrote no depfile: the system
-    directories by spelling only (they are already in the key), no content.
+def fallback_manifest(
+    search_dirs: Iterable[str], project_roots: Iterable[str | Path] = ()
+) -> DepManifest:
+    """The identity for a parse whose frontend wrote no depfile.
 
-    Hashing every file under them instead made such a dump walk whole SDK
+    The system directories enter by spelling only (they are already in the
+    key): hashing every file under them made such a dump walk whole SDK
     trees (the Windows SDK and MSVC include dirs hold tens of thousands of
-    files) on every lookup. This reverts that case to the pre-manifest
-    behaviour, recorded in ``docs/contribute/known-gaps.md``.
+    files) on every lookup, recorded in ``known-gaps.md``. The project
+    include *roots* get their full content digest here, because the key
+    folds only the names of their non-header files
+    (`cache_input_digest.root_digest`) and no depfile says which were read.
     """
     del search_dirs
-    return DepManifest()
+    trees = {}
+    for root in project_roots:
+        if os.path.isdir(root):
+            trees[os.fspath(root)] = tree_digest(root)
+    flush_digest_store()
+    return DepManifest(trees=trees)
 
 
 def verify(manifest: DepManifest | None) -> bool:
@@ -331,11 +340,15 @@ class ParseDeps:
         return depfile_args(self.depfile) if self.enabled else []
 
     def manifest(
-        self, *, search_dirs: Iterable[str], exclude: Callable[[str], bool]
+        self,
+        *,
+        search_dirs: Iterable[str],
+        exclude: Callable[[str], bool],
+        project_roots: Iterable[str | Path] = (),
     ) -> DepManifest | None:
         deps = read_depfile(self.depfile) if self.enabled else None
         if deps is None:
-            return fallback_manifest(search_dirs)
+            return fallback_manifest(search_dirs, project_roots)
         return build_manifest(
             deps, search_dirs=search_dirs, exclude=exclude, started_ns=self.started_ns
         )

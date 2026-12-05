@@ -60,6 +60,7 @@ __all__ = [
     "excluding_run_outputs",
     "env_include_material",
     "file_digest",
+    "root_digest",
     "flush_digest_store",
     "parse_include_search_dirs",
     "search_dirs_material",
@@ -213,6 +214,36 @@ def tree_digest(root: Path | str) -> str:
     digest is a property of the tree's content, and the caller decides
     whether the root's own spelling is part of its key.
     """
+    return _tree_digest(root, listing_only=frozenset())
+
+
+#: Suffixes whose files enter :func:`root_digest` by name only. Their content
+#: is never read by a header-reading Python pass (those walk
+#: ``CACHE_HEADER_SUFFIXES``); a parse that ``#include``s one records it in
+#: the entry's dependency manifest, which validates its content instead.
+_LISTED_ONLY_SUFFIXES = frozenset(
+    ".json .zst .gz .xz .bz2 .zip .log .txt .md .html .xml .sarif .csv .o .obj "
+    ".a .so .dll .dylib .lib .pdb .pyc .tmp .lock".split()
+)
+
+
+def root_digest(root: Path | str) -> str:
+    """Key material for a project include root (ADR-062 D11, 2026-12 note).
+
+    Like :func:`tree_digest` -- every file's relative path, so a file that
+    appears or disappears still changes the key -- except that a file with
+    a suffix in :data:`_LISTED_ONLY_SUFFIXES` enters by name only. Reports,
+    logs and snapshots written beside the headers (a ``compare -o``, a
+    ``dump -o`` of an earlier run) then no longer change the key each time
+    they are rewritten. A parse that did read such a file lists it in its
+    depfile, so the entry's dependency manifest validates it; a parse with
+    no depfile records this root's full :func:`tree_digest` instead
+    (:func:`~.cache_dep_manifest.fallback_manifest`).
+    """
+    return _tree_digest(root, listing_only=_LISTED_ONLY_SUFFIXES)
+
+
+def _tree_digest(root: Path | str, *, listing_only: frozenset[str]) -> str:
     p = Path(root)
     try:
         if p.is_file():
@@ -235,13 +266,17 @@ def tree_digest(root: Path | str) -> str:
         children = [
             parts for parts in children if join(absolute_base, *parts) not in outputs
         ]
+    splitext = os.path.splitext
     for parts in children:
         h.update(sep.join(parts).encode("utf-8", "surrogateescape"))
         h.update(b"\x00")
+        if listing_only and splitext(parts[-1])[1].lower() in listing_only:
+            h.update(b"listed\x00")
+            continue
         h.update(_marked_digest(join(base, *parts)).encode())
         h.update(b"\x00")
     flush_digest_store()
-    return "dir:" + h.hexdigest()
+    return ("root:" if listing_only else "dir:") + h.hexdigest()
 
 
 def parse_include_search_dirs(stderr: str) -> list[str]:

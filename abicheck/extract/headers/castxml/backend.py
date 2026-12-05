@@ -450,6 +450,7 @@ def castxml_dump(
         manifest = parse_deps.manifest(
             search_dirs=compiler_search_dirs(cc_bin, cpp=final_force_cpp),
             exclude=is_aggregate_file,
+            project_roots=(*headers, *extra_includes, *extra_hash_dirs),
         )
         cache_dep_manifest.note(manifest)
         if manifest is not None:
