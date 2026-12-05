@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: Apache-2.0
+"""A comparison starts at most one ``c++filt`` per batch, never one per name.
+
+On a 2,500-class library the L0 export check built
+``qualified_name_table`` before any detector had batch-demangled the
+names, and started 7,500 ``c++filt`` processes, about 30% of the compare.
+Invariant: the number of processes does not grow with the number of
+names. Oracle: a count of real ``c++filt`` invocations, taken at the
+subprocess boundary rather than from the cache's own bookkeeping.
+"""
+
+from __future__ import annotations
+
+import shutil
+
+import pytest
+
+from abicheck import demangle
+from abicheck.compare.demangle_warm import (
+    comparison_mangled_names,
+    warm_demangle_cache,
+)
+from abicheck.compare.template_surface import qualified_name_table
+from abicheck.model import AbiSnapshot, Function, Variable, Visibility
+from abicheck.model.elf_facts import ElfMetadata, ElfSymbol
+
+pytestmark = pytest.mark.skipif(
+    shutil.which("c++filt") is None, reason="needs binutils c++filt"
+)
+
+
+def _mangled(i: int, tag: str) -> str:
+    leaf = f"{tag}f{i}"
+    return f"_ZN3lib{len(leaf)}{leaf}Ei"
+
+
+def _snapshot(n: int, tag: str, *, name_is_symbol: bool) -> AbiSnapshot:
+    """*n* functions whose names need demangling: the bare leaf a header
+    dump records, or (the L0 symbols-only view) the symbol itself."""
+    functions = [
+        Function(
+            name=_mangled(i, tag) if name_is_symbol else f"{tag}f{i}",
+            mangled=_mangled(i, tag),
+            return_type="int",
+            visibility=Visibility.ELF_ONLY if name_is_symbol else Visibility.PUBLIC,
+        )
+        for i in range(n)
+    ]
+    leaf = f"{tag}v"
+    variables = [Variable(name=leaf, mangled=f"_ZN3lib{len(leaf)}{leaf}E", type="int")]
+    elf = ElfMetadata(symbols=[ElfSymbol(name=f.mangled) for f in functions])
+    return AbiSnapshot(
+        library="libw.so",
+        version="1",
+        functions=functions,
+        variables=variables,
+        elf=elf,
+    )
+
+
+@pytest.fixture
+def spawns(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    demangle._reset_demangle_batch_cache()
+    monkeypatch.setattr(demangle, "_cxxfilt_import_confirmed_missing", True)
+    calls: list[int] = []
+    real = demangle._run_cppfilt
+
+    def counting(cmd, names):
+        calls.append(len(names))
+        return real(cmd, names)
+
+    monkeypatch.setattr(demangle, "_run_cppfilt", counting)
+    yield calls
+    demangle._reset_demangle_batch_cache()
+
+
+@pytest.mark.parametrize("n", [1, 40, 320])
+@pytest.mark.parametrize("name_is_symbol", [False, True])
+def test_qualified_name_table_demangles_in_one_batch(spawns, n, name_is_symbol):
+    snap = _snapshot(n, f"q{n}{int(name_is_symbol)}", name_is_symbol=name_is_symbol)
+    table = qualified_name_table(snap)
+    assert len(spawns) <= 1
+    # The names are the demangled, namespace-qualified spellings.
+    tag = f"q{n}{int(name_is_symbol)}"
+    assert {table[id(f)] for f in snap.declarations.functions} == {
+        f"lib::{tag}f{i}(int)" for i in range(n)
+    }
+
+
+@pytest.mark.parametrize("n", [1, 40, 320])
+def test_after_the_warm_no_single_name_lookup_starts_a_process(spawns, n):
+    old = _snapshot(n, f"o{n}", name_is_symbol=False)
+    new = _snapshot(n, f"n{n}", name_is_symbol=True)
+    warm_demangle_cache(old, new)
+    assert len(spawns) == 1
+    for name in comparison_mangled_names(old, new):
+        assert demangle.demangle(name) is not None
+        assert demangle.demangle_one_batched(name) is not None
+    assert len(spawns) == 1
+
+
+def test_warm_collects_declarations_and_exports_once(spawns):
+    snap = _snapshot(5, "c", name_is_symbol=False)
+    names = comparison_mangled_names(snap, snap, None)
+    assert len(names) == len(set(names)) == 6  # 5 functions + 1 variable
+
+
+def test_warm_is_skipped_when_names_outnumber_the_cache(spawns, monkeypatch):
+    monkeypatch.setattr(demangle, "_BATCH_CACHE_MAX", 3)
+    warm_demangle_cache(_snapshot(5, "s", name_is_symbol=False))
+    assert spawns == []
+
+
+def test_warm_is_skipped_in_reference_mode(spawns, monkeypatch):
+    monkeypatch.setenv("ABICHECK_REFERENCE_MODE", "1")
+    warm_demangle_cache(_snapshot(5, "r", name_is_symbol=False))
+    assert spawns == []
