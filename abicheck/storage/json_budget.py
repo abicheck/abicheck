@@ -187,6 +187,8 @@ def _within_budget(raw: bytes, max_container_nodes: int) -> bool:
         end = min(pos + _FAST_PATH_CHUNK, size)
         if end < size and raw.count(b'"', pos, end) % 2:
             end = raw.index(b'"', end) + 1
+            if end - pos > 2 * _FAST_PATH_CHUNK:
+                return False  # a long string: the token loop stays bounded
         parts = raw[pos:end].split(b'"')
         pos = end
         tokens += len(parts) // 2

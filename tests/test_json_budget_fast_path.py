@@ -186,3 +186,27 @@ def test_over_budget_payload_is_rejected_after_one_chunk(monkeypatch):
     raw = b"[" + b",".join([b'"s"'] * 100_000) + b"]"
     assert not jb._within_budget(raw, 10)
     assert len(seen) == 1
+
+
+@pytest.mark.parametrize("budget", [5, 10**6])
+def test_a_long_string_across_a_chunk_end_does_not_grow_the_chunk(monkeypatch, budget):
+    """A string crossing a chunk end may extend that chunk only up to twice
+    the chunk size; a longer one goes to the token loop rather than
+    copying the whole string into the fast path (review follow-up)."""
+    import abicheck.storage.json_budget as jb
+
+    sizes: list[int] = []
+    real = jb.Counter
+
+    def counting(words):
+        sizes.append(len(words))
+        return real(words)
+
+    monkeypatch.setattr(jb, "_FAST_PATH_CHUNK", 64)
+    monkeypatch.setattr(jb, "Counter", counting)
+    raw = b"[" + b"0," * 20 + b'"' + b"x" * 10_000 + b'"]'
+    assert not jb._within_budget(raw, budget)
+    assert sum(sizes) <= 64
+    assert _outcome(check_json_container_budget, raw, budget) == _outcome(
+        _check_token_by_token, raw, budget
+    )
