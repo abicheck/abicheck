@@ -299,7 +299,7 @@
       "abicheck/model/fundamental_type.py": "c97bb2038bafedf3f21e5819df1d8e1be5bf97adbbb0fca5a16f49287b0aec0a",
       "abicheck/model/type_spelling_resolve.py": "88cdf4eb73070a87e1b806ac1629e58375caca113e9ef7e07331d6ac0e018974",
       "abicheck/policy/use_case_reachability.py": "e21d1b32773ce42e458ec8dfe34d86c3a5c48732a829b4e985ec739cae594bc1",
-      "abicheck/post_processing_reachability.py": "4417bfaf3c44e9963a54c862c3f3b9e355175755049c35b29f14a77d66e7e6b1",
+      "abicheck/post_processing_reachability.py": "72834fb3631babdfa165a2d894c713d659c67db98646b4c0cef4dca108e1396b",
       "abicheck/storage/native_identity_aliases.py": "061e634659b371f1688cfcd4845fdcbe6147b9c2cfddaa4285dd34c757ca80ef",
       "abicheck/type_reachability.py": "1fe18d38eef5ebed444a3aac59247f72bbef677755652be333cb631dceaeb0c2",
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
@@ -307,9 +307,9 @@
       "abicheck/workflows/compare/resolve.py": "812d01feb2c557e04aaa8643ad883998474ea6522fa390709d89d965f41e5a4c",
       "abicheck/workflows/elf_dependency_resolver.py": "69cdd9d8129410f824768fdc67ab14b2836761552fe300b63ebb0e290ee3a0b5"
     },
-    "fingerprint": "a4d5f148d15b244c6b2d1b9b8eb6c66c93ab9a993cf167243b8911958b74e3a6",
+    "fingerprint": "0c9646b870e0db166de85b7f35724663d8b20e00f75b9bfff4d203cc62fa2acd",
     "generation": 6,
-    "reason": "Reconcile private constructors with complete ELF exports by parsing both declaration and export parameter lists."
+    "reason": "clang AST tail adds -fno-delayed-template-parsing: no effect off MSVC targets; on MSVC it only fills template bodies, which the source tier records under the unshipped source generation 22"
   },
   "source": {
     "files": {

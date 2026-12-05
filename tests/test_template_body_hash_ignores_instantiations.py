@@ -16,6 +16,7 @@ import subprocess
 
 import pytest
 
+from abicheck._compiler_options import clang_ast_dump_tail
 from abicheck.buildsource.source_extractors.clang_nodes import _subtree_hash
 
 pytestmark = pytest.mark.integration
@@ -42,14 +43,25 @@ _CASES = [
 ]
 
 
-def _template_hash(source: str, tmp_path) -> str:
+@pytest.fixture(params=[None, "x86_64-pc-windows-msvc"], ids=["host", "msvc"])
+def target(request) -> str | None:
+    """The host triple, and MSVC's, whose clang delays template body parsing."""
+    return request.param
+
+
+def _template_hash(source: str, tmp_path, target: str | None = None) -> str:
     clang = shutil.which("clang++")
     if clang is None:
         pytest.skip("clang++ not installed")
     src = tmp_path / "t.cpp"
     src.write_text(source)
     out = subprocess.run(
-        [clang, "-std=c++17", "-fsyntax-only", "-Xclang", "-ast-dump=json", str(src)],
+        [
+            clang,
+            *([f"--target={target}"] if target else []),
+            "-std=c++17",
+            *clang_ast_dump_tail(str(src)),
+        ],
         capture_output=True,
         check=True,
         text=True,
@@ -66,12 +78,13 @@ def _template_hash(source: str, tmp_path) -> str:
 
 @pytest.mark.parametrize(("old", "new", "changed"), _CASES)
 def test_template_hash_follows_the_pattern_only(
-    old: str, new: str, changed: bool, tmp_path
+    old: str, new: str, changed: bool, target: str | None, tmp_path
 ) -> None:
     (tmp_path / "a").mkdir()
     (tmp_path / "b").mkdir()
     assert (
-        _template_hash(old, tmp_path / "a") != _template_hash(new, tmp_path / "b")
+        _template_hash(old, tmp_path / "a", target)
+        != _template_hash(new, tmp_path / "b", target)
     ) == changed
 
 

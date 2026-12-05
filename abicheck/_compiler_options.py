@@ -57,9 +57,16 @@ def clang_ast_dump_tail(source: str) -> list[str]:
     Carries :data:`CLANG_GCC_HEADER_COMPAT_DEFINES`, which belongs on AST
     passes only -- never on a ``-E -dM`` macro pass, where it would be
     recorded as one of the translation unit's own macros.
+
+    ``-fno-delayed-template-parsing``: on an MSVC target clang parses a
+    template's body only once something instantiates it, so the same
+    template read with no body in one version and with its body in the next,
+    and adding an instantiation changed its fingerprint (2026-12-05). Both
+    driver modes accept the flag, and it is inert for C.
     """
     return [
         *CLANG_GCC_HEADER_COMPAT_DEFINES,
+        "-fno-delayed-template-parsing",
         "-fsyntax-only",
         "-ferror-limit=0",
         "-Xclang",
