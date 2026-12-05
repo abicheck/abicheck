@@ -31,7 +31,7 @@ from abicheck.buildsource.source_diff import diff_source_abi
 from abicheck.checker_policy import API_BREAK_KINDS, COMPATIBLE_KINDS, ChangeKind
 
 K = ChangeKind
-_VALUES = ("1", "g(1, 2)", '"a,b=2"')
+_VALUES = ("1'000", "g(1, 2)", '"a,b=2"')
 _ARITY = 3
 _ABC = ("a", "b", "c")
 

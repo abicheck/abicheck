@@ -2,7 +2,7 @@
 
 The BFS (``check_changekind_decision.py``) is an independent transcription of
 the TLA+ spec. Pinned here: the MC subset's constants match the registry, the
-reachable state count matches TLC's (252498 for ChangeKindDecision_ok.cfg),
+reachable state count matches TLC's (385152 for ChangeKindDecision_ok.cfg),
 every seeded mutant is caught by the invariant it targets, and every real fold
 edge passes the model on its own.
 """
@@ -48,7 +48,7 @@ def test_mc_subset_constants_are_the_registry_values() -> None:
 
 def test_mc_subset_holds_with_tlc_state_count() -> None:
     n, inv, _ = chk.mc_model("none").check()
-    assert (n, inv) == (252498, None)
+    assert (n, inv) == (385152, None)
 
 
 @pytest.mark.parametrize(
@@ -144,3 +144,29 @@ def test_tla_fixture_is_the_python_fixture_edge_for_edge() -> None:
     other = int(re.search(r"OTHER\s*->\s*(\d)\]", text).group(1))
     tla_verdict = {k: int(cases.get(k, other)) for k in chk.MC_VERDICT}
     assert tla_verdict == chk.MC_VERDICT
+
+
+@pytest.mark.parametrize("mode", chk.MODES)
+def test_only_breaks_accept_lifts_an_acknowledged_break_off_the_gate(mode: str) -> None:
+    """Acknowledge keeps gating in the default mode; Accept exists only under
+    ``breaks: accept`` and only for an API_BREAK or BREAKING finding."""
+    m = chk.mc_model("none", n_findings=1)
+    marks: dict[int, set[str]] = {}
+    for s in m.initial_states():
+        if s[-1] != mode:
+            continue
+        policy = next(t for t in m.successors(s) if t[0] == "policy")
+        rank = policy[6][0]
+        for t in m.successors(policy):
+            if t[0] == "policy" and t[5][0] in ("acknowledged", "accepted"):
+                marks.setdefault(rank, set()).add(t[5][0])
+                # Finish from the acknowledged state: it still gates.
+                done = next(u for u in m.successors(t) if u[0] == "done")
+                expected = 0 if t[5][0] == "accepted" else rank
+                assert done[7] == chk.LEGACY_EXIT[expected]
+    for rank, seen in marks.items():
+        acceptable = mode == "accept" and rank in chk.ACCEPTABLE_RANKS
+        assert seen == (
+            {"acknowledged", "accepted"} if acceptable else {"acknowledged"}
+        )
+    assert set(marks) >= {1, 3, 4}

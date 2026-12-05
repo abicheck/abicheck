@@ -14,7 +14,7 @@ or from the seven-kind subset MC_ChangeKindDecision.tla fixes for TLC.
     python3 formal/tla/check_changekind_decision.py --mutant escalate
     python3 formal/tla/check_changekind_decision.py --catalog-pairs # real edges
 
-TLC on ChangeKindDecision_ok.cfg finds 252498 distinct states; this BFS must
+TLC on ChangeKindDecision_ok.cfg finds 385152 distinct states; this BFS must
 find the same number for the MC subset (tests/test_changekind_decision_model.py).
 """
 
@@ -94,7 +94,7 @@ MC_LOW_EDGES = MC_EDGES
 #: ChangeKindDecision_lower.cfg's INVARIANTS line (EvidenceMonotone left out).
 LOWER_INVARIANTS = tuple(i for i in INVARIANTS if i != "EvidenceMonotone")
 
-# State: (phase, kind_of, facts, gone, survivor, disp, eff, exit); per-finding
+# State: (phase, kind_of, facts, gone, survivor, disp, eff, exit, mode); per-finding
 # tuples are indexed by finding 0..n-1, survivor entries are an index or None.
 State = tuple[
     str,
@@ -105,7 +105,13 @@ State = tuple[
     tuple[str, ...],
     tuple[int, ...],
     int,
+    str,
 ]
+
+#: The acknowledgment policy, fixed per run (``breaks: accept`` or not).
+MODES = ("default", "accept")
+#: ``breaks: accept`` lifts only an acknowledged API_BREAK or BREAKING.
+ACCEPTABLE_RANKS = frozenset({3, 4})
 
 
 def _set(t: tuple, i: int, v: object) -> tuple:
@@ -146,15 +152,26 @@ class Model:
         n = self.n
         for kinds in product(sorted(self.verdict_of), repeat=n):
             v = tuple(self.verdict_of[k] for k in kinds)
-            yield ("dedup", kinds, v, frozenset(), (None,) * n, ("none",) * n, v, 0)
+            for mode in MODES:
+                yield (
+                    "dedup",
+                    kinds,
+                    v,
+                    frozenset(),
+                    (None,) * n,
+                    ("none",) * n,
+                    v,
+                    0,
+                    mode,
+                )
 
     def gate_verdict(self, s: State, values: tuple[int, ...]) -> int:
-        _ph, _k, _f, gone, _s, disp, _e, _x = s
+        _ph, _k, _f, gone, _s, disp, _e, _x, _m = s
         gating = [i for i in range(self.n) if i not in gone and disp[i] != "accepted"]
         return max((values[i] for i in gating), default=0)
 
     def successors(self, s: State) -> Iterator[State]:
-        phase, kinds, facts, gone, surv, disp, eff, ex = s
+        phase, kinds, facts, gone, surv, disp, eff, ex, mode = s
         n = self.n
         if phase == "dedup":
             for f in range(n):
@@ -171,8 +188,8 @@ class Model:
                     surv2 = (
                         surv if self.mutant == "unrecorded_dedup" else _set(surv, f, g)
                     )
-                    yield (phase, kinds, facts, gone | {f}, surv2, disp, eff, ex)
-            yield ("policy", kinds, facts, gone, surv, disp, eff, ex)
+                    yield (phase, kinds, facts, gone | {f}, surv2, disp, eff, ex, mode)
+            yield ("policy", kinds, facts, gone, surv, disp, eff, ex, mode)
         elif phase == "policy":
             for f in range(n):
                 if f in gone or disp[f] != "none":
@@ -182,7 +199,7 @@ class Model:
                     if self.mutant == "silent_suppress"
                     else _set(disp, f, "suppressed")
                 )
-                yield (phase, kinds, facts, gone | {f}, surv, disp2, eff, ex)
+                yield (phase, kinds, facts, gone | {f}, surv, disp2, eff, ex, mode)
                 for r in RANKS[1:]:  # a ReclassifyRule never targets NO_CHANGE
                     if r == facts[f]:
                         continue
@@ -200,8 +217,12 @@ class Model:
                         _set(disp, f, "reclassified"),
                         _set(eff, f, r),
                         ex,
+                        mode,
                     )
-                for mark in ("acknowledged", "accepted"):
+                marks = ["acknowledged"]
+                if mode == "accept" and eff[f] in ACCEPTABLE_RANKS:
+                    marks.append("accepted")
+                for mark in marks:
                     yield (
                         phase,
                         kinds,
@@ -211,6 +232,7 @@ class Model:
                         _set(disp, f, mark),
                         eff,
                         ex,
+                        mode,
                     )
             src = facts if self.mutant == "exit_from_facts" else eff
             yield (
@@ -222,11 +244,12 @@ class Model:
                 disp,
                 eff,
                 self.exit_of[self.gate_verdict(s, src)],
+                mode,
             )
         # phase == "done": only the stuttering step, which adds no state.
 
     def _holds(self, name: str, s: State) -> bool:  # noqa: PLR0911
-        phase, kinds, facts, gone, surv, disp, eff, ex = s
+        phase, kinds, facts, gone, surv, disp, eff, ex, _mode = s
         n = self.n
         deduped = {f for f in gone if disp[f] != "suppressed"}
         truth = [self.verdict_of[kinds[i]] for i in range(n)]

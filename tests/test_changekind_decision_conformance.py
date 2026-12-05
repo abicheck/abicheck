@@ -119,6 +119,23 @@ def _change(kind: str, symbol: str, old: str, new: str, replay: bool) -> Change:
     )
 
 
+def _reaches_kept(c: Change, inputs: list[Change], kept_ids: set[int]) -> bool:
+    """A model-edge path from *c* to a kept finding, through the run's inputs."""
+    frontier, seen = [c], {id(c)}
+    while frontier:
+        hop = frontier.pop()
+        for g in inputs:
+            if id(g) in seen or (hop.kind.value, g.kind.value) not in EDGES:
+                continue
+            if _rank(g.kind) < _rank(hop.kind):
+                continue
+            if id(g) in kept_ids:
+                return True
+            seen.add(id(g))
+            frontier.append(g)
+    return False
+
+
 def _check_trace(inputs: list[Change], kept: list[Change], ledger) -> None:
     """Map the observed run onto the model's Dedup/Finish steps."""
     input_ids = {id(c) for c in inputs}
@@ -151,8 +168,11 @@ def _check_trace(inputs: list[Change], kept: list[Change], ledger) -> None:
                 hop, link = survivor, dedup_survivor(ledger, survivor)
             assert id(survivor) in kept_ids, f"{c.kind.value} folds into a lost finding"
         else:
-            witnesses = [k for k in kept if (c.kind.value, k.kind.value) in EDGES]
-            assert witnesses, f"{c.kind.value} folded with no model edge to a survivor"
+            # An unlinked fold: some chain of model edges through the run's
+            # findings, never lowering the rank, must reach a kept one.
+            assert _reaches_kept(c, inputs, kept_ids), (
+                f"{c.kind.value} folded with no model path to a survivor"
+            )
     # SeverityPreserved, on the technical (pre-policy) verdicts.
     assert max((_rank(c.kind) for c in kept), default=0) == max(
         (_rank(c.kind) for c in inputs), default=0
@@ -238,6 +258,20 @@ def test_reclassified_run_finishes_on_effective_verdicts(
     verdict = pf.compute_verdict(kept)
     assert chk.VERDICT_RANK[verdict.name] == expected
     assert legacy_exit_code(verdict) == chk.LEGACY_EXIT[expected]
+
+
+def test_a_two_step_unlinked_fold_is_a_model_trace() -> None:
+    """ELF-only -> visibility -> deletion on one symbol: two folds, no direct
+    edge from the first to the last, and no recorded survivor link."""
+    kinds = ("func_removed_elf_only", "func_visibility_changed", "func_deleted")
+    assert all(k in RANKS for k in kinds)
+    inputs = [_change(k, "alpha", "alpha", "2", replay=False) for k in kinds]
+    kept, ledger = _run(inputs)
+    assert [c.kind.value for c in kept] == ["func_deleted"]
+    assert (kinds[0], kinds[2]) not in EDGES
+    assert (kinds[0], kinds[1]) in EDGES and (kinds[1], kinds[2]) in EDGES
+    _check_trace(inputs, kept, ledger)
+    _check_finish(kept)
 
 
 # --- same-fact pairs ---------------------------------------------------------

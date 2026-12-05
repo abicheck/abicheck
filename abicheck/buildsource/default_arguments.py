@@ -25,6 +25,7 @@ the variant of ``param_default_value_changed``), and a removed one is
 from __future__ import annotations
 
 import re
+import string
 from collections.abc import Callable
 
 from ..demangle import demangle
@@ -36,6 +37,21 @@ from .source_abi import SourceEntity
 #: name for an unnamed parameter (``=1``).
 _DEFAULT_ENTRY = re.compile(r"^\w*=(?!=)")
 _OPEN, _CLOSE = "([{", ")]}"
+
+
+def _is_digit_separator(value: str, i: int) -> bool:
+    """Whether the ``'`` at *i* separates digits (``1'000``, ``0x1'F``).
+
+    A character literal never follows a digit directly; its only prefixes are
+    ``L``, ``u``, ``U`` and ``u8``, and ``u8`` is the one that ends in a digit.
+    """
+    if i == 0 or value[i - 1] not in string.hexdigits:
+        return False
+    return not (
+        value[i - 1] == "8"
+        and value[i - 2 : i] == "u8"
+        and (i < 3 or not value[i - 3].isalnum())
+    )
 
 
 def _top_level_parts(value: str) -> list[str]:
@@ -55,6 +71,8 @@ def _top_level_parts(value: str) -> list[str]:
                 escaped = True
             elif ch == quote:
                 quote = ""
+        elif ch == "'" and _is_digit_separator(value, i):
+            continue
         elif ch in "\"'":
             quote = ch
         elif ch in _OPEN:

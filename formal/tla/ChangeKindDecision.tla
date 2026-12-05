@@ -51,9 +51,15 @@ Ranks == 0..4
 Max(S) == IF S = {} THEN 0 ELSE CHOOSE m \in S : \A x \in S : x <= m
 Min(S) == CHOOSE m \in S : \A x \in S : m <= x
 
-VARIABLES phase, kindOf, facts, gone, survivor, disp, eff, exit
+VARIABLES phase, kindOf, facts, gone, survivor, disp, eff, exit, mode
 
-vars == <<phase, kindOf, facts, gone, survivor, disp, eff, exit>>
+vars == <<phase, kindOf, facts, gone, survivor, disp, eff, exit, mode>>
+
+(* The acknowledgment policy, fixed for a run: "default" keeps every
+   acknowledged finding gating; "accept" is `breaks: accept`. *)
+Modes == {"default", "accept"}
+(* `breaks: accept` lifts only an acknowledged break (API_BREAK, BREAKING). *)
+AcceptableRanks == {3, 4}
 
 Init ==
   /\ phase = "dedup"
@@ -64,6 +70,7 @@ Init ==
   /\ survivor = [f \in Findings |-> None]
   /\ disp = [f \in Findings |-> "none"]
   /\ exit = 0
+  /\ mode \in Modes
 
 (* f is folded into g: f leaves the visible list, g survives. *)
 Dedup(f, g) ==
@@ -76,18 +83,18 @@ Dedup(f, g) ==
   /\ gone' = gone \cup {f}
   /\ survivor' = IF Mutant = "unrecorded_dedup" THEN survivor
                  ELSE [survivor EXCEPT ![f] = g]
-  /\ UNCHANGED <<phase, kindOf, facts, disp, eff, exit>>
+  /\ UNCHANGED <<phase, kindOf, facts, disp, eff, exit, mode>>
 
 EndDedup ==
   /\ phase = "dedup" /\ phase' = "policy"
-  /\ UNCHANGED <<kindOf, facts, gone, survivor, disp, eff, exit>>
+  /\ UNCHANGED <<kindOf, facts, gone, survivor, disp, eff, exit, mode>>
 
 Suppress(f) ==
   /\ phase = "policy" /\ f \notin gone /\ disp[f] = "none"
   /\ gone' = gone \cup {f}
   /\ disp' = IF Mutant = "silent_suppress" THEN disp
              ELSE [disp EXCEPT ![f] = "suppressed"]
-  /\ UNCHANGED <<phase, kindOf, facts, survivor, eff, exit>>
+  /\ UNCHANGED <<phase, kindOf, facts, survivor, eff, exit, mode>>
 
 Reclassify(f, r) ==
   /\ phase = "policy" /\ f \notin gone /\ disp[f] = "none"
@@ -96,7 +103,7 @@ Reclassify(f, r) ==
   /\ eff' = [eff EXCEPT ![f] = r]
   /\ facts' = IF Mutant = "policy_rewrites_fact" THEN [facts EXCEPT ![f] = r]
               ELSE facts
-  /\ UNCHANGED <<phase, kindOf, gone, survivor, exit>>
+  /\ UNCHANGED <<phase, kindOf, gone, survivor, exit, mode>>
 
 (* An acknowledgment records intent and keeps gating; only an acknowledgment
    in the explicit acceptance mode (breaks: accept) lifts the finding off the
@@ -104,12 +111,13 @@ Reclassify(f, r) ==
 Acknowledge(f) ==
   /\ phase = "policy" /\ f \notin gone /\ disp[f] = "none"
   /\ disp' = [disp EXCEPT ![f] = "acknowledged"]
-  /\ UNCHANGED <<phase, kindOf, facts, gone, survivor, eff, exit>>
+  /\ UNCHANGED <<phase, kindOf, facts, gone, survivor, eff, exit, mode>>
 
 Accept(f) ==
   /\ phase = "policy" /\ f \notin gone /\ disp[f] = "none"
+  /\ mode = "accept" /\ eff[f] \in AcceptableRanks
   /\ disp' = [disp EXCEPT ![f] = "accepted"]
-  /\ UNCHANGED <<phase, kindOf, facts, gone, survivor, eff, exit>>
+  /\ UNCHANGED <<phase, kindOf, facts, gone, survivor, eff, exit, mode>>
 
 Gating == {f \in Findings \ gone : disp[f] # "accepted"}
 GateVerdict == Max({eff[f] : f \in Gating})
@@ -119,7 +127,7 @@ Finish ==
   /\ exit' = ExitOf[IF Mutant = "exit_from_facts"
                     THEN Max({facts[f] : f \in Gating})
                     ELSE GateVerdict]
-  /\ UNCHANGED <<kindOf, facts, gone, survivor, disp, eff>>
+  /\ UNCHANGED <<kindOf, facts, gone, survivor, disp, eff, mode>>
 
 Next ==
   \/ \E f, g \in Findings : Dedup(f, g)
