@@ -27,7 +27,7 @@ task-routing table says new behavior should route away from). Moved here;
 from __future__ import annotations
 
 from ..diff_helpers import make_change
-from ..model import RecordType
+from ..model import Fact, RecordType
 from ..model.availability import FactStatus
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
@@ -70,10 +70,11 @@ def diff_bases(name: str, t_old: RecordType, t_new: RecordType) -> list[Change]:
     changes: list[Change] = []
     entity_id = t_old.entity_id or t_new.entity_id
 
-    bases_cmp = compare_facts(t_old.bases_fact, t_new.bases_fact, [])
-    virtual_bases_cmp = compare_facts(
-        t_old.virtual_bases_fact, t_new.virtual_bases_fact, []
-    )
+    labels = _base_labels(t_old, t_new)
+    old_direct, old_virtual, old_access = _base_facts(t_old, labels)
+    new_direct, new_virtual, new_access = _base_facts(t_new, labels)
+    bases_cmp = compare_facts(old_direct, new_direct, [])
+    virtual_bases_cmp = compare_facts(old_virtual, new_virtual, [])
 
     old_bases_set: set[str] = set()
     new_bases_set: set[str] = set()
@@ -157,7 +158,7 @@ def diff_bases(name: str, t_old: RecordType, t_new: RecordType) -> list[Change]:
                     )
                 )
 
-    changes.extend(_diff_base_access(name, t_old, t_new, entity_id))
+    changes.extend(_diff_base_access(name, old_access, new_access, entity_id))
     return changes
 
 
@@ -167,8 +168,58 @@ def diff_bases(name: str, t_old: RecordType, t_new: RecordType) -> list[Change]:
 _ACCESS_RANK: dict[str, int] = {"public": 0, "protected": 1, "private": 2}
 
 
+def _base_labels(old: RecordType, new: RecordType) -> dict[str, str] | None:
+    """Reuse displayed names when they map one-to-one to the captured identities."""
+    before, after = old.cxx_direct_bases_fact, new.cxx_direct_bases_fact
+    usable = (FactStatus.PRESENT, FactStatus.PARTIAL)
+    if before.status not in usable or after.status not in usable:
+        return None
+    labels: dict[str, str] = {}
+    owners: dict[str, str] = {}
+    for captured, record in ((before.value or (), old), (after.value or (), new)):
+        for virtual, fact in (
+            (False, record.bases_fact),
+            (True, record.virtual_bases_fact),
+        ):
+            if fact is None or fact.status is not FactStatus.PRESENT:
+                return {}
+            identities = [base.identity for base in captured if base.virtual == virtual]
+            spelled = fact.value or []
+            if len(identities) != len(spelled):
+                return {}
+            for identity, label in zip(identities, spelled, strict=True):
+                if (
+                    labels.setdefault(identity, label) != label
+                    or owners.setdefault(label, identity) != identity
+                ):
+                    return {}
+    return labels
+
+
+def _base_facts(
+    record: RecordType, labels: dict[str, str] | None
+) -> tuple[Fact[list[str]] | None, Fact[list[str]] | None, Fact[dict[str, str]]]:
+    if labels is None:
+        return record.bases_fact, record.virtual_bases_fact, record.base_access_fact
+    direct = record.cxx_direct_bases_fact.value or ()
+    access_fact = record.base_access_fact
+    spelled = [(labels.get(base.identity, base.identity), base) for base in direct]
+    access = {label: base.access for label, base in spelled}
+    return (
+        Fact.present([label for label, base in spelled if not base.virtual]),
+        Fact.present([label for label, base in spelled if base.virtual]),
+        Fact.present(access)
+        if access_fact.is_present
+        and all(level in _ACCESS_RANK for level in access.values())
+        else Fact.not_collected(),
+    )
+
+
 def _diff_base_access(
-    name: str, t_old: RecordType, t_new: RecordType, entity_id: EntityId | None
+    name: str,
+    old_f: Fact[dict[str, str]],
+    new_f: Fact[dict[str, str]],
+    entity_id: EntityId | None,
 ) -> list[Change]:
     """``BASE_CLASS_ACCESS_NARROWED`` for every base present on both sides whose
     specifier became more restrictive.
@@ -181,7 +232,6 @@ def _diff_base_access(
     is not one of the three known spellings, is unknown and is never compared
     as a change.
     """
-    old_f, new_f = t_old.base_access_fact, t_new.base_access_fact
     # Only two PRESENT, non-empty maps can hold a narrowing (most records have
     # no base at all); any other status (not collected, failed, partial) is
     # unknown and never compared.

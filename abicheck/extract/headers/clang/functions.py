@@ -509,15 +509,18 @@ def parse_functions(
         params = [
             Param(
                 name=str(p.get("name", "")),
-                # Top-level `restrict` is `is_restrict` below, not the type.
                 type=without_top_level_restrict(_qualtype(p)),
                 resolved_callable_type=callable_alias_target(p) if is_cxx else None,
+                **(
+                    type_identities.member_pointer_parameter(p, entry)
+                    if type_identities and is_cxx
+                    else {}
+                ),
                 resolved_pack_index_type=pack_index_aliases.resolve(
                     p, global_scope=not entry.scope
                 )
                 if is_extern_c and pack_index_aliases
                 else None,
-                # Desugar aliases before classifying indirection or record passing.
                 trivial_for_calls_fact=type_identities.parameter_call_trait(
                     _qualtype_desugared(p), entry.scope
                 )
@@ -536,9 +539,8 @@ def parse_functions(
                 # G31 Phase C continued: same shape as `is_restrict` above -- castxml never populated this fact either. See `dumper_clang_qualifiers._clang_param_is_va_list`. is_va_list_fact is `partial`, not `present`: the check only covers x86-64 System V, and conservatively answers `False` -- not "confirmed no" -- on any other target (Codex review; target-scoping residual unchanged, per that function's own docstring).
                 is_va_list=(_iv := _clang_param_is_va_list(p, va_list_decl_ids)),
                 is_va_list_fact=Fact.partial(_iv),
-                # Preserve the actual default-argument value (so a changed
-                # default fires PARAM_DEFAULT_VALUE_CHANGED); fall back to a
-                # bare presence marker when the value can't be evaluated.
+                # Preserve the default for PARAM_DEFAULT_VALUE_CHANGED,
+                # or its presence when the value cannot be evaluated.
                 default=(default_value(p) or "default")
                 if _param_has_default(p)
                 else None,
@@ -563,10 +565,6 @@ def parse_functions(
             ref_qualifier = "&"
         else:
             ref_qualifier = ""
-        # `is_extern_c` is now computed earlier, right after `raw_mangled`
-        # (see that computation's own extensive comment above) -- hoisted
-        # so `_strip_darwin_itanium_decoration` can reuse the exact same
-        # boolean for its own extern-"C" bare-name normalization.
         is_const = bool(re.search(r"\bconst\b", quals))
         is_volatile = bool(re.search(r"\bvolatile\b", quals))
         is_variadic = bool(node.get("variadic"))
@@ -594,8 +592,10 @@ def parse_functions(
                 name=name,
                 mangled=mangled,
                 return_type=ret_type,
-                resolved_pack_index_return=pack_index_aliases.resolve_return(ret_type)
-                if is_extern_c and not entry.scope and pack_index_aliases
+                resolved_pack_index_return=pack_index_aliases.resolve_return(
+                    ret_type, entry, is_extern_c=is_extern_c
+                )
+                if pack_index_aliases and pack_index_aliases.direct_returns
                 else None,
                 return_type_identities_fact=rt["return_type_identities_fact"],
                 return_type_abi_fact=rt["return_type_abi_fact"],

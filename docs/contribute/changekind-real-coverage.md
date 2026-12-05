@@ -16,15 +16,15 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 ## Headline
 
 - Total kinds: **445**
-- Kinds with at least one real source: **233**
+- Kinds with at least one real source: **234**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **313**
-- Kinds per source: catalog 159, field_shapes 9, integration 131
+- Kinds per source: catalog 159, field_shapes 9, integration 134
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 133 | 63 |
 | L1 | 67 | 7 |
-| L2 | 84 | 37 |
+| L2 | 84 | 36 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
@@ -219,9 +219,9 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_renamed` | API_BREAK | 1 | 0 | 1 |
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 0 |
-| `func_params_changed` | BREAKING | 5 | 1 | 19 |
+| `func_params_changed` | BREAKING | 5 | 1 | 22 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 0 |
-| `func_return_changed` | BREAKING | 5 | 0 | 9 |
+| `func_return_changed` | BREAKING | 5 | 0 | 10 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
 | `func_static_changed` | BREAKING | 1 | 0 | 0 |
 | `func_virtual_added` | BREAKING | 1 | 0 | 0 |
@@ -230,7 +230,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `inline_namespace_version_bumped` | BREAKING | 1 | 0 | 0 |
 | `integer_model_changed` | BREAKING | 1 | 0 | 0 |
 | `layout_build_config_unverified` | RISK | 0 | 0 | 2 |
-| `param_pointer_level_changed` | BREAKING | 1 | 0 | 0 |
+| `param_pointer_level_changed` | BREAKING | 1 | 0 | 1 |
 | `polymorphic_type_non_virtual_dtor` | RISK | 1 | 0 | 0 |
 | `secondary_vtable_group_changed` | BREAKING | 1 | 0 | 0 |
 | `struct_field_type_changed` | BREAKING | 0 | 0 | 0 |
@@ -319,8 +319,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `overload_ambiguity_introduced` | RISK | 1 | 0 | 0 |
 | `param_default_value_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `param_default_value_removed` | API_BREAK | 2 | 0 | 0 |
-| `param_pointee_qualifier_added` | RISK | 1 | 0 | 0 |
-| `param_pointee_qualifier_changed` | API_BREAK | 0 | 0 | 0 |
+| `param_pointee_qualifier_added` | RISK | 1 | 0 | 1 |
+| `param_pointee_qualifier_changed` | API_BREAK | 0 | 0 | 1 |
 | `param_restrict_added` | RISK | 1 | 0 | 0 |
 | `param_restrict_changed` | COMPATIBLE | 0 | 0 | 0 |
 | `private_header_leak` | RISK | 3 | 0 | 0 |

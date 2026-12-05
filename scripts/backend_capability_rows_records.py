@@ -93,6 +93,18 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
     ),
     FactRow(
         "RecordType",
+        "cxx_direct_bases_fact",
+        _FULL,
+        _PARTIAL,
+        note=(
+            "Ordered direct-base identities, virtuality and access. CastXML "
+            "follows base declaration IDs in XML. Direct Clang records a list "
+            "when every base resolves through its supported lexical or alias "
+            "lookup. Unresolved lists remain unknown."
+        ),
+    ),
+    FactRow(
+        "RecordType",
         "vtable",
         _FULL,
         _FULL,
@@ -596,6 +608,23 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
     ),
     FactRow(
         "Param",
+        "resolved_member_pointer_reference",
+        _PARTIAL,
+        _PARTIAL,
+        note="Resolved type for supported lvalue and rvalue references to member pointers.",
+    ),
+    FactRow(
+        "Param",
+        "resolved_member_pointer_type",
+        _PARTIAL,
+        _PARTIAL,
+        note="Resolved type for supported by-value member pointers and pointers to member pointers.",
+    ),
+    FactRow(
+        "Param", "member_pointer_owner", _PARTIAL, _PARTIAL, note="Declaring class."
+    ),
+    FactRow(
+        "Param",
         "callback_noexcept_observed",
         _PARTIAL,
         _NONE,
@@ -711,18 +740,6 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
             "both backends: castxml `Fact.present` since generation 91 "
             "(`unsupported` before, never compared), clang `Fact.partial` "
             "around the same x86-64-System-V-only determination."
-        ),
-    ),
-    FactRow(
-        "Function",
-        "resolved_pack_index_return",
-        _PARTIAL,
-        _PARTIAL,
-        note=(
-            "Both frontends resolve supported concrete pack-index returns "
-            "for stable C-linkage exports. CastXML joins Clang type evidence "
-            "to its own declaration. The declarations-section extension "
-            "preserves the resolved spelling in saved snapshots."
         ),
     ),
     FactRow(

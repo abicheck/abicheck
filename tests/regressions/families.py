@@ -113,6 +113,11 @@ FAMILIES: dict[str, Family] = {
             ),
             harness_tests=(
                 "tests/test_family_f3_identity.py",
+                "tests/test_pack_index_method_replacements.py",
+                "tests/test_member_pointer_base_adjustment.py",
+                "tests/test_member_pointer_reference_aliases.py",
+                "tests/test_member_pointer_qualifier_aliases.py",
+                "tests/test_pointer_valued_member_fields.py",
                 "tests/test_pe_header_export_join.py",
                 "tests/test_dedup_exact_identity_key.py",
                 "tests/test_checkout_stable_hashing.py",
@@ -373,6 +378,8 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_type_spelling_differential_matrix.py",
                 "tests/test_parameter_interactions.py",
                 "tests/test_callable_aliases.py",
+                "tests/test_pack_index_array_returns.py",
+                "tests/test_pack_index_overload_returns.py",
             ),
             planned_reason="",
         ),
@@ -582,6 +589,8 @@ _F2 = (
     "evidence.unreadable_one_sided_member",
 )
 _F3 = (
+    "classification.method_qualifier_replacement_identity",
+    "classification.member_pointer_base_layout_impact_identity",
     "compare.glibcxx_dual_abi_flip_below_churn_threshold",
     "storage.digest_answers_the_wrong_question",
     "config.location_dependent_fingerprint",

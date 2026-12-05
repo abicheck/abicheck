@@ -92,7 +92,6 @@ from .diff_types import (  # noqa: F401
     _diff_enums,
     _diff_field_qualifiers,
     _diff_field_renames,
-    _diff_method_qualifiers,
     _diff_reserved_fields,
     _diff_type_kind_changes,
     _diff_typedefs,

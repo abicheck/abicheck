@@ -9,8 +9,9 @@ import subprocess
 import pytest
 
 from abicheck.storage.snapshot_codec import save_snapshot
+from abiforge.checkers.abicheck import snapshot
 from abiforge.model.config import STANDARD_BY_NAME
-from abiforge.run.single_factors import inspect, run
+from abiforge.run.single_factors import run
 from abiforge.run.toolchains import _identify, std_flag_for_driver
 from tests._abicheck_subprocess import abicheck_command
 
@@ -58,6 +59,7 @@ def assert_callable_alias_reports(
     standard="c++17",
     castxml_compiler=None,
     assert_handle_stability=False,
+    public_headers=(),
 ):
     flag = f"-std={standard}"
     libraries = [tmp_path / side / "libaliases.so" for side in ("old", "new")]
@@ -66,8 +68,14 @@ def assert_callable_alias_reports(
     for library, header in zip(libraries, headers, strict=True):
         path = library.with_name("snapshot.json")
         save_snapshot(
-            inspect(
-                library, header, backend, [flag], castxml_compiler=castxml_compiler
+            snapshot(
+                library,
+                (header, *public_headers),
+                version="1",
+                is_cxx=True,
+                backend=backend,
+                compiler=castxml_compiler if backend == "castxml" else None,
+                gcc_options=flag,
             ),
             path,
         )
@@ -83,6 +91,8 @@ def assert_callable_alias_reports(
         "--set",
         f"compile.std={standard}",
     ]
+    for header in public_headers:
+        live.extend(("-H", f"old={header}", "-H", f"new={header}"))
     if backend == "castxml" and castxml_compiler is not None:
         live.extend(("--set", f"compile.compiler={castxml_compiler}"))
     for index, inputs in enumerate((live, frozen)):

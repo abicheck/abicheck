@@ -617,12 +617,8 @@ _OWNER_FACT_KEY_TUPLES: dict[str, str] = {
 }
 
 
-#: Side-table codecs: a persisted ``Fact[T]`` a codec writes *outside* the
-#: per-entity dicts (ADR-075's interned ``extraction_scope`` table), which
-#: ``fact_codec.py``'s per-entity receivers therefore never see. Each entry
-#: names the file, the fact attribute and the owners it covers; the file
-#: must itself define an ``encode_*`` and a ``decode_*`` function and name
-#: the attribute, or it counts as no wiring at all.
+#: Side-table facts are persisted outside per-entity dicts. Each entry names
+#: its codec, fact attribute, and model owners.
 _SIDE_TABLE_CODECS: tuple[tuple[Path, str, tuple[str, ...]], ...] = (
     (PKG / "storage" / "extraction_scope_codec.py", "ownership_fact", ("Function", "Variable", "RecordType", "EnumType")),
     # ADR-062 D19: the functions whose noexcept was not observed, as one extension fact.
@@ -633,7 +629,14 @@ _SIDE_TABLE_CODECS: tuple[tuple[Path, str, tuple[str, ...]], ...] = (
 def _side_table_wired(prefix: str) -> set[tuple[str, str]]:
     """``(owner, fact_attr)`` pairs a side-table codec wires on the *prefix*
     (``encode_``/``decode_``) side, verified against the file's own AST."""
-    wired: set[tuple[str, str]] = set()
+    from abicheck.storage.extension_facts import _RECORD_FACTS, EXTENSION_FACTS
+
+    # The record capture and restore loops share this extension binding table.
+    wired = {
+        ("RecordType", attr)
+        for attr, codec in _RECORD_FACTS
+        if attr.endswith("_fact") and codec in EXTENSION_FACTS
+    }
     for path, attr, owners in _SIDE_TABLE_CODECS:
         if not path.is_file():
             continue

@@ -199,25 +199,74 @@ def castxml_evidence() -> dict[str, dict[str, Evidence]]:
     return evidence
 
 
+def _clang_member_pointer_param_evidence(directory: Path) -> dict[str, Evidence]:
+    """Read fields returned by the builder unpacked into a Clang Param."""
+    constructors = ast.parse((directory / "functions.py").read_text(encoding="utf-8"))
+    if not any(
+        isinstance(call, ast.Call)
+        and isinstance(call.func, ast.Name)
+        and call.func.id == "Param"
+        and any(
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "member_pointer_parameter"
+            for kw in call.keywords
+            if kw.arg is None
+            for node in ast.walk(kw.value)
+        )
+        for call in ast.walk(constructors)
+    ):
+        return {}
+    identity = ast.parse((directory / "type_identity.py").read_text(encoding="utf-8"))
+    builder = next(
+        (
+            node
+            for node in ast.walk(identity)
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "member_pointer_parameter"
+        ),
+        None,
+    )
+    if builder is None:
+        return {}
+    return {
+        target.slice.value: Evidence.EXTRACTED
+        for node in ast.walk(builder)
+        if isinstance(node, ast.Assign) and not _is_placeholder_literal(node.value)
+        for target in node.targets
+        if isinstance(target, ast.Subscript)
+        and isinstance(target.value, ast.Name)
+        and target.value.id == "facts"
+        and isinstance(target.slice, ast.Constant)
+        and isinstance(target.slice.value, str)
+    }
+
+
+def _has_field_assignment(path: Path, field: str) -> bool:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return any(
+        isinstance(node, ast.Assign)
+        and not _is_placeholder_literal(node.value)
+        and any(
+            isinstance(target, ast.Attribute) and target.attr == field
+            for target in node.targets
+        )
+        for node in ast.walk(tree)
+    )
+
+
 def clang_evidence() -> dict[str, dict[str, Evidence]]:
     """What ``dumper_clang.py`` and its split-out entity modules populate."""
     directory = PKG_DIR / "extract" / "headers" / "clang"
     evidence = scan_backend_evidence(
         [PKG_DIR / "dumper_clang.py", *_entity_module_paths(directory)]
     )
-    # This Clang-only pass receives Function objects from the header parser.
-    # Limit assignment evidence to its known field and declaration owner.
-    module_exports = ast.parse(
-        (directory / "module_exports.py").read_text(encoding="utf-8")
-    )
-    if any(
-        isinstance(node, ast.Assign)
-        and not _is_placeholder_literal(node.value)
-        and any(
-            isinstance(target, ast.Attribute) and target.attr == "module_export"
-            for target in node.targets
-        )
-        for node in ast.walk(module_exports)
+    evidence["Param"].update(_clang_member_pointer_param_evidence(directory))
+    # Each pass assigns its known field to declarations of the given owner.
+    for module, owner, field in (
+        ("module_exports.py", "Function", "module_export"),
+        ("records.py", "RecordType", "cxx_direct_bases_fact"),
     ):
-        evidence["Function"]["module_export"] = Evidence.EXTRACTED
+        if _has_field_assignment(directory / module, field):
+            evidence[owner][field] = Evidence.EXTRACTED
     return evidence

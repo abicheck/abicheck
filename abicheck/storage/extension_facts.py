@@ -39,6 +39,7 @@ from .extension_fact_catalog import (
     CXX_CONCEPT_CONSTRAINTS,
     CXX_CONCEPT_HEADER_SCAN,
     CXX_DESIGNATOR_ORDERS,
+    CXX_DIRECT_BASES,
     CXX_TEMPLATE_DEFAULTS,
     ELF_RTTI_ACCESS,
     ELF_SYCL_IMAGES,
@@ -708,9 +709,14 @@ def apply_model_extension_facts(snap: Any) -> None:
         traits = read_extension_fact(snap, descriptor)
         if traits.is_present and traits.value is not None:
             for record in snap.declarations.types:
-                setattr(
-                    record, attr, traits.value.get(record.qualified_name or record.name)
-                )
+                value = traits.value.get(record.qualified_name or record.name)
+                if attr.endswith("_fact"):
+                    value = (
+                        Fact.present(value)
+                        if value is not None
+                        else Fact.not_collected()
+                    )
+                setattr(record, attr, value)
         elif (
             traits.status == FactStatus.FAILED
             and _blocked_reason(snap, descriptor.section) is None
@@ -737,6 +743,7 @@ def apply_model_extension_facts(snap: Any) -> None:
 _RECORD_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("trivial_for_calls", RECORD_CALL_TRAITS),
     ("cxx_designator_order", CXX_DESIGNATOR_ORDERS),
+    ("cxx_direct_bases_fact", CXX_DIRECT_BASES),
 )
 _HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("enum_using_bindings", ENUM_USING_BINDINGS),

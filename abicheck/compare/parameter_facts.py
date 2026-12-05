@@ -41,14 +41,19 @@ snapshot metadata, which this migration does not move.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from collections.abc import Callable, Mapping
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from ..diff_helpers import make_change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.execution_cache import memoized
+from ..model.member_pointer_reference import member_pointer_value_cv
 from ..model.type_indirection import unresolved_pair_verdict
-from ..name_classification import canonicalize_type_name, cv_qualifiers_only_differ
+from ..name_classification import (
+    canonicalize_type_name,
+    cv_qualifiers_only_differ,
+    func_signature_cv_only_differ,
+)
 
 if TYPE_CHECKING:
     from ..model.change import Change
@@ -332,6 +337,7 @@ def pointee_qualifier_changes(
     new: ParameterView,
     *,
     entity_id: EntityId | None,
+    member_pointer_spellings: Mapping[int, tuple[str, str]] | None = None,
 ) -> list[Change]:
     """``PARAM_POINTEE_QUALIFIER_ADDED``/``_CHANGED`` -- the source-level half
     of a cv change behind a parameter's pointer or reference.
@@ -346,18 +352,30 @@ def pointee_qualifier_changes(
       error) -- a risk conditional on how consumers use the entry point.
     * a qualifier lost, or gained at a deeper level (``char **`` ->
       ``const char **`` is not an implicit conversion): direct callers break.
+    * for a resolved C++ pointer or reference to a member pointer, adding cv
+      to the member pointer generally widens direct calls. Adding volatile
+      to a const lvalue reference loses rvalue binding.
     """
     changes: list[Change] = []
     for i in range(_count(old.types, new.types)):
         assert old.types is not None and new.types is not None
         t_old, t_new = old.types[i], new.types[i]
-        delta = _pointee_qualifier_delta(t_old, t_new)
+        pair = member_pointer_spellings.get(i) if member_pointer_spellings else None
+        if pair is not None:
+            t_old, t_new = pair
+        delta = _pointee_qualifier_delta(
+            t_old, t_new, resolved_member_pointer=pair is not None
+        )
         if delta is None:
             continue
-        added, removed = delta
-        single_level = (_qualifier_levels(t_new) or (frozenset(), 0))[1] == 1
         widening_only = (
-            not removed and single_level and all(lvl == 0 for _, lvl in added)
+            not delta.removed
+            and not delta.loses_rvalue_binding
+            and (delta.levels == 1 or pair is not None)
+            and (
+                delta.binds_converted_member_pointer
+                or all(lvl == delta.levels - 1 for _, lvl in delta.added)
+            )
         )
         changes.append(
             make_change(
@@ -375,18 +393,84 @@ def pointee_qualifier_changes(
     return changes
 
 
+class _PointeeQualifierDelta(NamedTuple):
+    added: frozenset[tuple[str, int]]
+    removed: frozenset[tuple[str, int]]
+    levels: int
+    loses_rvalue_binding: bool = False
+    binds_converted_member_pointer: bool = False
+
+
 @memoized(maxsize=16384)
 def _pointee_qualifier_delta(
-    old: str | None, new: str | None
-) -> tuple[frozenset[tuple[str, int]], frozenset[tuple[str, int]]] | None:
-    """``(added, removed)`` pointee qualifiers between two spellings of the
+    old: str | None,
+    new: str | None,
+    *,
+    resolved_member_pointer: bool = False,
+) -> _PointeeQualifierDelta | None:
+    """Compare qualifiers for two spellings of the
     same indirection depth that differ only in cv; ``None`` otherwise."""
-    if not old or not new or old == new or not cv_qualifiers_only_differ(old, new):
+    if not old or not new or old == new:
+        return None
+    binds_converted_member_pointer = False
+    if resolved_member_pointer:
+        slot_old = member_pointer_value_cv(old)
+        slot_new = member_pointer_value_cv(new)
+        if slot_old is not None or slot_new is not None:
+            if slot_old is None or slot_new is None:
+                return None
+            if slot_old.prototype == slot_new.prototype:
+                old_cv, new_cv = slot_old.qualifiers, slot_new.qualifiers
+                if old_cv == new_cv:
+                    return None
+                loses_rvalue_binding = (
+                    slot_old.indirection == "&"
+                    and old_cv == {"const"}
+                    and "volatile" in new_cv
+                )
+                return _PointeeQualifierDelta(
+                    frozenset((cv, 1) for cv in new_cv - old_cv),
+                    frozenset((cv, 1) for cv in old_cv - new_cv),
+                    2,
+                    loses_rvalue_binding,
+                )
+            if (
+                slot_old.data_member is None
+                or slot_old.data_member != slot_new.data_member
+            ):
+                return None
+            # A reference to a const pointer value can bind the temporary
+            # produced by an array-member pointer's element qualification conversion.
+            binds_converted_member_pointer = (
+                slot_new.data_member == "array" and slot_new.qualifiers == {"const"}
+            )
+            if slot_new.data_member == "pointer" and (
+                not slot_new.indirection
+                or (slot_new.indirection == "&" and slot_new.qualifiers == {"const"})
+            ):
+                # Compare the member-pointer values. A const lvalue reference
+                # can bind the temporary produced by this qualification conversion.
+                binds_converted_member_pointer = _qualification_converts(
+                    slot_old.pointer_field_value_type,
+                    slot_new.pointer_field_value_type,
+                )
+    # Grouped array declarators also use this scan when both types are resolved.
+    cv_only_differs = (
+        func_signature_cv_only_differ
+        if resolved_member_pointer
+        else cv_qualifiers_only_differ
+    )
+    if not cv_only_differs(old, new):
         return None
     o, n = _qualifier_levels(old), _qualifier_levels(new)
     if o is None or n is None or o[1] != n[1] or o[0] == n[0]:
         return None
-    return n[0] - o[0], o[0] - n[0]
+    return _PointeeQualifierDelta(
+        n[0] - o[0],
+        o[0] - n[0],
+        n[1],
+        binds_converted_member_pointer=binds_converted_member_pointer,
+    )
 
 
 def _qualification_converts(
@@ -448,7 +532,7 @@ def return_pointee_qualifier_changes(
     delta = _pointee_qualifier_delta(r_old, r_new)
     if delta is None:
         return []
-    if delta[0]:
+    if delta.added:
         kind = ChangeKind.FUNC_RETURN_POINTEE_QUALIFIER_ADDED
     elif _qualification_converts(r_new, r_old, c_rule=c_callable):
         kind = ChangeKind.FUNC_RETURN_POINTEE_QUALIFIER_REMOVED

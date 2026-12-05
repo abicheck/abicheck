@@ -403,6 +403,7 @@ def inspect(
     flags: Sequence[str],
     *,
     castxml_compiler: str | None = None,
+    clang_compiler: str | None = None,
 ) -> AbiSnapshot:
     return snapshot(
         library,
@@ -410,7 +411,7 @@ def inspect(
         version="1",
         is_cxx=True,
         backend=backend,
-        compiler=castxml_compiler if backend == "castxml" else None,
+        compiler=castxml_compiler if backend == "castxml" else clang_compiler,
         gcc_options=" ".join(flags),
     )
 

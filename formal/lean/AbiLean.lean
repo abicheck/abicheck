@@ -19,6 +19,20 @@ import AbiLean.CallSiteUpgrade
 
 import AbiLean.ParameterInteractions
 import AbiLean.PackIndexing
+import AbiLean.PackIndexArrayReturns
+import AbiLean.MemberPointerBaseAdjustment
+import AbiLean.MemberPointerReferenceAliases
+import AbiLean.MemberPointerQualifierAliases
+import AbiLean.MemberMethodPointerQualifierAliases
+import AbiLean.ArrayMemberPointerReferenceQualifiers
+import AbiLean.ScalarMemberPointerReferenceQualifiers
+import AbiLean.UnknownArrayMemberPointerReference
+import AbiLean.ArrayMemberPointerValueQualifiers
+import AbiLean.ScalarMemberPointerValueQualifiers
+import AbiLean.PointerValuedMemberFields
+import AbiLean.BaseAliasLayout
+import AbiLean.PackIndexOverloadReturns
+import AbiLean.PackIndexMethodReplacements
 import AbiLean.CallablePackIndexSlots
 import AbiLean.PackIndexExpression
 import AbiLean.UsingEnum

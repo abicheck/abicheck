@@ -969,35 +969,39 @@ class TestSideTableWiring:
     """A side-table codec counts as wiring only when the file really
     defines the side and names the attribute (not merely exists)."""
 
-    def test_real_extraction_scope_codec_wires_both_sides(self) -> None:
+    def test_real_side_tables_wire_both_sides(self) -> None:
         for prefix in ("encode_", "decode_"):
             wired = fact_registry_completeness._side_table_wired(prefix)
             assert ("Function", "ownership_fact") in wired
             assert ("EnumType", "ownership_fact") in wired
+            assert ("RecordType", "cxx_direct_bases_fact") in wired
 
-    def test_a_codec_missing_one_side_wires_only_the_other(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    @pytest.fixture
+    def isolated_codec(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+        from abicheck.storage import extension_facts
+
         codec = tmp_path / "side.py"
-        codec.write_text('def encode_x(d):\n    d.pop("ownership_fact")\n')
+        monkeypatch.setattr(extension_facts, "_RECORD_FACTS", ())
         monkeypatch.setattr(
             fact_registry_completeness,
             "_SIDE_TABLE_CODECS",
             ((codec, "ownership_fact", ("Function",)),),
         )
+        return codec
+
+    def test_a_codec_missing_one_side_wires_only_the_other(
+        self, isolated_codec: Path
+    ) -> None:
+        isolated_codec.write_text('def encode_x(d):\n    d.pop("ownership_fact")\n')
         assert fact_registry_completeness._side_table_wired("encode_") == {
             ("Function", "ownership_fact")
         }
         assert fact_registry_completeness._side_table_wired("decode_") == set()
 
     def test_a_codec_not_naming_the_attribute_wires_nothing(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, isolated_codec: Path
     ) -> None:
-        codec = tmp_path / "side.py"
-        codec.write_text("def encode_x(d):\n    pass\ndef decode_x(d):\n    pass\n")
-        monkeypatch.setattr(
-            fact_registry_completeness,
-            "_SIDE_TABLE_CODECS",
-            ((codec, "ownership_fact", ("Function",)),),
+        isolated_codec.write_text(
+            "def encode_x(d):\n    pass\ndef decode_x(d):\n    pass\n"
         )
         assert fact_registry_completeness._side_table_wired("encode_") == set()

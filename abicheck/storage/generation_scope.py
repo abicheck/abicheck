@@ -95,6 +95,8 @@ EXTRACTOR_EXTRA_FILES: tuple[str, ...] = (
     "workflows/dump/elf_fallback.py",
     # The CastXML join uses this grammar to decide which callback suffix it records.
     "model/callback_noexcept.py",
+    # Both header readers use this grammar to recover exact member-pointer types.
+    "model/member_pointer_reference.py",
 )
 
 #: A module whose file stem contains one of these words is resolver-named and
@@ -160,6 +162,7 @@ SOURCE_TIER_FILES: tuple[str, ...] = (
     "abicheck/buildsource/override_graph.py",
     "abicheck/buildsource/type_graph.py",
     "abicheck/buildsource/type_graph_index.py",
+    "abicheck/buildsource/type_graph_names.py",
     "abicheck/buildsource/include_graph.py",
     "abicheck/buildsource/include_graph_workers.py",
     "abicheck/buildsource/source_graph.py",

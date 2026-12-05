@@ -194,7 +194,7 @@ def _snapshot(
                 headers,
                 [],
                 lang=lang,
-                compile=CompileContext(gcc_options=gcc_options),
+                compile=compile_context,
             )
     if headers:
         # ``abicheck dump -H`` takes the headers it parses as the library's
@@ -303,6 +303,7 @@ def _findings(result: DiffResult) -> tuple[Finding, ...]:
             field_name=ch.field_name,
             old_value=None if ch.old_value is None else str(ch.old_value),
             new_value=None if ch.new_value is None else str(ch.new_value),
+            affected_symbols=tuple(ch.affected_symbols or ()),
         )
         for ch in result.changes
     )

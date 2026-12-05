@@ -906,7 +906,7 @@ class _ClangAstParser:
             explicit_facts=self.explicit_instantiations,
             function_constraints=FunctionConstraintIndex(self._root),
             va_list_decl_ids=_builtin_va_list_decl_ids(self._root),
-            pack_index_aliases=PackIndexAliases(self._typedefs),
+            pack_index_aliases=PackIndexAliases(self._typedefs, self._root),
         )
 
     def parse_variables(self) -> list[Variable]:

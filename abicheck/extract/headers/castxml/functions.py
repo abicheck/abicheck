@@ -78,6 +78,7 @@ from .return_by_value import castxml_return_by_value_fact, parameter_call_trait
 from .scope import scope_path
 from .type_resolution import (
     is_global_scope,
+    member_pointer_owner,
     param_is_va_list,
     pointer_depth,
     resolve_cv_restrict,
@@ -285,10 +286,8 @@ def parse_function_params(
                 if ctx.clang_semantics.callback_noexcept
                 else None
             )
-            suffix, observed, alias = (
+            suffix, observed, alias, reference, member_value = (
                 callback_parameter_evidence(callback_spec)
-                if callback_spec is not None
-                else ("", False, None)
             )
             p_depth = pointer_depth(ctx, p_type_id)
             _, _, p_restrict = resolve_cv_restrict(ctx, p_type_id)
@@ -300,6 +299,9 @@ def parse_function_params(
                     type=p_type + suffix,
                     callback_noexcept_observed=observed,
                     resolved_callable_type=alias,
+                    resolved_member_pointer_reference=reference,
+                    resolved_member_pointer_type=member_value,
+                    member_pointer_owner=member_pointer_owner(ctx, p_type_id),
                     # See top_level_param_kind's own docstring: real,
                     # structural evidence from castxml's type graph, not a
                     # spelling heuristic. Previously never set at all, so
@@ -654,9 +656,13 @@ def parse_function_element(
         mangled=mangled,
         return_type=ret_type,
         resolved_pack_index_return=pack_index_return_type(
-            ctx, ret_id, symbol=name if mangled == name else ""
+            ctx, ret_id, symbol=name if is_extern_c and mangled == name else ""
         )
-        if is_extern_c and is_global_scope(ctx, el)
+        if ctx.vector_spellings
+        and (
+            (is_extern_c and is_global_scope(ctx, el))
+            or (not is_extern_c and el.tag in {"Function", "Method"} and raw_mangled)
+        )
         else None,
         return_type_identities_fact=Fact.present(
             type_identities(ctx, ret_id) if ret_id else ()

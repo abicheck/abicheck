@@ -18,7 +18,7 @@
 from __future__ import annotations
 
 from dataclasses import InitVar, dataclass, field
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 from .abi_fundamental import AbiFundamental
 from .extraction_scope import EntityOwnership
@@ -133,6 +133,14 @@ class TypeField:
         )
 
 
+class DirectBase(NamedTuple):
+    """A C++ direct base named by its record declaration."""
+
+    identity: str
+    virtual: bool
+    access: str
+
+
 @dataclass(slots=True)
 class RecordType:
     """struct / class / union."""
@@ -221,6 +229,11 @@ class RecordType:
     # Optional declarations extension; absence leaves this contract unknown.
     cxx_designator_order: tuple[str, ...] | None = field(
         default=None, kw_only=True, metadata={"wire": False}
+    )
+    # Fully resolved direct bases in declaration order. Paired readers can
+    # compare their identities while older snapshots retain spelling facts.
+    cxx_direct_bases_fact: Fact[tuple[DirectBase, ...]] = field(
+        default_factory=Fact.not_collected, kw_only=True, metadata={"wire": False}
     )
     # Bit offset of the vtable pointer within the object (0 for a simple
     # polymorphic class; nonzero with virtual bases). None when the type is

@@ -11,6 +11,7 @@ from __future__ import annotations
 import pytest
 from hypothesis import given, strategies as st
 
+from abicheck.checker import compare
 from abicheck.compare.pure_virtual_peers import PureVirtualPeers
 from abicheck.extract.surface_fact_producers import debug_info_surface_facts
 from abicheck.model import AbiSnapshot, Function, Visibility
@@ -99,6 +100,22 @@ def test_a_lookup_answers_the_same_peer_every_time() -> None:
     peers = PureVirtualPeers(side)
     assert [peers.of(_fn()) for _ in range(3)] == [pure, pure, pure]
     assert peers.of(_fn(mangled="_ZNK5Shape4sizeEv")) is None
+
+
+def test_a_dwarf_pure_peer_cannot_be_replaced_by_an_added_overload() -> None:
+    old = _fn(mangled="_ZNKR5Shape4kindEv")
+    old.ref_qualifier = "&"
+    pure = _fn(mangled=old.mangled, pure=True, debug_info=True)
+    pure.ref_qualifier = "&"
+    overload = _fn(mangled="_ZNKO5Shape4kindEv", virtual=False)
+    overload.ref_qualifier = "&&"
+    changes = compare(_side(old), _side(pure, overload)).changes
+    assert {
+        change.kind.name
+        for change in changes
+        if change.symbol == old.mangled
+        and change.kind.name in {"FUNC_VIRTUAL_BECAME_PURE", "FUNC_REF_QUAL_CHANGED"}
+    } == {"FUNC_VIRTUAL_BECAME_PURE"}
 
 
 # ── the lookup's contract as invariants over generated sides ────────────────

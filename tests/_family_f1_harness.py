@@ -64,6 +64,7 @@ from abicheck.model import (
     Visibility,
 )
 from abicheck.model.declaration_store import DEBUG_LAYOUT_KINDS
+from abicheck.model.entities import DirectBase
 from abicheck.model.extraction_scope import EntityOwnership
 from abicheck.model.identity import (
     entity_id_for_enum,
@@ -521,8 +522,32 @@ def _replace_named(
     return tuple(out)
 
 
+def _with_direct_base_facts(record: RecordType) -> RecordType:
+    return dataclasses.replace(
+        record,
+        cxx_direct_bases_fact=Fact.present(
+            tuple(DirectBase(base, False, "public") for base in record.bases)
+        ),
+    )
+
+
 def _build_corpus() -> dict[str, tuple[AbiSnapshot, AbiSnapshot]]:
     b = _base()
+    before_base_removal = dataclasses.replace(
+        b,
+        types=_replace_named(
+            b.types,
+            "Derived",
+            _with_direct_base_facts(
+                _rec(
+                    "Derived",
+                    (("d", "int"),),
+                    bases=("Base", "Point"),
+                    vtable=("_ZN4Base1fEv",),
+                )
+            ),
+        ),
+    )
     cases: dict[str, Side] = {
         "identical": b,
         "func_removed": dataclasses.replace(
@@ -553,7 +578,13 @@ def _build_corpus() -> dict[str, tuple[AbiSnapshot, AbiSnapshot]]:
         ),
         "base_removed": dataclasses.replace(
             b,
-            types=_replace_named(b.types, "Derived", _rec("Derived", (("d", "int"),))),
+            types=_replace_named(
+                b.types,
+                "Derived",
+                _with_direct_base_facts(
+                    _rec("Derived", (("d", "int"),), bases=("Point",))
+                ),
+            ),
         ),
         "header_record_changed": dataclasses.replace(
             b,
@@ -574,7 +605,13 @@ def _build_corpus() -> dict[str, tuple[AbiSnapshot, AbiSnapshot]]:
             for case, override in BREAK_CASE_CONTAINERS.items()
         }
     )
-    corpus = {k: (_snapshot("1.0", b), _snapshot("2.0", v)) for k, v in cases.items()}
+    corpus = {
+        name: (
+            _snapshot("1.0", before_base_removal if name == "base_removed" else b),
+            _snapshot("2.0", side),
+        )
+        for name, side in cases.items()
+    }
     corpus.update(_dedicated_pairs(b))
     for platform in ("pe", "macho"):
         for case in PLATFORM_CASES:

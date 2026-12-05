@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import re
 
+from abicheck.model.member_pointer_reference import direct_member_pointer_parameter
+
 __all__ = ["_pointer_depth"]
 
 _TYPE_OPERAND = re.compile(
@@ -34,6 +36,9 @@ def _pointer_depth(type_str: str) -> int:
     ``int **`` → 2), ignoring any inside template/array brackets. Stable for the
     pointer-depth-change detector even though it is a spelling heuristic.
     """
+    if (member := direct_member_pointer_parameter(type_str)) is not None:
+        # Indirections in a member's type contribute nothing to parameter depth.
+        return int(member.outer_indirection == "*")
     group = _declarator_group(type_str)
     if group is not None:
         # ``R (*)(A)`` / ``T (**)[N]``: castxml's type graph is PointerType
@@ -52,12 +57,12 @@ def _pointer_depth(type_str: str) -> int:
         return depth
     depth = 0
     bracket = 0
-    for ch in type_str:
+    for idx, ch in enumerate(type_str):
         if ch in "<[(":
             bracket += 1
         elif ch in ">])":
             bracket = max(0, bracket - 1)
-        elif ch == "*" and bracket == 0:
+        elif ch == "*" and bracket == 0 and not type_str[:idx].rstrip().endswith("::"):
             depth += 1
     return depth
 

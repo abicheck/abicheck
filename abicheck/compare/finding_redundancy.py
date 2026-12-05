@@ -33,8 +33,10 @@ from collections.abc import Iterable
 
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.identity import EntityKind
 from ..model.name_heuristics import NameHeuristicEffect, register_name_heuristic
 from ..model.qualified_name_split import split_top_level_scopes
+from ..model.type_label import qualified_type_label
 from .spelling_pattern import WORD_TOKEN_RE
 
 # Change kinds that represent root type/enum changes (for redundancy filtering).
@@ -179,6 +181,14 @@ def root_type_name(c: Change) -> str:
     ``Type::field`` on others, so stripping the last component of
     ``ns::Type`` would otherwise yield the namespace ``ns``.
     """
+    # Typedef findings can display a bare leaf while retaining the alias's
+    # identity. A canonical signature may name a different type with that leaf.
+    if (
+        c.entity_id is not None
+        and c.entity_id.kind is EntityKind.TYPEDEF
+        and (label := qualified_type_label(c))
+    ):
+        return label
     qualified = c.qualified_name
     if qualified:
         q_parts = split_top_level_scopes(qualified)

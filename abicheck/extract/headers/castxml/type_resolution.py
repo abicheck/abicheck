@@ -374,6 +374,40 @@ def type_identities(ctx: CastxmlParserContext, id_: str) -> tuple[str, ...]:
     return ()
 
 
+def member_pointer_owner(ctx: CastxmlParserContext, type_id: str) -> str | None:
+    """Read the member-pointer owner through at most one pointer or reference."""
+    node = ctx.resolve(type_id)
+    indirect = False
+    for _ in range(16):
+        if node is None:
+            return None
+        if node.tag in {"Typedef", "ElaboratedType", "CvQualifiedType"}:
+            node = ctx.resolve(node.get("type", ""))
+            continue
+        if node.tag in {"ReferenceType", "RValueReferenceType"}:
+            if indirect:
+                return None
+            indirect = True
+            node = ctx.resolve(node.get("type", ""))
+            continue
+        if node.tag == "PointerType":
+            target = ctx.resolve(node.get("type", ""))
+            if target is None:
+                return None
+            if target.tag != "MethodType":
+                if indirect:
+                    return None
+                indirect = True
+                node = target
+                continue
+            node = target
+        elif node.tag != "OffsetType":
+            return None
+        owner = type_identities(ctx, node.get("basetype", ""))
+        return owner[0] if owner else None
+    return None
+
+
 def cv_qualifies_pointer_value(ctx: CastxmlParserContext, type_id: str) -> bool:
     """True if a ``CvQualifiedType`` wrapping *type_id* qualifies a
     pointer/reference VALUE rather than pointee data.
@@ -560,8 +594,12 @@ def pointer_depth_uncached(ctx: CastxmlParserContext, id_: str, depth: int = 0) 
     if el is None:
         return 0
     if el.tag == "PointerType":
-        return 1 + pointer_depth(ctx, el.get("type", ""), depth + 1)
-    if el.tag in ("CvQualifiedType", "Typedef"):
+        target_id = el.get("type", "")
+        target = ctx.resolve(target_id)
+        if target is not None and target.tag == "MethodType":
+            return 0  # This pointer node encodes the member pointer itself.
+        return 1 + pointer_depth(ctx, target_id, depth + 1)
+    if el.tag in ("CvQualifiedType", "Typedef", "ElaboratedType"):
         return pointer_depth(ctx, el.get("type", ""), depth + 1)
     return 0
 
@@ -572,9 +610,9 @@ def top_level_param_kind(
     """*id_*'s own top-level indirection kind: value/pointer/reference/
     rvalue-reference, straight from castxml's real type-graph structure.
 
-    Mirrors :func:`pointer_depth_uncached`'s exact ``CvQualifiedType``/
-    ``Typedef`` unwrapping so the two stay consistent (a typedef'd pointer
-    counts for both), but distinguishes ``PointerType`` from
+    Like :func:`pointer_depth_uncached`, this unwraps qualifiers and aliases.
+    CastXML can represent a qualified alias name with an additional
+    ``ElaboratedType`` node. The underlying kind distinguishes ``PointerType`` from
     ``ReferenceType``/``RValueReferenceType`` -- the same distinction
     ``dwarf_snapshot.py``'s own ``_process_param`` already makes from
     ``DW_TAG_reference_type``/``DW_TAG_rvalue_reference_type``. Structural,
@@ -592,13 +630,13 @@ def top_level_param_kind(
     el = ctx.resolve(id_)
     if el is None:
         return ParamKind.VALUE
-    if el.tag == "PointerType":
+    if el.tag in {"PointerType", "OffsetType"}:
         return ParamKind.POINTER
     if el.tag == "ReferenceType":
         return ParamKind.REFERENCE
     if el.tag == "RValueReferenceType":
         return ParamKind.RVALUE_REF
-    if el.tag in ("CvQualifiedType", "Typedef"):
+    if el.tag in ("CvQualifiedType", "Typedef", "ElaboratedType"):
         return top_level_param_kind(ctx, el.get("type", ""), depth + 1)
     return ParamKind.VALUE
 

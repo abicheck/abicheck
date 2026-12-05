@@ -15,6 +15,7 @@ _SCOPES = {"NamespaceDecl", "CXXRecordDecl"}
 _LINKAGE = {"LinkageSpecDecl", "ExternCContextDecl"}
 _DECLARATOR_WRAPPERS = frozenset({"QualType", "ParenType"})
 _TYPE_WRAPPERS = _DECLARATOR_WRAPPERS | {"ElaboratedType", "TypedefType"}
+_CV_UNQUALIFIED_TYPE_WRAPPERS = _TYPE_WRAPPERS - {"QualType"}
 _POINTER_ARITY = {"PointerType": 1, "MemberPointerType": 2}
 
 
@@ -44,6 +45,74 @@ def callable_pointer_prototype(
     # A member pointer's first type is its owner. The last is its pointee.
     prototype = _unwrapped(slots[-1], _DECLARATOR_WRAPPERS)
     return (kind, prototype) if prototype.get("kind") == "FunctionProtoType" else None
+
+
+def _record_id(
+    node: dict[str, Any], wrappers: frozenset[str] = _TYPE_WRAPPERS
+) -> str | None:
+    record = _unwrapped(node, wrappers)
+    if record.get("kind") != "RecordType":
+        return None
+    record_id = record.get("decl", {}).get("id")
+    return record_id if isinstance(record_id, str) else None
+
+
+def record_alias_target_id(
+    alias: dict[str, Any], *, cv_unqualified: bool = False
+) -> str | None:
+    """Read the record ID of the compiler-resolved type alias."""
+    roots = ast_inner(alias)
+    if len(roots) != 1:
+        return None
+    wrappers = _CV_UNQUALIFIED_TYPE_WRAPPERS if cv_unqualified else _TYPE_WRAPPERS
+    wrappers = wrappers | {"SubstTemplateTypeParmType"}
+    target = _unwrapped(roots[0], wrappers)
+    while target.get("kind") == "TemplateSpecializationType":
+        children = ast_inner(target)
+        if (
+            not children
+            or target.get("isDependent")
+            or not all(isinstance(child, dict) for child in children)
+        ):
+            return None
+        # Clang appends the substituted type or concrete record after the arguments.
+        # A record-valued argument alone says nothing about the alias target.
+        if children[-1].get("kind") == "TemplateArgument" or any(
+            child.get("kind") != "TemplateArgument" for child in children[:-1]
+        ):
+            return None
+        result = children[-1]
+        if target.get("isAlias") is not True and (
+            result.get("kind") != "RecordType"
+            or not isinstance(declaration := result.get("decl"), dict)
+            or declaration.get("kind") != "ClassTemplateSpecializationDecl"
+        ):
+            return None
+        target = _unwrapped(result, wrappers)
+    return _record_id(target, wrappers)
+
+
+def member_pointer_owner_id(alias: dict[str, Any]) -> tuple[str, bool] | None:
+    """Get the record ID and flag one outer pointer or reference."""
+    roots = ast_inner(alias)
+    if len(roots) != 1:
+        return None
+    pointer = _unwrapped(roots[0])
+    indirect = pointer.get("kind") in {
+        "PointerType",
+        "LValueReferenceType",
+        "RValueReferenceType",
+    }
+    if indirect:
+        pointees = ast_inner(pointer)
+        if len(pointees) != 1:
+            return None
+        pointer = _unwrapped(pointees[0])
+    slots = ast_inner(pointer)
+    if pointer.get("kind") != "MemberPointerType" or len(slots) != 2:
+        return None
+    owner_id = _record_id(slots[0])
+    return (owner_id, indirect) if owner_id is not None else None
 
 
 class CallableQualifiers(NamedTuple):
@@ -111,17 +180,53 @@ def callable_pointer_qualifiers(proto: dict[str, Any]) -> CallableQualifiers | N
 def named_aliases(
     node: dict[str, Any], scope: tuple[str, ...] = ()
 ) -> Iterator[tuple[tuple[str, ...], dict[str, Any]]]:
+    return named_type_declarations(node, scope)
+
+
+def named_type_declarations(
+    node: dict[str, Any],
+    scope: tuple[str, ...] = (),
+    *,
+    include_records: bool = False,
+    include_unnamed_namespaces: bool = False,
+) -> Iterator[tuple[tuple[str, ...], dict[str, Any]]]:
+    """Walk named types, optionally marking unnamed namespace components as empty."""
     for child in ast_inner(node):
         kind = child.get("kind")
         name = child.get("name")
         if not isinstance(name, str):
             name = ""
-        if kind in _ALIAS_KINDS and name and not child.get("isImplicit"):
+        local = name and not child.get("isImplicit")
+        if local and (
+            kind in _ALIAS_KINDS
+            or include_records
+            and kind in {"CXXRecordDecl", "RecordDecl", "EnumDecl"}
+        ):
             yield (*scope, name), child
-        elif kind in _SCOPES and name and not child.get("isImplicit"):
-            yield from named_aliases(child, (*scope, name))
+        unnamed = (
+            include_unnamed_namespaces
+            and kind == "NamespaceDecl"
+            and not name
+            and not child.get("isImplicit")
+        )
+        if (
+            unnamed
+            or local
+            and (kind in _SCOPES or include_records and kind == "RecordDecl")
+        ):
+            yield from named_type_declarations(
+                child,
+                (*scope, name),
+                include_records=include_records,
+                include_unnamed_namespaces=include_unnamed_namespaces,
+            )
         elif kind in _LINKAGE:
-            yield from named_aliases(child, scope)
+            yield from named_type_declarations(
+                child,
+                scope,
+                include_records=include_records,
+                include_unnamed_namespaces=include_unnamed_namespaces,
+            )
 
 
 def _resolved_callable_alias_type(alias: dict[str, Any]) -> str | None:

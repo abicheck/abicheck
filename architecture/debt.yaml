@@ -256,7 +256,7 @@
     },
     {
       "path": "abicheck/checker.py",
-      "baseline_lines": 1370,
+      "baseline_lines": 1369,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -509,7 +509,7 @@
     },
     {
       "path": "abicheck/diff_types.py",
-      "baseline_lines": 1414,
+      "baseline_lines": 1297,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",

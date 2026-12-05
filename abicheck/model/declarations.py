@@ -141,6 +141,18 @@ class Param:
     resolved_callable_type: str | None = field(
         default=None, kw_only=True, compare=False, metadata={"wire": False}
     )
+    # Compiler-resolved class of a member pointer, optionally reached through
+    # one ordinary pointer or reference. Its subobject layout matters to the caller.
+    member_pointer_owner: str | None = field(
+        default=None, kw_only=True, compare=False, metadata={"wire": False}
+    )
+    resolved_member_pointer_reference: str | None = field(
+        default=None, kw_only=True, compare=False, metadata={"wire": False}
+    )
+    # Exact by-value member-pointer type for a resolved data member or nested method.
+    resolved_member_pointer_type: str | None = field(
+        default=None, kw_only=True, compare=False, metadata={"wire": False}
+    )
 
     def __post_init__(self, is_va_list: bool) -> None:
         _, self.is_va_list_fact = bridge_legacy_and_fact(

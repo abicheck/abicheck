@@ -1118,6 +1118,42 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
         },
     ),
     BugClass(
+        id="classification.member_pointer_base_layout_impact_identity",
+        invariant=(
+            "Use compiler-resolved member-pointer owners for base layout attribution. "
+            "A same-named record in another scope and a pointer to the base "
+            "are distinct from the affected derived record."
+        ),
+        fixed_by=(2255,),
+        seed_tests=("tests/test_member_pointer_base_adjustment.py",),
+        public_surfaces=("cli",),
+        axes={
+            "base layout": ("identity", "both reorder directions"),
+            "declarator": ("using", "typedef", "direct", "pointer", "lref", "rref"),
+            "owner": ("derived", "base", "same leaf in another namespace"),
+            "frontend": ("clang", "castxml"),
+            "operand": ("live", "saved"),
+        },
+    ),
+    BugClass(
+        id="classification.method_qualifier_replacement_identity",
+        invariant=(
+            "A qualifier finding across different symbols requires one removed "
+            "and one added member with the same scoped name and explicit "
+            "parameter list. Unrelated owners and ambiguous overload groups "
+            "retain their independent symbol findings."
+        ),
+        fixed_by=(2255,),
+        seed_tests=("tests/test_pack_index_method_replacements.py",),
+        public_surfaces=("cli",),
+        axes={
+            "owner": ("same", "different", "ambiguous overload group"),
+            "edit": ("return", "qualifiers", "both", "equivalent index spelling"),
+            "frontend": ("clang", "castxml"),
+            "operand": ("live", "saved"),
+        },
+    ),
+    BugClass(
         id="classification.one_sibling_of_a_change_kind_family_read",
         invariant=(
             "A detector that reacts to a kind of change (a field removed, a "

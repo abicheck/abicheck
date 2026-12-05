@@ -329,6 +329,33 @@ def test_inventory_emits_edition_specific_receipts_and_scoped_proofs(
     for entry in pack_proofs:
         [proof] = entry["certificates"]
         assert (proof["reference"], proof["minimum"]) == (64, 16)
+    pack_return_replays = [
+        entry
+        for entry in inventory["c++26"]["evidence"]["pack-index-specifier"]
+        if entry["source"]
+        in {
+            "abiforge/run/pack_index_array_returns.py",
+            "abiforge/run/pack_index_method_replacements.py",
+            "abiforge/run/pack_index_overload_returns.py",
+        }
+    ]
+    assert len(pack_return_replays) == 8
+    assert {
+        (entry["source"], tuple(entry["arguments"])) for entry in pack_return_replays
+    } == {
+        ("abiforge/run/pack_index_array_returns.py", ()),
+        ("abiforge/run/pack_index_method_replacements.py", ()),
+        ("abiforge/run/pack_index_overload_returns.py", ()),
+        ("abiforge/run/pack_index_overload_returns.py", ("--members",)),
+        ("abiforge/run/pack_index_overload_returns.py", ("--relative",)),
+        ("abiforge/run/pack_index_overload_returns.py", ("--members", "--relative")),
+        ("abiforge/run/pack_index_overload_returns.py", ("--namespace-lookup",)),
+        ("abiforge/run/pack_index_overload_returns.py", ("--base-using",)),
+    }
+    for entry in pack_return_replays:
+        [proof] = entry["certificates"]
+        assert proof["theorem"] == "minimum_rows"
+        assert (proof["reference"], proof["minimum"]) == (64, 16)
 
 
 def test_inventory_distinguishes_full_schedule_from_missing_certificate():

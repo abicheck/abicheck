@@ -87,12 +87,13 @@ this enumeration. Map family labels retain their sampled status.
 
 ## Measured single-factor coverage
 
-The [single-factor inventory and results](single-factors/README.md) index five C++
-grammar snapshots and the option spellings advertised by two x86-64 drivers.
-The campaign measures typed imports, separately compiled clients and individual
-compiler switches. Its denominators and checker disagreements are recorded per
-profile, independently of the P0 family ledger. For C++23, 35 of 351 grammar
-heads have a direct witness, including client contexts. All 35 observed broken
+The [current inventory](single-factors/README.md#current-grammar-inventory)
+indexes evidence for each Annex A grammar head in six C++ drafts.
+The earlier single-factor campaign measured typed imports, separately
+compiled clients and individual compiler switches. Its denominators and
+checker disagreements are recorded per profile, independently of the P0
+family ledger. In that C++23 campaign, 35 of 351 grammar heads had a
+direct witness, including client contexts. All 35 observed broken
 parameter imports have a checker finding on the imported symbol in both profiles.
 Four constant-evaluation clients verify one declaration change on both profiles.
 Four integer-literal productions share one representative per value under the
@@ -100,8 +101,8 @@ Four integer-literal productions share one representative per value under the
 All four remain independent obligations outside that rule's domain.
 
 The [two coverage metrics](single-factors/README.md#two-coverage-metrics)
-therefore use different denominators. For N4950 the grammar inventory has a
-witness or scoped rule for 39 of 351 heads (312 open in this campaign).
+therefore use different denominators. The earlier N4950 campaign had a
+witness or scoped rule for 39 of 351 heads (312 open at that stage).
 Within the literal rule, each of the two measured compiler profiles requires
 256 representatives for 1,024 reference cells. The global number of required
 generator scenarios remains open.
@@ -198,7 +199,7 @@ For unrestricted C/C++, field counts and nesting depths have no common finite bo
 | V4 | [VTT entry](followup/cpp/checker.json) | identity | archived DWARF NO_CHANGE despite client difference |
 | M1 | open | open | open |
 | M2 | open | open | open |
-| M3 | [member access](member-pointers/probe.py) | optimized provider | open |
+| M3 | [member access](member-pointers/probe.py) and [converted data-member pointer replay](#converted-member-pointers-across-a-base-reorder) | unconverted pointer, null, unrelated same-named class and optimized provider | base changes on `api::D` list the affected export `read_field` |
 | M4 | [member access](member-pointers/probe.py) | optimized provider | open |
 | R1 | open | open | open |
 | R2 | open | open | open |
@@ -230,7 +231,7 @@ For unrestricted C/C++, field counts and nesting depths have no common finite bo
 | D4×M1 | open | open | open |
 | L1×C4 | open | open | open |
 | A2×D1 | [stride at index one](audit_interactions.py) | longer array and index zero | open |
-| H4×M4 | [converted nonvirtual pointer](audit_interactions.py) | optimized provider and direct call | open |
+| H4×M4 | [converted member-function pointer replay](#converted-member-pointers-across-a-base-reorder) | same-layout replacements, direct call, unconverted pointer, same-named unrelated class and [optimized provider](audit_interactions.py) | base changes on `api::D` list `invoke` for the method parameter |
 | H3×V2 | open | open | open |
 | V2×R1 | open | [base moves; one destructor, correct release address](audit_interactions.py) | open |
 | M2×S2 | [four name/version combinations](versioned-template/replay.sh) | stable BASE-version sibling in all four | open |
@@ -251,6 +252,1281 @@ Replay `python research/standard-space/audit_interactions.py` and `bash research
 | A2×D1 | Frozen reads at indices zero/one gave 11/23. Length-only growth preserved both; widening the element changed the second to 37. | Track storage extent and element stride independently. Attribute the wrong index-one read to element growth. The control applies to these reads only. |
 
 To extend the denominator add a new row when a clause or public client path yields a distinguishable outcome under its stated profile. For a new architecture or language revision create a separate clause crosswalk. These counts cover the named P0 inventory; language-wide completeness and a minimal set of consumers remain open.
+
+### Converted member pointers across a base reorder
+
+The replay builds both orders of two nonvirtual bases on Linux x86-64 with
+C++17 as the default.
+Each order is compiled with independent `using` and `typedef` spellings for
+the method pointer and the data-member pointer. The old executable converts
+`&api::Base::read` and `&api::Base::value` to `api::D` member pointers and
+passes the values to the replacement library. On a reordered replacement,
+the base moves between offsets 0 and 4 bytes. Both converted pointers then
+read 11 instead of 23. The direct call and both unconverted pointers keep
+reading 23. The unrelated `control::D` pointers return 31 and 37, and the
+null data-member pointer takes the same control path and returns 0.
+
+abicheck keeps the base-offset and base-order findings on `api::D` and
+attributes them to `invoke` and `read_field` in the JSON report. Clang
+reads the declaration ID for a parameter alias. For a direct pointer
+declarator it joins the owner name printed by Clang to an exact named class
+or uses the class alias declaration's target ID. For example, the
+`--direct` profile passes `int api::Owner::*` and the direct method-pointer
+form through both qualified and globally anchored spellings. The parameter
+owner resolves to `api::D` and a same-named `control::Owner` resolves to
+`control::D`. CastXML reads the class from the method-type or offset-type node.
+Clang 22 can retain the leading `::` in a direct data-member pointer's type
+spelling. The comparison canonicalizes the owner when both sides supply
+that evidence. Changes to the field type, the method's qualifier or the
+resolved owner still produce parameter findings.
+The old and new binary symbols are stable. Live and saved reports preserve
+the exact attribution and omit the same-named control.
+
+The `--indirect` profile passes the addresses of converted member-pointer
+values. `invoke` uses `api::MethodSlot`, a named alias for a pointer to a
+method-pointer value. `read_slot` declares `api::Field const*` directly.
+Both still read 11 instead of 23 after the reorder. A null stored member
+pointer and a null outer pointer both return 0. The live and saved findings
+name `invoke`, `invoke_direct_slot`, `read_direct_slot` and `read_slot`.
+Both direct forms change from 23 to 11 on reordered providers. CastXML
+follows the resolved type nodes. Clang follows an alias declaration ID,
+resolves a named member-pointer alias under one ordinary pointer at file
+scope, or reads a direct declarator such as `int ::api::D::**`. A control
+uses a namespace introduced by a using directive before a same-spelled
+namespace is declared. Clang leaves the owner unresolved in that case.
+The checker declines two added pointer layers in this profile.
+
+The `--references` profile passes both converted values through lvalue
+references and rvalue references. The five affected exports are `invoke`,
+`invoke_rref`, `read_direct_lref`, `read_lref` and `read_rref`. All five change from 23 to 11 on
+reordered providers. The unconverted base and unrelated owner still return 23
+and 31 through lvalue references. A reference bound to a null data-member pointer
+returns 0 through either reference category. CastXML follows the reference type
+node. Clang follows the parameter alias ID for `api::MethodLRef` and
+`api::FieldRRef`, or resolves the file-scope spelling `api::PM&&`,
+`api::Field const&` or `int ::api::D::*&`. The mixed reference-to-pointer
+control remains unattributed. More deeply wrapped declarators and dependent
+or anonymous owners require separate evidence. Replacing a reference alias in an
+export with its spelled-out reference type leaves the compiled type and the
+client observations equal. The base-layout schedule varies `using` versus
+`typedef` with a fixed alias name at the export.
+
+The runtime result is scoped to this nonvirtual Itanium C++ ABI fixture
+with mixed class definitions.
+The replay passed with Clang 19, Clang 22 and GCC 14, each checked through
+the Clang and CastXML header readers. The indirect and reference profiles' full and reduced
+observations matched in all 18 tested compiler, standard and reader configurations
+across C++17, C++20 and C++23.
+
+The [Lean model](../../formal/lean/AbiLean/MemberPointerBaseAdjustment.lean)
+preserves the ordered base offsets, eight, ten or eleven client values and the
+affected export identities. Four ordered layout pairs are necessary and
+sufficient under these observations. Each declarator profile checks all 64
+transitions across eight releases against the four exported rows. The
+reduced replay compiles only the two releases used by those four rows. The direct
+profile varies the method and field qualifications independently. The alias,
+indirect and reference profiles vary their `using` and `typedef` spellings
+independently. The proof preserves the distinct affected export names for each
+fixed profile. The standard is fixed within each replay.
+
+```sh
+python -m abiforge.run.member_pointer_base_adjustment full.json --backend clang
+python -m abiforge.run.member_pointer_base_adjustment compact.json --backend castxml --reduced
+python -m abiforge.run.member_pointer_base_adjustment direct.json --backend clang --direct
+python -m abiforge.run.member_pointer_base_adjustment indirect.json --backend clang --indirect
+python -m abiforge.run.member_pointer_base_adjustment references.json --backend castxml --references --std c++23
+```
+
+### Equivalent spellings of a member-pointer reference
+
+The reference-alias replay compares three spellings on stable ELF exports.
+It uses the whole parameter alias `api::FieldArgument`, a reference around the
+member-pointer alias `api::Field const&`, and a fully spelled declarator
+`int ::api::D::*const &`. A frozen executable imports seventeen compared exports. The
+compiler checks their exact function types, and the frozen client produces
+the same values through all three spellings whenever the effective types
+agree. The other transitions compare the declarations and report the changed
+export identities without running a mismatched call.
+
+Clang follows the parameter's alias ID, resolves an earlier named member-pointer
+alias under a reference, or recognizes a simple fully spelled declarator at
+file scope. The last path checks the owner against visible named records.
+It accepts builtin leaves and named record or enum leaves visible through
+ordinary namespace paths. This includes scalar fields, array elements and
+simple method results and arguments, each optionally through one pointer
+or lvalue or rvalue reference. One nesting level of free-function pointer
+arguments or results is supported when the callback itself has simple leaves. It retains
+element cv-qualification, an unknown outer bound and positive fixed bounds in order.
+CastXML uses its structural reference kind and Clang's complete type joined to the same
+export parameter, which preserves the method qualifiers the XML can omit.
+Clang counts ordinary pointer levels separately from `::*` and distinguishes
+the outer reference from a method ref-qualifier. Live and saved comparisons
+retain the field type, method owner, outer reference category, method
+ref-qualifier and exception specification findings. The array controls retain
+element type, owner, extent, dimension order and rank on stable record layouts.
+For the same six initial elements, `[2][3]` and `[3][2]` return 37 and 31 at
+`[1][0]` in matched calls. The `[6]` and `[2][3]` control returns 41 from the
+same flat position with both types, and the checker still reports the rank
+change. The bound control crosses `[]` with `[2]` and independently adds
+an inner `[3]`. In C++20 and C++23 the frozen client passes the address of
+a matching member, returning 23 for the one-dimensional form and 41 for
+the two-dimensional form, whether the outer bound is written or unknown.
+In C++17 the fixture passes a null member pointer and verifies the result 0.
+The named-element controls change the namespace of an equal-size,
+equal-alignment record or scoped enum and independently vary the extent.
+The two record types have the same unqualified name and different marker
+values. The two enum types have the same underlying type and values. The
+checker retains the exact qualified identities in both cases. A name
+introduced by a using directive before a same-named record is declared
+never acquires the later record's identity.
+The scalar control switches between two const record fields of the same
+size and alignment. For the method control, the result changes between the
+two record types, and a by-value argument independently changes between the
+two scoped enums. An `int` and a second record argument stay fixed. The direct
+form uses a top-level `const` on the enum argument, which the function type
+erases. Matched calls return 41 in all four method states. The checker still
+reports the precise type pair for each actual change. A later shadow of an
+argument's record has the same guard as a later shadow of an array element.
+Another method crosses all four transport modes of an argument of the same
+record type. The pointer, lvalue reference and rvalue reference point to
+const data. Top-level const in the direct pointer argument spelling is
+erased by the function type. The frozen client observes 23 with a real
+record in the value and reference modes. The pointer mode records the
+sum 34 from calls with a real record and a null pointer. The
+companion method crosses record identity in its result with pointer
+versus rvalue reference, holding its lvalue reference argument fixed. It
+returns the member marker 23 or 31. A pointer in either part of the
+prototype leaves the exported parameter's outer pointer depth unchanged.
+The callback control calls a function from the frozen client. It crosses
+`int` and `long` in the callback signature with potentially throwing and
+`noexcept` forms. The receiver passes 17 in the `int` state and 8589934609
+in the `long` state. It passes a named record by const reference in both,
+and catches the requested exception on the throwing path. The raw spelling
+also uses top-level const on the callback pointer and an explicit noexcept
+literal. The exported call returns a distinct marker in each matching state, and
+the outer method's qualifiers and pointer depth remain stable.
+The companion method receives a fixed selector callback and returns a
+function from the provider. The frozen client calls the returned function
+and catches the exception on the throwing path. The returned function's
+integer argument type and exception specification vary independently. The
+method's own `const & noexcept` and outer parameter reference kind stay
+fixed. The star in the grouped return declarator belongs to the callback,
+and the outer parameter has pointer depth zero.
+The reference-returning method holds the callback arguments fixed and
+varies the returned function reference between lvalue and rvalue, paired
+with a potentially throwing or noexcept function type. The method's own
+`const & noexcept` and the outer lvalue reference stay fixed. The frozen
+client calls through the address of the referenced function and observes
+the exception path. Both reference categories have the same runtime
+markers. Their exact declared types and C++ linkage still differ.
+The method taking a function reference also varies that reference's
+category and the referenced function's exception specification. Its
+neighboring integer arguments, method qualifiers and outer reference
+stay fixed. The library calls the frozen client's function twice and
+catches the requested exception. The result distinguishes the two
+exception paths for either reference category. The exact types and C++
+symbols distinguish all four variants.
+One transport control crosses a by-value member-function pointer and a
+const lvalue reference to that pointer with the nested callback's
+exception specification. The inner callback remains an lvalue reference.
+A top-level const on the by-value spelling is erased in the parameter
+type. Both transport forms have zero ordinary pointer layers. The frozen
+client uses a matching provider for each transport, invokes a nonnull
+method pointer and observes both exception paths. C++ linkage distinguishes
+all four signatures, including transport changes with identical results
+for matching clients.
+The by-value array-member control crosses two same-named records of
+equal size and alignment with extents two and three. Top-level const on
+the member-pointer value is erased. The element's const qualification
+remains part of the type. The frozen client passes a real member pointer
+to each matching provider and the provider reads the last element.
+The outer parameter remains a member pointer with depth zero.
+The by-value control for non-array data members crosses two same-named record
+types of equal size and alignment with two same-named owning classes
+in different namespaces. Top-level const on the member-pointer value
+is erased. The field remains const-qualified in both spellings. The
+frozen client passes a compatible pointer to each matching provider,
+which reads a distinct marker in each state.
+The outer-pointer control preserves one ordinary pointer around a
+data-member pointer. It independently varies the nominal field type
+and owning class. Const qualification on the inner member pointer
+survives all three spellings. The direct declaration also spells
+top-level const on the outer pointer, which is erased from the
+parameter type. The frozen client passes the address of a real
+member pointer, and the provider dereferences it to read the
+selected member.
+Snapshots without the optional type evidence need a new extraction to gain it.
+
+The [Lean model](../../formal/lean/AbiLean/MemberPointerReferenceAliases.lean)
+compares two independent state bits across the three spellings on each
+release. One changes the scalar and array element types, selects the nominal
+array element, selects the outer bound of the bound control and changes the
+method result. The other changes array shape, owners, outer reference
+category and method qualifiers, and selects the method argument type.
+The two function-pointer callback controls use the first bit for argument width and the second
+for the exception specification. The two function-reference controls
+use the first bit for their inner reference category and the second for
+the referenced function's exception specification. The transport control
+uses the first bit for the outer transport and the second for the
+callback's exception specification.
+Both bits reach the one-dimensional array control, the bound control, each
+named-array control and the method signature. Each has four combinations.
+The Lean model witnesses all four method edit masks and proves that a
+schedule covering the exact observations must include a joint result and
+argument edit. The four shapes of the inner argument already require all
+16 ordered type pairs under the exact-type observation. The four result
+types also require 16 pairs under the same observation.
+Each of the five callback controls has four types and requires 16
+endpoint pairs when the exact types are observed in isolation.
+The by-value array-member control also distinguishes four exact types
+and needs 16 directed endpoint pairs. Its two axes are the nominal
+element type and the fixed array extent.
+The non-array control needs 16 directed endpoint pairs for
+its four types, selected independently by the field type and owning class.
+The outer-pointer control also needs 16 directed endpoint pairs for
+its four exact types with the inner const qualification held fixed.
+Sixteen of 144 ordered comparisons are
+necessary and sufficient to preserve the exact old and new parameter types,
+changed exports and available runtime observations. The theorem holds for
+both the null and the non-null client profiles. The full and compact
+observations match in all 18 tested configurations across GCC 14, Clang 19,
+Clang 22, C++17, C++20, C++23 and both
+header readers on Linux x86-64. Independently varying the controls that share
+a state bit, dependent bounds and leaf types, alias lookup for named
+leaves, further grouping inside a callback, more callback nesting, and
+deeper indirection around the member pointer require separate evidence.
+Other by-value member-pointer shapes have separate coverage obligations,
+including the runtime use of an unknown outer array bound.
+
+The compiler stays fixed within each schedule. In a separate C++20 probe
+with identical sources, swapping Clang 19 and GCC 14 providers preserved
+frozen-client values and parameter findings in both directions. The
+Clang-to-GCC comparison still reported the removed ELF constructor symbol
+`_ZN3api1DC2Ev`. The full ABI observation therefore distinguishes this
+mixed-compiler transition.
+
+```sh
+python -m abiforge.run.member_pointer_reference_aliases full.json --backend clang
+python -m abiforge.run.member_pointer_reference_aliases compact.json --backend castxml --reduced
+cd formal/lean
+lake env lean --run MemberPointerReferenceAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+### Inner const on a pointer to a data-member pointer
+
+The [AbiForge replay](../../abiforge/run/member_pointer_qualifier_aliases.py)
+varies the inner const qualification of one ordinary pointer to a
+data-member pointer in a C-linkage parameter. It runs separately with a
+scalar member and with a rank-one array member of fixed extent two. Each
+type has three spellings. The first uses an alias for the whole parameter,
+the second uses an alias for the member pointer and the third spells the
+declarator directly with additional top-level const on the outer pointer.
+The compiler checks the exact function pointer type for every release.
+Changing the inner const in either direction makes the old typed C++ client
+fail recompilation. Adding const still allows direct calls with the old
+argument type and reports `PARAM_POINTEE_QUALIFIER_ADDED` and
+`COMPATIBLE_WITH_RISK`. Removing const rejects the old argument at a direct
+call and reports `PARAM_POINTEE_QUALIFIER_CHANGED` and `API_BREAK`.
+The frozen executable imports the same C-linkage symbol and reads 23 from
+either provider. Both header readers report the exact old and new types, and
+spelling-only edits report `NO_CHANGE`. The CLI regression checks each
+direction with live and saved snapshots.
+In the array control, the same class and library export are used while
+the selected array member changes from extent two to extent three and
+gains inner const. The old source call is rejected and both readers report
+`FUNC_PARAMS_CHANGED` with the two exact bounds.
+
+The [stored comparison regression](../../tests/test_function_signature_cutover.py)
+also covers an older producer's kind for completely spelled by-value
+member pointers. The old Clang reader recorded `VALUE` for grouped
+declarators where the current reader records `POINTER`. An unchanged
+declarator of a supported type compares equal in both directions. A
+different method return type, an array bound change and a switch to an
+outer reference still report a changed parameter.
+
+The [Lean model](../../formal/lean/AbiLean/MemberPointerQualifierAliases.lean)
+reduces the 36 ordered spelling and type pairs to four for each fixed
+member shape. It proves that
+keeping one spelling per ordered type pair preserves the model's exact
+types, findings, verdict, both recompilation results and frozen client value.
+The two directed qualifier edits and two identity controls are all needed
+when exact old and new types are part of the observation. The full and
+compact replays check the model against GCC 14, Clang 19 and Clang 22 in
+C++17, C++20 and C++23 with both header readers on Linux x86-64. The
+scope holds the field type and owner fixed within each schedule, uses C
+linkage and varies const on the member pointer. Higher array ranks and
+the symbol observation for C++ linkage require separate replays.
+
+```sh
+python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --array-member
+python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --array-member --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+### Const on a method and on the pointer that designates it
+
+For a C-linkage parameter with one ordinary pointer around a member-function
+pointer, the replay varies const on the member-pointer value and on the
+method receiver independently. Both methods take an `int` and return an
+`int`. Each of the four exact parameter types is built with a whole-type
+alias, a member-pointer alias and a direct declarator. The direct form also
+puts const on the outer pointer to check that function parameter adjustment
+erases it.
+
+With the method receiver held fixed, adding const to the member-pointer
+value preserves a direct source call and reports `COMPATIBLE_WITH_RISK`.
+Removing it rejects the old direct call and reports `API_BREAK`. An old
+function-pointer binding fails to compile in both directions. The frozen
+client uses the same method type and prints 23 on the replacement library.
+A change to the method receiver rejects both old source clients and reports
+`FUNC_PARAMS_CHANGED` with the exact types, including when the member-pointer
+value qualifier also changes. The replay omits frozen execution for these
+pairs because they would pass a member pointer of a different method type.
+The receipt records that omitted observation as an empty list.
+
+The [Lean model](../../formal/lean/AbiLean/MemberMethodPointerQualifierAliases.lean)
+reduces 144 ordered spelling and type pairs to 16. All 16 exact ordered type
+pairs are needed for this observation. The compiler replay checks the same
+partition in 18 configurations on Linux x86-64 with GCC 14, Clang 19 and
+Clang 22, C++17/20/23 and both header readers. The model holds the class,
+argument, result and C linkage fixed. Deeper indirection, method
+ref-qualifiers and exception specifications require separate evidence.
+
+```sh
+python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --method-member
+python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --method-member --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+### Const on a member-function pointer passed by reference
+
+The method replay also runs with a fixed outer `&` or a fixed outer `&&`.
+Its source client passes the old lvalue or casts the named argument back
+to its old rvalue-reference type. In each category, adding const to the
+member-pointer value preserves that direct call and the checker reports
+`COMPATIBLE_WITH_RISK`. Removing const rejects the direct call and reports
+`API_BREAK`. Both edits reject the old function-pointer binding. A change
+to const on the receiver still reports `FUNC_PARAMS_CHANGED`, including
+the joint edit. The frozen executable prints 23 for pairs whose receiver
+types agree. As in the pointer replay, receiver edits have no runtime
+observation.
+
+In a separate category-change control, a const lvalue reference accepts
+the old mutable rvalue, while the mutable rvalue reference rejects the
+old const lvalue. Both transitions report `FUNC_PARAMS_CHANGED` with exact
+types. Live and stored CLI comparisons exercise both directions.
+
+An additional compiler control adds volatile to an already const member
+pointer. The const lvalue reference loses binding to a temporary and
+reports `API_BREAK`. The const rvalue reference preserves the direct
+call and reports `COMPATIBLE_WITH_RISK`. This control is outside the
+const-only reduction.
+
+Lean proves the same reduction from 144 to 16 ordered pairs within each
+reference category. It proves that the two categories have distinct exact
+types for every pair of method and member-pointer qualifications. The
+full and compact replays agree across the 18 Linux x86-64 configurations
+above for each category. The sections below cover references to data-member
+pointers separately. Mixed-category runtime calls are outside this replay.
+
+```sh
+python -m abiforge.run.member_pointer_qualifier_aliases lvalue.json --cc g++ --std c++20 --backend clang --method-reference lvalue
+python -m abiforge.run.member_pointer_qualifier_aliases rvalue.json --cc g++ --std c++20 --backend clang --method-reference rvalue --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../lvalue.json ../../rvalue.json
+```
+
+### Const on an array-member pointer passed by reference
+
+The array-member replay varies the member-pointer value's const and the
+array extent independently. It holds the owner, C linkage and nominal
+element type `const element::Record` fixed, and chooses extent 2 or 3.
+It builds each exact type as a whole-type alias, a member-pointer alias
+and a direct declarator. The replay runs separately with `&` and `&&`.
+
+For each category and extent, adding const to the member-pointer value
+preserves the old direct source call and reports `COMPATIBLE_WITH_RISK`.
+Removing const rejects the direct call and reports `API_BREAK`. Both
+directions reject the old function-pointer binding. The frozen client
+prints 23 with either qualification when the old and new extents agree.
+A bound edit rejects both old source clients and reports
+`FUNC_PARAMS_CHANGED` with the exact types, including when the
+member-pointer qualification also changes. The receipt omits the frozen
+call for a bound edit because it would pass a different member type.
+
+Separate live and saved CLI controls report the exact types on a change
+between a const lvalue reference and a mutable rvalue reference. The const
+lvalue reference accepts the old mutable rvalue in the compiler control.
+Adding volatile to an already const pointer loses temporary binding for
+`&`, which reports `API_BREAK`. The same edit on `&&` preserves the
+direct call and reports `COMPATIBLE_WITH_RISK`.
+
+The [Lean model](../../formal/lean/AbiLean/ArrayMemberPointerReferenceQualifiers.lean)
+proves that preserving the exact types and observations requires 16
+ordered pairs out of 144 for each reference category. Full and compact
+replays agree in each category across 18 Linux x86-64 configurations
+using GCC 14, Clang 19 and Clang 22, C++17/20/23 and both header readers.
+Each replay uses the same compiler, standard and reader for both releases.
+The category and volatile controls are outside that reduction, as are
+changes to the element qualification and other ranks and bounds.
+
+```sh
+python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --array-reference lvalue
+python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --array-reference lvalue --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+### Const on a scalar data-member pointer passed by reference
+
+For a fixed outer `&` or `&&`, the replay independently changes const on
+the member-pointer value and selects the nominal field type
+`const element::Record` or `const element::Other`. Both records have the
+same member layout. The owning class, its two fields and the C-linkage
+export are fixed. Each type has three spellings with a whole-type alias,
+a member-pointer alias and a fully written declarator.
+
+Adding const to the pointer value preserves the direct source call and
+reports `COMPATIBLE_WITH_RISK`. Removing const rejects that call and reports
+`API_BREAK`. The old function-pointer binding fails to compile in both
+directions. The frozen executable prints 23 when the field types agree.
+A nominal field-type edit rejects both old source clients and reports
+`FUNC_PARAMS_CHANGED` with the exact types, including when const on the
+pointer value also changes. The replay omits frozen execution for such an
+edit because the old pointer designates a different member type.
+The source graph keeps the owner and field type as separate dependencies
+in a directly written declarator.
+
+Separate compiler controls test changing reference category, adding volatile
+to an already const pointer value, and changing const on the field type of
+a mutable lvalue reference to a member pointer. That last edit rejects the
+old direct call in both directions and reports a source break through both
+direct and aliased spellings.
+
+The [Lean model](../../formal/lean/AbiLean/ScalarMemberPointerReferenceQualifiers.lean)
+establishes 16 necessary and sufficient ordered pairs out of 144 for
+each reference category. Both replays agree in the 18 Linux x86-64
+configurations per category using GCC 14, Clang 19 and Clang 22,
+C++17/20/23 and the Clang and CastXML readers. Each comparison uses the
+same compiler, standard and reader on both sides. The separate controls,
+changes to the owner and deeper wrappers are outside this reduction.
+
+```sh
+python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --scalar-reference lvalue
+python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --scalar-reference lvalue --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+### Known and unknown outer bounds on a referenced array-member pointer
+
+This replay fixes the owner, C linkage, element type
+`const element::Record` and inner extent 3. It independently changes the
+outer bound between `[2]` and `[]` and the const qualification of the
+member-pointer value. Each exact type has three spellings. The replay runs
+separately for `&` and `&&`.
+
+The old function-pointer binding rejects every bound edit. Both readers
+report `FUNC_PARAMS_CHANGED` with the exact types, including on an edit
+that also changes const. The old direct source call always rejects
+`[][3]` to `[2][3]`. It accepts `[2][3]` to `[][3]` in the cases below.
+
+| Compiler and standard | Old direct call with `&` | Old direct call with `&&` |
+|---|---|---|
+| GCC 14, C++17/20/23 | Accepts if the pointer value keeps or gains const, or stays mutable. | Same |
+| Clang 19/22, C++17 | Rejects | Rejects |
+| Clang 19/22, C++20/23 | Accepts if the new pointer value is const. | Accepts for all four qualification pairs. |
+
+The frozen client runs when the old and new bounds agree. It prints 23
+when it passes a real member pointer. For an unknown bound in C++17 it
+passes a null pointer and prints 0, so building that executable exercises
+neither compiler's conversion from a known bound. The receipt omits frozen
+execution across a bound edit. Each comparison holds the compiler, reader
+and dialect fixed.
+
+The [Lean model](../../formal/lean/AbiLean/UnknownArrayMemberPointerReference.lean)
+proves that 16 ordered pairs are necessary and sufficient for the 144
+spelling and type pairs within a configuration. It also provides explicit
+counterexamples to merging the GCC and Clang direct-call observations or
+merging the Clang C++17 and C++20 observations. Full and compact replays
+agree in 36 Linux x86-64 configurations across GCC 14, Clang 19/22,
+C++17/20/23, both readers and both reference categories.
+
+Separate controls change the array element's qualification with the bound
+held fixed. They exercise a mutable lvalue reference and references to a
+const member-pointer value. The checker reports a source break when the
+old direct call fails, and a risk when the reference can bind the converted
+pointer but the old function-pointer type no longer binds. These controls
+and combined changes to the bound and element qualification are outside
+the Lean reduction.
+
+```sh
+python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --array-bound-reference lvalue
+python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --array-bound-reference lvalue --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+### Element const on an array-member pointer passed by value
+
+This replay crosses the outer bound `[2]` or `[]` with the const
+qualification of the array element. The inner bound is 3, the owning
+class and its fields are fixed, and the export has C linkage. Each exact
+parameter type is compiled through a whole-type alias, a const-qualified
+member-pointer alias and a direct declarator with top-level const. The
+compiler verifies the same adjusted function type through all three
+spellings.
+
+With the bound fixed, adding element const preserves the old direct
+call and reports `COMPATIBLE_WITH_RISK`. Removing it rejects the old
+direct call and reports `API_BREAK`. Both edits reject the old
+function-pointer binding. A bound edit retains `FUNC_PARAMS_CHANGED`
+and both exact endpoint types, including on a joint edit that adds or
+removes element const.
+
+GCC 14 accepts the direct conversion from `[2][3]` to `[][3]` in
+C++17/20/23 when it preserves or adds element const. Clang 19/22
+accepts those cases in C++20/23. Neither reader reports a separate
+qualifier finding on a bound edit. The replay runs the frozen executable
+only for the same adjusted parameter type on both sides. It prints 23
+for a real member pointer and 0 for the C++17 unknown-bound null control.
+
+The [Lean model](../../formal/lean/AbiLean/ArrayMemberPointerValueQualifiers.lean)
+proves that 16 of 144 directed pairs are necessary and sufficient in
+each of the 18 Linux x86-64 configurations using GCC 14, Clang 19/22,
+C++17/20/23 and both header readers. It preserves the difference between
+the C++17 compiler observations and proves that the modeled GCC and Clang
+observations agree from C++20. The replay fixes each compiler, dialect and
+reader across both releases.
+
+```sh
+python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --array-bound-value
+python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --array-bound-value --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+### Field const on a scalar data-member pointer passed by value
+
+This replay independently selects the owning class, `api::D` or
+`peer::D`, and the const qualification of the field type
+`element::Record`. The two classes are unrelated and have the same
+layout. Both declarations stay in every release, and the export has C
+linkage. The compiler verifies the adjusted parameter type through a
+whole-type alias, a member-pointer alias with top-level const and a
+direct declarator with top-level const.
+
+With the owner held fixed, adding const to the field type preserves
+the old direct call and reports `COMPATIBLE_WITH_RISK`. Removing it
+rejects the old direct call and reports `API_BREAK`. An old
+function-pointer binding rejects both edits. Changing the owner
+rejects both old source clients and reports `FUNC_PARAMS_CHANGED`
+with both exact types, including when field const also changes. The
+frozen client runs when the adjusted parameter types agree and prints 23.
+
+The [Lean model](../../formal/lean/AbiLean/ScalarMemberPointerValueQualifiers.lean)
+proves that 16 ordered pairs are necessary and sufficient for the 144
+spelling and type pairs in each replay. The full and compact runs agree
+across the 18 Linux x86-64 configurations using GCC 14, Clang 19/22,
+C++17/20/23 and both header readers. The model holds the nominal field
+type fixed and compares both releases within one compiler, dialect and
+reader configuration.
+
+```sh
+python -m abiforge.run.member_pointer_qualifier_aliases full.json --cc g++ --std c++20 --backend clang --scalar-value
+python -m abiforge.run.member_pointer_qualifier_aliases compact.json --cc g++ --std c++20 --backend clang --scalar-value --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+### Pointer-valued fields selected by data-member pointers
+
+The export takes a pointer to a data member by value or by mutable
+lvalue reference. The first replay independently changes the owning class
+(`api::D` or `peer::D`) and the field's pointee (`first::Item` or
+`second::Item`). The owning classes are unrelated and have equal
+layouts. The two pointee types also have equal layouts. Every release
+keeps all four named types and uses C linkage for the export.
+
+For each exact type the compiler confirms three equivalent declarations:
+a whole-parameter alias, a member-pointer alias and a direct declarator.
+The by-value alias and direct forms also exercise the erasure of
+top-level const on a parameter. Changing either name rejects the old
+function-pointer binding and the old direct call. Both readers report
+`FUNC_PARAMS_CHANGED` with the exact old and new types, including when
+both names change together. Clang and CastXML both record zero ordinary
+pointer levels around the member pointer. The frozen client runs on
+identical adjusted types and reads the value 23 through the selected field.
+
+The [Lean model](../../formal/lean/AbiLean/PointerValuedMemberFields.lean)
+proves that 16 of 144 ordered comparisons suffice and that each ordered
+exact-type pair is necessary to replay the complete observation. The
+full and compact runs agree in 36 Linux x86-64 profiles, covering GCC 14,
+Clang 19/22, C++17/20/23 and both header readers for each transport.
+The proof operates within one profile.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend clang --transport lvalue
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend clang --transport lvalue --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+The second replay fixes the owner at `api::D` and independently selects
+one or two ordinary pointer levels in the field and the namespace of its
+ultimate pointee. A depth change, a namespace change and the joint edit
+all reject the two old source clients and produce `FUNC_PARAMS_CHANGED`
+with the exact types. Both readers keep the outer parameter pointer
+depth at zero, including with a two-level field. The frozen client
+follows the selected field's pointer chain and reads 23 for equal types.
+The same Lean model establishes the 16-pair minimum for this projection.
+The full and compact schedules agree in 36 additional profiles over the
+same compilers, dialects, readers and parameter transports.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport value --vary-field-depth
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport value --vary-field-depth --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+The third replay fixes the owning class and pointee name and varies
+const on the field pointer and its pointee independently. For a
+by-value parameter or a const lvalue reference, adding pointee const
+requires a const field pointer in the new type. A mutable lvalue
+reference rejects every field qualification edit. Removing either
+const also rejects the old direct call in each transport. An old
+function-pointer binding rejects every edit.
+
+Both readers report `PARAM_POINTEE_QUALIFIER_ADDED` and
+`COMPATIBLE_WITH_RISK` when the old direct call survives a change.
+They report `PARAM_POINTEE_QUALIFIER_CHANGED` and `API_BREAK` when it
+fails. The Lean model preserves the two client results and the exact
+diagnostic in the 16 retained pairs. Full and compact runs agree in 54
+Linux x86-64 profiles with the same compilers, dialects and readers,
+across all three transports.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport const-lvalue --vary-field-qualification
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport const-lvalue --vary-field-qualification --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+The fourth replay selects a field that stores a function pointer. It
+holds the owning class and callback result fixed and independently
+changes the callback's argument between two equally laid out,
+same-named records and its `noexcept` specification. Direct declarations
+write `noexcept(true)` or `noexcept(false)` and the compiler confirms
+their equivalence to the corresponding alias types.
+
+Changing either part of the callback type rejects both old source
+clients for by-value and mutable lvalue-reference parameters.
+Removing `noexcept` still changes the type of the selected data member.
+Both readers retain the qualified argument type, exception
+specification and owner. The checker reports `FUNC_PARAMS_CHANGED`
+for each edit and the frozen client calls through the field and reads
+23 for equal types. The Lean model proves the 16-pair minimum in each
+of the 36 Linux x86-64 profiles over the same compilers, dialects and
+readers for these two transports.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-callback-field
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-callback-field --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+The fifth replay puts the C export in `published`. In this scope
+`first::Item` names the local record and `::first::Item` names a
+different global record of the same layout. The member-pointer owner
+stays at global `api::D` even though `published::api::D` also exists.
+Clang prints the member-pointer class with its declaration path, while
+the argument can keep its relative spelling. Both readers retain the
+actual owner and argument identities. The replay checks argument and
+`noexcept` edits independently and together for both transports.
+
+An explicitly anchored argument remains resolved in the presence of
+a local using-directive. The readers leave the exact member-pointer
+type unrecorded when a relative name also has a competing lexical binding.
+Clang 22 can omit an unnamed namespace when printing the member-pointer
+owner. The direct lookup leaves that spelling unresolved when it could
+refer to a same-named class in an unnamed namespace.
+Within each of the 36 namespaced profiles, the Lean model proves the
+same minimum of 16 ordered pairs for the exact types and observations.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+The namespaced replay also checks three explicit lookup routes. A namespace
+alias, a type using-declaration, and a using-declaration through a chain of
+namespace aliases all select one of the same two records. Both readers use
+the compiler's declaration IDs to retain the selected type. The compact
+schedule keeps the directly written declarator so each of its 16 pairs
+still exercises lookup. Whole-parameter and member-pointer aliases supply
+the equivalent spellings in the 144-pair replay. Lean verifies the same
+exact transitions and observations for all three routes. The full and
+compact schedules agree in all 108 profiles, with 36 compiler, standard,
+reader and transport configurations for each lookup route.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup chained-import
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup chained-import --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+Two further routes exercise a single earlier using-directive with no
+competing lexical binding. The directive exposes either the record name
+or a namespace alias used as the first component of a qualified argument.
+Both readers join the nominated namespace by Clang's declaration ID and
+report the retargeted callback argument. The compact schedule uses the
+direct declarator in each pair. The full schedule also compiles equivalent
+parameter and member-pointer aliases with fixed qualified argument types.
+The full and compact schedules agree in 72 profiles, with 36 compiler,
+standard, reader and transport configurations per route.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup directive-alias
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup directive-alias --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Multiple and transitive using-directives
+
+Three routes exercise two active directives, a transitive
+nomination, and both together. Both readers follow prior nominations by
+their declaration IDs and keep the argument identity when they find one
+distinct binding at the first namespace level reached by lookup. A
+compiler-backed check also exercises two paths to the same declaration, a
+namespace cycle and a nomination added after the function declaration.
+Distinct candidates at the same winning level and implicit namespace
+bindings leave the inferred type unresolved.
+
+The replay keeps the lookup route fixed on both sides and varies the
+callback argument and `noexcept` independently and together. Lean proves
+that the 16 directly written pairs preserve the exact type pair, finding,
+source client results and frozen client output. The full 144-pair replay
+checks those observations across the three spellings. The two schedules
+agree in 108 Linux x86-64 profiles across GCC 14, Clang 19 and 22,
+C++17/20/23, both readers and the value and mutable lvalue-reference transports.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup multiple-transitive-directives
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup multiple-transitive-directives --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Priority of competing namespace declarations
+
+For ordinary unqualified lookup, a lexical declaration contributes at its
+own namespace. A using-directive contributes the nominated declarations
+at the nearest namespace that encloses both the directive and the
+nominated namespace. Transitive nominations use the original directive's
+scope. Both readers resolve the first component at the deepest level
+that supplies a candidate. A qualified tail is resolved only within the
+selected prefix. [C++ unqualified lookup](https://eel.is/c++draft/basic.lookup.unqual)
+
+The three replays exercise a nearer direct nomination, a nearer lexical
+namespace alias, and a nearer nomination reached through a relay. The
+argument uses the selected namespace alias in each case. A type
+using-declaration can also introduce a public name. Clang 22 reported
+`TYPE_ADDED` for the additional public `Item` in that spelling control,
+which requires a separate public-surface observation.
+Those routes retain the two exact type bits for the callback argument and
+`noexcept`. Lean proves the 16-pair minimum for each fixed route and
+proves that adding a strictly farther binding preserves the nearest
+bindings. The 144-pair and 16-pair schedules agree in 108 Linux x86-64
+profiles across C++17/20/23, GCC 14, Clang 19 and 22, both readers and the
+value and mutable lvalue-reference transports.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup ranked-transitive
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup ranked-transitive --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Qualified lookup through using-directives
+
+Within an ordinary namespace, a visible direct declaration ends that
+branch of qualified lookup. Otherwise the readers follow earlier
+using-directives inside the namespace. They keep a type when the search
+supplies one declaration and leave distinct candidates and implicit
+namespace bindings unresolved. [C++ qualified namespace lookup](https://eel.is/c++draft/namespace.qual)
+
+Three routes exercise direct and transitive nominations and a direct
+namespace alias that hides a competing nomination inside the reached
+namespace. The argument can be relative or globally qualified. A
+compiler-backed control supplies the same declaration by two paths,
+including a cycle, and adds a competing directive after the declaration.
+Lean proves that changing the nominees behind a direct binding preserves
+that branch's result and that repeating a nominee preserves candidate
+membership. The fixed-route schedule keeps 16 exact callback type pairs
+out of 144 spelled pairs. The two schedules agree in 108 Linux x86-64
+profiles across C++17/20/23, GCC 14, Clang 19 and 22, both readers and
+the value and mutable lvalue-reference transports.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup qualified-shadow
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup qualified-shadow --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+Joint edits to depth and owner, interactions between depth and const,
+field depths beyond two, switching the lookup route between releases,
+and other transports or qualifiers require separate replays. Lookup
+through implicit namespaces requires a separate model and evidence.
+
+#### Callback argument aliases declared in classes
+
+The Clang and CastXML readers resolve a qualified callback argument to an
+earlier type declaration in an ordinary class. They follow the alias's
+Clang AST record identity and retain the target's full name. The replay
+covers a direct `using` alias, a globally qualified class `typedef` and a
+two-alias chain inside a nested class. When a same-named record is the
+callback argument, the checker uses the public alias's qualified identity
+before deciding whether the export finding is redundant.
+
+Each fixed route crosses the argument target with the callback's
+`noexcept` specification, which is part of the function type from C++17.
+Lean proves that 16 pairs are necessary and sufficient to preserve the
+ordered exact types, with one representative per type pair for the export
+finding, overall verdict and the source and frozen-client observations.
+The 144-pair replay checks three declaration
+spellings per side, with the public alias present in each. A change to the
+alias can produce an independent finding. The replay checks the overall
+verdict and the findings on `read_slot`. The two schedules agree in 108
+Linux x86-64 profiles across GCC 14, Clang 19 and 22, C++17/20/23, both
+readers and the value and mutable lvalue-reference transports.
+
+A C++20 control changes a direct
+`using` to a same-scope `typedef` in both directions. Both readers report
+no change and the frozen client still prints 23.
+Moving the alias to the nested class preserves the exported function
+type and the frozen result. Both readers report the removal of the old
+public alias. That move requires a separate public-surface scenario.
+Dependent class members and cv qualification on the callback argument
+itself need separate evidence.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup nested-class-alias
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup nested-class-alias --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Inherited callback argument aliases
+
+For an ordinary namespace-scope class with one identifiable base, the
+readers record the base at the class definition point. Qualified lookup
+follows that chain until it reaches the first direct declaration. A
+direct non-type declaration blocks the search. A class
+`using Base::Item` declaration carries the selected target's Clang
+declaration ID and resolves an otherwise competing pair of base names.
+
+The replay covers one inherited alias, an alias inherited through two
+classes with relative and globally anchored base names, and a change
+from `using Base::Item` to `using Rival::Item`. In the last route both
+base aliases keep their original targets and the export still spells
+`Selected::Item`. The compiler and checker observe the changed argument
+type. The fixed-route reduction keeps 16 of the 144 ordered pairs per
+profile. The Lean model drops an empty link in a single-base chain and
+keeps the selected local declaration regardless of the base candidates.
+The full and compact schedules agree across 108 Linux x86-64 profiles
+covering GCC 14, Clang 19 and 22, C++17/20/23, both readers and the value
+and mutable lvalue-reference transports.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup base-using-alias
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup base-using-alias --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### One inherited type declaration across multiple bases
+
+Both readers follow the known bases of a namespace-scope class at its
+definition point. A direct declaration ends lookup on that branch. The
+readers recover the exact callback argument when every relevant branch
+is resolved and all nonempty branches reach the same type declaration.
+This includes a base with an empty lookup result and a declaration
+reached by two paths in either a nonvirtual or a virtual diamond.
+[C++ member name lookup](https://eel.is/c++draft/class.member.lookup)
+
+The three fixed routes vary the target of the same inherited alias and
+the callback's `noexcept` specification. Lean proves that an empty
+branch, a repeat of a known branch, or a permutation of the resolved
+branches preserves the unique declaration. The ordered exact type pairs
+still require 16 of the 144 comparisons. The checker verdict and client
+observations keep the base graph and its order fixed within each replay.
+The full and compact schedules agree across 108 Linux x86-64 profiles
+covering GCC 14, Clang 19 and 22, C++17/20/23, both readers and the value
+and mutable lvalue-reference transports.
+
+A separate C++20 comparison changes the diamond from nonvirtual to
+virtual and back with the alias target held fixed. The export's exact
+parameter type and frozen result are preserved. Both readers report
+the change to the public bases of `Left` and `Right`, so cross-diamond
+edits have their own layout scenario.
+
+The standard merges type declarations by their designated type. In a
+C++20 probe where each of two bases declares its own `using Item = First`,
+GCC 14 rejects the derived lookup as ambiguous. Clang 19 and 22 accept
+it. Merging distinct aliases with the same target needs separate evidence.
+Dependent bases also need separate replays.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup virtual-class-diamond
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup virtual-class-diamond --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### A derived declaration hiding a shared virtual base
+
+The readers retain the virtual flag recorded for each resolved base.
+When class lookup reaches competing type declarations, it can choose an
+overriding declaration if every path to a competing declaration enters
+a shared virtual ancestor of the overriding class. That path can
+continue through nonvirtual bases inside the shared subobject. A separate
+nonvirtual occurrence outside the shared subobject prevents this
+reduction. The class definition order narrows the search for an overriding
+class. The ancestry check supplies the evidence for the chosen binding.
+[C++ member name lookup](https://eel.is/c++draft/class.member.lookup)
+
+Three fixed routes cover a virtual diamond, a virtual base reached
+through a nonvirtual relay on the overriding side, and a declaration
+inside a common virtual subobject. Each route varies the overriding alias
+target and the callback's `noexcept` specification. Lean proves that
+removing candidates inside shared virtual ancestors preserves the selected
+declaration and that an occurrence outside those ancestors survives. It
+also proves that paths reaching the same class can share a lookup state
+when they agree on whether they entered a shared virtual ancestor.
+The exact type-pair schedule still requires 16 of the 144 comparisons
+per route. The compiler control keeps
+the same declarations and changes one virtual edge to a nonvirtual
+edge. GCC and Clang accept both base orders with the shared virtual
+subobject and reject lookup when a competing branch has its own
+nonvirtual subobject.
+The full and compact schedules agree across 108 Linux x86-64 profiles
+covering GCC 14, Clang 19 and 22, C++17/20/23, both readers and the value
+and mutable lvalue-reference transports.
+
+The replay covers one overriding class. More general dominance sets and
+unresolved or dependent base specifiers need separate evidence.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup contained-virtual-base-dominance
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup contained-virtual-base-dominance --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Base specifiers named through a type alias
+
+When Clang supplies an alias declaration ID in a base specifier, both
+readers follow the alias's type nodes to the record ID and require that
+record's complete definition at the point of inheritance. This resolves
+an alias declared against a forward declaration and avoids binding a
+relative desugared spelling to a same-named class in the derived class's
+namespace. A base specifier ignores cv qualification of the designated
+class. [C++ direct base classes](https://eel.is/c++draft/class.derived)
+
+Three fixed routes cover a `using` alias retargeted between two complete
+bases, a chain involving a forward declaration and a cv-qualified
+`typedef`, and a retargeted alias selecting the overriding branch above
+a shared virtual base. The compiler and checker preserve the exact type
+of `Selected::Item` in each build. A change to that type is visible even
+when the export and the base specifier keep the same written names.
+An alias or target that cannot be resolved by ID leaves the edge unknown.
+
+Lean proves that the alias, qualification, elaboration and parentheses
+wrappers preserve the record identity. Within each fixed route the
+argument target and `noexcept` still give 16 ordered exact type pairs
+out of 144 spelling pairs. The full and compact schedules agree across
+108 Linux x86-64 profiles covering GCC 14, Clang 19 and 22, C++17/20/23,
+both readers and the value and mutable lvalue-reference transports.
+
+A separate C++20 control changes only the cv qualification on the
+public alias. Both readers preserve the exact parameter and frozen-client
+result and report the type alias change. Dependent bases need their own
+replays.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup aliased-virtual-dominance
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup aliased-virtual-dominance --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Class aliases used as lookup qualifiers
+
+The type designated by the qualifier supplies the lookup context for
+`Selected::Item`. Both readers follow the AST record ID when the visible
+qualifier is a class alias. A terminal type alias retains its own identity
+and type information. The lookup respects the declaration point of the
+class members and retains the selected namespace or inherited binding.
+An unresolved record ID leaves the lookup unknown. [Qualified lookup in N4950](https://timsong-cpp.github.io/cppwp/n4950/basic.lookup.qual.general)
+
+The three routes cover a retargeted `const` class alias, a `using`
+declaration that imports a chain through a `volatile` typedef to a
+forward-declared class, and a `const volatile` alias inherited from one
+of two bases. The second route has a same-named class in the caller's
+namespace. The third keeps a separate `Owner` alias nested in the other
+base. Compilers assert the exact callback parameter, including its
+`noexcept` state. Both readers detect the retargeted argument on the
+stable C export. A separate C++20 control adds `const` to the qualifier's
+alias in both directions. It preserves the callback parameter and the
+frozen client and retains the typedef change.
+
+Lean proves that the supported alias wrappers preserve a lookup that
+uses the record identity. Each fixed route needs 16 ordered exact type
+pairs out of the 144 reference spelling pairs. The full and compact
+schedules agree across 60 Linux x86-64 profiles. The lvalue-reference
+replays cross GCC 14, Clang 19 and 22, C++17/20/23, both header readers,
+and the three routes. Six value-transport profiles use Clang 22 and
+C++20. Dependent qualifiers and lookup through inline or unnamed
+namespaces require separate evidence.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup chained-class-alias-qualifier
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup chained-class-alias-qualifier --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Instantiated alias templates used through a named qualifier
+
+An alias template specialization designates the type obtained by
+substitution in its defining type. In `using Selected = Pick<T>`, Clang's
+typed AST places the substituted type after the template arguments. Both
+readers follow that type to the ordinary class declaration when looking
+up `Selected::Item`. A record-valued template argument by itself provides
+no evidence of the class that `Selected` designates. [N4950 alias templates](https://timsong-cpp.github.io/cppwp/n4950/temp.alias)
+
+The three routes retarget an alias template with a fixed argument, pass a
+new argument through an imported two-link alias chain, and select the
+result through a class template's explicit specializations. Each route
+holds the C export and its direct parameter spelling fixed when changing
+the callback's argument. A separate control changes an ignored template
+argument and keeps the substituted class fixed. The compiler's exact type,
+the absence of an export finding and the frozen client agree for that
+control in both directions.
+
+For a fixed class member lookup, Lean proves that two instantiated aliases
+with the same resolved record identity give the same result and that an
+unresolved substitution provides no member lookup. Within each fixed route,
+the exact callback argument and `noexcept` states require 16 ordered pairs
+out of 144 spelling pairs. The schedules agree across 60 Linux x86-64
+profiles. The lvalue-reference runs cross GCC 14, Clang 19 and 22,
+C++17/20/23, both readers and the three routes. The six value-transport
+runs use Clang 22 and C++20. This replay covers nondependent uses with an
+ordinary named alias and a resolved ordinary class target. Direct
+`Pick<T>::Item` spellings with only a parameter type string, dependent
+qualifiers require separate evidence. Lookup in a concrete class template
+specialization has its own replay below.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup specialized-alias-template-qualifier
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup specialized-alias-template-qualifier --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Direct member aliases of a concrete class template specialization
+
+When `Selected` names `Box<T>`, Clang provides the ID of the concrete
+specialization in the typed alias. Both readers follow that ID to its
+completed definition and use a direct member alias such as `Selected::Item`
+to recover the callback argument's record type. If Clang provides an
+earlier ID, the reader follows the `previousDecl` chain and uses the
+definition only once it is visible. A specialization's completeness
+affects member lookup and can cause implicit instantiation. [N4950 implicit instantiation](https://timsong-cpp.github.io/cppwp/n4950/temp.inst)
+
+The reference replays select an implicitly instantiated primary template,
+one of two forward-declared explicit specializations, or a specialization
+nominated by an imported alias template. The implicit routes instantiate
+the selected class in each release so the spelling of the callback
+parameter cannot itself change which member declarations are emitted.
+The compiler checks the exact callback type while the checker compares
+the stable C export. A separate control compares aliases through the
+forward declaration and the definition of the same specialization. The
+exact callback type and frozen-client result agree in both directions,
+and the checker reports no finding on the export.
+
+Lean proves that linked IDs reach the same member at any given lookup
+point, and that the member is unavailable before the completed definition.
+Each fixed route needs 16 ordered exact type pairs from the 144 reference
+spelling pairs. The schedules agree across 60 Linux x86-64 profiles. The
+lvalue-reference runs cross GCC 14, Clang 19 and 22, C++17/20/23, both
+readers and the three routes. The six value-transport runs use Clang 22 and
+C++20. The replay covers direct aliases of unqualified ordinary record
+types in completed namespace-scope specializations. Qualified template-ids
+with only a type string require separate evidence.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup forward-specialization-qualifier
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup forward-specialization-qualifier --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Inherited member aliases of a concrete class template specialization
+
+Once a named qualifier identifies a completed specialization, both readers
+can resolve a callback argument alias in ordinary bases. An inherited
+lookup uses the existing class lookup graph when each direct base has a
+compiler-linked alias ID or a globally anchored spelling. A using-declaration
+in the specialization uses Clang's resolved target declaration ID and takes
+priority over the inherited candidates. Shared virtual base subobjects obey
+the same dominance rule as in ordinary classes. [N4950 member lookup](https://timsong-cpp.github.io/cppwp/n4950/class.member.lookup)
+
+The reference schedule tests three routes. A forward-declared explicit
+specialization inherits an alias from a base named through another alias.
+A dependent using-declaration selects one of two competing aliases during
+implicit instantiation. An implicit specialization inherits a declaration
+that hides an alias in a shared virtual base. A same-named decoy checks the
+base identity in the first route. Separate controls change a base spelling
+or replace a dependent using-declaration with a direct import of the same
+declaration. The exact argument type and the frozen-client result agree in
+both directions, and the checker reports no finding on the export.
+Removing the using-declaration makes `Item` ambiguous in the compiler
+controls. Making one path use a non-virtual base creates a distinct
+subobject and also makes `Item` ambiguous.
+
+The Lean model proves that a direct binding masks the bases and that
+starting traversal at a specialization's base edge preserves the state
+used for virtual dominance. Each fixed route has four exact parameter
+types. Its 16 ordered exact type pairs are necessary and sufficient for
+the schedule's observation, compared with 144 ordered spelling pairs. Four
+pairs preserve the exact type and twelve change it.
+The lvalue-reference matrix crosses GCC 14, Clang 19 and 22, C++17/20/23,
+both readers and the three routes on Linux x86-64. The six by-value profiles
+use Clang 22 and C++20 with both readers and all three routes.
+Alias members with top-level cv-qualification and base types known only by
+a relative spelling are outside this replay. The next section records the
+separate cases for bases that are themselves class template specializations.
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup inherited-specialization-member
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup inherited-specialization-member --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Member aliases from concrete template base specializations
+
+A class using-declaration can select one of two types named `Item` from
+different instantiations of the same base template. Both readers follow
+the selected declaration ID in Clang's using shadow. Clang 19 embeds a
+typedef type referring to that ID, and Clang 22 embeds the selected alias
+declaration. The reader requires agreement with the ID before using
+either form. [N4950 using-declaration](https://timsong-cpp.github.io/cppwp/n4950/namespace.udecl)
+
+The replays select between implicit instantiations, select between explicit
+base specializations previously named through forward declarations, and
+inherit through a single base specifier named by a type alias to a
+specialization. The selected members alias ordinary, cv-unqualified record
+types. In the single-base route the compiler's alias ID identifies the
+concrete base and the checker searches that definition. Controls remove
+the import to show ambiguity, change the using qualifier while keeping the
+selected declaration, and add an equivalent alias for the base specifier.
+A Clang 22 control with both readers names the base specialization before
+its definition and checks the same callback type and frozen-client result.
+
+Lean verifies selection by matching declaration identity and the minimum
+schedule of 16 ordered exact type pairs per fixed route. The reference
+schedule has 144 ordered spelling pairs. The Linux x86-64 lvalue matrix
+crosses GCC 14, Clang 19 and 22, C++17/20/23, both readers and all three
+routes. The six by-value profiles use C++20 and Clang 22 with both readers
+and all three routes. Each replay checks the exact types, the frozen-client
+observations and the checker findings. General multiple-base inheritance
+without a compiler-resolved import and bases known only by a template-id
+type string remain outside this replay. [Lean model](../../formal/lean/AbiLean/PointerValuedMemberFields.lean)
+
+```sh
+python -m abiforge.run.pointer_valued_member_fields full.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup import-from-template-base
+python -m abiforge.run.pointer_valued_member_fields compact.json --cc g++ --std c++20 --backend castxml --transport lvalue --vary-namespaced-callback-field --callback-lookup import-from-template-base --reduced
+cd formal/lean
+lake env lean --run MemberPointerQualifierAliasesVerify.lean ../../full.json ../../compact.json
+```
+
+#### Direct base identity and virtuality
+
+Both header readers retain the qualified record identity, order, virtuality
+and access of fully resolved ordinary direct bases. The checker compares
+these identities when both snapshots carry them. A one-to-one correspondence
+with the old spelling retains that spelling in the report. Older snapshots
+and unresolved base lists retain their original evidence. The new facts
+persist in the optional declarations extension.
+
+The replay selects one of two `Base` classes in different namespaces and
+varies whether the base is virtual. Each state has three spellings: the
+direct name, `Selected`, and a `const`-qualified `Selected` alias. The
+compiler confirms the selected base with `__is_base_of` and checks whether
+a static downcast is permitted. The frozen client runs on identity- and
+virtuality-preserving pairs. The checker detects a real base replacement
+with unchanged alias spelling, detects a virtuality change, and keeps
+base findings empty for pure respelling. The alias declaration itself can
+still contribute a typedef change.
+
+Lean proves that 16 of the 144 ordered pairs retain the exact base identity
+and virtuality before and after each transition, its base findings, and
+the observation of the frozen client. The full and compact schedules agree
+across 36 Linux x86-64 profiles with GCC 14, Clang 19 and 22, both header
+readers, and C++11, 14, 17, 20, 23 and the implemented C++26 draft modes.
+Both cross-edits of identity and virtuality stay scheduled. A separate pair
+reorders two same-named bases and narrows access to one. It checks the first
+subobject address and whether a direct upcast is permitted. The certificate
+concerns the single-base replay. Template or unresolved bases and arbitrary
+layout or call effects require separate evidence.
+
+```sh
+python -m abiforge.run.base_alias_layout full.json --cc g++ --std c++20 --backend castxml
+python -m abiforge.run.base_alias_layout compact.json --cc g++ --std c++20 --backend castxml --reduced
+cd formal/lean
+lake env lean --run BaseAliasLayoutVerify.lean ../../full.json ../../compact.json
+```
+
+### Public aliases to callback-valued data members
+
+Clang and CastXML retain the canonical signature of a public alias to a
+callback-valued data member. A spelling change between a qualified record
+and a namespace alias keeps the type. Retargeting that namespace alias
+changes the type even when the public alias's written declarator is the
+same. The comparison uses canonical signatures when both snapshots have
+them. Older snapshots retain their written-type comparison.
+
+The replay edits the argument record and the callback's `noexcept`
+independently and together. Its four declaration profiles use `using` or
+`typedef`, with the member pointer unqualified or const-qualified. Each
+profile exercises all 64 ordered pairs of two exact type bits and a spelling
+bit. Lean proves that 16 pairs suffice to preserve the exact before and
+after types and the `TYPEDEF_BASE_CHANGED` finding. The compact schedule
+uses the namespace alias on both sides to exercise retargeting even when
+the written type stays the same. The two schedules agree in 72 Linux x86-64
+profiles across GCC 14, Clang 19 and 22, C++17/20/23, and both readers.
+Changes to the declaration form or outer qualification between releases
+are separate profiles to replay.
+A separate C++20 regression checks `Prototype* Owner::*` in both readers
+when `Prototype` is a named function type.
+
+```sh
+python -m abiforge.run.nested_callable_aliases full.json --cc g++ --std c++20 --backend castxml --member-callback-fields
+python -m abiforge.run.nested_callable_aliases compact.json --cc g++ --std c++20 --backend castxml --member-callback-fields --reduced
+cd formal/lean
+lake env lean --run MemberCallbackAliasVerify.lean ../../full.json ../../compact.json
+```
 
 ## Loader and C++ runtime crosswalk
 

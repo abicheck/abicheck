@@ -102,7 +102,6 @@
     "os_deployment_floor_raised",
     "param_became_va_list",
     "param_lost_va_list",
-    "param_pointee_qualifier_changed",
     "param_renamed",
     "param_restrict_changed",
     "pe_forwarder_changed",

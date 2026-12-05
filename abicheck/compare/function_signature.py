@@ -49,6 +49,7 @@ from ..model.cc_attributes import is_cc_attribute
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.fact import Fact
 from ..model.identity import EntityKind
+from ..model.member_pointer_reference import direct_member_pointer_parameter
 from ..model.return_evidence import CLANG_CONTEXTUAL_RETURN
 from ..model.semantic_ir import CanonicalEntity, SemanticIR
 from ..model.semantic_ir_function_signature import with_declaration_signature
@@ -351,7 +352,12 @@ def _param_differs(
     if verdict is not None:
         return verdict
     if k_old and k_new and k_old != k_new:
-        return True
+        if t_old != t_new or {k_old, k_new} != {"value", "pointer"}:
+            return True
+        # Earlier header readers classified grouped by-value member pointers
+        # as VALUE. A complete, unchanged declarator establishes the kind.
+        member = direct_member_pointer_parameter(t_old)
+        return member is None or bool(member.outer_indirection)
     if t_old != t_new and "(*" in t_old and "(*" in t_new:
         a, b = (
             direct_callback_exception_spec(t_old),

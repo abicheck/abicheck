@@ -53,8 +53,10 @@ from __future__ import annotations
 from typing import Any
 
 from ....model import Fact, RecordType, TypeField
-from ....model.identity import entity_id_for_type
+from ....model.entities import DirectBase
+from ....model.identity import Anonymous, entity_id_for_type
 from ....name_classification import strip_anonymous_type_location
+from ..scope_segments import flat_names
 from .abi_fundamental import castxml_type_abi_fact
 from .context import CastxmlParserContext
 from .data_size import data_size_bits
@@ -143,6 +145,28 @@ def is_public_record_type(ctx: CastxmlParserContext, el: Any) -> bool:
     return True
 
 
+def _direct_bases(ctx: CastxmlParserContext, el: Any) -> Fact[tuple[DirectBase, ...]]:
+    bases = []
+    for base in el:
+        if base.tag != "Base":
+            continue
+        target = ctx.resolve(base.get("type", ""))
+        if target is None or target.tag not in {"Struct", "Class"}:
+            return Fact.not_collected()
+        scope = scope_path(ctx, target)
+        path = (*flat_names(scope), target.get("name", ""))
+        if any(isinstance(part, Anonymous) for part in scope) or not all(
+            part.isidentifier() for part in path
+        ):
+            return Fact.not_collected()
+        bases.append(
+            DirectBase(
+                "::".join(path), base.get("virtual") == "1", base.get("access", "")
+            )
+        )
+    return Fact.present(tuple(bases)) if bases else Fact.not_collected()
+
+
 def build_record_type(
     ctx: CastxmlParserContext, el: Any, override_name: str | None = None
 ) -> RecordType:
@@ -215,6 +239,9 @@ def build_record_type(
         fields=[] if is_opaque else parse_record_fields(ctx, el),
         bases=bases,
         virtual_bases=virtual_bases,
+        cxx_direct_bases_fact=Fact.not_collected()
+        if is_opaque
+        else _direct_bases(ctx, el),
         vtable=vtable,
         is_union=el.tag == "Union",
         is_opaque=is_opaque,

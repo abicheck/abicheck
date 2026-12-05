@@ -28,11 +28,11 @@ from .compare.fact_gate import both_facts_present
 from .compare.field_addition import new_field_change_kind
 from .compare.l2_evidence import enum_path_pair, enum_value_change
 from .compare.live_member_scopes import removal_unconfirmed
+from .compare.method_qualifiers import diff_method_qualifiers
 from .compare.public_surface import (
     reconciled_function_surfaces,
     should_filter_transitive_runtime_symbols,
 )
-from .compare.pure_virtual_peers import PureVirtualPeers
 from .compare.record_layout import (
     RecordLayoutIndex,
     record_layout_changes,
@@ -1188,120 +1188,10 @@ def _append_enum_scoped_changes(
         )
 
 
-def _sig_key(f: Function) -> tuple[str, tuple[str, ...]]:
-    """Normalized match key: (function_name, param_types).
-
-    cv-qualifiers (const/volatile on `this`) and static-ness are NOT encoded in
-    the mangled name lookup table, so we use the unqualified name + params tuple
-    to find matching pairs across qualifier changes.
-    """
-    return (f.name, tuple(p.type for p in f.params))
-
-
 @registry.detector("method_qualifiers")
 def _diff_method_qualifiers(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
-    """Detect cv-qualifier, static, and pure-virtual changes.
-
-    NOTE: Changing const/volatile/static causes the mangled symbol name to
-    change (e.g. Foo::bar() const → _ZNK3Foo3barEv vs _ZN3Foo3barEv).  We
-    therefore match functions by (name, param_types) rather than mangled name
-    to find cross-qualifier pairs in the removed/added sets.
-    """
-    changes: list[Change] = []
-    old_by_mangled, new_by_mangled = reconciled_function_surfaces(old, new)
-    pure_peers = PureVirtualPeers(new)  # a now-pure virtual has no new symbol
-    # --- Same-mangled checks: Itanium encodes neither static-ness (Widget::bar()
-    # and static Widget::bar() share a symbol) nor pure-virtual-ness ---
-    for mangled, f_old in old_by_mangled.items():
-        f_new = new_by_mangled.get(mangled) or pure_peers.of(f_old)
-        if f_new is None:
-            continue
-
-        if f_old.is_static != f_new.is_static:
-            changes.append(
-                make_change(
-                    ChangeKind.FUNC_STATIC_CHANGED,
-                    symbol=mangled,
-                    name=f_old.name,
-                    old_value=str(f_old.is_static),
-                    new_value=str(f_new.is_static),
-                    entity_id=f_old.entity_id or f_new.entity_id,
-                )
-            )
-
-        if not f_old.is_pure_virtual and f_new.is_pure_virtual:
-            kind = (
-                ChangeKind.FUNC_VIRTUAL_BECAME_PURE
-                if f_old.is_virtual
-                else ChangeKind.FUNC_PURE_VIRTUAL_ADDED
-            )
-            changes.append(
-                make_change(
-                    kind,
-                    symbol=mangled,
-                    name=f_old.name,
-                    entity_id=f_old.entity_id or f_new.entity_id,
-                )
-            )
-
-    # --- cv/static detection: match removed functions against added functions by sig ---
-    old_mangles = set(old_by_mangled)
-    new_mangles = set(new_by_mangled)
-    removed_funcs = [old_by_mangled[m] for m in (old_mangles - new_mangles)]
-    added_funcs = [new_by_mangled[m] for m in (new_mangles - old_mangles)]
-
-    # Build sig-keyed lookup over newly-added functions
-    added_by_sig: dict[tuple[str, tuple[str, ...]], Function] = {}
-    for f in added_funcs:
-        added_by_sig[_sig_key(f)] = f
-
-    for f_old in removed_funcs:
-        key = _sig_key(f_old)
-        if key not in added_by_sig:
-            continue
-        f_new = added_by_sig[key]
-        # Same (name, params) — only qualifiers changed; report instead of REMOVED+ADDED
-        if f_old.is_static != f_new.is_static:
-            changes.append(
-                make_change(
-                    ChangeKind.FUNC_STATIC_CHANGED,
-                    symbol=f_old.mangled,
-                    name=f_old.name,
-                    old_value=str(f_old.is_static),
-                    new_value=str(f_new.is_static),
-                    entity_id=f_old.entity_id or f_new.entity_id,
-                )
-            )
-        if f_old.is_const != f_new.is_const or f_old.is_volatile != f_new.is_volatile:
-            changes.append(
-                make_change(
-                    ChangeKind.FUNC_CV_CHANGED,
-                    symbol=f_old.mangled,
-                    name=f_old.name,
-                    old_value=f"const={f_old.is_const} volatile={f_old.is_volatile}",
-                    new_value=f"const={f_new.is_const} volatile={f_new.is_volatile}",
-                    entity_id=f_old.entity_id or f_new.entity_id,
-                )
-            )
-
-        # Ref-qualifier change (&/&&) — also changes mangled name
-        old_rq = f_old.ref_qualifier or ""
-        new_rq = f_new.ref_qualifier or ""
-        if old_rq != new_rq:
-            changes.append(
-                make_change(
-                    ChangeKind.FUNC_REF_QUAL_CHANGED,
-                    symbol=f_old.mangled,
-                    name=f_old.name,
-                    old=repr(old_rq),
-                    new=repr(new_rq),
-                    old_value=old_rq or "(none)",
-                    new_value=new_rq or "(none)",
-                    entity_id=f_old.entity_id or f_new.entity_id,
-                )
-            )
-
-    return changes
+    """Register the qualifier comparison in its established detector order."""
+    return diff_method_qualifiers(old, new)
 
 
 @registry.detector("unions")

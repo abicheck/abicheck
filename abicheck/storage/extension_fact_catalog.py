@@ -54,7 +54,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..model.vocabulary import ScopeOrigin
-from .callable_alias_parameters import RESOLVED_CALLABLE_PARAMETERS
+from . import callable_alias_parameters
 from .callback_noexcept_specs import CALLBACK_NOEXCEPT_SPECS, MEMBER_POINTER_SPECS
 from .debug_extension_values import (
     char_encodings as _char_encodings,
@@ -65,7 +65,11 @@ from .fact_payload_validation import validated_str_map
 from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
 from .module_function_exports import MODULE_FUNCTION_EXPORTS
 from .module_reexports import MODULE_REEXPORTS
-from .record_extension_values import CXX_DESIGNATOR_ORDERS
+from .record_extension_values import (
+    CXX_DESIGNATOR_ORDERS,
+    CXX_DIRECT_BASES,
+    RECORD_CALL_TRAITS,
+)
 
 __all__ = [
     "BINARY_PURITY",
@@ -75,6 +79,7 @@ __all__ = [
     "PLAIN_CHAR_ENCODINGS",
     "CXX_CONCEPT_CONSTRAINTS",
     "CXX_DESIGNATOR_ORDERS",
+    "CXX_DIRECT_BASES",
     "CXX_TEMPLATE_DEFAULTS",
     "CLASS_TEMPLATE_MIN_ARGS",
     "CXX_CONCEPT_HEADER_SCAN",
@@ -447,25 +452,6 @@ LEGACY_BITFIELD_UNITS: ExtensionFact[list[list[Any]]] = ExtensionFact(
 )
 
 
-def _record_call_traits(value: Any) -> dict[str, bool]:
-    if not isinstance(value, dict) or not all(
-        isinstance(k, str) and type(v) is bool for k, v in value.items()
-    ):
-        raise TypeError("expected record names mapped to call-triviality booleans")
-    return value
-
-
-RECORD_CALL_TRAITS: ExtensionFact[dict[str, bool]] = ExtensionFact(
-    name="abicheck.record_call_traits",
-    section="declarations",
-    semantics=ReaderSemantics.OPTIONAL,
-    absent_reads_as="C++ call triviality was not recorded",
-    owner="ADR-062",
-    encode=_record_call_traits,
-    decode=_record_call_traits,
-)
-
-
 def _binary_purity(value: Any) -> dict[str, Any]:
     """``{"functions": {mangled: bool}, "records": {name: bool},
     "unobserved": {name: reason}}`` -- the binary purity evidence of a
@@ -782,12 +768,16 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         FINAL_MEMBER_FUNCTIONS,
         RECORD_CALL_TRAITS,
         CXX_DESIGNATOR_ORDERS,
+        CXX_DIRECT_BASES,
         LEGACY_BITFIELD_UNITS,
         MACHO_OBJECT_SIZES,
         NOEXCEPT_UNOBSERVED,
         CALLBACK_NOEXCEPT_SPECS,
         MEMBER_POINTER_SPECS,
-        RESOLVED_CALLABLE_PARAMETERS,
+        callable_alias_parameters.RESOLVED_CALLABLE_PARAMETERS,
+        callable_alias_parameters.MEMBER_POINTER_OWNERS,
+        callable_alias_parameters.RESOLVED_MEMBER_POINTER_REFERENCES,
+        callable_alias_parameters.RESOLVED_MEMBER_POINTER_TYPES,
         RESOLVED_PACK_INDEX_PARAMETERS,
         RESOLVED_PACK_INDEX_RETURNS,
         MODULE_FUNCTION_EXPORTS,

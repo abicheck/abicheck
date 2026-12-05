@@ -3533,12 +3533,145 @@ retains **16 of 64 per-export observations** for the tagged reference
 profiles, the ordered declared return types, and `FUNC_RETURN_CHANGED`.
 Both schedules compile every release state. The four profile tags retain
 each written reference pair even where they yield the same reference
-kind. Other contexts, including C++-linkage overloads and dependent or
-incomplete array bounds, have separate coverage obligations.
+kind. C++-linkage overloads and dependent array bounds have separate
+coverage obligations.
 
 ```sh
 python -m abiforge.run.pack_index_returns pack-reference-aliases.json --reference-aliases --backend clang
 python -m abiforge.run.pack_index_returns pack-reference-aliases-compact.json --reference-aliases --backend castxml --reduced
+```
+
+#### Pack-selected callbacks in arrays with an unknown outer bound
+
+C++26 pack indexing selects a callback returning `int` or `long`. A
+two-dimensional array alias holds the callbacks. The outer bound is either
+unknown or `3` and the inner bound is `2`. Each release exports a pointer,
+lvalue reference and rvalue reference to the array under stable C symbols.
+Clang and CastXML retain both dimensions and the complete callable type.
+The compiler checks each type and rejects exact identity with the types for
+either single-axis edit. A separate namespace supplies a same-named array
+alias with a fixed type and unknown bound.
+
+The [Lean proof](../../../formal/lean/AbiLean/PackIndexArrayReturns.lean#minimum_rows)
+requires **16 of 64 ordered release comparisons per frontend**, each covering
+all three exports. Four type-and-bound states give four identities, four
+callback-only edits, four bound-only edits and four joint edits. Keeping
+only identities and single-axis edits leaves four ordered pairs uncovered.
+The compact schedule drops equivalent index spellings. Both schedules
+compile all eight release spellings and verify the exact ordered types and
+return findings. Live and saved CLI comparisons recompile the reported
+types. A changed bound here distinguishes the exposed C++ function type.
+The experiment observes declaration compatibility and stable ELF symbol
+names. It leaves runtime calling behavior, other targets and dependent
+bounds outside the observation.
+
+```sh
+python -m abiforge.run.pack_index_array_returns pack-array-returns.json --backend clang
+python -m abiforge.run.pack_index_array_returns pack-array-returns-compact.json --backend castxml --reduced
+```
+
+#### Independent pack selections on C++ overload returns
+
+Two overloads, `api::probe(short)` and `api::probe(long)`, independently
+return pointers to arrays of callbacks selected by C++26 pack indexing.
+The compiler checks each return separately. The compiled client imports and
+the shared library exports keep the same three Itanium symbols in every
+release. A `char` overload returns through a shadowing alias and serves as
+the unaffected control. Both header readers report the exact changed
+symbol, and live and saved comparisons recompile the reported types.
+
+The [Lean proof](../../../formal/lean/AbiLean/PackIndexOverloadReturns.lean#minimum_rows)
+uses the same ordered four-state schedule as the callable-array replay.
+Here the two coordinates identify the two overload returns. It retains
+**16 of 64 ordered comparisons per frontend** for the exact old and new
+types and per-overload findings. Swapping two different returns changes both
+overloads even though the same two types remain present. All eight release
+spellings are compiled. The default Clang profile uses globally anchored alias
+names. CastXML uses the XML return type chain.
+
+With `--members`, the same proof maps the two coordinates to the
+`const &` and `&&` overloads of one class member. A mutable `&` overload
+uses a class-local shadowing alias as the control. The qualifiers are fixed for
+each symbol and both selected returns vary independently. Typed client calls
+verify the exact qualified overload, and the ELF import and export names stay
+fixed throughout the matrix.
+
+With `--relative`, each function or method resolves a relative qualified name
+(`types::ShortGrid`) and an unqualified name (`LongGrid`) through aliases
+declared earlier in its own namespace or class. The control is declared before
+the local `types` scope appears. It binds to the outer `types::Keep` and keeps
+returning `int *`, even though the later local `Keep` changes with the pack.
+The same Lean schedule applies to each fixed lookup profile. Its hypotheses
+are checked by compiling the actual declarations and client for all eight
+release spellings in each profile. The full and compact replays compare
+observations separately for each profile and frontend.
+
+With `--namespace-lookup`, two free-function overloads in `api::inner` use
+aliases from `api::types`. The first return finds `types::ShortGrid` through
+the enclosing namespace. The second uses `LongGrid` introduced by an explicit
+`using` declaration in `api::inner`. Direct Clang follows the imported
+alias's AST declaration ID. The control is declared after a local namespace
+alias named `types` appears. It always returns `int *` through that nearer
+binding, while the same-spelled `Keep` in the enclosing namespace changes
+with the pack. The compiler checks each type and import independently.
+This profile preserves the same two return observations and validates the
+same 16-row Lean schedule against all 64 comparisons.
+
+With `--base-using`, both bases of `Owner` declare `ShortGrid`, `LongGrid`
+and `Keep`. The `const &` overload returns through `using First::ShortGrid`
+and the `&&` overload through `using Second::LongGrid`. The mutable `&`
+overload imports `Second::Keep`, so it keeps returning `int *` even though
+`First::Keep` follows the selected callback. Direct Clang matches each written
+return to the earlier using-declaration in that exact class and follows its
+AST target ID. Typed clients check the three overloads and their unchanged ELF
+imports. The full and compact runs check the same scoped 16-row proof as the
+other overload profiles.
+
+These runs cover declarations and ELF linkage on Linux x86-64 with Clang 19
+and 22 and the Clang and CastXML header readers. Clang's enclosing-scope
+lookup here is limited to qualified names in ordinary namespaces. Explicit
+imports use an unqualified name introduced in the function's own namespace
+or class. Using directives, inherited lookup without a local using-declaration,
+templates and out-of-line definitions need separate evidence, along with
+other target ABIs and runtime calling behavior.
+
+```sh
+python -m abiforge.run.pack_index_overload_returns pack-overload-returns.json --backend clang
+python -m abiforge.run.pack_index_overload_returns pack-overload-returns-compact.json --backend castxml --reduced
+python -m abiforge.run.pack_index_overload_returns pack-member-returns.json --backend clang --members
+python -m abiforge.run.pack_index_overload_returns pack-relative-returns.json --backend clang --relative
+python -m abiforge.run.pack_index_overload_returns pack-relative-members.json --backend castxml --members --relative --reduced
+python -m abiforge.run.pack_index_overload_returns pack-namespace-returns.json --backend clang --namespace-lookup --reduced
+python -m abiforge.run.pack_index_overload_returns pack-base-using-returns.json --backend clang --base-using --reduced
+```
+
+#### Pack-selected returns across method symbol replacement
+
+One target method varies its selected callback and its receiver qualifier
+independently. Changing `&` to `const &&` replaces its Itanium symbol.
+Another class loses a same-named method as an unrelated class gains one.
+A third class replaces two overloads with the same explicit parameters.
+abicheck attaches cv/ref findings to the uniquely paired target and records
+the exact symbol removals and additions in all classes. A return-only edit
+keeps the target symbol and reports its exact old and new return types.
+
+Clang checks the typed consumer call and the produced ELF import. The
+live and saved tests relink the frozen consumer object against the new
+library. Its old reference resolves for a return-only edit and fails for a
+qualifier edit, including the joint edit. The experiment observes type
+identity and symbol resolution on Linux x86-64. It covers fixed examples
+of same-owner replacement, cross-owner collision and multiple candidates.
+
+The [Lean proof](../../../formal/lean/AbiLean/PackIndexMethodReplacements.lean#minimum_rows)
+requires **16 of 64 comparisons per frontend** to retain the ordered exact
+returns, exported identities and corresponding findings. Equivalent index
+spellings share a comparison. Both schedules still compile all eight
+release spellings. Other qualifier transitions, library ABIs and runtime
+call transport have separate coverage obligations.
+
+```sh
+python -m abiforge.run.pack_index_method_replacements method-replacements.json --backend clang
+python -m abiforge.run.pack_index_method_replacements method-replacements-compact.json --backend castxml --reduced
 ```
 
 ### C++26 pack-index expressions

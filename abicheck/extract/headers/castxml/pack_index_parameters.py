@@ -26,8 +26,12 @@ def _return_alias_modifier(modifier: Element) -> AliasReturnModifier | None:
     if indirection := _RETURN_INDIRECTION.get(modifier.tag):
         return indirection
     if modifier.tag == "ArrayType":
-        last = modifier.get("max", "")
-        if modifier.get("min") == "0" and last.isdecimal() and len(last) <= 20:
+        last = modifier.get("max")
+        if modifier.get("min") != "0" or last is None:
+            return None
+        if last == "":
+            return "[]"
+        if last.isdecimal() and len(last) <= 20:
             return int(last) + 1
         return None
     if modifier.get("restrict") == "1":

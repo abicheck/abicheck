@@ -45,7 +45,7 @@ TYPE_FACTS: list[FactDefinition] = [
         suppressible=False,
         reportable=True,
         lifecycle=FactLifecycle.CONSUMED,
-        consumed_by=("abicheck.compare.base_class_diff:diff_bases",),
+        consumed_by=("abicheck.compare.base_class_diff:_base_facts",),
         notes=(
             "Base class names, declaration order. No independent "
             "reliability flag ever guarded this field (unlike vtable/"
@@ -64,7 +64,7 @@ TYPE_FACTS: list[FactDefinition] = [
         suppressible=False,
         reportable=True,
         lifecycle=FactLifecycle.CONSUMED,
-        consumed_by=("abicheck.compare.base_class_diff:diff_bases",),
+        consumed_by=("abicheck.compare.base_class_diff:_base_facts",),
     ),
     _E(
         owner="RecordType",
@@ -77,11 +77,25 @@ TYPE_FACTS: list[FactDefinition] = [
         suppressible=False,
         reportable=True,
         lifecycle=FactLifecycle.CONSUMED,
-        consumed_by=("abicheck.compare.base_class_diff:_diff_base_access",),
+        consumed_by=("abicheck.compare.base_class_diff:_base_facts",),
         notes=(
             "Base access specifier per base name. Not produced by DWARF in "
             "this slice, so a DWARF-only side is unknown, never public."
         ),
+    ),
+    _E(
+        owner="RecordType",
+        field="cxx_direct_bases",
+        value_type="tuple[DirectBase, ...]",
+        producing_backends=("castxml", "clang"),
+        persisted=True,
+        identity_relevant=False,
+        comparable=True,
+        suppressible=False,
+        reportable=True,
+        lifecycle=FactLifecycle.CONSUMED,
+        consumed_by=("abicheck.compare.base_class_diff:_base_labels",),
+        notes="Fully observed, ordered direct base declarations and edge specifiers.",
     ),
     _E(
         owner="RecordType",

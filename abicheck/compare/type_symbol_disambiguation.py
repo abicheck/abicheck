@@ -50,6 +50,7 @@ from dataclasses import dataclass
 
 from ..model import AbiSnapshot, Function
 from ..model.change import Change
+from ..model.change_catalog.kinds import ChangeKind
 from ..model.identity import (
     EntityId,
 )
@@ -359,17 +360,40 @@ def _assign_affected_symbols_to_changes(
     type_changes: list[Change],
     type_to_funcs: dict[str, set[str]],
     type_to_mangled: dict[str, set[str]],
+    old_pub: Mapping[str, Function],
 ) -> None:
     """Populate Change.affected_symbols from the type-to-function mappings."""
-
+    base_layout_kinds = {
+        ChangeKind.BASE_CLASS_OFFSET_CHANGED,
+        ChangeKind.BASE_CLASS_POSITION_CHANGED,
+    }
+    pointer_users: dict[str, set[str]] = {
+        owner: set()
+        for c in type_changes
+        if c.kind in base_layout_kinds
+        and (owner := qualified_spelling(c.entity_id) or c.qualified_name)
+    }
+    if pointer_users:
+        for fn in old_pub.values():
+            for param in fn.params:
+                owner = param.member_pointer_owner
+                if owner is not None and owner in pointer_users:
+                    pointer_users[owner].update((fn.name, fn.mangled))
     for c in type_changes:
         type_name = root_type_name(c)
         c.direct_value_uses = roles.get(type_name)
         funcs = type_to_funcs.get(type_name, set())
         mangled_funcs = type_to_mangled.get(type_name, set())
-        if funcs:
+        owners = (
+            pointer_users.get(
+                qualified_spelling(c.entity_id) or c.qualified_name or "", set()
+            )
+            if c.kind in base_layout_kinds
+            else set()
+        )
+        if funcs or owners:
             # Store both demangled and mangled names for cross-format matching
-            c.affected_symbols = sorted(funcs | mangled_funcs)
+            c.affected_symbols = sorted(funcs | mangled_funcs | owners)
 
 
 def _collect_function_type_refs(func: Function) -> set[str]:

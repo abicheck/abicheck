@@ -27,6 +27,7 @@ from __future__ import annotations
 from typing import Any
 
 from abicheck.model import ParamKind
+from abicheck.model.member_pointer_reference import direct_member_pointer_parameter
 
 from .ast_inner import ast_inner
 
@@ -61,6 +62,10 @@ def param_kind(type_str: str) -> ParamKind:
     resting ``ParamKind.VALUE`` (see
     ``the stale 'param_kind' fact family (model.snapshot_reliability)``).
     """
+    if (member := direct_member_pointer_parameter(type_str)) is not None:
+        if member.outer_indirection == "&&":
+            return ParamKind.RVALUE_REF
+        return ParamKind.REFERENCE if member.is_reference else ParamKind.POINTER
     bracket = 0
     last: str | None = None
     i = 0
