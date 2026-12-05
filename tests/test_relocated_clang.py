@@ -65,9 +65,58 @@ def test_relocated_clang_version_banner(
         '["clang", "version", "version"]',
         '["clang", "v\\nInstalledDir: relative", "version"]',
         '["clang", "v\\nInstalledDir: /bin\\nTarget: other", "version"]',
+        '["clang", "v\\nInstalledDir: /a/bin\\nConfiguration file: /etc/x.cfg", "v"]',
+        '["clang", "v\\nInstalledDir: /a/bin\\nConfiguration file: /a/binx.cfg", "v"]',
+        '["clang", "v\\nInstalledDir: /a\\nInstalledDir: /b", "v"]',
     ],
 )
 def test_incomplete_compiler_identity_cannot_prove_relocation(identity):
     from abicheck.comparability_profile import _clang_version_without_install_dir
 
     assert _clang_version_without_install_dir(identity) is None
+
+
+@pytest.mark.parametrize(
+    ("old_cfg", "new_cfg", "comparable"),
+    [
+        # icpx: config file beside the moved install tree.
+        ("{d}/../icpx.cfg", "{d}/../icpx.cfg", True),
+        ("{d}/icpx.cfg", "{d}/icpx.cfg", True),
+        # Different install-relative config file: a different driver setup.
+        ("{d}/../icpx.cfg", "{d}/../other.cfg", False),
+        # Config file outside the install tree cannot be proven moved.
+        ("/etc/icpx.cfg", "/etc/icpx.cfg", False),
+    ],
+)
+def test_relocated_icpx_with_configuration_file(old_cfg, new_cfg, comparable):
+    """A byte-identical icpx moved to another directory stays comparable."""
+    import json
+
+    def snapshot(install, cfg):
+        installed = f"{install}/bin/compiler"
+        banner = (
+            "Intel(R) oneAPI DPC++/C++ Compiler 2026.1.0\n"
+            "Target: x86_64-unknown-linux-gnu\nThread model: posix\n"
+            f"InstalledDir: {installed}\n"
+            f"Configuration file: {cfg.format(d=installed)}"
+        )
+        contract = compute_extraction_contract(
+            l2_frontend_ran=True,
+            compiler_family="clang",
+            language_standard="c++",
+            compiler_version=json.dumps(["clang", banner, banner]),
+        )
+        return AbiSnapshot(
+            library="libfoo.so",
+            version="1",
+            contract=contract,
+            ast_toolchain={"compiler_sha256": "a" * 64},
+        )
+
+    old = snapshot("/opt/intel/oneapi/compiler/2026.1", old_cfg)
+    new = snapshot("/tmp/sdk/compiler/2026.1", new_cfg)
+    if comparable:
+        check_contracts_comparable(old, new)
+    else:
+        with pytest.raises(ProfileMismatchError):
+            check_contracts_comparable(old, new)
