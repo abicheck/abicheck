@@ -174,3 +174,170 @@ def test_visibility_uses_all_three_bits(tmp_path: Path, st_other: int) -> None:
     path.write_bytes(bytes(data))
     symbols, _ = _assert_same_as_pyelftools(path)
     assert symbols >= 1
+
+
+# ── unit lane: random records against pyelftools' own struct parser ─────────
+
+
+class _Strtab:
+    def get_string(self, offset: int) -> str:
+        return f"s{offset}"
+
+
+class _Elf(dict):
+    def __init__(self, elfclass: int, little: bool, machine: str) -> None:
+        super().__init__(e_machine=machine)
+        self.elfclass, self.little_endian = elfclass, little
+
+
+class _RawSection(dict):
+    """A section over *blob*, shaped like the pyelftools one the decoder reads."""
+
+    def __init__(self, blob: bytes, entsize: int, sh_type: str, elf: _Elf) -> None:
+        super().__init__(
+            sh_entsize=entsize, sh_offset=0, sh_size=len(blob), sh_type=sh_type
+        )
+        self.stream, self.elffile, self.stringtable = io.BytesIO(blob), elf, _Strtab()
+
+    def iter_symbols(self):  # only reached if the bulk path declined
+        raise AssertionError("bulk decoding declined a supported table")
+
+
+def _structs(elfclass: int, little: bool, machine: str):
+    from elftools.elf.structs import ELFStructs
+
+    structs = ELFStructs(little_endian=little, elfclass=elfclass)
+    structs.create_basic_structs()
+    structs.create_advanced_structs("ET_DYN", machine, "ELFOSABI_SYSV")
+    return structs
+
+
+_LAYOUTS = [(c, le) for c in (32, 64) for le in (True, False)]
+
+
+@pytest.mark.parametrize(("elfclass", "little"), _LAYOUTS)
+def test_random_symbol_records_decode_like_pyelftools(
+    elfclass: int, little: bool
+) -> None:
+    import random
+
+    rng = random.Random(elfclass * 2 + little)
+    structs = _structs(elfclass, little, "EM_X86_64")
+    size = structs.Elf_Sym.sizeof()
+    # Every st_info/st_other byte and the reserved section indexes, plus
+    # random names, values and sizes.
+    blob = b"".join(
+        bytes(rng.getrandbits(8) for _ in range(size)) for _ in range(512)
+    ) + b"".join(
+        _sym_record(elfclass, little, info=i, other=o, shndx=x)
+        for i in range(256)
+        for o, x in ((i, 0), (255 - i, 0xFFF1), (i ^ 0x55, 0xFFF2), (i, 0xFF00 + i))
+    )
+    got = elf_bulk_entries._bulk_symbols(
+        _RawSection(blob, size, "SHT_DYNSYM", _Elf(elfclass, little, "EM_X86_64"))
+    )
+    assert got is not None
+    want = [
+        structs.Elf_Sym.parse(blob[i : i + size]) for i in range(0, len(blob), size)
+    ]
+    assert [s.entry for s in got] == want
+    assert [s.name for s in got] == [f"s{w['st_name']}" for w in want]
+
+
+def _sym_record(
+    elfclass: int, little: bool, *, info: int, other: int, shndx: int
+) -> bytes:
+    import struct
+
+    order = "<" if little else ">"
+    if elfclass == 64:
+        return struct.pack(order + "IBBHQQ", 7, info, other, shndx, 0x1000, 8)
+    return struct.pack(order + "IIIBBH", 7, 0x1000, 8, info, other, shndx)
+
+
+@pytest.mark.parametrize("rela", [True, False])
+@pytest.mark.parametrize(("elfclass", "little"), _LAYOUTS)
+def test_random_relocation_records_decode_like_pyelftools(
+    elfclass: int, little: bool, rela: bool
+) -> None:
+    import random
+
+    rng = random.Random(elfclass * 4 + little * 2 + rela)
+    structs = _structs(elfclass, little, "EM_X86_64")
+    record = structs.Elf_Rela if rela else structs.Elf_Rel
+    size = record.sizeof()
+    blob = b"".join(bytes(rng.getrandbits(8) for _ in range(size)) for _ in range(512))
+    section = _RawSection(
+        blob,
+        size,
+        "SHT_RELA" if rela else "SHT_REL",
+        _Elf(elfclass, little, "EM_X86_64"),
+    )
+    got = elf_bulk_entries._bulk_relocations(section)
+    assert got is not None
+    want = [record.parse(blob[i : i + size]) for i in range(0, len(blob), size)]
+    assert [r.entry for r in got] == want
+    # Cached on the section: a second read decodes nothing again.
+    assert relocations_of(section) is relocations_of(section)
+
+
+def test_mips64_relocations_are_left_to_pyelftools() -> None:
+    elf = _Elf(64, True, "EM_MIPS")
+    assert (
+        elf_bulk_entries._bulk_relocations(_RawSection(bytes(24), 24, "SHT_RELA", elf))
+        is None
+    )
+
+
+def test_symbol_at_serves_the_decoded_table_and_falls_back_past_its_end() -> None:
+    blob = _sym_record(64, True, info=0x12, other=0, shndx=1) * 3
+    section = _RawSection(blob, 24, "SHT_DYNSYM", _Elf(64, True, "EM_X86_64"))
+    section.get_symbol = lambda index: ("pyelftools", index)
+    assert symbol_at(section, 2).name == "s7"
+    assert symbol_at(section, 3) == ("pyelftools", 3)
+    assert [s.name for s in symbols_of(section)] == ["s7"] * 3
+    fresh = _RawSection(blob, 24, "SHT_DYNSYM", _Elf(64, True, "EM_X86_64"))
+    first = list(symbols_of(fresh))  # decoded in bulk by the walk itself
+    assert [s.name for s in first] == ["s7"] * 3
+    assert symbol_at(fresh, 1) is first[1]
+
+
+def test_a_declined_table_is_walked_by_pyelftools_once_and_cached() -> None:
+    elf = _Elf(64, True, "EM_X86_64")
+    section = _RawSection(bytes(32), 16, "SHT_DYNSYM", elf)  # foreign entsize
+    walks: list[int] = []
+
+    def iter_symbols():
+        walks.append(1)
+        yield from ("a", "b")
+
+    section.iter_symbols = iter_symbols
+    assert list(symbols_of(section)) == ["a", "b"]
+    assert list(symbols_of(section)) == ["a", "b"]
+    assert walks == [1]
+
+
+class _BrokenStream(io.BytesIO):
+    def read(self, *_args):  # type: ignore[override]
+        raise OSError("unreadable")
+
+
+@pytest.mark.parametrize(
+    "breakage", ["no-elffile", "no-header-field", "unreadable", "short", "oversized"]
+)
+def test_malformed_tables_are_left_to_pyelftools(breakage: str) -> None:
+    elf = _Elf(64, True, "EM_X86_64")
+    section = _RawSection(bytes(48), 24, "SHT_RELA", elf)
+    if breakage == "no-elffile":
+        del section.elffile
+    elif breakage == "no-header-field":
+        del section["sh_offset"]
+    elif breakage == "unreadable":
+        section.stream = _BrokenStream(bytes(48))
+    elif breakage == "short":
+        section.stream = io.BytesIO(bytes(24))
+    else:
+        section["sh_size"] = elf_bulk_entries.MAX_BULK_TABLE_BYTES + 24
+    assert elf_bulk_entries._bulk_relocations(section) is None
+    section["sh_type"] = "SHT_DYNSYM"
+    assert elf_bulk_entries._bulk_symbols(section) is None
