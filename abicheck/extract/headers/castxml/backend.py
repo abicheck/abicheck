@@ -365,12 +365,8 @@ def castxml_dump(
             "castxml",
             key,
             _produce,
-            still_valid=lambda _got: cache_dep_manifest.entry_still_current(
-                store.path(key)
-            ),
+            witness=cache_dep_manifest.witnessed,
         )
-        served = store.path(key)
-        cache_dep_manifest.note(cache_dep_manifest.recall(str(served), served))
         if _selected_meta_out is not None:
             _selected_meta_out.append(selected_meta)
         # The coordinated producer already joined the vector spellings.

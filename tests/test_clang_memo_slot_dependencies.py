@@ -148,23 +148,70 @@ def test_the_acquisition_table_re_acquires_a_result_that_is_no_longer_valid(
         produced.append(len(produced))
         return produced[-1]
 
-    def still_valid(result: int) -> bool:
-        checked.append(result)
-        return valid
+    def witness(run):  # type: ignore[no-untyped-def]
+        result = run()
+        return result, lambda: checked.append(result) or valid
 
     with dumper_cache.ast_acquisition_scope():
-        first = dumper_cache.run_ast_acquisition(
-            "castxml", "k", producer, None, still_valid
-        )
-        second = dumper_cache.run_ast_acquisition(
-            "castxml", "k", producer, None, still_valid
-        )
-        third = dumper_cache.run_ast_acquisition(
-            "castxml", "k", producer, None, still_valid
-        )
+        got = [
+            dumper_cache.run_ast_acquisition("castxml", "k", producer, None, witness)
+            for _ in range(3)
+        ]
     # The producer's own result is never checked against itself; a shared one
-    # is, and a failed check replaces it with a fresh acquisition.
-    assert first == 0
-    assert (second, third) == ((0, 0) if valid else (1, 2))
+    # is, against the check its own production bound, and a failed check
+    # replaces it with a fresh acquisition.
+    assert got == ([0, 0, 0] if valid else [0, 1, 2])
     assert produced == ([0] if valid else [0, 1, 2])
     assert checked == ([0, 0] if valid else [0, 1])
+
+
+def _parse_noting(*deps: Path):  # type: ignore[no-untyped-def]
+    """A producer whose parses read *deps*, one noted manifest per file --
+    a raw parse plus a join's, say. ``None`` notes a failed capture."""
+
+    def produce() -> str:
+        for dep in deps:
+            cache_dep_manifest.note(
+                None if dep is None else cache_dep_manifest.build_manifest([str(dep)])
+            )
+        return "ast"
+
+    return produce
+
+
+@pytest.mark.parametrize("edited", [None, "raw", "join"])
+def test_a_witness_covers_every_parse_its_producer_used(
+    tmp_path: Path, edited: str | None
+) -> None:
+    files = {"raw": tmp_path / "raw.h", "join": tmp_path / "config.txt"}
+    for f in files.values():
+        f.write_text("1\n")
+    _, gate = cache_dep_manifest.witnessed(_parse_noting(*files.values()))
+    if edited is not None:
+        files[edited].write_text("2, edited\n")
+    with cache_dep_manifest.recording() as served:
+        assert gate() is (edited is None)
+    # A served result joins the caller's own recording only when it held.
+    assert (served.items == []) is (edited is not None)
+
+
+def test_a_witness_is_bound_to_its_own_parse_not_the_latest(tmp_path: Path) -> None:
+    table = tmp_path / "table.txt"
+    table.write_text("old\n")
+    _, old_gate = cache_dep_manifest.witnessed(_parse_noting(table))
+    table.write_text("new, longer\n")
+    _, new_gate = cache_dep_manifest.witnessed(_parse_noting(table))
+    assert (old_gate(), new_gate()) == (False, True)
+
+
+@pytest.mark.parametrize(
+    ("deps", "shared"), [((), True), ((None,), False), (("file", None), False)]
+)
+def test_a_failed_capture_is_never_shared_but_no_parse_is(
+    tmp_path: Path, deps: tuple[str | None, ...], shared: bool
+) -> None:
+    f = tmp_path / "a.h"
+    f.write_text("x\n")
+    paths = [None if d is None else f for d in deps]
+    _, gate = cache_dep_manifest.witnessed(_parse_noting(*paths))
+    assert gate() is shared

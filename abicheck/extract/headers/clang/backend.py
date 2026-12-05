@@ -357,12 +357,8 @@ def clang_header_dump(
                 _expected_acquisition_key=key,
                 run_ast=run_ast,
             ),
-            lambda got: cache_dep_manifest.entry_still_current(_entry_path(got)),
+            cache_dep_manifest.witnessed,
         )
-        # Served from the request's table, a result names its dependencies
-        # only through the entry it was stored as.
-        served = _entry_path(acquired)
-        cache_dep_manifest.note(cache_dep_manifest.recall(str(served), served))
         return acquired
 
     def _command(

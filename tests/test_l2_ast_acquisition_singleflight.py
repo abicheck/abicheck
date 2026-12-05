@@ -359,6 +359,14 @@ def test_castxml_singleflight_binds_producer_to_registered_key(
 # --------------------------------------------------------------------------
 
 
+def _seed_valid_entry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An entry seeded by hand: valid, and its manifest the empty one."""
+    monkeypatch.setattr(cache_dep_manifest, "entry_gate", lambda e: lambda: True)
+    monkeypatch.setattr(
+        cache_dep_manifest, "recall", lambda *a: cache_dep_manifest.DepManifest()
+    )
+
+
 def _stub_clang_resolution(monkeypatch: pytest.MonkeyPatch, cache: Path) -> None:
     """Pin every input of the clang cache key so the test owns the key."""
     monkeypatch.setattr(clang_backend, "resolve_clang_bin", lambda *a, **k: "clang")
@@ -375,9 +383,7 @@ def _stub_clang_resolution(monkeypatch: pytest.MonkeyPatch, cache: Path) -> None
     )
     monkeypatch.setattr(clang_backend, "_tool_identity", lambda *a, **k: "stable")
     monkeypatch.setattr(clang_backend, "_cache_path", lambda *a, **k: cache)
-    monkeypatch.setattr(
-        cache_dep_manifest, "entry_gate", lambda entry: lambda: True
-    )  # seeded by hand
+    _seed_valid_entry(monkeypatch)
 
 
 def _count_json_decodes(monkeypatch: pytest.MonkeyPatch) -> Callable[[], int]:
@@ -549,9 +555,7 @@ def test_warm_castxml_disk_hit_shares_producer_metadata(
     header.write_text("int api();\n", encoding="utf-8")
     store = TuParseStore(tmp_path / "store")
     store.publish("same", "<GCC_XML/>", ())
-    monkeypatch.setattr(
-        cache_dep_manifest, "entry_gate", lambda entry: lambda: True
-    )  # seeded by hand
+    _seed_valid_entry(monkeypatch)
     monkeypatch.setattr(
         castxml_backend, "_resolve_gated_castxml_bin", lambda value: "castxml"
     )
@@ -761,9 +765,7 @@ def acquisition_counters(monkeypatch: pytest.MonkeyPatch) -> _AcquisitionCounter
     def counted_run(
         self, backend: str, key: str, producer: object, *args: object, **kwargs: object
     ):  # type: ignore[no-untyped-def]
-        # *group* is forwarded verbatim: it is what retains the AST root
-        # while a key derived from its ``id()`` lives, so a double that
-        # dropped it would disable the retention this test drives through.
+        # Forwarded verbatim: *group* retains the AST root its id()-key names.
         counters.requested_keys.append((backend, key))
         assert callable(producer)
         return scope_run(self, backend, key, producer, *args, **kwargs)

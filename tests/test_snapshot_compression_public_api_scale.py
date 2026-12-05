@@ -89,6 +89,15 @@ from abicheck.snapshot_io import (
     SnapshotCompression,
     detect_snapshot_compression,
 )
+from abicheck.storage.zstd_level import ZSTD_LEVEL_ENV
+
+
+@pytest.fixture(autouse=True)
+def _default_zstd_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests expect the default level's frame; an operator override in
+    the environment would make a correct write fail them."""
+    monkeypatch.delenv(ZSTD_LEVEL_ENV, raising=False)
+
 
 _MARKER_NAME = "brand_new_marker_fn"
 _MARKER_MANGLED = "_Z20brand_new_marker_fnv"

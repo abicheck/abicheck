@@ -26,7 +26,7 @@ split ``r_info`` layout.
 from __future__ import annotations
 
 import struct
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
 from elftools.construct.lib.container import Container
@@ -98,15 +98,22 @@ def symbols_of(section: Any) -> Iterator[Any]:
     setattr(section, _SYMBOLS_ATTR, walked)
 
 
-def relocations_of(section: Any) -> list[Any]:
-    """``list(section.iter_relocations())``, decoded once per section object."""
+def relocations_of(section: Any) -> Iterable[Any]:
+    """``section.iter_relocations()``, bulk-decoded once per section object.
+
+    A table the bulk path declines (oversized, MIPS64, unreadable) stays a
+    lazy pyelftools walk and is not cached: materializing it would bound
+    nothing the byte cap exists to bound, and would stop a caller that
+    returns at its first match from returning early.
+    """
     cached = getattr(section, _RELOCATIONS_ATTR, None)
     if type(cached) is list:
         return cached
     bulk = _bulk_relocations(section)
-    walked = bulk if bulk is not None else list(section.iter_relocations())
-    setattr(section, _RELOCATIONS_ATTR, walked)
-    return walked
+    if bulk is None:
+        return section.iter_relocations()  # type: ignore[no-any-return]
+    setattr(section, _RELOCATIONS_ATTR, bulk)
+    return bulk
 
 
 def _table_bytes(section: Any, entsize: int) -> bytes | None:

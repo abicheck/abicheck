@@ -52,6 +52,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TypeVar
 
 from ..storage.atomic_file import atomic_write
 from ..storage.cache_integrity import DEPS_SUFFIX
@@ -66,7 +67,7 @@ __all__ = [
     "ParseDeps",
     "build_manifest",
     "entry_gate",
-    "entry_still_current",
+    "witnessed",
     "entry_valid",
     "depfile_args",
     "note",
@@ -82,6 +83,8 @@ __all__ = [
 ]
 
 _FORMAT = 1
+
+_T = TypeVar("_T")
 
 
 @dataclass(frozen=True)
@@ -398,12 +401,29 @@ def entry_valid(entry: Path) -> bool:
     return entry_gate(entry) is not None
 
 
-def entry_still_current(entry: Path) -> bool:
-    """For a result served from the request's acquisition table: whether the
-    manifest recorded for the *entry* it was stored as still holds. A result
-    with no known manifest stays shared, as before it could be checked."""
-    manifest = recall(str(entry), entry)
-    return manifest is None or verify(manifest)
+def witnessed(producer: Callable[[], _T]) -> tuple[_T, Callable[[], bool]]:
+    """Run *producer* and bind its result to the union of every parse it
+    used -- a join's clang parse as much as the primary one -- for a caller
+    the request's acquisition table later serves it to.
+
+    The check passes only while that union still holds, and then notes it
+    for the caller's own recording. A parse whose capture failed (a
+    dependency modified mid-parse, a failed optional pass) leaves no union,
+    so the result is never served on; a producer that noted no parse at all
+    binds the empty union and stays shared. A concurrent producer's parses
+    can join the union (see :func:`note`): extra files or a failed capture,
+    so a needless re-acquisition at worst, never a missing dependency.
+    """
+    with recording() as parses:
+        result = producer()
+    return result, functools.partial(_serve, parses.manifest())
+
+
+def _serve(manifest: DepManifest | None) -> bool:
+    if not verify(manifest):
+        return False
+    note(manifest)
+    return True
 
 
 def entry_gate(entry: Path) -> Callable[[], bool] | None:

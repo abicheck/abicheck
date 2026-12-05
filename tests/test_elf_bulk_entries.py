@@ -289,6 +289,21 @@ def test_mips64_relocations_are_left_to_pyelftools() -> None:
     )
 
 
+def test_a_declined_relocation_table_stays_a_lazy_uncached_walk() -> None:
+    section = _RawSection(bytes(24), 24, "SHT_RELA", _Elf(64, True, "EM_MIPS"))
+    pulled: list[int] = []
+
+    def walk():  # type: ignore[no-untyped-def]
+        for i in range(10**6):
+            pulled.append(i)
+            yield i
+
+    section.iter_relocations = walk
+    assert next(iter(relocations_of(section))) == 0
+    assert pulled == [0]  # a first match returns without decoding the rest
+    assert list(relocations_of(section))[:2] == [0, 1]  # walked afresh
+
+
 def test_symbol_at_serves_the_decoded_table_and_falls_back_past_its_end() -> None:
     blob = _sym_record(64, True, info=0x12, other=0, shndx=1) * 3
     section = _RawSection(blob, 24, "SHT_DYNSYM", _Elf(64, True, "EM_X86_64"))

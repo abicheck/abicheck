@@ -75,6 +75,15 @@ class _AstMemoSlot(threading.local):
 _ast_memo_slot = _AstMemoSlot()
 
 _T = TypeVar("_T")
+#: Runs a producer; returns its result and a check of what that run read.
+Witness = Callable[[Callable[[], _T]], tuple[_T, Callable[[], bool]]]
+
+
+class _Entry(Future[Any]):
+    """A table entry; *gate* is its producer's witness check, if any."""
+
+    gate: Callable[[], bool] | None = None
+
 
 #: Where a header-AST cache entry lives (historical name; owner moved).
 _cache_path = ast_cache_entry_path
@@ -113,11 +122,8 @@ MAX_RETAINED_CONTEXT_GROUPS = 8
 #: ``_entries`` for the life of the request, however long ago its last
 #: consumer finished.
 #:
-#: That is not a small residual. A measured six-member release retained 24
-#: raw roots this way while ``group_stats()`` reported the expected eight
-#: retained groups and sixteen releases -- the bookkeeping was correct and
-#: described the wrong half of the table. Evicting the completed ungrouped
-#: entries took the live root count to eight.
+#: A measured six-member release retained 24 raw roots this way; evicting
+#: the completed ungrouped entries took the live root count to eight.
 #:
 #: Releasing one is safe for the same reason releasing a group is: every
 #: entry here is a pure cache, and a later consumer re-runs the producer
@@ -168,7 +174,7 @@ class AstAcquisitionScope:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._entries: dict[tuple[str, str], Future[Any]] = {}
+        self._entries: dict[tuple[str, str], _Entry] = {}
         #: id -> (object, keys created under it). Insertion order is the LRU
         #: order; a group is refreshed on every use.
         self._groups: dict[int, tuple[Any, set[tuple[str, str]]]] = {}
@@ -400,10 +406,10 @@ class AstAcquisitionScope:
         key: str,
         producer: Callable[[], _T],
         group: Any = None,
-        still_valid: Callable[[_T], bool] | None = None,
+        witness: Witness[_T] | None = None,
     ) -> _T:
-        """*still_valid* gates a result this call did not produce itself: one
-        whose inputs changed since is discarded and acquired again."""
+        """*witness* binds the result to a check of what its producer read; a
+        caller served a result that fails it discards it and acquires again."""
         lookup = (backend, key)
         with self._lock:
             if group is not None:
@@ -423,7 +429,7 @@ class AstAcquisitionScope:
                 self._evict_groups_locked(protect=token)
             future = self._entries.get(lookup)
             if future is None:
-                future = Future()
+                future = _Entry()
                 self._entries[lookup] = future
                 owns_production = True
             else:
@@ -443,7 +449,7 @@ class AstAcquisitionScope:
                 # The producer was cancelled because *its* request's dump
                 # failed, not because this waiter gave up. This waiter still
                 # needs the value, so acquire it again as leader or follower.
-                return self.run(backend, key, producer, group, still_valid)
+                return self.run(backend, key, producer, group, witness)
             except FutureTimeoutError:
                 if not future.done():
                     # Do not cancel the shared producer: another member may
@@ -456,12 +462,19 @@ class AstAcquisitionScope:
                 result = future.result()
             else:
                 deadline.check()
-            if still_valid is not None and not still_valid(result):
+            if future.gate is not None and not future.gate():
                 self.discard_result(backend, key, result)
-                return self.run(backend, key, producer, group, still_valid)
+                return self.run(backend, key, producer, group, witness)
             return cast("_T", result)
+
+        def _produce() -> _T:
+            if witness is None:
+                return producer()
+            value, future.gate = witness(producer)
+            return value
+
         try:
-            result = produce_ast_once_across_processes(backend, key, producer, group)
+            result = produce_ast_once_across_processes(backend, key, _produce, group)
         except BaseException as exc:
             # Settle with the frames detached, then re-attach them so this
             # caller's re-raise stays diagnosable. Waiters share this one
@@ -472,24 +485,12 @@ class AstAcquisitionScope:
             raise
         future.set_result(result)
         with self._lock:
-            # Retry the bound now that this producer has settled. Admission
-            # alone cannot enforce it: a release fan-out starts many members
-            # at once, so at admission time *every* candidate group can hold
-            # an in-flight Future, nothing is releasable, and the bound is
-            # deliberately exceeded (correctness over size). Without this
-            # retry that overflow persisted until scope exit unless some
-            # later acquisition happened to come along -- so the peak AST
-            # set stayed resident for the whole request, which is precisely
-            # what the bound exists to prevent. `protect` is not passed:
-            # this group's entry is already published, so it is an ordinary
-            # eviction candidate like any other.
+            # Retry both bounds now that this producer has settled: at
+            # admission a release fan-out can have every older candidate in
+            # flight, so nothing was releasable and the peak AST set would
+            # otherwise stay resident for the whole request. This group's
+            # entry is published now, an ordinary candidate (no `protect`).
             self._evict_groups_locked()
-            # Same argument for the ungrouped half, and it matters more
-            # there: a fan-out admits many members at once, so at admission
-            # time every older candidate can still be in flight and nothing
-            # is releasable. Without this retry the raw roots stayed
-            # resident for the whole request -- exactly the accumulation
-            # MAX_RETAINED_RAW_ENTRIES exists to stop.
             self._evict_ungrouped_locked()
         return result
 
@@ -529,7 +530,7 @@ def run_ast_acquisition(
     key: str,
     producer: Callable[[], _T],
     group: Any = None,
-    still_valid: Callable[[_T], bool] | None = None,
+    witness: Witness[_T] | None = None,
 ) -> _T:
     """Run *producer* once per request and effective AST cache key.
 
@@ -563,7 +564,7 @@ def run_ast_acquisition(
     scope = _ast_acquisition_scope.get()
     if scope is None:
         return producer()
-    return scope.run(backend, key, producer, group, still_valid)
+    return scope.run(backend, key, producer, group, witness)
 
 
 def run_ast_acquisition_offering_entry(
@@ -571,7 +572,7 @@ def run_ast_acquisition_offering_entry(
     key: str,
     entry_path: Path | Callable[[_T], Path],
     producer: Callable[[], _T],
-    still_valid: Callable[[_T], bool] | None = None,
+    witness: Witness[_T] | None = None,
 ) -> _T:
     """:func:`run_ast_acquisition` for a producer whose result is ``(ast, ...)``.
 
@@ -592,7 +593,7 @@ def run_ast_acquisition_offering_entry(
         return producer()
 
     while True:
-        result = run_ast_acquisition(backend, key, _tracked, None, still_valid)
+        result = run_ast_acquisition(backend, key, _tracked, None, witness)
         if ran or not carries_superseded_ast(result):
             break
         # Served another consumer's derived answer: its `derived_ast_scope`

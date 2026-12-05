@@ -23,3 +23,7 @@
   discarded and parsed again.
 - A dependency edited while its digest is being taken no longer produces
   a manifest: the timestamp check now runs after the digest.
+- A header AST shared within one request is checked against the parses its
+  own production used -- a CastXML result's clang joins included -- not the
+  manifest last recorded for its cache path, and one whose dependency
+  capture failed is never shared.
