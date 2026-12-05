@@ -37,6 +37,7 @@ import logging
 from typing import Any
 
 from ..model.elf_facts import ElfMetadata, VttEntryTarget
+from .elf_bulk_entries import relocations_of, symbol_at, symbols_of
 from .parse_failures import export_read_failed
 
 log = logging.getLogger(__name__)
@@ -98,7 +99,7 @@ def _read(
     for section in elf.iter_sections():
         if not isinstance(section, SymbolTableSection):
             continue
-        for sym in section.iter_symbols():
+        for sym in symbols_of(section):
             entry = sym.entry
             shndx = entry["st_shndx"]
             if not isinstance(shndx, int) or shndx == 0 or entry["st_size"] <= 0:
@@ -128,7 +129,7 @@ def _read(
     relocs: dict[int, _Resolved | None] = {}
     for section in elf.iter_sections():
         if isinstance(section, RelrRelocationSection):
-            for rel in section.iter_relocations():
+            for rel in relocations_of(section):
                 off = int(rel["r_offset"])
                 if off in slots:
                     relocs[off] = ("addr", _read_word(elf, off))
@@ -137,7 +138,7 @@ def _read(
                 return None
             symtab = elf.get_section(section["sh_link"])
             dynamic = section["sh_link"] == _dynsym_index(elf)
-            for rel in section.iter_relocations():
+            for rel in relocations_of(section):
                 off = int(rel["r_offset"])
                 if off in slots:
                     relocs[off] = _resolve(rel, symtab, versions if dynamic else None)
@@ -173,7 +174,7 @@ def _resolve(
     if symtab is None:
         return None
     index = rel["r_info_sym"]
-    sym = symtab.get_symbol(index)
+    sym = symbol_at(symtab, index)
     shndx = sym.entry["st_shndx"]
     if shndx == "SHN_UNDEF" or shndx == 0:
         if not sym.name:

@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, Any
 from ..elf_symbol_filter import is_abi_relevant_elf_symbol
 from ..errors import SnapshotError
 from ..model import AbiSnapshot, ElfVisibility, Fact, is_cxx_runtime_library
+from .elf_bulk_entries import symbols_of
 from .elf_data_initializer import (
     populate_const_integral_values,
     populate_initializer_bytes,
@@ -251,7 +252,7 @@ def _pyelftools_exported_symbols(so_path: Path) -> tuple[set[str], set[str]]:
             fast = _extract_fast(section, strtab)
             if fast is not None:
                 return fast
-            for sym in section.iter_symbols():
+            for sym in symbols_of(section):
                 shndx = sym.entry.st_shndx
                 if shndx in ("SHN_UNDEF", "SHN_ABS"):
                     continue

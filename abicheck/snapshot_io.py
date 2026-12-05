@@ -200,12 +200,9 @@ def _max_stored_bytes() -> int:
 # module (which itself just wraps zlib deterministically at a given level).
 GZIP_COMPRESSLEVEL = 9
 
-# zstd: two levels, from a measured trade-off (ADR-059): a ~18.5 MB
-# graph-heavy snapshot compressed at level 19 in ~13s at a 7.6% ratio, vs.
-# ~0.4s at 12.3% for level 10 and ~0.07s at 15.6% for level 3. Baselines are
-# written rarely and read often, so they took 19; real snapshots measured
-# later put the knee at 11 (``ZSTD_LEVEL_BASELINE``, `storage.zstd_level`,
-# overridable by ABICHECK_SNAPSHOT_ZSTD_LEVEL; ADR-059 2026-12 amendment); the
+# zstd: two levels (ADR-059 and its 2026-12 amendment). Baselines take 11,
+# the knee measured on real snapshots (``ZSTD_LEVEL_BASELINE``,
+# `storage.zstd_level`, overridable by ABICHECK_SNAPSHOT_ZSTD_LEVEL); the
 # per-dump cache is written on nearly every run, so it takes 3.
 ZSTD_LEVEL_CACHE = 3
 

@@ -43,6 +43,7 @@ from elftools.elf.gnuversions import (
 from elftools.elf.sections import SymbolTableSection
 
 from .extract.elf_abi_flags import _decode_abi_flags as _decode_abi_flags
+from .extract.elf_bulk_entries import symbols_of
 from .extract.elf_code_hash import CodeHasher
 from .extract.elf_loader_view import read_loader_view
 from .extract.elf_notes import (
@@ -62,7 +63,6 @@ from .extract.elf_symbol_origin import guess_symbol_origin as _guess_symbol_orig
 from .extract.elf_symbol_versions import (
     build_verdef_index,
     correlate_symbol_versions,
-    symbols_of,
 )
 from .extract.elf_vtt_entries import read_vtt_entries
 from .extract.parse_failures import (

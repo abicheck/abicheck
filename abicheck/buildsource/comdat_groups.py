@@ -79,6 +79,8 @@ from elftools.common.exceptions import ELFError
 from elftools.elf.elffile import ELFFile
 from elftools.elf.sections import SymbolTableSection
 
+from ..extract.elf_bulk_entries import symbols_of
+
 #: ELF ``GRP_COMDAT`` — the only flag defined for a section group, and the one
 #: that marks the group as de-duplicated at link time.
 GRP_COMDAT = 0x1
@@ -196,7 +198,7 @@ def scan_object_comdat_symbols(path: Path | str) -> frozenset[str] | None:
             for sec in elf.iter_sections():
                 if not isinstance(sec, SymbolTableSection):
                     continue
-                for sym in sec.iter_symbols():
+                for sym in symbols_of(sec):
                     if not sym.name:
                         continue
                     shndx = sym["st_shndx"]

@@ -42,6 +42,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .elf_bulk_entries import relocations_of
+
 __all__ = ["STATIC_TLS_RELOCATION_TYPES", "has_static_tls_relocation"]
 
 #: ``e_machine`` (pyelftools spelling) -> dynamic relocation types that
@@ -78,7 +80,7 @@ def has_static_tls_relocation(elf: Any) -> bool:
         link = section.header["sh_link"]
         if link and elf.get_section(link).header["sh_type"] != "SHT_DYNSYM":
             continue
-        for reloc in section.iter_relocations():
+        for reloc in relocations_of(section):
             if reloc["r_info_type"] in wanted:
                 return True
     return False

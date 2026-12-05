@@ -7,6 +7,7 @@ import logging
 import struct
 from typing import Any
 
+from .elf_bulk_entries import relocations_of, symbol_at, symbols_of
 from .parse_failures import export_read_failed
 
 log = logging.getLogger(__name__)
@@ -39,12 +40,12 @@ def _edges(elf: Any) -> dict[str, dict[str, bool]] | None:
     ):
         return None
     # Restrict the initial table scan to files that actually reference base-bearing RTTI.
-    if not (syms.get_symbol_by_name(_VMI) or syms.get_symbol_by_name(_SI)):
+    if not any(sym.name in (_VMI, _SI) for sym in symbols_of(syms)):
         return {}
     # A locally bound R_X86_64_RELATIVE addend is the link-time address.
     # Require an exact, unambiguous dynamic RTTI symbol at that address.
     by_address = {}
-    for symbol_index, sym in enumerate(syms.iter_symbols()):
+    for symbol_index, sym in enumerate(symbols_of(syms)):
         if (
             sym.name.startswith("_ZTI")
             and isinstance(sym["st_shndx"], int)
@@ -54,7 +55,7 @@ def _edges(elf: Any) -> dict[str, dict[str, bool]] | None:
             address = sym["st_value"]
             by_address[address] = symbol_index if address not in by_address else None
     refs = {}
-    for rel in rels.iter_relocations():
+    for rel in relocations_of(rels):
         addr = rel["r_offset"]
         target = None
         if addr not in refs:
@@ -68,14 +69,14 @@ def _edges(elf: Any) -> dict[str, dict[str, bool]] | None:
     # RELR stores the addend in the relocated word itself.
     packed_slots: set[int] = set()
     for section in elf.iter_sections(type="SHT_RELR"):
-        for rel in section.iter_relocations():
+        for rel in relocations_of(section):
             address = rel["r_offset"]
             if address in refs or address in packed_slots:
                 return None
             packed_slots.add(address)
     result: dict[str, dict[str, bool]] = {}
     seen = set()
-    for sym in syms.iter_symbols():
+    for sym in symbols_of(syms):
         name = sym.name
         idx = sym["st_shndx"]
         if (
@@ -92,7 +93,7 @@ def _edges(elf: Any) -> dict[str, dict[str, bool]] | None:
         head = refs.get(start)
         if not head or head[1] != 16:
             continue
-        kind = syms.get_symbol(head[0]).name
+        kind = symbol_at(syms, head[0]).name
         if kind not in (_SI, _VMI):
             continue
         section = elf.get_section(idx)
@@ -139,7 +140,7 @@ def _edges(elf: Any) -> dict[str, dict[str, bool]] | None:
                 )
             ):
                 break
-            base = syms.get_symbol(target[0]).name
+            base = symbol_at(syms, target[0]).name
             if not base.startswith("_ZTI") or base in edges:
                 break
             edges[base] = kind == _SI or bool(raw[slot + 8] & 2)
