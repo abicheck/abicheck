@@ -22,7 +22,7 @@
       "abicheck/extract/binary_identity.py": "6e4f7c0e55443ab906c75d67b5ca11629e2e6fcd59ea0f28976b8eb6651a392b",
       "abicheck/extract/build_mode_capture.py": "e4975d7c6e28a64d17550912d2ee40d808c8c8c72a22be9accc89a485ae4262f",
       "abicheck/extract/builtin_abi.py": "47c0e4a49b4d52adde63aa1039c2463da0b7ea3f59867f4dcbb0033d6ecb3fc9",
-      "abicheck/extract/cache_dep_manifest.py": "5eb1f15315fb09653a39c7e78c57739f58eb03832a1dd5d1420390cffb0d6a7e",
+      "abicheck/extract/cache_dep_manifest.py": "faabf6596de9aecea4d71bd2a0f22c64581b9fb5935cf126b272bdd85f251bc2",
       "abicheck/extract/cache_digest_store.py": "c333f2bf9170d5c87c011f434d3638c944edf07e9670fd4cb84e2f73ac0775f1",
       "abicheck/extract/cache_header_scan.py": "04fc927afed680495c7f8112c230cf4f5d93966dd398a7472533648657eff994",
       "abicheck/extract/cache_input_digest.py": "5845caa8d12e735347af4d5fb3fd04b7894269f29da265f13e2e943685139a5c",
@@ -283,9 +283,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "f657fc5b7aefec4485f205348851c76bf704b621aa74ef19d2e0a9c7c0563ee5",
+    "fingerprint": "c2cf84d671a10072c5c98a5bc03c20b9fa4b8674ffa84f64c0639fed2675a416",
     "generation": 131,
-    "reason": "memo slot validator; no extraction change"
+    "reason": "pre-parse content witness; no extraction change"
   },
   "resolver": {
     "files": {

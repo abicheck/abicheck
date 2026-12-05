@@ -298,31 +298,6 @@ def fallback_manifest(
     return DepManifest(trees=project_root_trees(project_roots))
 
 
-def _stat_witness(project_roots: Iterable[str | Path]) -> tuple[object, ...]:
-    """Each directory root's files as (path, size, mtime_ns): a stat-only
-    witness that a root did not change between two points of a parse."""
-    from .cache_header_scan import iter_cache_input_rel_parts
-
-    rows: list[object] = []
-    for root in project_roots:
-        if not os.path.isdir(root):
-            continue
-        try:
-            parts_list = iter_cache_input_rel_parts(Path(root))
-        except OSError:
-            rows.append((os.fspath(root), "unreadable"))
-            continue
-        for parts in parts_list:
-            path = os.path.join(root, *parts)
-            try:
-                st = os.stat(path)
-            except OSError:
-                rows.append((path, None))
-                continue
-            rows.append((path, st.st_size, st.st_mtime_ns))
-    return tuple(rows)
-
-
 def project_root_trees(project_roots: Iterable[str | Path]) -> dict[str, str]:
     """Full-content digests of the directory roots in *project_roots*."""
     trees = {
@@ -370,10 +345,8 @@ class ParseDeps:
         # The fallback's witness, taken *before* the parse: one taken after
         # it would certify a root edited mid-parse beside the stale AST.
         self.project_roots = tuple(project_roots)
-        # Only a parse that writes no depfile needs the content witness; a
-        # depfile parse keeps a cheap stat witness in case none appears.
-        self.witness = None if enabled else project_root_trees(self.project_roots)
-        self.stat_witness = _stat_witness(self.project_roots) if enabled else None
+        # Taken even when a depfile is requested: a runner may not write one.
+        self.witness = project_root_trees(self.project_roots)
         self.started_ns = time.time_ns()
         fd, name = tempfile.mkstemp(prefix="abicheck-deps-", suffix=".d")
         os.close(fd)
@@ -391,13 +364,6 @@ class ParseDeps:
     ) -> DepManifest | None:
         deps = read_depfile(self.depfile) if self.enabled else None
         if deps is None:
-            if self.witness is None:
-                # Asked for a depfile but given none (a runner that ignores
-                # the flags): the post-parse content stands for the parsed
-                # state only if no file under a root changed meanwhile.
-                if _stat_witness(self.project_roots) != self.stat_witness:
-                    return None
-                return DepManifest(trees=project_root_trees(self.project_roots))
             # A root that changed during the parse: unstable, store nothing.
             if project_root_trees(self.project_roots) != self.witness:
                 return None

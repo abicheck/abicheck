@@ -171,3 +171,20 @@ def test_a_depfile_parse_that_got_no_depfile_rejects_a_mid_parse_edit(
         assert manifest is not None and cdm.verify(manifest)
     finally:
         stable.close()
+
+
+def test_a_depfile_less_manifest_records_the_pre_parse_content(tmp_path: Path) -> None:
+    """The stored witness is the content the parse started from, so an edit
+    landing after the parse (between check and store) fails `verify` rather
+    than being certified beside the older AST (review follow-up)."""
+    root = _root(tmp_path)
+    table = root / "table.txt"
+    table.write_text("1")
+    deps = cdm.ParseDeps(project_roots=[root])
+    try:
+        manifest = deps.manifest(search_dirs=(), exclude=lambda _: False)
+    finally:
+        deps.close()
+    assert manifest is not None
+    table.write_text("2, written after the parse")
+    assert not cdm.verify(manifest)
