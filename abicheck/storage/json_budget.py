@@ -217,6 +217,8 @@ def _within_budget(raw: bytes, max_container_nodes: int) -> bool:
                 return False
             highest = max(map(operator.sub, accumulate(steps), itertools.count(1)))
             deepest = max(deepest, depth + highest)
+            if deepest > DEFAULT_MAX_JSON_NESTING_DEPTH:
+                return False
             depth += sum(steps) - len(steps)
     return deepest <= DEFAULT_MAX_JSON_NESTING_DEPTH
 

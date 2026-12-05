@@ -387,7 +387,9 @@ def castxml_dump(
         out_xml = Path(tmp.name)
 
     final_force_cpp = force_cpp
-    parse_deps = cache_dep_manifest.ParseDeps()
+    parse_deps = cache_dep_manifest.ParseDeps(
+        project_roots=(*headers, *extra_includes, *extra_hash_dirs)
+    )
     try:
         try:
             root = _run_castxml_attempt(
@@ -450,7 +452,6 @@ def castxml_dump(
         manifest = parse_deps.manifest(
             search_dirs=compiler_search_dirs(cc_bin, cpp=final_force_cpp),
             exclude=is_aggregate_file,
-            project_roots=(*headers, *extra_includes, *extra_hash_dirs),
         )
         cache_dep_manifest.note(manifest)
         if manifest is not None:

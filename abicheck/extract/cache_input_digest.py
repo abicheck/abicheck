@@ -243,7 +243,18 @@ def root_digest(root: Path | str) -> str:
     return _tree_digest(root, listing_only=_LISTED_ONLY_SUFFIXES)
 
 
-def _tree_digest(root: Path | str, *, listing_only: frozenset[str]) -> str:
+def content_tree_digest(root: Path | str) -> str:
+    """:func:`tree_digest` with every file's content, run outputs included.
+
+    For a dependency manifest that must witness everything a parse could
+    have read (no depfile said which): a run's own output rewritten under
+    a root is exactly such a file when a header includes it."""
+    return _tree_digest(root, listing_only=frozenset(), honor_outputs=False)
+
+
+def _tree_digest(
+    root: Path | str, *, listing_only: frozenset[str], honor_outputs: bool = True
+) -> str:
     p = Path(root)
     try:
         if p.is_file():
@@ -260,16 +271,17 @@ def _tree_digest(root: Path | str, *, listing_only: frozenset[str]) -> str:
     base = os.fspath(p)
     sep = os.sep
     join = os.path.join
-    outputs = _RUN_OUTPUTS.get()
-    if outputs:
-        absolute_base = os.path.abspath(base)
-        children = [
-            parts for parts in children if join(absolute_base, *parts) not in outputs
-        ]
+    # A run's own output keeps its *name* in the digest (its appearance can
+    # change what `__has_include` selects) but not its rewritten content.
+    outputs = _RUN_OUTPUTS.get() if honor_outputs else frozenset()
+    absolute_base = os.path.abspath(base) if outputs else base
     splitext = os.path.splitext
     for parts in children:
         h.update(sep.join(parts).encode("utf-8", "surrogateescape"))
         h.update(b"\x00")
+        if outputs and join(absolute_base, *parts) in outputs:
+            h.update(b"output\x00")
+            continue
         if listing_only and splitext(parts[-1])[1].lower() in listing_only:
             h.update(b"listed\x00")
             continue

@@ -739,18 +739,17 @@ def load_cached_ast(
     original inline disk-cache read was (once before the parse, so an
     already-exceeded deadline skips it, and once after, since parsing a
     huge cached AST can itself eat the rest of the budget). A
-    corrupt/unreadable cache file is evicted, same as before. Never a
-    staleness risk: this only ever returns a value this same thread already
-    validated (from disk or a fresh parse) under this identical
-    content-addressed key.
+    corrupt/unreadable cache file is evicted, same as before.
 
-    A slot hit is itself deadline-checked too, even though it does no real
-    work -- a caller relying on ``--budget``/``deadline.deadline_scope`` to
-    bound the whole scan must see a consistently-enforced deadline on every
-    path back out of this function, not just the ones that happen to be
-    expensive (mirrors the disk-cache-hit contract PR #591 established).
+    A slot hit is deadline-checked too, so ``--budget`` is enforced on every
+    path out of this function (the disk-hit contract of PR #591).
     """
     slot = _ast_memo_slot.value
+    # A key match whose entry's dependencies changed is as stale as that
+    # entry; with no entry (unstored/self-healed) it is this run's own parse.
+    if slot is not None and slot[:2] == (backend, key) and entry_valid is not None:
+        if cache_path.exists() and not entry_valid(cache_path):
+            _ast_memo_slot.value = slot = None
     if slot is not None and slot[0] == backend and slot[1] == key:
         _AST_SLOT_STATS.hits += 1
         _ast_memo_slot.value = None

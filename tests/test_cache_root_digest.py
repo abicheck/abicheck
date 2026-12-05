@@ -97,3 +97,69 @@ def test_a_depfile_manifest_validates_a_read_non_header(tmp_path: Path) -> None:
     assert manifest is not None and cdm.verify(manifest)
     data.write_text("2")
     assert not cdm.verify(manifest)
+
+
+def test_a_run_output_keys_by_name_and_appearance(tmp_path: Path) -> None:
+    """A run's own `-o` under a root: its rewritten content is ignored, but
+    its appearance changes the key (a header may `__has_include` it)."""
+    from abicheck.extract.cache_input_digest import excluding_run_outputs
+
+    root = _root(tmp_path)
+    out = root / "out.h"
+    with excluding_run_outputs([out]):
+        absent = root_digest(root)
+        out.write_text("1")
+        present = root_digest(root)
+        out.write_text("2, rewritten")
+        assert root_digest(root) == present != absent
+
+
+def test_fallback_validation_sees_a_run_output_rewrite(tmp_path: Path) -> None:
+    """With no depfile, a run output under a root may be an included file:
+    the manifest witnesses its content even while outputs are excluded."""
+    from abicheck.extract.cache_input_digest import excluding_run_outputs
+
+    root = _root(tmp_path)
+    out = root / "detail.inc"
+    out.write_text("int a;")
+    with excluding_run_outputs([out]):
+        manifest = cdm.fallback_manifest([], [root])
+        out.write_text('{"snapshot": 1}')
+        assert not cdm.verify(manifest)
+
+
+def test_a_fallback_parse_whose_root_changed_mid_parse_stores_nothing(
+    tmp_path: Path,
+) -> None:
+    root = _root(tmp_path)
+    table = root / "table.txt"
+    table.write_text("1")
+    deps = cdm.ParseDeps(enabled=False, project_roots=[root])
+    try:
+        table.write_text("2, edited during the parse")
+        assert deps.manifest(search_dirs=(), exclude=lambda _: False) is None
+    finally:
+        deps.close()
+    stable = cdm.ParseDeps(enabled=False, project_roots=[root])
+    try:
+        manifest = stable.manifest(search_dirs=(), exclude=lambda _: False)
+        assert manifest is not None and cdm.verify(manifest)
+    finally:
+        stable.close()
+
+
+@pytest.mark.parametrize("valid", [True, False])
+def test_a_memo_slot_hit_is_gated_by_its_dependencies(
+    tmp_path: Path, valid: bool
+) -> None:
+    from abicheck.storage import header_ast_cache as hac
+
+    root_obj = {"tree": 1}
+    entry = tmp_path / "entry.json"
+    entry.write_text("{}")
+    hac.store_cached_ast("k", "clang", root_obj)
+    try:
+        got = hac.load_cached_ast("k", "clang", entry, entry_valid=lambda _: valid)
+        assert (got is root_obj) is valid
+    finally:
+        hac._ast_memo_slot.value = None

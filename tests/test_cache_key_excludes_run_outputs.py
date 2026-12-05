@@ -44,7 +44,9 @@ def test_rewriting_the_run_output_keeps_the_digest(
         first = tree_digest(tmp_path)
         out.write_text('{"created_at": "2"}')
         second = tree_digest(tmp_path)
-    assert before == first == second
+    # Its rewritten content is ignored; its appearance is not (a header may
+    # `__has_include` the very path a run writes -- review finding).
+    assert first == second != before
 
 
 @pytest.mark.parametrize("rel", OUTPUTS)
@@ -71,8 +73,9 @@ def test_a_real_input_edit_still_changes_the_key(tmp_path: Path, edited: str) ->
         with excluding_run_outputs([out]):
             return _cache_key(binary, [tmp_path / "api.h"], [tmp_path], "1", "c++")
 
-    before = key()
     out.write_text("anything")
+    before = key()
+    out.write_text("anything else, rewritten")
     assert key() == before
     target = tmp_path / edited
     target.write_text(target.read_text() + "int h;\n" if target.exists() else "x\n")

@@ -210,3 +210,24 @@ def test_a_long_string_across_a_chunk_end_does_not_grow_the_chunk(monkeypatch, b
     assert _outcome(check_json_container_budget, raw, budget) == _outcome(
         _check_token_by_token, raw, budget
     )
+
+
+def test_the_pre_scan_stops_at_the_first_chunk_past_the_depth_limit(monkeypatch):
+    """Too deep in the first chunk: no later chunk is examined (review)."""
+    import abicheck.storage.json_budget as jb
+
+    seen: list[int] = []
+    real = jb.Counter
+
+    def counting(words):
+        seen.append(1)
+        return real(words)
+
+    monkeypatch.setattr(jb, "_FAST_PATH_CHUNK", 1 << 13)
+    monkeypatch.setattr(jb, "Counter", counting)
+    deep = DEFAULT_MAX_JSON_NESTING_DEPTH + 1
+    raw = b"[" * deep + b",".join([b'"s"'] * 50_000) + b"]" * deep
+    assert not jb._within_budget(raw, 10**9)
+    assert len(seen) == 1
+    with pytest.raises(JsonNestingTooDeepError):
+        check_json_container_budget(raw, 10**9)

@@ -54,7 +54,11 @@ from pathlib import Path
 
 from ..storage.atomic_file import atomic_write
 from ..storage.cache_integrity import DEPS_SUFFIX
-from .cache_input_digest import file_digest, flush_digest_store, tree_digest
+from .cache_input_digest import (
+    content_tree_digest,
+    file_digest,
+    flush_digest_store,
+)
 
 __all__ = [
     "DepManifest",
@@ -291,12 +295,18 @@ def fallback_manifest(
     (`cache_input_digest.root_digest`) and no depfile says which were read.
     """
     del search_dirs
-    trees = {}
-    for root in project_roots:
-        if os.path.isdir(root):
-            trees[os.fspath(root)] = tree_digest(root)
+    return DepManifest(trees=project_root_trees(project_roots))
+
+
+def project_root_trees(project_roots: Iterable[str | Path]) -> dict[str, str]:
+    """Full-content digests of the directory roots in *project_roots*."""
+    trees = {
+        os.fspath(root): content_tree_digest(root)
+        for root in project_roots
+        if os.path.isdir(root)
+    }
     flush_digest_store()
-    return DepManifest(trees=trees)
+    return trees
 
 
 def verify(manifest: DepManifest | None) -> bool:
@@ -313,7 +323,7 @@ def verify(manifest: DepManifest | None) -> bool:
         if os.path.lexists(path):
             return False
     for path, digest in manifest.trees.items():
-        if tree_digest(path) != digest:
+        if content_tree_digest(path) != digest:
             return False
     return True
 
@@ -328,8 +338,15 @@ class ParseDeps:
     full-content fallback over *search_dirs*.
     """
 
-    def __init__(self, *, enabled: bool = True) -> None:
+    def __init__(
+        self, *, enabled: bool = True, project_roots: Iterable[str | Path] = ()
+    ) -> None:
         self.enabled = enabled
+        # The fallback's witness, taken *before* the parse: one taken after
+        # it would certify a root edited mid-parse beside the stale AST.
+        self.project_roots = tuple(project_roots)
+        # Only a parse that writes no depfile needs one.
+        self.witness = None if enabled else project_root_trees(self.project_roots)
         self.started_ns = time.time_ns()
         fd, name = tempfile.mkstemp(prefix="abicheck-deps-", suffix=".d")
         os.close(fd)
@@ -344,11 +361,17 @@ class ParseDeps:
         *,
         search_dirs: Iterable[str],
         exclude: Callable[[str], bool],
-        project_roots: Iterable[str | Path] = (),
     ) -> DepManifest | None:
         deps = read_depfile(self.depfile) if self.enabled else None
         if deps is None:
-            return fallback_manifest(search_dirs, project_roots)
+            if self.witness is None:
+                # Asked for a depfile but given none (a runner that ignores
+                # the flags): the post-parse content is the best witness left.
+                return DepManifest(trees=project_root_trees(self.project_roots))
+            # A root that changed during the parse: unstable, store nothing.
+            if project_root_trees(self.project_roots) != self.witness:
+                return None
+            return DepManifest(trees=dict(self.witness))
         return build_manifest(
             deps, search_dirs=search_dirs, exclude=exclude, started_ns=self.started_ns
         )

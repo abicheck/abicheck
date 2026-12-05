@@ -427,7 +427,8 @@ def clang_header_dump(
     # DPC++ multi-pass driver run is left without one: the full-content
     # fallback stands in.
     parse_deps = cache_dep_manifest.ParseDeps(
-        enabled=not (dpcpp_multi_context or dpcpp_host_context)
+        enabled=not (dpcpp_multi_context or dpcpp_host_context),
+        project_roots=(*headers, *extra_includes, *extra_hash_dirs),
     )
 
     def _run_clang(
@@ -501,7 +502,6 @@ def clang_header_dump(
                     *compiler_search_dirs(clang_bin, cpp=cur_fcpp),
                 ),
                 exclude=lambda dep: dep == agg_name,
-                project_roots=(*headers, *extra_includes, *extra_hash_dirs),
             )
             if result.returncode == 0
             else None

@@ -1,0 +1,11 @@
+### Fixed
+
+- A run's own `-o` file under an include root now keys by name: its
+  rewritten content is still ignored, but its appearance invalidates a
+  parse that may have probed it with `__has_include`.
+- A parse with no depfile (DPC++ multi-pass) witnesses its include roots'
+  full content before the parse and stores nothing if they changed during
+  it; that witness keeps run outputs' content.
+- An in-process AST memo hit is now checked against its entry's dependency
+  manifest, like a disk hit.
+- The JSON budget pre-scan stops at the first chunk past the nesting limit.
