@@ -136,3 +136,27 @@ def test_replay_default_findings_are_public_by_construction(kind: K) -> None:
         assert not _is_trusted_by_construction(
             Change(kind=kind, symbol="_Z1fi", description="")
         )
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("", []),
+        ("p0=1'000,p1=2", ["1'000", "2"]),
+        ("p0=0x1'F", ["0x1'F"]),
+        ("a=u8',',b=1", ["u8','", "1"]),  # a u8 char literal, not a separator
+        ("a=x+u8',',b=1", ["x+u8','", "1"]),
+        ("a=',',b=2", ["','", "2"]),  # a literal at the start of the value
+        ('a="x\\",y",b=2', ['"x\\",y"', "2"]),  # an escaped quote in a string
+        ("a=std::pair<int, int>(),b=3", ["std::pair<int, int>()", "3"]),
+        ("a={1, {2, 3}},b=g(h(1, 2), 3)", ["{1, {2, 3}}", "g(h(1, 2), 3)"]),
+        ("7", ["7"]),  # an unkeyed spelling is one value
+    ],
+)
+def test_default_values_split_only_between_parameters(
+    value: str, expected: list[str]
+) -> None:
+    """Hand-written spellings with their per-parameter defaults as the oracle."""
+    from abicheck.buildsource.default_arguments import _default_values
+
+    assert _default_values(value) == expected
