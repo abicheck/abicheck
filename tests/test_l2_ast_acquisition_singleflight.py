@@ -306,11 +306,7 @@ def test_clang_singleflight_binds_producer_to_registered_key(
     header.write_text("int api();\n", encoding="utf-8")
 
     def mutate_then_run(
-        backend: str,
-        key: str,
-        producer: object,
-        group: object = None,
-        still_valid: object = None,
+        backend: str, key: str, producer: object, *_a: object, **_k: object
     ) -> object:
         assert callable(producer)
         header.write_text("int api();\nint appeared();\n", encoding="utf-8")
@@ -335,11 +331,7 @@ def test_castxml_singleflight_binds_producer_to_registered_key(
     )
 
     def mutate_then_run(
-        backend: str,
-        key: str,
-        producer: object,
-        group: object = None,
-        still_valid: object = None,
+        backend: str, key: str, producer: object, *_a: object, **_k: object
     ) -> object:
         assert callable(producer)
         header.write_text("int api();\nint appeared();\n", encoding="utf-8")
@@ -767,19 +759,14 @@ def acquisition_counters(monkeypatch: pytest.MonkeyPatch) -> _AcquisitionCounter
     scope_run = dumper_cache.AstAcquisitionScope.run
 
     def counted_run(
-        self,
-        backend: str,
-        key: str,
-        producer: object,
-        group: object = None,
-        still_valid: object = None,
+        self, backend: str, key: str, producer: object, *args: object, **kwargs: object
     ):  # type: ignore[no-untyped-def]
         # *group* is forwarded verbatim: it is what retains the AST root
         # while a key derived from its ``id()`` lives, so a double that
         # dropped it would disable the retention this test drives through.
         counters.requested_keys.append((backend, key))
         assert callable(producer)
-        return scope_run(self, backend, key, producer, group, still_valid)
+        return scope_run(self, backend, key, producer, *args, **kwargs)
 
     monkeypatch.setattr(dumper_cache.AstAcquisitionScope, "run", counted_run)
 
