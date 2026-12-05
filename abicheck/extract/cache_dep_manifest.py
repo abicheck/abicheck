@@ -68,6 +68,8 @@ __all__ = [
     "build_manifest",
     "entry_gate",
     "witnessed",
+    "VerifiedGate",
+    "take_verified",
     "entry_valid",
     "depfile_args",
     "note",
@@ -426,14 +428,46 @@ def _serve(manifest: DepManifest | None) -> bool:
     return True
 
 
-def entry_gate(entry: Path) -> Callable[[], bool] | None:
+class VerifiedGate:
+    """A check bound to one manifest. Each pass records that manifest as the
+    one this thread last verified (:func:`take_verified`), so a cache hit
+    names the dependencies of the AST it loaded -- not whatever another
+    thread's parse later remembered for the same entry path."""
+
+    __slots__ = ("manifest",)
+
+    def __init__(self, manifest: DepManifest | None) -> None:
+        self.manifest = manifest
+
+    def __call__(self) -> bool:
+        if not verify(self.manifest):
+            return False
+        _VERIFIED.manifest = self.manifest
+        return True
+
+
+_VERIFIED = threading.local()
+
+
+def take_verified() -> DepManifest | None:
+    """The manifest this thread's last passing :class:`VerifiedGate` checked,
+    cleared on read; ``None`` when no gate passed since."""
+    manifest: DepManifest | None = getattr(_VERIFIED, "manifest", None)
+    _VERIFIED.manifest = None
+    return manifest
+
+
+def entry_gate(entry: Path) -> VerifiedGate | None:
     """:func:`entry_valid`, returning ``None`` for a miss, else a check bound
     to the manifest verified now -- not to whatever sidecar later replaces it."""
     manifest = read_sidecar(entry)
-    if manifest is None or not verify(manifest):
+    if manifest is None:
+        return None
+    gate = VerifiedGate(manifest)
+    if not gate():
         return None
     remember(str(entry), manifest)
-    return functools.partial(verify, manifest)
+    return gate
 
 
 # --------------------------------------------------------------------------

@@ -374,13 +374,15 @@ def castxml_dump(
 
     check_deadline()
     entry = store.path(key)
-    if cache_dep_manifest.entry_valid(entry):
+    gate = cache_dep_manifest.entry_gate(entry)
+    if gate is not None:
         _cached_root = _read_castxml_cache(store, key)
     else:
         store.evict(key)  # a dependency changed (or none recorded): stale
         _cached_root = None
-    if _cached_root is not None:
-        cache_dep_manifest.note(cache_dep_manifest.recall(str(entry), entry))
+    if _cached_root is not None and gate is not None:
+        # The manifest this lookup verified, not one recalled by path.
+        cache_dep_manifest.note(gate.manifest)
         check_deadline()
         if _selected_meta_out is not None:
             _selected_meta_out.append((resolved_compiler, force_cpp))

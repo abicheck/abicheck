@@ -24,7 +24,6 @@ The injected runner handles every invocation made by ``clang_header_dump``.
 from __future__ import annotations
 
 import dataclasses
-import functools
 import logging
 import subprocess
 import sys
@@ -394,6 +393,7 @@ def clang_header_dump(
             record_import_targets(root, active, command, run_ast, manifest)
 
     _memoize = resolve_request_memoization(memoize)
+    cache_dep_manifest.take_verified()  # a hit names only what it verified
     _cached_result = load_cached_ast(
         key,
         "clang",
@@ -403,7 +403,7 @@ def clang_header_dump(
         entry_gate=cache_dep_manifest.entry_gate,
     )
     if _cached_result is not None:
-        manifest = cache_dep_manifest.recall(str(cached), cached)
+        manifest = cache_dep_manifest.take_verified()
         cache_dep_manifest.note(manifest)
         root = cast("dict[str, Any]", _cached_result)
         _read_probes(root, headers, force_cpp, force_cpp20, system_includes, manifest)
@@ -536,7 +536,7 @@ def clang_header_dump(
                 key,
                 "clang",
                 root,
-                still_valid=functools.partial(cache_dep_manifest.verify, manifest),
+                still_valid=cache_dep_manifest.VerifiedGate(manifest),
             )
         return root, resolved_kind, cur_fcpp
     finally:

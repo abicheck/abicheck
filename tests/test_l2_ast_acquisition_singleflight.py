@@ -361,10 +361,8 @@ def test_castxml_singleflight_binds_producer_to_registered_key(
 
 def _seed_valid_entry(monkeypatch: pytest.MonkeyPatch) -> None:
     """An entry seeded by hand: valid, and its manifest the empty one."""
-    monkeypatch.setattr(cache_dep_manifest, "entry_gate", lambda e: lambda: True)
-    monkeypatch.setattr(
-        cache_dep_manifest, "recall", lambda *a: cache_dep_manifest.DepManifest()
-    )
+    empty = cache_dep_manifest.VerifiedGate(cache_dep_manifest.DepManifest())
+    monkeypatch.setattr(cache_dep_manifest, "entry_gate", lambda e: empty() and empty)
 
 
 def _stub_clang_resolution(monkeypatch: pytest.MonkeyPatch, cache: Path) -> None:
