@@ -9,3 +9,5 @@
 - An in-process AST memo hit is now checked against its entry's dependency
   manifest, like a disk hit.
 - The JSON budget pre-scan stops at the first chunk past the nesting limit.
+- A parse that requested a depfile but got none stores nothing when a file
+  under an include root changed during the parse (stat witness).

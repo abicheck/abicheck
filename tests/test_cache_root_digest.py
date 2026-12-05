@@ -163,3 +163,28 @@ def test_a_memo_slot_hit_is_gated_by_its_dependencies(
         assert (got is root_obj) is valid
     finally:
         hac._ast_memo_slot.value = None
+
+
+def test_a_depfile_parse_that_got_no_depfile_rejects_a_mid_parse_edit(
+    tmp_path: Path,
+) -> None:
+    """Depfiles requested but none written (a runner ignoring the flags):
+    a root edited during the parse stores nothing (review follow-up)."""
+    import os
+
+    root = _root(tmp_path)
+    table = root / "table.txt"
+    table.write_text("1")
+    deps = cdm.ParseDeps(project_roots=[root])
+    try:
+        table.write_text("2, edited during the parse")
+        os.utime(table, ns=(1, 1))
+        assert deps.manifest(search_dirs=(), exclude=lambda _: False) is None
+    finally:
+        deps.close()
+    stable = cdm.ParseDeps(project_roots=[root])
+    try:
+        manifest = stable.manifest(search_dirs=(), exclude=lambda _: False)
+        assert manifest is not None and cdm.verify(manifest)
+    finally:
+        stable.close()
