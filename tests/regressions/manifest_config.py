@@ -357,6 +357,7 @@ CONFIG_BUG_CLASSES: tuple[BugClass, ...] = (
             # `compare --dry-run` priced a compile DB and a source scope the
             # run does not use. Oracle: the run's own L3 collector.
             "tests/test_compare_dry_run_compile_db.py",
+            "tests/test_header_frontend_preflight.py",
             # `bundles.<id>.required`/`on_incomplete` had no expression at
             # all, and its CLI channel (`--set scope.on_incomplete`) was
             # refused. The chain crosses a key space (target id -> release

@@ -66,6 +66,7 @@ class HeaderFrontendPreflight:
     missing_tools: tuple[str, ...]
     #: ``auto`` may fall back castxml -> clang at run time (opt-in only).
     clang_fallback_enabled: bool
+    castxml_compiler: str | None = None
 
     @property
     def runnable(self) -> bool:
@@ -75,6 +76,11 @@ class HeaderFrontendPreflight:
         line = f"header frontend: {self.resolved} (requested: {self.requested})"
         if self.clang_fallback_enabled:
             line += "; castxml->clang fallback enabled (ABICHECK_ALLOW_AST_FALLBACK)"
+        if self.resolved == "gcc":
+            line += "; GCC driver and matching plugin validated at extraction"
+        if self.resolved in ("castxml", "hybrid"):
+            compiler = self.castxml_compiler or "selected at extraction"
+            line += f"; CastXML compiler environment: {compiler}"
         return line
 
     def blocker(self) -> str | None:
@@ -86,7 +92,7 @@ class HeaderFrontendPreflight:
         if "castxml" in self.missing_tools:
             hint = (
                 " Install castxml, or select the clang backend explicitly "
-                "(--ast-frontend clang, compile.frontend: clang, or "
+                "(--set compile.frontend=clang, compile.frontend: clang, or "
                 "ABICHECK_AST_FRONTEND=clang)."
             )
         return (
@@ -128,6 +134,7 @@ def preflight_header_frontend(
 
     required: list[str] = []
     missing: list[str] = []
+    castxml_compiler = None
     if resolved in ("castxml", "hybrid"):
         required.append("castxml")
         castxml_missing = [] if shutil.which("castxml") else ["castxml"]
@@ -138,6 +145,7 @@ def preflight_header_frontend(
         # the dump picks gcc vs g++ from the parsed headers' content.
         if gcc_path or gcc_prefix:
             cc_bin, _ = _resolve_compiler_binary(compiler, gcc_path, gcc_prefix)
+            castxml_compiler = cc_bin
             required.append(cc_bin)
             if shutil.which(cc_bin) is None:
                 castxml_missing.append(cc_bin)
@@ -155,6 +163,7 @@ def preflight_header_frontend(
         required_tools=tuple(required),
         missing_tools=tuple(missing),
         clang_fallback_enabled=fallback,
+        castxml_compiler=castxml_compiler,
     )
 
 

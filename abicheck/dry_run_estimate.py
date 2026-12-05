@@ -490,13 +490,13 @@ def _intrinsic_layer_estimates(
         l2_note = "no headers supplied"
     elif l2_high_risk:
         l2_note = (
-            "public-header AST (needs castxml or clang); deep #include/template "
+            "public-header extraction; deep #include/template "
             "complexity detected — this is a conservative floor, not a precise "
             "ETA, actual parse time can be far higher (unbounded in pathological "
             "cases); pass --budget to cap it"
         )
     else:
-        l2_note = "public-header AST (needs castxml or clang)"
+        l2_note = "public-header extraction"
     n_binaries = 1 if side.path is not None else 0
     return [
         CostEstimate(

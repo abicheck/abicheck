@@ -165,6 +165,48 @@ def test_real_resolver_names_the_compiler_preflight_checks(monkeypatch):
         assert pf.blocker() is not None
 
 
+@pytest.mark.parametrize("frontend", ("castxml", "clang", "gcc", "hybrid"))
+def test_compare_dry_run_reports_configured_frontend(monkeypatch, tmp_path, frontend):
+    from abicheck.cli import main
+
+    header = tmp_path / "api.h"
+    header.write_text("int f(void);\n")
+    old = _live_binary(tmp_path / "old.so")
+    new = _live_binary(tmp_path / "new.so")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("ABICHECK_AST_FRONTEND", raising=False)
+    _fake_path(monkeypatch, {"castxml", "clang", "clang++", "gcc", "g++"})
+    result = CliRunner().invoke(
+        main,
+        [
+            "compare",
+            str(old),
+            str(new),
+            "-H",
+            str(header),
+            "--dry-run",
+            "--set",
+            f"compile.frontend={frontend}",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert f"ast-frontend: {frontend}\n" in result.output
+    assert f"header frontend: {frontend} (requested: {frontend})" in result.output
+    assert "needs castxml or clang" not in result.output
+    assert ("matching plugin validated at extraction" in result.output) == (
+        frontend == "gcc"
+    )
+
+
+@pytest.mark.parametrize("driver", ("g++-14", "clang++-18"))
+def test_castxml_preview_names_configured_compiler_environment(monkeypatch, driver):
+    _fake_path(monkeypatch, {"castxml", driver})
+    compiler = f"/opt/toolchain/{driver}"
+    result = preflight_header_frontend("castxml", gcc_path=compiler)
+    assert result.runnable
+    assert f"CastXML compiler environment: {compiler}" in result.describe()
+
+
 def _stored_snapshot(path):
     from abicheck.model.snapshot import AbiSnapshot
     from abicheck.serialization import save_snapshot
