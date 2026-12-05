@@ -16,7 +16,8 @@ API_BREAK at L4. The oracle below works per parameter index on the declared
 defaults; it shares no code with the detector, which aligns the extractor's
 spelling from the end. Every old/new pair of a small domain is enumerated, in
 both extractor spellings (clang ``p<i>=``, castxml ``<name>=``), with default
-expressions that contain a comma.
+expressions that contain a comma (in a call and in a string literal), and
+with castxml's empty name for an unnamed parameter.
 """
 
 from __future__ import annotations
@@ -30,8 +31,9 @@ from abicheck.buildsource.source_diff import diff_source_abi
 from abicheck.checker_policy import API_BREAK_KINDS, COMPATIBLE_KINDS, ChangeKind
 
 K = ChangeKind
-_VALUES = ("1", "2", "g(1, 2)")
+_VALUES = ("1", "g(1, 2)", '"a,b=2"')
 _ARITY = 3
+_ABC = ("a", "b", "c")
 
 
 def _default_lists(arity: int) -> list[tuple[str | None, ...]]:
@@ -43,7 +45,7 @@ def _default_lists(arity: int) -> list[tuple[str | None, ...]]:
     return out
 
 
-def _spell(defaults: tuple[str | None, ...], style: str, names: str) -> str:
+def _spell(defaults: tuple[str | None, ...], style: str, names: tuple[str, ...]) -> str:
     return ",".join(
         f"{'p' + str(i) if style == 'clang' else names[i]}={v}"
         for i, v in enumerate(defaults)
@@ -80,8 +82,10 @@ _CASES = [
     (old, new, style, names)
     for old, new in itertools.product(_default_lists(_ARITY), repeat=2)
     for style in ("clang", "castxml")
-    # castxml keys by name: the new side may rename its parameters.
-    for names in (("abc",) if style == "clang" else ("abc", "xyz"))
+    # castxml keys by name: the new side may rename or unname its parameters.
+    for names in (
+        (_ABC,) if style == "clang" else (_ABC, ("x", "y", "z"), ("", "", ""))
+    )
 ]
 
 
@@ -90,10 +94,10 @@ def test_replay_default_argument_kinds_follow_the_language_rule(
     old: tuple[str | None, ...],
     new: tuple[str | None, ...],
     style: str,
-    new_names: str,
+    new_names: tuple[str, ...],
 ) -> None:
     changes = diff_source_abi(
-        _surface(_spell(old, style, "abc")), _surface(_spell(new, style, new_names))
+        _surface(_spell(old, style, _ABC)), _surface(_spell(new, style, new_names))
     )
     assert {c.kind for c in changes} == _oracle(old, new)
 
@@ -112,3 +116,23 @@ def test_the_domain_covers_add_change_remove_and_rename() -> None:
     assert (
         frozenset({K.DEFAULT_ARGUMENT_CHANGED, K.PARAM_DEFAULT_VALUE_REMOVED}) in seen
     )
+
+
+@pytest.mark.parametrize(
+    "kind", [K.PARAM_DEFAULT_VALUE_REMOVED, K.DEFAULT_ARGUMENT_CHANGED]
+)
+def test_replay_default_findings_are_public_by_construction(kind: K) -> None:
+    """Both replay default kinds keep the same contract recognition, so a
+    removal is never downgraded to an unresolved surface (review, 2026-12-05).
+    The header copy of the shared kind is placed like any header finding."""
+    from abicheck.contract_evaluation import _is_trusted_by_construction
+    from abicheck.model.change import Change
+
+    replay = Change(
+        kind=kind, symbol="f", description="", evidence_category="source_only"
+    )
+    assert _is_trusted_by_construction(replay)
+    if kind is K.PARAM_DEFAULT_VALUE_REMOVED:
+        assert not _is_trusted_by_construction(
+            Change(kind=kind, symbol="_Z1fi", description="")
+        )

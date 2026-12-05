@@ -45,7 +45,9 @@ from abicheck.policy.classification import compute_verdict
 from abicheck.policy.dedup_survivors import dedup_survivor
 from abicheck.policy.disposition_ledger import Disposition, DispositionLedger
 from abicheck.policy.finding_disposition.pipeline import DispositionPipeline
+from abicheck.policy.reclassify import ReclassifyRule, effective_verdict_for_change
 from abicheck.policy.severity import legacy_exit_code
+from abicheck.policy_file import PolicyFile
 from abicheck.post_processing import DeduplicateCrossDetector
 from abicheck.workflows.snapshot_factory import absent_baseline
 
@@ -131,9 +133,23 @@ def _check_trace(inputs: list[Change], kept: list[Change], ledger) -> None:
         assert record.disposition is Disposition.DEDUPLICATED, (c.kind, record)
         link = dedup_survivor(ledger, c)
         if link is not None:
-            survivor = link[1]
-            assert id(survivor) in kept_ids
-            assert (c.kind.value, survivor.kind.value) in EDGES  # Dedup(f, g)
+            # Walk the fold chain: every hop is a model edge that does not
+            # lower the verdict, through dropped intermediates to a kept one.
+            hop, seen = c, {id(c)}
+            while link is not None:
+                survivor = link[1]
+                assert (hop.kind.value, survivor.kind.value) in EDGES  # Dedup
+                assert _rank(survivor.kind) >= _rank(hop.kind), (hop.kind, survivor)
+                assert id(survivor) in input_ids
+                assert id(survivor) not in seen, "fold chain is a cycle"
+                seen.add(id(survivor))
+                if id(survivor) in kept_ids:
+                    break
+                record = ledger.record_for(survivor)
+                assert record is not None, survivor.kind
+                assert record.disposition is Disposition.DEDUPLICATED
+                hop, link = survivor, dedup_survivor(ledger, survivor)
+            assert id(survivor) in kept_ids, f"{c.kind.value} folds into a lost finding"
         else:
             witnesses = [k for k in kept if (c.kind.value, k.kind.value) in EDGES]
             assert witnesses, f"{c.kind.value} folded with no model edge to a survivor"
@@ -195,14 +211,33 @@ def test_real_dedup_run_is_a_model_trace(changes: list[Change]) -> None:
 def test_reclassified_run_finishes_on_effective_verdicts(
     changes: list[Change], data: st.DataObject
 ) -> None:
-    """Reclassify(f, r): a per-finding override moves the gate, not the fact."""
+    """Reclassify(f, r): a real ``reclassify:`` rule moves the gate, not the fact."""
     kept, _ledger = _run(changes)
-    facts = [_rank(c.kind) for c in kept]
-    for c in kept:
-        if data.draw(st.booleans()):
-            c.effective_verdict = _RANK_VERDICT[data.draw(st.integers(1, 4))]
-    assert [_rank(c.kind) for c in kept] == facts  # PolicyDoesNotChangeFacts
-    _check_finish(kept)
+    facts = [(c.kind, c.symbol) for c in kept]
+    ranks = [_rank(c.kind) for c in kept]
+    picked, sym = data.draw(
+        st.sampled_from(sorted({(c.kind.value, c.symbol) for c in kept}))
+    )
+    to = data.draw(st.integers(1, 4))
+    rule = ReclassifyRule(to_verdict=_RANK_VERDICT[to], change_kind=picked, symbol=sym)
+    pf = PolicyFile(base_policy="strict_abi", overrides={}, reclassify=[rule])
+    effective = [
+        chk.VERDICT_RANK[effective_verdict_for_change(c, policy_file=pf).name]
+        for c in kept
+    ]
+    # The rule hits exactly the selected finding; every other finding keeps its fact.
+    for c, eff, r in zip(kept, effective, ranks, strict=True):
+        assert eff == (to if (c.kind.value, c.symbol) == (picked, sym) else r), (
+            c.kind,
+            eff,
+        )
+    # PolicyDoesNotChangeFacts: the findings and their kinds are untouched.
+    assert [(c.kind, c.symbol) for c in kept] == facts
+    assert [_rank(c.kind) for c in kept] == ranks
+    expected = max(effective, default=0)
+    verdict = pf.compute_verdict(kept)
+    assert chk.VERDICT_RANK[verdict.name] == expected
+    assert legacy_exit_code(verdict) == chk.LEGACY_EXIT[expected]
 
 
 # --- same-fact pairs ---------------------------------------------------------
@@ -270,6 +305,13 @@ def test_adding_the_replay_tier_does_not_rerate_a_header_fact(
     low, _ = _run(header_only)
     full, ledger = _run(with_replay)
     _check_trace(with_replay, full, ledger)
+    # The two copies fold to one: the other is DEDUPLICATED onto the survivor.
+    assert len(full) == 1, [c.kind.value for c in full]
+    gone = next(c for c in with_replay if c is not full[0])
+    record = ledger.record_for(gone)
+    assert record is not None and record.disposition is Disposition.DEDUPLICATED
+    link = dedup_survivor(ledger, gone)
+    assert link is not None and link[1] is full[0]
     if (replay, header) in _REFINEMENTS:
         rank = chk.VERDICT_RANK
         assert rank[compute_verdict(full).name] > rank[compute_verdict(low).name]

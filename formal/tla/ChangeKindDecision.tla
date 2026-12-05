@@ -70,6 +70,9 @@ Dedup(f, g) ==
   /\ phase = "dedup"
   /\ f # g /\ f \notin gone /\ g \notin gone
   /\ <<kindOf[f], kindOf[g]>> \in DropEdges
+  (* A replay twin pairs one for one: a header copy absorbs one replay copy. *)
+  /\ <<kindOf[f], kindOf[g]>> \in Twins =>
+       \A h \in gone : ~(survivor[h] = g /\ <<kindOf[h], kindOf[g]>> \in Twins)
   /\ gone' = gone \cup {f}
   /\ survivor' = IF Mutant = "unrecorded_dedup" THEN survivor
                  ELSE [survivor EXCEPT ![f] = g]
@@ -88,19 +91,27 @@ Suppress(f) ==
 
 Reclassify(f, r) ==
   /\ phase = "policy" /\ f \notin gone /\ disp[f] = "none"
-  /\ r \in Ranks /\ r # facts[f]
+  /\ r \in 1..4 /\ r # facts[f]  (* a ReclassifyRule never targets NO_CHANGE *)
   /\ disp' = [disp EXCEPT ![f] = "reclassified"]
   /\ eff' = [eff EXCEPT ![f] = r]
   /\ facts' = IF Mutant = "policy_rewrites_fact" THEN [facts EXCEPT ![f] = r]
               ELSE facts
   /\ UNCHANGED <<phase, kindOf, gone, survivor, exit>>
 
+(* An acknowledgment records intent and keeps gating; only an acknowledgment
+   in the explicit acceptance mode (breaks: accept) lifts the finding off the
+   gate. *)
 Acknowledge(f) ==
   /\ phase = "policy" /\ f \notin gone /\ disp[f] = "none"
   /\ disp' = [disp EXCEPT ![f] = "acknowledged"]
   /\ UNCHANGED <<phase, kindOf, facts, gone, survivor, eff, exit>>
 
-Gating == {f \in Findings \ gone : disp[f] # "acknowledged"}
+Accept(f) ==
+  /\ phase = "policy" /\ f \notin gone /\ disp[f] = "none"
+  /\ disp' = [disp EXCEPT ![f] = "accepted"]
+  /\ UNCHANGED <<phase, kindOf, facts, gone, survivor, eff, exit>>
+
+Gating == {f \in Findings \ gone : disp[f] # "accepted"}
 GateVerdict == Max({eff[f] : f \in Gating})
 
 Finish ==
@@ -116,6 +127,7 @@ Next ==
   \/ \E f \in Findings : Suppress(f)
   \/ \E f \in Findings, r \in Ranks : Reclassify(f, r)
   \/ \E f \in Findings : Acknowledge(f)
+  \/ \E f \in Findings : Accept(f)
   \/ Finish
   \/ (phase = "done" /\ UNCHANGED vars)
 

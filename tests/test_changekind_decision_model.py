@@ -2,7 +2,7 @@
 
 The BFS (``check_changekind_decision.py``) is an independent transcription of
 the TLA+ spec. Pinned here: the MC subset's constants match the registry, the
-reachable state count matches TLC's (252543 for ChangeKindDecision_ok.cfg),
+reachable state count matches TLC's (252498 for ChangeKindDecision_ok.cfg),
 every seeded mutant is caught by the invariant it targets, and every real fold
 edge passes the model on its own.
 """
@@ -48,7 +48,7 @@ def test_mc_subset_constants_are_the_registry_values() -> None:
 
 def test_mc_subset_holds_with_tlc_state_count() -> None:
     n, inv, _ = chk.mc_model("none").check()
-    assert (n, inv) == (252543, None)
+    assert (n, inv) == (252498, None)
 
 
 @pytest.mark.parametrize(
@@ -120,3 +120,27 @@ def test_all_real_fold_edges_together_with_two_findings() -> None:
     n, inv, _ = chk.Model(2, ranks, edges).check()
     assert inv is None
     assert n > len(ranks) ** 2
+
+
+def _tla_pairs(text: str, name: str) -> frozenset[tuple[str, str]]:
+    """The <<"a", "b">> tuples written literally in definition *name*."""
+    import re
+
+    body = re.search(rf"^{name} ==(.*?)(?=^\w+ ==|^=+)", text, re.M | re.S)
+    assert body, name
+    return frozenset(re.findall(r'<<"(\w+)",\s*"(\w+)">>', body.group(1)))
+
+
+def test_tla_fixture_is_the_python_fixture_edge_for_edge() -> None:
+    """The state count cannot tell a reversed edge between two equal-rank,
+    equal-tier kinds; compare the directed constants themselves (review)."""
+    import re
+
+    text = (_PATH.parent / "MC_ChangeKindDecision.tla").read_text()
+    assert _tla_pairs(text, "MCEdges") == chk.MC_EDGES
+    assert _tla_pairs(text, "MCTwins") == chk.MC_TWINS
+    assert _tla_pairs(text, "MCWeakEdges") | chk.MC_EDGES == chk.MC_WEAK_EDGES
+    cases = dict(re.findall(r'k = "(\w+)"\s*->\s*(\d)', text.split("MCTierOf")[0]))
+    other = int(re.search(r"OTHER\s*->\s*(\d)\]", text).group(1))
+    tla_verdict = {k: int(cases.get(k, other)) for k in chk.MC_VERDICT}
+    assert tla_verdict == chk.MC_VERDICT

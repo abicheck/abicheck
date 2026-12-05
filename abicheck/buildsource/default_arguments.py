@@ -27,11 +27,45 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
+from ..demangle import demangle
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from .source_abi import SourceEntity
 
-_DEFAULT_ENTRY = re.compile(r"^\w+=")
+#: An entry key: clang's ``p<i>``, castxml's parameter name, or castxml's empty
+#: name for an unnamed parameter (``=1``).
+_DEFAULT_ENTRY = re.compile(r"^\w*=(?!=)")
+_OPEN, _CLOSE = "([{", ")]}"
+
+
+def _top_level_parts(value: str) -> list[str]:
+    """*value* split at commas outside brackets and string/char literals.
+
+    A default expression may hold a comma in a call (``g(1, 2)``), an
+    initializer (``{1, 2}``) or a literal (``"a,b=2"``); none of those may
+    start or end an entry.
+    """
+    parts: list[str] = []
+    depth, quote, escaped, start = 0, "", False, 0
+    for i, ch in enumerate(value):
+        if quote:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = ""
+        elif ch in "\"'":
+            quote = ch
+        elif ch in _OPEN:
+            depth += 1
+        elif ch in _CLOSE:
+            depth = max(depth - 1, 0)
+        elif ch == "," and depth == 0:
+            parts.append(value[start:i])
+            start = i + 1
+    parts.append(value[start:])
+    return parts
 
 
 def _default_values(value: str) -> list[str]:
@@ -39,15 +73,16 @@ def _default_values(value: str) -> list[str]:
 
     Both extractors spell ``value`` as comma-joined ``<key>=<expr>`` entries,
     one per defaulted parameter: clang keys them by position (``p1=3``),
-    castxml by parameter name (``b=3``). The key is dropped: C++ defaults
-    form a suffix of the parameter list, so entries are compared from the end
-    (see :func:`_default_argument_changes`) and a parameter rename is not an
-    edit. A default expression may hold a comma (``f(a, b)``), so an entry
-    starts only at a ``<word>=`` token; anything else continues the previous
+    castxml by parameter name (``b=3``, ``=3`` when unnamed). The key is
+    dropped: C++ defaults form a suffix of the parameter list, so entries are
+    compared from the end (see :func:`default_argument_changes`) and a
+    parameter rename is not an edit. Commas inside brackets or literals never
+    split (:func:`_top_level_parts`); a top-level piece with no key (a
+    template argument list, ``std::pair<int, int>()``) continues the previous
     entry's expression.
     """
     out: list[str] = []
-    for part in value.split(",") if value else ():
+    for part in _top_level_parts(value) if value else ():
         if _DEFAULT_ENTRY.match(part):
             out.append(part.partition("=")[2])
         elif not out:
@@ -80,6 +115,8 @@ def default_argument_changes(
     common = min(len(old), len(new))
     changed = [i for i in range(1, common + 1) if old[-i] != new[-i]]
     out: list[Change] = []
+    # The overload, so a twin pairs f(int) with f(int) and never with f(double).
+    overload = demangle(nv.mangled_name) if nv.mangled_name else None
     if removed:
         out.append(
             Change(
@@ -93,6 +130,7 @@ def default_argument_changes(
                 old_value=ov.value,
                 new_value=nv.value,
                 source_location=loc(nv),
+                demangled_symbol=overload,
             )
         )
     if changed:
@@ -109,6 +147,7 @@ def default_argument_changes(
                 old_value=ov.value,
                 new_value=nv.value,
                 source_location=loc(nv),
+                demangled_symbol=overload,
             )
         )
     return out

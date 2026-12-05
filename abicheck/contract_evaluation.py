@@ -81,7 +81,7 @@ from .policy.finding_type_candidates import (
     type_candidates as _type_candidates,
 )
 from .post_processing import _change_matches_symbols
-from .post_processing_reachability import _PUBLIC_SOURCE_ABI_KINDS
+from .post_processing_reachability import is_public_source_abi_finding
 from .surface import (
     _HIDDEN_FRIEND_KIND_NAMES,
     MEMBER_LEVEL_TYPE_KIND_NAMES,
@@ -157,9 +157,6 @@ _NOT_APPLICABLE_KIND_SLUGS: frozenset[str] = _non_declaration_kind_slugs()
 # `_REASON_POST_MANIFEST_NOT_COMMITTED` below): this is an *import* of an
 # already-existing symbol, not a new declaration added to `post_processing.py`,
 # so it does not trip that module's line-count hard cap.
-_PUBLIC_SOURCE_ABI_KIND_SLUGS: frozenset[str] = frozenset(
-    k.value for k in _PUBLIC_SOURCE_ABI_KINDS
-)
 
 # post_processing.FilterNonPublicSurface._run_allowlist's own
 # Change.surface_exclusion_reason for a `--post-manifest` demotion -- a
@@ -856,7 +853,7 @@ def _is_trusted_by_construction(change: Change) -> bool:
     return (
         change.kind.value.startswith("python_")
         or change.kind.value in NEVER_FILTER_KIND_NAMES
-        or change.kind.value in _PUBLIC_SOURCE_ABI_KIND_SLUGS
+        or is_public_source_abi_finding(change)
     )
 
 
@@ -1153,7 +1150,7 @@ def _pipeline_authority_decision(
     # resolvability or on this module's own identity-ambiguity tiering would
     # downgrade a definitive event (`PYTHON_API_FUNCTION_REMOVED`,
     # `VISIBILITY_LEAK`) purely because of an unrelated evidence gap.
-    # `_PUBLIC_SOURCE_ABI_KIND_SLUGS` (post_processing.py's own
+    # `is_public_source_abi_finding` (post_processing_reachability's
     # `_PUBLIC_SOURCE_ABI_KINDS`) is the identical "trusted by construction"
     # shape for the L4/L5 source-derived evidence axis: each of these kinds
     # is built only from an already-proven-public entity, so its `symbol`

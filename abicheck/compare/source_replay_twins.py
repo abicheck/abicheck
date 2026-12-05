@@ -101,6 +101,17 @@ def _inline_removal_name(change: Change) -> str:
     return name.split("(", 1)[0]
 
 
+def _overload_name(change: Change) -> str:
+    """A function-level finding's overload: its demangled name with parameters.
+
+    Both default-argument kinds are per function, and overloads share a bare
+    name, so ``f(int)`` must never pair with ``f(double)``. The replay copy
+    carries the demangled form of the declaration's mangled name; a side with
+    no parameter list (a C function) keys on the bare name on both tiers.
+    """
+    return change.demangled_symbol or demangle(change.symbol) or change.symbol
+
+
 def _typedef_header_name(change: Change) -> str:
     """The qualified name a header-tier typedef finding is about.
 
@@ -202,20 +213,20 @@ REPLAY_TWINS: tuple[ReplayTwin, ...] = (
     ),
     # A default-argument edit: the header tier reports it per parameter
     # (PARAM_DEFAULT_VALUE_CHANGED, mangled symbol); the replay per function
-    # (qualified name). Both reduce to the function's bare name.
+    # (qualified name, demangled overload attached). Both key on the overload.
     ReplayTwin(
         ChangeKind.DEFAULT_ARGUMENT_CHANGED,
         frozenset({ChangeKind.PARAM_DEFAULT_VALUE_CHANGED}),
-        _inline_removal_name,
-        _inline_removal_name,
+        _overload_name,
+        _overload_name,
     ),
     # A removed default: the replay reports it with the header tier's own kind
     # (ADR-030 D6, 2026-12-05 amendment), per function rather than per parameter.
     ReplayTwin(
         ChangeKind.PARAM_DEFAULT_VALUE_REMOVED,
         frozenset({ChangeKind.PARAM_DEFAULT_VALUE_REMOVED}),
-        _inline_removal_name,
-        _inline_removal_name,
+        _overload_name,
+        _overload_name,
     ),
     # A typedef removed or retargeted: header kind on the bare alias name (the
     # namespace lives in the entity id), replay kind on the qualified name.

@@ -170,6 +170,7 @@ def _replay(kind: ChangeKind, symbol: str, **kw) -> Change:
                 "da_fn",
                 old_value="p0=1",
                 new_value="p0=2",
+                demangled_symbol="da_fn(int)",
             ),
             ChangeKind.PARAM_DEFAULT_VALUE_CHANGED,
             id="default-argument-header-owns-equal-severity",
@@ -240,3 +241,25 @@ def test_distinct_facet_keeps_both_findings() -> None:
         "TEMPLATE_BODY_CHANGED",
         "TEMPLATE_PARAM_DEFAULT_CHANGED",
     ]
+
+
+@pytest.mark.parametrize(
+    ("header", "replay"),
+    [
+        (
+            ChangeKind.PARAM_DEFAULT_VALUE_REMOVED,
+            ChangeKind.PARAM_DEFAULT_VALUE_REMOVED,
+        ),
+        (ChangeKind.PARAM_DEFAULT_VALUE_CHANGED, ChangeKind.DEFAULT_ARGUMENT_CHANGED),
+    ],
+)
+def test_default_argument_twins_pair_by_overload(header, replay) -> None:
+    """Overloads share a bare name: each replay copy pairs with its own
+    overload's header copy, and an overload the header tier did not report
+    stays visible (review, 2026-12-05)."""
+    h_double = _header(header, "_Z1fd")  # f(double)
+    r_int = _replay(replay, "f", demangled_symbol="f(int)")
+    r_double = _replay(replay, "f", demangled_symbol="f(double)")
+    kept = drop_replay_twins([h_double, r_int, r_double])
+    assert r_int in kept and h_double in kept
+    assert r_double not in kept

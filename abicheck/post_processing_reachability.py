@@ -96,6 +96,18 @@ _PUBLIC_SOURCE_ABI_KINDS = frozenset(
         ChangeKind.SOURCE_TO_BINARY_MAPPING_CHANGED,
     }
 )
+#: Kinds both tiers emit: public by construction only as the replay copy,
+#: which source_diff builds from a proven-public declaration. The header copy
+#: is placed like any other header finding.
+_REPLAY_SHARED_PUBLIC_KINDS = frozenset({ChangeKind.PARAM_DEFAULT_VALUE_REMOVED})
+
+
+def is_public_source_abi_finding(change: Change) -> bool:
+    """Whether *change* is an L4/L5 finding public by construction."""
+    return change.kind in _PUBLIC_SOURCE_ABI_KINDS or (
+        change.kind in _REPLAY_SHARED_PUBLIC_KINDS
+        and change.evidence_category == "source_only"
+    )
 
 
 def cache_impact_assessments(changes: Iterable[Change]) -> None:
@@ -559,7 +571,7 @@ class MarkReachability:
                 c.reachability_state = ReachabilityState.PROVEN_REACHABLE
                 _cache_assessment(c)
                 continue
-            if c.kind in _PUBLIC_SOURCE_ABI_KINDS:
+            if is_public_source_abi_finding(c):
                 c.public_reachable = True
                 c.reachability_kind = "public_source_abi_surface"
                 c.reachability_state = ReachabilityState.PROVEN_REACHABLE

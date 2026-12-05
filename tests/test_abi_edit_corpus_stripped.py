@@ -11,6 +11,7 @@ matrix corpus tests. The cells run in the nightly tier only
 
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
@@ -30,7 +31,12 @@ from abiforge.run.harness import (
     run_operator,
 )
 from abiforge.run.tiers import enabled_tiers, shard_spec
-from abiforge.run.toolchains import capability_gap, elf_link_unavailable
+from abiforge.run.toolchains import (
+    TOOLCHAIN_ENV,
+    capability_gap,
+    elf_link_unavailable,
+    parse_selection,
+)
 
 pytestmark = [pytest.mark.integration, pytest.mark.edit_corpus_nightly]
 
@@ -43,9 +49,41 @@ def _stripped(seed_lang: str, producer: str = "gcc") -> Config:
     return default_config(seed_lang, label_toolchain(producer)).with_(stripped=True)
 
 
+def _selected_producers() -> tuple[str, ...]:
+    """The producers ``ABICHECK_EDIT_CORPUS_TOOLCHAIN`` selects; all when unset."""
+    wanted = {
+        family for family, _ in parse_selection(os.environ.get(TOOLCHAIN_ENV, ""))
+    }
+    return tuple(p for p in PRODUCERS if not wanted or p in wanted)
+
+
+def _version_mismatch(producer: str) -> str | None:
+    """Why the plain-``PATH`` *producer* is not the selected major, if it is not."""
+    versions = {
+        v
+        for family, v in parse_selection(os.environ.get(TOOLCHAIN_ENV, ""))
+        if family == producer
+    }
+    if not versions or None in versions:
+        return None
+    have = label_toolchain(producer).version
+    if have in versions:
+        return None
+    return f"{TOOLCHAIN_ENV} selects {producer} {sorted(versions)}, PATH has {have}"
+
+
+def _write_report(cell_id: str, report: str) -> None:
+    """Keep a failing cell's report for the scheduled workflow's artifact."""
+    out = os.environ.get("ABICHECK_EDIT_CORPUS_REPORT_DIR")
+    if out:
+        safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in cell_id)
+        Path(out).mkdir(parents=True, exist_ok=True)
+        (Path(out) / f"stripped-{safe}.txt").write_text(report + "\n", encoding="utf-8")
+
+
 def _cells() -> list[tuple[EditOp, Seed, str]]:
     cells: list[tuple[EditOp, Seed, str]] = []
-    for producer in PRODUCERS:
+    for producer in _selected_producers():
         for op, seed in matrix():
             if op.requires(_stripped(seed.lang, producer)) is None:
                 cells.append((op, seed, producer))
@@ -85,6 +123,23 @@ if "nightly" in enabled_tiers():
     ) -> None:
         if shutil.which(COMPILERS[producer][1]) is None:
             pytest.skip(f"{producer} is not installed")
+        mismatch = _version_mismatch(producer)
+        if mismatch:
+            pytest.skip(mismatch)
+        cell_id = f"{op.name}@{seed.name}@{producer}"
+        try:
+            _check(op, seed, producer, stripped_cache, stripped_root)
+        except Exception as exc:  # a pytest outcome is not an Exception
+            _write_report(cell_id, f"{cell_id}: {type(exc).__name__}: {exc}")
+            raise
+
+    def _check(
+        op: EditOp,
+        seed: Seed,
+        producer: str,
+        stripped_cache: BaselineCache,
+        stripped_root: Path,
+    ) -> None:
         config = _stripped(seed.lang, producer)
         gap = elf_link_unavailable(seed, config) or capability_gap(op, config)
         if gap:

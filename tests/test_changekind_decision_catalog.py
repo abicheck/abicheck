@@ -397,7 +397,9 @@ def _pairs_of(dotted: str) -> set[tuple[str, str]]:
     if name == "_SUBSUMED_AST_KINDS":
         return {(val(k), val(s)) for k, subs in table.items() for s in subs}
     first = next(iter(table.values()))
-    if isinstance(first, str):  # category table: members of a category pair up
+    # A ChangeKind is a StrEnum, so a kind-valued table is a direct map, not a
+    # category table, even though its values are strings.
+    if isinstance(first, str) and not isinstance(first, ChangeKind):
         return {
             (val(a), val(b))
             for a, ca in table.items()
@@ -413,7 +415,9 @@ def _pairs_of(dotted: str) -> set[tuple[str, str]]:
 )
 def test_every_same_fact_entry_is_a_model_twin(dotted: str) -> None:
     twins = _chk.catalog_twins()
-    assert _pairs_of(dotted) - set(twins) == set()
+    pairs = _pairs_of(dotted)
+    assert pairs, f"{dotted} states no pair: the check would be vacuous"
+    assert pairs - set(twins) == set()
 
 
 def test_every_replay_twin_and_consequence_entry_is_a_model_fold_edge() -> None:

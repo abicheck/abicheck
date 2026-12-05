@@ -14,13 +14,14 @@ or from the seven-kind subset MC_ChangeKindDecision.tla fixes for TLC.
     python3 formal/tla/check_changekind_decision.py --mutant escalate
     python3 formal/tla/check_changekind_decision.py --catalog-pairs # real edges
 
-TLC on ChangeKindDecision_ok.cfg finds 252543 distinct states; this BFS must
+TLC on ChangeKindDecision_ok.cfg finds 252498 distinct states; this BFS must
 find the same number for the MC subset (tests/test_changekind_decision_model.py).
 """
 
 from __future__ import annotations
 
 import argparse
+import sys
 from collections import deque
 from collections.abc import Iterable, Iterator, Mapping
 from itertools import product
@@ -149,9 +150,7 @@ class Model:
 
     def gate_verdict(self, s: State, values: tuple[int, ...]) -> int:
         _ph, _k, _f, gone, _s, disp, _e, _x = s
-        gating = [
-            i for i in range(self.n) if i not in gone and disp[i] != "acknowledged"
-        ]
+        gating = [i for i in range(self.n) if i not in gone and disp[i] != "accepted"]
         return max((values[i] for i in gating), default=0)
 
     def successors(self, s: State) -> Iterator[State]:
@@ -164,6 +163,11 @@ class Model:
                         continue
                     if (kinds[f], kinds[g]) not in self.edges:
                         continue
+                    if (kinds[f], kinds[g]) in self.twins and any(
+                        surv[h] == g and (kinds[h], kinds[g]) in self.twins
+                        for h in gone
+                    ):
+                        continue  # a replay twin pairs one for one
                     surv2 = (
                         surv if self.mutant == "unrecorded_dedup" else _set(surv, f, g)
                     )
@@ -179,7 +183,7 @@ class Model:
                     else _set(disp, f, "suppressed")
                 )
                 yield (phase, kinds, facts, gone | {f}, surv, disp2, eff, ex)
-                for r in RANKS:
+                for r in RANKS[1:]:  # a ReclassifyRule never targets NO_CHANGE
                     if r == facts[f]:
                         continue
                     facts2 = (
@@ -197,16 +201,17 @@ class Model:
                         _set(eff, f, r),
                         ex,
                     )
-                yield (
-                    phase,
-                    kinds,
-                    facts,
-                    gone,
-                    surv,
-                    _set(disp, f, "acknowledged"),
-                    eff,
-                    ex,
-                )
+                for mark in ("acknowledged", "accepted"):
+                    yield (
+                        phase,
+                        kinds,
+                        facts,
+                        gone,
+                        surv,
+                        _set(disp, f, mark),
+                        eff,
+                        ex,
+                    )
             src = facts if self.mutant == "exit_from_facts" else eff
             yield (
                 "done",
@@ -535,7 +540,8 @@ def mc_model(name: str = "none", n_findings: int = 3) -> Model:
     )
 
 
-def main() -> None:
+def main() -> int:
+    """Exit 0 when every invariant holds, 1 on a violation."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--findings", type=int, default=3)
     ap.add_argument(
@@ -556,16 +562,17 @@ def main() -> None:
                 bad += 1
                 print(f"VIOLATED {inv}: {d} -> {s}")
         print(f"edges={len(edges)} violations={bad}")
-        return
+        return 1 if bad else 0
     n, inv, trace = mc_model(a.mutant, a.findings).check()
     print(f"states={n} mutant={a.mutant} findings={a.findings}")
     if inv is None:
         print("all invariants hold")
-    else:
-        print(f"{inv}: VIOLATED; trace:")
-        for s in trace:
-            print("  ", s)
+        return 0
+    print(f"{inv}: VIOLATED; trace:")
+    for s in trace:
+        print("  ", s)
+    return 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

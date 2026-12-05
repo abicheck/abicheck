@@ -73,3 +73,54 @@ def test_template_hash_follows_the_pattern_only(
     assert (
         _template_hash(old, tmp_path / "a") != _template_hash(new, tmp_path / "b")
     ) == changed
+
+
+def _inline_bodies(source: str, tmp_path) -> dict[str, str]:
+    """The extractor's inline-body fingerprints of a public header."""
+    from abicheck.buildsource.build_evidence import CompileUnit
+    from abicheck.buildsource.source_extractors.clang import source_abi_from_clang_ast
+
+    clang = shutil.which("clang++")
+    if clang is None:
+        pytest.skip("clang++ not installed")
+    header = tmp_path / "api.h"
+    header.write_text(source)
+    ast = json.loads(
+        subprocess.run(
+            [
+                clang,
+                "-std=c++17",
+                "-fsyntax-only",
+                "-x",
+                "c++",
+                "-Xclang",
+                "-ast-dump=json",
+                str(header),
+            ],
+            capture_output=True,
+            check=True,
+            text=True,
+        ).stdout
+    )
+    for node in ast["inner"]:  # clang spells the file only on the first node
+        if isinstance(node.get("loc"), dict):
+            node["loc"]["file"] = "include/api.h"
+    cu = CompileUnit(id="cu://x", source="x.cpp", language="CXX", standard="c++17")
+    tu = source_abi_from_clang_ast(ast, cu, ["include/"], "target://l")
+    return {e.mangled_name: e.body_hash for e in tu.inline_bodies}
+
+
+@pytest.mark.parametrize("edited", [False, True])
+def test_an_explicit_specialization_body_stays_observable(
+    edited: bool, tmp_path
+) -> None:
+    """Dropping specializations from the template hash loses nothing: a full
+    specialization is its own inline body, fingerprinted on its own."""
+    spec = "template<> inline int f<int>(int v) {{ return {}; }}\n"
+    base = "template<class T> inline int f(T v) { return 0; }\n"
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    old = _inline_bodies(base + spec.format(1), tmp_path / "a")
+    new = _inline_bodies(base + spec.format(2 if edited else 1), tmp_path / "b")
+    assert "_Z1fIiEiT_" in old
+    assert (old["_Z1fIiEiT_"] != new["_Z1fIiEiT_"]) == edited

@@ -8,6 +8,9 @@
   a changed value is `default_argument_changed` (COMPATIBLE, the same event as
   `param_default_value_changed`), and a removed default is
   `param_default_value_removed` (API_BREAK). See ADR-030's 2026-12-05 amendment.
+  A default whose value contains a comma (a string literal, a call) or whose
+  parameter is unnamed is read whole, and the replay copy is paired with the
+  header finding of the same overload, not merely the same function name.
 - **An inline body no longer reads as changed when only a lambda moved.**
   The `--sources` body fingerprint hashed each lambda and unnamed type with its
   source line, so an edit elsewhere in the file reported `inline_body_changed`
