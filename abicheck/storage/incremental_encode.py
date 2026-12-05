@@ -59,10 +59,10 @@ from collections.abc import Iterable, Iterator
 from ..errors import SnapshotError
 from ..snapshot_io import (
     GZIP_COMPRESSLEVEL,
-    ZSTD_LEVEL_BASELINE,
     SnapshotCompression,
     _zstd_module,
 )
+from .zstd_level import ZSTD_LEVEL_BASELINE
 
 __all__ = ["encode_chunks"]
 

@@ -1862,7 +1862,7 @@
     },
     {
       "path": "abicheck/storage/bundle_archive.py",
-      "baseline_lines": 804,
+      "baseline_lines": 802,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
