@@ -24,6 +24,7 @@ The injected runner handles every invocation made by ``clang_header_dump``.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import logging
 import subprocess
 import sys
@@ -532,7 +533,14 @@ def clang_header_dump(
         _read_probes(root, active_headers, cur_fcpp, cur_fcpp20, cur_sysinc, manifest)
         if identities_stable and _memoize:
             # The graph handoff looks up the original pre-retry key.
-            store_cached_ast(key, "clang", root)
+            # Validated by its own manifest: a retry stored the disk entry
+            # under another key, so the lookup has no entry to check.
+            store_cached_ast(
+                key,
+                "clang",
+                root,
+                still_valid=functools.partial(cache_dep_manifest.verify, manifest),
+            )
         return root, resolved_kind, cur_fcpp
     finally:
         parse_deps.close()

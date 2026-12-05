@@ -11,3 +11,6 @@
 - The JSON budget pre-scan stops at the first chunk past the nesting limit.
 - A parse that requested a depfile but got none stores nothing when a file
   under an include root changed during the parse (stat witness).
+- The in-process AST handoff carries its parse's own dependency check, so
+  a self-healed (C to C++) parse whose disk entry sits under another key is
+  still revalidated before reuse.

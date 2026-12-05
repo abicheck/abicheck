@@ -68,6 +68,8 @@ _ast_memoize_scope: contextvars.ContextVar[bool] = contextvars.ContextVar(
 #: -- both worker threads, reintroducing exactly the cross-side steal above.
 class _AstMemoSlot(threading.local):
     value: tuple[str, str, Any] | None = None
+    # The value's own dependency check (its disk entry may be keyed apart).
+    still_valid: Callable[[], bool] | None = None
 
 
 _ast_memo_slot = _AstMemoSlot()
@@ -684,16 +686,17 @@ def ast_memoize_active() -> bool:
     return _ast_memoize_scope.get()
 
 
-def store_cached_ast(key: str, backend: str, root: Any) -> None:
-    """Memoize an already-parsed AST *root* for (*backend*, *key*) in the
-    calling thread's own pending slot (see :data:`_ast_memo_slot`'s own
-    docstring) -- overwrites whatever this thread's slot already held, if
-    anything (there is at most one legitimate pending handoff at a time)."""
+def store_cached_ast(
+    key: str, backend: str, root: Any, *, still_valid: Callable[[], bool] | None = None
+) -> None:
+    """Memoize *root* for (*backend*, *key*) in this thread's slot (one
+    pending handoff at a time); *still_valid* gates a later hit."""
     if reference_mode():
         _AST_SLOT_STATS.bypasses += 1
         return
     _AST_SLOT_STATS.stores += 1
     _ast_memo_slot.value = (backend, key, root)
+    _ast_memo_slot.still_valid = still_valid
 
 
 def load_cached_ast(
@@ -715,11 +718,9 @@ def load_cached_ast(
     override actually govern the disk path this function reads, which a
     second, independent ``_cache_path`` call from this module could not see.
 
-    *on_disk_load* -- applied to a tree decoded from the disk cache, before
-    it is memoized, and to nothing else: a memo-slot hit is the very object a
-    previous caller already processed. The clang backend passes
-    ``extract.headers.clang.locations.materialize_locations`` (a callback,
-    since this storage-layer module may not import ``extract``).
+    *on_disk_load* -- applied only to a tree decoded from disk, before it is
+    memoized (clang passes ``materialize_locations``; storage cannot import
+    ``extract``).
 
     *memoize* -- ``False`` for a caller that is itself the *final* consumer
     of this AST (the header-graph attach step, when the primary snapshot
@@ -745,11 +746,9 @@ def load_cached_ast(
     path out of this function (the disk-hit contract of PR #591).
     """
     slot = _ast_memo_slot.value
-    # A key match whose entry's dependencies changed is as stale as that
-    # entry; with no entry (unstored/self-healed) it is this run's own parse.
-    if slot is not None and slot[:2] == (backend, key) and entry_valid is not None:
-        if cache_path.exists() and not entry_valid(cache_path):
-            _ast_memo_slot.value = slot = None
+    check = _ast_memo_slot.still_valid  # inputs the key does not cover
+    if slot is not None and slot[:2] == (backend, key) and check and not check():
+        _ast_memo_slot.value = slot = None
     if slot is not None and slot[0] == backend and slot[1] == key:
         _AST_SLOT_STATS.hits += 1
         _ast_memo_slot.value = None
@@ -795,5 +794,6 @@ def load_cached_ast(
         root = on_disk_load(root)
     ast_parse_exclusions.attach_parse_exclusions(root, cache_path)
     if memoize:
-        store_cached_ast(key, backend, root)
+        check = None if entry_valid is None else (lambda: entry_valid(cache_path))
+        store_cached_ast(key, backend, root, still_valid=check)
     return root

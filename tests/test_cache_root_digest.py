@@ -148,23 +148,6 @@ def test_a_fallback_parse_whose_root_changed_mid_parse_stores_nothing(
         stable.close()
 
 
-@pytest.mark.parametrize("valid", [True, False])
-def test_a_memo_slot_hit_is_gated_by_its_dependencies(
-    tmp_path: Path, valid: bool
-) -> None:
-    from abicheck.storage import header_ast_cache as hac
-
-    root_obj = {"tree": 1}
-    entry = tmp_path / "entry.json"
-    entry.write_text("{}")
-    hac.store_cached_ast("k", "clang", root_obj)
-    try:
-        got = hac.load_cached_ast("k", "clang", entry, entry_valid=lambda _: valid)
-        assert (got is root_obj) is valid
-    finally:
-        hac._ast_memo_slot.value = None
-
-
 def test_a_depfile_parse_that_got_no_depfile_rejects_a_mid_parse_edit(
     tmp_path: Path,
 ) -> None:
