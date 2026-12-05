@@ -26,9 +26,10 @@ from abicheck.extract.headers.clang.backend import clang_header_dump
 from abicheck.storage import header_ast_cache as dumper_cache
 
 
+@pytest.mark.parametrize("depfile", [False, True], ids=["root-witness", "depfile"])
 @pytest.mark.parametrize("edit", [False, True])
 def test_a_self_healed_memo_handoff_revalidates_its_dependencies(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, edit: bool
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, edit: bool, depfile: bool
 ) -> None:
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     monkeypatch.setattr(compiler_driver, "clang_available", lambda *a, **k: True)
@@ -39,7 +40,7 @@ def test_a_self_healed_memo_handoff_revalidates_its_dependencies(
     table = inc / "table.txt"
     table.write_text("1\n")
     header = inc / "umbrella.h"
-    header.write_text('#include "detail/impl.h"\n')
+    header.write_text('#include "detail/impl.h"\n#include "table.txt"\n')
     calls = {"n": 0}
 
     def _run(cmd, **kwargs):
@@ -48,6 +49,10 @@ def test_a_self_healed_memo_handoff_revalidates_its_dependencies(
             return _fake_proc(
                 stderr="fatal error: 'cstddef' file not found", returncode=1
             )
+        if depfile and "-MF" in cmd:
+            # What clang writes: the parse read the header and the
+            # included non-header `table.txt`.
+            Path(cmd[cmd.index("-MF") + 1]).write_text(f"out.o: {header} {table}\n")
         _write_stdout_file(kwargs, '{"kind": "TranslationUnitDecl", "inner": []}')
         return _fake_proc(returncode=0)
 
@@ -59,6 +64,11 @@ def test_a_self_healed_memo_handoff_revalidates_its_dependencies(
             table.write_text("2, an included non-header changed\n")
             os.utime(table, ns=(1, 1))
         clang_header_dump([header], [inc], memoize=False, run_ast=runner)
+    if depfile:  # the manifest is the depfile's, naming the read non-header
+        from abicheck.storage.cache_integrity import DEPS_SUFFIX
+
+        sidecars = list((tmp_path / "cache").rglob(f"*{DEPS_SUFFIX}"))
+        assert sidecars and any(str(table) in f.read_text() for f in sidecars)
     # Unchanged: the handoff is served. Edited: it is stale and clang reruns.
     assert (calls["n"] > 2) is edit
 
