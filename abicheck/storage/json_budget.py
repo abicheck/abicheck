@@ -169,10 +169,6 @@ def _within_budget(raw: bytes, max_container_nodes: int) -> bool:
     :func:`_check_token_by_token`, which then raises the same exception for
     the same token it always did, or returns.
     """
-    if b"\\" in raw:
-        return False
-    if raw.count(b'"') % 2:
-        return False  # an unterminated string
     tokens = 0
     depth = 0
     deepest = 0
@@ -185,11 +181,18 @@ def _within_budget(raw: bytes, max_container_nodes: int) -> bool:
     # and both answer False -- the exact token loop then decides.
     while pos < size:
         end = min(pos + _FAST_PATH_CHUNK, size)
-        if end < size and raw.count(b'"', pos, end) % 2:
-            end = raw.index(b'"', end) + 1
-            if end - pos > 2 * _FAST_PATH_CHUNK:
-                return False  # a long string: the token loop stays bounded
-        parts = raw[pos:end].split(b'"')
+        if raw.count(b'"', pos, end) % 2:
+            # Extend to the closing quote, at most one more chunk: a longer
+            # (or unterminated) string goes to the token loop.
+            close = raw.find(b'"', end, pos + 2 * _FAST_PATH_CHUNK)
+            if close < 0:
+                return False
+            end = close + 1
+        chunk = raw[pos:end]
+        if b"\\" in chunk:
+            return False
+        parts = chunk.split(b'"')
+        del chunk
         pos = end
         tokens += len(parts) // 2
         # Joined with a separator so the tokens on either side of a
