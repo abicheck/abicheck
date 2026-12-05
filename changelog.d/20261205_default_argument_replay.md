@@ -28,5 +28,6 @@
   reported `template_body_changed`. The fingerprint now covers the pattern only.
 - **A template's body fingerprint no longer depends on its instantiations on
   MSVC targets.** clang delays parsing a template body there until something
-  instantiates it, so adding an instantiation filled in an empty body. Every
-  clang AST pass now runs with `-fno-delayed-template-parsing`.
+  instantiates it, so adding an instantiation filled in an empty body. The
+  source-file AST pass now runs with `-fno-delayed-template-parsing`; header
+  dumps keep MSVC's delayed parsing, which MSVC-only headers rely on.
