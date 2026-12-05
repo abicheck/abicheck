@@ -62,6 +62,11 @@ def _snapshot(n: int, tag: str, *, name_is_symbol: bool) -> AbiSnapshot:
 def spawns(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     demangle._reset_demangle_batch_cache()
     monkeypatch.setattr(demangle, "_cxxfilt_import_confirmed_missing", True)
+    # Force the c++filt process path even where the optional in-process
+    # cxxfilt module is installed: the batch tries it first.
+    monkeypatch.setattr(
+        demangle, "_batch_phase2_cxxfilt", lambda uncached, result: list(uncached)
+    )
     calls: list[int] = []
     real = demangle._run_cppfilt
 
@@ -115,3 +120,15 @@ def test_warm_is_skipped_in_reference_mode(spawns, monkeypatch):
     monkeypatch.setenv("ABICHECK_REFERENCE_MODE", "1")
     warm_demangle_cache(_snapshot(5, "r", name_is_symbol=False))
     assert spawns == []
+
+
+@pytest.mark.parametrize("position", [0, 1, 2])
+def test_a_name_with_a_newline_never_shifts_other_answers(
+    spawns: list[int], position: int
+) -> None:
+    good = ["_Z3foov", "_Z3barv", "_Z3bazv"]
+    names = list(good)
+    names.insert(position, "_Z3quxv\n_Z3zapv")
+    out = demangle.demangle_batch(names)
+    assert "_Z3quxv\n_Z3zapv" not in out
+    assert [out[n] for n in good] == ["foo()", "bar()", "baz()"]

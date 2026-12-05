@@ -85,6 +85,8 @@ _WORD_BYTES = bytes(b if b in _WORD_CHARS else 0x20 for b in range(256))
 _NON_BRACKET_BYTES = bytes(b for b in range(256) if b not in b"{}[]")
 #: Maps an open bracket to 2 and a close to 0: running sum minus position
 #: is the nesting depth after each bracket.
+#: Bytes of *raw* :func:`_within_budget` examines at a time.
+_FAST_PATH_CHUNK = 1 << 22
 _DEPTH_STEP = bytes.maketrans(b"{[}]", b"\x02\x02\x00\x00")
 
 _OPEN_TOKENS = (b"{", b"[")
@@ -169,29 +171,48 @@ def _within_budget(raw: bytes, max_container_nodes: int) -> bool:
     """
     if b"\\" in raw:
         return False
-    parts = raw.split(b'"')
-    if len(parts) % 2 == 0:
+    if raw.count(b'"') % 2:
         return False  # an unterminated string
-    tokens = len(parts) // 2
-    # Joined with a separator so the tokens on either side of a string
-    # stay apart.
-    between = b" ".join(parts[::2])
-    del parts
-    brackets = between.translate(None, _NON_BRACKET_BYTES)
-    # Only an open bracket is an allocation; a close is not counted.
-    tokens += brackets.count(b"{") + brackets.count(b"[")
-    for word, occurrences in Counter(between.translate(_WORD_BYTES).split()).items():
-        if not _NUMBER_OR_LITERAL_RE.fullmatch(word):
+    tokens = 0
+    depth = 0
+    deepest = 0
+    pos = 0
+    size = len(raw)
+    # Chunked so the work and memory before a budget is known exceeded stay
+    # bounded by the chunk, not by *raw*: a chunk always ends just after a
+    # quote that closes a string (or at the end), so no string is cut. A
+    # word cut at a chunk end can only be over-counted or read as invalid,
+    # and both answer False -- the exact token loop then decides.
+    while pos < size:
+        end = min(pos + _FAST_PATH_CHUNK, size)
+        if end < size and raw.count(b'"', pos, end) % 2:
+            end = raw.index(b'"', end) + 1
+        parts = raw[pos:end].split(b'"')
+        pos = end
+        tokens += len(parts) // 2
+        # Joined with a separator so the tokens on either side of a
+        # string stay apart.
+        between = b" ".join(parts[::2])
+        del parts
+        brackets = between.translate(None, _NON_BRACKET_BYTES)
+        # Only an open bracket is an allocation; a close is not counted.
+        tokens += brackets.count(b"{") + brackets.count(b"[")
+        words = Counter(between.translate(_WORD_BYTES).split())
+        del between
+        for word, occurrences in words.items():
+            if not _NUMBER_OR_LITERAL_RE.fullmatch(word):
+                return False
+            tokens += occurrences
+        if tokens > max_container_nodes:
             return False
-        tokens += occurrences
-    if tokens > max_container_nodes:
-        return False
-    if not brackets:
-        return True
-    steps = brackets.translate(_DEPTH_STEP)
-    if min(map(operator.sub, accumulate(steps), itertools.count(1))) < 0:
-        return False
-    deepest: int = max(map(operator.sub, accumulate(steps), itertools.count(1)))
+        if brackets:
+            steps = brackets.translate(_DEPTH_STEP)
+            lowest = min(map(operator.sub, accumulate(steps), itertools.count(1)))
+            if depth + lowest < 0:
+                return False
+            highest = max(map(operator.sub, accumulate(steps), itertools.count(1)))
+            deepest = max(deepest, depth + highest)
+            depth += sum(steps) - len(steps)
     return deepest <= DEFAULT_MAX_JSON_NESTING_DEPTH
 
 

@@ -132,3 +132,57 @@ def test_close_before_open_keeps_clamped_depth():
     raw = b"]]" + b"[" * over + b"]" * over
     with pytest.raises(JsonNestingTooDeepError):
         check_json_container_budget(raw, 10**9)
+
+
+@settings(max_examples=600, deadline=None)
+@given(_noise, st.integers(0, 40), st.integers(1, 9))
+def test_any_chunk_size_matches_token_scan(raw, budget, chunk):
+    # Tiny chunks put a boundary inside almost every word and bracket run:
+    # the outcome must still be the exact token scan's.
+    import abicheck.storage.json_budget as jb
+
+    saved = jb._FAST_PATH_CHUNK
+    jb._FAST_PATH_CHUNK = chunk
+    try:
+        assert _outcome(check_json_container_budget, raw, budget) == _outcome(
+            _check_token_by_token, raw, budget
+        )
+    finally:
+        jb._FAST_PATH_CHUNK = saved
+
+
+@settings(max_examples=200, deadline=None)
+@given(_json, st.integers(1, 7))
+def test_valid_json_any_chunk_size_matches_oracle(value, chunk):
+    import abicheck.storage.json_budget as jb
+
+    raw = json.dumps(value).encode()
+    nodes, _ = _oracle(value)
+    saved = jb._FAST_PATH_CHUNK
+    jb._FAST_PATH_CHUNK = chunk
+    try:
+        check_json_container_budget(raw, nodes)
+        with pytest.raises(JsonContainerBudgetExceeded):
+            check_json_container_budget(raw, nodes - 1)
+    finally:
+        jb._FAST_PATH_CHUNK = saved
+
+
+def test_over_budget_payload_is_rejected_after_one_chunk(monkeypatch):
+    """The fast path stops at the first chunk past the budget instead of
+    splitting the whole payload first (review: peak memory grew with the
+    payload, not the budget)."""
+    import abicheck.storage.json_budget as jb
+
+    seen: list[int] = []
+    real = jb.Counter
+
+    def counting(words):
+        seen.append(1)
+        return real(words)
+
+    monkeypatch.setattr(jb, "_FAST_PATH_CHUNK", 1 << 10)
+    monkeypatch.setattr(jb, "Counter", counting)
+    raw = b"[" + b",".join([b'"s"'] * 100_000) + b"]"
+    assert not jb._within_budget(raw, 10)
+    assert len(seen) == 1

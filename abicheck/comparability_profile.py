@@ -193,15 +193,27 @@ def _banner_without_install_dir(banner: str) -> str | None:
     path, *trailing = rest.split("\n")
     if not path.startswith("/"):
         return None
+    root = path.rstrip("/")
     kept = [version]
     for line in trailing:
         config = line.removeprefix(_CONFIG_FILE_PREFIX)
-        if config == line or not config.startswith(path.rstrip("/") + "/"):
+        if config == line or not config.startswith(root + "/"):
             return None
-        kept.append(
-            _CONFIG_FILE_PREFIX + "<InstalledDir>" + config[len(path.rstrip("/")) :]
-        )
+        tail = config[len(root) :]
+        if not _within_install_tree(tail):
+            return None
+        kept.append(_CONFIG_FILE_PREFIX + "<InstalledDir>" + tail)
     return "\n".join(kept)
+
+
+def _within_install_tree(tail: str) -> bool:
+    """Whether ``<InstalledDir><tail>`` stays inside the install tree, taken
+    as ``InstalledDir``'s parent (icpx's ``bin/compiler/../icpx.cfg`` is in
+    ``bin``). A path that climbs further resolves outside both moved trees,
+    so the same spelling on both sides names unrelated files."""
+    import posixpath
+
+    return posixpath.normpath("tree/installed" + tail).startswith("tree/")
 
 
 def _unexplained_profile_fields(

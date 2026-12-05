@@ -65,9 +65,11 @@ def test_relocated_clang_version_banner(
         '["clang", "version", "version"]',
         '["clang", "v\\nInstalledDir: relative", "version"]',
         '["clang", "v\\nInstalledDir: /bin\\nTarget: other", "version"]',
-        '["clang", "v\\nInstalledDir: /a/bin\\nConfiguration file: /etc/x.cfg", "v"]',
-        '["clang", "v\\nInstalledDir: /a/bin\\nConfiguration file: /a/binx.cfg", "v"]',
-        '["clang", "v\\nInstalledDir: /a\\nInstalledDir: /b", "v"]',
+        # The second banner is valid, so only the first can make it fail.
+        '["clang", "v\\nInstalledDir: /a/bin\\nConfiguration file: /etc/x.cfg", "v\\nInstalledDir: /ok"]',
+        '["clang", "v\\nInstalledDir: /a/bin\\nConfiguration file: /a/binx.cfg", "v\\nInstalledDir: /ok"]',
+        '["clang", "v\\nInstalledDir: /a/b/c\\nConfiguration file: /a/b/c/../../site.cfg", "v\\nInstalledDir: /ok"]',
+        '["clang", "v\\nInstalledDir: /a\\nInstalledDir: /b", "v\\nInstalledDir: /ok"]',
     ],
 )
 def test_incomplete_compiler_identity_cannot_prove_relocation(identity):
@@ -86,6 +88,11 @@ def test_incomplete_compiler_identity_cannot_prove_relocation(identity):
         ("{d}/../icpx.cfg", "{d}/../other.cfg", False),
         # Config file outside the install tree cannot be proven moved.
         ("/etc/icpx.cfg", "/etc/icpx.cfg", False),
+        # Climbs out of both moved trees: the same spelling names unrelated
+        # files, so the move is not proven.
+        ("{d}/../../../site.cfg", "{d}/../../../site.cfg", False),
+        ("{d}/../../site.cfg", "{d}/../../site.cfg", False),
+        ("{d}/sub/../../icpx.cfg", "{d}/sub/../../icpx.cfg", True),
     ],
 )
 def test_relocated_icpx_with_configuration_file(old_cfg, new_cfg, comparable):
