@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """The zstd level a baseline-class snapshot write uses (ADR-059).
 
-``ZSTD_LEVEL_BASELINE`` (19) is right for a published baseline,
-but a snapshot made and read in the same CI run (a default-branch snapshot
-rebuilt on each cache miss) pays its write cost every time: measured on a
-oneDAL SDK release, 110 s at 19 vs 0.49 s at 3, for 10.7 vs 16.9 MB.
-:data:`ZSTD_LEVEL_ENV` lowers it for one process. The level changes only the
+``ZSTD_LEVEL_BASELINE`` is 11, the knee of the measured curve on real
+snapshots (ADR-059's 2026-12 amendment): within 6-19% of level 19's size at
+10-55x less compression time. Level 19 cost 110 s on a oneDAL SDK release.
+:data:`ZSTD_LEVEL_ENV` picks another level for one process (19 for a
+size-critical archive, 3 for a throwaway CI snapshot). The level changes only the
 stored bytes; the decoded document is the same.
 """
 
@@ -16,7 +16,7 @@ import os
 __all__ = ["ZSTD_LEVEL_BASELINE", "ZSTD_LEVEL_ENV", "baseline_zstd_level"]
 
 #: Re-exported by ``snapshot_io``, which documents the measurement behind it.
-ZSTD_LEVEL_BASELINE = 19
+ZSTD_LEVEL_BASELINE = 11
 ZSTD_LEVEL_ENV = "ABICHECK_SNAPSHOT_ZSTD_LEVEL"
 _ZSTD_LEVEL_RANGE = range(1, 23)
 

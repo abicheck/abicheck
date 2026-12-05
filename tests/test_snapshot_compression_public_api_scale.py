@@ -134,7 +134,10 @@ def _assert_realistic_zstd_window(zstandard, p) -> None:
     zstd production-scale test performs, confirming this really is the
     realistic (not toy-collapsed) frame shape."""
     frame = zstandard.get_frame_parameters(p.read_bytes())
-    assert frame.window_size == 8 * 1024 * 1024
+    params = zstandard.ZstdCompressionParameters.from_level(
+        ZSTD_LEVEL_BASELINE, source_size=frame.content_size
+    )
+    assert frame.window_size == 1 << params.window_log
 
 
 def _compression_for_suffix(suffix: str) -> SnapshotCompression:

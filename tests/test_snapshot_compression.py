@@ -568,7 +568,14 @@ def test_zstd_decoder_rejects_realistic_writer_window(tmp_path):
 
 
 @pytest.mark.slow
-def test_zstd_round_trip_at_production_scale_and_level(tmp_path):
+@pytest.mark.parametrize(
+    ("env_level", "window"),
+    [(None, 4 * 1024 * 1024), ("19", 8 * 1024 * 1024)],
+    ids=["default-level", "level-19-opt-in"],
+)
+def test_zstd_round_trip_at_production_scale_and_level(
+    tmp_path, monkeypatch, env_level, window
+):
     """The postmortem regression test for the KiB/bytes unit bug (ADR-059
     §12): every test above hand-builds a `zstandard.CompressionParameters`
     object to force a specific window -- useful for pinning the exact
@@ -590,6 +597,12 @@ def test_zstd_round_trip_at_production_scale_and_level(tmp_path):
     takes several seconds, unlike every other test in this file -- still
     covered by CI's dedicated `-m slow` lane (`ci.yml`)."""
     zstandard = pytest.importorskip("zstandard")
+    # Both the default level and the ABICHECK_SNAPSHOT_ZSTD_LEVEL=19 opt-in
+    # (the widest window a baseline write can carry) must round-trip.
+    if env_level is None:
+        monkeypatch.delenv("ABICHECK_SNAPSHOT_ZSTD_LEVEL", raising=False)
+    else:
+        monkeypatch.setenv("ABICHECK_SNAPSHOT_ZSTD_LEVEL", env_level)
 
     original_bytes = graph_heavy_snapshot_at_scale_flat_json_bytes()
 
@@ -608,7 +621,7 @@ def test_zstd_round_trip_at_production_scale_and_level(tmp_path):
     # that auto-selection, this assertion (not a silent pass) is what would
     # tell us the fixture needs revisiting.
     frame = zstandard.get_frame_parameters(p.read_bytes())
-    assert frame.window_size == 8 * 1024 * 1024
+    assert frame.window_size == window
     assert frame.content_size == len(original_bytes)
 
     assert (

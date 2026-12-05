@@ -188,7 +188,7 @@ Linux/macOS/Windows:
 
   | Use | Level | Why |
   |---|---|---|
-  | Baseline/release (`ZSTD_LEVEL_BASELINE`) | 19 | written rarely (a CI publish job), read often — take the slow/best-ratio end |
+  | Baseline/release (`ZSTD_LEVEL_BASELINE`) | 19 (11 since the 2026-12-05 amendment) | written rarely (a CI publish job), read often — take the slow/best-ratio end |
   | Internal cache (`ZSTD_LEVEL_CACHE`) | 3 | written on nearly every `dump`/`compare` invocation — take the fast end |
 
   Chosen from a measured trade-off on an ~18.5 MB graph-heavy synthetic
@@ -482,3 +482,16 @@ rather than relying on access to an actual 32-bit build.
 ## Amendment (2026-11-09): write the tier the request can consume
 
 A cold request with a finisher writes only its finished entry. A finished-tier miss already re-extracts instead of reading the raw tier, because re-scoping a reloaded raw entry can differ from the cold result. Writing both snapshots therefore adds serialization and retention without helping the next identical request. Raw requests without a finisher still populate their raw entry. Existing entries remain readable; no schema, cache key or evidence changes. A later raw-only request after a finished-only request may need one extraction instead of inheriting a raw entry produced incidentally by that earlier request.
+
+## Amendment (2026-12-05): the baseline level is 11, not 19
+
+Level 19 was chosen from one synthetic snapshot. On that snapshot, level 19 was 38% smaller than level 10. On real snapshots the gap is much smaller, and level 19 costs 10–55× more compression time. The stored JSON payloads of `dump` were measured on four real snapshots:
+
+| Snapshot (raw) | L11 size, time | L19 size, time |
+|---|---|---|
+| libglib-2.0 + headers (3.0 MB) | 129 KB, 0.04 s | 116 KB, 0.86 s |
+| libssl 3 + headers (6.9 MB) | 259 KB, 0.08 s | 218 KB, 2.34 s |
+| libclang-cpp 18, binary only (157 MB) | 2.21 MB, 0.67 s | 2.01 MB, 37.7 s |
+| oneDAL SDK release | — | 10.7 MB, 110 s |
+
+Level 11 is the knee on every one of these snapshots. Levels 12–15 are no smaller than 11. Long-distance matching with a 128 MB window did not help, so level 19's gain comes from its slower match search, not from its window. A baseline is written on each publish run and is often rebuilt in CI, so a minute of compression for 10–20% of a few megabytes is the wrong default. `ZSTD_LEVEL_BASELINE` is now 11, and `ABICHECK_SNAPSHOT_ZSTD_LEVEL=19` keeps the old trade-off for a size-critical archive. The decoded document is unchanged. Only stored bytes, and so `stored_sha256`, differ from a level-19 write. The internal cache level (3) is unchanged.
