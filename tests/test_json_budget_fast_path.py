@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The C-speed path of ``check_json_container_budget`` decides exactly what
+the token-by-token scan decides, for any bytes."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from hypothesis import given, settings, strategies as st
+
+from abicheck.storage.json_budget import (
+    DEFAULT_MAX_JSON_NESTING_DEPTH,
+    JsonContainerBudgetExceeded,
+    JsonNestingTooDeepError,
+    _check_token_by_token,
+    _within_budget,
+    check_json_container_budget,
+)
+
+
+def _oracle(value: object, depth: int = 0) -> tuple[int, int]:
+    """(allocations, nesting depth) of a decoded JSON value: each container,
+    key and scalar is one ``json.loads`` allocation."""
+    if isinstance(value, dict):
+        nodes, deepest = 1, depth + 1
+        for v in value.values():
+            n, d = _oracle(v, depth + 1)
+            nodes += 1 + n
+            deepest = max(deepest, d)
+        return nodes, deepest
+    if isinstance(value, list):
+        nodes, deepest = 1, depth + 1
+        for v in value:
+            n, d = _oracle(v, depth + 1)
+            nodes += n
+            deepest = max(deepest, d)
+        return nodes, deepest
+    return 1, depth
+
+
+_json = st.recursive(
+    st.none()
+    | st.booleans()
+    | st.integers()
+    | st.floats(allow_nan=False, allow_infinity=False)
+    | st.text(),
+    lambda inner: (
+        st.lists(inner, max_size=5) | st.dictionaries(st.text(), inner, max_size=5)
+    ),
+    max_leaves=40,
+)
+
+
+def _outcome(fn, raw: bytes, budget: int) -> str:
+    try:
+        fn(raw, budget)
+    except JsonContainerBudgetExceeded as exc:
+        return f"count:{exc.args}"
+    except JsonNestingTooDeepError as exc:
+        return f"depth:{exc.args}"
+    return "ok"
+
+
+@settings(max_examples=400, deadline=None)
+@given(_json, st.sampled_from([None, 0, 2]), st.booleans(), st.integers(0, 3))
+def test_valid_json_matches_decoded_oracle(value, indent, ascii_only, slack):
+    raw = json.dumps(value, indent=indent, ensure_ascii=ascii_only).encode()
+    nodes, _ = _oracle(value)
+    check_json_container_budget(raw, nodes + slack)
+    if b"\\" not in raw:
+        # Decided by the fast path itself, not by the fallback.
+        assert _within_budget(raw, nodes + slack)
+    with pytest.raises(JsonContainerBudgetExceeded):
+        check_json_container_budget(raw, nodes - 1)
+
+
+_noise = st.binary(max_size=200) | st.lists(
+    st.sampled_from(
+        [
+            b"{",
+            b"}",
+            b"[",
+            b"]",
+            b'"',
+            b"\\",
+            b"1",
+            b"-",
+            b"e",
+            b"true",
+            b"nul",
+            b"x",
+            b" ",
+            b",",
+            b":",
+            b"\n",
+            b"1.5e+3",
+            b'"a"',
+            b"falsetrue",
+        ]
+    ),
+    max_size=60,
+).map(b"".join)
+
+
+@settings(max_examples=1500, deadline=None)
+@given(_noise, st.integers(0, 40))
+def test_any_bytes_match_token_scan(raw, budget):
+    assert _outcome(check_json_container_budget, raw, budget) == _outcome(
+        _check_token_by_token, raw, budget
+    )
+
+
+@pytest.mark.parametrize(
+    "depth", [1, DEFAULT_MAX_JSON_NESTING_DEPTH, DEFAULT_MAX_JSON_NESTING_DEPTH + 1]
+)
+@pytest.mark.parametrize("shape", ["[{}]", '{"k":{}}'])
+def test_depth_boundary(depth, shape):
+    open_, close = (b"[", b"]") if shape == "[{}]" else (b'{"k":', b"}")
+    raw = open_ * depth + b"0" + close * depth
+    if depth > DEFAULT_MAX_JSON_NESTING_DEPTH:
+        with pytest.raises(JsonNestingTooDeepError):
+            check_json_container_budget(raw, 10**9)
+    else:
+        check_json_container_budget(raw, 10**9)
+
+
+def test_close_before_open_keeps_clamped_depth():
+    """The token loop never lets depth go negative; ``]]`` up front must not
+    hide a later over-deep run from the check."""
+    over = DEFAULT_MAX_JSON_NESTING_DEPTH + 1
+    raw = b"]]" + b"[" * over + b"]" * over
+    with pytest.raises(JsonNestingTooDeepError):
+        check_json_container_budget(raw, 10**9)
