@@ -129,6 +129,7 @@ class Model:
         *,
         tier_of: Mapping[str, int] | None = None,
         twins: Iterable[tuple[str, str]] = (),
+        replay_pairs: Iterable[tuple[str, str]] | None = None,
         invariants: tuple[str, ...] = INVARIANTS,
     ) -> None:
         if mutant not in MUTANTS:
@@ -140,14 +141,25 @@ class Model:
         self.mutant = mutant
         self.tier_of = dict(tier_of) if tier_of else dict.fromkeys(self.verdict_of, 1)
         self.twins = frozenset(twins)
+        # REPLAY_TWINS pairs, which the runtime pairs one for one. Defaults to
+        # the cross-tier twins, as in the hand-written MC models.
+        self.replay_pairs = (
+            frozenset(replay_pairs)
+            if replay_pairs is not None
+            else frozenset(
+                (a, b) for a, b in self.twins if self.tier_of[a] != self.tier_of[b]
+            )
+        )
+        if not self.replay_pairs <= self.twins:
+            raise ValueError("replay_pairs must be a subset of twins")
         unknown = set(invariants) - set(INVARIANTS)
         if unknown:
             raise ValueError(f"unknown invariants {sorted(unknown)}")
         self.invariants = tuple(i for i in INVARIANTS if i in invariants)
 
     def _replay_pair(self, a: str, b: str) -> bool:
-        """A cross-tier same-fact pair: the runtime pairs it one for one."""
-        return (a, b) in self.twins and self.tier_of[a] != self.tier_of[b]
+        """A REPLAY_TWINS pair: the runtime pairs it one for one."""
+        return (a, b) in self.replay_pairs
 
     def fact_of(self, k: str) -> set[str]:
         return {k} | {j for j in self.verdict_of if (k, j) in self.twins}
@@ -531,13 +543,22 @@ RESTATEMENTS: dict[tuple[str, str], str] = {
 }
 
 
-def check_catalog_pair(d: str, s: str, n: int = 3) -> str | None:
-    """The model on one real fold edge, with its twin relation and tiers."""
+def catalog_pair_model(d: str, s: str, n: int = 3) -> Model:
+    """The model of one real fold edge, with its twin relation, replay pairs
+    and tiers as the catalog declares them."""
     ranks, _ = catalog_edges()
     twins = {p for p in catalog_twins() if p not in RESTATEMENTS}
     sub = {d: ranks[d], s: ranks[s]}
     tw = {p for p in twins if set(p) <= set(sub)}
-    _n, inv, _ = Model(n, sub, {(d, s)}, tier_of=catalog_tiers(sub), twins=tw).check()
+    replay = {q for e in replay_twin_edges() for q in (e, e[::-1])}
+    return Model(
+        n, sub, {(d, s)}, tier_of=catalog_tiers(sub), twins=tw, replay_pairs=tw & replay
+    )
+
+
+def check_catalog_pair(d: str, s: str, n: int = 3) -> str | None:
+    """The model on one real fold edge: the first violated invariant, if any."""
+    _n, inv, _ = catalog_pair_model(d, s, n).check()
     return inv
 
 

@@ -172,26 +172,62 @@ def test_only_breaks_accept_lifts_an_acknowledged_break_off_the_gate(mode: str) 
     assert set(marks) >= {1, 3, 4}
 
 
-def test_a_same_tier_fold_absorbs_every_copy_but_a_replay_pair_only_one() -> None:
-    """Two ELF-only copies both fold into one visibility finding (same tier);
-    two replay copies fold into one header copy only once (cross tier)."""
+def _most_folds_into_one(m, kinds: tuple[str, str, str]) -> int:
+    """The most copies the dedup phase can fold away from *kinds*."""
+    start = next(s for s in m.initial_states() if s[1] == kinds and s[-1] == "default")
+    frontier, best = [start], 0
+    while frontier:
+        s = frontier.pop()
+        best = max(best, len(s[3]))
+        frontier.extend(t for t in m.successors(s) if t[0] == "dedup")
+    return best
 
-    def folds_into_one(tiers: dict[str, int]) -> int:
-        verdicts = {"a": 4, "b": 4}
-        m = chk.Model(3, verdicts, {("a", "b")}, tier_of=tiers, twins={("a", "b")})
-        start = next(
-            s
-            for s in m.initial_states()
-            if s[1] == ("a", "a", "b") and s[-1] == "default"
-        )
-        frontier, best = [start], 0
-        while frontier:
-            s = frontier.pop()
-            if s[0] != "dedup":
-                continue
-            best = max(best, len(s[3]))
-            frontier.extend(t for t in m.successors(s) if t[0] == "dedup")
-        return best
 
-    assert folds_into_one({"a": 1, "b": 1}) == 2
-    assert folds_into_one({"a": 2, "b": 1}) == 1
+@pytest.mark.parametrize(
+    ("tiers", "replay_pairs", "folded"),
+    [
+        ({"a": 1, "b": 1}, None, 2),  # same tier, derived: not a replay pair
+        ({"a": 2, "b": 1}, None, 1),  # cross tier, derived: a replay pair
+        ({"a": 0, "b": 1}, set(), 2),  # cross tier but declared not replay
+        ({"a": 1, "b": 1}, {("a", "b")}, 1),  # declared replay
+    ],
+)
+def test_only_a_replay_pair_folds_one_for_one(
+    tiers: dict[str, int], replay_pairs: set | None, folded: int
+) -> None:
+    """A replay twin absorbs one copy; every other fold absorbs every copy."""
+    m = chk.Model(
+        3,
+        {"a": 4, "b": 4},
+        {("a", "b")},
+        tier_of=tiers,
+        twins={("a", "b")},
+        replay_pairs=replay_pairs,
+    )
+    assert _most_folds_into_one(m, ("a", "a", "b")) == folded
+
+
+def test_catalog_elf_only_pair_absorbs_every_copy() -> None:
+    """The real ELF-only/visibility pair sits on two tiers (binary, header),
+    yet ``finding_dedup`` drops every ELF-only copy of the symbol; only
+    REPLAY_TWINS pair one for one (review, 2026-12-05)."""
+    from abicheck.compare import finding_dedup as fd
+
+    elf, vis = "func_removed_elf_only", "func_visibility_changed"
+    assert {
+        (k.value, v.value) for k, v in fd._EXPORT_LOSS_ELF_ONLY_PARTNER.items()
+    } >= {(vis, elf)}
+    m = chk.catalog_pair_model(elf, vis)
+    assert m.tier_of[elf] != m.tier_of[vis]
+    assert (elf, vis) in m.twins and (elf, vis) not in m.replay_pairs
+    assert _most_folds_into_one(m, (elf, elf, vis)) == 2
+
+
+def test_every_replay_twin_fold_is_one_for_one_in_the_catalog_model() -> None:
+    checked = 0
+    for d, s in chk.replay_twin_edges():
+        m = chk.catalog_pair_model(d, s)
+        if (d, s) in m.twins:  # not a RESTATEMENTS entry
+            assert (d, s) in m.replay_pairs
+            checked += 1
+    assert checked

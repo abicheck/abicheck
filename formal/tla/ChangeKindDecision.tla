@@ -30,6 +30,9 @@
      header-tier partner, a dedup-category pair, registry variant_of /
      same_event_as / subsumed_by. A fold along a Twins pair drops one copy of
      ONE fact; a fold along a DropEdges pair outside Twins drops a consequence.
+   - ReplayPairs \subseteq Twins are the REPLAY_TWINS pairs, which the runtime
+     pairs one for one (source_replay_twins._pair_one_twin). Other Twins folds,
+     such as an ELF-only removal into its visibility partner, absorb every copy.
    TwinVerdictEqual: a same-fact fold keeps a survivor whose verdict equals the
    dropped copy's (no escalation, no lowering through the fold).
    EvidenceMonotone: the verdict a fact contributes is the one its lowest
@@ -46,7 +49,7 @@
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS Findings, Kinds, VerdictOf, DropEdges, ExitOf, Mutant, None,
-          TierOf, Twins
+          TierOf, Twins, ReplayPairs
 
 Ranks == 0..4
 Max(S) == IF S = {} THEN 0 ELSE CHOOSE m \in S : \A x \in S : x <= m
@@ -78,12 +81,10 @@ Dedup(f, g) ==
   /\ phase = "dedup"
   /\ f # g /\ f \notin gone /\ g \notin gone
   /\ <<kindOf[f], kindOf[g]>> \in DropEdges
-  (* A replay twin (a cross-tier same-fact pair) pairs one for one: a header
-     copy absorbs one replay copy. A same-tier fold (ELF-only into
-     visibility) absorbs every copy. *)
-  /\ (<<kindOf[f], kindOf[g]>> \in Twins /\ TierOf[kindOf[f]] # TierOf[kindOf[g]]) =>
-       \A h \in gone : ~(survivor[h] = g /\ <<kindOf[h], kindOf[g]>> \in Twins
-                         /\ TierOf[kindOf[h]] # TierOf[kindOf[g]])
+  (* A replay twin pairs one for one: a header copy absorbs one replay copy.
+     Every other fold (ELF-only into visibility) absorbs every copy. *)
+  /\ <<kindOf[f], kindOf[g]>> \in ReplayPairs =>
+       \A h \in gone : ~(survivor[h] = g /\ <<kindOf[h], kindOf[g]>> \in ReplayPairs)
   /\ gone' = gone \cup {f}
   /\ survivor' = IF Mutant = "unrecorded_dedup" THEN survivor
                  ELSE [survivor EXCEPT ![f] = g]
