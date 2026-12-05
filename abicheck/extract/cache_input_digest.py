@@ -45,6 +45,9 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 import abicheck.deadline as deadline
@@ -54,6 +57,7 @@ from .cache_header_scan import iter_cache_input_rel_parts
 
 __all__ = [
     "compiler_search_dirs",
+    "excluding_run_outputs",
     "env_include_material",
     "file_digest",
     "flush_digest_store",
@@ -63,6 +67,36 @@ __all__ = [
 ]
 
 _LOCK = threading.Lock()
+
+#: Absolute paths this run writes and so can never be one of its parses'
+#: inputs (:func:`excluding_run_outputs`).
+_RUN_OUTPUTS: ContextVar[frozenset[str]] = ContextVar(
+    "abicheck_run_outputs", default=frozenset()
+)
+
+
+@contextmanager
+def excluding_run_outputs(paths: Iterable[Path | str | None]) -> Iterator[None]:
+    """Leave *paths* -- the files this run is about to write -- out of every
+    :func:`tree_digest` taken inside the block.
+
+    A dump's ``-o`` file often sits under an include root (the header's own
+    directory is one), and it is rewritten each run with a new
+    ``created_at``. Hashed into the key, it made every cache entry
+    unreachable: each run's key named the previous run's output. The file
+    is written after the parse, so it is never an input of it; if a header
+    did ``#include`` it, the parse's dependency manifest still records and
+    verifies it, so leaving it out of the key cannot serve a stale entry.
+    """
+    absolute = frozenset(
+        os.path.abspath(os.fspath(p)) for p in paths if p is not None and str(p) != "-"
+    )
+    token = _RUN_OUTPUTS.set(_RUN_OUTPUTS.get() | absolute)
+    try:
+        yield
+    finally:
+        _RUN_OUTPUTS.reset(token)
+
 
 #: ``path -> (stat signature, digest)``. Process-wide: the signature check makes
 #: a stale entry unreachable, so the memo never needs a run scope to be correct.
@@ -195,6 +229,12 @@ def tree_digest(root: Path | str) -> str:
     base = os.fspath(p)
     sep = os.sep
     join = os.path.join
+    outputs = _RUN_OUTPUTS.get()
+    if outputs:
+        absolute_base = os.path.abspath(base)
+        children = [
+            parts for parts in children if join(absolute_base, *parts) not in outputs
+        ]
     for parts in children:
         h.update(sep.join(parts).encode("utf-8", "surrogateescape"))
         h.update(b"\x00")
