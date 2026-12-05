@@ -79,7 +79,7 @@
       "abicheck/extract/elf_symbol_tables.py": "20aad46c8363b26b371f367dae054f96c92773551b1adec67628348613f4401f",
       "abicheck/extract/elf_symbol_versions.py": "cb0faae271276665b9e39e2c2c85f0ed731ac08304fa85b25439287b6ada2cc3",
       "abicheck/extract/elf_vtt_entries.py": "9fc193cfc2aa13bdbc473b75e549180e0ac2ed20910fb42cae26c99a5564692d",
-      "abicheck/extract/env_flags.py": "6a1343268cdfcd4b2ccaf91008d96b611973bf5cab04467c2585f012e1f5466c",
+      "abicheck/extract/env_flags.py": "88309c015823d64dc0da533be46f9ef053146f89b1fecc75cad83df6f96ef45d",
       "abicheck/extract/export_symbol_identity.py": "03676a2c2f9363999b4c2bcb97977e10de1099b90c43a020d766cd9280d3c978",
       "abicheck/extract/export_table_read.py": "60fbf398e40df9cd48a9146ae1b79910cb7da865015a171405a727284848f7bd",
       "abicheck/extract/extraction_limitations.py": "b37f010164cf4e3e10e39a3cbb009e23b521244608da9269771e6c70806b4340",
@@ -284,9 +284,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "a6d7742882cfb00f13a1bb3c4614e37354356671d6b5d1f6e9d0260734cfcf98",
+    "fingerprint": "3d30524c8f01daa7dfdfc9fe8d77405560b927583be620246f16dd6e6f666f4b",
     "generation": 131,
-    "reason": "Header-AST cache bookkeeping and ELF bulk-decode fallback: dependency witnesses and lazy relocation fallback; extracted facts unchanged"
+    "reason": "registers ABICHECK_BACKGROUND_CACHE_WRITE, a cache-write scheduling knob that changes no extracted fact"
   },
   "resolver": {
     "files": {
