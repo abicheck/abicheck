@@ -114,7 +114,7 @@ def test_relocated_icpx_with_configuration_file(old_cfg, new_cfg, comparable):
         )
 
     old = snapshot("/opt/intel/oneapi/compiler/2026.1", old_cfg)
-    new = snapshot("/tmp/sdk/compiler/2026.1", new_cfg)
+    new = snapshot("/srv/sdk/compiler/2026.1", new_cfg)
     if comparable:
         check_contracts_comparable(old, new)
     else:
