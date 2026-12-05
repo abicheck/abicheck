@@ -34,8 +34,11 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
+from ....extract.env_flags import env_flag
+
 __all__ = [
     "BACKGROUND_ENV",
+    "background_enabled",
     "background_stores",
     "run_store",
     "wait_for_pending_stores",
@@ -51,13 +54,18 @@ _PENDING: list[int] = []
 _LOCK = threading.Lock()
 
 
+def background_enabled() -> bool:
+    """Whether :data:`BACKGROUND_ENV` leaves background stores on."""
+    return env_flag(BACKGROUND_ENV)
+
+
 def _can_fork() -> bool:
     return (
         _ENABLED.get()
         and sys.platform.startswith("linux")
         and hasattr(os, "fork")
         and threading.active_count() == 1
-        and os.environ.get(BACKGROUND_ENV, "1") != "0"
+        and background_enabled()
         and not os.environ.get("ABICHECK_TEMPORARY_SNAPSHOT_DIR")
     )
 

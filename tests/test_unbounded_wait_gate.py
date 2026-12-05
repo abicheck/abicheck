@@ -52,6 +52,10 @@ _BOUNDED_READER = (
 
 #: ``(relative path, call text) -> (exact site count, reason)``.
 ALLOWED_UNBOUNDED: dict[tuple[str, str], tuple[int, str]] = {
+    ("abicheck/workflows/dump/cache/background_store.py", "os.waitpid"): (
+        1,
+        "reaps a forked child whose only work is one atomic cache-entry write, which ends or dies; a bound would leave a zombie and a half-written temp",
+    ),
     ("abicheck/buildsource/callback_graph.py", "parse.result()"): (
         1,
         "CallbackParse.result(): a parser's own result, not a Future",

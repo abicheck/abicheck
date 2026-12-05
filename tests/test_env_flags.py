@@ -159,6 +159,9 @@ READERS: dict[str, Callable[[], bool]] = {
     "ABICHECK_SNAPSHOT_CACHE_WRITE": lambda: __import__(
         "abicheck.workflows.dump.cache.store", fromlist=["x"]
     )._write_enabled(),
+    "ABICHECK_BACKGROUND_CACHE_WRITE": lambda: __import__(
+        "abicheck.workflows.dump.cache.background_store", fromlist=["x"]
+    ).background_enabled(),
     "ABICHECK_PROGRESS": lambda: __import__(
         "abicheck.extract.progress", fromlist=["enabled_by_env"]
     ).enabled_by_env(),
