@@ -16,8 +16,9 @@
 
    Modelling choices (assumptions, not verified properties of the code):
    - dedup runs before policy, and only between findings still visible;
-   - an acknowledged finding stays visible and recorded but leaves the gate
-     (acknowledgment decides acceptance, not facts: ADR-066/067);
+   - an acknowledged finding stays visible, recorded and gating; only an
+     accepted one (`breaks: accept`, API_BREAK or BREAKING) leaves the gate
+     (policy decides acceptance, not facts: ADR-066/067);
    - a suppressed finding leaves the visible list and the gate.
 
    Two-sided extension (evidence tiers and "same fact"):
@@ -77,9 +78,12 @@ Dedup(f, g) ==
   /\ phase = "dedup"
   /\ f # g /\ f \notin gone /\ g \notin gone
   /\ <<kindOf[f], kindOf[g]>> \in DropEdges
-  (* A replay twin pairs one for one: a header copy absorbs one replay copy. *)
-  /\ <<kindOf[f], kindOf[g]>> \in Twins =>
-       \A h \in gone : ~(survivor[h] = g /\ <<kindOf[h], kindOf[g]>> \in Twins)
+  (* A replay twin (a cross-tier same-fact pair) pairs one for one: a header
+     copy absorbs one replay copy. A same-tier fold (ELF-only into
+     visibility) absorbs every copy. *)
+  /\ (<<kindOf[f], kindOf[g]>> \in Twins /\ TierOf[kindOf[f]] # TierOf[kindOf[g]]) =>
+       \A h \in gone : ~(survivor[h] = g /\ <<kindOf[h], kindOf[g]>> \in Twins
+                         /\ TierOf[kindOf[h]] # TierOf[kindOf[g]])
   /\ gone' = gone \cup {f}
   /\ survivor' = IF Mutant = "unrecorded_dedup" THEN survivor
                  ELSE [survivor EXCEPT ![f] = g]

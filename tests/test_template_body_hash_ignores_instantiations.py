@@ -16,7 +16,7 @@ import subprocess
 
 import pytest
 
-from abicheck._compiler_options import clang_ast_dump_tail
+from abicheck._compiler_options import SOURCE_AST_PARSE_FLAGS, clang_ast_dump_tail
 from abicheck.buildsource.source_extractors.clang_nodes import _subtree_hash
 
 pytestmark = pytest.mark.integration
@@ -60,6 +60,7 @@ def _template_hash(source: str, tmp_path, target: str | None = None) -> str:
             clang,
             *([f"--target={target}"] if target else []),
             "-std=c++17",
+            *SOURCE_AST_PARSE_FLAGS,
             *clang_ast_dump_tail(str(src)),
         ],
         capture_output=True,
@@ -88,6 +89,11 @@ def test_template_hash_follows_the_pattern_only(
     ) == changed
 
 
+#: The asserted key is an Itanium name, so the dump is pinned to an Itanium
+#: target whatever the host clang defaults to (an MSVC triple on Windows).
+_ITANIUM = "x86_64-pc-linux-gnu"
+
+
 def _inline_bodies(source: str, tmp_path) -> dict[str, str]:
     """The extractor's inline-body fingerprints of a public header."""
     from abicheck.buildsource.build_evidence import CompileUnit
@@ -102,6 +108,7 @@ def _inline_bodies(source: str, tmp_path) -> dict[str, str]:
         subprocess.run(
             [
                 clang,
+                f"--target={_ITANIUM}",
                 "-std=c++17",
                 "-fsyntax-only",
                 "-x",
@@ -118,7 +125,13 @@ def _inline_bodies(source: str, tmp_path) -> dict[str, str]:
     for node in ast["inner"]:  # clang spells the file only on the first node
         if isinstance(node.get("loc"), dict):
             node["loc"]["file"] = "include/api.h"
-    cu = CompileUnit(id="cu://x", source="x.cpp", language="CXX", standard="c++17")
+    cu = CompileUnit(
+        id="cu://x",
+        source="x.cpp",
+        language="CXX",
+        standard="c++17",
+        target_triple=_ITANIUM,
+    )
     tu = source_abi_from_clang_ast(ast, cu, ["include/"], "target://l")
     return {e.mangled_name: e.body_hash for e in tu.inline_bodies}
 

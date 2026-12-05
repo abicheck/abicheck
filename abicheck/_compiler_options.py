@@ -49,6 +49,17 @@ def replays_into_parse(flag: str) -> bool:
     return not flag.startswith(GCC_CODEGEN_ONLY_FLAG_PREFIXES)
 
 
+#: Flags only the source-replay AST pass (L4/L5) adds. On an MSVC target clang
+#: parses a template's body only once something instantiates it, so the same
+#: template read with no body in one version and with its body in the next,
+#: and adding an instantiation changed its body fingerprint (2026-12-05). Both
+#: driver modes accept the flag and it is inert for C. The header pass (L2)
+#: hashes no bodies and keeps clang's MSVC default: eager parsing can reject a
+#: body calling a function declared later, which MSVC headers rely on, and a
+#: header dump does not salvage a failed parse, while the source pass does.
+SOURCE_AST_PARSE_FLAGS: tuple[str, ...] = ("-fno-delayed-template-parsing",)
+
+
 def clang_ast_dump_tail(source: str) -> list[str]:
     """The fixed tail of a ``clang -ast-dump=json`` compile over *source*.
 
@@ -57,16 +68,9 @@ def clang_ast_dump_tail(source: str) -> list[str]:
     Carries :data:`CLANG_GCC_HEADER_COMPAT_DEFINES`, which belongs on AST
     passes only -- never on a ``-E -dM`` macro pass, where it would be
     recorded as one of the translation unit's own macros.
-
-    ``-fno-delayed-template-parsing``: on an MSVC target clang parses a
-    template's body only once something instantiates it, so the same
-    template read with no body in one version and with its body in the next,
-    and adding an instantiation changed its fingerprint (2026-12-05). Both
-    driver modes accept the flag, and it is inert for C.
     """
     return [
         *CLANG_GCC_HEADER_COMPAT_DEFINES,
-        "-fno-delayed-template-parsing",
         "-fsyntax-only",
         "-ferror-limit=0",
         "-Xclang",

@@ -170,3 +170,28 @@ def test_only_breaks_accept_lifts_an_acknowledged_break_off_the_gate(mode: str) 
             {"acknowledged", "accepted"} if acceptable else {"acknowledged"}
         )
     assert set(marks) >= {1, 3, 4}
+
+
+def test_a_same_tier_fold_absorbs_every_copy_but_a_replay_pair_only_one() -> None:
+    """Two ELF-only copies both fold into one visibility finding (same tier);
+    two replay copies fold into one header copy only once (cross tier)."""
+
+    def folds_into_one(tiers: dict[str, int]) -> int:
+        verdicts = {"a": 4, "b": 4}
+        m = chk.Model(3, verdicts, {("a", "b")}, tier_of=tiers, twins={("a", "b")})
+        start = next(
+            s
+            for s in m.initial_states()
+            if s[1] == ("a", "a", "b") and s[-1] == "default"
+        )
+        frontier, best = [start], 0
+        while frontier:
+            s = frontier.pop()
+            if s[0] != "dedup":
+                continue
+            best = max(best, len(s[3]))
+            frontier.extend(t for t in m.successors(s) if t[0] == "dedup")
+        return best
+
+    assert folds_into_one({"a": 1, "b": 1}) == 2
+    assert folds_into_one({"a": 2, "b": 1}) == 1

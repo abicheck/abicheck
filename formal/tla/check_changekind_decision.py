@@ -145,6 +145,10 @@ class Model:
             raise ValueError(f"unknown invariants {sorted(unknown)}")
         self.invariants = tuple(i for i in INVARIANTS if i in invariants)
 
+    def _replay_pair(self, a: str, b: str) -> bool:
+        """A cross-tier same-fact pair: the runtime pairs it one for one."""
+        return (a, b) in self.twins and self.tier_of[a] != self.tier_of[b]
+
     def fact_of(self, k: str) -> set[str]:
         return {k} | {j for j in self.verdict_of if (k, j) in self.twins}
 
@@ -180,8 +184,8 @@ class Model:
                         continue
                     if (kinds[f], kinds[g]) not in self.edges:
                         continue
-                    if (kinds[f], kinds[g]) in self.twins and any(
-                        surv[h] == g and (kinds[h], kinds[g]) in self.twins
+                    if self._replay_pair(kinds[f], kinds[g]) and any(
+                        surv[h] == g and self._replay_pair(kinds[h], kinds[g])
                         for h in gone
                     ):
                         continue  # a replay twin pairs one for one
