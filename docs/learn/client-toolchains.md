@@ -55,6 +55,42 @@ compiled with the GCC branch, so a Clang client that passes its own
 `struct msg` into the library is already broken. No change between v1 and
 v2 is needed for that.
 
+## One release edit, two results
+
+Compiler-specific layout rules can change the verdict even when the header
+has no compiler-detection branches. In this C17 example, change the
+unnamed zero-width bit-field from `unsigned int : 0` in v1 to
+`unsigned char : 0` in v2:
+
+```c
+struct Bits {
+    unsigned a : 7;
+    unsigned int : 0;  /* v2: unsigned char : 0; */
+    unsigned b : 16;
+    unsigned c : 7;
+    unsigned char tail;
+};
+
+unsigned get_tail(const struct Bits *value) {
+    return value->tail;
+}
+```
+
+Build each version as a shared library with each compiler on Linux
+x86-64, using `-std=c17 -fpack-struct=1 -g -shared -fPIC -Wl,-soname,libprobe.so`.
+Compare the old and new artifacts separately for each compiler. The values
+below come from the compiled layouts, which are also available in DWARF.
+
+| Compiler | Record size, v1 → v2 | `tail` byte offset, v1 → v2 | Release comparison |
+|---|---|---|---|
+| GCC 14.2 | 5 → 5 | 4 → 4 | Layout unchanged |
+| Clang 21.1 | 8 → 5 | 7 → 4 | Layout breaks |
+
+The v1 Clang client writes `tail` at byte 7. The v2 Clang library reads
+byte 4. The GCC client and library agree on byte 4 in both releases.
+ABIcheck's DWARF-only comparisons report `NO_CHANGE` for the GCC pair
+and `BREAKING` for the Clang pair.
+
 ## Three questions, not one
 
 When a library supports more than one client toolchain, "is v2 compatible?"

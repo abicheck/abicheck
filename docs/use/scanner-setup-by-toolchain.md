@@ -54,23 +54,67 @@ There is no dedicated CLI flag; for one run, pass `--set
 compile.frontend=<backend>`. The `ABICHECK_AST_FRONTEND` environment
 variable applies only when the configuration sets no `compile.frontend`.
 
-| `compile.frontend` | Install | Choose it when | Known gaps today |
-|---|---|---|---|
-| `castxml` (default) | CastXML | the default; most complete fact coverage | emulates the system `cc`/`c++`, so it sees *that* compiler's header branches only; drops `= delete`d members, elides defaulted template arguments and inline namespaces from names, records no data size |
-| `clang` | clang | Clang is your client compiler, or CastXML cannot parse the headers | sees only explicitly instantiated template specializations (see the parity plan) |
-| `gcc` | GCC + matching `gcc-N-plugin-dev`, plugins built once | GCC is your client compiler and you want GCC itself to read the headers (Linux ELF only, experimental) | experimental: partial assurance, no template overload constraints or macro comparison; see [Native GCC](native-gcc.md) |
-| `hybrid` | both CastXML and clang | recovering facts each backend gets wrong alone | the cost of two parses |
+Choose the header reader and the compiler separately. `compile.frontend`
+selects the reader. `compile.compiler` selects the compiler executable.
+For CastXML, that executable supplies the preprocessing environment and
+compiler include paths. CastXML's bundled Clang parses the translation unit
+and calculates layout.
 
-The per-fact contract is in [Header-Backend
-Capabilities](../reference/header-backend-capabilities.md). The measured
-comparison of the three backends, and the criteria for changing the
-default, are in the [header-backend parity
-plan](../contribute/plans/header-backend-parity-and-client-matrix.md).
+| Setup | `compile.frontend` | Example `compile.compiler` | What the check sees | Setup and limits |
+|---|---|---|---|---|
+| Native Clang | `clang` | `/usr/bin/clang++-18` | The selected Clang parses headers and provides its AST. | Install Clang. Header layout coverage differs from CastXML. |
+| Native GCC | `gcc` | `/usr/bin/g++-14` | The selected GCC parses headers and supplies its own computed layout through the plugin. | Linux ELF or header-only C/C++. Install matching plugin development headers and build the plugins once. Experimental, with partial assurance. |
+| CastXML with Clang | `castxml` | `/usr/bin/clang++-18` | Clang's environment with parsing and layout from CastXML's bundled Clang. | Install CastXML and the selected driver. The bundled Clang may differ in version or feature support from the selected Clang. |
+| CastXML with GCC | `castxml` | `/usr/bin/g++-14` | GCC's environment with parsing and layout from CastXML's bundled Clang. | Install CastXML and the selected driver. Layout rules, builtins and supported syntax can differ from native GCC. |
 
-**Rule:** parse the headers with a backend of the same family as the
-clients you care about. CastXML emulates whatever the system `cc`/`c++`
-is, which may be GCC or Clang; check which before letting it stand in for
-GCC clients. Native GCC *is* GCC. Clang is Clang.
+`auto` normally resolves to CastXML. Pin the reader and compiler in CI when
+the client toolchain is part of the contract. `hybrid` combines CastXML and
+direct Clang through two header parses. See [Header-Backend Capabilities](../reference/header-backend-capabilities.md)
+and [Native GCC](native-gcc.md) for the detailed limits.
+
+### Select the setup in config, CLI or GitHub Actions
+
+For example, to use CastXML with the GCC environment:
+
+```yaml
+compile:
+  frontend: castxml
+  compiler: /usr/bin/g++-14
+  lang: c++
+  std: c++20
+```
+
+Pass an explicit trusted `--config` when the file selects a compiler
+executable. For a one-off CLI override, use `--set compile.frontend=clang`
+or `--set compile.frontend=gcc`. With CastXML, change the compiler to
+select the other compiler environment. Run `abicheck compare --dry-run`
+to see the frontend selection. Native GCC validates the selected driver
+and matching plugin at extraction.
+
+For the root GitHub Action, pass the config as `build-config` or use its
+`set` input. This example selects native Clang and pins its driver:
+
+```yaml
+with:
+  set: |
+    compile.frontend=clang
+    compile.compiler=/usr/bin/clang++-18
+```
+
+The reusable workflows `check-single.yml` and `check-project.yml` instead
+expose the `frontend` and `compiler` inputs. This example selects CastXML
+with a GCC environment:
+
+```yaml
+with:
+  frontend: castxml
+  compiler: /usr/bin/g++-14
+```
+
+For native GCC, install a matching driver and build its plugins before
+running the Action. The backend selector alone does not provision them.
+See [GitHub Action Inputs](../reference/github-action-inputs.md) for the
+root Action and reusable workflow input names.
 
 ## 3. One library, several client toolchains
 

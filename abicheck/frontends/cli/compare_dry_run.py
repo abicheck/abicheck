@@ -253,28 +253,12 @@ def build_compare_dry_run_result(
     from ...model.header_exclusion_record import canonical_exclusion_identity
 
     exclusion_identity = canonical_exclusion_identity(exclude_headers)
-    result.add(
-        "Headers and compile context",
-        f"ast-frontend: {header_backend}",
-        # ADR-074: already the EFFECTIVE set (config compile.defines folded
-        # with the CLI's own -D) -- the caller resolves it through the same
-        # `resolve_compile_context` the real run uses. Stated once for the
-        # pair, never per side: -D/--define has no old=/new= form by design.
-        f"defines: {', '.join(defines)}" if defines else None,
-        *header_lines,
-        f"exclude-header: {exclusion_identity}" if exclusion_identity else None,
-    )
-    result.add(
-        "Build/source inputs",
-        f"old sources/build-info: {old_sources or old_build_info or '(embedded)'}",
-        f"new sources/build-info: {new_sources or new_build_info or '(embedded)'}",
-    )
-    result.add("Tools and frontends", *tool_status("castxml", "clang", "gcc", "g++"))
     from ...workflows.header_frontend_preflight import (
         operand_parses_headers,
         preflight_header_frontend,
     )
 
+    frontend = None
     # Preflight only when some operand really parses headers: a stored
     # snapshot ignores -H, and a dump manifest parses headers without it.
     if operand_parses_headers(
@@ -293,6 +277,24 @@ def build_compare_dry_run_result(
             gcc_path=getattr(compile_context, "gcc_path", None),
             gcc_prefix=getattr(compile_context, "gcc_prefix", None),
         )
+    result.add(
+        "Headers and compile context",
+        f"ast-frontend: {frontend.resolved if frontend is not None else header_backend}",
+        # ADR-074: already the EFFECTIVE set (config compile.defines folded
+        # with the CLI's own -D) -- the caller resolves it through the same
+        # `resolve_compile_context` the real run uses. Stated once for the
+        # pair, never per side: -D/--define has no old=/new= form by design.
+        f"defines: {', '.join(defines)}" if defines else None,
+        *header_lines,
+        f"exclude-header: {exclusion_identity}" if exclusion_identity else None,
+    )
+    result.add(
+        "Build/source inputs",
+        f"old sources/build-info: {old_sources or old_build_info or '(embedded)'}",
+        f"new sources/build-info: {new_sources or new_build_info or '(embedded)'}",
+    )
+    result.add("Tools and frontends", *tool_status("castxml", "clang", "gcc", "g++"))
+    if frontend is not None:
         result.add("Tools and frontends", frontend.describe())
         blocker = frontend.blocker()
         if blocker:

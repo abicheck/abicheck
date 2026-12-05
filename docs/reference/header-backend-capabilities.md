@@ -12,52 +12,26 @@ generated: false
 
 # Header-Backend Capabilities (CastXML vs. direct-clang vs. hybrid)
 
-abicheck's L2 (header) evidence layer has two interchangeable parsers behind
-one backend selector, plus a merge of the two.
+Select the L2 header reader with `compile.frontend` in `.abicheck.yml`,
+`--set compile.frontend=VALUE` on the CLI, or `set` on the root Action.
+The [toolchain setup guide](../use/scanner-setup-by-toolchain.md#2-pick-a-header-backend)
+lists both CastXML compiler environments and the native readers.
 
-> **There is no `--ast-frontend` flag.** The backend selector, and the whole
-> compile-context family this page's exception box discusses, are
-> `.abicheck.yml` keys only — `compile.frontend`,
-> `compile.ast_frontend_fallback`, `compile.allow_unsupported_castxml`. No CLI
-> override survives on any command, and there is no per-side spelling. The
-> resolution semantics below (auto/fallback/device-context rejection) are
-> unchanged; only the spelling moved. The column headings below keep the
-> historical flag spelling as the *name of each backend*; read
-> `compile.frontend: castxml` wherever a table says `--ast-frontend castxml`.
-> See [Dump & Compare Flags](../use/dump-compare-flags.md) and the
-> [Config File Reference](../reference/config-file.md).
+| `compile.frontend` | Source of L2 evidence |
+|---|---|
+| `castxml` | Typed XML and record layout from CastXML's bundled Clang. The selected driver supplies the compilation environment. |
+| `clang` | AST JSON from the selected Clang driver. Optional layout extraction can supplement it. |
+| `gcc` | Declarations and computed layout from the selected GCC driver through a matching plugin. Experimental Linux ELF and header-only support. |
+| `hybrid` | CastXML and direct Clang, merged with per-fact provenance. |
+| `auto` | Defaults to CastXML unless overridden by an environment pin or a frontend-context rule. Toolchain-error fallback to Clang requires opt-in. |
 
-| `--ast-frontend` | What runs | When to pick it |
-|------------------|-----------|-----------------|
-| `castxml` (default) | CastXML's XML dump, produced by its own bundled real compiler | The default. It is the only backend that computes record layout on its own. |
-| `clang` | `clang -ast-dump=json`, parsed by `dumper_clang.py` | A host with clang but no CastXML, or headers CastXML chokes on. |
-| `hybrid` | Both, merged castxml-first with per-fact provenance | Recovering facts each backend alone gets wrong — notably CastXML's synthesized constructor/destructor keys. |
-| `auto` | Resolves to `castxml` (or the `ABICHECK_AST_FRONTEND` pin) and never silently switches producer; it falls back to `clang` for a recognized toolchain-version mismatch, an unsupported CastXML release, or a direct-include-guard failure only when you opt in with `--allow-ast-frontend-fallback` (or `ABICHECK_ALLOW_AST_FALLBACK=1`) | The usual choice when you don't care, as long as CastXML is installed — with no opt-in and no CastXML at all, it fails asking you to install one or pick `clang` explicitly. |
+The per-fact tables below cover CastXML, direct Clang and hybrid. See
+[Native GCC](../use/native-gcc.md) for GCC's supported facts and limits.
 
-> **Exception: `--frontend-context device`.** CastXML has no SYCL/DPC++
-> host/device context concept, and `hybrid` (castxml+clang merge) has none
-> either, so a non-`host` `--frontend-context` under `auto` **resolving to
-> castxml** — whether that's `--ast-frontend auto` spelled out, or no
-> `--ast-frontend` flag at all, with no `ABICHECK_AST_FRONTEND` pin —
-> skips CastXML and routes straight to `clang`, no
-> `--allow-ast-frontend-fallback` opt-in needed, since this isn't the
-> toolchain-error fallback above, it's `auto` recognizing CastXML can't
-> satisfy the request at all. Any way of **pinning** the resolved backend
-> away from plain castxml-or-clang is rejected outright instead: an
-> **explicit** `--ast-frontend castxml`, `auto` pinned to castxml via
-> `ABICHECK_AST_FRONTEND=castxml` (an env pin is honored the same as an
-> explicit flag, not silently overridden by the device request), and
-> `hybrid` — explicit or `auto` pinned via `ABICHECK_AST_FRONTEND=hybrid`
-> — all reject a non-`host` context. Explicit `--ast-frontend clang`
-> satisfies it directly, and so does `auto` pinned to clang via
-> `ABICHECK_AST_FRONTEND=clang` — resolving to `clang` either way skips
-> the castxml/hybrid rejection paths entirely, the same as picking clang
-> outright. On `compare`, the per-side `--ast-frontend old=`/
-> `--ast-frontend new=` overrides count the same way for their own side
-> only: `--ast-frontend old=castxml` pins the old side exactly like a
-> shared `--ast-frontend castxml` would, rejecting a device context on
-> that side even while the new side (left at `auto`, unpinned) routes to
-> clang normally.
+For a SYCL/DPC++ device context, set `compile.frontend_context: device`.
+An unpinned `auto` selects native Clang for device parsing. Explicit
+`castxml`, `hybrid` and `gcc` selections, including environment pins,
+require host context.
 
 The two parsers produce the **same** `AbiSnapshot` fields, but not the same
 *values* for every field — and a comparison that mixes producers is a real,
