@@ -2,7 +2,7 @@
 
 The BFS (``check_changekind_decision.py``) is an independent transcription of
 the TLA+ spec. Pinned here: the MC subset's constants match the registry, the
-reachable state count matches TLC's (159219 for ChangeKindDecision_ok.cfg),
+reachable state count matches TLC's (252543 for ChangeKindDecision_ok.cfg),
 every seeded mutant is caught by the invariant it targets, and every real fold
 edge passes the model on its own.
 """
@@ -42,28 +42,42 @@ def test_mc_subset_constants_are_the_registry_values() -> None:
     for kind, rank in chk.MC_VERDICT.items():
         assert chk.VERDICT_RANK[REGISTRY.entries[kind].default_verdict.name] == rank
     assert chk.MC_EDGES <= edges
+    assert chk.MC_TWINS <= set(chk.catalog_twins())
+    assert chk.catalog_tiers(chk.MC_VERDICT) == chk.MC_TIER
 
 
 def test_mc_subset_holds_with_tlc_state_count() -> None:
-    n, inv, _ = chk.Model(3, chk.MC_VERDICT, chk.MC_EDGES).check()
-    assert (n, inv) == (159219, None)
+    n, inv, _ = chk.mc_model("none").check()
+    assert (n, inv) == (252543, None)
 
 
 @pytest.mark.parametrize(
-    ("mutant", "edges", "expected"),
+    ("cfg", "expected"),
     [
-        ("none", "weak", "SeverityPreserved"),
-        ("unrecorded_dedup", "mc", "NoSilentLoss"),
-        ("silent_suppress", "mc", "NoSilentLoss"),
-        ("policy_rewrites_fact", "mc", "PolicyDoesNotChangeFacts"),
-        ("exit_from_facts", "mc", "ExitMatchesVerdict"),
+        ("weak", "SeverityPreserved"),
+        ("unrecorded_dedup", "NoSilentLoss"),
+        ("silent_suppress", "NoSilentLoss"),
+        ("policy_rewrites_fact", "PolicyDoesNotChangeFacts"),
+        ("exit_from_facts", "ExitMatchesVerdict"),
+        ("escalate", "EvidenceMonotone"),
+        ("lower", "TwinVerdictEqual"),
     ],
 )
-def test_seeded_mutant_is_caught(mutant: str, edges: str, expected: str) -> None:
-    e = chk.MC_WEAK_EDGES if edges == "weak" else chk.MC_EDGES
-    _n, inv, trace = chk.Model(3, chk.MC_VERDICT, e, mutant=mutant).check()
+def test_seeded_mutant_is_caught(cfg: str, expected: str) -> None:
+    _n, inv, trace = chk.mc_model(cfg).check()
     assert inv == expected
     assert trace[0][0] == "dedup"
+
+
+def test_escalating_twin_is_invisible_to_the_one_sided_invariants() -> None:
+    """The defect class the one-sided model missed: the stronger copy survives,
+    so SeverityPreserved holds; only the two-sided invariants see it."""
+    one_sided = tuple(
+        i for i in chk.INVARIANTS if i not in ("EvidenceMonotone", "TwinVerdictEqual")
+    )
+    m = chk.mc_model("escalate")
+    m.invariants = one_sided
+    assert m.check()[1] is None
 
 
 def test_non_monotone_exit_table_is_caught() -> None:
@@ -73,18 +87,35 @@ def test_non_monotone_exit_table_is_caught() -> None:
     assert inv == "ExitMonotone"
 
 
-def test_every_real_fold_edge_satisfies_the_model() -> None:
+def _unequal_twin_edges() -> set[tuple[str, str]]:
     ranks, edges = chk.catalog_edges()
-    assert len(edges) >= 10
-    bad = []
-    for d, s in sorted(edges):
-        _n, inv, _ = chk.Model(3, {d: ranks[d], s: ranks[s]}, {(d, s)}).check()
-        if inv:
-            bad.append((d, s, inv))
-    assert bad == []
+    twins = chk.catalog_twins()
+    return {(d, s) for d, s in edges if (d, s) in twins and ranks[d] != ranks[s]}
+
+
+def test_every_unequal_twin_is_a_reasoned_restatement() -> None:
+    assert _unequal_twin_edges() <= set(chk.RESTATEMENTS)
+
+
+@pytest.mark.parametrize(("dropped", "survivor"), sorted(chk.RESTATEMENTS))
+def test_a_restatement_keeps_the_stricter_reading(dropped: str, survivor: str) -> None:
+    ranks, edges = chk.catalog_edges()
+    assert (dropped, survivor) in edges, "stale entry: the fold is gone"
+    assert ranks[survivor] > ranks[dropped]
+
+
+def _edge_params() -> list:
+    _ranks, edges = chk.catalog_edges()
+    return [pytest.param(d, s, id=f"{d}->{s}") for d, s in sorted(edges)]
+
+
+@pytest.mark.parametrize(("dropped", "survivor"), _edge_params())
+def test_every_real_fold_edge_satisfies_the_model(dropped: str, survivor: str) -> None:
+    assert chk.check_catalog_pair(dropped, survivor) is None
 
 
 def test_all_real_fold_edges_together_with_two_findings() -> None:
+    """All edges at once, one-sided invariants (the twin ones are per edge above)."""
     ranks, edges = chk.catalog_edges()
     n, inv, _ = chk.Model(2, ranks, edges).check()
     assert inv is None

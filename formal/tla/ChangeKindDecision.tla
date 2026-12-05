@@ -20,18 +20,36 @@
      (acknowledgment decides acceptance, not facts: ADR-066/067);
    - a suppressed finding leaves the visible list and the gate.
 
+   Two-sided extension (evidence tiers and "same fact"):
+   - TierOf[k] is the evidence tier that produces kind k: 0 binary, 1 header,
+     2 source replay (L4/L5). A run with more evidence observes more tiers.
+   - Twins is the "same fact" relation between kinds (symmetric, transitively
+     closed): the replay restatement of a header finding
+     (compare/source_replay_twins.REPLAY_TWINS), an ELF-only finding and its
+     header-tier partner, a dedup-category pair, registry variant_of /
+     same_event_as / subsumed_by. A fold along a Twins pair drops one copy of
+     ONE fact; a fold along a DropEdges pair outside Twins drops a consequence.
+   TwinVerdictEqual: a same-fact fold keeps a survivor whose verdict equals the
+   dropped copy's (no escalation, no lowering through the fold).
+   EvidenceMonotone: the verdict a fact contributes is the one its lowest
+   observing tier gives; seeing it again at a higher tier never changes it.
+
    Mutant selects a seeded defect so the checkers can be shown to catch it:
    "none", "unrecorded_dedup", "silent_suppress", "policy_rewrites_fact",
    "exit_from_facts". A weaker-survivor catalog edge is seeded through
-   DropEdges instead (ChangeKindDecision_weak.cfg).
+   DropEdges instead (ChangeKindDecision_weak.cfg); an escalating and a
+   lowering twin through VerdictOf/DropEdges (ChangeKindDecision_escalate.cfg,
+   ChangeKindDecision_lower.cfg).
 
    Independent transcription: formal/tla/check_changekind_decision.py. *)
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS Findings, Kinds, VerdictOf, DropEdges, ExitOf, Mutant, None
+CONSTANTS Findings, Kinds, VerdictOf, DropEdges, ExitOf, Mutant, None,
+          TierOf, Twins
 
 Ranks == 0..4
 Max(S) == IF S = {} THEN 0 ELSE CHOOSE m \in S : \A x \in S : x <= m
+Min(S) == CHOOSE m \in S : \A x \in S : m <= x
 
 VARIABLES phase, kindOf, facts, gone, survivor, disp, eff, exit
 
@@ -118,6 +136,25 @@ Deduped == {f \in gone : disp[f] # "suppressed"}
 SeverityPreserved ==
   Max({VerdictOf[kindOf[f]] : f \in Findings \ Deduped})
     = Max({VerdictOf[kindOf[f]] : f \in Findings})
+
+(* A same-fact fold neither escalates nor lowers the fact's verdict. *)
+TwinVerdictEqual ==
+  \A f \in Deduped :
+    (survivor[f] # None /\ <<kindOf[f], kindOf[survivor[f]]>> \in Twins)
+      => VerdictOf[kindOf[f]] = VerdictOf[kindOf[survivor[f]]]
+
+(* The fact a kind observes, as the set of kinds that restate it. *)
+FactOf(k) == {k} \cup {j \in Kinds : <<k, j>> \in Twins}
+
+(* Every fact still visible contributes the verdict its lowest observing tier
+   gives: more evidence may add facts, never re-rate one already observed. *)
+EvidenceMonotone ==
+  \A f \in Findings \ Deduped :
+    LET obs  == {g \in Findings : kindOf[g] \in FactOf(kindOf[f])}
+        low  == Min({TierOf[kindOf[g]] : g \in obs})
+        base == Max({VerdictOf[kindOf[g]] : g \in {h \in obs : TierOf[kindOf[h]] = low}})
+        seen == Max({VerdictOf[kindOf[g]] : g \in obs \ Deduped})
+    IN seen = base
 
 (* Policy changes acceptance, never the observed facts. *)
 PolicyDoesNotChangeFacts == \A f \in Findings : facts[f] = VerdictOf[kindOf[f]]

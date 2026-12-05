@@ -1125,6 +1125,19 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         "-fvisibility=hidden changes nothing when every public declaration is in a default-visibility block",
         verdict_min="NO_CHANGE",
         verdict_max="NO_CHANGE",
+        rules=(
+            Rule(
+                # --sources hands each side's compile DB to the dump as well.
+                lambda c: c.build_data or c.sources,
+                {
+                    "expected": frozenset({"ABI_RELEVANT_BUILD_FLAG_CHANGED"}),
+                    "verdict_max": "COMPATIBLE_WITH_RISK",
+                },
+                "the compile commands record -fvisibility itself: an ABI-relevant "
+                "flag moved with no export changed, the RISK l3_language_standard_raised "
+                "reads too",
+            ),
+        ),
         precondition=_all(_gnu, _visibility_attr, _not_already("visibility", "hidden")),
         rebuild=_with(visibility="hidden"),
         constructs=("compile_option",),

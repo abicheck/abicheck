@@ -71,6 +71,7 @@ SOURCE_REPLAY_EVIDENCE = "source_only"
 #: two producers ``evidence_report`` tags ``source_only``.
 REPLAY_EMITTER_MODULES: tuple[str, ...] = (
     "abicheck/buildsource/source_diff.py",
+    "abicheck/buildsource/default_arguments.py",
     "abicheck/buildsource/concept_diff.py",
     "abicheck/buildsource/template_signature.py",
     "abicheck/buildsource/source_graph_findings.py",
@@ -205,6 +206,14 @@ REPLAY_TWINS: tuple[ReplayTwin, ...] = (
     ReplayTwin(
         ChangeKind.DEFAULT_ARGUMENT_CHANGED,
         frozenset({ChangeKind.PARAM_DEFAULT_VALUE_CHANGED}),
+        _inline_removal_name,
+        _inline_removal_name,
+    ),
+    # A removed default: the replay reports it with the header tier's own kind
+    # (ADR-030 D6, 2026-12-05 amendment), per function rather than per parameter.
+    ReplayTwin(
+        ChangeKind.PARAM_DEFAULT_VALUE_REMOVED,
+        frozenset({ChangeKind.PARAM_DEFAULT_VALUE_REMOVED}),
         _inline_removal_name,
         _inline_removal_name,
     ),

@@ -184,50 +184,48 @@ def test_fold_never_lowers_severity() -> None:
     assert not weaker
 
 
-def _replay_twin_edges() -> dict[tuple[str, str], str]:
-    """``{(dropped, survivor): owner}`` for every pair
-    ``compare/source_replay_twins.REPLAY_TWINS`` may collapse, read from the
-    table itself (``owner`` names the survivor)."""
+def _replay_twin_pairs() -> set[tuple[str, str]]:
+    """Every (replay kind, header kind) pair ``REPLAY_TWINS`` may fold."""
     from abicheck.compare.source_replay_twins import REPLAY_TWINS
 
-    edges: dict[tuple[str, str], str] = {}
-    for twin in REPLAY_TWINS:
-        for header in twin.header:
-            if header is twin.replay:
-                continue
-            pair = (
-                (twin.replay.value, header.value)
-                if twin.owner == "header"
-                else (header.value, twin.replay.value)
-            )
-            edges[pair] = f"REPLAY_TWINS owner={twin.owner}"
-    return edges
-
-
-#: Replay-twin folds observed to drop a stricter finding for a weaker one
-#: (the all-levels sweep of 2026-12-05).
-_REPLAY_TWIN_LOWERING = {
-    ("default_argument_changed", "param_default_value_changed"),
-    ("concept_tightened", "concept_constraint_changed"),
-}
-
-
-def _replay_twin_lowering() -> set[tuple[str, str]]:
     return {
-        (d, s)
-        for (d, s) in _replay_twin_edges()
-        if RANK[_verdict(s)] < RANK[_verdict(d)]
+        (twin.replay.value, header.value)
+        for twin in REPLAY_TWINS
+        for header in twin.header
+        if header is not twin.replay
     }
 
 
-@pytest.mark.known_gap_canary
-def test_replay_twin_lowering_folds_are_exactly_the_recorded_ones() -> None:
-    """Known gap (docs/contribute/known-gaps.md, "Source-replay twins disagree
-    on the verdict"): a replay finding and the header finding it restates are
-    one fact, so the fold must never keep the weaker verdict. These pairs do.
-    A new such pair fails here; fixing a recorded one fails here too: then
-    drop it from ``_REPLAY_TWIN_LOWERING`` and close the entry once empty."""
-    assert _replay_twin_lowering() == _REPLAY_TWIN_LOWERING
+#: Replay twins whose replay kind is stricter than the header/binary kind it
+#: restates, each because the weaker kind is that tier's explicit "could not
+#: classify" reading, so source evidence refines it (AGENTS.md "Weaker evidence
+#: narrows conclusions"). Any other such pair lets the verdict of one fact rise
+#: just because source evidence was supplied.
+_REFINEMENT_TWINS = {
+    # model/concept_constraint.py classifies both tiers; CONCEPT_CONSTRAINT_CHANGED
+    # (RISK) is its reading when a side's constraint is opaque or rewritten.
+    ("concept_tightened", "concept_constraint_changed"): "opaque side reads as RISK",
+}
+
+
+def test_source_evidence_never_escalates_a_restated_fact() -> None:
+    """A replay finding restates a fact the header/binary tier already reports,
+    and that tier is always present when replay runs. The fold keeps the
+    stricter copy (``_pair_one_twin``), so a replay kind stricter than its twin
+    makes the verdict rise with the evidence level: L2 says one thing, L4
+    another, about the same edit (2026-12-05: default_argument_changed was
+    API_BREAK beside param_default_value_changed's COMPATIBLE). A weaker replay
+    kind is harmless: the stronger tier copy survives."""
+    escalating = {
+        (r, h) for r, h in _replay_twin_pairs() if RANK[_verdict(r)] > RANK[_verdict(h)]
+    }
+    assert escalating == set(_REFINEMENT_TWINS)
+
+
+@pytest.mark.parametrize("pair", sorted(_REFINEMENT_TWINS))
+def test_refinement_twins_refine_a_risk_reading(pair: tuple[str, str]) -> None:
+    """A tolerated escalating twin refines the lower tier's RISK reading."""
+    assert _verdict(pair[1]) is Verdict.COMPATIBLE_WITH_RISK
 
 
 def test_dedup_category_members_share_one_default_verdict() -> None:
@@ -293,3 +291,163 @@ def test_severity_exit_is_the_max_over_findings() -> None:
     assert (
         PRESET_STRICT.level_for(IssueCategory.POTENTIAL_BREAKING) is SeverityLevel.ERROR
     )
+
+
+# --- the model's edge extraction covers every fold table in code ---------------
+
+import ast  # noqa: E402
+import importlib  # noqa: E402
+import importlib.util  # noqa: E402
+import re  # noqa: E402
+import sys  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+_ROOT = Path(__file__).resolve().parents[1]
+_FOLD_NAME = re.compile(
+    r"DEDUP|TWIN|PARTNER|RESTATE|FOLD|CONSEQUENCE|PRIMARY|SUBSUM|EQUIVALENT"
+    r"|REDUNDAN|DERIVED|SAME_FACT|DUPLICATE|FACET|REPLAY_ONLY|INDEPENDENT"
+)
+
+
+def _load_checker():
+    path = _ROOT / "formal" / "tla" / "check_changekind_decision.py"
+    spec = importlib.util.spec_from_file_location("check_changekind_decision", path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_chk = _load_checker()
+
+
+def _is_kind_pair_map(node: ast.expr) -> bool:
+    """A dict literal whose keys and values both spell ``ChangeKind.X``."""
+
+    def kind(e: ast.expr | None) -> bool:
+        return (
+            isinstance(e, ast.Attribute)
+            and isinstance(e.value, ast.Name)
+            and e.value.id == "ChangeKind"
+        )
+
+    return (
+        isinstance(node, ast.Dict)
+        and bool(node.keys)
+        and all(kind(k) and kind(v) for k, v in zip(node.keys, node.values))
+    )
+
+
+def _fold_tables_in_code() -> set[str]:
+    found: set[str] = set()
+    for pkg in ("compare", "policy"):
+        for path in sorted((_ROOT / "abicheck" / pkg).rglob("*.py")):
+            module = ".".join(path.relative_to(_ROOT).with_suffix("").parts)
+            for node in ast.parse(path.read_text(encoding="utf-8")).body:
+                if isinstance(node, ast.Assign) and len(node.targets) == 1:
+                    target, value = node.targets[0], node.value
+                elif isinstance(node, ast.AnnAssign) and node.value is not None:
+                    target, value = node.target, node.value
+                else:
+                    continue
+                if not isinstance(target, ast.Name):
+                    continue
+                name = target.id
+                if not name.lstrip("_")[:1].isupper() or not name.isupper():
+                    continue
+                src = ast.unparse(value)
+                mentions_kind = "ChangeKind" in src or "SUBSUMED_BY" in src
+                if (_FOLD_NAME.search(name) and mentions_kind) or _is_kind_pair_map(
+                    value
+                ):
+                    found.add(f"{module}.{name}")
+                # Kind-slug category tables ("func_removed": "func_removal").
+                if _FOLD_NAME.search(name) and isinstance(value, ast.Dict):
+                    found.add(f"{module}.{name}")
+    return found
+
+
+def test_every_fold_table_in_code_is_read_or_classified_by_the_model() -> None:
+    """A new module-level table that folds or pairs kinds must be added to
+    ``check_changekind_decision.FOLD_TABLES`` (and read by ``catalog_edges`` /
+    ``catalog_twins`` when it is ``same_fact``/``consequence``)."""
+    missing = _fold_tables_in_code() - set(_chk.FOLD_TABLES)
+    assert missing == set()
+
+
+def test_classified_fold_tables_exist() -> None:  # test-quality: ok stale entry check
+    for dotted in _chk.FOLD_TABLES:
+        module, name = dotted.rsplit(".", 1)
+        assert hasattr(importlib.import_module(module), name), dotted
+
+
+def _pairs_of(dotted: str) -> set[tuple[str, str]]:
+    """The kind pairs a same-fact table states, read straight off the table."""
+    module, name = dotted.rsplit(".", 1)
+    table = getattr(importlib.import_module(module), name)
+    val = lambda k: getattr(k, "value", k)  # noqa: E731
+    if name == "REPLAY_TWINS":
+        return {
+            (t.replay.value, h.value)
+            for t in table
+            for h in t.header
+            if h is not t.replay
+        }
+    if name == "_SUBSUMED_AST_KINDS":
+        return {(val(k), val(s)) for k, subs in table.items() for s in subs}
+    first = next(iter(table.values()))
+    if isinstance(first, str):  # category table: members of a category pair up
+        return {
+            (val(a), val(b))
+            for a, ca in table.items()
+            for b, cb in table.items()
+            if ca == cb and a != b
+        }
+    return {(val(k), val(v)) for k, v in table.items()}
+
+
+@pytest.mark.parametrize(
+    "dotted",
+    sorted(t for t, c in _chk.FOLD_TABLES.items() if c == "same_fact"),
+)
+def test_every_same_fact_entry_is_a_model_twin(dotted: str) -> None:
+    twins = _chk.catalog_twins()
+    assert _pairs_of(dotted) - set(twins) == set()
+
+
+def test_every_replay_twin_and_consequence_entry_is_a_model_fold_edge() -> None:
+    _ranks, edges = _chk.catalog_edges()
+    for d, s in _chk.replay_twin_edges():
+        assert (d, s) in edges
+    for d in fd._DELETION_CONSEQUENCE_KINDS:
+        for p in fd._DELETION_PRIMARY_KINDS:
+            assert (d.value, p.value) in edges
+    for pair in _chk.INLINE_FOLDS.values():
+        assert pair in edges
+
+
+def test_replay_twin_edges_follow_the_runtime_survivor_rule() -> None:
+    """Checked against the real pairing function on constructed copies."""
+    from abicheck.compare.source_replay_twins import (
+        REPLAY_TWINS,
+        SOURCE_REPLAY_EVIDENCE,
+        replay_twin_pairs,
+    )
+    from abicheck.model.change import Change
+
+    edges = _chk.replay_twin_edges()
+    for twin in REPLAY_TWINS:
+        for header in twin.header:
+            if header is twin.replay:
+                continue
+            h = Change(kind=header, symbol="n", description="h", old_value="n")
+            r = Change(
+                kind=twin.replay,
+                symbol="n",
+                description="r",
+                old_value="n",
+                evidence_category=SOURCE_REPLAY_EVIDENCE,
+            )
+            [(dropped, survivor)] = replay_twin_pairs([h, r], (twin,))
+            assert (dropped.kind.value, survivor.kind.value) in edges

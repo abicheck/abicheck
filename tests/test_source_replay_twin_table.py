@@ -171,8 +171,8 @@ def _replay(kind: ChangeKind, symbol: str, **kw) -> Change:
                 old_value="p0=1",
                 new_value="p0=2",
             ),
-            ChangeKind.DEFAULT_ARGUMENT_CHANGED,
-            id="default-argument-replay-more-severe-survives",
+            ChangeKind.PARAM_DEFAULT_VALUE_CHANGED,
+            id="default-argument-header-owns-equal-severity",
         ),
         pytest.param(
             _header(ChangeKind.INLINE_FUNCTION_REMOVED, "UT_tpl"),

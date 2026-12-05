@@ -120,11 +120,13 @@ SOURCE_EVIDENCE_OPERATORS: tuple[EditOp, ...] = (
         "src.dflt",
         "int src_take(int a, int b = 8);",
         None,
-        frozenset({"DEFAULT_ARGUMENT_CHANGED"}),
+        frozenset({"PARAM_DEFAULT_VALUE_CHANGED"}),
         "a default argument is supplied by the caller at its compile time: old "
-        "binaries keep passing 4, a rebuilt consumer passes 8",
-        "COMPATIBLE_WITH_RISK",
-        "API_BREAK",
+        "binaries keep passing 4, a rebuilt consumer passes 8 and still "
+        "compiles; replay's DEFAULT_ARGUMENT_CHANGED is the header tier's "
+        "variant and folds into it (ADR-030, 2026-12-05 amendment)",
+        "COMPATIBLE",
+        "COMPATIBLE",
         edit_classes=("function/default_argument_changed",),
     ),
     _op(

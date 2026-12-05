@@ -20,7 +20,7 @@ Whole entries moved unchanged from ``source.py`` (each gains only its
 
 from __future__ import annotations
 
-from .observability import observable
+from .observability import KindRelations, observable
 from .registry import (
     ChangeEntity,
     ChangeKindMeta,
@@ -158,16 +158,19 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
     ),
     _E(
         "default_argument_changed",
-        _A,
-        impact="A default argument of a public function changed (e.g. f(int x=1) "
-        "to x=2). The signature is unchanged, so old binaries link, but "
-        "newly compiled callers that omit the argument get a different "
-        "value — a source-visible behavioral break. Build-context replay "
-        "adds provenance over header-only detection.",
+        _C,
+        impact="A default argument of a public function changed value (e.g. "
+        "f(int x=1) to x=2), seen by build-context source replay. A default "
+        "is substituted at the caller's compile time: old binaries keep the "
+        "old value, recompiled callers that omit the argument compile and get "
+        "the new one. It is the replay reading of param_default_value_changed "
+        "and carries its verdict; a removed default is "
+        "param_default_value_removed, an added one is not a change.",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
         observable_at=(_OBS_H,),
+        relations=KindRelations(same_event_as="param_default_value_changed"),
     ),
     _E(
         "exported_not_public",

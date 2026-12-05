@@ -375,8 +375,27 @@ def test_body_fingerprint_is_relocation_invariant_but_sees_real_edits():
         assert len(hashes) == 1 and len(sigs) == 1
         edited = _subtree_hash(_fn(spellings[0], "3")["inner"][0])
         assert edited not in hashes
+        # A line shift above the closure is not a body edit (2026-12-05): the
+        # closure hashes by its order in the body, not its line.
         moved = _spelling(_PREFIXES[0], case[0], case[1], case[2] + 1, case[3], case[4])
-        assert _subtree_hash(_fn(moved, "2")["inner"][0]) not in hashes
+        assert _subtree_hash(_fn(moved, "2")["inner"][0]) in hashes
+
+
+def test_body_fingerprint_keeps_two_closures_apart_and_sees_their_reordering():
+    def body(first: str, second: str) -> dict:
+        def call(at: str, value: str) -> dict:
+            return {
+                "kind": "CallExpr",
+                "type": {"qualType": f"int ((lambda at /w/x/lib.h:{at}) &&)"},
+                "inner": [{"kind": "IntegerLiteral", "value": value}],
+            }
+
+        return {"kind": "CompoundStmt", "inner": [call(first, "1"), call(second, "2")]}
+
+    base = _subtree_hash(body("4:10", "5:10"))
+    assert _subtree_hash(body("14:10", "15:10")) == base  # both shifted
+    assert _subtree_hash(body("4:10", "4:10")) != base  # one closure, not two
+    assert _subtree_hash(body("5:10", "4:10")) == base  # order of first use decides
 
 
 def test_plain_spellings_are_untouched():

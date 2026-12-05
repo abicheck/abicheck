@@ -34,6 +34,21 @@ _WHITESPACE = " \t\r\n"
 CLANG_GCC_HEADER_COMPAT_DEFINES: tuple[str, ...] = ("-D__malloc__(...)=__malloc__",)
 
 
+#: GCC flags that select only the code the compiler emits and that clang (and
+#: so castxml) rejects as an unknown argument. ``-mveclibabi=`` picks the vector
+#: math library a vectorized loop calls: it defines no macro and changes no
+#: declaration a parse sees, yet replaying it failed the whole header (L2/L3)
+#: or source (L4) parse of a GCC build. The flag stays recorded as build
+#: evidence (``compare/toolchain_flags`` compares it); only its replay into a
+#: clang-based parse is skipped.
+GCC_CODEGEN_ONLY_FLAG_PREFIXES: tuple[str, ...] = ("-mveclibabi=",)
+
+
+def replays_into_parse(flag: str) -> bool:
+    """False for a captured compile flag that must not reach a clang-based parse."""
+    return not flag.startswith(GCC_CODEGEN_ONLY_FLAG_PREFIXES)
+
+
 def clang_ast_dump_tail(source: str) -> list[str]:
     """The fixed tail of a ``clang -ast-dump=json`` compile over *source*.
 

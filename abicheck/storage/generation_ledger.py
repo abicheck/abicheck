@@ -107,8 +107,8 @@ _RESOLVER_HEAD = GenerationStep(
 
 _SOURCE_HEAD = GenerationStep(
     GenerationAxis.SOURCE,
-    21,
-    "Type graphs resolve the owner and field type of wrapped pointers to data members.",
+    22,
+    "Body fingerprints number closures by order and skip a template's instantiations.",
 )
 
 #: Every declared generation step, all axes. Extractor steps come from the

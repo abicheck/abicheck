@@ -33,6 +33,7 @@ from __future__ import annotations
 from collections.abc import Collection
 from dataclasses import dataclass
 
+from ..._compiler_options import replays_into_parse
 from ...header_utils import match_gnu_forced_include, match_msvc_forced_include
 from ..abi_flags import is_split_operand_abi_flag_survivor, split_operand_survivor
 from ..build_evidence import CompileUnit
@@ -428,7 +429,7 @@ def _carry_abi_relevant_flags(
             continue
         # A bare response-file token is also compiler syntax, even when it
         # is not paired with a recognized forced-include option.
-        if not flag.startswith("@"):
+        if not flag.startswith("@") and replays_into_parse(flag):
             out.append(CarriedFlag(flag, deduplicated=True))
         i += 1
     return out
