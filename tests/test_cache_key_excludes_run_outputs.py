@@ -80,7 +80,9 @@ def test_a_real_input_edit_still_changes_the_key(tmp_path: Path, edited: str) ->
 
 
 @pytest.mark.parametrize("given", [None, "-"])
-def test_no_output_or_stdout_excludes_nothing(tmp_path: Path, given: str | None) -> None:
+def test_no_output_or_stdout_excludes_nothing(
+    tmp_path: Path, given: str | None
+) -> None:
     _tree(tmp_path)
     (tmp_path / "-").write_text("1")
     with excluding_run_outputs([given]):
