@@ -22,7 +22,7 @@
       "abicheck/extract/binary_identity.py": "6e4f7c0e55443ab906c75d67b5ca11629e2e6fcd59ea0f28976b8eb6651a392b",
       "abicheck/extract/build_mode_capture.py": "3240d14ece169053c94b532f1a15c23fb70f3b7d02f09af8080a57260d06e3be",
       "abicheck/extract/builtin_abi.py": "47c0e4a49b4d52adde63aa1039c2463da0b7ea3f59867f4dcbb0033d6ecb3fc9",
-      "abicheck/extract/cache_dep_manifest.py": "16feb6e984b05b029dba3ba21cd3b658966125a1f669641e011117b72375ffd2",
+      "abicheck/extract/cache_dep_manifest.py": "487fd082bbe72d04e437fda41b03afa18ccf6837a6de6c3572c38fba8a84844d",
       "abicheck/extract/cache_digest_store.py": "c333f2bf9170d5c87c011f434d3638c944edf07e9670fd4cb84e2f73ac0775f1",
       "abicheck/extract/cache_header_scan.py": "04fc927afed680495c7f8112c230cf4f5d93966dd398a7472533648657eff994",
       "abicheck/extract/cache_input_digest.py": "2979a1872843ea856f87fa8728a203023d9e864fc3953e3c5d328800d85a51bd",
@@ -64,7 +64,7 @@
       "abicheck/extract/dwarf_vptr_resolution.py": "756dfe22e692c77de3b06fa3d86959b4e1c1bdd0d3729fae66743e923bbc2a68",
       "abicheck/extract/dwarf_vtable_completeness.py": "dc79514f133a5368be0b04bb31e3863337b876c1ba017c4b3023eb1609e1a4c2",
       "abicheck/extract/elf_abi_flags.py": "426d6d97328e32071a84422c130bdefebe31cee85a91146efe8c01f7ce97d87f",
-      "abicheck/extract/elf_bulk_entries.py": "ad5a73b9bfc1a2b57f007da44a2bf112b0e39d121b7e667799bc9ae8f3992163",
+      "abicheck/extract/elf_bulk_entries.py": "f960281f520a472a760fe4b9b3655be28fbac43b700543c06cf9892a6f8b46bc",
       "abicheck/extract/elf_code_hash.py": "99cfa984364e0345077bf7bf960337a41f5a8eff887f6f7eb1138ec305e74258",
       "abicheck/extract/elf_data_initializer.py": "bdfc8704e158a5d3f7c0581d44b4f4460e3d94a8bc27034cd4018106add80567",
       "abicheck/extract/elf_loader_view.py": "8222fbd3a329cd2c1227d14674350ddcf65dd1e7da11b552847e1f5d175ee4db",
@@ -101,7 +101,7 @@
       "abicheck/extract/headers/backend_registry.py": "5223cf34abe3322c36cf70d9381f22a8c079408aca80a1559b82f7d007c7cccb",
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
       "abicheck/extract/headers/castxml/abi_fundamental.py": "1317349eb6f7c59851d049270b8065a22c3d2465fa44b714ade2c9c45bda8d50",
-      "abicheck/extract/headers/castxml/backend.py": "08e4265f5f8be90e87b4b76f627cfe86f2532e4b713861ff82401dbedb5728e4",
+      "abicheck/extract/headers/castxml/backend.py": "fb898f38891a2421e5eb816e07a2acef48dfb9b0a2744809eed35fb107414c4e",
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "eab280e9a0b272f33d16afda2503fb8c45c5265602b631db9b50835ac55ed1ce",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
@@ -145,7 +145,7 @@
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "f695f5bb01048fa924a1b67acbbcc29630c871607f1a3b4329ec781133f296f8",
       "abicheck/extract/headers/clang/attributes.py": "4f35afe72ef319265695d3e199e10c9ef0076db4a5238161b33a076fd3a599fe",
-      "abicheck/extract/headers/clang/backend.py": "0a3545fb876338fee2f0b16df60756935c725ab29b68a4d97c0bfcb675cb4b61",
+      "abicheck/extract/headers/clang/backend.py": "413b7e67895e9516899009de24179d98f7440d21546903a183698e08361fcfbf",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/callable_alias.py": "6a3d43398ec3e21e31ea658e29d37ddbb75bee44c33a553a3fb7c3589df351ca",
       "abicheck/extract/headers/clang/callable_alias_types.py": "3703b6b253695de7e8fccfd6ea2c0b5090459b4b5ac8f835c785adc8b60943c2",
@@ -284,9 +284,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "4fbb8a4c4759e2ff66e7465a725cfd0053a457916364db021a1ddc591edcc81c",
+    "fingerprint": "a6d7742882cfb00f13a1bb3c4614e37354356671d6b5d1f6e9d0260734cfcf98",
     "generation": 131,
-    "reason": "Revalidate request-table AST hand-outs; digest before the timestamp check"
+    "reason": "Header-AST cache bookkeeping and ELF bulk-decode fallback: dependency witnesses and lazy relocation fallback; extracted facts unchanged"
   },
   "resolver": {
     "files": {
