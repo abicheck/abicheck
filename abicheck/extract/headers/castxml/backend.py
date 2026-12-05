@@ -387,7 +387,9 @@ def castxml_dump(
         out_xml = Path(tmp.name)
 
     final_force_cpp = force_cpp
-    parse_deps = cache_dep_manifest.ParseDeps()
+    parse_deps = cache_dep_manifest.ParseDeps(
+        project_roots=(*headers, *extra_includes, *extra_hash_dirs)
+    )
     try:
         try:
             root = _run_castxml_attempt(

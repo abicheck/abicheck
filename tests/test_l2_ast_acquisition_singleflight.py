@@ -376,7 +376,7 @@ def _stub_clang_resolution(monkeypatch: pytest.MonkeyPatch, cache: Path) -> None
     monkeypatch.setattr(clang_backend, "_tool_identity", lambda *a, **k: "stable")
     monkeypatch.setattr(clang_backend, "_cache_path", lambda *a, **k: cache)
     monkeypatch.setattr(
-        cache_dep_manifest, "entry_valid", lambda entry: True
+        cache_dep_manifest, "entry_gate", lambda entry: lambda: True
     )  # seeded by hand
 
 
@@ -550,7 +550,7 @@ def test_warm_castxml_disk_hit_shares_producer_metadata(
     store = TuParseStore(tmp_path / "store")
     store.publish("same", "<GCC_XML/>", ())
     monkeypatch.setattr(
-        cache_dep_manifest, "entry_valid", lambda entry: True
+        cache_dep_manifest, "entry_gate", lambda entry: lambda: True
     )  # seeded by hand
     monkeypatch.setattr(
         castxml_backend, "_resolve_gated_castxml_bin", lambda value: "castxml"

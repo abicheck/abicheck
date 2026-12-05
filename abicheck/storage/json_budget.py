@@ -51,7 +51,11 @@ ever gets a chance to (not) raise on its own.
 
 from __future__ import annotations
 
+import itertools
+import operator
 import re
+from collections import Counter
+from itertools import accumulate
 
 #: Matches one JSON *token* that costs `json.loads()` its own Python-object
 #: allocation: a string (consumed as a whole token, so a bracket inside a
@@ -69,8 +73,21 @@ import re
 #: can't desync the token boundary and leak the rest of the payload as
 #: unmatched text.
 _CONTAINER_TOKEN_RE = re.compile(
-    rb'"(?:[^"\\]|\\.)*"|[{}\[\]]|-?\d[\d.eE+-]*|true|false|null', re.DOTALL
+    rb'"[^"\\]*(?:\\.[^"\\]*)*"|[{}\[\]]|-?\d[\d.eE+-]*|true|false|null', re.DOTALL
 )
+
+#: The non-string, non-bracket tokens of :data:`_CONTAINER_TOKEN_RE`.
+_NUMBER_OR_LITERAL_RE = re.compile(rb"-?\d[\d.eE+-]*|true|false|null")
+_WORD_CHARS = b"0123456789.eE+-truefalsn"
+#: Keeps the bytes a number or literal can contain; every other byte
+#: becomes a space, so ``split()`` yields the candidate tokens.
+_WORD_BYTES = bytes(b if b in _WORD_CHARS else 0x20 for b in range(256))
+_NON_BRACKET_BYTES = bytes(b for b in range(256) if b not in b"{}[]")
+#: Maps an open bracket to 2 and a close to 0: running sum minus position
+#: is the nesting depth after each bracket.
+#: Bytes of *raw* :func:`_within_budget` examines at a time.
+_FAST_PATH_CHUNK = 1 << 22
+_DEPTH_STEP = bytes.maketrans(b"{[}]", b"\x02\x02\x00\x00")
 
 _OPEN_TOKENS = (b"{", b"[")
 _CLOSE_TOKENS = (b"}", b"]")
@@ -131,6 +148,82 @@ def check_json_container_budget(
     A pure pre-check: never decodes *raw*, never allocates a container of
     its own, and stops scanning the instant either budget is exceeded
     rather than walking the whole payload first."""
+    if _within_budget(raw, max_container_nodes):
+        return
+    _check_token_by_token(raw, max_container_nodes)
+
+
+def _within_budget(raw: bytes, max_container_nodes: int) -> bool:
+    """Whether *raw* is inside both budgets, decided without a per-byte
+    Python or regex step.
+
+    Applies only when *raw* holds no backslash: then every string runs from
+    one quote to the next, so ``split(b'"')`` finds them all. The text
+    between strings is split into words on every byte a number or literal
+    cannot contain; each distinct word must be exactly one number or
+    literal, which is then one token of :data:`_CONTAINER_TOKEN_RE`'s scan.
+
+    False whenever that does not hold, whenever a budget is exceeded, and
+    when a close bracket comes before its open (the token loop clamps depth
+    at zero there; a prefix sum does not). Every False goes to
+    :func:`_check_token_by_token`, which then raises the same exception for
+    the same token it always did, or returns.
+    """
+    tokens = 0
+    depth = 0
+    deepest = 0
+    pos = 0
+    size = len(raw)
+    # Chunked so the work and memory before a budget is known exceeded stay
+    # bounded by the chunk, not by *raw*: a chunk always ends just after a
+    # quote that closes a string (or at the end), so no string is cut. A
+    # word cut at a chunk end can only be over-counted or read as invalid,
+    # and both answer False -- the exact token loop then decides.
+    while pos < size:
+        end = min(pos + _FAST_PATH_CHUNK, size)
+        if raw.count(b'"', pos, end) % 2:
+            # Extend to the closing quote, at most one more chunk: a longer
+            # (or unterminated) string goes to the token loop.
+            close = raw.find(b'"', end, pos + 2 * _FAST_PATH_CHUNK)
+            if close < 0:
+                return False
+            end = close + 1
+        chunk = raw[pos:end]
+        if b"\\" in chunk:
+            return False
+        parts = chunk.split(b'"')
+        del chunk
+        pos = end
+        tokens += len(parts) // 2
+        # Joined with a separator so the tokens on either side of a
+        # string stay apart.
+        between = b" ".join(parts[::2])
+        del parts
+        brackets = between.translate(None, _NON_BRACKET_BYTES)
+        # Only an open bracket is an allocation; a close is not counted.
+        tokens += brackets.count(b"{") + brackets.count(b"[")
+        words = Counter(between.translate(_WORD_BYTES).split())
+        del between
+        for word, occurrences in words.items():
+            if not _NUMBER_OR_LITERAL_RE.fullmatch(word):
+                return False
+            tokens += occurrences
+        if tokens > max_container_nodes:
+            return False
+        if brackets:
+            steps = brackets.translate(_DEPTH_STEP)
+            lowest = min(map(operator.sub, accumulate(steps), itertools.count(1)))
+            if depth + lowest < 0:
+                return False
+            highest = max(map(operator.sub, accumulate(steps), itertools.count(1)))
+            deepest = max(deepest, depth + highest)
+            if deepest > DEFAULT_MAX_JSON_NESTING_DEPTH:
+                return False
+            depth += sum(steps) - len(steps)
+    return deepest <= DEFAULT_MAX_JSON_NESTING_DEPTH
+
+
+def _check_token_by_token(raw: bytes, max_container_nodes: int) -> None:
     count = 0
     depth = 0
     for match in _CONTAINER_TOKEN_RE.finditer(raw):

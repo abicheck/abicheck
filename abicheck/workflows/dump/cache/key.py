@@ -27,7 +27,7 @@ from typing import Any
 from ....extract.cache_input_digest import (
     compiler_search_dirs,
     env_include_material,
-    tree_digest,
+    root_digest,
 )
 from ....storage.code_identity import abicheck_code_fingerprint
 from . import salt
@@ -528,7 +528,7 @@ def _cache_key(
     for label, inputs in ((b"H", headers), (b"I", includes)):
         for inp in inputs:
             h.update(label + str(inp).encode() + b"\x00")
-            h.update(tree_digest(inp).encode() + b"\x00")
+            h.update(root_digest(inp).encode() + b"\x00")
     # Compiler params
     h.update(version.encode())
     h.update(lang.encode())

@@ -68,6 +68,8 @@ _ast_memoize_scope: contextvars.ContextVar[bool] = contextvars.ContextVar(
 #: -- both worker threads, reintroducing exactly the cross-side steal above.
 class _AstMemoSlot(threading.local):
     value: tuple[str, str, Any] | None = None
+    # The value's own dependency check (its disk entry may be keyed apart).
+    still_valid: Callable[[], bool] | None = None
 
 
 _ast_memo_slot = _AstMemoSlot()
@@ -684,16 +686,17 @@ def ast_memoize_active() -> bool:
     return _ast_memoize_scope.get()
 
 
-def store_cached_ast(key: str, backend: str, root: Any) -> None:
-    """Memoize an already-parsed AST *root* for (*backend*, *key*) in the
-    calling thread's own pending slot (see :data:`_ast_memo_slot`'s own
-    docstring) -- overwrites whatever this thread's slot already held, if
-    anything (there is at most one legitimate pending handoff at a time)."""
+def store_cached_ast(
+    key: str, backend: str, root: Any, *, still_valid: Callable[[], bool] | None = None
+) -> None:
+    """Memoize *root* for (*backend*, *key*) in this thread's slot (one
+    pending handoff at a time); *still_valid* gates a later hit."""
     if reference_mode():
         _AST_SLOT_STATS.bypasses += 1
         return
     _AST_SLOT_STATS.stores += 1
     _ast_memo_slot.value = (backend, key, root)
+    _ast_memo_slot.still_valid = still_valid
 
 
 def load_cached_ast(
@@ -703,11 +706,12 @@ def load_cached_ast(
     *,
     memoize: bool = True,
     on_disk_load: Callable[[Any], Any] | None = None,
-    entry_valid: Callable[[Path], bool] | None = None,
+    entry_gate: Callable[[Path], Callable[[], bool] | None] | None = None,
 ) -> Any | None:
     """Return a previously-parsed AST for (*backend*, *key*), or ``None``.
 
-    *entry_valid* -- the entry's gate beyond its key; ``False`` is a miss.
+    *entry_gate* -- the entry's gate beyond its key: ``None`` is a miss, else
+    a check bound to the dependencies just verified, which gates the memo.
 
     *cache_path* is the caller's own already-resolved :func:`_cache_path`
     result, not recomputed here -- callers that patch ``_cache_path`` in
@@ -715,11 +719,9 @@ def load_cached_ast(
     override actually govern the disk path this function reads, which a
     second, independent ``_cache_path`` call from this module could not see.
 
-    *on_disk_load* -- applied to a tree decoded from the disk cache, before
-    it is memoized, and to nothing else: a memo-slot hit is the very object a
-    previous caller already processed. The clang backend passes
-    ``extract.headers.clang.locations.materialize_locations`` (a callback,
-    since this storage-layer module may not import ``extract``).
+    *on_disk_load* -- applied only to a tree decoded from disk, before it is
+    memoized (clang passes ``materialize_locations``; storage cannot import
+    ``extract``).
 
     *memoize* -- ``False`` for a caller that is itself the *final* consumer
     of this AST (the header-graph attach step, when the primary snapshot
@@ -739,18 +741,15 @@ def load_cached_ast(
     original inline disk-cache read was (once before the parse, so an
     already-exceeded deadline skips it, and once after, since parsing a
     huge cached AST can itself eat the rest of the budget). A
-    corrupt/unreadable cache file is evicted, same as before. Never a
-    staleness risk: this only ever returns a value this same thread already
-    validated (from disk or a fresh parse) under this identical
-    content-addressed key.
+    corrupt/unreadable cache file is evicted, same as before.
 
-    A slot hit is itself deadline-checked too, even though it does no real
-    work -- a caller relying on ``--budget``/``deadline.deadline_scope`` to
-    bound the whole scan must see a consistently-enforced deadline on every
-    path back out of this function, not just the ones that happen to be
-    expensive (mirrors the disk-cache-hit contract PR #591 established).
+    A slot hit is deadline-checked too, so ``--budget`` is enforced on every
+    path out of this function (the disk-hit contract of PR #591).
     """
     slot = _ast_memo_slot.value
+    check = _ast_memo_slot.still_valid  # inputs the key does not cover
+    if slot is not None and slot[:2] == (backend, key) and check and not check():
+        _ast_memo_slot.value = slot = None
     if slot is not None and slot[0] == backend and slot[1] == key:
         _AST_SLOT_STATS.hits += 1
         _ast_memo_slot.value = None
@@ -766,7 +765,8 @@ def load_cached_ast(
         return slot[2]
     # A derived-artifact consumer gets the entry's path before anything is
     # read (the parse avoided is the point); a stale entry's forms are gone.
-    if entry_valid is not None and not entry_valid(cache_path):
+    bound = None if entry_gate is None else entry_gate(cache_path)
+    if entry_gate is not None and bound is None:
         cache_integrity.evict_with_derived(cache_path)  # stale, with its forms
     superseded = offer_derived_ast_source(cache_path, is_cache_entry=True)
     if superseded is not None:
@@ -796,5 +796,5 @@ def load_cached_ast(
         root = on_disk_load(root)
     ast_parse_exclusions.attach_parse_exclusions(root, cache_path)
     if memoize:
-        store_cached_ast(key, backend, root)
+        store_cached_ast(key, backend, root, still_valid=bound)
     return root

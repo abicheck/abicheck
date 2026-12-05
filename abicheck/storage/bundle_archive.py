@@ -60,6 +60,7 @@ from .zstd_frame_guard import (
     starts_with_skippable_frame_magic,
     validate_zstd_frame_completeness,
 )
+from .zstd_level import baseline_zstd_level
 
 #: The manifest member's own name -- always the first thing a reader
 #: touches, readable without scanning or decompressing any blob member.
@@ -68,10 +69,6 @@ MANIFEST_MEMBER = "manifest.json"
 #: Blob member naming: content-hash-addressed, one per unique payload.
 _BLOB_PREFIX = "blobs/"
 _BLOB_SUFFIX = ".json.zst"
-
-#: zstd compression level for archive blobs (ADR-059's ``ZSTD_LEVEL_
-#: BASELINE`` reasoning: written rarely, read often).
-ZSTD_LEVEL = 19
 
 #: Same reasoning as `snapshot_io.py`'s own `_ZSTD_MAX_WINDOW_LOG`: bound
 #: decompression memory to a window a legitimate blob will never need.
@@ -362,7 +359,8 @@ class BundleArchiveWriter:
                 "refusing to write an archive that could not be reopened."
             )
         zstandard = _zstd_module()
-        compressor = zstandard.ZstdCompressor(level=ZSTD_LEVEL)
+        # ADR-059's baseline level (written rarely, read often), or the env's.
+        compressor = zstandard.ZstdCompressor(level=baseline_zstd_level())
         compressed = compressor.compress(payload)
         self._zf.writestr(_deterministic_zipinfo(_blob_member_name(h)), compressed)
         self._written_hashes.add(h)

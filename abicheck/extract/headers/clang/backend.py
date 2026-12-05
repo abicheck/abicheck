@@ -24,6 +24,7 @@ The injected runner handles every invocation made by ``clang_header_dump``.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import logging
 import subprocess
 import sys
@@ -402,7 +403,7 @@ def clang_header_dump(
         cached,
         memoize=_memoize,
         on_disk_load=materialize_locations,
-        entry_valid=cache_dep_manifest.entry_valid,
+        entry_gate=cache_dep_manifest.entry_gate,
     )
     if _cached_result is not None:
         manifest = cache_dep_manifest.recall(str(cached), cached)
@@ -427,7 +428,8 @@ def clang_header_dump(
     # DPC++ multi-pass driver run is left without one: the full-content
     # fallback stands in.
     parse_deps = cache_dep_manifest.ParseDeps(
-        enabled=not (dpcpp_multi_context or dpcpp_host_context)
+        enabled=not (dpcpp_multi_context or dpcpp_host_context),
+        project_roots=(*headers, *extra_includes, *extra_hash_dirs),
     )
 
     def _run_clang(
@@ -531,7 +533,14 @@ def clang_header_dump(
         _read_probes(root, active_headers, cur_fcpp, cur_fcpp20, cur_sysinc, manifest)
         if identities_stable and _memoize:
             # The graph handoff looks up the original pre-retry key.
-            store_cached_ast(key, "clang", root)
+            # Validated by its own manifest: a retry stored the disk entry
+            # under another key, so the lookup has no entry to check.
+            store_cached_ast(
+                key,
+                "clang",
+                root,
+                still_valid=functools.partial(cache_dep_manifest.verify, manifest),
+            )
         return root, resolved_kind, cur_fcpp
     finally:
         parse_deps.close()

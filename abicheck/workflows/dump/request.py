@@ -389,6 +389,22 @@ def execute_dump_request(
     notify: Callable[[str], None] | None = None,
     options: DumpExecutionOptions | None = None,
 ) -> DumpResult:
+    """:func:`_execute_dump_request`, with the run's own output files
+    (:attr:`DumpExecutionOptions.run_outputs`) left out of every cache key."""
+    from ...extract.cache_input_digest import excluding_run_outputs
+
+    if options is None:
+        options = resolved.execution_options or DumpExecutionOptions()
+    with excluding_run_outputs(options.run_outputs):
+        return _execute_dump_request(resolved, notify=notify, options=options)
+
+
+def _execute_dump_request(
+    resolved: ResolvedDumpRequest,
+    *,
+    notify: Callable[[str], None] | None = None,
+    options: DumpExecutionOptions | None = None,
+) -> DumpResult:
     """Execute a :class:`ResolvedDumpRequest` — steps 3-5 of
     :func:`run_dump_request`'s own docstring (``resolve_input``, the
     dependency walk, the depth floor).

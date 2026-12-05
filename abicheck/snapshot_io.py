@@ -54,6 +54,10 @@ from .storage.zstd_frame_guard import (
     starts_with_skippable_frame_magic,
     validate_zstd_frame_completeness,
 )
+from .storage.zstd_level import (
+    ZSTD_LEVEL_BASELINE as ZSTD_LEVEL_BASELINE,
+    baseline_zstd_level as _level,
+)
 
 # ── Compression selector ────────────────────────────────────────────────────
 
@@ -188,23 +192,20 @@ def _max_stored_bytes() -> int:
     )
 
 
-# Deterministic compression settings (Section 6). Fixed, project-owned —
-# not user-configurable in P0, to avoid a second profile/storage drift axis.
+# Deterministic compression settings (Section 6). Project-owned and fixed,
+# except the env override of the baseline zstd level noted below.
 #
 # gzip: level 9, mtime=0, no embedded filename -> byte-identical output for
 # byte-identical input, on any platform/Python build using the stdlib gzip
 # module (which itself just wraps zlib deterministically at a given level).
 GZIP_COMPRESSLEVEL = 9
 
-# zstd: two project-owned levels rather than one, chosen from a measured
-# trade-off (see ADR-059 / CHANGELOG for the benchmark this was picked
-# from): a ~18.5 MB graph-heavy synthetic snapshot compressed at level 19 in
-# ~13s at a 7.6% ratio, vs. ~0.4s at 12.3% for level 10, and ~0.07s at 15.6%
-# for level 3. Baseline/release artifacts are written rarely (a CI publish
-# job) and read often, so they take the slow/best-ratio end; the internal
-# per-dump cache is written on nearly every `dump`/`compare` invocation, so
-# it takes the fast end.
-ZSTD_LEVEL_BASELINE = 19
+# zstd: two levels, from a measured trade-off (ADR-059): a ~18.5 MB
+# graph-heavy snapshot compressed at level 19 in ~13s at a 7.6% ratio, vs.
+# ~0.4s at 12.3% for level 10 and ~0.07s at 15.6% for level 3. Baselines are
+# written rarely and read often, so they take 19 (``ZSTD_LEVEL_BASELINE``,
+# `storage.zstd_level`, which lets ABICHECK_SNAPSHOT_ZSTD_LEVEL lower it); the
+# per-dump cache is written on nearly every run, so it takes 3.
 ZSTD_LEVEL_CACHE = 3
 
 
@@ -1023,8 +1024,7 @@ def write_snapshot_bytes(
     snapshot writer (dump, cache, baseline packaging) should route through."""
     p = Path(path)
     resolved = resolve_write_compression(p, compression)
-    level = zstd_level if zstd_level is not None else ZSTD_LEVEL_BASELINE
-    encoded = encode_snapshot_bytes(data, resolved, zstd_level=level)
+    encoded = encode_snapshot_bytes(data, resolved, zstd_level=_level(zstd_level))
     _atomic_write_bytes(encoded, p)
     return SnapshotWriteResult(
         path=p,

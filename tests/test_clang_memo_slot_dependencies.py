@@ -1,0 +1,123 @@
+"""The in-process AST memo handoff is gated by the parse's own dependency
+manifest (review finding on PR 2257).
+
+After a C-to-C++ self-heal the disk entry is written under the post-retry
+key while the memo slot keeps the pre-retry key, so a lookup has no entry
+to validate. A non-header file under an include root is not in the key
+(`root_digest`), so editing it between the handoff's two calls must make
+the follow-up miss and re-run clang; leaving it alone must keep the hit.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+import pytest
+from _strict_process import StrictProcessRunner
+from test_clang_self_heal_cache_key import (
+    _as_runner,
+    _fake_proc,
+    _write_stdout_file,
+)
+
+from abicheck.extract import cache_dep_manifest, compiler_driver
+from abicheck.extract.headers import toolchain
+from abicheck.extract.headers.clang.backend import clang_header_dump
+from abicheck.storage import cache_integrity, header_ast_cache as dumper_cache
+
+
+@pytest.mark.parametrize("depfile", [False, True], ids=["root-witness", "depfile"])
+@pytest.mark.parametrize("edit", [False, True])
+def test_a_self_healed_memo_handoff_revalidates_its_dependencies(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, edit: bool, depfile: bool
+) -> None:
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr(compiler_driver, "clang_available", lambda *a, **k: True)
+    monkeypatch.setattr(toolchain, "_detect_cpp_headers", lambda *a, **k: False)
+    monkeypatch.setenv("ABICHECK_AUTO_SYSTEM_INCLUDES", "0")
+    inc = tmp_path / "inc"
+    inc.mkdir()
+    table = inc / "table.txt"
+    table.write_text("1\n")
+    header = inc / "umbrella.h"
+    header.write_text('#include "detail/impl.h"\n#include "table.txt"\n')
+
+    def _lang(lang: str):
+        return lambda argv: argv[argv.index("-x") + 1] == lang
+
+    def _cxx_ok(argv, kwargs):
+        if depfile and "-MF" in argv:
+            # What clang writes: the parse read the header and the
+            # included non-header `table.txt`.
+            Path(argv[argv.index("-MF") + 1]).write_text(f"out.o: {header} {table}\n")
+        _write_stdout_file(kwargs, '{"kind": "TranslationUnitDecl", "inner": []}')
+        return _fake_proc(returncode=0)
+
+    c_fails = _fake_proc(stderr="fatal error: 'cstddef' file not found", returncode=1)
+    strict = StrictProcessRunner()
+    strict.expect(argv_matches=_lang("c"), returns=c_fails, label="C attempt")
+    strict.expect(argv_matches=_lang("c++"), returns=_cxx_ok, label="C++ retry")
+    runner = _as_runner(strict)
+    with dumper_cache.ast_memoize_scope():
+        clang_header_dump([header], [inc], memoize=True, run_ast=runner)
+        strict.assert_exhausted()
+        if edit:  # stale handoff: the follow-up re-parses, healing again
+            table.write_text("2, an included non-header changed\n")
+            os.utime(table, ns=(1, 1))
+            strict.expect(argv_matches=_lang("c"), returns=c_fails, label="C again")
+            strict.expect(argv_matches=_lang("c++"), returns=_cxx_ok, label="C++ again")
+        clang_header_dump([header], [inc], memoize=False, run_ast=runner)
+    strict.assert_exhausted()
+    strict.assert_call_count(4 if edit else 2)
+    if depfile:  # the manifest is the depfile's, naming the read non-header
+        from abicheck.storage.cache_integrity import DEPS_SUFFIX
+
+        sidecars = list((tmp_path / "cache").rglob(f"*{DEPS_SUFFIX}"))
+        assert sidecars and any(str(table) in f.read_text() for f in sidecars)
+
+
+@pytest.mark.parametrize("valid", [True, False])
+def test_a_slot_without_a_disk_entry_is_gated_by_its_own_check(
+    tmp_path: Path, valid: bool
+) -> None:
+    root = {"tree": 1}
+    dumper_cache.store_cached_ast("k", "clang", root, still_valid=lambda: valid)
+    try:
+        got = dumper_cache.load_cached_ast("k", "clang", tmp_path / "absent.json")
+        assert (got is root) is valid
+    finally:
+        dumper_cache._ast_memo_slot.value = None
+
+
+def test_a_disk_loaded_handoff_is_bound_to_the_manifest_it_was_loaded_with(
+    tmp_path: Path,
+) -> None:
+    """AST A is loaded and handed off; an included non-header changes and AST
+    B is published under the same key (the key ignores non-header content).
+    The handoff must not serve A against B's fresh manifest."""
+    inc = tmp_path / "inc"
+    inc.mkdir()
+    table = inc / "table.txt"
+    table.write_text("1\n")
+    entry = tmp_path / "entry.json"
+
+    def publish(tree: dict[str, object]) -> None:
+        entry.write_text(json.dumps(tree))
+        cache_integrity.record_digest(entry)
+        trees = cache_dep_manifest.project_root_trees([inc])
+        cache_dep_manifest.write_sidecar(
+            entry, cache_dep_manifest.DepManifest(trees=trees)
+        )
+
+    publish({"ast": "A"})
+    gate = cache_dep_manifest.entry_gate
+    with dumper_cache.ast_memoize_scope():
+        first = dumper_cache.load_cached_ast("k", "clang", entry, entry_gate=gate)
+        assert first == {"ast": "A"}
+        table.write_text("2, changed\n")
+        os.utime(table, ns=(1, 1))
+        publish({"ast": "B"})
+        again = dumper_cache.load_cached_ast("k", "clang", entry, entry_gate=gate)
+    assert again == {"ast": "B"}

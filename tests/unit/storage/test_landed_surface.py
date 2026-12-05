@@ -76,6 +76,7 @@ _INTERNAL_MODULES = (
     "abicheck.storage.fact_availability",
     "abicheck.storage.ref_ids",
     "abicheck.storage.env_limits",
+    "abicheck.storage.zstd_level",
     "abicheck.storage.ast_size_observer",
     "abicheck.storage.ast_parse_exclusions",
     "abicheck.storage.json_compact",

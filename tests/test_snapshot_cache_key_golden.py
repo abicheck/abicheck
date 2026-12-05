@@ -76,7 +76,7 @@ GOLDEN_BINARY_ONLY = "435da573eba895b67c5d6ff3a9706e32ba123491074cf17b015e45ee0f
 #: as itself) -- a deliberate re-key of every header-bearing entry; and for
 #: ``_SNAPSHOT_CACHE_VERSION`` 37 -> 38, 38 -> 39, 39 -> 40, 40 -> 41, 41 -> 45, 45 -> 46
 #: 46 -> 47, 47 -> 48 and 48 -> 49.
-GOLDEN_FULL = "5b5bb872a9195e786c79fdf362dcec1c9e4bd18d6cc3fb1ed3e6d5f57434501c"
+GOLDEN_FULL = "d29cc6b3f83b68af98281940b456c7d6af0085f81156865f2291882907e92fb4"
 
 
 def test_binary_only_key_is_pinned(pinned_inputs: Path) -> None:

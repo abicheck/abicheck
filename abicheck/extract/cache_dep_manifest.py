@@ -42,6 +42,7 @@ while it is open, so the whole-snapshot dump cache can store their union.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import tempfile
@@ -54,15 +55,19 @@ from pathlib import Path
 
 from ..storage.atomic_file import atomic_write
 from ..storage.cache_integrity import DEPS_SUFFIX
-from .cache_input_digest import file_digest, flush_digest_store, tree_digest
+from .cache_input_digest import (
+    content_tree_digest,
+    file_digest,
+    flush_digest_store,
+)
 
 __all__ = [
     "DepManifest",
     "ParseDeps",
     "build_manifest",
+    "entry_gate",
     "entry_valid",
     "depfile_args",
-    "fallback_manifest",
     "note",
     "parse_depfile",
     "recall",
@@ -277,17 +282,15 @@ def build_manifest(
     return DepManifest(files, absent, {})
 
 
-def fallback_manifest(search_dirs: Iterable[str]) -> DepManifest:
-    """The identity for a parse whose frontend wrote no depfile: the system
-    directories by spelling only (they are already in the key), no content.
-
-    Hashing every file under them instead made such a dump walk whole SDK
-    trees (the Windows SDK and MSVC include dirs hold tens of thousands of
-    files) on every lookup. This reverts that case to the pre-manifest
-    behaviour, recorded in ``docs/contribute/known-gaps.md``.
-    """
-    del search_dirs
-    return DepManifest()
+def project_root_trees(project_roots: Iterable[str | Path]) -> dict[str, str]:
+    """Full-content digests of the directory roots in *project_roots*."""
+    trees = {
+        os.fspath(root): content_tree_digest(root)
+        for root in project_roots
+        if os.path.isdir(root)
+    }
+    flush_digest_store()
+    return trees
 
 
 def verify(manifest: DepManifest | None) -> bool:
@@ -304,7 +307,7 @@ def verify(manifest: DepManifest | None) -> bool:
         if os.path.lexists(path):
             return False
     for path, digest in manifest.trees.items():
-        if tree_digest(path) != digest:
+        if content_tree_digest(path) != digest:
             return False
     return True
 
@@ -319,8 +322,15 @@ class ParseDeps:
     full-content fallback over *search_dirs*.
     """
 
-    def __init__(self, *, enabled: bool = True) -> None:
+    def __init__(
+        self, *, enabled: bool = True, project_roots: Iterable[str | Path] = ()
+    ) -> None:
         self.enabled = enabled
+        # The fallback's witness, taken *before* the parse: one taken after
+        # it would certify a root edited mid-parse beside the stale AST.
+        self.project_roots = tuple(project_roots)
+        # Taken even when a depfile is requested: a runner may not write one.
+        self.witness = project_root_trees(self.project_roots)
         self.started_ns = time.time_ns()
         fd, name = tempfile.mkstemp(prefix="abicheck-deps-", suffix=".d")
         os.close(fd)
@@ -331,11 +341,17 @@ class ParseDeps:
         return depfile_args(self.depfile) if self.enabled else []
 
     def manifest(
-        self, *, search_dirs: Iterable[str], exclude: Callable[[str], bool]
+        self,
+        *,
+        search_dirs: Iterable[str],
+        exclude: Callable[[str], bool],
     ) -> DepManifest | None:
         deps = read_depfile(self.depfile) if self.enabled else None
         if deps is None:
-            return fallback_manifest(search_dirs)
+            # A root that changed during the parse: unstable, store nothing.
+            if project_root_trees(self.project_roots) != self.witness:
+                return None
+            return DepManifest(trees=dict(self.witness))
         return build_manifest(
             deps, search_dirs=search_dirs, exclude=exclude, started_ns=self.started_ns
         )
@@ -376,11 +392,17 @@ def read_sidecar(entry: Path) -> DepManifest | None:
 def entry_valid(entry: Path) -> bool:
     """The lookup gate: *entry* has a manifest and every file in it is
     unchanged. A passing manifest is remembered for :func:`recall`."""
+    return entry_gate(entry) is not None
+
+
+def entry_gate(entry: Path) -> Callable[[], bool] | None:
+    """:func:`entry_valid`, returning ``None`` for a miss, else a check bound
+    to the manifest verified now -- not to whatever sidecar later replaces it."""
     manifest = read_sidecar(entry)
     if manifest is None or not verify(manifest):
-        return False
+        return None
     remember(str(entry), manifest)
-    return True
+    return functools.partial(verify, manifest)
 
 
 # --------------------------------------------------------------------------
