@@ -73,6 +73,12 @@ def _link(tmp_path: Path, target: str) -> Path:
         str(out),
     ]
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if (
+        proc.returncode
+        and "No available targets are compatible with triple" in proc.stderr
+    ):
+        # This LLVM build has no backend for the target (Windows' LLVM ships x86/ARM only).
+        pytest.skip(f"clang has no {target} backend")
     assert proc.returncode == 0, f"{cmd}\n{proc.stderr}"
     return out
 
