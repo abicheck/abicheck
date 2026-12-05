@@ -475,7 +475,7 @@ def demangle_batch(
     """Demangle a batch of symbols efficiently using a single ``c++filt`` call.
 
     Returns a mapping from mangled → demangled for symbols that were
-    successfully demangled. Non-C++ symbols, and names holding a newline
+    successfully demangled. Non-C++ symbols, and names holding a line break
     (which would shift c++filt's later answers), are excluded.
     ``accept_macho_prefix`` mirrors :func:`demangle`'s -- see
     :func:`_is_itanium_mangled`'s docstring for why it defaults off, and why
@@ -491,6 +491,7 @@ def demangle_batch(
         for s in symbols
         if s
         and "\n" not in s
+        and "\r" not in s
         and _is_itanium_mangled(s, accept_macho_prefix=accept_macho_prefix)
     ]
     if not cpp_syms:

@@ -92,6 +92,10 @@ def test_incomplete_compiler_identity_cannot_prove_relocation(identity):
         # files, so the move is not proven.
         ("{d}/../../../site.cfg", "{d}/../../../site.cfg", False),
         ("{d}/../../site.cfg", "{d}/../../site.cfg", False),
+        # Climbs out and back into a same-named directory: still outside.
+        ("{d}/../../tree/site.cfg", "{d}/../../tree/site.cfg", False),
+        ("{d}/../../installed/site.cfg", "{d}/../../installed/site.cfg", False),
+        ("{d}/..", "{d}/..", False),
         ("{d}/sub/../../icpx.cfg", "{d}/sub/../../icpx.cfg", True),
     ],
 )

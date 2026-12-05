@@ -122,13 +122,15 @@ def test_warm_is_skipped_in_reference_mode(spawns, monkeypatch):
     assert spawns == []
 
 
+@pytest.mark.parametrize("brk", ["\n", "\r", "\r\n"])
 @pytest.mark.parametrize("position", [0, 1, 2])
-def test_a_name_with_a_newline_never_shifts_other_answers(
-    spawns: list[int], position: int
+def test_a_name_with_a_line_break_never_shifts_other_answers(
+    spawns: list[int], position: int, brk: str
 ) -> None:
     good = ["_Z3foov", "_Z3barv", "_Z3bazv"]
+    bad = f"_Z3quxv{brk}_Z3zapv"
     names = list(good)
-    names.insert(position, "_Z3quxv\n_Z3zapv")
+    names.insert(position, bad)
     out = demangle.demangle_batch(names)
-    assert "_Z3quxv\n_Z3zapv" not in out
+    assert bad not in out
     assert [out[n] for n in good] == ["foo()", "bar()", "baz()"]

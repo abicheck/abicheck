@@ -213,7 +213,10 @@ def _within_install_tree(tail: str) -> bool:
     so the same spelling on both sides names unrelated files."""
     import posixpath
 
-    return posixpath.normpath("tree/installed" + tail).startswith("tree/")
+    # Relative to InstalledDir, normpath moves every ".." to the front, so
+    # the path stays inside InstalledDir's parent iff it climbs at most once.
+    parts = posixpath.normpath(tail.lstrip("/")).split("/")
+    return parts[:2] != ["..", ".."] and parts != [".."]
 
 
 def _unexplained_profile_fields(
