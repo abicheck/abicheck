@@ -31,3 +31,8 @@
   instantiates it, so adding an instantiation filled in an empty body. The
   source-file AST pass now runs with `-fno-delayed-template-parsing`; header
   dumps keep MSVC's delayed parsing, which MSVC-only headers rely on.
+- **A replay default-argument finding folds into its header copy on a MinGW
+  binary analysed in MSVC mode.** The replay names the function by an MSVC
+  decoration that the demangler does not read, so it had no overload to pair
+  on. It now pairs on the qualified name, but only when the header tier
+  reported a single overload of that name.

@@ -263,3 +263,48 @@ def test_default_argument_twins_pair_by_overload(header, replay) -> None:
     kept = drop_replay_twins([h_double, r_int, r_double])
     assert r_int in kept and h_double in kept
     assert r_double not in kept
+
+
+_DEFAULT_TWINS = [
+    (ChangeKind.PARAM_DEFAULT_VALUE_REMOVED, ChangeKind.PARAM_DEFAULT_VALUE_REMOVED),
+    (ChangeKind.PARAM_DEFAULT_VALUE_CHANGED, ChangeKind.DEFAULT_ARGUMENT_CHANGED),
+]
+
+
+@pytest.mark.parametrize(("header", "replay"), _DEFAULT_TWINS)
+@pytest.mark.parametrize(
+    ("header_symbols", "replay_symbol", "paired"),
+    [
+        # The replay declaration's mangling is not demangled (an MSVC name on
+        # a MinGW binary): it has only its qualified name to key on.
+        (["_Z5da_fni"], "da_fn", True),
+        (["_ZN2ns1gEv"], "ns::g", True),
+        (["_ZNK1S1hEi"], "S::h", True),
+        (["_ZN1SclEi"], "S::operator()", True),
+        # Two header overloads of the name: no unambiguous partner.
+        (["_Z1fi", "_Z1fd"], "f", False),
+        # A different function never pairs.
+        (["_Z5da_fni"], "other", False),
+    ],
+)
+def test_default_argument_twins_fall_back_to_an_unambiguous_name(
+    header, replay, header_symbols: list[str], replay_symbol: str, paired: bool
+) -> None:
+    """A replay copy with no overload of its own pairs on its qualified name,
+    but only with the one header overload under that name (Windows CI,
+    2026-12-05: MinGW-built Itanium binary, MSVC-mode source replay)."""
+    headers = [_header(header, s) for s in header_symbols]
+    r = _replay(replay, replay_symbol)
+    kept = drop_replay_twins([*headers, r])
+    assert all(h in kept for h in headers)
+    assert (r not in kept) == paired
+
+
+@pytest.mark.parametrize(("header", "replay"), _DEFAULT_TWINS)
+def test_a_replay_copy_naming_its_overload_never_falls_back(header, replay) -> None:
+    """``f(double)`` reported by the replay must not pair with the header's
+    lone ``f(int)`` through the name fallback."""
+    h_int = _header(header, "_Z1fi")
+    r_double = _replay(replay, "f", demangled_symbol="f(double)")
+    kept = drop_replay_twins([h_int, r_double])
+    assert h_int in kept and r_double in kept
