@@ -74,7 +74,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from ...model import AbiSnapshot
-    from ...workflows.dump.request import ResolvedDumpRequest
+
+from ...workflows.dump.cache.background_store import background_stores
+from ...workflows.dump.request import ResolvedDumpRequest
 
 __all__ = [
     "execute_and_write_dump_cli_run",
@@ -275,27 +277,29 @@ def execute_and_write_dump_cli_run(
     attached the identical value there for execution's own use).
     """
     exec_resolved = _with_run_output(exec_resolved, output)
-    with _exclusion_scope(include_dependencies, header_roots):
-        snap = execute_dump_cli_run(exec_resolved, notify=notify)
-
-    stamp_provenance(snap, git_tag=git_tag, build_id=build_id, no_git=no_git)
-    write_snapshot_output(
-        snap,
-        output,
-        build_info,
-        sources,
-        build_config,
-        collect_mode,
-        extractor=header_backend,
-        depth=requested_depth,
-        include_dependencies=include_dependencies,
-        header_roots=header_roots,
-        clang_bin=clang_bin,
-        snapshot_compression=snapshot_compression,
-        public_headers=public_headers,
-        public_header_dirs=public_header_dirs,
-        build_config_explicit=build_config_explicit,
-    )
+    # The cache entry is written in a forked child while this process writes
+    # the output (`background_store`); the scope waits for it on the way out.
+    with background_stores():
+        with _exclusion_scope(include_dependencies, header_roots):
+            snap = execute_dump_cli_run(exec_resolved, notify=notify)
+        stamp_provenance(snap, git_tag=git_tag, build_id=build_id, no_git=no_git)
+        write_snapshot_output(
+            snap,
+            output,
+            build_info,
+            sources,
+            build_config,
+            collect_mode,
+            extractor=header_backend,
+            depth=requested_depth,
+            include_dependencies=include_dependencies,
+            header_roots=header_roots,
+            clang_bin=clang_bin,
+            snapshot_compression=snapshot_compression,
+            public_headers=public_headers,
+            public_header_dirs=public_header_dirs,
+            build_config_explicit=build_config_explicit,
+        )
 
 
 def execute_and_write_header_only_dump_cli_run(

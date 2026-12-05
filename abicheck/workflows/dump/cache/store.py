@@ -29,6 +29,7 @@ from ....extract.cache_dep_manifest import DepManifest
 from ....model.execution_cache_scoped import DiskCache
 from ....storage.cache_integrity import DEPS_SUFFIX
 from . import declaring_headers
+from .background_store import run_store, wait_for_pending_stores
 
 if TYPE_CHECKING:
     from ....model import AbiSnapshot
@@ -92,6 +93,7 @@ def _lookup_key(key: str, binary_path: Path, subdir: str = "") -> AbiSnapshot | 
         return None
     from ... import memory_trace
 
+    wait_for_pending_stores()  # an entry still being written in a child
     started = time.monotonic()
     # Traced: on a hit this load replaces the whole dump, so without it
     # `ABICHECK_MEMORY_TRACE` would see none of a warm run's `dump.*` marks.
@@ -211,7 +213,9 @@ def _store_key(
 
     with memory_trace.phase("dump.cache.store"):
         SNAPSHOT_DISK_CACHE.store(
-            lambda: _write_entry(snap, key, binary_path, subdir, deps=deps)
+            lambda: run_store(
+                lambda: _write_entry(snap, key, binary_path, subdir, deps=deps)
+            )
         )
 
 
