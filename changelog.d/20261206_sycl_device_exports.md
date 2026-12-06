@@ -41,3 +41,7 @@
   `integration.yml`) installs the pinned DPC++ compiler with
   `scripts/install_dpcpp.sh` and runs the real-icpx SYCL tests, now also
   covering a `device_global` resize and a withdrawn queue-overload family.
+- abiforge's `run/sycl_dpcpp.py` builds the SYCL edits with the real DPC++
+  compiler, judges them against declared ground truth, and runs a consumer
+  built against the old library with the new one on the OpenCL CPU device
+  (execution oracle). `tests/test_sycl_icpx.py` drives it.

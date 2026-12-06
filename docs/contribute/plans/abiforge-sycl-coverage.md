@@ -114,10 +114,13 @@ on `c_elf`'s `elf.sycl_props` role with a plain C compiler, in the same
 layout. A changed specialization-constant default (`specialization_id<int> S{1}` →
 `{5}`) is now `sycl_spec_constant_default_changed`; the new offload driver's
 per-target sections are read as before. A `SYCL_EXTERNAL` function dropped
-from `SYCL/exported symbols` is `sycl_device_export_removed`. Next: the `dpcpp` toolchain in `Config` so these
-pairs run as corpus cells instead of by hand. `tests/test_sycl_icpx.py`
-(`integration`, skipped without `icpx`) builds these edits with the real
-compiler and checks each finding.
+from `SYCL/exported symbols` is `sycl_device_export_removed`. `abiforge/run/sycl_dpcpp.py` holds these edits with
+their ground truth and builds each with icpx: the checker's SYCL kinds and
+verdict are judged against it, and where an edit declares one, a consumer
+built against the old library runs with the new one on the OpenCL CPU device
+(the execution oracle; a removed `SYCL_EXTERNAL` export really fails the
+consumer's program build). `tests/test_sycl_icpx.py` runs every edit; CI's
+`sycl-dpcpp` job installs the compiler (`scripts/install_dpcpp.sh`).
 
 ## Configuration space (from the DPC++ and SYCL 2020 documents)
 
