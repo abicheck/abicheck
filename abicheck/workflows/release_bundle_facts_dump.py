@@ -99,6 +99,8 @@ def dump_release_bundle_facts(
     )
     from ..errors import ReleaseOperandContentError
     from ..extract.unparseable_header_memo import unparseable_header_scope
+    from ..model.performance import current_performance_profile, tuning_for
+    from ..storage.acyclic_json import gc_relaxed
     from .bundle_facts_library_overrides import resolve_release_interfaces
     from .extraction import ast_acquisition_scope, load_build_config
     from .no_baseline_set import (
@@ -178,7 +180,13 @@ def dump_release_bundle_facts(
 
         # The members share one header tree: their header searches and
         # header-graph bisections are shared, as a release comparison's are.
+        # The relaxed collector covers the release-level work too (public
+        # surface, finishing, writing), not only each member's extraction:
+        # gaps between member scopes ran the default thresholds, and full
+        # collections over the retained snapshots cost a cold oneDAL dump
+        # ~20 s.
         with (
+            gc_relaxed(tuning_for(current_performance_profile()).relaxed_gc),
             ast_acquisition_scope(),
             header_graph_bisection_scope(),
             unparseable_header_scope(),
