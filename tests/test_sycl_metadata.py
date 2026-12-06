@@ -490,6 +490,10 @@ _NEEDS_CC = pytest.mark.skipif(
         (["libacpp-rt.so", "libacpp-rt.so.25.10.0"], "25.10.0"),
         (["libsycl.so"], ""),  # no versioned file: no fact
         (["libsycl.so", "libsycl-preview.so.9.0.0"], ""),  # another library
+        # The detected implementation's file only: AdaptiveCpp beside DPC++
+        # is not DPC++'s version.
+        (["libsycl.so.8", "libacpp-rt.so.25.10.0"], "8"),
+        (["libsycl.so", "libacpp-rt.so.25.10.0"], ""),
     ],
 )
 def test_runtime_version_from_the_versioned_file(
@@ -558,3 +562,23 @@ def test_runtime_and_driver_changes_are_reported(tmp_path: Path, monkeypatch) ->
         "libamdhip64.so.5",
         "libamdhip64.so.6",
     ) in found
+
+
+@pytest.mark.parametrize(
+    ("blob", "driver"),
+    [
+        (b"\0libOpenCL.so.1\0", "libOpenCL.so.1"),
+        # Back to back, sharing one NUL: neither hides the other.
+        (b"\0libamdhip64.so.5\0libamdhip64.so.6\0", None),
+        (b"\0libze_loader.so.1\0libOpenCL.so.1\0", None),
+        (b"\0libOpenCL.so.1\0libOpenCL.so.1\0", "libOpenCL.so.1"),
+        (b"xlibOpenCL.so.1\0", None),  # not a whole string
+        (b"\0libOpenCL.so.12x", None),
+    ],
+)
+def test_driver_sonames_are_read_as_whole_strings(tmp_path: Path, blob, driver) -> None:
+    from abicheck.extract.sycl_runtime_versions import plugin_driver_requirement
+
+    so = tmp_path / "libpi_x.so"
+    so.write_bytes(b"\x7fELF" + blob + b"pad")
+    assert plugin_driver_requirement(so) == driver

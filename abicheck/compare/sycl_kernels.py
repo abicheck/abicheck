@@ -222,14 +222,15 @@ def _lost_exports(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> list[
     images on both sides (the offload wrapper emits them in target order),
     image *i* is compared with image *i*. Otherwise the targets changed, which
     ``sycl_image_target_removed`` reports, and only a function no image exports
-    any more is lost. Nothing is decided when the new side lists no exports at
-    all (a snapshot from a reader without the exports fact).
+    any more is lost. Nothing is decided unless every new image carries an export list (an
+    empty one means it exports nothing); a snapshot from a reader without
+    the exports fact carries none.
     """
 
     def names(rows: list[dict[str, Any]]) -> list[set[str]]:
         return [set(r.get("exported_symbols") or ()) for r in rows]
 
-    if not any("exported_symbols" in r for r in new):
+    if not new or not all("exported_symbols" in r for r in new):
         return []
     before, after = names(old), names(new)
     if len(before) == len(after):

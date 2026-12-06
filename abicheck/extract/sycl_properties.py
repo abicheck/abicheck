@@ -232,7 +232,8 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
         if order:
             row["spec_defaults"] = _defaults(blob, order)
         row["kernels"].sort()
-        if "exported_symbols" in row:
-            row["exported_symbols"].sort()
+        # Always set on a read image: [] is "exports nothing" (a static
+        # build, or every SYCL_EXTERNAL gone), absent is "not read".
+        row["exported_symbols"] = sorted(row.get("exported_symbols", ()))
         rows.append(row)
     return rows

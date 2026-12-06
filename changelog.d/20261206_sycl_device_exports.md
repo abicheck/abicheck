@@ -7,9 +7,11 @@
   generates the edit on `c_elf` without a SYCL toolchain. Images are
   compared one to one when both sides have the same number; when the target
   set changed, only a function no image exports any more is reported.
-  Nothing is decided when the new side records no export list (built
-  without `-fsycl-allow-device-image-dependencies`, or a snapshot from an
-  older reader). Snapshots record the export list under its own optional
+  An image that exports nothing records an empty list,
+  so losing every export (or building without
+  `-fsycl-allow-device-image-dependencies`, which fails the importing
+  image's link the same way) is reported; nothing is decided against a
+  snapshot from an older reader, which records no list. Snapshots record the export list under its own optional
   extension fact `abicheck.elf_sycl_device_exports`; the extractor
   generation is now 133.
 

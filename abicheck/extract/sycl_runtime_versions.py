@@ -23,11 +23,16 @@ from pathlib import Path
 
 __all__ = ["plugin_driver_requirement", "runtime_version"]
 
-_RUNTIME_FILE = re.compile(
-    r"^(?:libsycl|libacpp-rt|libhipsycl-rt)\.so\.(\d+(?:\.\d+)*)$"
-)
+_RUNTIME_FILE = re.compile(r"^(libsycl|libacpp-rt|libhipsycl-rt)\.so\.(\d+(?:\.\d+)*)$")
+#: The runtime library names of each implementation ``parse_sycl_metadata``
+#: detects: another implementation's file beside it is not its version.
+_RUNTIME_STEMS = {
+    "dpcpp": frozenset({"libsycl"}),
+    "adaptivecpp": frozenset({"libacpp-rt", "libhipsycl-rt"}),
+}
+# The NULs are matched, not consumed: two SONAMEs back to back share one.
 _DRIVER = re.compile(
-    rb"\x00(lib(?:ze_loader|OpenCL|cuda|amdhip64|hsa-runtime64)\.so\.\d+)\x00"
+    rb"(?<=\x00)(lib(?:ze_loader|OpenCL|cuda|amdhip64|hsa-runtime64)\.so\.\d+)(?=\x00)"
 )
 
 
@@ -35,13 +40,19 @@ def _key(version: str) -> tuple[int, ...]:
     return tuple(int(p) for p in version.split("."))
 
 
-def runtime_version(lib_dir: Path) -> str:
-    """The runtime's ``major.minor.patch`` from its versioned file name."""
+def runtime_version(lib_dir: Path, implementation: str = "") -> str:
+    """The runtime's ``major.minor.patch`` from its versioned file name, read
+    only from *implementation*'s runtime files when one is named."""
     try:
         names = [entry.name for entry in lib_dir.iterdir()]
     except OSError:
         return ""
-    versions = [m.group(1) for n in names if (m := _RUNTIME_FILE.match(n))]
+    stems = _RUNTIME_STEMS.get(implementation)
+    versions = [
+        m.group(2)
+        for n in names
+        if (m := _RUNTIME_FILE.match(n)) and (stems is None or m.group(1) in stems)
+    ]
     if not versions:
         return ""
     # libsycl.so.9 and libsycl.so.9.0.0 name one runtime: take the longest

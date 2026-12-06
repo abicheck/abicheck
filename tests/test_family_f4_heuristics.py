@@ -123,7 +123,10 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # castxml bare-leaf declaration from its own mangling.
     # 51: plus compare/live_member_scopes' `_Z` test, reading a member
     # function's record scope from its own Itanium mangling.
-    "grammar": 51,
+    # 52: plus compare/sycl_kernels' unnameable-kernel test: an Itanium
+    # local-entity typeinfo name (_ZTSZ) or the DPC++ runtime's own
+    # sycl::_V1::detail mangling -- mangling grammar, not a naming guess.
+    "grammar": 52,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved
@@ -145,7 +148,10 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # __sanitizer_cov_ user-callback carve-out) -- names the toolchain defines.
     # 26: plus compare/toolchain_flags' vector-math library selection flags
     # (-mveclibabi=, -fveclib=), the compiler's own flag spelling.
-    "platform": 26,
+    # 28: plus compare/sycl_runtime_objects' DPC++ runtime SONAME (libsycl)
+    # and the mangled sycl::_V1::detail objects its headers instantiate --
+    # names the SYCL runtime defines.
+    "platform": 28,
     # 9: main replaced the two fnmatch frozen-namespace matchers with one
     # policy.frozen_namespace helper.
     "user_rule": 9,

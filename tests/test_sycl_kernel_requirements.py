@@ -79,7 +79,8 @@ BASE = {
             },
         ),
         ({"exports": ("_Z1z", "_Z1a")}, {"exported_symbols": ["_Z1a", "_Z1z"]}),
-        ({"exports": ()}, {"exported_symbols": None}),
+        # A read image always carries its list: [] is "exports nothing".
+        ({"exports": ()}, {"exported_symbols": []}),
         (
             {"globals_": {}, "spec": {}},
             {"device_globals": None, "spec_constants": None, "spec_defaults": None},
@@ -241,6 +242,10 @@ EXPORT_GONE = "sycl_device_export_removed"
         ({"exported_symbols": ["f"]}, {"exported_symbols": ["f", "g"]}, []),
         # A new side with no export list at all (an older reader) decides nothing.
         ({"exported_symbols": ["f"]}, {}, []),
+        # An empty list is read: every export gone (or dynamic linking off,
+        # which fails the importing image's link the same way).
+        ({"exported_symbols": ["f", "g"]}, {"exported_symbols": []}, [EXPORT_GONE] * 2),
+        ({"exported_symbols": []}, {"exported_symbols": []}, []),
     ],
 )
 def test_inventory_change_iff_reported(old, new, expected):
