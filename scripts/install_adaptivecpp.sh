@@ -7,7 +7,8 @@
 set -euo pipefail
 PREFIX="${1:-/opt/acpp}"
 VERSION="25.10.0"
-if [ -x "$PREFIX/bin/acpp" ] && [ -e "$PREFIX/conda-meta" ] && ls "$PREFIX/conda-meta" | grep -q "^adaptivecpp-$VERSION-"; then
+installed=("$PREFIX/conda-meta/adaptivecpp-$VERSION-"*.json)
+if [ -x "$PREFIX/bin/acpp" ] && [ -e "${installed[0]}" ]; then
   echo "$PREFIX/bin"; exit 0
 fi
 work="$(mktemp -d)"
