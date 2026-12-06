@@ -107,7 +107,7 @@
       "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
       "abicheck/extract/headers/castxml/clang_semantics.py": "26044d7dc1009674fbc307d9e4234c3403421a7c6f0b3b4fda2c577db1d73d04",
       "abicheck/extract/headers/castxml/clang_semantics_join.py": "62cbd8d821dcbf0296a0745df4a5768a4c0c6801e08ccc6cd5a94ed20b529902",
-      "abicheck/extract/headers/castxml/context.py": "22dc60f14f27f74252636fd54c2eaa7750585a5f4e208358d28c7d701b7e32e9",
+      "abicheck/extract/headers/castxml/context.py": "774087fb94fc93435784bbf4c8d12f5a1d6c0292dcb3fbd73ffbb4bb2a7d2e3e",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "1480218726fc8db4dd5aa7bb925920f1427b6571f74dcc8b43a5657d87eedc9c",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
       "abicheck/extract/headers/castxml/deduced_returns.py": "f4057c5faa6bc3d847e3d3328c01dd2fe1bcc80155a1f1b61a1d5f858c63a325",
@@ -120,7 +120,7 @@
       "abicheck/extract/headers/castxml/functions.py": "9409983e514c2e091df605af8fa577b28af4f26f1ee21639593ed70671d62972",
       "abicheck/extract/headers/castxml/hidden_declarations.py": "500abf62faa042e1c33a3ef3897557e263f0c7b1060b60c323d8d34895f5b057",
       "abicheck/extract/headers/castxml/inline_variables.py": "60ee92e7a810d81f113a6f5fb4f218ea6287258948dc9a838fbdef37ef37ea32",
-      "abicheck/extract/headers/castxml/location.py": "d7b6b3e5e8e0f4611313ac59631493110f910fc7329bf6b3941169bc1857f19b",
+      "abicheck/extract/headers/castxml/location.py": "74194cd6acfee35170fbf908d0c14d320be46d46cde3b16a11ab2bb88b2dab0f",
       "abicheck/extract/headers/castxml/names.py": "038abc55f72f11185c0a5ec48d57bff95a1ab894380f7978b6187cd76b044796",
       "abicheck/extract/headers/castxml/out_of_line_inline.py": "4d92c0a7efb2d9fc4ec9a70406dd3a40b6cfd2226dc4841794fd0ca23119e2de",
       "abicheck/extract/headers/castxml/pack_index_parameters.py": "267cd86691403cef681ec28e6b7c0c0820a99349a828f616435a5e729a7ded9a",
@@ -286,9 +286,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "a9986647b46a5eddf3d74d92205defb10ce25c8d8b9cdbe2c2afc60fac262cb9",
+    "fingerprint": "318364774fd177642b5ceab70875e7e7248d753d5a4fec2d343accadff905c27",
     "generation": 131,
-    "reason": "clang syntax-only probe for the header-graph bisection; same facts"
+    "reason": "memoize the beside-a-public-header check per parse; same answers"
   },
   "resolver": {
     "files": {
