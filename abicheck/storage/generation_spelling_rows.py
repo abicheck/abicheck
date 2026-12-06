@@ -796,5 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     130: GenerationSpellingChange("Re-dump for the combined C++ callable evidence."),
     131: GenerationSpellingChange("Re-dump pack-selected C and C++ returns."),
     132: GenerationSpellingChange("Re-dump for SYCL AOT and kernel requirements."),
-    133: GenerationSpellingChange("Re-dump for SYCL device exports."),
+    133: GenerationSpellingChange("Re-dump for SYCL exports and runtime facts."),
 }

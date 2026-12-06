@@ -4463,6 +4463,24 @@
   "verdict_max": "COMPATIBLE_WITH_RISK",
   "observable": true
  },
+ "sycl_runtime_version_changed|c_sycl_rt": {
+  "expected": [
+   "SYCL_RUNTIME_VERSION_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE",
+  "verdict_max": "COMPATIBLE",
+  "observable": true
+ },
+ "sycl_backend_driver_req_changed|c_sycl_rt": {
+  "expected": [
+   "SYCL_BACKEND_DRIVER_REQ_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE_WITH_RISK",
+  "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
+ },
  "sycl_implementation_changed|c_sycl_rt": {
   "expected": [
    "SONAME_BUMP_RECOMMENDED",

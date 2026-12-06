@@ -87,12 +87,12 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `elf_machine_changed` | BREAKING | 0 | 0 | 0 |
 | `elf_osabi_changed` | RISK | 0 | 0 | 0 |
 | `executable_stack_removed` | COMPATIBLE | 2 | 0 | 0 |
-| `exported_object_alignment_reduced` | RISK | 0 | 0 | 6 |
+| `exported_object_alignment_reduced` | RISK | 0 | 0 | 7 |
 | `func_added` | COMPATIBLE | 9 | 0 | 11 |
 | `func_added_elf_only` | COMPATIBLE | 0 | 0 | 0 |
 | `func_export_added` | COMPATIBLE | 2 | 0 | 0 |
 | `func_language_linkage_changed` | BREAKING | 1 | 0 | 0 |
-| `func_removed` | BREAKING | 15 | 1 | 29 |
+| `func_removed` | BREAKING | 15 | 1 | 30 |
 | `func_removed_elf_only` | BREAKING | 5 | 0 | 10 |
 | `func_visibility_changed` | BREAKING | 2 | 0 | 3 |
 | `func_visibility_protected_changed` | RISK | 1 | 0 | 0 |
@@ -159,9 +159,9 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `sycl_image_coverage_unknown` | COMPATIBLE | 0 | 0 | 1 |
 | `sycl_image_packaging_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `sycl_image_target_removed` | BREAKING | 0 | 0 | 1 |
-| `sycl_kernel_aspect_required` | BREAKING | 0 | 0 | 1 |
+| `sycl_kernel_aspect_required` | BREAKING | 0 | 0 | 2 |
 | `sycl_kernel_launch_size_required` | BREAKING | 0 | 0 | 1 |
-| `sycl_kernel_removed` | RISK | 0 | 0 | 1 |
+| `sycl_kernel_removed` | RISK | 0 | 0 | 3 |
 | `sycl_overload_set_removed` | BREAKING | 1 | 0 | 0 |
 | `sycl_spec_constant_default_changed` | RISK | 0 | 0 | 1 |
 | `sycl_spec_constant_removed` | RISK | 0 | 0 | 1 |
@@ -227,7 +227,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_renamed` | API_BREAK | 1 | 0 | 1 |
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 0 |
-| `func_params_changed` | BREAKING | 5 | 1 | 22 |
+| `func_params_changed` | BREAKING | 5 | 1 | 23 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 0 |
 | `func_return_changed` | BREAKING | 5 | 0 | 10 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |

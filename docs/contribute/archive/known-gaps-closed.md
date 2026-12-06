@@ -16,6 +16,10 @@ re-verification status line (2026-10-09, `456989f`). Do not re-open an
 entry from here without reproducing it on current `main`; record a new
 gap on the main page instead.
 
+### Two SYCL kinds had a detector but no extractor (closed 2026-12-06)
+
+`sycl_runtime_version_changed` and `sycl_backend_driver_req_changed` were compared but never extracted. `abicheck/extract/sycl_runtime_versions.py` now reads the runtime version from its versioned file (`libsycl.so.9.0.0`, `libacpp-rt.so.<…>`) and each plugin's driver requirement from the driver SONAME it `dlopen`s (`libze_loader.so.1`, `libOpenCL.so.1`, `libcuda.so.1`, `libamdhip64.so.N`). Checked on a real DPC++ 2026.2 tree. Regression: `tests/test_sycl_metadata.py::test_runtime_and_driver_changes_are_reported`.
+
 ### Source-replay twins disagree on the verdict (closed 2026-12-05)
 
 A changed default argument read COMPATIBLE at L2 (`param_default_value_changed`) and API_BREAK at L4 (`default_argument_changed`), and an added default was flagged at L4 too. Closed by ADR-030's 2026-12-05 amendment: replay classifies each defaulted parameter as the header tier does. `concept_tightened` / `concept_constraint_changed` remains an unequal twin by design, because the RISK kind is the classifier's reading of an opaque constraint, which source evidence refines. Regression tests: `tests/test_source_default_argument_semantics.py`, `tests/test_changekind_decision_catalog.py::test_source_evidence_never_escalates_a_restated_fact`.
