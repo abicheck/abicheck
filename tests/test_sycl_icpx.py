@@ -32,9 +32,11 @@ void scale(queue &q, float *p, size_t n) {{
 }}
 {reduce}
 """
+# A kernel a consumer can name: its name type is declared at namespace scope
+# (as a public header would); one declared inside a function is local.
 _REDUCE = (
-    "void reduce(queue &q, float *p) "
-    "{ q.single_task<class sy_reduce>([=]{ p[0] += 1; }).wait(); }"
+    "class sy_reduce;\nvoid reduce(queue &q, float *p) "
+    "{ q.single_task<sy_reduce>([=]{ p[0] += 1; }).wait(); }"
 )
 _ND = {
     "range": "nd_range<1>(n, 32)",
@@ -125,6 +127,41 @@ def test_edit_yields_its_sycl_finding(tmp_path, case):
     assert {k for k in kinds if k.startswith("sycl_")} == {kind}
     # The runtime headers' per-kernel objects move with every kernel edit.
     assert "exported_object_alignment_reduced" not in kinds
+
+
+def test_unnamed_lambda_kernel_rename_is_not_a_removal(tmp_path):
+    """A host signature change renames the unnamed-lambda kernel inside it;
+    the host finding stands, no kernel a consumer could name was lost."""
+    old = {
+        "reduce": "void reduce(queue &q, float *p) { q.single_task([=]{ p[0] += 1; }).wait(); }"
+    }
+    new = {
+        "reduce": "void reduce(queue &q, double *p) { q.single_task([=]{ p[0] += 1; }).wait(); }"
+    }
+    kinds = _kinds(tmp_path, old, new)
+    assert "sycl_kernel_removed" not in kinds
+    assert kinds & {"func_removed", "func_params_changed"}
+
+
+def test_double_capture_requires_fp64(tmp_path):
+    """A kernel that starts computing in double now needs the fp64 aspect."""
+    old = {"body": "p[it] = p[it] * 2.0f;"}
+    new = {"body": "p[it] = (float)(p[it] / 3.0);"}
+    kinds = _kinds(tmp_path, old, new)
+    assert {k for k in kinds if k.startswith("sycl_")} == {
+        "sycl_kernel_aspect_required"
+    }
+
+
+def test_kernel_named_inside_a_function_is_not_consumer_visible(tmp_path):
+    """``single_task<class K>`` inside a function declares a local K."""
+    local = "void reduce(queue &q, float *p) { q.single_task<class sy_local>([=]{ p[0] += 1; }).wait(); }"
+    kinds = _kinds(
+        tmp_path,
+        {"reduce": local},
+        {"reduce": "void reduce(queue &q, float *p) { p[0] += 1; }"},
+    )
+    assert "sycl_kernel_removed" not in kinds
 
 
 def test_static_device_code_exports_nothing(tmp_path):

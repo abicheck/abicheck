@@ -461,37 +461,100 @@ class TestSyclMetadataModel:
         assert m[("ur", "cuda")] is ur
 
 
-@pytest.mark.known_gap_canary
-@pytest.mark.skipif(
-    not sys.platform.startswith("linux"), reason="cc must build an ELF plugin"
-)
-def test_known_gap_runtime_and_driver_versions_not_extracted(
-    tmp_path: Path, monkeypatch
-) -> None:
-    """Pins docs/contribute/known-gaps.md: the extractor leaves runtime_version
-    and min_driver_version unset, even for a versioned runtime beside a plugin."""
-    monkeypatch.delenv("SYCL_PI_PLUGINS_DIR", raising=False)
-    monkeypatch.delenv("SYCL_UR_ADAPTERS_DIR", raising=False)
-    if shutil.which("cc") is None:
-        pytest.skip("needs a C compiler to build the plugin")
-    (tmp_path / "libsycl.so.8").write_bytes(b"")
+def _plugin(path: Path, *strings: str) -> None:
+    body = "int piPluginInit(void) { return 0; }\n" + "".join(
+        f'__attribute__((used)) static const char s{i}[] = "{t}";\n'
+        for i, t in enumerate(strings)
+    )
     subprocess.run(
-        [
-            "cc",
-            "-shared",
-            "-fPIC",
-            "-x",
-            "c",
-            "-",
-            "-o",
-            str(tmp_path / "libpi_opencl.so"),
-        ],
-        input="int piPluginInit(void) { return 0; }\n",
+        ["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", str(path)],
+        input=body,
         text=True,
         check=True,
     )
+
+
+_NEEDS_CC = pytest.mark.skipif(
+    not sys.platform.startswith("linux") or shutil.which("cc") is None,
+    reason="cc must build an ELF plugin",
+)
+
+
+@_NEEDS_CC
+@pytest.mark.parametrize(
+    ("files", "version"),
+    [
+        (["libsycl.so", "libsycl.so.9", "libsycl.so.9.0.0"], "9.0.0"),
+        (["libsycl.so.8"], "8"),
+        (["libsycl.so.10.0.0", "libsycl.so.9.2.1"], "10.0.0"),  # numeric, not text
+        (["libacpp-rt.so", "libacpp-rt.so.25.10.0"], "25.10.0"),
+        (["libsycl.so"], ""),  # no versioned file: no fact
+        (["libsycl.so", "libsycl-preview.so.9.0.0"], ""),  # another library
+    ],
+)
+def test_runtime_version_from_the_versioned_file(
+    tmp_path: Path, monkeypatch, files, version
+) -> None:
+    monkeypatch.delenv("SYCL_PI_PLUGINS_DIR", raising=False)
+    monkeypatch.delenv("SYCL_UR_ADAPTERS_DIR", raising=False)
+    for name in files:
+        (tmp_path / name).write_bytes(b"")
     meta = parse_sycl_metadata(tmp_path)
-    assert meta is not None and meta.implementation == "dpcpp"
-    assert [p.library for p in meta.plugins] == ["libpi_opencl.so"]
-    assert meta.runtime_version == ""
-    assert meta.plugins[0].min_driver_version is None
+    assert meta is not None
+    assert meta.runtime_version == version
+
+
+@_NEEDS_CC
+@pytest.mark.parametrize(
+    ("strings", "driver"),
+    [
+        (("libze_loader.so.1",), "libze_loader.so.1"),
+        (("libOpenCL.so.1", "clGetPlatformIDs"), "libOpenCL.so.1"),
+        (("libcuda.so.1",), "libcuda.so.1"),
+        (("libamdhip64.so.6",), "libamdhip64.so.6"),
+        ((), None),  # names no driver
+        (("libOpenCL.so",), None),  # unversioned: not a driver interface
+        (("libze_loader.so.1", "libcuda.so.1"), None),  # two drivers
+        (("libamdhip64.so.5", "libamdhip64.so.6"), None),  # two majors
+    ],
+)
+def test_plugin_driver_requirement_from_its_dlopen_name(
+    tmp_path: Path, monkeypatch, strings, driver
+) -> None:
+    monkeypatch.delenv("SYCL_PI_PLUGINS_DIR", raising=False)
+    monkeypatch.delenv("SYCL_UR_ADAPTERS_DIR", raising=False)
+    (tmp_path / "libsycl.so.8").write_bytes(b"")
+    _plugin(tmp_path / "libpi_opencl.so", *strings)
+    meta = parse_sycl_metadata(tmp_path)
+    assert meta is not None
+    assert [p.min_driver_version for p in meta.plugins] == [driver]
+
+
+@_NEEDS_CC
+def test_runtime_and_driver_changes_are_reported(tmp_path: Path, monkeypatch) -> None:
+    """Two live runtime trees through the detector: both kinds, which the
+    extractor could not produce before (formerly a known gap)."""
+    from abicheck.diff_sycl import _diff_sycl
+    from abicheck.model import AbiSnapshot
+
+    monkeypatch.delenv("SYCL_PI_PLUGINS_DIR", raising=False)
+    monkeypatch.delenv("SYCL_UR_ADAPTERS_DIR", raising=False)
+    snaps = []
+    for side, (version, driver) in {
+        "old": ("8.0.0", "libamdhip64.so.5"),
+        "new": ("9.0.0", "libamdhip64.so.6"),
+    }.items():
+        tree = tmp_path / side
+        tree.mkdir()
+        (tree / f"libsycl.so.{version}").write_bytes(b"")
+        _plugin(tree / "libpi_hip.so", driver)
+        snap = AbiSnapshot(library="libsy.so", version=side)
+        snap.sycl = parse_sycl_metadata(tree)
+        snaps.append(snap)
+    found = {(c.kind.value, c.old_value, c.new_value) for c in _diff_sycl(*snaps)}
+    assert ("sycl_runtime_version_changed", "8.0.0", "9.0.0") in found
+    assert (
+        "sycl_backend_driver_req_changed",
+        "libamdhip64.so.5",
+        "libamdhip64.so.6",
+    ) in found

@@ -43,6 +43,26 @@ _ASPECTS = {
 }
 
 
+# A kernel a consumer can name: ``get_kernel_id<Name>()`` needs a type the
+# consumer can spell. A local type (``_ZTSZ…``: a lambda or class declared in
+# a function, the unnamed-lambda kernels ``-fsycl-unnamed-lambda`` names after
+# their enclosing function, and a named kernel declared inside a function
+# body) and the runtime's own ``sycl::_V1::detail``
+# wrappers around one cannot be spelled outside the library, so their
+# disappearance — a rename whenever the enclosing function's signature
+# changes — loses nothing a consumer reached.
+_UNNAMEABLE = (
+    "_ZTSZ",
+    "_ZTSN4sycl3_V16detail",
+    "_ZN4sycl3_V16detail",
+    "_ZNK4sycl3_V16detail",
+)
+
+
+def _nameable(kernel: str) -> bool:
+    return not kernel.startswith(_UNNAMEABLE)
+
+
 def _names(aspects: set[int]) -> str:
     return ", ".join(_ASPECTS.get(a, str(a)) for a in sorted(aspects)) or "none"
 
@@ -162,7 +182,9 @@ def _compare_inventory(
         k for r in new for k in r.get("kernels", [])
     }
     changes += [
-        make_change(ChangeKind.SYCL_KERNEL_REMOVED, symbol=k) for k in sorted(gone)
+        make_change(ChangeKind.SYCL_KERNEL_REMOVED, symbol=k)
+        for k in sorted(gone)
+        if _nameable(k)
     ]
     # A SYCL_EXTERNAL function another device image links against: gone, that
     # image fails to link at program build. Decided only when the new side

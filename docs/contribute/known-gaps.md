@@ -130,11 +130,6 @@ dependency walk and debug roots to every member. No open gap remains.
 
 ### Report and detector coverage
 
-#### Two SYCL kinds have a detector but no extractor: `sycl_runtime_version_changed`, `sycl_backend_driver_req_changed` (2026-12-06)
-
-**Status (2026-12-06): OPEN.** `diff_sycl.py` compares `SyclMetadata.runtime_version` and each plugin's `min_driver_version`, but `parse_sycl_metadata` (`abicheck/sycl_metadata.py`) never sets either; only a stored snapshot that carries them can produce the findings, so a live dump of two runtime trees never reports a runtime or driver-requirement change. The abiforge corpus therefore cannot generate either kind (`docs/contribute/plans/abiforge-sycl-coverage.md`). Closing it needs a runtime-version source (the `libsycl.so.N` SONAME or the runtime's version string) and a driver-requirement source per backend. `false-clean`. Owner: `abicheck/sycl_metadata.py`.
-<!-- canary: tests/test_sycl_metadata.py::test_known_gap_runtime_and_driver_versions_not_extracted -->
-
 #### castxml records no `volatile` qualifier on a member function (2026-11-08)
 
 **Status (2026-11-08): OPEN.** `int touch() volatile;` mangles as `_ZNV...` and DWARF (generation 45) records `is_volatile=True`, but the castxml header lane records `is_volatile=False`, so a dropped or added `volatile` on a method is seen only through the mangled-name change (`func_removed` + `func_added`), not `func_cv_changed`. Owner: `extract/headers/castxml/functions.py`.

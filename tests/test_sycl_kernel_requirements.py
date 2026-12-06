@@ -181,6 +181,22 @@ EXPORT_GONE = "sycl_device_export_removed"
     ("old", "new", "expected"),
     [
         ({"kernels": ["_ZTS1A", K]}, {"kernels": [K]}, [KERNEL_GONE]),
+        # An unnamed-lambda kernel is named after its enclosing function, so a
+        # signature change renames it; no consumer can name it (local type),
+        # nor the runtime's wrapper around it.
+        ({"kernels": ["_ZTSZ3runRiEUlvE_", K]}, {"kernels": [K]}, []),
+        (
+            {
+                "kernels": [
+                    "_ZTSN4sycl3_V16detail18RoundedRangeKernelIZ3runvEUlvE_EE",
+                    K,
+                ]
+            },
+            {"kernels": [K]},
+            [],
+        ),
+        # A namespace-scope kernel name declared in a function is still nameable.
+        ({"kernels": ["_ZTS9sy_reduce", K]}, {"kernels": [K]}, [KERNEL_GONE]),
         ({"kernels": [K]}, {"kernels": ["_ZTS1A", K]}, []),
         ({"device_globals": {"g": 4}}, {"device_globals": {"g": 8}}, [GLOBAL]),
         ({"device_globals": {"g": 4}}, {"device_globals": {"g": 4}}, []),

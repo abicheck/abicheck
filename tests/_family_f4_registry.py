@@ -169,6 +169,12 @@ EXEMPTION_REASONS: dict[str, str] = {
 #: exemption category (maintained by hand -- the completeness test says what
 #: to add or drop).
 HEURISTICS: dict[str, str] = {
+    # A kernel name a consumer cannot spell: an Itanium local entity (_ZTSZ)
+    # or the DPC++ runtime's sycl::_V1::detail namespace (compare/sycl_kernels).
+    "abicheck.compare.sycl_kernels::_nameable::affix.startswith:_UNNAMEABLE": "grammar",
+    # The DPC++ runtime's own namespace and SONAME (compare/sycl_runtime_objects).
+    "abicheck.compare.sycl_runtime_objects::_is_sycl_runtime::affix.startswith:'libsycl'": "platform",
+    "abicheck.compare.sycl_runtime_objects::is_sycl_runtime_header_object::affix.startswith:_PREFIXES": "platform",
     "abicheck.diff_build_config::detect_consumer_probe_rejected::affix.startswith:prefix": "own_format",
     "abicheck.diff_build_config::detect_consumer_probe_rejected::re:':\\\\d+(?::\\\\d+)?: error:'": "platform",
     # A member function's Itanium scope, naming the record whose members

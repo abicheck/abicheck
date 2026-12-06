@@ -1823,8 +1823,11 @@ MAP_SEED = Seed(
 # siblings are plain C shared objects: they model the distribution's
 # inventory, which is what a dump reads, not device execution. Gated: only
 # operators naming ``sy.gate`` apply.
+# The runtime's versioned file carries its version; the OpenCL plugin names
+# the driver it dlopens (a string, ``build.siblings``).
 SYCL_RUNTIME_SIBLINGS = (
-    "libsycl.so: runtimeAnchor\nlibpi_opencl.so: piPluginInit piextDeviceSelect"
+    "libsycl.so: runtimeAnchor\nlibsycl.so.9.0.0: runtimeAnchor\n"
+    "libpi_opencl.so: piPluginInit piextDeviceSelect libOpenCL.so.1"
 )
 SYCL_RT_SEED = Seed(
     name="c_sycl_rt",

@@ -15,3 +15,15 @@
   `getDeviceKernelInfo`'s local `Info` and its guard). Their address-derived
   alignment moved with every kernel edit; no consumer binds to them. The
   SYCL runtime library itself keeps them as its own surface.
+- `sycl_runtime_version_changed` and `sycl_backend_driver_req_changed` now
+  come from a live dump, not only from stored snapshots: the runtime version
+  is read from its versioned file (`libsycl.so.9.0.0`, `libacpp-rt.so.<…>`)
+  and each plugin's driver requirement from the driver SONAME it loads
+  (`libze_loader.so.1`, `libOpenCL.so.1`, `libcuda.so.1`, `libamdhip64.so.N`).
+  abiforge generates both edits on `c_sycl_rt`.
+- `sycl_kernel_removed` is no longer reported for a kernel no consumer can
+  name: an unnamed-lambda kernel (named after its enclosing function, so it
+  is renamed whenever that function's signature changes), a named kernel
+  declared inside a function body (a local type), or the SYCL runtime's own
+  `sycl::_V1::detail` wrapper kernels. A kernel named by a namespace-scope
+  type is reported as before.

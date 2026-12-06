@@ -99,8 +99,8 @@ SYCL_OPERATORS: tuple[EditOp, ...] = (
 
 _RT = "build.siblings"
 _GATE = "sy.gate"
-_RUNTIME = "libsycl.so: runtimeAnchor"
-_PLUGIN = "libpi_opencl.so: piPluginInit piextDeviceSelect"
+_RUNTIME = "libsycl.so: runtimeAnchor\nlibsycl.so.9.0.0: runtimeAnchor"
+_PLUGIN = "libpi_opencl.so: piPluginInit piextDeviceSelect libOpenCL.so.1"
 # A lookup that fails only for consumers that make it: a risk, never clean.
 _AT_MOST_RISK_FLOOR: dict[str, Any] = {
     "verdict_min": "COMPATIBLE_WITH_RISK",
@@ -171,6 +171,26 @@ SYCL_OPERATORS += (
         "installed one",
         expected=frozenset({"SYCL_PLUGIN_SEARCH_PATH_CHANGED"}),
         **_AT_MOST_RISK,
+    ),
+    _rt_op(
+        "sycl_runtime_version_changed",
+        _runtime(
+            "libsycl.so: runtimeAnchor\nlibsycl.so.10.0.0: runtimeAnchor", _PLUGIN
+        ),
+        "the runtime is now 10.0.0: informational, a break shows in the runtime "
+        "library's own symbols and types",
+        expected=frozenset({"SYCL_RUNTIME_VERSION_CHANGED"}),
+        **_COMPAT_ONLY,
+    ),
+    _rt_op(
+        "sycl_backend_driver_req_changed",
+        _runtime(
+            _RUNTIME, "libpi_opencl.so: piPluginInit piextDeviceSelect libOpenCL.so.2"
+        ),
+        "the OpenCL plugin now loads libOpenCL.so.2: a system with only the "
+        "older ICD loader has no backend",
+        expected=frozenset({"SYCL_BACKEND_DRIVER_REQ_CHANGED"}),
+        **_AT_MOST_RISK_FLOOR,
     ),
     _rt_op(
         "sycl_implementation_changed",
