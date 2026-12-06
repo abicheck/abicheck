@@ -86,6 +86,24 @@ def _precedence_key(fact: GraphFact) -> tuple[int, str, str]:
     )
 
 
+_JSON_SCALARS = (str, int, float, bool)
+
+
+def _json_copy(value: Any) -> Any:
+    """A deep copy of a JSON-shaped value (dicts, lists, scalars), several
+    times faster than :func:`copy.deepcopy` on the small ``attrs`` documents
+    every node, edge and fact copies on each encode and decode. Anything
+    else (a tuple, a set, an object) goes to :func:`copy.deepcopy`."""
+    kind = type(value)
+    if kind is dict:
+        return {k: _json_copy(v) for k, v in value.items()}
+    if kind is list:
+        return [_json_copy(v) for v in value]
+    if value is None or kind in _JSON_SCALARS:
+        return value
+    return copy.deepcopy(value)
+
+
 @dataclass(slots=True)
 class GraphFact:
     """One producer's contribution to a node/edge's ``attrs`` (ADR-046 D2).
@@ -105,7 +123,7 @@ class GraphFact:
             "confidence": self.confidence,
             # A deep copy, not `dict(...)`: a shallow copy shares every nested
             # value, so editing the returned document reached the fact itself.
-            "attrs": copy.deepcopy(self.attrs),
+            "attrs": _json_copy(self.attrs),
         }
 
     @classmethod
@@ -113,7 +131,7 @@ class GraphFact:
         return cls(
             producer=str(d.get("producer", "")),
             confidence=str(d.get("confidence", CONF_UNKNOWN)),
-            attrs=copy.deepcopy(dict(d.get("attrs", {}))),
+            attrs=_json_copy(dict(d.get("attrs", {}))),
         )
 
 
@@ -135,9 +153,9 @@ class FactConflict:
     def to_dict(self) -> dict[str, Any]:
         return {
             "key": self.key,
-            "winning_value": copy.deepcopy(self.winning_value),
+            "winning_value": _json_copy(self.winning_value),
             "winning_producer": self.winning_producer,
-            "losing_value": copy.deepcopy(self.losing_value),
+            "losing_value": _json_copy(self.losing_value),
             "losing_producer": self.losing_producer,
         }
 
@@ -145,9 +163,9 @@ class FactConflict:
     def from_dict(cls, d: dict[str, Any]) -> FactConflict:
         return cls(
             key=str(d.get("key", "")),
-            winning_value=copy.deepcopy(d.get("winning_value")),
+            winning_value=_json_copy(d.get("winning_value")),
             winning_producer=str(d.get("winning_producer", "")),
-            losing_value=copy.deepcopy(d.get("losing_value")),
+            losing_value=_json_copy(d.get("losing_value")),
             losing_producer=str(d.get("losing_producer", "")),
         )
 
@@ -267,11 +285,11 @@ class GraphNode:
             "id": self.id,
             "kind": self.kind,
             "label": self.label,
-            "attrs": copy.deepcopy(self.attrs),
+            "attrs": _json_copy(self.attrs),
             "provenance": self.provenance,
             "confidence": self.confidence,
             "facts": [f.to_dict() for f in self.facts],
-            "resolved": copy.deepcopy(self.resolved),
+            "resolved": _json_copy(self.resolved),
             "conflicts": [c.to_dict() for c in self.conflicts],
         }
 
@@ -303,7 +321,7 @@ class GraphNode:
             id=_normalize_if_decl_or_type(str(d["id"])),
             kind=str(d.get("kind", "file")),
             label=str(d.get("label", "")),
-            attrs=copy.deepcopy(dict(d.get("attrs", {}))),
+            attrs=_json_copy(dict(d.get("attrs", {}))),
             provenance=str(d.get("provenance", "")),
             confidence=str(d.get("confidence", CONF_UNKNOWN)),
             facts=[GraphFact.from_dict(f) for f in d.get("facts", [])],
@@ -371,9 +389,9 @@ class GraphEdge:
             "dst": self.dst,
             "provenance": self.provenance,
             "confidence": self.confidence,
-            "attrs": copy.deepcopy(self.attrs),
+            "attrs": _json_copy(self.attrs),
             "facts": [f.to_dict() for f in self.facts],
-            "resolved": copy.deepcopy(self.resolved),
+            "resolved": _json_copy(self.resolved),
             "conflicts": [c.to_dict() for c in self.conflicts],
             "occurrences": list(self.occurrences),
         }
@@ -390,7 +408,7 @@ class GraphEdge:
             kind=str(d.get("edge", d.get("kind", ""))),
             provenance=str(d.get("provenance", "")),
             confidence=str(d.get("confidence", CONF_UNKNOWN)),
-            attrs=copy.deepcopy(dict(d.get("attrs", {}))),
+            attrs=_json_copy(dict(d.get("attrs", {}))),
             facts=[GraphFact.from_dict(f) for f in d.get("facts", [])],
         )
         ensure_facts_and_resolve(edge)

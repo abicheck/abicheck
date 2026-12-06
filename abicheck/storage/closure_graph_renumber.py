@@ -43,11 +43,16 @@ _MARKER_HINTS = ("(lambda", "(unnamed", "(anonymous")
 
 
 def _strings(value: Any, out: list[str]) -> None:
+    """Every marker-bearing string of *value*, in document order. A string
+    without a marker hint is never rewritten (every marker pattern starts
+    with one of the hints), so neither the rewrite factory nor the rewrite
+    needs to see it."""
     if isinstance(value, str):
-        out.append(value)
+        if _hinted(value):
+            out.append(value)
     elif isinstance(value, dict):
         for key, item in value.items():
-            if isinstance(key, str):
+            if isinstance(key, str) and _hinted(key):
                 out.append(key)
             _strings(item, out)
     elif isinstance(value, list | tuple):
@@ -105,14 +110,16 @@ def renumber_graph(graph: Any, make_rewrite: RewriteFactory) -> Any:
     document = graph.to_dict()
     strings: list[str] = []
     _strings(document, strings)
-    if not any(_hinted(s) for s in strings):
+    if not strings:
         return graph
-    rewrite = make_rewrite(strings)
-    if rewrite is None:
+    make = make_rewrite(strings)
+    if make is None:
         return graph
-    rewritten = _rewrite(document, rewrite)
-    if rewritten == document:
+    # One rewrite per distinct marker-bearing string; the rest pass through.
+    changed = {s: new for s in dict.fromkeys(strings) if (new := make(s)) != s}
+    if not changed:
         return graph
+    rewritten = _rewrite(document, lambda text: changed.get(text, text))
     # Content-derived: recomputed from the renumbered nodes and edges.
     rewritten.pop("graph_id", None)
     rewritten.pop("indexes", None)

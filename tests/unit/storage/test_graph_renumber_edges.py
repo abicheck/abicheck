@@ -144,3 +144,75 @@ def test_carriers_for_a_name_that_is_no_member_are_refused() -> None:
         )
     # Refused before any member was written.
     assert store._objects == {}
+
+
+def _reference_renumber(graph, make_rewrite):
+    """The rewrite before it skipped marker-free strings: every string of
+    the document goes to the factory and through the rewrite, and the
+    result is compared whole."""
+    from abicheck.storage.closure_graph_renumber import _rewrite
+
+    document = graph.to_dict()
+    strings: list[str] = []
+
+    def walk(v):
+        if isinstance(v, str):
+            strings.append(v)
+        elif isinstance(v, dict):
+            for k, x in v.items():
+                strings.append(k)
+                walk(x)
+        elif isinstance(v, list | tuple):
+            for x in v:
+                walk(x)
+
+    walk(document)
+    rewrite = make_rewrite(strings)
+    if rewrite is None:
+        return graph
+    rewritten = _rewrite(document, rewrite)
+    if rewritten == document:
+        return graph
+    rewritten.pop("graph_id", None)
+    rewritten.pop("indexes", None)
+    return type(graph).from_dict(rewritten)
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_rewriting_only_marker_strings_matches_rewriting_every_string(seed) -> None:
+    import random
+
+    rng = random.Random(seed)
+    spellings = [
+        "plain",
+        _RAW,
+        _STRIPPED,
+        "(lambda:b.h:9:1)",
+        "(unnamed struct at /x/c.h:4:2)",
+        "(anonymous namespace)",
+        "f<(lambda:a.h:3:5), (lambda:a.h:7:1)>",
+    ]
+    nodes = [
+        GraphNode(
+            id=f"decl://n{i}<{rng.choice(spellings)}>",
+            kind="source_decl",
+            label=rng.choice(spellings),
+            attrs={rng.choice(spellings): rng.choice(spellings)},
+        )
+        for i in range(rng.randint(1, 6))
+    ]
+    edges = tuple(
+        GraphEdge(
+            src=rng.choice(nodes).id,
+            dst=rng.choice(nodes).id,
+            kind="decl_uses_type",
+            attrs={"t": rng.choice(spellings)},
+        )
+        for _ in range(rng.randint(0, 5))
+    )
+    flat = {("lambda", "a.h", 3, 5): 1} if rng.random() < 0.5 else {}
+    graph = _graph(*nodes, edges=edges)
+    got = renumber_graph(graph, graph_rewrite_factory(flat))
+    want = _reference_renumber(graph, graph_rewrite_factory(flat))
+    assert (got is graph) == (want is graph)
+    assert got.to_dict() == want.to_dict()
