@@ -83,6 +83,13 @@ def snapshot(
         sources,
         compiler=compiler,
     )
+    if snap.sycl is None:
+        # The public dump attaches the SYCL runtime inventory around the
+        # library (``try_attach_sycl_metadata``); the in-process ``dump``
+        # shortcut below does not, so attach it here the same way.
+        from abicheck.extract.metadata_attach import try_attach_sycl_metadata
+
+        try_attach_sycl_metadata(snap, so)
     if follow_deps:
         from abicheck.dependency_info import populate_dependency_info
 

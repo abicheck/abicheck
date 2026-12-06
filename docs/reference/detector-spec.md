@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (445 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (452 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -334,10 +334,14 @@ One row per `ChangeKind` (445 total). Columns fuse the verdict partition (`check
 | `suppression_reachability_unknown` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L1 | `suppression_reachability_unknown` | — |
 | `suppression_would_hide_public_break` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L1 | `suppression_would_hide_public_break` | — |
 | `sycl_backend_driver_req_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | unspecified | `sycl_backend_driver_req_changed` | — |
+| `sycl_device_global_size_changed` | breaking | `BREAKING` | `error` | L0 | `sycl_device_global_size_changed` | — |
 | `sycl_image_coverage_unknown` | informational | `COMPATIBLE` | `warning` | L0 | `sycl_image_coverage_unknown` | — |
 | `sycl_image_packaging_changed` | informational | `COMPATIBLE` | `warning` | L0 | `sycl_image_packaging_changed` | — |
 | `sycl_image_target_removed` | breaking | `BREAKING` | `error` | L0 | `sycl_image_target_removed` | — |
 | `sycl_implementation_changed` | breaking | `BREAKING` | `error` | unspecified | `sycl_implementation_changed` | — |
+| `sycl_kernel_aspect_required` | breaking | `BREAKING` | `error` | L0 | `sycl_kernel_aspect_required` | — |
+| `sycl_kernel_launch_size_required` | breaking | `BREAKING` | `error` | L0 | `sycl_kernel_launch_size_required` | — |
+| `sycl_kernel_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `sycl_kernel_removed` | — |
 | `sycl_overload_set_removed` | breaking | `BREAKING` | `error` | L0 | `sycl_overload_set_removed` | [case82](examples/case82_sycl_overload_set_removed.md) |
 | `sycl_pi_entrypoint_added` | addition | `COMPATIBLE` | `warning` | unspecified | `sycl_pi_entrypoint_added` | — |
 | `sycl_pi_entrypoint_removed` | breaking | `BREAKING` | `error` | unspecified | `sycl_pi_entrypoint_removed` | — |
@@ -346,6 +350,9 @@ One row per `ChangeKind` (445 total). Columns fuse the verdict partition (`check
 | `sycl_plugin_removed` | breaking | `BREAKING` | `error` | unspecified | `sycl_plugin_removed` | — |
 | `sycl_plugin_search_path_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | unspecified | `sycl_plugin_search_path_changed` | — |
 | `sycl_runtime_version_changed` | quality | `COMPATIBLE` | `warning` | unspecified | `sycl_runtime_version_changed` | — |
+| `sycl_spec_constant_default_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `sycl_spec_constant_default_changed` | — |
+| `sycl_spec_constant_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `sycl_spec_constant_removed` | — |
+| `sycl_spec_constant_size_changed` | breaking | `BREAKING` | `error` | L0 | `sycl_spec_constant_size_changed` | — |
 | `symbol_binding_became_unique` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `symbol_binding_became_unique` | — |
 | `symbol_binding_changed` | quality | `COMPATIBLE` | `warning` | L0 | `symbol_binding_changed` | [case27](examples/case27_symbol_binding_weakened.md) |
 | `symbol_binding_lost_unique` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `symbol_binding_lost_unique` | [case180](examples/case180_symbol_binding_lost_unique.md) |

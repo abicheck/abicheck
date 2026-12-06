@@ -294,6 +294,9 @@ _PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
     # c_elf / cxx_more: a link-level edit from symbols alone, a C type edit
     # under DWARF, a C++ hierarchy edit under headers.
     ("version_script_dropped", "c_elf", "clang", {"evidence": "binary"}),
+    # c_sycl_rt: the SYCL runtime directory beside the library, from the
+    # binary inventory alone.
+    ("sycl_plugin_removed", "c_sycl_rt", "gcc", {"evidence": "binary"}),
     ("union_member_retyped", "c_elf", "gcc", {"evidence": "dwarf"}),
     ("bases_reordered", "cxx_more", "gcc", {}),
     # c_elf_alt / cxx_alt: a reverse link edit from symbols alone, an

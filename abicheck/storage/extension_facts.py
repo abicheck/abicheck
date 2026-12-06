@@ -43,6 +43,7 @@ from .extension_fact_catalog import (
     CXX_TEMPLATE_DEFAULTS,
     ELF_RTTI_ACCESS,
     ELF_SYCL_IMAGES,
+    ELF_SYCL_KERNEL_REQUIREMENTS,
     ELF_VTT_ENTRIES,
     ENUM_USING_BINDINGS,
     EXPORT_READ,
@@ -361,6 +362,7 @@ def sync_model_extension_facts(snap: Any) -> None:
     if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
         for fact, value in (
             (ELF_SYCL_IMAGES, elf.sycl_images),
+            (ELF_SYCL_KERNEL_REQUIREMENTS, elf.sycl_kernel_requirements),
             (ELF_RTTI_ACCESS, elf.rtti_access),
         ):
             if value is None:
@@ -670,6 +672,11 @@ def apply_model_extension_facts(snap: Any) -> None:
             raise SnapshotError(
                 "snapshot's embedded SYCL image inventory is unreadable"
             )
+        kernels = read_extension_fact(snap, ELF_SYCL_KERNEL_REQUIREMENTS)
+        if kernels.status is FactStatus.PRESENT:
+            elf.sycl_kernel_requirements = kernels.value
+        elif kernels.status is not FactStatus.NOT_COLLECTED:
+            raise SnapshotError("snapshot's SYCL kernel requirements are unreadable")
         access = read_extension_fact(snap, ELF_RTTI_ACCESS)
         if access.status is FactStatus.PRESENT:
             elf.rtti_access = access.value

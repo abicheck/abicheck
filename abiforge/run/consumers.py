@@ -238,6 +238,17 @@ int main(void) {
 }
 """
 
+# c_sycl_rt: the library's own call. Its runtime siblings are an inventory a
+# device consumer would load; this host consumer only shows the library
+# itself still links and runs.
+_SY_CALL = r"""#include <stdio.h>
+#include "edit_seed.h"
+int main(void) {
+  printf("offload=%d\n", sy_offload(41));
+  return 0;
+}
+"""
+
 # cxx_more: the roles the symbols-taxonomy operators edit.
 _MORE_SYMBOLS = r"""#include <cstdio>
 #include "edit_seed.h"
@@ -412,4 +423,5 @@ CONSUMERS: dict[str, dict[str, str]] = {
     "cxx_src": {"call": _SRC_CALL},
     "cxx_tree": {"call": _TREE_CALL},
     "cxx_dialect": {"callback": _DL_CB, "char": _DL_U8, "keep": _DL_KEEP},
+    "c_sycl_rt": {"call": _SY_CALL},
 }

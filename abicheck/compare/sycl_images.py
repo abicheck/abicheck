@@ -49,3 +49,10 @@ def compare_sycl_images(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
             )
         ]
     return []
+
+
+def compare_sycl(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
+    """Image inventory changes, then kernel launch-requirement changes."""
+    from .sycl_kernels import compare_sycl_kernels
+
+    return compare_sycl_images(old, new) + compare_sycl_kernels(old, new)

@@ -105,7 +105,7 @@ def test_scope_classifies_every_changekind_once() -> None:
         ("MACHO_CPU_TYPE_CHANGED", False),
         ("COMPAT_VERSION_CHANGED", False),
         ("PYTHON_API_FUNCTION_REMOVED", False),
-        ("SYCL_PLUGIN_REMOVED", False),
+        ("SYCL_PLUGIN_REMOVED", True),
         ("KABI_SYMBOL_REMOVED", False),
         ("BUNDLE_LIBRARY_REMOVED", False),
         ("BUILD_CONTEXT_CHANGED", False),

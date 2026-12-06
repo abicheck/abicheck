@@ -29,7 +29,6 @@ def image(address):
     )
 
 
-@pytest.mark.integration
 @pytest.mark.parametrize(
     ("before", "after", "expected"),
     [
@@ -42,6 +41,7 @@ def image(address):
         ({LEGACY: image(2)}, {"spir64": b"opaque format"}, "coverage_unknown"),
     ],
 )
+@pytest.mark.integration
 def test_embedded_images(tmp_path, before, after, expected):
     def snapshot(version, sections):
         lib = write_elf_sections(
@@ -67,3 +67,79 @@ def test_embedded_images(tmp_path, before, after, expected):
     ]
     if expected == "target_removed":
         assert changes[0].symbol == "spir"
+
+
+def aot(machine, order="<"):
+    """A native ELF object header, as an AOT device image starts."""
+    data = b"\x7fELF" + bytes([2, 1 if order == "<" else 2, 1]) + bytes(9)
+    return data + struct.pack(order + "HH", 0xFF04, machine) + bytes(44)
+
+
+@pytest.mark.parametrize("order", ["<", ">"])
+@pytest.mark.parametrize(
+    ("machine", "expected"),
+    [
+        (62, "sycl_image_target_removed"),  # x86-64: spir64_x86_64
+        (205, "sycl_image_coverage_unknown"),  # Intel GT: device unnamed
+        (3, "sycl_image_coverage_unknown"),  # unmapped machine
+    ],
+)
+def test_aot_image_target_from_machine(tmp_path, machine, expected, order):
+    """Removing an AOT image is a removal only when its machine names a target."""
+    bundle = "__CLANG_OFFLOAD_BUNDLE__sycl-"
+
+    def snapshot(version, sections):
+        lib = write_elf_sections(
+            tmp_path / version, [(n, 1, p) for n, p in sections.items()]
+        )
+        snap = AbiSnapshot(library="libhost.so", version=version)
+        snap.elf = parse_elf_metadata(lib)
+        return snap
+
+    old = snapshot(
+        "old", {bundle + "spir64": image(2), bundle + "aot": aot(machine, order)}
+    )
+    new = snapshot("new", {bundle + "spir64": image(2)})
+    kinds = [
+        c.kind.value
+        for c in compare(old, new).changes
+        if c.kind.value.startswith("sycl_image_")
+    ]
+    assert kinds == [expected]
+
+
+def test_unrelated_embedded_elf_is_not_an_image(tmp_path):
+    """An x86-64 ELF in a section without an offload name is not a device image."""
+    bundle = "__CLANG_OFFLOAD_BUNDLE__sycl-spir64"
+    for name in ("blob", ".rodata.payload", "spirit"):
+        lib = write_elf_sections(
+            tmp_path / name.strip("."), [(bundle, 1, image(2)), (name, 1, aot(62))]
+        )
+        rows = parse_elf_metadata(lib).sycl_images
+        assert [r["section"] for r in rows] == [bundle]
+
+
+def _module(*words):
+    header = (0x07230203, 0x10000, 0, 1, 0)
+    return struct.pack(f"<{5 + len(words)}I", *header, *words)
+
+
+@pytest.mark.parametrize(
+    ("payload", "target"),
+    [
+        (
+            _module((2 << 16) | 17, 6, (3 << 16) | 14, 2, 2),
+            "spir64",
+        ),  # skips OpCapability
+        (_module((3 << 16) | 14, 1, 2), "spir"),
+        (_module((3 << 16) | 14, 2, 1), ""),  # GLSL memory model: not SPIR
+        (_module((3 << 16) | 14, 7, 2), ""),  # unknown addressing
+        (_module(0), ""),  # zero-length instruction
+        (_module((9 << 16) | 17, 6), ""),  # instruction longer than the module
+        (_module(), ""),  # no instruction after the header
+    ],
+)
+def test_spirv_target_from_the_memory_model(tmp_path, payload, target):
+    lib = write_elf_sections(tmp_path / "lib", [(LEGACY, 1, payload)])
+    rows = parse_elf_metadata(lib).sycl_images
+    assert [(r["target"], r["format"]) for r in rows] == [(target, "SPIR-V")]

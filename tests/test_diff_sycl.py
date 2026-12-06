@@ -30,6 +30,7 @@ from abicheck.diff_sycl import (
     _diff_plugins,
     _diff_runtime_version,
     _diff_sycl,
+    _origin_relative,
 )
 from abicheck.model import AbiSnapshot
 from abicheck.sycl_metadata import SyclMetadata, SyclPluginInfo
@@ -213,11 +214,65 @@ class TestDiffPluginSearchPaths:
         assert _diff_plugin_search_paths(old, new) == []
 
     def test_path_changed(self):
-        old = _make_sycl(plugin_search_paths=["/usr/lib/sycl"])
-        new = _make_sycl(plugin_search_paths=["/opt/intel/sycl/lib"])
+        old = _make_sycl(plugin_search_paths=["/usr/lib", "/opt/env/plugins"])
+        new = _make_sycl(plugin_search_paths=["/usr/lib", "/opt/intel/sycl/lib"])
         changes = _diff_plugin_search_paths(old, new)
         assert len(changes) == 1
         assert changes[0].kind == ChangeKind.SYCL_PLUGIN_SEARCH_PATH_CHANGED
+
+    # Two trees installed under different roots search the same places when
+    # their layout below the root agrees; the oracle is the layout itself
+    # (which subdirectories and outside directories each side lists), never
+    # the detector's own normalization.
+    _ROOTS = ("/usr/lib", "/opt/old/lib", "/home/u/new/lib64", "C:\\sdk\\lib")
+    _LAYOUTS = ((), ("sycl",), ("/opt/env",), ("sycl", "/opt/env"))
+
+    @staticmethod
+    def _paths(root: str, layout: tuple[str, ...]) -> list[str]:
+        sep = "\\" if "\\" in root else "/"
+        return [root] + [
+            entry if entry.startswith("/") else root + sep + entry for entry in layout
+        ]
+
+    @pytest.mark.parametrize("old_root", _ROOTS)
+    @pytest.mark.parametrize("new_root", _ROOTS)
+    @pytest.mark.parametrize("old_layout", _LAYOUTS)
+    @pytest.mark.parametrize("new_layout", _LAYOUTS)
+    def test_change_iff_layout_differs_whatever_the_roots(
+        self, old_root, new_root, old_layout, new_layout
+    ):
+        old = _make_sycl(plugin_search_paths=self._paths(old_root, old_layout))
+        new = _make_sycl(plugin_search_paths=self._paths(new_root, new_layout))
+        changes = _diff_plugin_search_paths(old, new)
+        assert bool(changes) == (old_layout != new_layout)
+
+    def test_parent_traversal_stays_spelled(self):
+        # ``root/../../plugins`` leaves the tree: under different roots it
+        # names different directories, so the change is kept.
+        old = _make_sycl(plugin_search_paths=["/opt/old/lib", "/opt/old/lib/../../p"])
+        new = _make_sycl(plugin_search_paths=["/home/new/lib", "/home/new/lib/../../p"])
+        assert _diff_plugin_search_paths(old, new)
+
+    def test_empty_inventory_has_no_origin(self):
+        assert _origin_relative([]) == []
+
+    @pytest.mark.parametrize(
+        ("old_root", "new_root", "sep", "relative"),
+        [
+            ("/opt/old/lib", "/home/new/lib", "\\", False),  # POSIX: a name byte
+            ("/opt/old/lib", "/home/new/lib", "/", True),
+            ("C:\\old\\lib", "D:\\new\\lib", "\\", True),  # Windows separator
+            ("C:\\old\\lib", "D:\\new\\lib", "/", True),
+        ],
+    )
+    def test_backslash_separates_only_in_windows_paths(
+        self, old_root, new_root, sep, relative
+    ):
+        old = _make_sycl(plugin_search_paths=[old_root, old_root + sep + "plugins"])
+        new = _make_sycl(plugin_search_paths=[new_root, new_root + sep + "plugins"])
+        # Relative to their roots the trees match; a POSIX name holding a
+        # backslash is a sibling directory, compared as spelled.
+        assert bool(_diff_plugin_search_paths(old, new)) is not relative
 
 
 # ---------------------------------------------------------------------------
