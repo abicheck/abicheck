@@ -105,9 +105,9 @@ class TestProbeOnly:
         walks: list[str] = []
         real_walk = cache_dep_manifest.project_root_trees
 
-        def counting(roots):
+        def counting(roots, **kw):
             walks.extend(str(r) for r in roots)
-            return real_walk(roots)
+            return real_walk(roots, **kw)
 
         monkeypatch.setattr(cache_dep_manifest, "project_root_trees", counting)
 
@@ -127,6 +127,29 @@ class TestProbeOnly:
             [header], [], lang="c", run=_fake_castxml(runs), _probe_only=True
         )
         assert runs == [1, 1, 1], "a probe must not answer from the cache"
+
+    def test_a_probe_builds_no_cache_key(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        header = tmp_path / "api.hpp"
+        header.write_text("int api();\n", encoding="utf-8")
+        _use_store(monkeypatch, TuParseStore(tmp_path / "store"))
+        real_key = _cx._cache_key
+        keys: list[int] = []
+
+        def counting_key(*a, **kw):
+            keys.append(1)
+            return real_key(*a, **kw)
+
+        monkeypatch.setattr(_cx, "_cache_key", counting_key)
+        runs: list[int] = []
+        _cx.castxml_dump(
+            [header], [], lang="c", run=_fake_castxml(runs), _probe_only=True
+        )
+        assert (runs, keys) == ([1], []), "a probe hashes no include root"
+        _cx.castxml_dump([header], [], lang="c", run=_fake_castxml(runs))
+        assert runs == [1, 1]
+        assert len(keys) >= 1, "a full parse still keys its entry"
 
 
 class TestCacheKeySensitivity:

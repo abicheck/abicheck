@@ -22,10 +22,10 @@
       "abicheck/extract/binary_identity.py": "6e4f7c0e55443ab906c75d67b5ca11629e2e6fcd59ea0f28976b8eb6651a392b",
       "abicheck/extract/build_mode_capture.py": "3240d14ece169053c94b532f1a15c23fb70f3b7d02f09af8080a57260d06e3be",
       "abicheck/extract/builtin_abi.py": "47c0e4a49b4d52adde63aa1039c2463da0b7ea3f59867f4dcbb0033d6ecb3fc9",
-      "abicheck/extract/cache_dep_manifest.py": "487fd082bbe72d04e437fda41b03afa18ccf6837a6de6c3572c38fba8a84844d",
+      "abicheck/extract/cache_dep_manifest.py": "860229af191efbc3150360cedd3d0d020aca8a9d696c015ed7e508d3266d65db",
       "abicheck/extract/cache_digest_store.py": "c333f2bf9170d5c87c011f434d3638c944edf07e9670fd4cb84e2f73ac0775f1",
       "abicheck/extract/cache_header_scan.py": "04fc927afed680495c7f8112c230cf4f5d93966dd398a7472533648657eff994",
-      "abicheck/extract/cache_input_digest.py": "10fb579eb772fefc36fa0b2c2d934f5415d4c9c2a874e25ef1446f9e0f9a1321",
+      "abicheck/extract/cache_input_digest.py": "89f53b9547440ef0f6f58a4d6bb3537a23e032aba11e055c255d3c3558990775",
       "abicheck/extract/castxml_compiler_emulation.py": "bd35af10452fa116f392005789a4008e8e14a26c02d692236686c1780404f3bb",
       "abicheck/extract/castxml_header_compat.py": "8d754cf6c1f15ad1b219c2bdccfa32171d34c364728c5c1a9b34d7ab79d48cf6",
       "abicheck/extract/compile_header_inputs.py": "38655d35c5309694ebf12be60e5e4fcd3fa5c8ea7eb8a73a9b4ab2fcf46338b9",
@@ -101,7 +101,7 @@
       "abicheck/extract/headers/backend_registry.py": "5223cf34abe3322c36cf70d9381f22a8c079408aca80a1559b82f7d007c7cccb",
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
       "abicheck/extract/headers/castxml/abi_fundamental.py": "1317349eb6f7c59851d049270b8065a22c3d2465fa44b714ade2c9c45bda8d50",
-      "abicheck/extract/headers/castxml/backend.py": "222b68257de02cdcda8fdeeebecc30bfbed80b4c1d0d2a946bba6bd8a17efdd5",
+      "abicheck/extract/headers/castxml/backend.py": "a9c0ec57c998cd34aafac75ae7efd2595d1375baccb3e72ef9a384e5bd9b3d5a",
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "eab280e9a0b272f33d16afda2503fb8c45c5265602b631db9b50835ac55ed1ce",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "06e21843cb25bd68187236bf0d638f769ad2b2e25a35460f6b488f8120b614e9",
@@ -287,9 +287,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "5665142a557db227dd2a20420e62112b2b3780a53ac07e46300e5aa0f8a981c6",
+    "fingerprint": "23853be45f8eb6ff9e5e8b8f07a36334b6af8beee0b157a46bd3a4165b6fa7ed",
     "generation": 132,
-    "reason": "perf: castxml/clang parse hot paths and probe-only parsing (no output change)"
+    "reason": "castxml probes build no cache key; before-parse witnesses shared within a request (no output change)"
   },
   "resolver": {
     "files": {

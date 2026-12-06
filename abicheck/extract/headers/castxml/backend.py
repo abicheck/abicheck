@@ -292,7 +292,9 @@ def castxml_dump(
             castxml_templates=bool(_template_capability),
         )
 
-    key = _make_key()
+    # A probe reads and writes no cache entry, so it builds no key: the key
+    # hashes every include root, once per probe.
+    key = "" if _probe_only else _make_key()
 
     def _with_vectors(root: Element, parsed_cpp: bool) -> Element:
         joined = join_vector_spellings(
@@ -380,8 +382,8 @@ def castxml_dump(
         return root
 
     check_deadline()
-    entry = store.path(key)
-    gate = None if _probe_only else cache_dep_manifest.entry_gate(entry)
+    entry = None if _probe_only else store.path(key)
+    gate = None if entry is None else cache_dep_manifest.entry_gate(entry)
     if _probe_only:
         _cached_root = None
     elif gate is not None:
@@ -467,7 +469,7 @@ def castxml_dump(
                     retry_exc
                 )
                 raise primary from None
-        if _probe_only:
+        if entry is None:  # a probe
             check_deadline()
             return root
         manifest = parse_deps.manifest(
