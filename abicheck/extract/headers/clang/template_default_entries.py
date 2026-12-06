@@ -279,7 +279,9 @@ class _Collector:
             # whether this declaration is the template's definition: a
             # specialization of a template only declared in the headers stays
             # opaque to callers (compare/debug_type_scope.py)
-            defined = bool(pattern.get("completeDefinition"))
+            # Only a serialized `true` proves a definition; an absent key is
+            # "not proven", which keeps the specialization layout out of scope.
+            defined = pattern.get("completeDefinition") is True
             self.arities.append((name, minimum, header, defined))
         if family == "function":
             # Overloads differ in their function type; a parameter rename does
