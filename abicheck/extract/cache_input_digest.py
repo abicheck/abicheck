@@ -53,7 +53,7 @@ from pathlib import Path
 import abicheck.deadline as deadline
 
 from ..model.execution_cache import request_key
-from ..model.execution_cache_scoped import SharedScopedCache
+from ..model.execution_cache_scoped import ScopedCache
 from . import cache_digest_store
 from .cache_header_scan import iter_cache_input_rel_parts
 
@@ -255,16 +255,19 @@ def content_tree_digest(root: Path | str) -> str:
     return _tree_digest(root, listing_only=frozenset(), honor_outputs=False)
 
 
-_TREE_MEMO = SharedScopedCache("abicheck.extract.cache_input_digest.tree_digest")
+_TREE_MEMO = ScopedCache("abicheck.extract.cache_input_digest.tree_digest")
 
 
 def tree_digest_scope() -> AbstractContextManager[None]:
-    """Share each tree digest across every thread for the block's duration.
+    """Share each cache-key tree digest within one request.
 
     One dump keys several caches on the same include roots (``/usr/include``
     alone is 4,000+ files), each walking and hashing the whole tree again;
     inside the scope the second and later asks are served from the first.
-    Only for a span in which the trees are not edited -- one request.
+    The memo belongs to the request's execution context (a worker started
+    with ``contextvars.copy_context()`` shares it; an overlapping request
+    never does). :func:`content_tree_digest` is never memoized: it witnesses
+    a parse before and after, and must see an edit made in between.
     """
     return _TREE_MEMO.scope()
 
@@ -275,9 +278,13 @@ def _tree_digest(
     # A run's own output keeps its *name* in the digest (its appearance can
     # change what `__has_include` selects) but not its rewritten content.
     outputs = _RUN_OUTPUTS.get() if honor_outputs else frozenset()
+    if not honor_outputs:  # a parse witness: always the tree as it is now
+        return _walk_tree_digest(root, listing_only, outputs)
     return _TREE_MEMO.get_or_compute(
+        # Not ``abspath``: collapsing ``..`` lexically would let
+        # ``/base/link/..`` (through a symlink) share ``/base``'s digest.
         request_key(
-            root=os.path.abspath(root), listing_only=listing_only, outputs=outputs
+            root=Path(root).absolute(), listing_only=listing_only, outputs=outputs
         ),
         lambda: _walk_tree_digest(root, listing_only, outputs),
     )

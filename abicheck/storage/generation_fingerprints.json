@@ -25,7 +25,7 @@
       "abicheck/extract/cache_dep_manifest.py": "487fd082bbe72d04e437fda41b03afa18ccf6837a6de6c3572c38fba8a84844d",
       "abicheck/extract/cache_digest_store.py": "c333f2bf9170d5c87c011f434d3638c944edf07e9670fd4cb84e2f73ac0775f1",
       "abicheck/extract/cache_header_scan.py": "04fc927afed680495c7f8112c230cf4f5d93966dd398a7472533648657eff994",
-      "abicheck/extract/cache_input_digest.py": "294e20597bde378d5b8fc090b6fc9adac70541836e5e63f432ed1f0fe37bb23d",
+      "abicheck/extract/cache_input_digest.py": "10fb579eb772fefc36fa0b2c2d934f5415d4c9c2a874e25ef1446f9e0f9a1321",
       "abicheck/extract/castxml_compiler_emulation.py": "bd35af10452fa116f392005789a4008e8e14a26c02d692236686c1780404f3bb",
       "abicheck/extract/castxml_header_compat.py": "8d754cf6c1f15ad1b219c2bdccfa32171d34c364728c5c1a9b34d7ab79d48cf6",
       "abicheck/extract/compile_header_inputs.py": "38655d35c5309694ebf12be60e5e4fcd3fa5c8ea7eb8a73a9b4ab2fcf46338b9",
@@ -284,7 +284,7 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "c87beeadae369a9afc18d0b8a3bcf6cef28daa8a514ccbc13fbb7a79a25902c9",
+    "fingerprint": "27bd2df6c85c72ab7390511b249b601e33c748c50a5984c6c0de8e0336af397e",
     "generation": 131,
     "reason": "memoizes include-tree digests for one request; every digest is the value an unscoped walk returns"
   },
