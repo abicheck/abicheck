@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import itertools
 import random
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -318,3 +320,60 @@ def test_real_clang_diagnostics_blame_exactly_the_failing_headers(
         Path(f).name
         for f in merge_header_graph_ast_projections(parts).type_files.values()
     } >= good
+
+
+def _serial_reference(headers, parse, errors):
+    """The depth-first serial bisection the concurrent waves replaced."""
+    parts, failed = [], []
+    mid = len(headers) // 2
+    pending = [headers[:mid], headers[mid:]]
+    while pending:
+        group = pending.pop(0)
+        try:
+            parts.append(parse(group))
+        except errors:
+            if len(group) == 1:
+                failed.append(group[0])
+            else:
+                half = len(group) // 2
+                pending[:0] = [group[:half], group[half:]]
+    return parts, failed
+
+
+@pytest.mark.parametrize("jobs", ["1", "4"])
+def test_concurrent_waves_return_what_the_serial_walk_returned(
+    monkeypatch, jobs
+) -> None:
+    """Part order is part of the result (the merge keeps the first declaring
+    file), so the concurrent waves must hand back the serial walk's parts
+    and failures in the serial walk's order, whatever order groups finish."""
+    monkeypatch.setenv("ABICHECK_HEADER_GRAPH_BISECT_JOBS", jobs)
+    rng = random.Random(7)
+    for headers, bad in _cases():
+        if len(headers) < 2:
+            continue
+
+        def parse(group, _bad=bad):
+            if rng.random() < 0.3:
+                time.sleep(0.0005)  # let later groups finish first
+            return _parser(_bad, [])(group)
+
+        expected = _serial_reference(headers, _parser(bad, []), (_Boom,))
+        parts, failed = parse_header_groups_bisecting(headers, parse, (_Boom,))
+        assert failed == expected[1]
+        assert [p.type_files for p in parts] == [p.type_files for p in expected[0]]
+
+
+def test_the_groups_of_one_wave_parse_at_the_same_time(monkeypatch) -> None:
+    monkeypatch.setenv("ABICHECK_HEADER_GRAPH_BISECT_JOBS", "2")
+    both = threading.Barrier(2, timeout=10)
+
+    def parse(group):
+        both.wait()  # deadlocks (BrokenBarrierError) if groups run serially
+        return _parser(set(), [])(group)
+
+    parts, failed = parse_header_groups_bisecting(["a.h", "b.h"], parse, (_Boom,))
+    assert failed == [] and [p.type_files for p in parts] == [
+        {"T_a.h": "a.h"},
+        {"T_b.h": "b.h"},
+    ]
