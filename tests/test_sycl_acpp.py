@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from abicheck.extract.sycl_hcf import parse_hcf
+from abicheck.extract.sycl_hcf import parse_hcf, read_hcf
 
 _HCF = """object-id=1
 generator=hipSYCL SSCP
@@ -124,3 +124,52 @@ def test_acpp_edit_yields_its_sycl_finding(tmp_path, old, new, expected):
     a = _snap(tmp_path, "old", **old)
     b = _snap(tmp_path, "new", **new)
     assert _sycl_kinds(a, b) == expected
+
+
+class _Section(dict):
+    def __init__(self, data: bytes, sh_type: str = "SHT_PROGBITS", flags: int = 0x2):
+        super().__init__(sh_type=sh_type, sh_flags=flags)
+        self._data = data
+
+    def data(self) -> bytes:
+        return self._data
+
+
+class _Elf:
+    def __init__(self, *sections: _Section):
+        self._sections = sections
+
+    def iter_sections(self):
+        return iter(self._sections)
+
+
+_BLOB = (
+    "object-id=7\ngenerator=hipSYCL SSCP\n"
+    "{.images\n{.llvm-ir.global\nformat=llvm-ir\nvariant=global-sscp\n"
+    "{.exported-symbols\n_Z3fooPf=1\n}.exported-symbols\n}.llvm-ir.global\n}.images\n"
+    "{.kernels\n{._Z18__acpp_sscp_kernelX\n}._Z18__acpp_sscp_kernelX\n}.kernels\n"
+)
+
+
+def test_hcf_blob_in_readonly_data_becomes_image_and_row():
+    data = b"junk\0" + _BLOB.encode() + b"\0tail"
+    images, rows = read_hcf(_Elf(_Section(data)))
+    assert images == [
+        {"section": "hcf", "target": "acpp-global-sscp", "format": "llvm-ir"}
+    ]
+    assert rows == [
+        {"kernels": ["_Z18__acpp_sscp_kernelX"], "exported_symbols": ["_Z3fooPf"]}
+    ]
+
+
+@pytest.mark.parametrize(
+    "section",
+    [
+        _Section(_BLOB.encode() + b"\0", sh_type="SHT_NOBITS"),
+        _Section(_BLOB.encode() + b"\0", flags=0),  # not allocated
+        _Section(b"no container here\0"),
+        _Section(b"generator=hipSYCL SSCP\0"),  # no object-id before it
+    ],
+)
+def test_sections_without_a_readable_hcf_add_nothing(section):
+    assert read_hcf(_Elf(section)) == ([], [])
