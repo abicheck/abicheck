@@ -52,6 +52,8 @@ _ASPECTS = {
 # disappearance — a rename whenever the enclosing function's signature
 # changes — loses nothing a consumer reached.
 _UNNAMEABLE = (
+    # AdaptiveCpp names every kernel after its lambda, never a name type.
+    "_Z18__acpp_sscp_kernel",
     "_ZTSZ",
     "_ZTSN4sycl3_V16detail",
     "_ZN4sycl3_V16detail",

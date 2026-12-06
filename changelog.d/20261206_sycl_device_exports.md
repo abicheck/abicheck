@@ -48,3 +48,10 @@
 - SYCL device images in a relocatable object built by the new offload driver
   (`.llvm.offloading`, LLVM `OffloadBinary` v1/v2) now name their targets
   from each entry's triple instead of reporting coverage unknown.
+- AdaptiveCpp: a library built by its single-pass compiler
+  (`--acpp-targets=generic`) has its embedded HCF container read
+  (`extract/sycl_hcf.py`): each device image (target `acpp-<variant>`) and the
+  `SYCL_EXTERNAL` functions it exports, so a removed export is
+  `sycl_device_export_removed` as for DPC++. Its kernels, named after their
+  lambdas, are never reported as removed. CI installs AdaptiveCpp
+  (`scripts/install_adaptivecpp.sh`) and runs `tests/test_sycl_acpp.py`.

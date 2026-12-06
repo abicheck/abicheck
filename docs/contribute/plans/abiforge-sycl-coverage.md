@@ -182,3 +182,14 @@ SYCL is not a new language axis. The host side is Itanium C++, so:
 `python -m abiforge.coverage ledger --write` regenerates the declared side;
 a SYCL kind moves from `declared_uncovered` to `declared_covered` only when an
 operator declares it, and into a `verified_floor` only from a tier run.
+
+## AdaptiveCpp (acpp 25.10.0, conda-forge CPU build)
+
+A library built with `acpp --acpp-targets=generic` embeds an HCF container
+(a `{.node` / `}.node` text tree in `.rodata`) instead of DPC++'s property
+sets. `abicheck/extract/sycl_hcf.py` reads its images (target
+`acpp-<variant>`) and each image's `SYCL_EXTERNAL` exports into the same facts
+the DPC++ reader fills, so `sycl_device_export_removed` and the image kinds
+apply unchanged. AdaptiveCpp names every kernel after its lambda (a
+`single_task<K>` name type is not used), so its kernels never count as
+consumer-visible. `tests/test_sycl_acpp.py` builds real libraries with acpp.

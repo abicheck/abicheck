@@ -177,6 +177,13 @@ def read_sycl_images(elf: ELFFile) -> list[dict[str, str]]:
 
 def read_sycl(elf: ELFFile) -> tuple[list[dict[str, str]], list[dict[str, Any]] | None]:
     """The embedded image inventory and the images' kernel requirements."""
+    from .sycl_hcf import read_hcf
     from .sycl_properties import read_sycl_kernel_requirements
 
-    return read_sycl_images(elf), read_sycl_kernel_requirements(elf)
+    images, rows = read_sycl_images(elf), read_sycl_kernel_requirements(elf)
+    # AdaptiveCpp's single-pass container, beside or instead of DPC++'s.
+    hcf_images, hcf_rows = read_hcf(elf)
+    if hcf_images:
+        images += hcf_images
+        rows = (rows or []) + hcf_rows
+    return images, rows

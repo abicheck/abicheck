@@ -181,6 +181,26 @@ EDITS: tuple[SyclEdit, ...] = (
         consumer="runs",  # the CPU device has fp64
     ),
     SyclEdit(
+        "aspect_dropped",
+        {"attrs": "[[sycl::device_has(sycl::aspect::fp64)]]"},
+        {},
+        "the kernel no longer needs fp64: every device that ran it still does",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE_WITH_RISK",
+        consumer="runs",
+    ),
+    SyclEdit(
+        "work_group_size_dropped",
+        {**_ND, "attrs": "[[sycl::reqd_work_group_size(32)]]"},
+        _ND,
+        "the fixed work-group size is gone: every launch that worked still does",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE_WITH_RISK",
+        consumer="runs",
+    ),
+    SyclEdit(
         "fp64_by_computation",
         {"body": "p[it] = p[it] * 2.0f;"},
         {"body": "p[it] = (float)(p[it] / 3.0);"},
