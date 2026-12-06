@@ -252,3 +252,56 @@ def test_edge_symbols_agree_with_the_original_rule(sym):
         {sym} if _exported_symbols_indicate_cpp(frozenset({sym}), ids) else ()
     )
     assert exports_correlating_with(frozenset({sym}), ids) == expected
+
+
+@pytest.mark.parametrize(
+    ("deciders", "cancelled"),
+    [
+        # api.h is C++ alone only by its C++20 keyword, which compat.h's
+        # typedef cancels in the aggregate: exports naming `api` decide.
+        ({"compat.h": "typedef int constinit;\n"}, True),
+        # A class keyword is read from api.h alone and cannot be cancelled.
+        ({"compat.h": "class C;\n"}, False),
+    ],
+)
+def test_only_uncancellable_signals_keep_a_headers_exports_out_of_the_key(
+    tmp_path, deciders, cancelled
+):
+    """Oracle: `_resolve_force_cpp` on the subset {compat.h, api.h,
+    options.h} with and without the export. When the export can flip that
+    subset's language, the two libraries must not share a key."""
+    from abicheck.extract.headers.toolchain import _resolve_force_cpp
+
+    files = {
+        **deciders,
+        "api.h": "constinit api(void);\n"
+        if cancelled
+        else "class K;\nconstinit api(void);\n",
+        "options.h": "struct options { int new; };\n",
+    }
+    headers = []
+    for name, text in files.items():
+        (tmp_path / name).write_text(text)
+        headers.append(tmp_path / name)
+
+    def key(symbols):
+        return _search_memo_key(
+            headers,
+            ([tmp_path],),
+            {"lang": None, "exported_symbols": frozenset(symbols)},
+        )
+
+    flips = _resolve_force_cpp(
+        None, headers, None, (), frozenset({"_Z3apiv"})
+    ) != _resolve_force_cpp(None, headers, None, ())
+    assert flips == cancelled
+    assert (key({"_Z3apiv"}) != key(set())) == flips
+
+
+def test_a_digit_run_longer_than_int_allows_names_nothing():
+    from abicheck.extract.unparseable_header_memo import exports_correlating_with
+
+    sym = "_Z4401f" + "7" * 4400 + "v"
+    assert exports_correlating_with(
+        frozenset({sym, "_Z3apiv"}), frozenset({"api"})
+    ) == {"_Z3apiv"}

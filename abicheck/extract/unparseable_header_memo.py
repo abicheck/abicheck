@@ -137,9 +137,12 @@ def exports_correlating_with(
                     while j < n and sym[j].isdigit():
                         j += 1
                     digits = sym[i:j]
-                    size = int(digits)
+                    # A run with more digits than the symbol has characters
+                    # names no length in it (and could exceed int()'s limit).
+                    size = int(digits) if len(digits) <= len(str(n)) else -1
                     if (
-                        str(size) == digits
+                        size >= 0
+                        and str(size) == digits
                         and sym[j : j + size] in declared_identifiers
                     ):
                         found.add(sym)

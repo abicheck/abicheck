@@ -344,7 +344,10 @@ def parse_header_groups_bisecting(
     *probe*, when given, answers the bisect's questions instead of *parse*:
     it raises one of *errors* exactly when *parse* would, but builds nothing
     (a ``-fsyntax-only`` run against a full AST dump). The groups it passes
-    are then parsed as one, again one parse instead of one per group. Should
+    are then parsed as one, again one parse instead of one per group, and
+    the same one translation unit a batch with no failure (or with
+    *known_failed*) gets: macros an earlier header defines reach the later
+    ones, as in the library's real aggregate. Should
     that parse still fail where the probe did not, each group is parsed (and
     if need be bisected) on its own, which is the answer without a probe.
     """
