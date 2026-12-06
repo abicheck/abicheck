@@ -61,7 +61,7 @@ def finish_function_changes(
     changes.extend(lost_header_overloads(old, new, changes, functions))
     paired = pair_instantiation_replacements(
         pair_parameter_replacements(changes, old, new),
-        old.function_map,
-        new.function_map,
+        [f.mangled for f in old.declarations.functions],
+        [f.mangled for f in new.declarations.functions],
     )
     return grade_declaration_removed_export_kept(paired, new)

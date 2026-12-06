@@ -52,6 +52,7 @@ from typing import TYPE_CHECKING
 
 from ..diff_helpers import make_change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.execution_cache import memoized
 from ..model.export_entity_name import entity_name_components
 from ..model.mangled_name_template_args import (
     _skip_balanced as skip_balanced,
@@ -203,6 +204,7 @@ def _name_end(s: str) -> int | None:
     return None
 
 
+@memoized(maxsize=1 << 16)
 def instantiation_signature(
     symbol: str,
 ) -> tuple[str, str | None, tuple[str, ...]] | None:

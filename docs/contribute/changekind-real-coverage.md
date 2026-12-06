@@ -160,7 +160,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `sycl_overload_set_removed` | BREAKING | 1 | 0 | 0 |
 | `symbol_binding_became_unique` | RISK | 0 | 0 | 0 |
 | `symbol_binding_changed` | COMPATIBLE | 1 | 0 | 0 |
-| `symbol_binding_lost_unique` | RISK | 1 | 0 | 2 |
+| `symbol_binding_lost_unique` | RISK | 1 | 0 | 3 |
 | `symbol_binding_strengthened` | COMPATIBLE | 1 | 0 | 0 |
 | `symbol_elf_visibility_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `symbol_size_changed` | BREAKING | 1 | 0 | 0 |

@@ -3460,8 +3460,8 @@
       "inline_function_removed"
      ],
      "only_in": "castxml",
-     "reason": "castxml elides defaulted template arguments / inline namespaces from record names",
-     "known_gap": "castxml elides defaulted template arguments and inline namespaces"
+     "reason": "TRACED: castxml emits the implicit copy/move assignment operators of crypto::v1::Context (_ZN6crypto2v17ContextaSERKS1_) as inline members and the clang backend does not, so only castxml sees them leave with the namespace",
+     "known_gap": "castxml and clang report different change-kind sets for the same case"
     }
    ],
    "abi_break": true,
@@ -3886,16 +3886,6 @@
    ]
   },
   "case87_default_template_arg_changed": {
-   "frontend_kind_differences": [
-    {
-     "kinds": [
-      "type_removed"
-     ],
-     "only_in": "clang",
-     "reason": "castxml elides defaulted template arguments / inline namespaces from record names",
-     "known_gap": "castxml elides defaulted template arguments and inline namespaces"
-    }
-   ],
    "abi_break": true,
    "api_break": false,
    "bad_practice": false,

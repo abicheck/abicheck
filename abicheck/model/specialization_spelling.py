@@ -64,22 +64,17 @@ def _canonical_integer(words: list[str]) -> str:
 def canonical_specialization_spelling(name: str) -> str:
     """*name* rewritten in the canonical spelling described in the module
     docstring. Idempotent: ``f(f(x)) == f(x)``."""
-    tokens = _TOKEN.findall(name)
     out: list[str] = []
     run: list[str] = []
-
-    def flush() -> None:
-        if run:
-            out.append(_canonical_integer(run))
-            run.clear()
-
-    for tok in tokens:
+    for tok in [*_TOKEN.findall(name), ""]:
         if tok in _INTEGER_KEYWORDS:
             run.append(tok)
             continue
-        flush()
-        out.append(tok)
-    flush()
+        if run:
+            out.append(_canonical_integer(run))
+            run = []
+        if tok:
+            out.append(tok)
     parts: list[str] = []
     for tok in out:
         if (

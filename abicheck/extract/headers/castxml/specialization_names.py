@@ -104,9 +104,9 @@ def _template_tables(
 ) -> tuple[dict[str, tuple[str | None, ...] | None], frozenset[str]]:
     """``({class template qualified name: defaults}, every name a default
     may resolve to: the templates and castxml's own records and enums)``."""
-    cached: (
-        tuple[dict[str, tuple[str | None, ...] | None], frozenset[str]] | None
-    ) = getattr(ctx, "_specialization_name_tables", None)
+    cached: tuple[dict[str, tuple[str | None, ...] | None], frozenset[str]] | None = (
+        getattr(ctx, "_specialization_name_tables", None)
+    )
     if cached is not None:
         return cached
     defaults: dict[str, tuple[str | None, ...] | None] = {}
