@@ -283,9 +283,11 @@ def test_a_reclassified_break_is_accepted_or_still_gates() -> None:
     ``breaks: accept`` and exits 4 when left unacknowledged (review)."""
     m = chk.mc_model("none", n_findings=1)
     seen = {"accept": False, "default": False}
+    from_one = set()
     for s in m.initial_states():
         mode = s[-1]
         policy = next(t for t in m.successors(s) if t[0] == "policy")
+        start = policy[6][0]
         for r in m.successors(policy):
             if r[0] != "policy" or r[5][0] != "reclassified" or r[6][0] != 4:
                 continue
@@ -300,4 +302,7 @@ def test_a_reclassified_break_is_accepted_or_still_gates() -> None:
             else:
                 assert not accepted
             seen[mode] = True
+            if start == 1:
+                from_one.add(mode)
     assert all(seen.values())
+    assert from_one == {"accept", "default"}  # the rank-1 -> rank-4 path
