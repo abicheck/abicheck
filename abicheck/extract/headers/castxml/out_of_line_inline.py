@@ -110,9 +110,12 @@ def _top_level_commas(inner: str) -> int:
     return commas
 
 
-def _arity(text: str, open_paren: int) -> int | None:
-    """Top-level parameter count of the list opening at *open_paren*."""
-    text = blank_cxx_literals(text)
+def _arity(text: str, open_paren: int, *, blanked: bool = False) -> int | None:
+    """Top-level parameter count of the list opening at *open_paren*.
+    *blanked* says *text*'s literals are already blanked
+    (:func:`blank_cxx_literals`)."""
+    if not blanked:
+        text = blank_cxx_literals(text)
     close = _matching_close(text, open_paren)
     if close is None:
         return None
@@ -129,6 +132,9 @@ def _normalize_member(member: str) -> str:
 def index_out_of_line_inline(text: str) -> Index:
     """Map ``(class leaf, member leaf)`` -> arities of inline qualified decls in *text*."""
     source = _strip_comments(text)
+    # Blanked once for the file, not once per match: blanking keeps every
+    # offset, so the matches below index it unchanged.
+    blanked = blank_cxx_literals(source)
     index: Index = {}
     for kw in _INLINE_KEYWORD_RE.finditer(source):
         end = len(source)
@@ -139,7 +145,7 @@ def index_out_of_line_inline(text: str) -> Index:
         region_match = _QUALIFIED_MEMBER_RE.search(source, kw.end(), end)
         if region_match is None:
             continue
-        arity = _arity(source, region_match.end() - 1)
+        arity = _arity(blanked, region_match.end() - 1, blanked=True)
         if arity is None:
             continue
         key = (region_match.group(1), _normalize_member(region_match.group(2)))

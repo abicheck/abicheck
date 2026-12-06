@@ -646,10 +646,14 @@ def test_castxml_selected_meta_comes_from_the_returned_full_parse(tmp_path, bad_
     headers = [tmp_path / f"h{i}.h" for i in range(5)]
     bad = headers[bad_index]
 
-    def fake_dump(active, *, _selected_tool_out=None, _selected_meta_out=None):
+    def fake_dump(
+        active, *, _selected_tool_out=None, _selected_meta_out=None, _probe_only=False
+    ):
         tag = ",".join(p.name for p in active)
-        _selected_tool_out.append(f"tool:{tag}")
-        _selected_meta_out.append((f"cc:{tag}", False))
+        if _selected_tool_out is not None:
+            _selected_tool_out.append(f"tool:{tag}")
+        if _selected_meta_out is not None:
+            _selected_meta_out.append((f"cc:{tag}", False))
         if bad in active:
             exc = SnapshotError("castxml failed")
             exc.stderr = f"{bad}:1:2: fatal error: nope\n"
@@ -668,3 +672,42 @@ def test_castxml_selected_meta_comes_from_the_returned_full_parse(tmp_path, bad_
     assert root.get("set") == final
     assert tools == [f"tool:{final}"]
     assert metas == [(f"cc:{final}", False)]
+
+
+@pytest.mark.parametrize("bad_indices", [(0,), (2,), (1, 3), (0, 4), (1, 2, 3)])
+def test_probes_skip_the_result_only_work_and_the_returned_parse_does_not(
+    tmp_path, bad_indices
+):
+    """Every probe and confirmation runs in probe-only mode; the full-set
+    parses, whose root may be returned, never do. Oracle: the root carries
+    the header set and the mode of the call that built it."""
+    from xml.etree.ElementTree import Element
+
+    from abicheck.extract.headers.castxml.probe import (
+        castxml_dump_excluding_unparseable,
+    )
+
+    headers = [tmp_path / f"h{i}.h" for i in range(6)]
+    bad = {headers[i] for i in bad_indices}
+    calls: list[tuple[int, bool]] = []
+
+    def fake_dump(active, *, _probe_only=False):
+        calls.append((len(active), _probe_only))
+        hit = [h for h in active if h in bad]
+        if hit:
+            exc = SnapshotError("castxml failed")
+            exc.stderr = f"{hit[0]}:1:2: fatal error: nope\n"
+            raise exc
+        root = Element("root")
+        root.set("set", ",".join(p.name for p in active))
+        root.set("probe", str(_probe_only))
+        return root
+
+    root, excluded = castxml_dump_excluding_unparseable(fake_dump, headers)
+    assert set(excluded) == bad
+    assert root.get("set") == ",".join(p.name for p in headers if p not in bad)
+    assert root.get("probe") == "False"
+    # A full-mode call only ever parses the whole set minus excluded headers;
+    # every smaller group (a probe or an in-context confirmation) is probe-only.
+    assert all(n >= len(headers) - len(bad) for n, probe in calls if not probe)
+    assert any(probe for _n, probe in calls)
