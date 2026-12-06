@@ -105,6 +105,8 @@ def _skip_d_type(s: str, i: int) -> int | None:
         if s[j : j + 1] == "x":
             j += 1
         return j + 1 if s[j : j + 1] == "_" else None
+    if code in ("o", "O", "w", "x"):  # exception specs: a prefix, not a type
+        return None
     return i + 2 if code else None
 
 
@@ -289,19 +291,60 @@ def _keys(symbols: Iterable[str]) -> Counter[str]:
     return counts
 
 
+def _unique_signatures(
+    symbols: Iterable[str],
+) -> dict[str, tuple[str, str | None, tuple[str, ...]]]:
+    """Each name key carried by exactly one of *symbols*, with that symbol's
+    signature (absent when it does not parse)."""
+    symbols = list(symbols)
+    counts = _keys(symbols)
+    return {
+        sig[0]: sig
+        for s in symbols
+        if (sig := instantiation_signature(s)) and counts[sig[0]] == 1
+    }
+
+
 def uniquely_replaced_keys(old: AbiSnapshot, new: AbiSnapshot) -> set[str]:
-    """Keys one declared function carries on each side: the only
-    instantiations ``pair_instantiation_replacements`` can confirm as
-    replaced."""
-    old_counts = _keys(f.mangled for f in old.declarations.functions)
-    new_counts = _keys(f.mangled for f in new.declarations.functions)
-    return {k for k, n in old_counts.items() if n == 1 and new_counts[k] == 1}
+    """Keys ``pair_instantiation_replacements`` confirms as replaced: one
+    declared function carries each on each side, and the two signatures
+    form a pair (``replacement_kind``)."""
+    olds = _unique_signatures(f.mangled for f in old.declarations.functions)
+    news = _unique_signatures(f.mangled for f in new.declarations.functions)
+    return {
+        k
+        for k, sig in olds.items()
+        if k in news and replacement_kind(sig, news[k]) is not None
+    }
 
 
 # A back-reference into the substitution table (S_, S0_, SA_), not a
 # standard abbreviation (St, Sa, Ss, ...).
 _SUBSTITUTION_REF = re.compile(r"S[0-9A-Z]*_")
 _BUILTIN = re.compile(r"[a-z]|D[a-z]")
+
+
+def replacement_kind(
+    old_sig: tuple[str, str | None, tuple[str, ...]],
+    new_sig: tuple[str, str | None, tuple[str, ...]],
+) -> ChangeKind | None:
+    """The one signature finding two same-key signatures prove, or ``None``.
+
+    A changed return type renumbers the substitutions the parameters refer
+    back to, so when both encodings moved the parameters' own change is not
+    established. Equal parameter text means equal types only when no
+    back-reference can point into a return type that moved; a builtin
+    return is never a substitution candidate.
+    """
+    _, old_ret, old_params = old_sig
+    _, new_ret, new_params = new_sig
+    if old_ret != new_ret:
+        same = old_params == new_params and (
+            all(_BUILTIN.fullmatch(r or "") for r in (old_ret, new_ret))
+            or not any(_SUBSTITUTION_REF.search(p) for p in old_params)
+        )
+        return ChangeKind.FUNC_RETURN_CHANGED if same else None
+    return ChangeKind.FUNC_PARAMS_CHANGED if old_params != new_params else None
 
 
 def pair_instantiation_replacements(
@@ -340,22 +383,9 @@ def pair_instantiation_replacements(
     for key in keys:
         if old_counts[key] != 1 or new_counts[key] != 1:
             continue
-        removal, (_, old_ret, old_params) = removed[key]
-        addition, (_, new_ret, new_params) = added[key]
-        # A changed return type renumbers the substitutions the parameters
-        # refer back to, so when both encodings moved the parameters' own
-        # change is not established: leave that pair unpaired.
-        if old_ret != new_ret:
-            # Equal parameter text means equal types only when no
-            # back-reference can point into a return type that moved; a
-            # builtin return is never a substitution candidate.
-            same = old_params == new_params and (
-                all(_BUILTIN.fullmatch(r or "") for r in (old_ret, new_ret))
-                or not any(_SUBSTITUTION_REF.search(p) for p in old_params)
-            )
-            kind = ChangeKind.FUNC_RETURN_CHANGED if same else None
-        else:
-            kind = ChangeKind.FUNC_PARAMS_CHANGED if old_params != new_params else None
+        removal, old_sig = removed[key]
+        addition, new_sig = added[key]
+        kind = replacement_kind(old_sig, new_sig)
         if kind is None:
             continue
         parsed = entity_name_components(removal.symbol)

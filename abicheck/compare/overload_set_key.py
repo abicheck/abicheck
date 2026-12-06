@@ -98,9 +98,31 @@ def _declarator(text: str) -> str:
     return text
 
 
+def _operator_without_arguments(component: str) -> str:
+    """An operator template's name without its argument list
+    (``operator()<int>`` -> ``operator()``, ``operator<<int>`` ->
+    ``operator<``); a conversion target (``operator Box<int>``) and an
+    operator token ending in ``>`` (``operator->``, ``operator<=>``) stay."""
+    at = component.find("operator")
+    rest = component[at + len("operator") :]
+    if rest.startswith(" ") or not rest.endswith(">"):
+        return component
+    depth = 0
+    for i in range(len(rest) - 1, -1, -1):
+        if rest[i] == ">":
+            depth += 1
+        elif rest[i] == "<":
+            depth -= 1
+            if depth == 0:
+                return component[: at + len("operator") + i] if i > 0 else component
+    return component
+
+
 def _without_own_arguments(component: str) -> str:
     """The function's own name without its template argument list."""
-    if _OPERATOR.match(component) or not component.endswith(">"):
+    if _OPERATOR.search(component):
+        return _operator_without_arguments(component)
+    if not component.endswith(">"):
         return component
     open_at = component.find("<")
     return component[:open_at] if open_at > 0 else component
@@ -111,7 +133,9 @@ def overload_set_key(qname: str) -> str:
     """The overload-set key of the function spelled *qname* (a qualified
     name, optionally demangled with a leading return type and a parameter
     list)."""
-    text = _declarator(canonical_specialization_spelling(qname))
+    # the declarator is found before canonicalizing, which joins ``int* f``
+    # into one piece
+    text = _declarator(qname)
     pieces = split_top_level(text, " ")
     # An operator name may itself contain spaces (``C<int>::operator int``):
     # the declarator starts at the piece naming it.
@@ -122,6 +146,7 @@ def overload_set_key(qname: str) -> str:
     # space in any other name ("non-virtual thunk to f") is not one.
     elif len(pieces) > 1 and "<" in text:
         text = pieces[-1]
+    text = canonical_specialization_spelling(text)
     components = split_top_level(text, "::")
     components[-1] = _without_own_arguments(components[-1])
     return "::".join(components)

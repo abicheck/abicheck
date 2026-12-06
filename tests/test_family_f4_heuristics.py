@@ -113,7 +113,10 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # its pointer-return declarator read (two `startswith("operator")` rows
     # folded into the token), plus the contract rule's demangled-argument
     # identifier tokenizer and its `std::` pass.
-    "spelling": 90,
+    # 94: an operator template's own argument list and conversion target
+    # (overload_set_key), and the contract rule's demangled entity split
+    # past an operator token -- C++ demangled-declarator spelling.
+    "spelling": 94,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.

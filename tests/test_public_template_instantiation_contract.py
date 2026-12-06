@@ -310,3 +310,23 @@ def test_a_bare_leaf_of_a_namespaced_public_type_proves_no_global_type() -> None
         public_template_instantiation("_ZN3api3BoxI6GlobalE3getEv", _TEMPLATES, got)
         == "api::Box"
     )
+
+
+@pytest.mark.parametrize(
+    ("symbol", "admitted"),
+    [
+        # a private argument of a later templated component is checked
+        ("_ZN3api3BoxIiE7convertINS_6HiddenEEEvT_", False),
+        ("_ZN3api3BoxIiE7convertINS_6WidgetEEEvT_", True),
+        # arguments are read from the entity, never from its return type
+        ("_ZN3api3BoxINS_6HiddenEE7convertIiEENS0_INS_6WidgetEEET_", False),
+        ("_ZN3api3BoxINS_6WidgetEE7convertIiEENS0_INS_6HiddenEEET_", True),
+        # a member operator template carries its own arguments: unadmitted
+        ("_ZN3api3BoxIiEplIiEEvT_", False),
+    ],
+)
+def test_every_argument_list_of_the_entity_is_judged(
+    symbol: str, admitted: bool
+) -> None:
+    got = public_template_instantiation(symbol, _TEMPLATES, _PUBLIC_TYPES)
+    assert (got == "api::Box") is admitted

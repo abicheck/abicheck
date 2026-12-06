@@ -128,7 +128,7 @@
       "abicheck/extract/headers/castxml/preprocessed_text.py": "d40631c22b1b179d9670bc28a30b10a074ab0444208b46552b87a1079ce57a1f",
       "abicheck/extract/headers/castxml/probe.py": "cf8c84faf7e64978faae683452177c75dff6c2d1e5888d8ab718be09da4625d8",
       "abicheck/extract/headers/castxml/record_traits.py": "b66b6d4e498d80499dc20facc1c97d0de9f96cacb4d4750530b14fb2b05e5c46",
-      "abicheck/extract/headers/castxml/records.py": "1b39049d0cd7cdb0460ad185e22a4cb3548c46dd39efe6c20f9bc1e438567e88",
+      "abicheck/extract/headers/castxml/records.py": "0e28b8c3d34d2a15f173b79dc7456926f302880b45ca9d699df8d3012536ecbb",
       "abicheck/extract/headers/castxml/return_by_value.py": "70f8622d8a7868a3d5c1eae377312dac0db6033636431292d6c9242cb00db097",
       "abicheck/extract/headers/castxml/scope.py": "41cecc8dd996c10a58c022e5dca4003cce9d7775adf674b339cc199fb59297c7",
       "abicheck/extract/headers/castxml/specialization.py": "3f9f021672df1b84de42bc8de5f3c915508b3f3850e0a8acbaa80a3dee04c6f3",
@@ -184,7 +184,7 @@
       "abicheck/extract/headers/clang/param_kind.py": "78351f59d837f0d367655e591d861518fdadc4227b905cf72deb2207b311e024",
       "abicheck/extract/headers/clang/pointer_depth.py": "65354d97df0eb34314be714d4fa66f28e0d8087cd2d9403f14413ba7febd461c",
       "abicheck/extract/headers/clang/qualifiers.py": "8fe5b0760eec5c2c83842d147a9734275693a5ab6167bcbf2b30a73a30f39c40",
-      "abicheck/extract/headers/clang/record_layout_dump.py": "dc8d0aea3ceaaf8bab18af4c53d86c965d5629530ae3ca34d792151a3a05b2d2",
+      "abicheck/extract/headers/clang/record_layout_dump.py": "b13e605f68dcac20acfbe519f530608f05b4a7d83efde2c72e83cb4cde925eea",
       "abicheck/extract/headers/clang/records.py": "8e78ec2b6dbeeded5c4510d453d8a30a3b05ca386e3c2f20e7aaec8416b10e55",
       "abicheck/extract/headers/clang/redeclarations.py": "a721440b183b81c24d1faad4c75dbb2241d28bc29c64792d79f99863b56029c8",
       "abicheck/extract/headers/clang/restrict_spelling.py": "309efe53d934303354ef102e0b223363a099c164b2000727e4f591998afa2ec7",
@@ -286,9 +286,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "d8279dbf89870ce8385513da0f32571efe528645ee64af078e693a66429079fb",
+    "fingerprint": "2eee7c67040a630dece1840b6271c6a5c6e5375dfd63998fe442824c51ef49b2",
     "generation": 133,
-    "reason": "generation 133: castxml spells specializations as clang does; clang layout matches proven default-elided names"
+    "reason": "castxml base references use the completed specialization name; clang default elisions compare substituted arguments verbatim"
   },
   "resolver": {
     "files": {

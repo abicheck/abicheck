@@ -394,3 +394,128 @@ def test_pairing_keeps_the_removed_binding_and_skips_kept_exports() -> None:
         [kept, _change(ChangeKind.FUNC_ADDED, new)], [old], [new]
     )
     assert [c.kind for c in got] == [ChangeKind.FUNC_REMOVED, ChangeKind.FUNC_ADDED]
+
+
+def test_a_noexcept_function_pointer_return_is_not_split_into_parameters() -> None:
+    # Do is a prefix of a function type, never a complete type of its own
+    assert instantiation_signature("_Z4pickIiEPDoFvvET_") is None
+    # a complete two-letter builtin still parses
+    assert instantiation_signature("_Z4pickIiEDnT_") == ("4pickIiE", "Dn", ("T_",))
+
+
+class TestPairingInvariants:
+    """The pairing primitive's contract over every ordering and pairing of
+    the edit domain above, with an oracle written from ``_EDITS``."""
+
+    # edits whose name keys are pairwise distinct, so in one change list
+    # each key has one candidate per side (the rest of _EDITS reuses keys)
+    _DISTINCT = (
+        "member_param_retyped",
+        "template_return_retyped",
+        "not_an_instantiation",
+    )
+
+    @classmethod
+    def _edits(cls) -> list[tuple[str, str, object]]:
+        return [_EDITS[e] for e in cls._DISTINCT]
+
+    @classmethod
+    def _domain(cls) -> list:
+        changes = []
+        for old, new, _ in cls._edits():
+            changes.append(_change(ChangeKind.FUNC_REMOVED, old))
+            changes.append(_change(ChangeKind.FUNC_ADDED, new))
+        return changes
+
+    @staticmethod
+    def _summary(changes: list) -> list[tuple[str, str]]:
+        return sorted((c.kind.value, c.symbol) for c in changes)
+
+    def test_order_independent(self) -> None:
+        import itertools
+        import random
+
+        base = self._domain()
+        olds = [o for o, _, _ in self._edits()]
+        news = [n for _, n, _ in self._edits()]
+        want = self._summary(pair_instantiation_replacements(base, olds, news))
+        rng = random.Random(0)
+        for _ in range(50):
+            shuffled = rng.sample(base, len(base))
+            got = pair_instantiation_replacements(shuffled, olds, news)
+            assert self._summary(got) == want
+        for perm in itertools.permutations(base[:4]):
+            got = pair_instantiation_replacements(list(perm), olds, news)
+            assert self._summary(got) == self._summary(
+                pair_instantiation_replacements(base[:4], olds, news)
+            )
+
+    def test_conservation(self) -> None:
+        """Every input change is either passed through untouched, or is one
+        half of exactly one pair the oracle expects."""
+        base = self._domain()
+        olds = [o for o, _, _ in self._edits()]
+        news = [n for _, n, _ in self._edits()]
+        got = pair_instantiation_replacements(base, olds, news)
+        expected_pairs = {o: k for o, _, k in self._edits() if k is not None}
+        paired_new = {n for _, n, k in self._edits() if k is not None}
+        kept = [
+            c
+            for c in base
+            if c.symbol not in expected_pairs and c.symbol not in paired_new
+        ]
+        assert all(any(g is c for g in got) for c in kept)
+        signature = {
+            c.symbol: c.kind
+            for c in got
+            if c.kind
+            in (ChangeKind.FUNC_PARAMS_CHANGED, ChangeKind.FUNC_RETURN_CHANGED)
+        }
+        assert signature == expected_pairs
+        assert len(got) == len(base) - len(expected_pairs)
+
+    @pytest.mark.parametrize("old, new, kind", list(_EDITS.values()))
+    def test_any_second_candidate_blocks_the_pair(
+        self, old: str, new: str, kind
+    ) -> None:
+        # a second same-key symbol on either side makes the key ambiguous
+        for olds, news in (([old, old + "i"], [new]), ([old], [new, new + "i"])):
+            got = pair_instantiation_replacements(
+                [
+                    _change(ChangeKind.FUNC_REMOVED, old),
+                    _change(ChangeKind.FUNC_ADDED, new),
+                ],
+                olds,
+                news,
+            )
+            assert [c.kind for c in got] == [
+                ChangeKind.FUNC_REMOVED,
+                ChangeKind.FUNC_ADDED,
+            ]
+
+    @pytest.mark.parametrize("old, new, kind", list(_EDITS.values()))
+    def test_suppression_matches_pair_confirmation(
+        self, old: str, new: str, kind
+    ) -> None:
+        """``uniquely_replaced_keys`` names a key exactly when pairing turns
+        its removal into a signature finding."""
+        from types import SimpleNamespace
+
+        from abicheck.compare.instantiation_replacement import uniquely_replaced_keys
+
+        def snap(sym: str):
+            return SimpleNamespace(
+                declarations=SimpleNamespace(functions=[SimpleNamespace(mangled=sym)])
+            )
+
+        keys = uniquely_replaced_keys(snap(old), snap(new))  # type: ignore[arg-type]
+        got = pair_instantiation_replacements(
+            [
+                _change(ChangeKind.FUNC_REMOVED, old),
+                _change(ChangeKind.FUNC_ADDED, new),
+            ],
+            [old],
+            [new],
+        )
+        assert bool(keys) is (kind is not None)
+        assert (len(got) == 1) is (kind is not None)

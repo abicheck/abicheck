@@ -276,17 +276,26 @@ def proven_default_elisions(name: str, defaults: dict[str, Any] | None) -> list[
         default = row[n]
         if not isinstance(default, str):
             break
-        spelled = _OWN_PARAM.sub(
-            lambda m: args[int(m.group(1))] if int(m.group(1)) < n else "\0", default
-        )
-        if "\0" in spelled or "type-param" in spelled:
-            break
         # clang spells a default as written, relative to the template's
-        # scope (``minkowski_distance<T>`` inside ``mylib``): resolve it
-        # innermost scope first.
+        # scope (``minkowski_distance<T>`` inside ``mylib``): resolve its own
+        # leading name innermost scope first, *before* substituting, so a
+        # substituted argument (``a::Tag``) is never scope-prefixed.
         scope = split_top_level(head[:-1], "::")[:-1]
-        spelled = normalized_record_name(spelled)
-        candidates = {"::".join([*scope[:k], spelled]) for k in range(len(scope) + 1)}
+        written = default.strip()
+        forms = [written]
+        if not _OWN_PARAM.match(written):
+            forms += [
+                "::".join([*scope[:k], written]) for k in range(1, len(scope) + 1)
+            ]
+        candidates: set[str] = set()
+        for form in forms:
+            spelled = _OWN_PARAM.sub(
+                lambda m: args[int(m.group(1))] if int(m.group(1)) < n else "\0", form
+            )
+            if "\0" in spelled or "type-param" in spelled:
+                candidates = set()
+                break
+            candidates.add(normalized_record_name(spelled))
         if args[n] not in candidates:
             break
         out.append(f"{head}{','.join(args[:n])}>")

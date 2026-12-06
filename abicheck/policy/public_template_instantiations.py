@@ -124,17 +124,65 @@ _NOT_A_TYPE = frozenset(
 )
 
 
-def _argument_list(symbol: str, scope: str) -> str | None:
-    """The demangled template argument list following *scope*."""
+def _entity_text(text: str) -> str | None:
+    """The qualified entity name of demangled *text*: the run before its
+    top-level parameter list, after any return type (``None`` when the
+    spelling cannot be split structurally, e.g. an operator)."""
+    depth = 0
+    i = 0
+    start = 0
+    while i < len(text):
+        ch = text[i]
+        if depth == 0 and text.startswith("operator", i):
+            # an operator token's own punctuation (``operator<``,
+            # ``operator()``) is not structure: skip to its parameter list
+            i += len("operator")
+            if text.startswith("()", i):
+                i += 2
+            while i < len(text) and text[i] != "(":
+                i += 1
+            break
+        if ch == "<" and depth == 0:
+            end = skip_template_arguments(text, i)
+            if end <= i:
+                return None
+            i = end
+            continue
+        if ch == "(":
+            if depth == 0:
+                break
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch == " " and depth == 0:
+            start = i + 1
+        i += 1
+    entity = text[start:i]
+    return entity or None
+
+
+def _argument_lists(symbol: str) -> list[str] | None:
+    """Every template argument list of the instantiated entity in *symbol*,
+    read from its demangled name (never from its return type)."""
     text = demangle(symbol)
-    if not text:
+    entity = _entity_text(text) if text else None
+    if entity is None:
         return None
-    at = text.find(scope + "<")
-    if at == -1:
-        return None
-    start = at + len(scope)
-    end = skip_template_arguments(text, start)
-    return text[start + 1 : end - 1] if end > start + 1 else None
+    lists: list[str] = []
+    cut = entity.find("operator")
+    if cut != -1:
+        entity = entity[:cut]
+    i = 0
+    while i < len(entity):
+        if entity[i] == "<":
+            end = skip_template_arguments(entity, i)
+            if end <= i + 1:
+                return None
+            lists.append(entity[i + 1 : end - 1])
+            i = end
+        else:
+            i += 1
+    return lists
 
 
 def _arguments_are_public(arguments: str, public_types: frozenset[str]) -> bool:
@@ -164,14 +212,17 @@ def public_template_instantiation(
     if parsed is None or not parsed.template_positions:
         return None
     pos = _matched_template(parsed, templates)
-    if pos is None:
+    if pos is None or any(
+        parsed.components[p].startswith("{")
+        and parsed.components[p] not in ("{ctor}", "{dtor}")
+        for p in parsed.template_positions
+    ):
         return None
     scope = "::".join(c for c in parsed.components[: pos + 1] if not c.startswith("{"))
     if is_internal_type(scope):
         return None
-    owner = "::".join(parsed.components[: pos + 1])
-    arguments = _argument_list(original, owner)
-    if arguments is None or not _arguments_are_public(arguments, public_types):
+    lists = _argument_lists(original)
+    if not lists or not all(_arguments_are_public(a, public_types) for a in lists):
         return None
     return scope
 

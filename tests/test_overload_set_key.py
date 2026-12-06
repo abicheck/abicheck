@@ -114,3 +114,27 @@ def test_quoted_literals_are_opaque(
     assert got == canonical
     assert canonical_specialization_spelling(got) == got
     assert split_top_level(got, "::") == pieces
+
+
+@pytest.mark.parametrize(
+    ("qname", "key"),
+    [
+        # a pointer/reference return is separated before canonicalizing
+        ("int* ns::f<int>(int*)", "ns::f"),
+        ("long* ns::f<long>(long*)", "ns::f"),
+        ("int const& ns::f<int>(int)", "ns::f"),
+        ("int ns::f<int>(int)", "ns::f"),
+        # an operator template's own arguments are dropped
+        ("int C::operator()<int>(int)", "C::operator()"),
+        ("long C::operator()<long>(long)", "C::operator()"),
+        ("bool C::operator<<int>(int)", "C::operator<"),
+        ("bool C::operator<<<int>(int)", "C::operator<<"),
+        ("bool C::operator<=><int>(int)", "C::operator<=>"),
+        # operator tokens ending in '>' and conversion targets stay
+        ("C<int>::operator->()", "C<int>::operator->"),
+        ("auto x<int>::operator<=>(x const&)", "x<int>::operator<=>"),
+        ("C<long int>::operator Box<int>() const", "C<long>::operator Box<int>"),
+    ],
+)
+def test_declarator_and_operator_arguments(qname: str, key: str) -> None:
+    assert overload_set_key(qname) == key

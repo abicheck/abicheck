@@ -218,3 +218,22 @@ def test_default_spelled_relative_to_the_template_scope() -> None:
     assert proven_default_elisions(name, table) == ["mylib::descriptor<double>"]
     other = "mylib::descriptor<double, other::minkowski_distance<double>>"
     assert proven_default_elisions(other, table) == []
+
+
+@pytest.mark.parametrize(
+    ("name", "proven"),
+    [
+        # a substituted argument is never scope-prefixed: a::Tag and
+        # lib::a::Tag may be different types
+        ("lib::Box<a::Tag, lib::a::Tag>", []),
+        ("lib::Box<a::Tag, a::Tag>", ["lib::Box<a::Tag>"]),
+        ("lib::Box<lib::a::Tag, lib::a::Tag>", ["lib::Box<lib::a::Tag>"]),
+    ],
+)
+def test_substituted_default_is_compared_verbatim(name: str, proven: list[str]) -> None:
+    from abicheck.extract.headers.clang.record_layout_dump import (
+        proven_default_elisions,
+    )
+
+    defaults = {"class lib::Box": [None, "type-param-0"]}
+    assert proven_default_elisions(name, defaults) == proven
