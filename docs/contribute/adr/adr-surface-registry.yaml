@@ -782,3 +782,15 @@ adrs:
     use_cases: []
     surfaces:
       - cli: compare
+  - id: ADR-096
+    file: 096-surface-delta-completeness.md
+    disposition: gap
+    use_cases: []
+    surfaces: []
+    missing: Proposed, not yet implemented; no structural surface diff, residual kind or surface_delta report field exists yet.
+  - id: ADR-097
+    file: 097-committed-public-api-listing.md
+    disposition: gap
+    use_cases: []
+    surfaces: []
+    missing: Proposed, not yet implemented; no api-listing format, freshness check or Action input exists yet.
