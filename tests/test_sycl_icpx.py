@@ -31,3 +31,37 @@ def test_execution_oracle_sees_a_device_link_failure(tmp_path):
     """The oracle is not vacuous: the export removal really fails at run time."""
     outcome = judge(EDIT_BY_NAME["device_export_removed"], tmp_path)
     assert outcome.consumer == "fails"
+
+
+def test_new_driver_object_targets_are_read(tmp_path):
+    """``--offload-new-driver -c`` leaves an OffloadBinary in the object; its
+    triples name the targets, so a removed target is a finding, not unknown."""
+    import subprocess
+    from pathlib import Path
+
+    from abicheck.checker import compare
+    from abicheck.dumper import dump
+
+    src = tmp_path / "t.cpp"
+    src.write_text(
+        "#include <sycl/sycl.hpp>\n"
+        "void f(sycl::queue &q, float *p) { q.single_task([=]{ p[0] = 1; }).wait(); }\n"
+    )
+    snaps = {}
+    for name, targets in (("old", "spir64,spir64_x86_64"), ("new", "spir64")):
+        obj = tmp_path / f"{name}.o"
+        cmd = ["icpx", "-fsycl", "--offload-new-driver", f"-fsycl-targets={targets}"]
+        done = subprocess.run(
+            [*cmd, "-fPIC", "-c", str(src), "-o", str(obj)],
+            capture_output=True,
+            text=True,
+        )
+        assert done.returncode == 0, done.stderr[-2000:]
+        snaps[name] = dump(Path(obj), [])
+    assert [i["target"] for i in snaps["old"].elf.sycl_images] == [
+        "spir64",
+        "spir64_x86_64",
+    ]
+    kinds = {c.kind.value for c in compare(snaps["old"], snaps["new"]).changes}
+    assert "sycl_image_target_removed" in kinds
+    assert "sycl_image_coverage_unknown" not in kinds

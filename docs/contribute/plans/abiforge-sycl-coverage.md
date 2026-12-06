@@ -80,9 +80,13 @@ operator or consumer exercises them (the runtime consumer is a host call).
 
 Note: clang gives a section named `.llvm.offloading` the type
 `SHT_LLVM_OFFLOADING`, not `PROGBITS`, so raw SPIR-V placed there is
-correctly reported as `SYCL_IMAGE_COVERAGE_UNKNOWN`; a real
-`.llvm.offloading` image is an `OffloadBinary` wrapper the reader does not
-decode yet. An operator for that container needs the wrapper format first.
+correctly reported as `SYCL_IMAGE_COVERAGE_UNKNOWN`. A real
+`.llvm.offloading` section (a relocatable object built with
+`--offload-new-driver -c`) holds LLVM `OffloadBinary` containers, versions 1
+and 2; `extract/sycl_images.read_offload_binaries` reads each entry's
+`triple`, so its targets are known (`tests/test_sycl_icpx.py` compares two
+real objects). A linked shared library carries the per-target sections the
+reader already knew.
 
 ## Real-compiler check (icpx 2026.2.0, OpenCL CPU)
 

@@ -45,3 +45,6 @@
   compiler, judges them against declared ground truth, and runs a consumer
   built against the old library with the new one on the OpenCL CPU device
   (execution oracle). `tests/test_sycl_icpx.py` drives it.
+- SYCL device images in a relocatable object built by the new offload driver
+  (`.llvm.offloading`, LLVM `OffloadBinary` v1/v2) now name their targets
+  from each entry's triple instead of reporting coverage unknown.
