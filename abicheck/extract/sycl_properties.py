@@ -197,8 +197,13 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
         row: dict[str, Any] = {"kernels": []}
         order: list[tuple[int | None, str, int | None]] = []
         blob: bytes | None = None
+        exports_read = True
         for _slot, name, begin, end in group:
-            for prop, (kind, value, size) in _properties(image, begin, end):
+            props = _properties(image, begin, end)
+            if name == _EXPORTED and len(props) * _PROP_SIZE != end - begin:
+                # Bad bounds or an unreadable entry: the list is not known.
+                exports_read = False
+            for prop, (kind, value, size) in props:
                 if name == _KERNELS:
                     row["kernels"].append(prop)
                 elif name == _REQUIREMENTS and (prop in _SIZED or prop in _SCALAR):
@@ -232,8 +237,11 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
         if order:
             row["spec_defaults"] = _defaults(blob, order)
         row["kernels"].sort()
-        # Always set on a read image: [] is "exports nothing" (a static
-        # build, or every SYCL_EXTERNAL gone), absent is "not read".
-        row["exported_symbols"] = sorted(row.get("exported_symbols", ()))
+        # Set on a read image: [] is "exports nothing" (a static build, or
+        # every SYCL_EXTERNAL gone), absent is "not read" (a failed read).
+        if exports_read:
+            row["exported_symbols"] = sorted(row.get("exported_symbols", ()))
+        else:
+            row.pop("exported_symbols", None)
         rows.append(row)
     return rows

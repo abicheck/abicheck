@@ -406,3 +406,69 @@ def test_compare_reports_the_edit_end_to_end(tmp_path, props, kind):
     ]
     assert kind in kinds
     assert set(kinds) == {kind}
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [{"kernels": [K], "exported_symbols": []}],
+        [
+            {"kernels": [K], "exported_symbols": []},
+            {"kernels": ["_ZTS1L"], "exported_symbols": []},
+        ],
+    ],
+)
+def test_snapshot_round_trip_keeps_an_all_empty_export_list(rows):
+    """Every image exporting nothing stays decided ([]), not undecided."""
+    from abicheck.model import AbiSnapshot
+    from abicheck.storage.extension_facts import (
+        apply_model_extension_facts,
+        sync_model_extension_facts,
+    )
+
+    snap = AbiSnapshot(library="libsy.so", version="1")
+    snap.elf = ElfMetadata()
+    snap.elf.sycl_kernel_requirements = rows
+    sync_model_extension_facts(snap)
+    snap.elf.sycl_kernel_requirements = None
+    apply_model_extension_facts(snap)
+    assert snap.elf.sycl_kernel_requirements == rows
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        # Two translation units relinked in the other order: same exports.
+        (
+            [(["_ZTS1A"], ["f"]), (["_ZTS1B"], ["g"])],
+            [(["_ZTS1B"], ["g"]), (["_ZTS1A"], ["f"])],
+        ),
+        (
+            [(["_ZTS1A"], ["f"]), (["_ZTS1B"], []), (["_ZTS1C"], ["h"])],
+            [(["_ZTS1C"], ["h"]), (["_ZTS1A"], ["f"]), (["_ZTS1B"], [])],
+        ),
+    ],
+)
+def test_reordered_images_lose_no_export(old, new):
+    def rows(spec):
+        return [{"kernels": k, "exported_symbols": e} for k, e in spec]
+
+    assert [
+        c for c in _changes(rows(old), rows(new)) if c.kind.value == EXPORT_GONE
+    ] == []
+
+
+@needs_cc
+@pytest.mark.integration
+def test_unreadable_export_entry_leaves_the_list_undecided(tmp_path, monkeypatch):
+    """An export entry the reader cannot read is not "exports nothing"."""
+    from abicheck.extract import sycl_properties
+
+    real = sycl_properties._properties
+
+    def drop_one_export(image, begin, end):
+        return [p for p in real(image, begin, end) if p[0] != "_Z1a"]
+
+    monkeypatch.setattr(sycl_properties, "_properties", drop_one_export)
+    (row,) = _rows(tmp_path, "lib", exports=("_Z1a", "_Z1b"))
+    assert "exported_symbols" not in row

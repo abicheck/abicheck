@@ -94,42 +94,74 @@ def _offload_strings(
     return out
 
 
-def read_offload_binaries(data: bytes) -> list[dict[str, str]]:
-    """The images an OffloadBinary section holds: target from each triple.
+# The entry's offload kind (producer): LLVM's OffloadKind is an enum in
+# version 1 (OpenMP 1, CUDA 2, HIP 3, SYCL 4) and a bit mask in version 2
+# (OpenMP 1, CUDA 2, HIP 4, SYCL 8; icpx 2026.2 writes 8).
 
-    An unreadable binary yields one image with no target (coverage unknown),
-    never a guessed target.
+
+def _is_sycl(version: int, producer: int) -> bool:
+    return producer == 4 if version == 1 else bool(producer & 8)
+
+
+def _is_other(version: int, producer: int) -> bool:
+    """Known OpenMP/CUDA/HIP producer (not SYCL)."""
+    if version == 1:
+        return producer in (1, 2, 3)
+    return bool(producer & 7) and not producer & 8
+
+
+_UNKNOWN_OFFLOAD = {"section": ".llvm.offloading", "target": "", "format": "unknown"}
+
+
+def _offload_entry(blob: bytes, version: int, e: int) -> dict[str, str] | None:
+    """One entry as an image; ``None`` for another producer's (OpenMP, CUDA, HIP)."""
+    kind, producer, _flags, strings, nstrings = struct.unpack_from("<HHIQQ", blob, e)
+    if _is_other(version, producer) and not _is_sycl(version, producer):
+        return None
+    triple = _offload_strings(blob, version, strings, nstrings).get("triple", "")
+    target = triple.split("-", 1)[0]
+    return {
+        "section": ".llvm.offloading",
+        "target": target if _TARGET.fullmatch(target) else "",
+        "format": _OFFLOAD_KIND.get(kind, "unknown"),
+    }
+
+
+def read_offload_binaries(data: bytes) -> list[dict[str, str]]:
+    """The SYCL images an OffloadBinary section holds: target from each triple.
+
+    Entries another offload producer (OpenMP, CUDA, HIP) wrote are not SYCL
+    images and are skipped. When parsing stops before the section's end (an
+    unsupported or truncated binary, a truncated entry table, the entry
+    limit), one image with no target is added (coverage unknown) beside what
+    was read, never a guessed target.
     """
     images: list[dict[str, str]] = []
-    at = 0
-    while at + 32 <= len(data) and data[at : at + 4] == _OFFLOAD_MAGIC:
+    at, complete, binaries = 0, True, 0
+    while at < len(data):
+        if at + 32 > len(data) or data[at : at + 4] != _OFFLOAD_MAGIC:
+            # Padding between binaries is zero; anything else is unread.
+            complete = complete and not data[at:].strip(b"\0")
+            break
         version, size, entries, count = struct.unpack_from("<IQQQ", data, at + 4)
         blob = data[at : at + size]
         if version not in (1, 2) or size < 32 or len(blob) < size:
+            complete = False
             break
+        binaries += 1
         n = count if version >= 2 else 1
+        complete = complete and n <= 256
         for i in range(min(n, 256)):
             e = entries + 40 * i
             if e + 40 > len(blob):
+                complete = False
                 break
-            kind, _offload, _flags, strings, nstrings = struct.unpack_from(
-                "<HHIQQ", blob, e
-            )
-            triple = _offload_strings(blob, version, strings, nstrings).get(
-                "triple", ""
-            )
-            target = triple.split("-", 1)[0]
-            images.append(
-                {
-                    "section": ".llvm.offloading",
-                    "target": target if _TARGET.fullmatch(target) else "",
-                    "format": _OFFLOAD_KIND.get(kind, "unknown"),
-                }
-            )
+            if (image := _offload_entry(blob, version, e)) is not None:
+                images.append(image)
         at += (size + 7) & ~7
-    return images or [
-        {"section": ".llvm.offloading", "target": "", "format": "unknown"}
-    ]
+    if complete and binaries:
+        return images
+    return [*images, dict(_UNKNOWN_OFFLOAD)]
 
 
 def _classify(elf: ELFFile, section: Any, candidate: bool) -> tuple[str, str]:

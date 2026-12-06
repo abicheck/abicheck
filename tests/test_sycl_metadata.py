@@ -509,6 +509,7 @@ def test_runtime_version_from_the_versioned_file(
 
 
 @_NEEDS_CC
+@pytest.mark.integration
 @pytest.mark.parametrize(
     ("strings", "driver"),
     [
@@ -535,6 +536,7 @@ def test_plugin_driver_requirement_from_its_dlopen_name(
 
 
 @_NEEDS_CC
+@pytest.mark.integration
 def test_runtime_and_driver_changes_are_reported(tmp_path: Path, monkeypatch) -> None:
     """Two live runtime trees through the detector: both kinds, which the
     extractor could not produce before (formerly a known gap)."""

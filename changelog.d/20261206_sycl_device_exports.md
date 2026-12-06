@@ -55,3 +55,10 @@
   `sycl_device_export_removed` as for DPC++. Its kernels, named after their
   lambdas, are never reported as removed. CI installs AdaptiveCpp
   (`scripts/install_adaptivecpp.sh`) and runs `tests/test_sycl_acpp.py`.
+- OffloadBinary entries written by another offload producer (OpenMP, CUDA,
+  HIP) are no longer read as SYCL images, and a section whose parse stops
+  part-way keeps one coverage-unknown image beside what was read.
+- A device-export list the reader could not read completely, or a malformed
+  AdaptiveCpp container, is left undecided instead of "exports nothing";
+  images are paired by their kernels, so a reordered link reports no export
+  removal.

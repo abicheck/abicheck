@@ -72,8 +72,13 @@ def read_hcf(
             continue
         for text in _blobs(data):
             tree = parse_hcf(text)
-            kernels = sorted(tree.get("kernels", {}))
-            for name, image in tree.get("images", {}).items():
+            nodes, kernel_node = tree.get("images", {}), tree.get("kernels", {})
+            if not isinstance(nodes, dict) or not isinstance(kernel_node, dict):
+                # Malformed container: one image whose coverage is unknown.
+                images.append({"section": "hcf", "target": "", "format": "unknown"})
+                continue
+            kernels = sorted(kernel_node)
+            for name, image in nodes.items():
                 if not isinstance(image, dict):
                     continue
                 variant = image.get("variant", name.rsplit(".", 1)[-1])
@@ -84,10 +89,10 @@ def read_hcf(
                         "format": image.get("format", "unknown"),
                     }
                 )
-                rows.append(
-                    {
-                        "kernels": kernels,
-                        "exported_symbols": sorted(image.get("exported-symbols", {})),
-                    }
-                )
+                row: dict[str, Any] = {"kernels": kernels}
+                exports = image.get("exported-symbols", {})
+                if isinstance(exports, dict):
+                    # Absent (undecided) when the node is malformed.
+                    row["exported_symbols"] = sorted(exports)
+                rows.append(row)
     return images, rows

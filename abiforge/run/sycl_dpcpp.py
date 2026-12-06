@@ -370,8 +370,25 @@ def build(directory: Path, fields: dict[str, str], flags: tuple[str, ...]) -> Pa
     return directory / "libsy.so"
 
 
+def _run(exe: Path, lib: Path) -> str:
+    """Run *exe* with *lib*'s directory first, then the compiler's libsycl."""
+    runtime = Path(shutil.which(ICPX) or ICPX).resolve().parent.parent / "lib"
+    paths = [str(lib), str(runtime), os.environ.get("LD_LIBRARY_PATH", "")]
+    env = {**os.environ, "LD_LIBRARY_PATH": ":".join(p for p in paths if p)}
+    env.setdefault("ONEAPI_DEVICE_SELECTOR", "opencl:cpu")
+    done = subprocess.run(
+        [str(exe)], capture_output=True, text=True, env=env, timeout=120, check=False
+    )
+    return "runs" if done.returncode == 0 and done.stdout.startswith("ok") else "fails"
+
+
 def run_consumer(old: Path, new: Path, flags: tuple[str, ...]) -> str:
-    """Build the consumer against *old* and run it with *new*: runs/fails."""
+    """Build the consumer against *old* and run it with *new*: runs/fails.
+
+    The consumer must first run with *old*: otherwise (no usable device, a
+    broken build) the answer is ``baseline-fails``, never an edit's failure.
+    """
+    old, new = old.resolve(), new.resolve()
     imports = DEPS in flags
     src = old / "consumer.cpp"
     src.write_text(
@@ -385,15 +402,9 @@ def run_consumer(old: Path, new: Path, flags: tuple[str, ...]) -> str:
         [ICPX, "-fsycl", *flags, str(src), f"-L{old}", "-lsy", "-o", str(exe)],
         old,
     )
-    # The new library first, then the compiler's own runtime (libsycl).
-    runtime = Path(shutil.which(ICPX) or ICPX).resolve().parent.parent / "lib"
-    paths = [str(new), str(runtime), os.environ.get("LD_LIBRARY_PATH", "")]
-    env = {**os.environ, "LD_LIBRARY_PATH": ":".join(p for p in paths if p)}
-    env.setdefault("ONEAPI_DEVICE_SELECTOR", "opencl:cpu")
-    done = subprocess.run(
-        [str(exe)], capture_output=True, text=True, env=env, timeout=120, check=False
-    )
-    return "runs" if done.returncode == 0 and done.stdout.startswith("ok") else "fails"
+    if _run(exe, old) != "runs":
+        return "baseline-fails"
+    return _run(exe, new)
 
 
 @dataclass
@@ -411,6 +422,7 @@ class Outcome:
 
 def judge(edit: SyclEdit, root: Path, *, execute: bool = True) -> Outcome:
     """Build *edit*, ask the checker, and run the consumer when declared."""
+    root = root.resolve()
     from abiforge.checkers.abicheck import CHECKER, snapshot
 
     sides = {}

@@ -213,3 +213,61 @@ def test_unreadable_offload_section_is_coverage_unknown(data):
     assert read_offload_binaries(data) == [
         {"section": ".llvm.offloading", "target": "", "format": "unknown"}
     ]
+
+
+def _entry_with_producer(producer: int, version: int = 2) -> bytes:
+    """One OffloadBinary with a single nvptx64 entry from ``producer``."""
+    import struct as st
+
+    key, value = b"triple\0", b"nvptx64-nvidia-cuda\0"
+    strings_at = 32 + 40
+    table = 24 if version >= 2 else 16
+    pool_at = strings_at + table
+    if version >= 2:
+        strtab = st.pack("<QQQ", pool_at, pool_at + len(key), len(value) - 1)
+    else:
+        strtab = st.pack("<QQ", pool_at, pool_at + len(key))
+    body = (
+        st.pack("<HHIQQQQ", 3, producer, 0, strings_at, 1, 0, 0) + strtab + key + value
+    )
+    size = 32 + len(body)
+    size += -size % 8
+    head = b"\x10\xff\x10\xad" + st.pack("<IQQQ", version, size, 32, 1)
+    return (head + body).ljust(size, b"\0")
+
+
+@pytest.mark.parametrize(
+    ("version", "producer"),
+    [(2, 1), (2, 2), (2, 4), (1, 1), (1, 2), (1, 3)],  # OpenMP, CUDA, HIP
+)
+def test_other_offload_producers_are_not_sycl_images(version, producer):
+    from abicheck.extract.sycl_images import read_offload_binaries
+
+    assert read_offload_binaries(_entry_with_producer(producer, version)) == []
+
+
+@pytest.mark.parametrize(("version", "producer"), [(2, 8), (2, 9), (1, 4)])
+def test_sycl_producer_entries_are_read(version, producer):
+    from abicheck.extract.sycl_images import read_offload_binaries
+
+    assert read_offload_binaries(_entry_with_producer(producer, version)) == [
+        {"section": ".llvm.offloading", "target": "nvptx64", "format": "cubin"}
+    ]
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        b"\x10\xff\x10\xad" + b"\x07" * 28,  # unsupported version
+        b"\x10\xff\x10\xad",  # truncated header
+        b"garbage!",  # not a binary
+    ],
+)
+def test_read_prefix_followed_by_unread_bytes_keeps_coverage_unknown(tail):
+    from abicheck.extract.sycl_images import read_offload_binaries
+
+    images = read_offload_binaries(_entry_with_producer(8) + tail)
+    assert images == [
+        {"section": ".llvm.offloading", "target": "nvptx64", "format": "cubin"},
+        {"section": ".llvm.offloading", "target": "", "format": "unknown"},
+    ]

@@ -173,3 +173,25 @@ def test_hcf_blob_in_readonly_data_becomes_image_and_row():
 )
 def test_sections_without_a_readable_hcf_add_nothing(section):
     assert read_hcf(_Elf(section)) == ([], [])
+
+
+@pytest.mark.parametrize(
+    ("text", "images", "rows"),
+    [
+        # images= as a plain value: one image of unknown coverage, no crash.
+        (
+            "object-id=1\ngenerator=hipSYCL SSCP\nimages=x\n",
+            [{"section": "hcf", "target": "", "format": "unknown"}],
+            [],
+        ),
+        # A malformed export node leaves that image's list undecided.
+        (
+            "object-id=1\ngenerator=hipSYCL SSCP\n{.images\n{.i.v\nvariant=v\n"
+            "exported-symbols=f\n}.i.v\n}.images\n",
+            [{"section": "hcf", "target": "acpp-v", "format": "unknown"}],
+            [{"kernels": []}],
+        ),
+    ],
+)
+def test_malformed_hcf_is_unknown_not_empty(text, images, rows):
+    assert read_hcf(_Elf(_Section(text.encode() + b"\0"))) == (images, rows)

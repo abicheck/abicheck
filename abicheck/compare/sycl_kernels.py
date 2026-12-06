@@ -222,9 +222,11 @@ def _lost_exports(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> list[
     only images the device can run, so a function kept by another target's
     image does not cover the image that lost it: with the same number of
     images on both sides (the offload wrapper emits them in target order),
-    image *i* is compared with image *i*. Otherwise the targets changed, which
-    ``sycl_image_target_removed`` reports, and only a function no image exports
-    any more is lost. Nothing is decided unless every new image carries an export list (an
+    image *i* is compared with image *i* when each pair names the same kernels
+    (the image's identity: a reordered link, AdaptiveCpp's one container per
+    translation unit, swaps whole images, never their kernels). Otherwise the
+    images cannot be paired, and only a function no image exports any more is
+    lost. Nothing is decided unless every new image carries an export list (an
     empty one means it exports nothing); a snapshot from a reader without
     the exports fact carries none.
     """
@@ -235,7 +237,11 @@ def _lost_exports(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> list[
     if not new or not all("exported_symbols" in r for r in new):
         return []
     before, after = names(old), names(new)
-    if len(before) == len(after):
+    paired = len(old) == len(new) and all(
+        sorted(o.get("kernels") or ()) == sorted(n.get("kernels") or ())
+        for o, n in zip(old, new)
+    )
+    if paired:
         lost = set().union(*(o - n for o, n in zip(before, after)))
     else:
         lost = set().union(*before) - set().union(*after)
