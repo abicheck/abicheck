@@ -308,3 +308,37 @@ def test_a_replay_copy_naming_its_overload_never_falls_back(header, replay) -> N
     r_double = _replay(replay, "f", demangled_symbol="f(double)")
     kept = drop_replay_twins([h_int, r_double])
     assert h_int in kept and r_double in kept
+
+
+def test_replay_rows_pair_one_for_one_each_on_its_own() -> None:
+    """Runtime side of the model's per-row guard: copies from two REPLAY_TWINS
+    rows both fold into one header finding, two copies of one row do not
+    (review, 2026-12-06)."""
+    header = _header(ChangeKind.FUNC_REMOVED, "_Z1fv")
+    decl = _replay(ChangeKind.SOURCE_DECL_BINARY_SYMBOL_MISMATCH, "_Z1fv")
+    mapping = _replay(
+        ChangeKind.SOURCE_TO_BINARY_MAPPING_CHANGED, "f", old_value="_Z1fv"
+    )
+    assert [c.kind for c in drop_replay_twins([header, decl, mapping])] == [
+        ChangeKind.FUNC_REMOVED
+    ]
+    again = _replay(ChangeKind.SOURCE_DECL_BINARY_SYMBOL_MISMATCH, "_Z1fv")
+    assert [c.kind for c in drop_replay_twins([header, decl, again])] == [
+        ChangeKind.FUNC_REMOVED,
+        ChangeKind.SOURCE_DECL_BINARY_SYMBOL_MISMATCH,
+    ]
+
+
+def test_a_same_kind_replay_pair_folds_one_copy() -> None:
+    """PARAM_DEFAULT_VALUE_REMOVED is its own replay twin: one header copy
+    absorbs one replay copy, and a second replay copy stays visible."""
+    kind = ChangeKind.PARAM_DEFAULT_VALUE_REMOVED
+    kept = drop_replay_twins(
+        [
+            _header(kind, "_Z1fi"),
+            _replay(kind, "f", demangled_symbol="f(int)"),
+            _replay(kind, "f", demangled_symbol="f(int)"),
+        ]
+    )
+    assert [c.kind for c in kept] == [kind, kind]
+    assert sum(c.evidence_category == SOURCE_REPLAY_EVIDENCE for c in kept) == 1
