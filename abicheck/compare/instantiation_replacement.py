@@ -54,7 +54,7 @@ from typing import TYPE_CHECKING
 from ..diff_helpers import make_change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.execution_cache import memoized
-from ..model.export_entity_name import entity_name_components
+from ..model.export_entity_name import EntityName, entity_name_components
 from ..model.mangled_name_template_args import (
     _skip_balanced as skip_balanced,
     read_length_prefixed_name,
@@ -199,6 +199,13 @@ def _skip_nested_name(s: str, i: int) -> int | None:
     return None
 
 
+@memoized(maxsize=1 << 16)
+def _parsed(symbol: str) -> EntityName | None:
+    """``entity_name_components`` of *symbol*, parsed once for both the
+    signature and the name-key reads."""
+    return entity_name_components(symbol)
+
+
 def _name_end(s: str) -> int | None:
     """End of the ``<name>`` that starts the encoding *s* (``_Z`` stripped)."""
     if s.startswith("N"):
@@ -222,7 +229,7 @@ def instantiation_signature(
     constructor, destructor or conversion operator), as the Itanium ABI
     mangles it. ``None`` for anything else or anything that does not parse.
     """
-    parsed = entity_name_components(symbol)
+    parsed = _parsed(symbol)
     if parsed is None or not parsed.template_positions or not symbol.startswith("_Z"):
         return None
     s = symbol[2:]
@@ -258,12 +265,13 @@ def instantiation_keys(symbols: Iterable[str]) -> set[str]:
     return {sig[0] for s in symbols if (sig := instantiation_signature(s))}
 
 
+@memoized(maxsize=1 << 16)
 def _name_key(symbol: str) -> str | None:
     """The name encoding of a template instantiation's *symbol*, even when
     its parameter list does not parse (an ABI tag, an unsupported type)."""
     if not symbol.startswith("_Z"):
         return None
-    parsed = entity_name_components(symbol)
+    parsed = _parsed(symbol)
     if parsed is None or not parsed.template_positions:
         return None
     end = _name_end(symbol[2:])

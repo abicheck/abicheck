@@ -1078,7 +1078,7 @@ def detect_missing_instantiations(
     new_mangled = {f.mangled for f in new.declarations.functions if is_public_export(f)}
     # An instantiation NEW still exports under another signature was replaced,
     # not dropped: `compare/instantiation_replacement.py` reports it.
-    replaced = ir.uniquely_replaced_keys(old, new)
+    replaced = ir.uniquely_replaced_keys(old, new) & ir.instantiation_keys(new_mangled)
     findings: list[Change] = []
     surviving_stems: set[str] = set()
     old_name_of = qualified_name_lookup(old)
