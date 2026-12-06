@@ -69,7 +69,7 @@ from .extract.parse_failures import (
     note_export_read_failure,
     recording_export_read_failures,
 )
-from .extract.sycl_images import read_sycl_images
+from .extract.sycl_images import read_sycl
 from .model.elf_facts import (
     ElfImport as ElfImport,
     ElfMetadata as ElfMetadata,
@@ -190,7 +190,7 @@ def _parse(f: IO[bytes], so_path: Path) -> ElfMetadata:
     # DF_STATIC_TLS: AArch64 ld omits it; the relocation is the requirement.
     meta.has_static_tls = meta.has_static_tls or has_static_tls_relocation(elf)
     meta.rtti_access = read_rtti_access(elf)
-    meta.sycl_images = read_sycl_images(elf)
+    meta.sycl_images, meta.sycl_kernel_requirements = read_sycl(elf)
     meta.vtt_entries = read_vtt_entries(elf, meta)
 
     # Finalize hardening now that segments, dynamic flags and symbols are read.

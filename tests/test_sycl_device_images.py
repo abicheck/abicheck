@@ -29,7 +29,6 @@ def image(address):
     )
 
 
-@pytest.mark.integration
 @pytest.mark.parametrize(
     ("before", "after", "expected"),
     [
@@ -117,3 +116,29 @@ def test_unrelated_embedded_elf_is_not_an_image(tmp_path):
         )
         rows = parse_elf_metadata(lib).sycl_images
         assert [r["section"] for r in rows] == [bundle]
+
+
+def _module(*words):
+    header = (0x07230203, 0x10000, 0, 1, 0)
+    return struct.pack(f"<{5 + len(words)}I", *header, *words)
+
+
+@pytest.mark.parametrize(
+    ("payload", "target"),
+    [
+        (
+            _module((2 << 16) | 17, 6, (3 << 16) | 14, 2, 2),
+            "spir64",
+        ),  # skips OpCapability
+        (_module((3 << 16) | 14, 1, 2), "spir"),
+        (_module((3 << 16) | 14, 2, 1), ""),  # GLSL memory model: not SPIR
+        (_module((3 << 16) | 14, 7, 2), ""),  # unknown addressing
+        (_module(0), ""),  # zero-length instruction
+        (_module((9 << 16) | 17, 6), ""),  # instruction longer than the module
+        (_module(), ""),  # no instruction after the header
+    ],
+)
+def test_spirv_target_from_the_memory_model(tmp_path, payload, target):
+    lib = write_elf_sections(tmp_path / "lib", [(LEGACY, 1, payload)])
+    rows = parse_elf_metadata(lib).sycl_images
+    assert [(r["target"], r["format"]) for r in rows] == [(target, "SPIR-V")]

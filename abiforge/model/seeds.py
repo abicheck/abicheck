@@ -427,6 +427,92 @@ def _spirv_image(section: str, addressing: int) -> str:
 
 
 SYCL_BUNDLE = "__CLANG_OFFLOAD_BUNDLE__sycl-"
+SYCL_KERNEL = "_ZTSZ4scalPfEUlvE_"
+
+
+SYCL_KERNELS = (SYCL_KERNEL, "_ZTS9sy_reduce")
+SYCL_GLOBALS = {"_Z6sy_glb": 4}
+SYCL_SPEC_CONSTANTS = {"_ZL5sy_sc": 4, "_ZL5sy_sd": 4}
+
+
+def sycl_property_sets(
+    aspects: tuple[int, ...] = (),
+    wg: tuple[int, ...] | None = None,
+    kernels: tuple[str, ...] = SYCL_KERNELS,
+    globals_: dict[str, int] | None = None,
+    spec: dict[str, int] | None = None,
+) -> str:
+    """DPC++ device-image property sets (``sycl/detail/pi.h`` layout) for one
+    image: ``SYCL/kernel param opt`` (the kernels), ``SYCL/device
+    requirements`` (aspects as u32s, an optional
+    ``reqd_work_group_size_uint64_t``), ``SYCL/device globals`` (``{u32 size,
+    u32 image scope}``) and ``SYCL/specialization constants`` (one ``{id,
+    offset, size}`` per 4-byte element, under a ``uid<hash>___`` prefix).
+    Each byte-array value starts with its size in bits. Pointer fields become
+    relative relocations in the library, as the offload wrapper's are."""
+    globals_ = SYCL_GLOBALS if globals_ is None else globals_
+    spec = SYCL_SPEC_CONSTANTS if spec is None else spec
+
+    def array(name: str, ctype: str, values: tuple[int, ...]) -> str:
+        width = 4 if ctype == "unsigned int" else 8
+        bits = 8 * width * len(values)
+        body = ", ".join(f"{v}u" for v in values)
+        return (
+            f"static const struct {{ unsigned long long bits; {ctype} v[{max(len(values), 1)}]; }} "
+            f"{name} = {{ {bits}ull, {{ {body or '0'} }} }};"
+        )
+
+    lines = [
+        "struct sy_prop { const char *name; const void *value; unsigned type; "
+        "unsigned long long size; };",
+        "struct sy_set { const char *name; const struct sy_prop *begin; "
+        "const struct sy_prop *end; };",
+        "static const unsigned char sy_opt[9] = { 8, 0, 0, 0, 0, 0, 0, 0, 0 };",
+        array("sy_aspects", "unsigned int", aspects),
+    ]
+    reqs = [f'{{ "aspects", &sy_aspects, 2, {8 + 4 * len(aspects)} }}']
+    if wg is not None:
+        lines.append(array("sy_wg", "unsigned long long", wg))
+        reqs.append(
+            f'{{ "reqd_work_group_size_uint64_t", &sy_wg, 2, {8 + 8 * len(wg)} }}'
+        )
+    glb, sc = [], []
+    for i, (name, size) in enumerate(globals_.items()):
+        lines.append(array(f"sy_g{i}", "unsigned int", (size, 0)))
+        glb.append(f'{{ "{name}", &sy_g{i}, 2, 16 }}')
+    next_id = 0
+    for i, (name, size) in enumerate(spec.items()):
+        elems = []
+        for k in range(size // 4):
+            elems += [next_id, 4 * k, 4]
+            next_id += 1
+        lines.append(array(f"sy_s{i}", "unsigned int", tuple(elems)))
+        sc.append(
+            f'{{ "uid0123456789abcdef___{name}", &sy_s{i}, 2, {8 + 4 * len(elems)} }}'
+        )
+    sets = [
+        (
+            "SYCL/kernel param opt",
+            "sy_kernels",
+            [f'{{ "{k}", sy_opt, 2, 9 }}' for k in kernels],
+        ),
+        ("SYCL/device requirements", "sy_reqs", reqs),
+        ("SYCL/device globals", "sy_globals", glb),
+        ("SYCL/specialization constants", "sy_spec", sc),
+    ]
+    entries = []
+    for set_name, var, props in sets:
+        if props:
+            lines.append(
+                f"static const struct sy_prop {var}[] = {{ {', '.join(props)} }};"
+            )
+            entries.append(f'    {{ "{set_name}", {var}, {var} + {len(props)} }},')
+    lines += [
+        "__attribute__((used)) static const struct sy_set sy_sets[] = {",
+        *entries,
+        "};",
+    ]
+    return "\n".join(lines)
 
 
 _ELF_ROLES: dict[str, RoleText] = {
@@ -548,6 +634,9 @@ _ELF_ROLES: dict[str, RoleText] = {
         + "\n"
         + _spirv_image(SYCL_BUNDLE + "spir64", 2),
     ),
+    # The DPC++ property sets describing one image's kernel and its launch
+    # requirements (source only: host data the runtime reads, no declaration).
+    "elf.sycl_props": ("", sycl_property_sets()),
     # Declarations an operator adds land here.
     "elf.extra": ("", ""),
 }
@@ -635,6 +724,7 @@ ELF_SEED = Seed(
         "@@elf.ren@@",
         "@@elf.itab@@",
         "@@elf.sycl@@",
+        "@@elf.sycl_props@@",
         "@@elf.extra@@",
     ),
     roles=_ELF_ROLES,

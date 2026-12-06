@@ -22,7 +22,13 @@ from __future__ import annotations
 from typing import Any
 
 from abiforge.model.opkit import EditOp, Roles, _set
-from abiforge.model.seeds import SYCL_BUNDLE, RoleText, _spirv_image
+from abiforge.model.seeds import (
+    SYCL_BUNDLE,
+    SYCL_KERNEL,
+    RoleText,
+    _spirv_image,
+    sycl_property_sets,
+)
 
 __all__ = ["SYCL_OPERATORS"]
 
@@ -95,6 +101,11 @@ _RT = "build.siblings"
 _GATE = "sy.gate"
 _RUNTIME = "libsycl.so: runtimeAnchor"
 _PLUGIN = "libpi_opencl.so: piPluginInit piextDeviceSelect"
+# A lookup that fails only for consumers that make it: a risk, never clean.
+_AT_MOST_RISK_FLOOR: dict[str, Any] = {
+    "verdict_min": "COMPATIBLE_WITH_RISK",
+    "verdict_max": "COMPATIBLE_WITH_RISK",
+}
 _COMPAT_ONLY: dict[str, Any] = {
     "verdict_min": "COMPATIBLE",
     "verdict_max": "COMPATIBLE",
@@ -108,8 +119,20 @@ def _runtime(*lines: str) -> Any:
     return edit
 
 
+def _elf_runtime(config: Any) -> str | None:
+    # The runtime inventory is read from ELF plugins (their dynamic symbols);
+    # a Mach-O or PE runtime directory is not read.
+    return (
+        None
+        if config.objfmt == "elf"
+        else "the SYCL runtime inventory is read from ELF"
+    )
+
+
 def _rt_op(name: str, edit: Any, why: str, **kw: Any) -> EditOp:
-    return EditOp(name, (_GATE, _RT), edit, why, touches=(_RT,), **kw)
+    return EditOp(
+        name, (_GATE, _RT), edit, why, touches=(_RT,), precondition=_elf_runtime, **kw
+    )
 
 
 SYCL_OPERATORS += (
@@ -155,5 +178,98 @@ SYCL_OPERATORS += (
         "the runtime is now AdaptiveCpp: a different SYCL runtime ABI, every "
         "DPC++-built consumer must be rebuilt",
         expected=frozenset({"SYCL_IMPLEMENTATION_CHANGED"}),
+    ),
+)
+
+
+# --- kernel launch requirements (``c_elf``'s ``elf.sycl_props`` role) ------
+#
+# Ground truth from the DPC++ runtime: before launching a kernel it checks
+# the requirements of the kernel's image against the device and the launch.
+# A new required aspect makes every device without it refuse the kernel; a
+# new fixed work-group size makes every launch with another size fail. Both
+# are read from relocated host data, so the reader needs a 64-bit x86 build.
+_PROPS = "elf.sycl_props"
+
+
+def _requires_x86_64(config: Any) -> str | None:
+    if config.flags.bits != 64 or config.producer.arch != "x86_64":
+        return "the property-set reader reads x86-64 ELF64 relocations only"
+    return None
+
+
+def _props_op(name: str, why: str, **kw: Any) -> EditOp:
+    text = sycl_property_sets(**kw.pop("props"))
+
+    def edit(r: Roles) -> dict[str, RoleText]:
+        return _set(r, _PROPS, "", text)
+
+    return EditOp(
+        name,
+        (_PROPS,),
+        edit,
+        why,
+        touches=(_PROPS,),
+        precondition=_requires_x86_64,
+        **kw,
+    )
+
+
+SYCL_OPERATORS += (
+    _props_op(
+        "sycl_kernel_aspect_required",
+        "the kernel now needs fp64: a consumer on a device without it is "
+        "refused at launch",
+        props={"aspects": (6,)},
+        expected=frozenset({"SYCL_KERNEL_ASPECT_REQUIRED"}),
+    ),
+    _props_op(
+        "sycl_kernel_work_group_size_required",
+        "the kernel now needs work-group size 32x1x1: a consumer launching "
+        "it with another size fails",
+        props={"wg": (32, 1, 1)},
+        expected=frozenset({"SYCL_KERNEL_LAUNCH_SIZE_REQUIRED"}),
+    ),
+)
+
+
+# --- the device-image inventory (same role) --------------------------------
+#
+# Ground truth from how a consumer reaches these entities: a kernel or a
+# specialization constant is found by name (kernel_id, kernel bundles); a
+# device global and a specialization constant are read and written through a
+# host type whose size the consumer was compiled with. A name that goes away
+# fails the lookup, which is a risk for the consumers that use one; a size
+# that changes moves the wrong number of bytes, which breaks.
+SYCL_OPERATORS += (
+    _props_op(
+        "sycl_kernel_removed",
+        "the sy_reduce kernel is gone: a consumer that gets it by kernel_id "
+        "or from a kernel bundle no longer finds it",
+        props={"kernels": (SYCL_KERNEL,)},
+        expected=frozenset({"SYCL_KERNEL_REMOVED"}),
+        **_AT_MOST_RISK_FLOOR,
+    ),
+    _props_op(
+        "sycl_device_global_resized",
+        "the device global grows from int to long: host copies made with the "
+        "old type move 4 of its 8 bytes",
+        props={"globals_": {"_Z6sy_glb": 8}},
+        expected=frozenset({"SYCL_DEVICE_GLOBAL_SIZE_CHANGED"}),
+    ),
+    _props_op(
+        "sycl_spec_constant_resized",
+        "a specialization constant grows from int to long: a consumer setting "
+        "it through the old type writes 4 of its 8 bytes",
+        props={"spec": {"_ZL5sy_sc": 8, "_ZL5sy_sd": 4}},
+        expected=frozenset({"SYCL_SPEC_CONSTANT_SIZE_CHANGED"}),
+    ),
+    _props_op(
+        "sycl_spec_constant_removed",
+        "a specialization constant is gone: a consumer that sets it through a "
+        "kernel bundle no longer finds it",
+        props={"spec": {"_ZL5sy_sc": 4}},
+        expected=frozenset({"SYCL_SPEC_CONSTANT_REMOVED"}),
+        **_AT_MOST_RISK_FLOOR,
     ),
 )

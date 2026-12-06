@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Read SPIR-V target evidence from ELF sections without loading the library."""
 
+from __future__ import annotations
+
 import re
 import struct
+from typing import Any
 
 from elftools.elf.elffile import ELFFile
 
@@ -89,3 +92,10 @@ def read_sycl_images(elf: ELFFile) -> list[dict[str, str]]:
         if candidate or target:
             images.append({"section": name, "target": target, "format": fmt})
     return images
+
+
+def read_sycl(elf: ELFFile) -> tuple[list[dict[str, str]], list[dict[str, Any]] | None]:
+    """The embedded image inventory and the images' kernel requirements."""
+    from .sycl_properties import read_sycl_kernel_requirements
+
+    return read_sycl_images(elf), read_sycl_kernel_requirements(elf)

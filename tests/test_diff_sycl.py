@@ -30,6 +30,7 @@ from abicheck.diff_sycl import (
     _diff_plugins,
     _diff_runtime_version,
     _diff_sycl,
+    _origin_relative,
 )
 from abicheck.model import AbiSnapshot
 from abicheck.sycl_metadata import SyclMetadata, SyclPluginInfo
@@ -251,6 +252,9 @@ class TestDiffPluginSearchPaths:
         old = _make_sycl(plugin_search_paths=["/opt/old/lib", "/opt/old/lib/../../p"])
         new = _make_sycl(plugin_search_paths=["/home/new/lib", "/home/new/lib/../../p"])
         assert _diff_plugin_search_paths(old, new)
+
+    def test_empty_inventory_has_no_origin(self):
+        assert _origin_relative([]) == []
 
     @pytest.mark.parametrize(
         ("old_root", "new_root", "sep", "relative"),

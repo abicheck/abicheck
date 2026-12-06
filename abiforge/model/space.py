@@ -243,6 +243,7 @@ ROLE_CONSTRUCT: dict[str, str] = {
     "build.ldflags": "link_option",
     "build.cflags": "compile_option",
     "elf.sycl": "device_image",
+    "elf.sycl_props": "device_image",
     "build.siblings": "runtime_component",
     "sy": "function",
     "elf.const": "header_constant",
