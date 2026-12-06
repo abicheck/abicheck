@@ -311,10 +311,15 @@ def castxml_dump_excluding_unparseable(
             call_kwargs["_selected_meta_out"] = metas
         return castxml_dump(active, *args, **call_kwargs), tools, metas
 
+    def probe(active: list[Path]) -> object:
+        # Same castxml run and validation; none of the result-only work.
+        return castxml_dump(active, *args, _probe_only=True, **kwargs)
+
     (root, tools, metas), excluded = parse_excluding_unparseable_headers(
         headers,
         attempt,
         is_header_specific=castxml_failure_is_header_specific,
+        probe=probe,
     )
     if tool_out is not None:
         tool_out.extend(tools)

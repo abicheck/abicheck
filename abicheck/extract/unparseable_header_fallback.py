@@ -188,6 +188,7 @@ def parse_excluding_unparseable_headers(
     attempt: Callable[[list[Path]], T],
     *,
     is_header_specific: Callable[[SnapshotError], bool] = lambda _exc: True,
+    probe: Callable[[list[Path]], object] | None = None,
 ) -> tuple[T, list[Path]]:
     """Run ``attempt(headers)``, dropping headers that fail to compile.
 
@@ -198,7 +199,12 @@ def parse_excluding_unparseable_headers(
     no header is attributable, when every remaining header is, or when
     *is_header_specific* says the failure is not about any one header (a
     toolchain-version mismatch).
+
+    *probe* runs the isolated and in-context probes, whose results are
+    discarded: it must fail exactly when *attempt* would, and may skip work
+    whose only use is the result (default: *attempt* itself).
     """
+    check = attempt if probe is None else probe
     active = list(headers)
     excluded: list[Path] = []
     # Headers blamed only by an isolated probe, not yet confirmed in the
@@ -237,7 +243,7 @@ def parse_excluding_unparseable_headers(
                 # them one round at a time costs one full parse per bad
                 # header (21 rounds on oneDAL). Probe the rest in halving
                 # waves instead: rounds scale with log(n), not with f.
-                found = _probe_remaining(active, attempt, is_header_specific)
+                found = _probe_remaining(active, check, is_header_specific)
                 if found:
                     log.warning(
                         "L2 header parse: probing found %d more unparseable "
@@ -256,7 +262,7 @@ def parse_excluding_unparseable_headers(
             # fails there but not here. Re-check each in its real context;
             # the restored set then goes through one full parse, and any
             # failure there is attributed by the ordinary full-context rules.
-            restored = _confirm_in_context(headers, active, unconfirmed, attempt)
+            restored = _confirm_in_context(headers, active, unconfirmed, check)
             unconfirmed = []
             probing = False
             if restored:

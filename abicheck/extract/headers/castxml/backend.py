@@ -221,10 +221,17 @@ def castxml_dump(
     _coordinated: bool = False,
     _template_capability: bool | None = None,
     _expected_acquisition_key: str | None = None,
+    _probe_only: bool = False,
     run: CastxmlRunner = run_castxml,
     check_deadline: Callable[[], None] = check_scan_deadline,
 ) -> Element:
     """Run CastXML on *headers* and return its parsed XML root.
+
+    *_probe_only* answers only "does this header set parse": the same
+    castxml command and output validation, but no cache read or write, no
+    shared acquisition, and none of the clang joins. The unparseable-header
+    search discards a probe's root, and on oneDAL its ~600 probes spent most
+    of their time in those joins.
 
     *run* runs one castxml command (default
     :func:`~abicheck.extract.headers.castxml.probe.run_castxml`: the scan-deadline
@@ -332,7 +339,7 @@ def castxml_dump(
     if _expected_acquisition_key is not None and key != _expected_acquisition_key:
         raise SnapshotError("header inputs changed before CastXML acquisition started")
     store = ast_cache_store(key, "castxml")
-    if not _coordinated and ast_acquisition_active():
+    if not _probe_only and not _coordinated and ast_acquisition_active():
         # Same ordering rule (and reason) as the clang backend above; waiters
         # also get the producer's `(resolved_compiler, force_cpp)` selection.
 
@@ -374,8 +381,10 @@ def castxml_dump(
 
     check_deadline()
     entry = store.path(key)
-    gate = cache_dep_manifest.entry_gate(entry)
-    if gate is not None:
+    gate = None if _probe_only else cache_dep_manifest.entry_gate(entry)
+    if _probe_only:
+        _cached_root = None
+    elif gate is not None:
         _cached_root = _read_castxml_cache(store, key)
     else:
         store.evict(key)  # a dependency changed (or none recorded): stale
@@ -454,6 +463,9 @@ def castxml_dump(
                     retry_exc
                 )
                 raise primary from None
+        if _probe_only:
+            check_deadline()
+            return root
         manifest = parse_deps.manifest(
             search_dirs=compiler_search_dirs(cc_bin, cpp=final_force_cpp),
             exclude=is_aggregate_file,
