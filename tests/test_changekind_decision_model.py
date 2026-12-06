@@ -276,3 +276,28 @@ def test_replay_rows_pair_one_for_one_each_on_its_own() -> None:
     )
     assert _most_folds_into_one(m, ("a", "a", "g")) == 1
     assert _most_folds_into_one(m, ("a", "b", "g")) == 2
+
+
+def test_a_reclassified_break_is_accepted_or_still_gates() -> None:
+    """A finding reclassified to BREAKING exits 0 once accepted under
+    ``breaks: accept`` and exits 4 when left unacknowledged (review)."""
+    m = chk.mc_model("none", n_findings=1)
+    seen = {"accept": False, "default": False}
+    for s in m.initial_states():
+        mode = s[-1]
+        policy = next(t for t in m.successors(s) if t[0] == "policy")
+        for r in m.successors(policy):
+            if r[0] != "policy" or r[5][0] != "reclassified" or r[6][0] != 4:
+                continue
+            nexts = list(m.successors(r))
+            done = next(u for u in nexts if u[0] == "done")
+            assert done[7] == chk.LEGACY_EXIT[4]  # unacknowledged: gates
+            accepted = [u for u in nexts if u[0] == "policy" and u[5][0] == "accepted"]
+            if mode == "accept":
+                assert accepted
+                fin = next(u for u in m.successors(accepted[0]) if u[0] == "done")
+                assert fin[7] == chk.LEGACY_EXIT[0]
+            else:
+                assert not accepted
+            seen[mode] = True
+    assert all(seen.values())
