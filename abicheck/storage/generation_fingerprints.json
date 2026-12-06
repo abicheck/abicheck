@@ -287,7 +287,7 @@
     },
     "fingerprint": "0ed7554c8566aba16f39ba3af8b20939eec7c084517f5510c083b9fa05a15c9d",
     "generation": 131,
-    "reason": "License header on the unparseable-header memo module"
+    "reason": "clang probe-only mode and moved explicit-instantiation pass; same facts"
   },
   "resolver": {
     "files": {
@@ -311,7 +311,7 @@
     },
     "fingerprint": "d3cf94b3bd229e12b2019cbef0e8db8fd15321d15b099ace8a1d2e1e6af9a855",
     "generation": 6,
-    "reason": "Open the request-scoped header search and bisection memos in release/bundle-facts workflows; results unchanged"
+    "reason": "probe-driven header-graph bisection; same result"
   },
   "source": {
     "files": {
