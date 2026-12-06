@@ -228,3 +228,27 @@ def test_a_symbol_that_could_flip_a_subsets_language_splits_the_key(tmp_path):
     assert key({"_Z3apiv"}) != key(set())
     assert key({"_Z3apiv", "_Z5otherv"}) == key({"_Z3apiv", "_Z9unrelatedv"})
     assert key({"_ZN1n1fEv"}) == key(set())  # names only A.h, which decides itself
+
+
+def test_a_missing_header_still_has_a_signature(tmp_path):
+    from abicheck.extract.unparseable_header_memo import header_list_signature
+
+    gone = tmp_path / "gone.h"
+    assert header_list_signature([gone]) == ((str(gone), -1, -1),)
+
+
+@pytest.mark.parametrize(
+    "sym",
+    ["_Z3apivé", "_Z4épi1v", "?api", "?x@@", "_Z3fooi"],
+)
+def test_edge_symbols_agree_with_the_original_rule(sym):
+    """Non-ASCII Itanium names (checked by the original rule), an MSVC
+    name with no closing ``@``, and a name naming nothing."""
+    from abicheck.extract.headers.ast_config import _exported_symbols_indicate_cpp
+    from abicheck.extract.unparseable_header_memo import exports_correlating_with
+
+    ids = frozenset({"api", "x"})
+    expected = frozenset(
+        {sym} if _exported_symbols_indicate_cpp(frozenset({sym}), ids) else ()
+    )
+    assert exports_correlating_with(frozenset({sym}), ids) == expected

@@ -533,3 +533,41 @@ def test_layout_pass_that_cannot_resolve_its_headers_names_the_gap(
 @pytest.mark.parametrize("root", [None, "GCC_XML", {"abicheck-clang-join-gaps": "[]"}])
 def test_join_gaps_of_a_non_element_root_is_empty(root: object) -> None:
     assert join_gaps(root) == ()
+
+
+def test_explicit_instantiation_pass_reads_its_text_dump(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A successful text pass reads the dump file the runner wrote; an
+    empty dump names no instantiation."""
+
+    def run(cmd: list[str], *, timeout: int, on_created: Any) -> Any:
+        dump = tmp_path / "dump.txt"
+        dump.write_text("")
+        on_created(dump)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    text = "template <class T> struct Box {};\ntemplate struct Box<int>;\n"
+    assert _explicit_facts(monkeypatch, tmp_path, text, run) == {}  # type: ignore[arg-type]
+    assert not (tmp_path / "dump.txt").exists()  # cleaned up
+
+
+def test_explicit_instantiation_pass_leaves_an_unreadable_header_to_the_json_pass(
+    tmp_path: Path,
+) -> None:
+    import abicheck.extract.headers.clang.explicit_instantiation_pass as ep
+
+    class _Req:
+        headers = [tmp_path]  # a directory: reading it raises OSError
+        extra_includes: list[Path] = []
+
+    assert (
+        ep._explicit_instantiation_facts(
+            _Req(),  # type: ignore[arg-type]
+            {},
+            clang_bin="clang",
+            force_cpp=True,
+            run_ast=_Run(),
+        )
+        == {}
+    )
