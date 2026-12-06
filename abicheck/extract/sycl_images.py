@@ -135,11 +135,7 @@ def read_offload_binaries(data: bytes) -> list[dict[str, str]]:
 def _classify(elf: ELFFile, section: Any, candidate: bool) -> tuple[str, str]:
     """(format, target) of one section's contents; ("unknown", "") if neither."""
     size = section["sh_size"]
-    if (
-        section["sh_type"] != "SHT_PROGBITS"
-        or size < 20
-        or section["sh_flags"] & 0x800
-    ):
+    if section["sh_type"] != "SHT_PROGBITS" or size < 20 or section["sh_flags"] & 0x800:
         return "unknown", ""
     elf.stream.seek(section["sh_offset"])
     header = elf.stream.read(20)
