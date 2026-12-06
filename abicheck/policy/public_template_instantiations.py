@@ -60,6 +60,7 @@ from ..model.export_entity_name import (
 )
 from ..model.qualified_name_split import skip_template_arguments
 from ..model.template_default_table import split_template_default_key
+from ..model.vocabulary import ScopeOrigin
 
 if TYPE_CHECKING:
     from ..model.snapshot import AbiSnapshot
@@ -227,16 +228,34 @@ def public_template_instantiation(
     return scope
 
 
-def _qualified_public_types(names: set[str]) -> frozenset[str]:
+def _qualified_public_types(
+    names: set[str], global_records: frozenset[str] = frozenset()
+) -> frozenset[str]:
     """The surface's public type names usable as qualified identities.
 
-    The closure also records a record's bare ``RecordType.name``; a bare
-    ``Widget`` may only stand for a global-scope type, so it is dropped
-    whenever some public ``ns::Widget`` shares its leaf (a global ``Widget``
-    is then unproven and stays unadmitted).
+    The closure also records a namespaced record's bare ``RecordType.name``.
+    A bare ``Widget`` stands only for a global-scope type, so when some
+    public ``ns::Widget`` shares its leaf it is kept only if
+    *global_records* proves a global ``Widget`` (a header record with no
+    enclosing scope).
     """
     leaves = {n.rsplit("::", 1)[-1] for n in names if "::" in n}
-    return frozenset(n for n in names if "::" in n or n not in leaves)
+    return frozenset(
+        n for n in names if "::" in n or n not in leaves or n in global_records
+    )
+
+
+def _global_records(snap: AbiSnapshot) -> frozenset[str]:
+    """Bare names of header records declared at global scope: a header
+    backend fills ``qualified_name`` for every namespaced or nested record,
+    so a header record without one has no enclosing scope."""
+    return frozenset(
+        t.name
+        for t in snap.declarations.types
+        if t.qualified_name is None
+        and "::" not in t.name
+        and t.origin == ScopeOrigin.PUBLIC_HEADER
+    )
 
 
 def admit_public_template_instantiations(
@@ -254,7 +273,7 @@ def admit_public_template_instantiations(
     templates = public_template_names(snap)
     if not templates:
         return surface
-    public_types = _qualified_public_types(surface.public_types)
+    public_types = _qualified_public_types(surface.public_types, _global_records(snap))
     surface.public_symbols |= {
         sym
         for sym in surface.undeclared_export_symbols

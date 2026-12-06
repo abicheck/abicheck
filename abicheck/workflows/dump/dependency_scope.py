@@ -113,6 +113,7 @@ from .dependency_retention import (
     kept_identifier_set,
     kept_signature_haystack,
     name_matches,
+    public_template_specializations,
 )
 
 
@@ -431,6 +432,10 @@ def scope_snapshot_excluding_dependencies(
         {t.qualified_name for t in kept_types if t.qualified_name}
         | {e.qualified_name for e in kept_enums if e.qualified_name},
     )
+    if snap.declarations.debug_layout is not None and snap.class_template_min_args:
+        kept_identifiers |= public_template_specializations(
+            snap.declarations.debug_layout.structs, snap.class_template_min_args
+        )
     # Gap A3: with top-level headers dropped from the parse, "no kept header
     # names this DWARF type" is not evidence it is a dependency's -- keep all
     # but the confidently-identified dependency types (never silently drop).

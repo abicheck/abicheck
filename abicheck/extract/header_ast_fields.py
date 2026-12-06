@@ -76,6 +76,7 @@ from .headers.clang.nested_callable_aliases import (
 )
 from .headers.clang.template_default_entries import (
     public_class_template_arities,
+    public_defined_class_templates,
     public_template_defaults,
     template_default_entries,
 )
@@ -120,6 +121,8 @@ class ClangAstTables:
     #: The public headers' template-parameter defaults (ADR-085 D1), read from
     #: the clang AST by both backends; ``None`` when not modelled.
     class_template_min_args: dict[str, int] | None = None
+    #: ``{name: True}`` for each class template a public header defines.
+    class_template_defined: dict[str, bool] | None = None
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     #: The public headers' ``using std::X;`` re-exports
     #: (``extract/headers/std_reexports.py``); ``None`` when not modelled.
@@ -140,6 +143,7 @@ class ClangAstTables:
             "cxx_concept_constraints": self.cxx_concept_constraints,
             "cxx_template_defaults": self.cxx_template_defaults,
             "class_template_min_args": self.class_template_min_args,
+            "class_template_defined": self.class_template_defined,
             "std_reexports": self.std_reexports,
             "pack_index_constant_values": self.pack_index_constant_values,
             "lambda_call_static": self.lambda_call_static,
@@ -297,7 +301,9 @@ def _enum_using_bindings(
 
 def _template_tables(
     parser: object, producer: str
-) -> tuple[dict[str, TemplateDefaults] | None, dict[str, int] | None]:
+) -> tuple[
+    dict[str, TemplateDefaults] | None, dict[str, int] | None, dict[str, bool] | None
+]:
     from xml.etree.ElementTree import Element
 
     from .headers.castxml.clang_semantics import load_clang_semantics
@@ -306,7 +312,7 @@ def _template_tables(
     headers = getattr(parser, "_pub_header_segs", [])
     directories = getattr(parser, "_pub_dir_segs", [])
     if not getattr(parser, "_have_public_set", False):
-        return None, None
+        return None, None, None
     if producer == "castxml":
         defaults = castxml_template_defaults(root, headers, directories, True)
         arities = (
@@ -314,16 +320,24 @@ def _template_tables(
             if isinstance(root, Element)
             else None
         )
-        return defaults, None if arities is None else public_class_template_arities(
-            arities, headers, directories
+        if arities is None:
+            return defaults, None, None
+        return (
+            defaults,
+            public_class_template_arities(arities, headers, directories),
+            public_defined_class_templates(arities, headers, directories),
         )
     if not isinstance(root, dict) or not getattr(parser, "_is_cxx", False):
-        return None, None
-    entries: list[tuple[str, int, str]] = []
+        return None, None, None
+    entries: list[tuple[str, int, str, bool]] = []
     defaults = public_template_defaults(
         template_default_entries(root, arities=entries), headers, directories
     )
-    return defaults, public_class_template_arities(entries, headers, directories)
+    return (
+        defaults,
+        public_class_template_arities(entries, headers, directories),
+        public_defined_class_templates(entries, headers, directories),
+    )
 
 
 def _concept_constraints(parser: object, producer: str) -> dict[str, str] | None:
@@ -424,7 +438,7 @@ def _parse_header_ast_legacy(
     typedef_entity_ids = parser.parse_typedef_entity_ids()
     constants = parser.parse_constants()
     constant_entity_ids = parser.parse_constant_entity_ids()
-    defaults, arities = _template_tables(parser, producer)
+    defaults, arities, defined = _template_tables(parser, producer)
     lambda_calls = _lambda_call_kinds(parser, producer, typedefs_qualified)
     return HeaderAstFields(
         functions=functions,
@@ -463,6 +477,7 @@ def _parse_header_ast_legacy(
         cxx_concept_constraints=_concept_constraints(parser, producer),
         cxx_template_defaults=defaults,
         class_template_min_args=arities,
+        class_template_defined=defined,
         std_reexports=_std_reexports(parser, producer),
         # What the parse could not read stays visible (ADR-063/064): its own
         # failed optional passes, and type spellings it left unresolved.

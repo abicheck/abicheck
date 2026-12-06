@@ -34,6 +34,7 @@ from __future__ import annotations
 import re
 
 __all__ = [
+    "specialized_template",
     "canonical_specialization_spelling",
     "split_top_level",
 ]
@@ -131,3 +132,21 @@ def split_top_level(text: str, sep: str) -> list[str]:
         i += 1
     parts.append(text[start:])
     return parts
+
+
+def specialized_template(name: str) -> str | None:
+    """The template *name* specializes, in canonical spelling, when *name*
+    is itself a specialization (``ns::Box<int, Hold<int> >`` ->
+    ``ns::Box``); ``None`` otherwise (``ns::Box<int>::Inner``, ``ns::Box``)."""
+    canonical = canonical_specialization_spelling(name)
+    if not canonical.endswith(">"):
+        return None
+    depth = 0
+    for i in range(len(canonical) - 1, -1, -1):
+        if canonical[i] == ">":
+            depth += 1
+        elif canonical[i] == "<":
+            depth -= 1
+            if depth == 0:
+                return canonical[:i] or None
+    return None

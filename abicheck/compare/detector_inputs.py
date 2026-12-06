@@ -297,6 +297,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "abi_surface": _NONE,
     "dwarf": DetectorInputs(
         tolerates={
+            "class_template_defined": _DWARF_SCOPE,
             "declarations.enums": _DWARF_SCOPE,
             "declarations.typedefs": _DWARF_SCOPE,
             "declarations.typedefs_qualified": _DWARF_SCOPE,

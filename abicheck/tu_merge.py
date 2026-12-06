@@ -359,18 +359,12 @@ def merge_fragments(
     ordered = sorted(fragments, key=lambda f: f.tu_name)
 
     # HETEROGENEOUS_ABI_CONTEXT's real trigger (Codex review, PR #635):
-    # dump_manifest.py's parse-time rule only rejects a manifest that
-    # *declares* different compilers/target triples across its TUs -- it
-    # says nothing about `--ast-frontend auto`'s per-TU fallback, which
-    # picks castxml/clang independently for each TU at extraction time. A
-    # manifest with two TUs, one falling back to clang while the other
-    # stays on castxml, would otherwise merge fine and silently stamp the
-    # whole snapshot with just one representative fragment's ast_producer
-    # -- which `resolve_header_ast_result`/`dumper.py` then trusts globally (`is_clang` gates DWARF layout backfill/coherence for every
-    # declaration, not just the representative fragment's own). Reject
-    # that mix outright rather than let a wrong-producer assumption leak
-    # into layout backfill for declarations that didn't actually come from
-    # the representative producer.
+    # dump_manifest.py rejects only a manifest that *declares* different
+    # compilers/targets; `--ast-frontend auto` picks castxml/clang per TU at
+    # extraction time. A mixed merge would stamp the whole snapshot with one
+    # fragment's ast_producer, which `resolve_header_ast_result`/`dumper.py`
+    # trust globally (`is_clang` gates DWARF layout backfill/coherence for
+    # every declaration). Reject that mix outright.
     producers = {f.ast_producer for f in ordered}
     if len(producers) > 1:
         raise TuMergeError(
@@ -606,6 +600,9 @@ def merge_fragments(
         std_reexports=merged_std_reexports(ordered),
         class_template_min_args=merge_public_tables(
             t.class_template_min_args for t in ordered
+        ),
+        class_template_defined=merge_public_tables(
+            t.class_template_defined for t in ordered
         ),
         pack_index_constant_values=merge_public_tables(
             t.pack_index_constant_values for t in ordered

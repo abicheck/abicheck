@@ -681,6 +681,7 @@ def merge_snapshots(castxml_snap: AbiSnapshot, clang_snap: AbiSnapshot) -> AbiSn
         # The clang side reads every template family itself.
         cxx_template_defaults=clang_snap.cxx_template_defaults,
         class_template_min_args=clang_snap.class_template_min_args,
+        class_template_defined=clang_snap.class_template_defined,
         ast_producer="hybrid",
         ast_toolchain={
             **{

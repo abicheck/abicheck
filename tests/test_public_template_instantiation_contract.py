@@ -313,6 +313,54 @@ def test_a_bare_leaf_of_a_namespaced_public_type_proves_no_global_type() -> None
 
 
 @pytest.mark.parametrize(
+    ("names", "global_records", "admitted"),
+    [
+        # a proven global Widget next to a public other::Widget is admitted
+        ({"other::Widget", "Widget"}, {"Widget"}, True),
+        # without that proof the bare leaf stays unproven
+        ({"other::Widget", "Widget"}, set(), False),
+        # a global record that is not public proves nothing
+        ({"other::Widget"}, {"Widget"}, False),
+        # a lone global Widget needs no proof
+        ({"Widget"}, set(), True),
+    ],
+)
+def test_a_proven_global_record_keeps_its_bare_name(
+    names: set[str], global_records: set[str], admitted: bool
+) -> None:
+    from abicheck.policy.public_template_instantiations import _qualified_public_types
+
+    public = _qualified_public_types(names, frozenset(global_records))
+    got = public_template_instantiation(
+        "_ZN3api3BoxI6WidgetE3getEv", _TEMPLATES, public
+    )
+    assert (got == "api::Box") is admitted
+
+
+@pytest.mark.parametrize(
+    ("qualified", "origin", "is_global"),
+    [
+        (None, "public_header", True),
+        ("other::Widget", "public_header", False),
+        (None, "private_header", False),
+    ],
+)
+def test_global_records_come_from_public_header_records(
+    qualified: str | None, origin: str, is_global: bool
+) -> None:
+    from types import SimpleNamespace
+
+    from abicheck.model.vocabulary import ScopeOrigin
+    from abicheck.policy.public_template_instantiations import _global_records
+
+    rec = SimpleNamespace(
+        name="Widget", qualified_name=qualified, origin=ScopeOrigin(origin)
+    )
+    snap = SimpleNamespace(declarations=SimpleNamespace(types=[rec]))
+    assert ("Widget" in _global_records(snap)) is is_global  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
     ("symbol", "admitted"),
     [
         # a private argument of a later templated component is checked

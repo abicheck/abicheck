@@ -357,7 +357,7 @@ def _with_semantics(
     variable_alignment: dict[str, int] | None,
     traits: dict[str, bool] | None = None,
     constexpr: dict[str, bool] | None = None,
-    arities: list[tuple[str, int, str]] | None = None,
+    arities: list[tuple[str, int, str, bool]] | None = None,
     pack_values: dict[str, str] | None = None,
     enum_using: EnumUsingRows | None = None,
     orders: dict[str, list[str]] | None = None,
@@ -610,7 +610,7 @@ def join_clang_semantics(
     constexpr: dict[str, bool] = {}
     noexcept = clang_noexcept_map(clang_root, constexpr=constexpr)
     concepts = concept_constraint_entries(clang_root)
-    arities: list[tuple[str, int, str]] = []
+    arities: list[tuple[str, int, str, bool]] = []
     template_defaults = template_default_entries(clang_root, arities=arities)
     alignment = clang_variable_alignment_map(clang_root)
     traits = record_call_traits(clang_root)

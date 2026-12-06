@@ -34,6 +34,7 @@ from .dwarf_layout_facts import collect_bitfield_units, restore_bitfield_units
 from .extension_fact_catalog import (
     BINARY_PURITY,
     BINARY_SHA256,
+    CLASS_TEMPLATE_DEFINED,
     CLASS_TEMPLATE_MIN_ARGS,
     CU_STACK_PROTECTOR,
     CXX_CONCEPT_CONSTRAINTS,
@@ -226,8 +227,7 @@ def sync_macho_sizes_fact(snap: Any) -> None:
     ]
     blocked = _blocked_reason(snap, MACHO_OBJECT_SIZES.section) is not None
     if derived is None and not rows:
-        # A cleared model state claims no value: a fact loaded earlier must not
-        # be re-saved and restore sizes the caller removed.
+        # A cleared model state claims no value: never re-save a loaded fact.
         if not blocked:
             _drop_extension_fact(snap, MACHO_OBJECT_SIZES)
         return
@@ -760,6 +760,7 @@ _HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("lambda_call_kinds", LAMBDA_CALL_KINDS),
     ("cxx_concept_constraints", CXX_CONCEPT_CONSTRAINTS),
     ("class_template_min_args", CLASS_TEMPLATE_MIN_ARGS),
+    ("class_template_defined", CLASS_TEMPLATE_DEFINED),
     ("cxx_template_defaults", CXX_TEMPLATE_DEFAULTS),
 )
 
