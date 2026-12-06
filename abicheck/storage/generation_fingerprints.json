@@ -309,12 +309,12 @@
       "abicheck/type_reachability.py": "1fe18d38eef5ebed444a3aac59247f72bbef677755652be333cb631dceaeb0c2",
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
-      "abicheck/workflows/compare/resolve.py": "812d01feb2c557e04aaa8643ad883998474ea6522fa390709d89d965f41e5a4c",
+      "abicheck/workflows/compare/resolve.py": "bbb246e4003ea143561b7d0875899a3e5c21e4628bb852a35dcc4f4175449fee",
       "abicheck/workflows/elf_dependency_resolver.py": "69cdd9d8129410f824768fdc67ab14b2836761552fe300b63ebb0e290ee3a0b5"
     },
-    "fingerprint": "0c9646b870e0db166de85b7f35724663d8b20e00f75b9bfff4d203cc62fa2acd",
+    "fingerprint": "d3cf94b3bd229e12b2019cbef0e8db8fd15321d15b099ace8a1d2e1e6af9a855",
     "generation": 6,
-    "reason": "the eager-template flag moved from the shared AST tail to the source-replay command; the header pass is back to its previous argv"
+    "reason": "request-scoped unparseable-header memo entered around resolution (no output change)"
   },
   "source": {
     "files": {
