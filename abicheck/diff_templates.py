@@ -51,10 +51,12 @@ from typing import TYPE_CHECKING
 
 from abicheck.compare.overload_signature import format_overload_key, overload_keys
 
+from .compare import instantiation_replacement as ir
 from .compare.naming_conventions import (
     _INTERNAL_TEMPLATE_NAMESPACES as _INTERNAL_TEMPLATE_NAMESPACES,
     INTERNAL_TEMPLATE_LEAK,
 )
+from .compare.overload_set_key import overload_set_key
 from .compare.template_pattern_arity import (
     collect_arity_observations,
     comparable_min_arities,
@@ -844,7 +846,7 @@ def detect_overload_set_rerouted(
         name_of = qualified_name_lookup(snap)
         out: dict[str, list[Function]] = defaultdict(list)
         for f in funcs:
-            out[function_overload_stem(name_of(f))].append(f)
+            out[overload_set_key(name_of(f))].append(f)
         return out
 
     old_by_stem, new_by_stem = (
@@ -862,16 +864,10 @@ def detect_overload_set_rerouted(
         added = new_sigs - old_sigs
         if not (removed and added):
             continue
-        # Re-routing is only possible within a genuine overload set — i.e. at
-        # least one side carries two or more overloads under the same name, so a
-        # call that bound to a removed overload can silently rebind to a
-        # *different* surviving/added one. A name that maps to a single function
-        # on both sides (1→1) is just a signature change (already reported as
-        # FUNC_PARAMS_CHANGED); C has no overloading at all, so such a name can
-        # never re-route. Skip it to avoid a spurious RISK finding that
-        # double-counts the same change. Count actual overloads (Function
-        # entries) so cv/ref-only overloads (which share a parameter-type tuple)
-        # are not under-counted.
+        # Re-routing needs a real overload set: two or more overloads on some
+        # side. 1->1 is a signature change (FUNC_PARAMS_CHANGED) and C has no
+        # overloading. Count Function entries so cv/ref-only overloads, which
+        # share a parameter-type tuple, are not under-counted.
         if len(old_by_stem[stem]) < 2 and len(new_by_stem[stem]) < 2:
             continue
         changes.append(
@@ -1080,6 +1076,9 @@ def detect_missing_instantiations(
     old.index()
     new.index()
     new_mangled = {f.mangled for f in new.declarations.functions if is_public_export(f)}
+    # An instantiation NEW still exports under another signature was replaced,
+    # not dropped: `compare/instantiation_replacement.py` reports it.
+    replaced = ir.uniquely_replaced_keys(old, new) & ir.instantiation_keys(new_mangled)
     findings: list[Change] = []
     surviving_stems: set[str] = set()
     old_name_of = qualified_name_lookup(old)
@@ -1093,7 +1092,7 @@ def detect_missing_instantiations(
     for fn in old.declarations.functions:
         if not is_public_export(fn):
             continue
-        if fn.mangled in new_mangled:
+        if fn.mangled in new_mangled or ir.instantiation_keys([fn.mangled]) & replaced:
             continue
         full = old_name_of(fn)
         if not _looks_like_template_instantiation(_strip_param_signature(full)):

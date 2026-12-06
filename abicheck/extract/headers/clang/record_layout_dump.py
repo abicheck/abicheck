@@ -40,6 +40,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from ....model.specialization_spelling import split_top_level
+
 #: Stand-alone layout entry header line.
 _HEADER = "*** Dumping AST Record Layout"
 _SIZE_RE = re.compile(r"sizeof=(\d+)")
@@ -226,3 +228,83 @@ def unscoped_record_name(name: str) -> str:
     as written (``B<task::tag>``) where the AST spelling is canonical
     (``B<lib::task::tag>``). Used only for a match unique on both sides."""
     return re.sub(r"\b\w+::", "", normalized_record_name(name))
+
+
+def _split_specialization(name: str) -> tuple[str, list[str]] | None:
+    """``(head including '<', arguments)`` of normalized *name*'s own
+    trailing template argument list, or ``None``."""
+    key = normalized_record_name(name)
+    if not key.endswith(">"):
+        return None
+    depth = 0
+    for i in range(len(key) - 1, -1, -1):
+        depth += {">": 1, "<": -1}.get(key[i], 0)
+        if depth == 0:
+            break
+    else:
+        return None
+    head, body = key[: i + 1], key[i + 1 : -1]
+    args, depth, start = [], 0, 0
+    for j, c in enumerate(body):
+        depth += {"<": 1, "(": 1, ">": -1, ")": -1}.get(c, 0)
+        if c == "," and depth == 0:
+            args.append(body[start:j])
+            start = j + 1
+    args.append(body[start:])
+    return head, args
+
+
+_OWN_PARAM = re.compile(r"type-param-(\d+)(?![-\d])")
+
+
+def proven_default_elisions(name: str, defaults: dict[str, Any] | None) -> list[str]:
+    """The :func:`default_elided_names` of *name* whose dropped arguments are
+    exactly the template's declared defaults (``cxx_template_defaults``),
+    longest first, stopping at the first that is not proven. Without that
+    proof ``Box<double>`` could be another specialization's elision
+    (``Box<double, long>`` when *name* is ``Box<double, int>``).
+    """
+    split = _split_specialization(name)
+    if split is None or not defaults:
+        return []
+    head, args = split
+    row = defaults.get(f"class {head[:-1]}")
+    if not isinstance(row, (list, tuple)) or len(row) != len(args):
+        return []
+    out = []
+    for n in range(len(args) - 1, -1, -1):
+        default = row[n]
+        if not isinstance(default, str):
+            break
+        spelled = _OWN_PARAM.sub(
+            lambda m: args[int(m.group(1))] if int(m.group(1)) < n else "\0", default
+        )
+        if "\0" in spelled or "type-param" in spelled:
+            break
+        # clang spells a default as written, relative to the template's
+        # scope (``minkowski_distance<T>`` inside ``mylib``): resolve it
+        # innermost scope first.
+        scope = split_top_level(head[:-1], "::")[:-1]
+        spelled = normalized_record_name(spelled)
+        candidates = {"::".join([*scope[:k], spelled]) for k in range(len(scope) + 1)}
+        if args[n] not in candidates:
+            break
+        out.append(f"{head}{','.join(args[:n])}>")
+    return out
+
+
+def default_elided_names(name: str) -> list[str]:
+    """Normalized spellings of record *name* with 1..n trailing template
+    arguments of its own argument list dropped, longest first.
+
+    ``-fdump-record-layouts`` prints a specialization with its defaulted
+    trailing arguments elided (``descriptor<double>`` for
+    ``descriptor<double, minkowski_distance<double>>``), while the AST names
+    every argument. The caller accepts such a key only when it is unique on
+    both sides, so an elided spelling never captures another record.
+    """
+    split = _split_specialization(name)
+    if split is None:
+        return []
+    head, args = split
+    return [f"{head}{','.join(args[:n])}>" for n in range(len(args) - 1, -1, -1)]

@@ -160,7 +160,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `sycl_overload_set_removed` | BREAKING | 1 | 0 | 0 |
 | `symbol_binding_became_unique` | RISK | 0 | 0 | 0 |
 | `symbol_binding_changed` | COMPATIBLE | 1 | 0 | 0 |
-| `symbol_binding_lost_unique` | RISK | 1 | 0 | 2 |
+| `symbol_binding_lost_unique` | RISK | 1 | 0 | 3 |
 | `symbol_binding_strengthened` | COMPATIBLE | 1 | 0 | 0 |
 | `symbol_elf_visibility_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `symbol_size_changed` | BREAKING | 1 | 0 | 0 |
@@ -219,7 +219,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_renamed` | API_BREAK | 1 | 0 | 1 |
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 0 |
-| `func_params_changed` | BREAKING | 5 | 1 | 22 |
+| `func_params_changed` | BREAKING | 5 | 1 | 21 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 0 |
 | `func_return_changed` | BREAKING | 5 | 0 | 10 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |

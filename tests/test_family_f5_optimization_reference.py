@@ -95,6 +95,10 @@ D = "same_content.memo"
 L = "capture_source.memo"  # tests/test_checkout_stable_hashing.py
 _NEEDS_L5 = "UNCOVERED: L3-L5 build-source graph extraction (needs a compile database + clang); no in-process fixture reaches it"
 COVERAGE: dict[str, str] = {
+    "abicheck.compare.instantiation_replacement::memoized::_parsed": "UNCOVERED: one mangled name's entity-name parse shared by the signature and name-key reads; no cell pairs a changed instantiation. Pinned by tests/test_instantiation_replacement.py (hand-written Itanium oracle)",
+    "abicheck.compare.instantiation_replacement::memoized::_name_key": "UNCOVERED: a pure parse of one mangled name's name encoding, counted once per symbol by pairing and by diff_templates; no cell pairs a changed instantiation. Pinned by tests/test_instantiation_replacement.py (hand-written Itanium oracle)",
+    "abicheck.compare.instantiation_replacement::memoized::instantiation_signature": "UNCOVERED: a pure parse of one mangled name, the same symbol read by pairing and by diff_templates; no cell pairs a changed instantiation. Pinned by tests/test_instantiation_replacement.py (hand-written Itanium oracle)",
+    "abicheck.compare.overload_set_key::memoized::overload_set_key": "UNCOVERED: a pure spelling key of one qualified name; no cell reroutes an overload set. Pinned by tests/test_overload_set_key.py (hand-written scope table and spelling permutations)",
     "abicheck.storage.json_strings::memoized::parse_document.shared": "UNCOVERED: H5 CLI cells use balanced; low-memory string pooling has generated stdlib-JSON equivalence, mutable-ownership and reference-bypass guards in tests/test_performance_boundaries.py",
     # ---- memoized functions ----
     "abicheck.storage.code_identity::memoized::abicheck_code_fingerprint": B,

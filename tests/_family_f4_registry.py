@@ -169,6 +169,31 @@ EXEMPTION_REASONS: dict[str, str] = {
 #: exemption category (maintained by hand -- the completeness test says what
 #: to add or drop).
 HEURISTICS: dict[str, str] = {
+    # Itanium mangling grammar (nested-name 'N', std:: 'St', the '_Z' prefix,
+    # a local entity's '_ZZ'), read structurally to pair instantiations and
+    # to judge an exported instantiation's template (ADR-049 2026-12-06).
+    "abicheck.compare.instantiation_replacement::_name_end::affix.startswith:'N'": "grammar",
+    "abicheck.compare.instantiation_replacement::_name_end::affix.startswith:'St'": "grammar",
+    "abicheck.compare.instantiation_replacement::instantiation_signature::affix.startswith:'_Z'": "grammar",
+    "abicheck.policy.public_template_instantiations::public_template_instantiation::affix.startswith:'_ZZ'": "grammar",
+    # entity_name_components' own '{ctor}'/'{op:...}' placeholder components.
+    "abicheck.policy.public_template_instantiations::_matched_template::affix.startswith:'{'": "own_format",
+    "abicheck.policy.public_template_instantiations::public_template_instantiation::affix.startswith:'{'": "own_format",
+    # A demangled C++ function name's parameter list, trailing qualifiers,
+    # operator names and own template argument list: C++ declarator spelling.
+    "abicheck.compare.overload_set_key::_without_own_arguments::affix.endswith:'>'": "spelling",
+    "abicheck.compare.overload_set_key::_without_parameters::affix.endswith:')'": "spelling",
+    "abicheck.compare.overload_set_key::<module>::re:'(?:\\\\)|&|\\\\bconst|\\\\bvolatile|\\\\s)$'": "spelling",
+    "abicheck.compare.overload_set_key::<module>::re:'(?:^|::)operator(?!\\\\w)'": "spelling",
+    "abicheck.compare.overload_set_key::_declarator::affix.endswith:')'": "spelling",
+    "abicheck.compare.instantiation_replacement::<module>::re:'S[0-9A-Z]*_'": "grammar",
+    "abicheck.compare.instantiation_replacement::<module>::re:'[a-z]|D[a-z]'": "grammar",
+    "abicheck.compare.instantiation_replacement::_name_key::affix.startswith:'_Z'": "grammar",
+    "abicheck.policy.public_template_instantiations::<module>::re:'[A-Za-z_]\\\\w*(?:::[A-Za-z_]\\\\w*)*'": "spelling",
+    "abicheck.policy.public_template_instantiations::_arguments_are_public::affix.startswith:'std::'": "spelling",
+    "abicheck.compare.overload_set_key::_without_parameters::affix.endswith:'operator' + qual": "spelling",
+    "abicheck.compare.overload_set_key::_without_parameters::affix.endswith:'operator()'": "spelling",
+    "abicheck.compare.overload_set_key::_without_parameters::affix.endswith:qual": "spelling",
     "abicheck.diff_build_config::detect_consumer_probe_rejected::affix.startswith:prefix": "own_format",
     "abicheck.diff_build_config::detect_consumer_probe_rejected::re:':\\\\d+(?::\\\\d+)?: error:'": "platform",
     # A member function's Itanium scope, naming the record whose members

@@ -11,8 +11,10 @@ fixture below, not the join's own helpers:
   ``impl::use`` and ``get_anon`` are exported with no public declaration
   (orphan exports).
 * ``api::Foo``, ``Plain`` and the typedef'd anonymous ``Anon`` are both in
-  the headers and in DWARF; castxml drops ``api::v1``'s inline namespace, so
-  ``api::v1::S`` stays separate (G15); ``impl::Foo`` exists only in DWARF.
+  the headers and in DWARF, and so is ``api::v1::S``: castxml emits no
+  element for the inline namespace, but the record's name is read back from
+  its members' mangling (extractor generation 132), so it joins DWARF's
+  ``api::v1::S`` (formerly G15); ``impl::Foo`` exists only in DWARF.
 Dumped with ``--include-system-declarations`` so the DWARF pool is not
 pre-scoped at dump time (``dumper_scoping._scoped_dwarf`` would drop the
 header-less ``impl::Foo``): the joins, not that filter, decide here.
@@ -178,9 +180,9 @@ class TestDebugTypeJoinOnStoredDump:
         assert state("api::Foo") is JoinState.MATCHED
         assert state("Plain") is JoinState.MATCHED
         assert state("Anon") is JoinState.MATCHED
-        assert state("api::v1::S") is JoinState.UNMATCHED
+        assert state("api::v1::S") is JoinState.MATCHED
         assert state("impl::Foo") is JoinState.UNMATCHED
-        assert j.header("type://api::S").state is JoinState.UNMATCHED
+        assert j.header("type://api::v1::S").state is JoinState.MATCHED
 
 
 class TestCompareUsesTheJoins:

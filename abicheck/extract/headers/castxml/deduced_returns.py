@@ -11,7 +11,7 @@ from ..clang.ast_inner import ast_inner
 from ..clang.context import has_explicit_asm_label
 from ..clang.return_type import return_type
 from .context import CastxmlParserContext
-from .type_resolution import qualified_type_name
+from .type_resolution import record_spelling
 
 
 def _unresolved_deduction(node: Element | None) -> bool:
@@ -80,6 +80,6 @@ def deduced_return_id(ctx: CastxmlParserContext, function: Element) -> str:
         record.get("id", "")
         for record in ctx.record_els
         if record.get("incomplete") != "1"
-        and (qualified_type_name(ctx, record) or record.get("name")) == spelling
+        and record_spelling(ctx, record, record.get("name", "")) == spelling
     ]
     return matches[0] if len(matches) == 1 and matches[0] else original

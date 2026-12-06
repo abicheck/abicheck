@@ -439,7 +439,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "undeclared_exports": frozenset(
             {
                 "func_added_elf_only",
+                "func_params_changed",
                 "func_removed_elf_only",
+                "func_return_changed",
                 "var_added_elf_only",
                 "var_removed_elf_only",
             }
