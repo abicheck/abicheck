@@ -332,28 +332,41 @@ def castxml_dump_excluding_unparseable(
 def _search_memo_key(
     headers: list[Path], args: tuple[Any, ...], kwargs: dict[str, Any]
 ) -> tuple[Any, ...]:
-    """What a castxml parse's success depends on, for the request memo.
+    """What every parse of the search depends on, for the request memo.
 
-    The exported symbols matter only through the language mode they pick,
-    so the key holds that mode, not the (per-library) symbol set.
+    Each probe re-picks C or C++ for its own subset of *headers*. A header's
+    own text or the flags settle that for any subset holding it; only a
+    subset made entirely of headers with no such signal falls through to the
+    exported symbols, and then only those naming one of their identifiers
+    can decide it. The key holds exactly that slice of the (per-library)
+    symbol table, so libraries whose exports differ elsewhere still share.
     """
-    from ...unparseable_header_memo import header_list_signature
+    from ...unparseable_header_memo import (
+        exports_correlating_with,
+        header_list_signature,
+    )
+    from ..ast_config import _header_declared_identifiers
     from ..toolchain import _resolve_force_cpp
 
-    rest = {k: v for k, v in kwargs.items() if k != "exported_symbols"}
-    force_cpp = _resolve_force_cpp(
-        kwargs.get("lang"),
-        headers,
-        kwargs.get("gcc_options"),
-        kwargs.get("gcc_option_tokens", ()),
-        kwargs.get("exported_symbols", frozenset()),
+    lang = kwargs.get("lang")
+    options = kwargs.get("gcc_options")
+    tokens = tuple(kwargs.get("gcc_option_tokens", ()))
+    symbols = frozenset(kwargs.get("exported_symbols", frozenset()))
+    undecided = (
+        []
+        if lang or not symbols
+        else [h for h in headers if not _resolve_force_cpp(None, [h], options, tokens)]
     )
+    deciding = exports_correlating_with(
+        symbols, _header_declared_identifiers(undecided)
+    )
+    rest = {k: v for k, v in kwargs.items() if k != "exported_symbols"}
     return (
         "castxml",
         header_list_signature(headers),
         repr(args),
         repr(sorted(rest.items())),
-        force_cpp,
+        tuple(sorted(deciding)),
     )
 
 

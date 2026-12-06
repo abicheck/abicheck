@@ -401,8 +401,12 @@ def castxml_dump(
         out_xml = Path(tmp.name)
 
     final_force_cpp = force_cpp
+    # A probe never reads the manifest, so it takes no pre-parse witness:
+    # that walk hashes every include tree, once per probe.
     parse_deps = cache_dep_manifest.ParseDeps(
-        project_roots=(*headers, *extra_includes, *extra_hash_dirs)
+        project_roots=()
+        if _probe_only
+        else (*headers, *extra_includes, *extra_hash_dirs)
     )
     try:
         try:

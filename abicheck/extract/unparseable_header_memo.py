@@ -87,3 +87,60 @@ def header_list_signature(
         except OSError:
             sig.append((str(h), -1, -1))
     return tuple(sig)
+
+
+def exports_correlating_with(
+    exported_symbols: frozenset[str], declared_identifiers: frozenset[str]
+) -> frozenset[str]:
+    """The exports that alone would make
+    :func:`~abicheck.extract.headers.ast_config._exported_symbols_indicate_cpp`
+    say C++ for *declared_identifiers*.
+
+    The same rule, one symbol at a time, in ``O(len(symbol))``: an Itanium
+    name's source names are the length-prefixed runs that start a digit run
+    (an identifier never starts with a digit, so a run is never split), an
+    MSVC name's are each ``?`` up to the next ``@``. A non-ASCII symbol, where
+    a character count is not the byte count the prefix holds, is checked by
+    the original rule.
+    """
+    from .headers.ast_config import _exported_symbols_indicate_cpp
+
+    if not declared_identifiers:
+        return frozenset()
+    found: set[str] = set()
+    for sym in exported_symbols:
+        if sym.startswith(("_Z", "__Z")):
+            if not sym.isascii():
+                if _exported_symbols_indicate_cpp(
+                    frozenset({sym}), declared_identifiers
+                ):
+                    found.add(sym)
+                continue
+            i, n = 0, len(sym)
+            while i < n:
+                if sym[i].isdigit() and (i == 0 or not sym[i - 1].isdigit()):
+                    j = i
+                    while j < n and sym[j].isdigit():
+                        j += 1
+                    digits = sym[i:j]
+                    size = int(digits)
+                    if (
+                        str(size) == digits
+                        and sym[j : j + size] in declared_identifiers
+                    ):
+                        found.add(sym)
+                        break
+                    i = j
+                else:
+                    i += 1
+        elif sym.startswith("?"):
+            k = sym.find("?")
+            while k != -1:
+                end = sym.find("@", k + 1)
+                if end == -1:
+                    break
+                if sym[k + 1 : end] in declared_identifiers:
+                    found.add(sym)
+                    break
+                k = sym.find("?", k + 1)
+    return frozenset(found)

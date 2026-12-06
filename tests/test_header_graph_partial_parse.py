@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from abicheck import process_resources as pr
 from abicheck.buildsource.call_graph import CallEdge
 from abicheck.buildsource.header_graph_ast_projection import (
     HeaderGraphAstProjection,
@@ -365,6 +366,10 @@ def test_concurrent_waves_return_what_the_serial_walk_returned(
 
 
 def test_the_groups_of_one_wave_parse_at_the_same_time(monkeypatch) -> None:
+    # A fresh, uncapped budget: two workers must actually be granted.
+    monkeypatch.delenv("ABICHECK_REFERENCE_MODE", raising=False)
+    monkeypatch.delenv("ABICHECK_MAX_THREADS", raising=False)
+    monkeypatch.setattr(pr, "THREAD_BUDGET", pr._ThreadBudget())
     monkeypatch.setenv("ABICHECK_HEADER_GRAPH_BISECT_JOBS", "2")
     both = threading.Barrier(2, timeout=10)
 
@@ -377,3 +382,29 @@ def test_the_groups_of_one_wave_parse_at_the_same_time(monkeypatch) -> None:
         {"T_a.h": "a.h"},
         {"T_b.h": "b.h"},
     ]
+
+
+def test_each_worker_runs_in_the_submitting_threads_context(monkeypatch) -> None:
+    """The serial walk ran every parse under the caller's deadline, cancel
+    token and request scopes; a worker must see the same context values."""
+    import contextvars
+
+    monkeypatch.setenv("ABICHECK_HEADER_GRAPH_BISECT_JOBS", "4")
+    marker: contextvars.ContextVar[str] = contextvars.ContextVar("marker")
+    seen: list[str] = []
+    lock = threading.Lock()
+
+    def parse(group):
+        with lock:
+            seen.append(marker.get("missing"))
+        return _parser({"h3.h"}, [])(group)
+
+    token = marker.set("request")
+    try:
+        _parts, failed = parse_header_groups_bisecting(
+            [f"h{i}.h" for i in range(8)], parse, (_Boom,)
+        )
+    finally:
+        marker.reset(token)
+    assert failed == ["h3.h"]
+    assert seen and set(seen) == {"request"}

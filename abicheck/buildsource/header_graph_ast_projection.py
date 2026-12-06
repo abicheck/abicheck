@@ -80,6 +80,7 @@ fallback) stays there -- it touches no AST at all.
 
 from __future__ import annotations
 
+import contextvars
 import os
 import threading
 from collections.abc import Callable, Hashable, Iterator, Sequence
@@ -88,7 +89,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 
-from ..deadline import carry_cancel_token
 from ..errors import SnapshotError
 from ..extract.headers.clang.ast_inner import (
     MalformedClangAstError as MalformedClangAstError,
@@ -368,12 +368,19 @@ def parse_header_groups_bisecting(
         except errors:
             return None
 
-    run = carry_cancel_token(attempt)
     with BudgetedExecutor(
         _bisect_jobs(), thread_name_prefix="abicheck-hgraph-bisect"
     ) as pool:
         while pending:
-            outcomes = list(pool.map(run, pending))
+            # Each group runs in its own copy of this thread's context, as
+            # the serial walk ran here: the deadline, the cancel token and
+            # the request's scopes go with it (one copy per group, since a
+            # Context cannot be entered by two threads at once).
+            futures = [
+                pool.submit(contextvars.copy_context().run, attempt, group)
+                for group in pending
+            ]
+            outcomes = [f.result() for f in futures]
             nxt: list[list[_H]] = []
             for group, part in zip(pending, outcomes, strict=True):
                 if part is not None:

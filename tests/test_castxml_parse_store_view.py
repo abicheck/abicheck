@@ -102,15 +102,25 @@ class TestProbeOnly:
         store = TuParseStore(tmp_path / "store")
         _use_store(monkeypatch, store)
         runs: list[int] = []
+        walks: list[str] = []
+        real_walk = cache_dep_manifest.project_root_trees
+
+        def counting(roots):
+            walks.extend(str(r) for r in roots)
+            return real_walk(roots)
+
+        monkeypatch.setattr(cache_dep_manifest, "project_root_trees", counting)
 
         probed = _cx.castxml_dump(
             [header], [], lang="c", run=_fake_castxml(runs), _probe_only=True
         )
         assert runs == [1]
+        assert walks == [], "a probe never reads the dependency witness"
         assert not list((tmp_path / "store").glob("*.json")), "a probe wrote"
 
         full = _cx.castxml_dump([header], [], lang="c", run=_fake_castxml(runs))
         assert runs == [1, 1]
+        assert str(header) in walks, "the full parse still takes its witness"
         assert _signature(probed) == _signature(full)
 
         _cx.castxml_dump(

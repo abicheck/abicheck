@@ -149,14 +149,15 @@ def test_concurrent_siblings_search_once(tmp_path):
     assert len(full_survivor_parses) == 3
 
 
-def test_the_castxml_key_ignores_symbols_but_not_what_the_parse_reads(tmp_path):
+def test_the_castxml_key_follows_what_the_parse_reads(tmp_path):
     headers = _headers(tmp_path, 2)
     base = {"lang": "c++", "gcc_options": None, "gcc_option_tokens": ()}
     key = _search_memo_key(
-        headers, ([tmp_path],), {**base, "exported_symbols": frozenset({"a"})}
+        headers, ([tmp_path],), {**base, "exported_symbols": frozenset({"_Z2f0v"})}
     )
+    # An explicit language leaves nothing for the exports to decide.
     assert key == _search_memo_key(
-        headers, ([tmp_path],), {**base, "exported_symbols": frozenset({"b"})}
+        headers, ([tmp_path],), {**base, "exported_symbols": frozenset({"_Z2f1v"})}
     )
     assert key != _search_memo_key(headers, ([tmp_path],), {**base, "lang": "c"})
     assert key != _search_memo_key(
@@ -165,3 +166,65 @@ def test_the_castxml_key_ignores_symbols_but_not_what_the_parse_reads(tmp_path):
     assert key != _search_memo_key(headers, ([tmp_path / "other"],), base)
     headers[0].write_text("int changed_and_longer(void);\n")
     assert key != _search_memo_key(headers, ([tmp_path],), base)
+
+
+def _rand_ident(rng: random.Random) -> str:
+    first = rng.choice("abcdefgh_")
+    return first + "".join(rng.choice("abc0123_") for _ in range(rng.randint(0, 5)))
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_the_fast_correlation_agrees_with_the_original_rule(seed):
+    """Oracle: the original whole-table rule asked about each symbol alone."""
+    from abicheck.extract.headers.ast_config import _exported_symbols_indicate_cpp
+    from abicheck.extract.unparseable_header_memo import exports_correlating_with
+
+    rng = random.Random(seed)
+    ids = frozenset(_rand_ident(rng) for _ in range(rng.randint(0, 6)))
+    pool = sorted(ids) + [_rand_ident(rng) for _ in range(4)]
+    symbols = set()
+    for _ in range(30):
+        name = rng.choice(pool)
+        size = len(name)
+        shape = rng.randrange(6)
+        if shape == 0:
+            symbols.add(f"_Z{size}{name}v")
+        elif shape == 1:
+            symbols.add(f"_ZN3foo{size}{name}Ei")
+        elif shape == 2:
+            symbols.add(f"_Z0{size}{name}v")  # leading zero: not a prefix
+        elif shape == 3:
+            symbols.add(f"_Z1{size}{name}v")  # digit run longer than the size
+        elif shape == 4:
+            symbols.add(f"?{name}@@YAHH@Z")
+        else:
+            symbols.add(rng.choice([name, f"__Z{size}{name}", f"?x@{name}@@Z"]))
+    expected = frozenset(
+        s for s in symbols if _exported_symbols_indicate_cpp(frozenset({s}), ids)
+    )
+    assert exports_correlating_with(frozenset(symbols), ids) == expected
+
+
+def test_a_symbol_that_could_flip_a_subsets_language_splits_the_key(tmp_path):
+    """A.h makes every set holding it C++; once it is excluded, B.h and C.h
+    alone are C or C++ by whether an export names C.h's `api`. Libraries
+    that differ there must not share a search; ones that differ only in
+    exports naming nothing in B.h or C.h must."""
+    a = tmp_path / "a.h"
+    a.write_text("namespace n { int f(); }\n#include <missing.h>\n")
+    b = tmp_path / "b.h"
+    b.write_text("struct options { int new; };\n")
+    c = tmp_path / "c.h"
+    c.write_text("int api(void);\n")
+    headers = [a, b, c]
+
+    def key(symbols):
+        return _search_memo_key(
+            headers,
+            ([tmp_path],),
+            {"lang": None, "exported_symbols": frozenset(symbols)},
+        )
+
+    assert key({"_Z3apiv"}) != key(set())
+    assert key({"_Z3apiv", "_Z5otherv"}) == key({"_Z3apiv", "_Z9unrelatedv"})
+    assert key({"_ZN1n1fEv"}) == key(set())  # names only A.h, which decides itself
