@@ -121,6 +121,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "sycl_device_global_size_changed",
                 "sycl_spec_constant_size_changed",
                 "sycl_spec_constant_removed",
+                "sycl_spec_constant_default_changed",
                 "symbol_binding_became_unique",
                 "symbol_binding_changed",
                 "symbol_binding_lost_unique",

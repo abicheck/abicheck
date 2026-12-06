@@ -4530,5 +4530,14 @@
   "verdict_min": "COMPATIBLE_WITH_RISK",
   "verdict_max": "COMPATIBLE_WITH_RISK",
   "observable": true
+ },
+ "sycl_spec_constant_default_changed|c_elf": {
+  "expected": [
+   "SYCL_SPEC_CONSTANT_DEFAULT_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE_WITH_RISK",
+  "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
  }
 }

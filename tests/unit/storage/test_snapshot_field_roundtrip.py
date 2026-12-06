@@ -296,6 +296,7 @@ def _nondefault_value(cls: type, fname: str) -> Any:
                 "reqd_work_group_size": [32, 1, 1],
                 "device_globals": {"_Z1g": 4},
                 "spec_constants": {"_ZL1s": 8},
+                "spec_defaults": {"_ZL1s": "0100000000000000"},
             }
         ]
     if fname == "rtti_access":

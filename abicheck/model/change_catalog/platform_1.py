@@ -318,6 +318,16 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
         observable_at=(_OBS_B_ELF,),
     ),
     _E(
+        "sycl_spec_constant_default_changed",
+        _R,
+        impact="Kernels run with a different value for every consumer that does not set the constant itself.",
+        description_template="SYCL specialization constant {symbol} default changed from {old} to {new}.",
+        entity=_ENT.BINARY,
+        contract_subject=_CS.BINARY_WIDE,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF,),
+    ),
+    _E(
         "sycl_image_coverage_unknown",
         _C,
         is_informational=True,

@@ -272,4 +272,12 @@ SYCL_OPERATORS += (
         expected=frozenset({"SYCL_SPEC_CONSTANT_REMOVED"}),
         **_AT_MOST_RISK_FLOOR,
     ),
+    _props_op(
+        "sycl_spec_constant_default_changed",
+        "a specialization constant's default goes from 0 to 5: kernels compute "
+        "differently for every consumer that never sets it",
+        props={"defaults": {"_ZL5sy_sc": 5}},
+        expected=frozenset({"SYCL_SPEC_CONSTANT_DEFAULT_CHANGED"}),
+        **_AT_MOST_RISK_FLOOR,
+    ),
 )

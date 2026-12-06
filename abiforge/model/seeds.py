@@ -441,6 +441,7 @@ def sycl_property_sets(
     kernels: tuple[str, ...] = SYCL_KERNELS,
     globals_: dict[str, int] | None = None,
     spec: dict[str, int] | None = None,
+    defaults: dict[str, int] | None = None,
 ) -> str:
     """DPC++ device-image property sets (``sycl/detail/pi.h`` layout) for one
     image: ``SYCL/kernel param opt`` (the kernels), ``SYCL/device
@@ -448,7 +449,9 @@ def sycl_property_sets(
     ``reqd_work_group_size_uint64_t``), ``SYCL/device globals`` (``{u32 size,
     u32 image scope}``) and ``SYCL/specialization constants`` (one ``{id,
     offset, size}`` per 4-byte element, under a ``uid<hash>___`` prefix).
-    Each byte-array value starts with its size in bits. Pointer fields become
+    ``SYCL/specialization constants default values`` holds one ``all`` blob:
+    each constant's default (*defaults*, else 0, little-endian at its size)
+    in element-id order. Each byte-array value starts with its size in bits. Pointer fields become
     relative relocations in the library, as the offload wrapper's are."""
     globals_ = SYCL_GLOBALS if globals_ is None else globals_
     spec = SYCL_SPEC_CONSTANTS if spec is None else spec
@@ -490,6 +493,16 @@ def sycl_property_sets(
         sc.append(
             f'{{ "uid0123456789abcdef___{name}", &sy_s{i}, 2, {8 + 4 * len(elems)} }}'
         )
+    blob = b"".join(
+        (defaults or {}).get(name, 0).to_bytes(size, "little")
+        for name, size in spec.items()
+    )
+    if spec:
+        body = ", ".join(str(b) for b in blob)
+        lines.append(
+            f"static const struct {{ unsigned long long bits; unsigned char v[{len(blob)}]; }} "
+            f"sy_defaults = {{ {8 * len(blob)}ull, {{ {body} }} }};"
+        )
     sets = [
         (
             "SYCL/kernel param opt",
@@ -499,6 +512,11 @@ def sycl_property_sets(
         ("SYCL/device requirements", "sy_reqs", reqs),
         ("SYCL/device globals", "sy_globals", glb),
         ("SYCL/specialization constants", "sy_spec", sc),
+        (
+            "SYCL/specialization constants default values",
+            "sy_spec_defaults",
+            [f'{{ "all", &sy_defaults, 2, {8 + len(blob)} }}'] if spec else [],
+        ),
     ]
     entries = []
     for set_name, var, props in sets:

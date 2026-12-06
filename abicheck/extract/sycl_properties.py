@@ -33,6 +33,8 @@ _REQUIREMENTS = "SYCL/device requirements"
 _KERNELS = "SYCL/kernel param opt"
 _GLOBALS = "SYCL/device globals"
 _SPEC = "SYCL/specialization constants"
+_SPEC_DEFAULTS = "SYCL/specialization constants default values"
+_NO_ID = 0xFFFFFFFF  # a padding element of a composite constant
 # Requirement name -> element width of its byte-array value.
 _SIZED = {
     "aspects": 4,
@@ -113,9 +115,37 @@ def _sized(
         return int(struct.unpack_from("<I", body)[0])
     if len(body) % 12:
         return None
-    return sum(
-        struct.unpack_from("<I", body, i + 8)[0] for i in range(0, len(body), 12)
+    return int(
+        sum(struct.unpack_from("<I", body, i + 8)[0] for i in range(0, len(body), 12))
     )
+
+
+def _first_id(image: _Image, kind: int, value: int | None, size: int) -> int | None:
+    """The lowest element id of a specialization constant (padding excluded)."""
+    data = image.read(value, size) if kind == _TYPE_BYTES and value else None
+    if data is None or len(data) < 20 or (len(data) - 8) % 12:
+        return None
+    ids = [struct.unpack_from("<I", data, i)[0] for i in range(8, len(data), 12)]
+    real = [i for i in ids if i != _NO_ID]
+    return min(real) if real else None
+
+
+def _defaults(
+    blob: bytes | None, order: list[tuple[int | None, str, int | None]]
+) -> dict[str, str | None]:
+    """Each constant's default bytes (hex) from the ``all`` blob, which holds
+    the constants' values one after another in element-id order."""
+    out: dict[str, str | None] = {name: None for _i, name, _s in order}
+    if blob is None or any(i is None or s is None for i, _n, s in order):
+        return out
+    at = 0
+    for _id, name, size in sorted(order, key=lambda e: e[0] or 0):
+        assert size is not None
+        if at + size > len(blob):
+            return {name: None for _i, name, _s in order}
+        out[name] = blob[at : at + size].hex()
+        at += size
+    return out
 
 
 def _properties(image: _Image, begin: int, end: int) -> list[tuple[str, Any]]:
@@ -164,6 +194,8 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
     rows: list[dict[str, Any]] = []
     for group in groups:
         row: dict[str, Any] = {"kernels": []}
+        order: list[tuple[int | None, str, int | None]] = []
+        blob: bytes | None = None
         for _slot, name, begin, end in group:
             for prop, (kind, value, size) in _properties(image, begin, end):
                 if name == _KERNELS:
@@ -180,9 +212,22 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
                     # ``uid<translation-unit hash>___<symbol>``: the hash
                     # differs between builds, the symbol names the constant.
                     _uid, sep, symbol = prop.partition("___")
+                    sized = _sized(image, name, kind, value, size)
                     row.setdefault("spec_constants", {})[symbol if sep else prop] = (
-                        _sized(image, name, kind, value, size)
+                        sized
                     )
+                    order.append(
+                        (
+                            _first_id(image, kind, value, size),
+                            symbol if sep else prop,
+                            sized,
+                        )
+                    )
+                elif name == _SPEC_DEFAULTS and prop == "all" and value and size > 8:
+                    data = image.read(value, size) if kind == _TYPE_BYTES else None
+                    blob = data[8:] if data else None
+        if order:
+            row["spec_defaults"] = _defaults(blob, order)
         row["kernels"].sort()
         rows.append(row)
     return rows

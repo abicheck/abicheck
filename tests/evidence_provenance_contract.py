@@ -442,6 +442,7 @@ PROVENANCE_UNVERIFIED = frozenset(
         "sycl_device_global_size_changed",
         "sycl_spec_constant_size_changed",
         "sycl_spec_constant_removed",
+        "sycl_spec_constant_default_changed",
         "sycl_plugin_removed",
         "sycl_plugin_search_path_changed",
         "sycl_runtime_version_changed",

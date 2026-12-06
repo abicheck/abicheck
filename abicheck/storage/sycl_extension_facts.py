@@ -48,6 +48,11 @@ def _sycl_kernel_requirements_codec(value: Any) -> list[dict[str, Any]]:
             return isinstance(v, list) and all(isinstance(k, str) for k in v)
         if key in ("device_globals", "spec_constants"):
             return sizes(v)
+        if key == "spec_defaults":
+            return isinstance(v, dict) and all(
+                isinstance(k, str) and (d is None or isinstance(d, str))
+                for k, d in v.items()
+            )
         return ints(v)
 
     if not isinstance(value, list) or not all(

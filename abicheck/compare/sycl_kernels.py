@@ -98,6 +98,42 @@ def compare_sycl_kernels(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
     changes.extend(
         _compare_inventory(old.sycl_kernel_requirements, new.sycl_kernel_requirements)
     )
+    changes.extend(
+        _compare_defaults(old.sycl_kernel_requirements, new.sycl_kernel_requirements)
+    )
+    return changes
+
+
+def _defaults(rows: list[dict[str, Any]]) -> dict[str, str | None]:
+    out: dict[str, str | None] = {}
+    for row in rows:
+        for name, value in (row.get("spec_defaults") or {}).items():
+            out[name] = value if out.get(name, value) == value else None
+    return out
+
+
+def _compare_defaults(
+    old: list[dict[str, Any]], new: list[dict[str, Any]]
+) -> list[Change]:
+    """A specialization constant whose default bytes changed at the same size.
+
+    Its kernels compute with the new value for every consumer that never sets
+    the constant: a behavior change, a risk rather than a break. A size change
+    is ``sycl_spec_constant_size_changed`` and is not repeated here.
+    """
+    before, after = _defaults(old), _defaults(new)
+    changes: list[Change] = []
+    for name in sorted(before.keys() & after.keys()):
+        o, n = before[name], after[name]
+        if o is not None and n is not None and o != n and len(o) == len(n):
+            changes.append(
+                make_change(
+                    ChangeKind.SYCL_SPEC_CONSTANT_DEFAULT_CHANGED,
+                    symbol=name,
+                    old="0x" + o,
+                    new="0x" + n,
+                )
+            )
     return changes
 
 

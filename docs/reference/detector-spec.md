@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (451 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (452 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -350,6 +350,7 @@ One row per `ChangeKind` (451 total). Columns fuse the verdict partition (`check
 | `sycl_plugin_removed` | breaking | `BREAKING` | `error` | unspecified | `sycl_plugin_removed` | — |
 | `sycl_plugin_search_path_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | unspecified | `sycl_plugin_search_path_changed` | — |
 | `sycl_runtime_version_changed` | quality | `COMPATIBLE` | `warning` | unspecified | `sycl_runtime_version_changed` | — |
+| `sycl_spec_constant_default_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `sycl_spec_constant_default_changed` | — |
 | `sycl_spec_constant_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `sycl_spec_constant_removed` | — |
 | `sycl_spec_constant_size_changed` | breaking | `BREAKING` | `error` | L0 | `sycl_spec_constant_size_changed` | — |
 | `symbol_binding_became_unique` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `symbol_binding_became_unique` | — |

@@ -44,6 +44,7 @@ BASE = {
     "aspects": [],
     "device_globals": SYCL_GLOBALS,
     "spec_constants": SYCL_SPEC_CONSTANTS,
+    "spec_defaults": {name: "00" * size for name, size in SYCL_SPEC_CONSTANTS.items()},
 }
 
 
@@ -59,10 +60,24 @@ BASE = {
             {"device_globals": {"_Z1a": 8, "_Z1b": 24}},
         ),
         # One {id, offset, size} triple per 4-byte element, summed back.
-        ({"spec": {"_ZL1s": 12}}, {"spec_constants": {"_ZL1s": 12}}),
+        (
+            {"spec": {"_ZL1s": 12}},
+            {"spec_constants": {"_ZL1s": 12}, "spec_defaults": {"_ZL1s": "00" * 12}},
+        ),
+        # Defaults are recovered per constant, in element-id order.
+        (
+            {
+                "spec": {"_ZL1a": 4, "_ZL1b": 8},
+                "defaults": {"_ZL1a": 7, "_ZL1b": 2**40},
+            },
+            {
+                "spec_constants": {"_ZL1a": 4, "_ZL1b": 8},
+                "spec_defaults": {"_ZL1a": "07000000", "_ZL1b": "0000000000010000"},
+            },
+        ),
         (
             {"globals_": {}, "spec": {}},
-            {"device_globals": None, "spec_constants": None},
+            {"device_globals": None, "spec_constants": None, "spec_defaults": None},
         ),
     ],
 )
@@ -152,6 +167,7 @@ KERNEL_GONE = "sycl_kernel_removed"
 GLOBAL = "sycl_device_global_size_changed"
 SPEC_SIZE = "sycl_spec_constant_size_changed"
 SPEC_GONE = "sycl_spec_constant_removed"
+DEFAULT = "sycl_spec_constant_default_changed"
 
 
 @pytest.mark.parametrize(
@@ -171,6 +187,23 @@ SPEC_GONE = "sycl_spec_constant_removed"
             [SPEC_GONE],
         ),
         ({"spec_constants": {"s": 4}}, {"spec_constants": {"s": 4, "t": 4}}, []),
+        (
+            {"spec_defaults": {"s": "01000000"}},
+            {"spec_defaults": {"s": "05000000"}},
+            [DEFAULT],
+        ),
+        (
+            {"spec_defaults": {"s": "01000000"}},
+            {"spec_defaults": {"s": "01000000"}},
+            [],
+        ),
+        # A size change is the size finding, not a second default finding.
+        (
+            {"spec_defaults": {"s": "01000000"}},
+            {"spec_defaults": {"s": "0100000000000000"}},
+            [],
+        ),
+        ({"spec_defaults": {"s": "01000000"}}, {"spec_defaults": {"s": None}}, []),
     ],
 )
 def test_inventory_change_iff_reported(old, new, expected):
@@ -223,6 +256,7 @@ def test_valid_stored_value_round_trips():
         ({"globals_": {"_Z6sy_glb": 8}}, "sycl_device_global_size_changed"),
         ({"spec": {"_ZL5sy_sc": 8, "_ZL5sy_sd": 4}}, "sycl_spec_constant_size_changed"),
         ({"spec": {"_ZL5sy_sc": 4}}, "sycl_spec_constant_removed"),
+        ({"defaults": {"_ZL5sy_sd": 9}}, "sycl_spec_constant_default_changed"),
     ],
 )
 def test_compare_reports_the_edit_end_to_end(tmp_path, props, kind):

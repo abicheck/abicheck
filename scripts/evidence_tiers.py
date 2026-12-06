@@ -83,6 +83,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "sycl_device_global_size_changed": "L0",
     "sycl_spec_constant_size_changed": "L0",
     "sycl_spec_constant_removed": "L0",
+    "sycl_spec_constant_default_changed": "L0",
     "consumer_probe_rejected": "L3",
     "func_removed": "L0",
     "func_added_elf_only": "L0",
