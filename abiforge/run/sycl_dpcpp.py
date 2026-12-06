@@ -157,6 +157,20 @@ def _overloads(queue: bool) -> dict[str, str]:
     return {"api": "\n".join(api), "extra": "\n".join(extra)}
 
 
+def _interop(native: str, obj: str) -> dict[str, str]:
+    """A public function returning a native OpenCL handle (``get_native``)."""
+    decl = (
+        "typedef struct _cl_context *cl_context;\n"
+        "typedef struct _cl_command_queue *cl_command_queue;\n"
+        f"{native} sy_native(sycl::queue &q);"
+    )
+    return {
+        "api": decl,
+        "extra": _EXPORT + f"\n{native} sy_native(queue &q) "
+        f"{{ return get_native<backend::opencl>({obj}); }}",
+    }
+
+
 EDITS: tuple[SyclEdit, ...] = (
     SyclEdit(
         "aspect_required",
@@ -230,6 +244,26 @@ EDITS: tuple[SyclEdit, ...] = (
         frozenset({"sycl_device_export_removed"}),
         flags=(DEPS,),
         consumer="fails",
+    ),
+    SyclEdit(
+        "device_export_signature_changed",
+        {},
+        {"extra": "SYCL_EXTERNAL float sy_scal(double x) { return x + 1; }"},
+        "sy_scal(float) becomes sy_scal(double): the image exports another "
+        "mangled name, so a consumer image importing the old one fails to link",
+        frozenset({"sycl_device_export_removed"}),
+        flags=(DEPS,),
+        consumer="fails",
+    ),
+    SyclEdit(
+        "interop_native_type_changed",
+        _interop("cl_context", "q.get_context()"),
+        _interop("cl_command_queue", "q"),
+        "the library hands out get_native<opencl> of the queue instead of its "
+        "context: a consumer using the handle as a cl_context misuses it",
+        frozenset(),
+        headers=True,
+        also=frozenset({"func_return_changed"}),
     ),
     SyclEdit(
         "queue_overloads_withdrawn",
