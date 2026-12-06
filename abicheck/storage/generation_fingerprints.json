@@ -126,7 +126,7 @@
       "abicheck/extract/headers/castxml/pack_index_parameters.py": "267cd86691403cef681ec28e6b7c0c0820a99349a828f616435a5e729a7ded9a",
       "abicheck/extract/headers/castxml/policy.py": "b27a307ee46d795782c19935581f69cda9f092e89225e2a2582043147967daa5",
       "abicheck/extract/headers/castxml/preprocessed_text.py": "d40631c22b1b179d9670bc28a30b10a074ab0444208b46552b87a1079ce57a1f",
-      "abicheck/extract/headers/castxml/probe.py": "050b7e0023dedf66e8e66c986472e32376f14d319f0083cc2e327737e50feae2",
+      "abicheck/extract/headers/castxml/probe.py": "4e17a97fa911d0d458d81eceafb65a658319d6c46b6b9343470e1a12da71ac61",
       "abicheck/extract/headers/castxml/record_traits.py": "b66b6d4e498d80499dc20facc1c97d0de9f96cacb4d4750530b14fb2b05e5c46",
       "abicheck/extract/headers/castxml/records.py": "07afd4204314b3667e24f0fdbd4f5c6ed35cfcc86836d4437b14fc00924241f1",
       "abicheck/extract/headers/castxml/return_by_value.py": "70f8622d8a7868a3d5c1eae377312dac0db6033636431292d6c9242cb00db097",
@@ -263,7 +263,8 @@
       "abicheck/extract/target_platform_probe.py": "b8f0c127648d1b71190a1150ef9f9c710798fb08f8c35ed1e271392084270ecf",
       "abicheck/extract/toolchain_identity.py": "a695a96ce37cc859a048d7cde13d2b28ca5b2509c0a800d238cb268248cf1d1f",
       "abicheck/extract/tu_jobs.py": "6ed530395738f83bc46664a6ae9e91fa7286a2a6bb81e4fbb723447f6524b070",
-      "abicheck/extract/unparseable_header_fallback.py": "ba4f591bc637b07849db47e83842bbd60b3beb02f1b01e1b7a65375233770c9d",
+      "abicheck/extract/unparseable_header_fallback.py": "a5f67a6809bad23f857b238a5d7ab2b87bd96300e9092bb00477cc78cc3ecd2b",
+      "abicheck/extract/unparseable_header_memo.py": "eda73e7a00db1384577be731505c289c59afaf50cc59226482cf0878254323ed",
       "abicheck/extract/wheel_tags.py": "0a6eff34860223c9efb0fc2d62469804d50d59ae1825c726abafaf7c898789db",
       "abicheck/header_utils.py": "37916294f10c30dc6de85240d8b10410f6ca7c6ac0b1f4fecbda0b1bfceab830",
       "abicheck/macho_metadata.py": "002115ba2e956218205cb34ff5a7afb12f0661e7fe942ba1f628bd813daf99f8",
@@ -284,9 +285,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "58efa991036ba056da650825c1ae7feb00aa7a8ac441e4361c5763f278fc49c8",
+    "fingerprint": "a49bd4641f37c49b11094d4df9cc9e07643ed4c8ab297c34bdcb3d4828420649",
     "generation": 131,
-    "reason": "unparseable-header probes skip result-only work; the returned parse is unchanged"
+    "reason": "Share the unparseable-header search across one request's parses; the excluded set is unchanged"
   },
   "resolver": {
     "files": {

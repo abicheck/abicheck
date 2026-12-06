@@ -320,12 +320,41 @@ def castxml_dump_excluding_unparseable(
         attempt,
         is_header_specific=castxml_failure_is_header_specific,
         probe=probe,
+        memo_key=_search_memo_key(headers, args, kwargs),
     )
     if tool_out is not None:
         tool_out.extend(tools)
     if meta_out is not None:
         meta_out.extend(metas)
     return root, excluded
+
+
+def _search_memo_key(
+    headers: list[Path], args: tuple[Any, ...], kwargs: dict[str, Any]
+) -> tuple[Any, ...]:
+    """What a castxml parse's success depends on, for the request memo.
+
+    The exported symbols matter only through the language mode they pick,
+    so the key holds that mode, not the (per-library) symbol set.
+    """
+    from ...unparseable_header_memo import header_list_signature
+    from ..toolchain import _resolve_force_cpp
+
+    rest = {k: v for k, v in kwargs.items() if k != "exported_symbols"}
+    force_cpp = _resolve_force_cpp(
+        kwargs.get("lang"),
+        headers,
+        kwargs.get("gcc_options"),
+        kwargs.get("gcc_option_tokens", ()),
+        kwargs.get("exported_symbols", frozenset()),
+    )
+    return (
+        "castxml",
+        header_list_signature(headers),
+        repr(args),
+        repr(sorted(rest.items())),
+        force_cpp,
+    )
 
 
 def castxml_failure_is_header_specific(exc: SnapshotError) -> bool:
