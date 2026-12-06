@@ -174,7 +174,7 @@
   "excluded_header_matching": "glob",
   "excluded_header_patterns": [],
   "fact_generations": {
-    "extractor": 131,
+    "extractor": 132,
     "resolver": 6,
     "source": 22
   },

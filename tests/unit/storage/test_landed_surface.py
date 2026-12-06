@@ -113,6 +113,7 @@ _INTERNAL_MODULES = (
     "abicheck.storage.callable_alias_parameters",
     "abicheck.storage.function_extension_facts",
     "abicheck.storage.lambda_extension_facts",
+    "abicheck.storage.sycl_extension_facts",
     "abicheck.storage.module_function_exports",
     "abicheck.storage.module_reexports",
     "abicheck.storage.pack_index_parameters",

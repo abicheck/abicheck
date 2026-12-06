@@ -207,13 +207,47 @@ def _diff_plugin_entrypoints(
     return changes
 
 
+def _origin_relative(paths: list[str]) -> list[str]:
+    """*paths* with the distribution's own directory spelled ``$ORIGIN``.
+
+    The extractor lists the library's directory first, then ``sycl/`` below
+    it, then the environment's plugin directories. The first two move with
+    the install, so two trees installed under different roots (an old and a
+    new release side by side) search the same places relative to their
+    library; a directory outside the tree, or one reached through ``..``
+    (which can leave it), is compared as spelled.
+    """
+    if not paths:
+        return []
+    # A backslash separates only in a Windows path; on POSIX it is a name byte.
+    windows = paths[0][1:2] == ":" or paths[0][:2] == "\\\\"
+    seps = ("/", "\\") if windows else ("/",)
+    origin = paths[0].rstrip("".join(seps))
+    out = []
+    for path in paths:
+        rest = path[len(origin) + 1 :]
+        if windows:
+            rest = rest.replace("\\", "/")
+        if path == origin:
+            out.append("$ORIGIN")
+        elif path[: len(origin) + 1] in {origin + s for s in seps} and ".." not in (
+            rest.split("/")
+        ):
+            out.append("$ORIGIN/" + rest)
+        else:
+            out.append(path)
+    return out
+
+
 def _diff_plugin_search_paths(
     old: SyclMetadata,
     new: SyclMetadata,
 ) -> list[Change]:
-    """Detect plugin search path changes."""
+    """Detect plugin search path changes, relative to each side's own tree."""
     changes: list[Change] = []
-    if old.plugin_search_paths != new.plugin_search_paths:
+    if _origin_relative(old.plugin_search_paths) != _origin_relative(
+        new.plugin_search_paths
+    ):
         changes.append(
             make_change(
                 ChangeKind.SYCL_PLUGIN_SEARCH_PATH_CHANGED,

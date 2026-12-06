@@ -1,6 +1,6 @@
 {
   "description": "Formal detector specification matrix (generated).",
-  "count": 445,
+  "count": 452,
   "detectors": [
     {
       "kind": "abi_equivalent_type_changed",
@@ -2955,6 +2955,15 @@
       "examples": ""
     },
     {
+      "kind": "sycl_device_global_size_changed",
+      "category": "breaking",
+      "default_verdict": "BREAKING",
+      "severity": "error",
+      "min_evidence": "L0",
+      "doc_slug": "sycl_device_global_size_changed",
+      "examples": ""
+    },
+    {
       "kind": "sycl_image_coverage_unknown",
       "category": "informational",
       "default_verdict": "COMPATIBLE",
@@ -2988,6 +2997,33 @@
       "severity": "error",
       "min_evidence": "unspecified",
       "doc_slug": "sycl_implementation_changed",
+      "examples": ""
+    },
+    {
+      "kind": "sycl_kernel_aspect_required",
+      "category": "breaking",
+      "default_verdict": "BREAKING",
+      "severity": "error",
+      "min_evidence": "L0",
+      "doc_slug": "sycl_kernel_aspect_required",
+      "examples": ""
+    },
+    {
+      "kind": "sycl_kernel_launch_size_required",
+      "category": "breaking",
+      "default_verdict": "BREAKING",
+      "severity": "error",
+      "min_evidence": "L0",
+      "doc_slug": "sycl_kernel_launch_size_required",
+      "examples": ""
+    },
+    {
+      "kind": "sycl_kernel_removed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L0",
+      "doc_slug": "sycl_kernel_removed",
       "examples": ""
     },
     {
@@ -3060,6 +3096,33 @@
       "severity": "warning",
       "min_evidence": "unspecified",
       "doc_slug": "sycl_runtime_version_changed",
+      "examples": ""
+    },
+    {
+      "kind": "sycl_spec_constant_default_changed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L0",
+      "doc_slug": "sycl_spec_constant_default_changed",
+      "examples": ""
+    },
+    {
+      "kind": "sycl_spec_constant_removed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L0",
+      "doc_slug": "sycl_spec_constant_removed",
+      "examples": ""
+    },
+    {
+      "kind": "sycl_spec_constant_size_changed",
+      "category": "breaking",
+      "default_verdict": "BREAKING",
+      "severity": "error",
+      "min_evidence": "L0",
+      "doc_slug": "sycl_spec_constant_size_changed",
       "examples": ""
     },
     {
