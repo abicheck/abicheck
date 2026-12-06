@@ -80,6 +80,54 @@ correctly reported as `SYCL_IMAGE_COVERAGE_UNKNOWN`; a real
 `.llvm.offloading` image is an `OffloadBinary` wrapper the reader does not
 decode yet. An operator for that container needs the wrapper format first.
 
+## Configuration space (from the DPC++ and SYCL 2020 documents)
+
+Every option below changes what lands in the binary, so each is a `Flags`
+field (`abiforge/model/config.py`) and a factor of the nightly covering array
+(`abiforge/run/tiers.py`), not a seed.
+
+| Factor | Values | Binary effect |
+|---|---|---|
+| `-fsycl-targets` | `spir64` (JIT), `spir64_x86_64` (AOT CPU), `intel_gpu_*` (~42), `nvptx64-nvidia-cuda` (sm_50…sm_90a, 15), `amdgcn-amd-amdhsa` (41 gfx), `native_cpu`, `spir64_gen` (deprecated) | image set and format |
+| `-fsycl-device-code-split` | `per_kernel`, `per_source`, `off`, `auto` | number of images, kernel→image map |
+| `-f[no-]sycl-rdc` | on, off | cross-TU `SYCL_EXTERNAL` linking |
+| offload driver | `--offload-new-driver` (`.llvm.offloading`), old (bundles) | container format |
+| `-fpreview-breaking-changes` | on, off | links `libsycl-preview`: another runtime ABI |
+| `-fsycl-id-queries-range` | `int`, `uint`, `size_t` | id/range arithmetic width in kernels |
+| `-fsycl-device-obj` | `spirv`, `asm`, `llvmir` | image payload |
+| `-f[no-]sycl-device-lib` | `libm-fp32`, `libm-fp64`, `libc`, `all` | linked device libraries |
+| `-fsycl-embed-ir`, `-sycl-std=2020` | on/off | extra IR image; language level |
+| implementation | DPC++ (`libsycl.so`), AdaptiveCpp (`libacpp-rt.so`) | runtime ABI |
+
+Language dimensions for operators: 19 standard aspects, 5 kernel attributes
+(`reqd_work_group_size`, `work_group_size_hint`, `reqd_sub_group_size`,
+`vec_type_hint`, `device_has`), 3 bundle states, 6 `access_mode`s, 6 targets,
+~28 device-copyable leaf type classes (trivially copyable, 11 `std` forms,
+`is_device_copyable` specializations, accessors, `local_accessor`, image
+accessors, `stream`, `id`, `range`, `marray`, `vec`, `reducer`) in 3
+compositions (array of, member, non-virtual base).
+
+Sizing: the full product of the six main factors is 3·4·2·2·2·3 = 288 (×2
+with AdaptiveCpp); a pairwise array is 12–16 nightly rows; the PR tier keeps
+2–3 (JIT `spir64` and AOT `spir64_x86_64`, rdc on). Expected: ~100–130
+operators, ~300 PR cells, ~1500 nightly cells, ~6–8 new `ChangeKind`s.
+
+## Reusing the C++ machinery
+
+SYCL is not a new language axis. The host side is Itanium C++, so:
+
+1. `icpx`/`clang++ -fsycl` is one more `Toolchain` (family `dpcpp`); every
+   existing C++ seed and operator runs on it unchanged.
+2. Carrier seeds place existing C++ roles in device contexts — a function
+   marked `SYCL_EXTERNAL`, a seed struct captured by a kernel or used as
+   `device_global`/`specialization_id` type — so function and layout
+   operators are reused through the carrier, as `elf.extra` does.
+3. Build options above are `Flags` fields, so the covering array spreads them.
+4. Only SYCL-only edits (images, attributes, aspects, kernel names, bundles,
+   runtime inventory) get operators in `operators/sycl.py`.
+5. The execution oracle builds the existing consumers with `-fsycl` and runs
+   them on `ONEAPI_DEVICE_SELECTOR=opencl:cpu`.
+
 ## Measuring progress
 
 `python -m abiforge.coverage ledger --write` regenerates the declared side;
