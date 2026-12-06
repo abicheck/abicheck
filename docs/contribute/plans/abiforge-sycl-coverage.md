@@ -80,6 +80,27 @@ correctly reported as `SYCL_IMAGE_COVERAGE_UNKNOWN`; a real
 `.llvm.offloading` image is an `OffloadBinary` wrapper the reader does not
 decode yet. An operator for that container needs the wrapper format first.
 
+## Real-compiler check (icpx 2026.2.0, OpenCL CPU)
+
+Pairs built with icpx from conda-forge (`dpcpp_linux-64`, `intel-opencl-rt`)
+and compared with `abicheck compare`:
+
+| Edit | Result |
+|---|---|
+| AOT `spir64_x86_64` target removed | was `coverage_unknown`; fixed: `target_removed` (AOT image is a native ELF, target from `e_machine`) |
+| `--offload-new-driver` vs old | `packaging_changed` (correct) |
+| device-code-split, `-fno-sycl-rdc` | no image finding (correct: targets unchanged) |
+| captured struct layout, `SYCL_EXTERNAL` signature, `queue&`→`queue` | caught by existing C++ kinds — confirms the reuse plan |
+| kernel renamed | caught only as generic `func_removed`/`var_removed` noise: needs a kernel-identity kind |
+| `[[sycl::device_has(fp64)]]` added | **missed** (exit 0) |
+| `[[sycl::reqd_work_group_size]]` added | **missed** (exit 0) |
+| `specialization_id<int>`→`<long>` | **missed** as a break (only type added/removed, exit 0) |
+
+Next, in order: read the device-requirement property sets (aspects,
+work-group sizes) from the image; a kernel-identity kind; spec-constant and
+`device_global` type kinds; then the `dpcpp` toolchain in `Config` so these
+pairs run as corpus cells instead of by hand.
+
 ## Configuration space (from the DPC++ and SYCL 2020 documents)
 
 Every option below changes what lands in the binary, so each is a `Flags`

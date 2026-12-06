@@ -67,3 +67,43 @@ def test_embedded_images(tmp_path, before, after, expected):
     ]
     if expected == "target_removed":
         assert changes[0].symbol == "spir"
+
+
+def aot(machine, order="<"):
+    """A native ELF object header, as an AOT device image starts."""
+    data = b"\x7fELF" + bytes([2, 1 if order == "<" else 2, 1]) + bytes(9)
+    return data + struct.pack(order + "HH", 0xFF04, machine) + bytes(44)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("order", ["<", ">"])
+@pytest.mark.parametrize(
+    ("machine", "expected"),
+    [
+        (62, "sycl_image_target_removed"),  # x86-64: spir64_x86_64
+        (205, "sycl_image_coverage_unknown"),  # Intel GT: device unnamed
+        (3, "sycl_image_coverage_unknown"),  # unmapped machine
+    ],
+)
+def test_aot_image_target_from_machine(tmp_path, machine, expected, order):
+    """Removing an AOT image is a removal only when its machine names a target."""
+    bundle = "__CLANG_OFFLOAD_BUNDLE__sycl-"
+
+    def snapshot(version, sections):
+        lib = write_elf_sections(
+            tmp_path / version, [(n, 1, p) for n, p in sections.items()]
+        )
+        snap = AbiSnapshot(library="libhost.so", version=version)
+        snap.elf = parse_elf_metadata(lib)
+        return snap
+
+    old = snapshot(
+        "old", {bundle + "spir64": image(2), bundle + "aot": aot(machine, order)}
+    )
+    new = snapshot("new", {bundle + "spir64": image(2)})
+    kinds = [
+        c.kind.value
+        for c in compare(old, new).changes
+        if c.kind.value.startswith("sycl_image_")
+    ]
+    assert kinds == [expected]
