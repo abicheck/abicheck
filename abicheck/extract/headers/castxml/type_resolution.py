@@ -37,7 +37,7 @@ from ....name_classification import (
 )
 from ...castxml_header_compat import FLOAT128_SPELLING, FLOAT128_STANDIN
 from .context import CastxmlParserContext
-from .specialization_names import clang_record_spelling
+from .specialization_names import clang_record_spelling, complete_specialization_leaf
 from .vector_spellings import UNEXPRESSIBLE_TYPE_CLASSES
 
 
@@ -370,7 +370,7 @@ def type_identities(ctx: CastxmlParserContext, id_: str) -> tuple[str, ...]:
                 leaf = alias
             if not leaf:
                 return ()
-            return (qualified_type_name(ctx, cur, leaf_name=leaf) or leaf,)
+            return (record_spelling(ctx, cur, leaf),)
         return ()
     return ()
 
@@ -575,6 +575,14 @@ def qualified_type_name(
     if not segments or not leaf:
         return None
     return clang_record_spelling(ctx, el, segments, records, leaf)
+
+
+def record_spelling(ctx: CastxmlParserContext, el: Any, leaf: str) -> str:
+    """The record's full name as clang spells it, a global-scope
+    specialization's defaulted arguments included."""
+    return qualified_type_name(ctx, el, leaf_name=leaf) or (
+        complete_specialization_leaf(ctx, [], leaf)
+    )
 
 
 def pointer_depth(ctx: CastxmlParserContext, id_: str, depth: int = 0) -> int:

@@ -77,6 +77,7 @@ from .record_layout_dump import (
     parse_record_layout_dump,
     probe_source,
     probeable_record_name,
+    proven_default_elisions,
     unscoped_record_name,
 )
 
@@ -548,9 +549,8 @@ def apply_layout_facts(
     )
 
     def _facts_for(key: str) -> dict[str, Any] | None:
-        # An exact spelling always wins; the whitespace/tag-insensitive key is
-        # a fallback only when it names exactly one dumped record, so one
-        # record's normalized spelling never shadows another's exact one.
+        # Exact spelling wins; each fallback must be unique (and an elided
+        # default proven), so no record's spelling captures another's.
         if key in exact:
             return exact[key]
         candidates = normalized.get(normalized_record_name(key), [])
@@ -560,7 +560,7 @@ def apply_layout_facts(
         candidates = unscoped.get(loose, [])
         if len(candidates) == 1 and snapshot_unscoped[loose] == 1:
             return candidates[0]
-        for short in default_elided_names(key):  # dump elides trailing defaults
+        for short in proven_default_elisions(key, snapshot.cxx_template_defaults):
             candidates = normalized.get(short, [])
             if candidates:
                 unique = len(candidates) == 1 and elided_owners[short] == 1

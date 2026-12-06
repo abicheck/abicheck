@@ -1058,12 +1058,18 @@ The `public` domain's roots now include an export that meets all of the
 following:
 
 1. It instantiates a template that the public headers declare. The evidence
-   is the snapshot's own public-template table (`cxx_template_defaults`,
-   which both header backends fill for every class, function, alias and
-   variable template of the public header set) or a public declaration's
-   template spelling.
-2. Every template argument is a public type of the same surface, a builtin,
-   or a standard abbreviation.
+   is the snapshot's own public-template table (`cxx_template_defaults`)
+   or a public declaration's template spelling. The clang backend fills the
+   table for every class, function, alias and variable template of the
+   public header set. CastXML's own scan does not: its table comes from the
+   clang semantics join, and when that join is unavailable
+   (`castxml_template_defaults` returns `None`) the template is identified
+   only through another public declaration's spelling.
+2. Every template argument is a public type of the same surface by its
+   qualified name, a builtin, or a `std::` type. Arguments are read from the
+   demangled symbol, so an Itanium substitution resolves to the qualified
+   type it names and a non-type argument is judged by its type
+   (`(api::Hidden)7`); a bare leaf name of another public type is not proof.
 3. Neither the template nor an enclosing scope is an internal namespace
    (`detail`, `impl`, `internal`).
 
@@ -1071,8 +1077,9 @@ A function-local entity of such an instantiation (its static, its guard
 variable) is judged by its enclosing function, as before.
 
 An instantiation that fails any test is not excluded. It stays
-`UNKNOWN_UNRESOLVED`, so it is reported and folds into the coverage axis
-(exit 0 -> 1) without gating as a break. This covers instantiations over
+`UNKNOWN_UNRESOLVED`, so it is reported and, by default, folds into the
+coverage axis (exit 0 -> 1) without gating as a break; under
+`contract.unresolved=warn` `coverage_exit_for_context` returns 0 for it. This covers instantiations over
 private argument types and internal templates that public inline code calls
 (the oneDAL `homogen_table::init_impl<default_host_policy>` shape). An
 explicit instantiation declaration (`extern template`) that a header

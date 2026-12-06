@@ -38,7 +38,11 @@ __all__ = [
     "split_top_level",
 ]
 
-_TOKEN = re.compile(r"[A-Za-z_]\w*|\d+\w*|::|<<=?|>>=?|->|\S")
+# A quoted literal is one token, kept verbatim (``C<"a b">``).
+_TOKEN = re.compile(
+    r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'"
+    r"|[A-Za-z_]\w*|\d+\w*|::|<<=?|>>=?|->|\S"
+)
 
 #: Builtin integer keyword multisets and their canonical spelling.
 _INTEGER_KEYWORDS = frozenset({"signed", "unsigned", "short", "int", "long", "char"})
@@ -87,14 +91,34 @@ def canonical_specialization_spelling(name: str) -> str:
     return "".join(parts)
 
 
+def _literal_end(text: str, i: int) -> int:
+    """Index just past the quoted literal opening at ``text[i]`` (the end of
+    *text* when it is unterminated)."""
+    quote = text[i]
+    j = i + 1
+    while j < len(text):
+        if text[j] == "\\":
+            j += 2
+            continue
+        if text[j] == quote:
+            return j + 1
+        j += 1
+    return len(text)
+
+
 def split_top_level(text: str, sep: str) -> list[str]:
-    """*text* split on *sep* outside every ``<>``/``()``/``[]`` nesting."""
+    """*text* split on *sep* outside every ``<>``/``()``/``[]`` nesting
+    and every quoted literal."""
     parts: list[str] = []
     depth = 0
     start = 0
     i = 0
     while i < len(text):
         c = text[i]
+        if c in "\"'":
+            close = _literal_end(text, i)
+            i = close
+            continue
         if c in "<([":
             depth += 1
         elif c in ">)]":

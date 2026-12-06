@@ -337,3 +337,60 @@ def test_header_aware_pairs_live_and_stored(tmp_path: Path, frontend: str) -> No
     _run("compare", *snaps, "--contract", "public", "-o", f"json={stored}")
     for path in (live, stored):
         _assert_paired(_findings(path))
+
+
+def test_an_unparseable_overload_still_blocks_the_pair() -> None:
+    # get(A[abi:tag]) shares get's key though its parameter does not parse
+    old, new = _MEMBER + "i", _MEMBER + "l"
+    tagged = _MEMBER + "1AB3tag"
+    assert instantiation_signature(tagged) is None
+    changes = [
+        _change(ChangeKind.FUNC_REMOVED, old),
+        _change(ChangeKind.FUNC_ADDED, new),
+    ]
+    got = pair_instantiation_replacements(changes, [old, tagged], [new, tagged])
+    assert [c.kind for c in got] == [ChangeKind.FUNC_REMOVED, ChangeKind.FUNC_ADDED]
+
+
+@pytest.mark.parametrize(
+    ("old_ret", "new_ret", "params", "expected"),
+    [
+        # builtin returns are not substitution candidates: S1_ means the same
+        ("i", "l", "S1_", ChangeKind.FUNC_RETURN_CHANGED),
+        # a class return enters the table, so S1_ may name different types
+        ("N3api1AE", "N3api1BE", "S1_", None),
+        # no back-reference: equal text is equal types
+        ("N3api1AE", "N3api1BE", "i", ChangeKind.FUNC_RETURN_CHANGED),
+    ],
+)
+def test_return_change_needs_unambiguous_parameters(
+    old_ret: str, new_ret: str, params: str, expected: ChangeKind | None
+) -> None:
+    old = _FUNC_TEMPLATE + old_ret + params
+    new = _FUNC_TEMPLATE + new_ret + params
+    changes = [
+        _change(ChangeKind.FUNC_REMOVED, old),
+        _change(ChangeKind.FUNC_ADDED, new),
+    ]
+    got = pair_instantiation_replacements(changes, [old], [new])
+    if expected is None:
+        assert [c.kind for c in got] == [ChangeKind.FUNC_REMOVED, ChangeKind.FUNC_ADDED]
+    else:
+        assert [c.kind for c in got] == [expected]
+
+
+def test_pairing_keeps_the_removed_binding_and_skips_kept_exports() -> None:
+    old, new = _MEMBER + "i", _MEMBER + "l"
+    removal = _change(ChangeKind.FUNC_REMOVED, old)
+    removal.symbol_binding = "weak"
+    (paired,) = pair_instantiation_replacements(
+        [removal, _change(ChangeKind.FUNC_ADDED, new)], [old], [new]
+    )
+    assert paired.symbol_binding == "weak"
+    # a removal whose export survives was graded, not replaced
+    kept = _change(ChangeKind.FUNC_REMOVED, old)
+    kept.modulation_reason = "declaration_removed_export_kept"
+    got = pair_instantiation_replacements(
+        [kept, _change(ChangeKind.FUNC_ADDED, new)], [old], [new]
+    )
+    assert [c.kind for c in got] == [ChangeKind.FUNC_REMOVED, ChangeKind.FUNC_ADDED]

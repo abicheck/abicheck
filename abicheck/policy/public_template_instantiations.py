@@ -25,14 +25,16 @@ findings were scoped out of ``--contract public`` (catalog case180).
 The amendment admits such an export when two facts hold:
 
 * **The template is public.** It is named in the snapshot's own table of
-  public-header templates (``AbiSnapshot.cxx_template_defaults``, which both
-  header backends fill for every class/function/alias/variable template the
-  public headers declare, with or without defaults) or by a public
-  declaration's own template spelling. Neither the template nor any enclosing
+  public-header templates (``AbiSnapshot.cxx_template_defaults``: the clang
+  backend's own scan, or castxml's clang semantics join when one ran) or by
+  a public declaration's own template spelling. A free operator template is
+  not matched and stays unresolved. Neither the template nor any enclosing
   scope may be an internal namespace (``detail``/``impl``/``internal``).
-* **Every template argument is public.** Each type the argument lists name is
-  a public type of this surface (its qualified or bare spelling). A builtin
-  or a standard abbreviation names no type and passes.
+* **Every template argument is public.** Each type the argument list names,
+  read from the demangled symbol so substitutions resolve to their qualified
+  identity and a non-type argument's type is seen (``(api::Hidden)7``), is a
+  public type of this surface by its qualified spelling. A builtin or a
+  ``std::`` type passes; a bare leaf of another public type proves nothing.
 
 An instantiation that fails either test is left where it was:
 ``REASON_NOT_EXPORTED``, which the contract evaluator maps to
@@ -46,15 +48,17 @@ the same way.
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from ..compare.internal_namespaces import is_internal_type
+from ..demangle import demangle
 from ..model.export_entity_name import (
     EntityName,
     entity_name_components,
     public_template_scopes,
 )
-from ..model.mangled_name_template_args import collect_type_candidate_identifiers
+from ..model.qualified_name_split import skip_template_arguments
 from ..model.template_default_table import split_template_default_key
 
 if TYPE_CHECKING:
@@ -92,29 +96,53 @@ def public_template_names(snap: AbiSnapshot) -> frozenset[tuple[str, ...]]:
 def _matched_template(
     parsed: EntityName, templates: frozenset[tuple[str, ...]]
 ) -> int | None:
-    """The component index of the public template *parsed* instantiates."""
+    """The component index of the public template *parsed* instantiates.
+
+    A templated constructor/destructor is judged by its class; any other
+    marker (an operator template) is not matched, so it stays unadmitted.
+    """
     comps = parsed.components
     for pos in sorted(parsed.template_positions):
         name = comps[pos]
-        end = pos if name.startswith("{") else pos + 1  # templated ctor
+        if name in ("{ctor}", "{dtor}"):
+            end = pos
+        elif name.startswith("{"):
+            continue
+        else:
+            end = pos + 1
         if end and comps[:end] in templates:
             return pos
     return None
 
 
-def _public_type_spellings(surface: PublicSurface) -> frozenset[str]:
-    spellings: set[str] = set()
-    for name in surface.public_types:
-        spellings.add(name)
-        spellings.add(name.rsplit("::", 1)[-1])
-    return frozenset(spellings)
+_IDENT = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
+# Words of a demangled argument list that name no user type.
+_NOT_A_TYPE = frozenset(
+    "const volatile unsigned signed char short int long float double bool void "
+    "wchar_t char8_t char16_t char32_t __int128 __float128 true false nullptr "
+    "decltype sizeof alignof".split()
+)
 
 
-def _arguments_are_public(parsed: EntityName, public_types: frozenset[str]) -> bool:
-    for span in parsed.template_arg_spans:
-        for ident in collect_type_candidate_identifiers(span, 1, len(span) - 1):
-            if is_internal_type(ident) or ident not in public_types:
-                return False
+def _argument_list(symbol: str, scope: str) -> str | None:
+    """The demangled template argument list following *scope*."""
+    text = demangle(symbol)
+    if not text:
+        return None
+    at = text.find(scope + "<")
+    if at == -1:
+        return None
+    start = at + len(scope)
+    end = skip_template_arguments(text, start)
+    return text[start + 1 : end - 1] if end > start + 1 else None
+
+
+def _arguments_are_public(arguments: str, public_types: frozenset[str]) -> bool:
+    for ident in _IDENT.findall(arguments):
+        if ident in _NOT_A_TYPE or ident.startswith("std::"):
+            continue
+        if is_internal_type(ident) or ident not in public_types:
+            return False
     return True
 
 
@@ -129,6 +157,7 @@ def public_template_instantiation(
     A function-local entity (``_ZZ<encoding>E<name>``, the case180 static) is
     judged by its enclosing function, whose encoding it embeds.
     """
+    original = symbol
     if symbol.startswith("_ZZ"):
         symbol = "_Z" + symbol[3:]
     parsed = entity_name_components(symbol)
@@ -140,7 +169,9 @@ def public_template_instantiation(
     scope = "::".join(c for c in parsed.components[: pos + 1] if not c.startswith("{"))
     if is_internal_type(scope):
         return None
-    if not _arguments_are_public(parsed, public_types):
+    owner = "::".join(parsed.components[: pos + 1])
+    arguments = _argument_list(original, owner)
+    if arguments is None or not _arguments_are_public(arguments, public_types):
         return None
     return scope
 
@@ -160,7 +191,7 @@ def admit_public_template_instantiations(
     templates = public_template_names(snap)
     if not templates:
         return surface
-    public_types = _public_type_spellings(surface)
+    public_types = frozenset(surface.public_types)
     surface.public_symbols |= {
         sym
         for sym in surface.undeclared_export_symbols

@@ -109,7 +109,11 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # against a single enum identity recorded by the producer.
     # 87: overload_set_key's seven demangled-declarator rules (parameter
     # list, trailing qualifiers, operator names, own template arguments).
-    "spelling": 87,
+    # 90: overload_set_key's qualifier-context and operator-token regexes and
+    # its pointer-return declarator read (two `startswith("operator")` rows
+    # folded into the token), plus the contract rule's demangled-argument
+    # identifier tokenizer and its `std::` pass.
+    "spelling": 90,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.
@@ -127,7 +131,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # function's record scope from its own Itanium mangling.
     # 55: instantiation_replacement's N/St/_Z nested-name reads and the
     # contract rule's _ZZ local-entity prefix: Itanium mangling grammar.
-    "grammar": 55,
+    # 58: plus instantiation_replacement's substitution back-reference and
+    # builtin-type tests and its unparsed-parameter name-key `_Z` read.
+    "grammar": 58,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved

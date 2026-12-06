@@ -46,6 +46,7 @@ symbol is gone either way.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
@@ -63,11 +64,13 @@ from ..model.mangled_name_template_args import (
 
 if TYPE_CHECKING:
     from ..model.change import Change
+    from ..model.snapshot import AbiSnapshot
 
 __all__ = [
     "instantiation_keys",
     "instantiation_signature",
     "pair_instantiation_replacements",
+    "uniquely_replaced_keys",
 ]
 
 _REMOVALS = frozenset({ChangeKind.FUNC_REMOVED, ChangeKind.FUNC_REMOVED_ELF_ONLY})
@@ -255,13 +258,42 @@ def instantiation_keys(symbols: Iterable[str]) -> set[str]:
     return {sig[0] for s in symbols if (sig := instantiation_signature(s))}
 
 
+def _name_key(symbol: str) -> str | None:
+    """The name encoding of a template instantiation's *symbol*, even when
+    its parameter list does not parse (an ABI tag, an unsupported type)."""
+    if not symbol.startswith("_Z"):
+        return None
+    parsed = entity_name_components(symbol)
+    if parsed is None or not parsed.template_positions:
+        return None
+    end = _name_end(symbol[2:])
+    return None if end is None else symbol[2 : 2 + end]
+
+
 def _keys(symbols: Iterable[str]) -> Counter[str]:
+    """How many symbols carry each name key: an overload whose parameters do
+    not parse still counts, so it keeps its key ambiguous."""
     counts: Counter[str] = Counter()
     for symbol in symbols:
-        sig = instantiation_signature(symbol)
-        if sig is not None:
-            counts[sig[0]] += 1
+        key = _name_key(symbol)
+        if key is not None:
+            counts[key] += 1
     return counts
+
+
+def uniquely_replaced_keys(old: AbiSnapshot, new: AbiSnapshot) -> set[str]:
+    """Keys one declared function carries on each side: the only
+    instantiations ``pair_instantiation_replacements`` can confirm as
+    replaced."""
+    old_counts = _keys(f.mangled for f in old.declarations.functions)
+    new_counts = _keys(f.mangled for f in new.declarations.functions)
+    return {k for k, n in old_counts.items() if n == 1 and new_counts[k] == 1}
+
+
+# A back-reference into the substitution table (S_, S0_, SA_), not a
+# standard abbreviation (St, Sa, Ss, ...).
+_SUBSTITUTION_REF = re.compile(r"S[0-9A-Z]*_")
+_BUILTIN = re.compile(r"[a-z]|D[a-z]")
 
 
 def pair_instantiation_replacements(
@@ -279,6 +311,8 @@ def pair_instantiation_replacements(
     for change in changes:
         if not change.symbol or (change.kind not in _REMOVALS | _ADDITIONS):
             continue
+        if change.modulation_reason == "declaration_removed_export_kept":
+            continue  # its export survives: not a replaced instantiation
         sig = instantiation_signature(change.symbol)
         if sig is None:
             continue
@@ -304,7 +338,14 @@ def pair_instantiation_replacements(
         # refer back to, so when both encodings moved the parameters' own
         # change is not established: leave that pair unpaired.
         if old_ret != new_ret:
-            kind = None if old_params != new_params else ChangeKind.FUNC_RETURN_CHANGED
+            # Equal parameter text means equal types only when no
+            # back-reference can point into a return type that moved; a
+            # builtin return is never a substitution candidate.
+            same = old_params == new_params and (
+                all(_BUILTIN.fullmatch(r or "") for r in (old_ret, new_ret))
+                or not any(_SUBSTITUTION_REF.search(p) for p in old_params)
+            )
+            kind = ChangeKind.FUNC_RETURN_CHANGED if same else None
         else:
             kind = ChangeKind.FUNC_PARAMS_CHANGED if old_params != new_params else None
         if kind is None:
@@ -327,6 +368,7 @@ def pair_instantiation_replacements(
                 + f" ({removal.symbol} -> {addition.symbol})"
             ),
             entity_id=removal.entity_id,
+            symbol_binding=removal.symbol_binding,
         )
         dropped.add(id(addition))
     if not replaced:

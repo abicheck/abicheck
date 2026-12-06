@@ -21,7 +21,10 @@ from abicheck.extract.headers.castxml.specialization_names import (
     complete_specialization_leaf,
     inline_namespace_segments,
 )
-from abicheck.extract.headers.clang.record_layout_dump import default_elided_names
+from abicheck.extract.headers.clang.record_layout_dump import (
+    default_elided_names,
+    proven_default_elisions,
+)
 
 _DEFAULTS = (
     ("class lib::descriptor", (None, "lib::minkowski<type-param-0>")),
@@ -164,3 +167,45 @@ def test_full_record_spelling_completes_scopes_and_inserts_inline_namespace() ->
     enum = Element("Enumeration")
     got = clang_record_spelling(ctx, enum, ["descriptor<double>", "lib"], {0}, "Kind")
     assert got == "lib::descriptor<double, lib::minkowski<double>>::Kind"
+
+
+_BOX_DEFAULTS = {
+    "class lib::Box": (None, "long"),
+    "class lib::descriptor": (None, "lib::minkowski<type-param-0>"),
+    "class lib::opaque": (None, None),
+}
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        # dropped argument equals the declared default: the elision is proven
+        ("lib::Box<double, long>", ["lib::Box<double>"]),
+        ("lib::descriptor<float, lib::minkowski<float>>", ["lib::descriptor<float>"]),
+        # another specialization's elision: Box<double> is Box<double, long>
+        ("lib::Box<double, int>", []),
+        ("lib::descriptor<float, lib::minkowski<double>>", []),
+        # unknown default, or a template without a table row
+        ("lib::opaque<int, int>", []),
+        ("lib::Other<int, long>", []),
+        ("lib::Widget", []),
+    ],
+)
+def test_layout_fallback_accepts_only_proven_default_elisions(
+    name: str, expected: list[str]
+) -> None:
+    assert proven_default_elisions(name, _BOX_DEFAULTS) == expected
+
+
+def test_global_scope_specialization_is_completed_too() -> None:
+    from abicheck.extract.headers.castxml.type_resolution import record_spelling
+
+    ctx = _ctx()
+    ctx._specialization_name_tables = (
+        {"descriptor": (None, "minkowski<type-param-0>")},
+        {"descriptor", "minkowski"},
+    )
+    el = Element("Class", name="descriptor<double>")  # no context: global scope
+    assert record_spelling(ctx, el, "descriptor<double>") == (
+        "descriptor<double, minkowski<double>>"
+    )

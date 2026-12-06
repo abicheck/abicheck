@@ -43,6 +43,11 @@ _ARGS = {
     "private_type": ("NS_6HiddenE", False),
     "internal_ns_type": ("NS_6detail6WidgetE", False),
     "std_abbreviation": ("Ss", True),
+    # the bare leaf of a public type names a different, private type here
+    "other_scope_same_leaf": ("N5other6WidgetE", False),
+    # a non-type argument is judged by its type
+    "public_enum_literal": ("LNS_6WidgetE7E", True),
+    "private_enum_literal": ("LNS_6HiddenE7E", False),
 }
 # Entity shapes over the api::Box<ARG> instantiation, all mangled from
 # ``namespace api { template <class T> struct Box { ... }; }``.
@@ -70,6 +75,9 @@ def test_public_template_admitted_iff_arguments_are_public(
         "_ZN3api5OtherIiE3getEv",
         # A public template in an internal namespace (rule 2: unresolved).
         "_ZN3api6detail4PoolIiE3getEv",
+        # A free operator template: the marker is not matched, so it stays
+        # unresolved rather than being judged by its enclosing namespace.
+        "_ZN3apiplINS_6WidgetEEEvT_",
         # Not an instantiation at all.
         "_ZN3api6Widget3getEv",
         "get_widget_id",

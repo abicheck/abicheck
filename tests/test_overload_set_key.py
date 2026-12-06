@@ -14,7 +14,10 @@ import itertools
 import pytest
 
 from abicheck.compare.overload_set_key import overload_set_key
-from abicheck.model.specialization_spelling import canonical_specialization_spelling
+from abicheck.model.specialization_spelling import (
+    canonical_specialization_spelling,
+    split_top_level,
+)
 
 # (spelling a, spelling b, same overload set?)
 _PAIRS = [
@@ -62,3 +65,52 @@ def test_integer_spellings_collapse(canonical: str, spelling: str) -> None:
         got = canonical_specialization_spelling(text)
         assert got == expect
         assert canonical_specialization_spelling(got) == got  # idempotent
+
+
+@pytest.mark.parametrize(
+    ("qname", "key"),
+    [
+        # a qualifier-like identifier suffix is part of the name
+        ("ns::get_const()", "ns::get_const"),
+        ("C::make_const", "C::make_const"),
+        ("ns::C<int>::f() const &", "ns::C<int>::f"),
+        # a pointer-returning function: its own parameter list is the inner one
+        ("void (*ns::f<int>(double))()", "ns::f"),
+        # an operator name with a space keeps its owner
+        ("ns::C<int>::operator int()", "ns::C<int>::operator int"),
+        ("int ns::C<int>::operator<<(int)", "ns::C<int>::operator<<"),
+        # an identifier that merely starts with "operator" is an ordinary name
+        ("ns::operator_factory<int>(int)", "ns::operator_factory"),
+        # a template's return type is not part of the key
+        ("int ns::f<int>(int)", "ns::f"),
+        ("long ns::f<long>(long)", "ns::f"),
+    ],
+)
+def test_key_is_the_function_declarator(qname: str, key: str) -> None:
+    assert overload_set_key(qname) == key
+
+
+@pytest.mark.parametrize(
+    ("name", "canonical", "pieces"),
+    [
+        # a literal's whitespace and integer words are its content, not a type
+        (
+            'C<"a  b long int", long int>',
+            'C<"a  b long int",long>',
+            ['C<"a  b long int",long>'],
+        ),
+        # delimiters inside a literal neither nest nor separate
+        ('ns::C<"x::y>">::f', 'ns::C<"x::y>">::f', ["ns", 'C<"x::y>">', "f"]),
+        ("ns::C<'<'>::f", "ns::C<'<'>::f", ["ns", "C<'<'>", "f"]),
+        (r'C<"q\"::">::g', r'C<"q\"::">::g', [r'C<"q\"::">', "g"]),
+        # a nested type's separator is still seen
+        ("lib::Box<lib::W>::h", "lib::Box<lib::W>::h", ["lib", "Box<lib::W>", "h"]),
+    ],
+)
+def test_quoted_literals_are_opaque(
+    name: str, canonical: str, pieces: list[str]
+) -> None:
+    got = canonical_specialization_spelling(name)
+    assert got == canonical
+    assert canonical_specialization_spelling(got) == got
+    assert split_top_level(got, "::") == pieces

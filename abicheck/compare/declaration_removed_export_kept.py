@@ -59,9 +59,13 @@ def finish_function_changes(
     """The functions detector's closing pass: pair provable parameter
     replacements, then grade removals whose export survives."""
     changes.extend(lost_header_overloads(old, new, changes, functions))
-    paired = pair_instantiation_replacements(
-        pair_parameter_replacements(changes, old, new),
+    # Grade first: a removal whose export survives is not a replaced
+    # instantiation, and pairing skips it.
+    graded = grade_declaration_removed_export_kept(
+        pair_parameter_replacements(changes, old, new), new
+    )
+    return pair_instantiation_replacements(
+        graded,
         [f.mangled for f in old.declarations.functions],
         [f.mangled for f in new.declarations.functions],
     )
-    return grade_declaration_removed_export_kept(paired, new)

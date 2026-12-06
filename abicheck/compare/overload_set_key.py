@@ -33,6 +33,8 @@ header backend's ``C<long int>`` give the same key.
 
 from __future__ import annotations
 
+import re
+
 from ..model.execution_cache import memoized
 from ..model.specialization_spelling import (
     canonical_specialization_spelling,
@@ -44,6 +46,11 @@ __all__ = ["overload_set_key"]
 _TRAILING_QUALIFIERS = ("const", "volatile", "&&", "&", "noexcept")
 
 
+# What a trailing qualifier may follow: the parameter list, another
+# qualifier, or whitespace -- never an identifier (``get_const``).
+_AFTER_PARAMETERS = re.compile(r"(?:\)|&|\bconst|\bvolatile|\s)$")
+
+
 def _without_parameters(text: str) -> str:
     """*text* without its trailing parameter list and qualifiers."""
     text = text.strip()
@@ -51,8 +58,13 @@ def _without_parameters(text: str) -> str:
     while changed:
         changed = False
         for qual in _TRAILING_QUALIFIERS:
-            if text.endswith(qual) and not text.endswith("operator" + qual):
-                text = text[: -len(qual)].rstrip()
+            if not text.endswith(qual) or text.endswith("operator" + qual):
+                continue
+            head = text[: -len(qual)]
+            # a qualifier follows the parameter list, never an identifier
+            # (``get_const``, ``C::make_const``)
+            if _AFTER_PARAMETERS.search(head):
+                text = head.rstrip()
                 changed = True
     if not text.endswith(")") or text.endswith("operator()"):
         return text
@@ -68,9 +80,27 @@ def _without_parameters(text: str) -> str:
     return text
 
 
+_OPERATOR = re.compile(r"(?:^|::)operator(?!\w)")
+
+
+def _declarator(text: str) -> str:
+    """The function's own declarator: a pointer/reference-returning
+    function's (``void (*ns::f(double))()``) is the parenthesized one."""
+    text = _without_parameters(text)
+    for _ in range(8):
+        if not text.endswith(")"):
+            break
+        at = max(text.rfind("(*"), text.rfind("(&"))
+        if at == -1:
+            break
+        inner = text[at + 2 : -1].lstrip("&").strip()
+        text = _without_parameters(inner)
+    return text
+
+
 def _without_own_arguments(component: str) -> str:
     """The function's own name without its template argument list."""
-    if component.startswith("operator") or not component.endswith(">"):
+    if _OPERATOR.match(component) or not component.endswith(">"):
         return component
     open_at = component.find("<")
     return component[:open_at] if open_at > 0 else component
@@ -81,11 +111,16 @@ def overload_set_key(qname: str) -> str:
     """The overload-set key of the function spelled *qname* (a qualified
     name, optionally demangled with a leading return type and a parameter
     list)."""
-    text = _without_parameters(canonical_specialization_spelling(qname))
+    text = _declarator(canonical_specialization_spelling(qname))
     pieces = split_top_level(text, " ")
+    # An operator name may itself contain spaces (``C<int>::operator int``):
+    # the declarator starts at the piece naming it.
+    at = next((k for k, p in enumerate(pieces) if _OPERATOR.search(p)), None)
+    if at is not None:
+        text = " ".join(pieces[at:])
     # Only a function template's demangling leads with its return type; a
     # space in any other name ("non-virtual thunk to f") is not one.
-    if len(pieces) > 1 and "<" in text and not pieces[-1].startswith("operator"):
+    elif len(pieces) > 1 and "<" in text:
         text = pieces[-1]
     components = split_top_level(text, "::")
     components[-1] = _without_own_arguments(components[-1])

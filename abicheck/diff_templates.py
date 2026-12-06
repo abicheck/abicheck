@@ -51,7 +51,7 @@ from typing import TYPE_CHECKING
 
 from abicheck.compare.overload_signature import format_overload_key, overload_keys
 
-from .compare.instantiation_replacement import instantiation_keys
+from .compare import instantiation_replacement as ir
 from .compare.naming_conventions import (
     _INTERNAL_TEMPLATE_NAMESPACES as _INTERNAL_TEMPLATE_NAMESPACES,
     INTERNAL_TEMPLATE_LEAK,
@@ -1078,7 +1078,7 @@ def detect_missing_instantiations(
     new_mangled = {f.mangled for f in new.declarations.functions if is_public_export(f)}
     # An instantiation NEW still exports under another signature was replaced,
     # not dropped: `compare/instantiation_replacement.py` reports it.
-    replaced = instantiation_keys(new_mangled)
+    replaced = ir.uniquely_replaced_keys(old, new)
     findings: list[Change] = []
     surviving_stems: set[str] = set()
     old_name_of = qualified_name_lookup(old)
@@ -1092,7 +1092,7 @@ def detect_missing_instantiations(
     for fn in old.declarations.functions:
         if not is_public_export(fn):
             continue
-        if fn.mangled in new_mangled or instantiation_keys([fn.mangled]) & replaced:
+        if fn.mangled in new_mangled or ir.instantiation_keys([fn.mangled]) & replaced:
             continue
         full = old_name_of(fn)
         if not _looks_like_template_instantiation(_strip_param_signature(full)):
