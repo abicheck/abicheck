@@ -341,7 +341,7 @@ def _serial_reference(headers, parse, errors):
     return parts, failed
 
 
-@pytest.mark.parametrize("jobs", ["1", "4"])
+@pytest.mark.parametrize("jobs", ["1", "4", "0", "not-a-number"])
 def test_concurrent_waves_return_what_the_serial_walk_returned(
     monkeypatch, jobs
 ) -> None:
