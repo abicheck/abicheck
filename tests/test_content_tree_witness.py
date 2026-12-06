@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from abicheck.extract import cache_dep_manifest as cdm, cache_input_digest as cid
 
 
@@ -88,3 +90,28 @@ def test_the_after_parse_check_is_never_served_from_the_scope(
     assert manifest is not None and manifest.trees == deps.witness
     assert walks == [str(root)], "the after-parse side walks afresh"
     deps.close()
+
+
+def test_include_resolution_is_shared_per_scope_and_falls_back_on_oserror(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from abicheck.extract import quoted_include_expansion as qie
+
+    header = tmp_path / "a.h"
+    header.write_text('#include "b.h"\n', encoding="utf-8")
+    (tmp_path / "b.h").write_text("int b;\n", encoding="utf-8")
+    calls: list[Path] = []
+    real = Path.resolve
+
+    def resolve(self: Path, *a: object, **k: object) -> Path:
+        calls.append(self)
+        if self.name == "b.h":
+            raise OSError("unreadable link")
+        return real(self)
+
+    monkeypatch.setattr(Path, "resolve", resolve)
+    with qie.include_resolution_scope():
+        first = qie._expand_with_quoted_includes([header])
+        second = qie._expand_with_quoted_includes([header])
+    assert [p.name for p in first] == ["a.h", "b.h"] == [p.name for p in second]
+    assert len(calls) == 2, "each path resolved once per scope"

@@ -552,7 +552,9 @@ def test_castxml_template_probe_respects_deadline(
 
 
 @pytest.mark.integration
-def test_castxml_acquisition_probes_template_support_once(tmp_path, monkeypatch):
+def test_castxml_acquisition_probes_template_support_once(
+    tmp_path, monkeypatch, fresh_help_probe
+):
     from abicheck.extract.headers.castxml import probe
     from abicheck.extract.headers.castxml.backend import castxml_dump
     from abicheck.storage.header_ast_cache import ast_acquisition_scope
