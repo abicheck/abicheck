@@ -226,3 +226,34 @@ def unscoped_record_name(name: str) -> str:
     as written (``B<task::tag>``) where the AST spelling is canonical
     (``B<lib::task::tag>``). Used only for a match unique on both sides."""
     return re.sub(r"\b\w+::", "", normalized_record_name(name))
+
+
+def default_elided_names(name: str) -> list[str]:
+    """Normalized spellings of record *name* with 1..n trailing template
+    arguments of its own argument list dropped, longest first.
+
+    ``-fdump-record-layouts`` prints a specialization with its defaulted
+    trailing arguments elided (``descriptor<double>`` for
+    ``descriptor<double, minkowski_distance<double>>``), while the AST names
+    every argument. The caller accepts such a key only when it is unique on
+    both sides, so an elided spelling never captures another record.
+    """
+    key = normalized_record_name(name)
+    if not key.endswith(">"):
+        return []
+    depth = 0
+    for i in range(len(key) - 1, -1, -1):
+        depth += {">": 1, "<": -1}.get(key[i], 0)
+        if depth == 0:
+            break
+    else:
+        return []
+    head, body = key[: i + 1], key[i + 1 : -1]
+    args, depth, start = [], 0, 0
+    for j, c in enumerate(body):
+        depth += {"<": 1, "(": 1, ">": -1, ")": -1}.get(c, 0)
+        if c == "," and depth == 0:
+            args.append(body[start:j])
+            start = j + 1
+    args.append(body[start:])
+    return [f"{head}{','.join(args[:n])}>" for n in range(len(args) - 1, -1, -1)]

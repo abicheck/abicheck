@@ -55,6 +55,7 @@ from typing import Any
 from ....model import Fact, RecordType, TypeField
 from ....model.entities import DirectBase
 from ....model.identity import Anonymous, entity_id_for_type
+from ....model.specialization_spelling import split_top_level
 from ....name_classification import strip_anonymous_type_location
 from ..scope_segments import flat_names
 from .abi_fundamental import castxml_type_abi_fact
@@ -75,6 +76,7 @@ from .names import (
 from .record_traits import standard_layout, trivially_copyable
 from .scope import scope_path
 from .specialization import specialization_declared
+from .specialization_names import complete_specialization_leaf
 from .type_resolution import (
     qualified_type_name,
     resolve_cv_restrict,
@@ -231,6 +233,12 @@ def build_record_type(
     # case is a known, accepted imprecision, the same class of trade-off
     # AGENTS.md's own "Known gaps" entries already document elsewhere.
     qualified_name = qualified_type_name(ctx, el, leaf_name=name)
+    # The leaf as clang spells it (defaulted template arguments included).
+    name = (
+        split_top_level(qualified_name, "::")[-1]
+        if qualified_name
+        else complete_specialization_leaf(ctx, [], name)
+    )
     return RecordType(
         name=name,
         kind=el.tag.lower(),

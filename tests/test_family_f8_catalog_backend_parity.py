@@ -76,10 +76,6 @@ from tests.test_example_autodiscovery import (
 )
 
 _KNOWN_GAPS = "docs/contribute/known-gaps.md"
-_GAP_NAMING = (
-    f"{_KNOWN_GAPS}#castxml-elides-defaulted-template-arguments-and-inline-"
-    "namespaces-from-record-names-2026-11-05"
-)
 _GAP_IMPLICIT = (
     f"{_KNOWN_GAPS}#the-clang-header-backend-records-only-explicitly-"
     "instantiated-class-template-specializations-2026-11-05"
@@ -266,25 +262,14 @@ class BackendException:
         return (case, d.record, d.fact) == (self.case, self.record, self.fact)
 
 
-_DEFAULT_ARGS = (
-    "castxml names a class-template specialization with its defaulted template "
-    "arguments elided (X<double>, X<>), clang spells every argument "
-    "(X<double, Dist<double>>), so the same specialization has two names"
-)
 _IMPLICIT_SPECIALIZATION = (
     "castxml records an implicitly instantiated specialization the header only "
     "uses (a member's or base's type); the clang backend records a specialization "
     "only when the header instantiates or specializes it explicitly"
 )
-_INLINE_NS = (
-    "castxml drops an inline namespace from a record's qualified name "
-    "(crypto::Context), clang keeps it (crypto::v1::Context)"
-)
 
 
 _GAP_FOR_REASON = {
-    _DEFAULT_ARGS: _GAP_NAMING,
-    _INLINE_NS: _GAP_NAMING,
     _IMPLICIT_SPECIALIZATION: _GAP_IMPLICIT,
 }
 
@@ -299,28 +284,6 @@ def _rows(
 
 
 BACKEND_EXCEPTIONS: tuple[BackendException, ...] = (
-    *_rows(
-        "castxml",
-        "case77_detail_templated_base_changed",
-        {
-            "mylib::knn_descriptor<>": "presence",
-            "mylib::knn_descriptor<mylib::task::classification>": "presence",
-        },
-        _DEFAULT_ARGS,
-    ),
-    *_rows(
-        "castxml",
-        "case87_default_template_arg_changed",
-        {
-            "mylib::descriptor<double>": "presence",
-            "mylib::descriptor<float>": "presence",
-            "mylib::descriptor<double, mylib::minkowski_distance<double>>": "presence",
-            "mylib::descriptor<float, mylib::minkowski_distance<float>>": "presence",
-            "mylib::descriptor<double, mylib::euclidean_distance<double>>": "presence",
-            "mylib::descriptor<float, mylib::euclidean_distance<float>>": "presence",
-        },
-        _DEFAULT_ARGS,
-    ),
     *_rows(
         "clang",
         "case87_default_template_arg_changed",
@@ -353,16 +316,6 @@ BACKEND_EXCEPTIONS: tuple[BackendException, ...] = (
             {"ns::detail::P<int>": "presence", "ns::detail::P<float>": "presence"},
             _IMPLICIT_SPECIALIZATION,
         )
-    ),
-    *_rows(
-        "castxml",
-        "case71_inline_namespace_moved",
-        {
-            "crypto::Context": "presence",
-            "crypto::v1::Context": "presence",
-            "crypto::v2::Context": "presence",
-        },
-        _INLINE_NS,
     ),
 )
 

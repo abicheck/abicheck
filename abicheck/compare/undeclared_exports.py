@@ -43,6 +43,7 @@ from ..model.export_entity_name import (
     public_template_scopes,
 )
 from .export_owner_resolution import special_member_export_coverage
+from .instantiation_replacement import pair_instantiation_replacements
 from .public_surface import should_filter_transitive_runtime_symbols
 
 if TYPE_CHECKING:
@@ -266,7 +267,13 @@ def _diff_undeclared_exports(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]
             old, new, old_elf, new_elf, filter_transitive, changes, public_scopes
         )
     )
-    return changes
+    # A removed and an added export of one instantiation are one signature
+    # change (`compare/instantiation_replacement.py`).
+    return pair_instantiation_replacements(
+        changes,
+        exported_symbol_names(old_elf, FUNCTION_SYMBOL_TYPES, abi_relevant_only=True),
+        exported_symbol_names(new_elf, FUNCTION_SYMBOL_TYPES, abi_relevant_only=True),
+    )
 
 
 def _instantiation_wording(

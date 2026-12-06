@@ -1,0 +1,217 @@
+"""ADR-049's 2026-12 amendment: an exported instantiation of a public template
+over public arguments is in the ``public`` contract; any other instantiation
+stays unresolved, never proven out.
+
+The unit half checks the admission rule over an exhaustive small domain of
+(template visibility x argument kind x entity shape), each expected answer
+written by hand from the rule. The integration half runs the public CLI on
+catalog case180 (live binaries and stored snapshots, both header backends)
+plus a private-argument sibling that must not be admitted.
+"""
+
+from __future__ import annotations
+
+import itertools
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from abicheck.policy.public_template_instantiations import (
+    public_template_instantiation,
+)
+from tests._abicheck_subprocess import abicheck_command, abicheck_env
+
+_ROOT = Path(__file__).resolve().parents[1]
+
+# -- Unit: the admission rule --------------------------------------------------
+
+_PUBLIC_TYPES = frozenset({"api::Widget", "Widget"})
+_TEMPLATES = frozenset({("api", "Box"), ("api", "detail", "Pool")})
+
+# Template-argument encodings, each with whether it is public.
+_ARGS = {
+    "builtin": ("i", True),
+    "public_type": ("NS_6WidgetE", True),
+    "private_type": ("NS_6HiddenE", False),
+    "internal_ns_type": ("NS_6detail6WidgetE", False),
+    "std_abbreviation": ("Ss", True),
+}
+# Entity shapes over the api::Box<ARG> instantiation, all mangled from
+# ``namespace api { template <class T> struct Box { ... }; }``.
+_SHAPES = {
+    "member_function": "_ZN3api3BoxI{a}E3getEv",
+    "function_local_static": "_ZZN3api3BoxI{a}E8instanceEvE5value",
+    "static_member": "_ZN3api3BoxI{a}E5countE",
+}
+
+
+@pytest.mark.parametrize(("arg", "shape"), list(itertools.product(_ARGS, _SHAPES)))
+def test_public_template_admitted_iff_arguments_are_public(
+    arg: str, shape: str
+) -> None:
+    encoding, public = _ARGS[arg]
+    symbol = _SHAPES[shape].format(a=encoding)
+    got = public_template_instantiation(symbol, _TEMPLATES, _PUBLIC_TYPES)
+    assert got == ("api::Box" if public else None), symbol
+
+
+@pytest.mark.parametrize(
+    "symbol",
+    [
+        # A template no public header declares.
+        "_ZN3api5OtherIiE3getEv",
+        # A public template in an internal namespace (rule 2: unresolved).
+        "_ZN3api6detail4PoolIiE3getEv",
+        # Not an instantiation at all.
+        "_ZN3api6Widget3getEv",
+        "get_widget_id",
+    ],
+)
+def test_other_exports_are_not_admitted(symbol: str) -> None:
+    assert public_template_instantiation(symbol, _TEMPLATES, _PUBLIC_TYPES) is None
+
+
+# -- Integration: the public CLI on case180 and a private sibling -------------
+
+_LINUX_ONLY = pytest.mark.skipif(
+    not sys.platform.startswith("linux"), reason="GNU_UNIQUE is an ELF/GCC feature"
+)
+
+_CASE180 = _ROOT / "catalog" / "cases" / "case180_symbol_binding_lost_unique"
+
+_PRIVATE_ARG_HEADER = """#pragma once
+template <typename T>
+struct Registry {
+    static T& instance() {
+        static T value{};
+        return value;
+    }
+};
+extern "C" int get_widget_id();
+"""
+_PRIVATE_ARG_SOURCE = """#include "v.hpp"
+namespace { struct Hidden { int id = 7; }; }
+extern "C" int get_widget_id() { return Registry<Hidden>::instance().id; }
+"""
+
+
+def _require(*tools: str) -> None:
+    for tool in tools:
+        if shutil.which(tool) is None:
+            pytest.skip(f"{tool} not installed")
+
+
+def _run(*args: object, check: bool = True) -> subprocess.CompletedProcess[str]:
+    run = subprocess.run(
+        abicheck_command(*args),
+        capture_output=True,
+        text=True,
+        env=abicheck_env(),
+        check=False,
+    )
+    if check:
+        assert run.returncode in (0, 1, 2, 4), run.stderr
+    return run
+
+
+def _build_pair(tmp: Path, sources: dict[str, tuple[Path, Path]]) -> list[Path]:
+    libs = []
+    for tag, extra in (("v1", []), ("v2", ["-fno-gnu-unique"])):
+        src, hdr = sources[tag]
+        lib = tmp / f"lib{tag}.so"
+        subprocess.run(
+            [
+                "g++",
+                "-std=c++17",
+                "-g",
+                *extra,
+                "-shared",
+                "-fPIC",
+                f"-I{hdr.parent}",
+                str(src),
+                "-o",
+                str(lib),
+            ],
+            check=True,
+        )
+        libs.append(lib)
+    return libs
+
+
+def _report(tmp: Path, old: Path, new: Path, *extra: object) -> dict:
+    out = tmp / f"report-{old.stem}-{new.stem}.json"
+    _run("compare", old, new, "--contract", "public", *extra, "-o", f"json={out}")
+    return json.loads(out.read_text(encoding="utf-8"))
+
+
+def _cfg(tmp: Path, frontend: str) -> Path:
+    cfg = tmp / f"{frontend}.yml"
+    cfg.write_text(f"compile:\n  frontend: {frontend}\n  lang: c++\n", "utf-8")
+    return cfg
+
+
+def _compare_live_and_stored(
+    tmp: Path, libs: list[Path], headers: tuple[Path, Path], frontend: str
+) -> list[dict]:
+    cfg = _cfg(tmp, frontend)
+    snaps = []
+    for lib, hdr in zip(libs, headers, strict=True):
+        snap = tmp / f"{lib.stem}-{frontend}.json"
+        _run("dump", lib, "-H", hdr, "--config", cfg, "-o", snap)
+        snaps.append(snap)
+    live = _report(
+        tmp,
+        *libs,
+        "--header",
+        f"old={headers[0]}",
+        "--header",
+        f"new={headers[1]}",
+        "--config",
+        cfg,
+    )
+    stored = _report(tmp, *snaps)
+    return [live, stored]
+
+
+@pytest.mark.integration
+@_LINUX_ONLY
+@pytest.mark.parametrize("frontend", ["castxml", "clang"])
+def test_case180_binding_loss_is_in_the_public_contract(
+    tmp_path: Path, frontend: str
+) -> None:
+    _require("g++", "castxml" if frontend == "castxml" else "clang")
+    headers = (_CASE180 / "v1.hpp", _CASE180 / "v2.hpp")
+    libs = _build_pair(
+        tmp_path,
+        {
+            "v1": (_CASE180 / "v1.cpp", headers[0]),
+            "v2": (_CASE180 / "v2.cpp", headers[1]),
+        },
+    )
+    for report in _compare_live_and_stored(tmp_path, libs, headers, frontend):
+        kinds = {c["kind"] for c in report["changes"]}
+        assert "symbol_binding_lost_unique" in kinds
+        assert report["verdict"] == "COMPATIBLE_WITH_RISK"
+
+
+@pytest.mark.integration
+@_LINUX_ONLY
+def test_private_argument_instantiation_is_not_admitted(tmp_path: Path) -> None:
+    _require("g++", "castxml")
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    hdr = src_dir / "v.hpp"
+    hdr.write_text(_PRIVATE_ARG_HEADER, encoding="utf-8")
+    src = src_dir / "v.cpp"
+    src.write_text(_PRIVATE_ARG_SOURCE, encoding="utf-8")
+    libs = _build_pair(tmp_path, {"v1": (src, hdr), "v2": (src, hdr)})
+    for report in _compare_live_and_stored(tmp_path, libs, (hdr, hdr), "castxml"):
+        binding = [
+            c for c in report["changes"] if c["kind"] == "symbol_binding_lost_unique"
+        ]
+        assert binding == []
+        assert report["verdict"] == "NO_CHANGE"

@@ -21,6 +21,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from .edge_query import export_table_covered
 from .header_overloads import lost_header_overloads
+from .instantiation_replacement import pair_instantiation_replacements
 from .parameter_replacement import pair_parameter_replacements
 
 __all__ = ["finish_function_changes", "grade_declaration_removed_export_kept"]
@@ -58,6 +59,9 @@ def finish_function_changes(
     """The functions detector's closing pass: pair provable parameter
     replacements, then grade removals whose export survives."""
     changes.extend(lost_header_overloads(old, new, changes, functions))
-    return grade_declaration_removed_export_kept(
-        pair_parameter_replacements(changes, old, new), new
+    paired = pair_instantiation_replacements(
+        pair_parameter_replacements(changes, old, new),
+        old.function_map,
+        new.function_map,
     )
+    return grade_declaration_removed_export_kept(paired, new)

@@ -1,0 +1,134 @@
+"""castxml record names are spelled the way the clang backend spells them.
+
+The oracle is a hand-written table of clang's own spelling for each
+declaration (checked against real ``clang -ast-dump=json`` output in
+``tests/test_family_f8_catalog_backend_parity.py``): every defaulted argument
+spelled, except a trailing default clang compares as text (a bare earlier
+parameter, a builtin, a literal); inline namespaces kept. Also the layout
+matcher's elided-default fallback, which must never capture another record.
+"""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from xml.etree.ElementTree import Element
+
+import pytest
+
+from abicheck.extract.headers.castxml.specialization_names import (
+    _template_tables,
+    complete_specialization_leaf,
+    inline_namespace_segments,
+)
+from abicheck.extract.headers.clang.record_layout_dump import default_elided_names
+
+_DEFAULTS = (
+    ("class lib::descriptor", (None, "lib::minkowski<type-param-0>")),
+    ("class lib::dist", (None,)),
+    ("class lib::minkowski", (None,)),
+    ("class lib::knn", ("task::classification",)),
+    ("class lib::same", (None, "type-param-0")),
+    ("class lib::sized", (None, "8")),
+    ("class lib::builtin", (None, "int")),
+    ("class lib::opaque", (None, None)),
+    ("class lib::outer_dep", (None, "type-param-1-0")),
+    ("class lib::unknown", (None, "lib::nowhere<type-param-0>")),
+)
+
+
+def _ctx() -> SimpleNamespace:
+    """A castxml context whose join table holds _DEFAULTS and whose own
+    records include ``lib::task::classification``."""
+    ctx = SimpleNamespace(
+        clang_semantics=SimpleNamespace(
+            template_defaults=[(k, row, "h.hpp") for k, row in _DEFAULTS]
+        ),
+        id_map={},
+    )
+    defaults, names = _template_tables(ctx)
+    assert defaults["lib::descriptor"] == _DEFAULTS[0][1]
+    ctx._specialization_name_tables = (defaults, names | {"lib::task::classification"})
+    return ctx
+
+
+@pytest.mark.parametrize(
+    ("leaf", "expected"),
+    [
+        # defaulted argument naming a template: spelled, scope-qualified
+        ("descriptor<double>", "descriptor<double, lib::minkowski<double>>"),
+        ("descriptor<float>", "descriptor<float, lib::minkowski<float>>"),
+        # an argument given explicitly is kept as written
+        (
+            "descriptor<double, lib::dist<double>>",
+            "descriptor<double, lib::dist<double>>",
+        ),
+        # unqualified default resolved innermost scope first
+        ("knn<>", "knn<lib::task::classification>"),
+        # defaults clang compares as text are collapsed, as clang does
+        ("same<int>", "same<int>"),
+        ("sized<int>", "sized<int>"),
+        ("builtin<long>", "builtin<long>"),
+        # unreadable: unspelled default, enclosing-template parameter, unresolved name
+        ("opaque<int>", "opaque<int>"),
+        ("outer_dep<int>", "outer_dep<int>"),
+        ("unknown<int>", "unknown<int>"),
+        # not a specialization, or a template the table does not know
+        ("Widget", "Widget"),
+        ("other<int>", "other<int>"),
+    ],
+)
+def test_completed_leaf_matches_clang_spelling(leaf: str, expected: str) -> None:
+    assert complete_specialization_leaf(_ctx(), ["lib"], leaf) == expected
+
+
+def _record(*member_manglings: str) -> tuple[SimpleNamespace, Element]:
+    members = {
+        f"m{i}": Element("Method", mangled=m) for i, m in enumerate(member_manglings)
+    }
+    el = Element("Class", members=" ".join(members))
+    return SimpleNamespace(resolve=members.get), el
+
+
+@pytest.mark.parametrize(
+    ("mangled", "segments", "expected"),
+    [
+        # crypto::v1::Context, castxml drops inline v1
+        ("_ZN6crypto2v17ContextaSERKS1_", ["crypto"], ["crypto", "v1"]),
+        # two inline levels, and one under a nested namespace
+        ("_ZN1a2v12v21X1fEv", ["a"], ["a", "v1", "v2"]),
+        ("_ZN1a1b2v11X1fEv", ["a", "b"], ["a", "b", "v1"]),
+        # nothing to insert
+        ("_ZN6crypto7Context1fEv", ["crypto"], ["crypto"]),
+        # enclosing class template: component compared by bare name
+        ("_ZN2ns3BoxIiE5Inner1fEv", ["ns", "Box<int>"], ["ns", "Box<int>"]),
+        # a mangled scope that disagrees with castxml makes no claim
+        ("_ZN5other2v17Context1fEv", ["crypto"], ["crypto"]),
+    ],
+)
+def test_inline_namespaces_from_member_mangling(
+    mangled: str, segments: list[str], expected: list[str]
+) -> None:
+    ctx, el = _record(mangled)
+    assert inline_namespace_segments(ctx, el, segments) == expected
+
+
+def test_no_mangled_member_keeps_castxml_scope() -> None:
+    ctx, el = _record()
+    assert inline_namespace_segments(ctx, el, ["crypto"]) == ["crypto"]
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        (
+            "lib::descriptor<double, lib::minkowski<double>>",
+            ["lib::descriptor<double>", "lib::descriptor<>"],
+        ),
+        ("A<int>::B<x, y<z, w>>", ["A<int>::B<x>", "A<int>::B<>"]),
+        ("F<void (int, long)>", ["F<>"]),
+        ("lib::Widget", []),
+        ("struct lib::X<int>", ["lib::X<>"]),
+    ],
+)
+def test_default_elided_names(name: str, expected: list[str]) -> None:
+    assert default_elided_names(name) == expected

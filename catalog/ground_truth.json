@@ -2065,7 +2065,8 @@
     "clang"
    ],
    "not_applicable_expected": "NO_CHANGE",
-   "not_applicable_reason": "The transition does not exist under Clang: Clang never emits STB_GNU_UNIQUE for vague-linkage template statics (a GCC ELF extension) -- readelf shows WEAK on both sides, and two RTLD_LOCAL plugins already get separate state with the v1 build. NO_CHANGE is the correct verdict for that pair; this is applicability, not a missed detection. The GCC lane, where the binding really moves from UNIQUE to WEAK, proves the canonical verdict."
+   "not_applicable_reason": "The transition does not exist under Clang: Clang never emits STB_GNU_UNIQUE for vague-linkage template statics (a GCC ELF extension) -- readelf shows WEAK on both sides, and two RTLD_LOCAL plugins already get separate state with the v1 build. NO_CHANGE is the correct verdict for that pair; this is applicability, not a missed detection. The GCC lane, where the binding really moves from UNIQUE to WEAK, proves the canonical verdict.",
+   "scope_public_headers": true
   },
   "case181_xcheck_public_to_internal_dependency": {
    "abi_break": false,

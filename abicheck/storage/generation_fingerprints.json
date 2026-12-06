@@ -128,12 +128,13 @@
       "abicheck/extract/headers/castxml/preprocessed_text.py": "d40631c22b1b179d9670bc28a30b10a074ab0444208b46552b87a1079ce57a1f",
       "abicheck/extract/headers/castxml/probe.py": "cf8c84faf7e64978faae683452177c75dff6c2d1e5888d8ab718be09da4625d8",
       "abicheck/extract/headers/castxml/record_traits.py": "b66b6d4e498d80499dc20facc1c97d0de9f96cacb4d4750530b14fb2b05e5c46",
-      "abicheck/extract/headers/castxml/records.py": "07afd4204314b3667e24f0fdbd4f5c6ed35cfcc86836d4437b14fc00924241f1",
+      "abicheck/extract/headers/castxml/records.py": "1b39049d0cd7cdb0460ad185e22a4cb3548c46dd39efe6c20f9bc1e438567e88",
       "abicheck/extract/headers/castxml/return_by_value.py": "70f8622d8a7868a3d5c1eae377312dac0db6033636431292d6c9242cb00db097",
       "abicheck/extract/headers/castxml/scope.py": "41cecc8dd996c10a58c022e5dca4003cce9d7775adf674b339cc199fb59297c7",
       "abicheck/extract/headers/castxml/specialization.py": "3f9f021672df1b84de42bc8de5f3c915508b3f3850e0a8acbaa80a3dee04c6f3",
+      "abicheck/extract/headers/castxml/specialization_names.py": "60af4a1a2003d5343aa1fbc013bd2ea3c463f812426cce505f089fdb2e9994e1",
       "abicheck/extract/headers/castxml/tail_padding_rule.py": "b9760f2e2502a4acf649f18d32b07fc9a8bf3baecb91fb1cf79e9756cb034e6d",
-      "abicheck/extract/headers/castxml/type_resolution.py": "50c64f252aa108d896802284663d2a56cf8e8e0d1accb8aab78c5852dc3b0a1b",
+      "abicheck/extract/headers/castxml/type_resolution.py": "da7fc2c646ed43d3913497ffa55e199a22d313c8bf8e4348194faa4d8c587754",
       "abicheck/extract/headers/castxml/typedef_parsing.py": "332587638d5d4b7caebbc20fa44b69c314771fffa5839a15dec59eaba3caaf93",
       "abicheck/extract/headers/castxml/variable_alignment.py": "f6ac94a93f1c9c1fac888e69753a7e40a9a9848c66e2d38cb5a894b1baeca1f5",
       "abicheck/extract/headers/castxml/variable_template_join.py": "120d86ede886ecf370fc31763332f2889f557764ef3c54c23f72c5985e4289fb",
@@ -166,7 +167,7 @@
       "abicheck/extract/headers/clang/integer_literal_value.py": "182acfb8c638ca34708ceea2e2c7c45f3019a03c573d93e299c9ee4eec612729",
       "abicheck/extract/headers/clang/lambda_aliases.py": "cf5e277c87f013e70324553cc79efd5f386f281762981c703f8a742333a427d5",
       "abicheck/extract/headers/clang/lambda_pack_folds.py": "0adf081158baa2d296fb7a8b29fc1ac55ff6e2e58be0456661cddcbd9373ddd8",
-      "abicheck/extract/headers/clang/layout_tool.py": "03490daf8db2a1d1711c9b8a67f8a78b3479dfef54cce9baffbb98ba8f49420c",
+      "abicheck/extract/headers/clang/layout_tool.py": "a359ca799194442c11ff9285f0b9311ffd908d3fe2ad3796489a4a416a2d5b94",
       "abicheck/extract/headers/clang/lexical_declarations.py": "ade0d0a448963f1bb7e9333c848df5f48ae86830e6fc34ea47bd3bfc8ec2f6fc",
       "abicheck/extract/headers/clang/literal_constant_probe.py": "ce1cc47d93ee0b2806e08162882418d353e30b8f74840844ca678839eecb34ec",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
@@ -183,7 +184,7 @@
       "abicheck/extract/headers/clang/param_kind.py": "78351f59d837f0d367655e591d861518fdadc4227b905cf72deb2207b311e024",
       "abicheck/extract/headers/clang/pointer_depth.py": "65354d97df0eb34314be714d4fa66f28e0d8087cd2d9403f14413ba7febd461c",
       "abicheck/extract/headers/clang/qualifiers.py": "8fe5b0760eec5c2c83842d147a9734275693a5ab6167bcbf2b30a73a30f39c40",
-      "abicheck/extract/headers/clang/record_layout_dump.py": "7f23ea96a2d5b2cb463c52ce74d0a1f30efebedc53e67b4e10ee5c9fa4821880",
+      "abicheck/extract/headers/clang/record_layout_dump.py": "c013788f92ebc9e1c370e30ce2758b0bca4d5545c49227a1ad9ea3fbb5a088b4",
       "abicheck/extract/headers/clang/records.py": "8e78ec2b6dbeeded5c4510d453d8a30a3b05ca386e3c2f20e7aaec8416b10e55",
       "abicheck/extract/headers/clang/redeclarations.py": "a721440b183b81c24d1faad4c75dbb2241d28bc29c64792d79f99863b56029c8",
       "abicheck/extract/headers/clang/restrict_spelling.py": "309efe53d934303354ef102e0b223363a099c164b2000727e4f591998afa2ec7",
@@ -284,9 +285,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "1a2f15bf66229cd72dceb66e5bd3f99fb8b2ef32dcdc5a97ba80da672a24a159",
-    "generation": 131,
-    "reason": "A GCC-only codegen flag (-mveclibabi=) is no longer replayed into a clang-based parse; every dump that carried it failed before, so no produced snapshot changes."
+    "fingerprint": "2f6de11182cbd65894652376874ea0da27feb1340fcabd966ff5dfa1857ce1c7",
+    "generation": 132,
+    "reason": "Re-dump CastXML specializations with clang names."
   },
   "resolver": {
     "files": {
