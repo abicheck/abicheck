@@ -229,3 +229,28 @@ def test_rewriting_only_marker_strings_matches_rewriting_every_string(seed) -> N
     want = _reference_renumber(graph, graph_rewrite_factory(flat))
     assert (got is graph) == (want is graph)
     assert got.to_dict() == want.to_dict()
+
+
+def test_a_graph_whose_text_holds_no_marker_is_returned_as_is(monkeypatch) -> None:
+    # The cheap pre-check can over-approximate (it reads ``str()`` of
+    # attrs/facts); the JSON-text search is what decides.
+    import abicheck.storage.closure_graph_renumber as cgr
+
+    monkeypatch.setattr(cgr, "_may_hold", lambda graph: True)
+    graph = _graph(GraphNode(id="decl://plain", kind="source_decl", label="p"))
+    seen: list[list[str]] = []
+    assert renumber_graph(graph, lambda s: seen.append(s)) is graph
+    assert seen == []
+
+
+def test_a_factory_with_nothing_to_rewrite_keeps_the_graph() -> None:
+    node = GraphNode(id=f"decl://f<{_RAW}>", kind="source_decl", label="f")
+    graph = _graph(node)
+    seen: list[list[str]] = []
+
+    def factory(strings: list[str]) -> None:
+        seen.append(strings)
+
+    assert renumber_graph(graph, factory) is graph
+    assert seen == [[n.id for n in graph.nodes]]
+    assert "(lambda" in seen[0][0]
