@@ -73,10 +73,15 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         "Python, NumPy C-API and wheel packaging; the corpus builds native libraries",
         ("python_", "numpy_", "wheel_", "musllinux_"),
     ),
+    # In scope although no operator generates it yet: the ledger reports its
+    # kinds as declared_uncovered, the gap the SYCL coverage plan closes.
     ScopeBucket(
         "sycl",
-        False,
-        "The plain edit corpus builds C/C++; see the separate sycl_plugins and onedal_sycl campaign receipts",
+        True,
+        "SYCL runtime, plugin and device-image kinds: in scope so the ledger counts "
+        "them as uncovered until a SYCL toolchain axis and operators/sycl exist "
+        "(docs/contribute/plans/abiforge-sycl-coverage.md); the sycl_plugins and "
+        "onedal_sycl campaigns are partial, manual witnesses",
         ("sycl_",),
     ),
     ScopeBucket(
