@@ -38,6 +38,8 @@ def _spirv_target(elf: ELFFile, size: int, order: str) -> str:
 # An AOT image is a native ELF object; its e_machine names the target. Only
 # the x86-64 CPU target is mapped: Intel GPU AOT images of different devices
 # share one e_machine, so their target stays unknown rather than merged.
+# Only an offload-named section is read this way: any other embedded ELF is
+# not a device image.
 _AOT_MACHINE = {62: "spir64_x86_64"}
 
 
@@ -67,7 +69,7 @@ def read_sycl_images(elf: ELFFile) -> list[dict[str, str]]:
         ):
             elf.stream.seek(section["sh_offset"])
             header = elf.stream.read(20)
-            if len(header) == 20 and (aot := _aot_target(header)):
+            if len(header) == 20 and candidate and (aot := _aot_target(header)):
                 target, fmt = aot, "ELF"
             elif len(header) == 20:
                 for order in ("<", ">"):

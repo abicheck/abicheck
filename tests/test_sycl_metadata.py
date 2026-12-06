@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -461,6 +462,9 @@ class TestSyclMetadataModel:
 
 
 @pytest.mark.known_gap_canary
+@pytest.mark.skipif(
+    not sys.platform.startswith("linux"), reason="cc must build an ELF plugin"
+)
 def test_known_gap_runtime_and_driver_versions_not_extracted(
     tmp_path: Path, monkeypatch
 ) -> None:

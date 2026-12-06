@@ -252,6 +252,24 @@ class TestDiffPluginSearchPaths:
         new = _make_sycl(plugin_search_paths=["/home/new/lib", "/home/new/lib/../../p"])
         assert _diff_plugin_search_paths(old, new)
 
+    @pytest.mark.parametrize(
+        ("old_root", "new_root", "sep", "relative"),
+        [
+            ("/opt/old/lib", "/home/new/lib", "\\", False),  # POSIX: a name byte
+            ("/opt/old/lib", "/home/new/lib", "/", True),
+            ("C:\\old\\lib", "D:\\new\\lib", "\\", True),  # Windows separator
+            ("C:\\old\\lib", "D:\\new\\lib", "/", True),
+        ],
+    )
+    def test_backslash_separates_only_in_windows_paths(
+        self, old_root, new_root, sep, relative
+    ):
+        old = _make_sycl(plugin_search_paths=[old_root, old_root + sep + "plugins"])
+        new = _make_sycl(plugin_search_paths=[new_root, new_root + sep + "plugins"])
+        # Relative to their roots the trees match; a POSIX name holding a
+        # backslash is a sibling directory, compared as spelled.
+        assert bool(_diff_plugin_search_paths(old, new)) is not relative
+
 
 # ---------------------------------------------------------------------------
 # Runtime version diff

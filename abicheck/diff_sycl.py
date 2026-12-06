@@ -219,15 +219,21 @@ def _origin_relative(paths: list[str]) -> list[str]:
     """
     if not paths:
         return []
-    origin = paths[0].rstrip("/\\")
+    # A backslash separates only in a Windows path; on POSIX it is a name byte.
+    windows = paths[0][1:2] == ":" or paths[0].startswith("\\\\")
+    seps = ("/", "\\") if windows else ("/",)
+    origin = paths[0].rstrip("".join(seps))
     out = []
     for path in paths:
+        rest = path[len(origin) + 1 :]
+        if windows:
+            rest = rest.replace("\\", "/")
         if path == origin:
             out.append("$ORIGIN")
-        elif path.startswith((origin + "/", origin + "\\")) and ".." not in (
-            path[len(origin) + 1 :].replace("\\", "/").split("/")
+        elif path.startswith(tuple(origin + s for s in seps)) and ".." not in (
+            rest.split("/")
         ):
-            out.append("$ORIGIN/" + path[len(origin) + 1 :].replace("\\", "/"))
+            out.append("$ORIGIN/" + rest)
         else:
             out.append(path)
     return out

@@ -106,3 +106,14 @@ def test_aot_image_target_from_machine(tmp_path, machine, expected, order):
         if c.kind.value.startswith("sycl_image_")
     ]
     assert kinds == [expected]
+
+
+def test_unrelated_embedded_elf_is_not_an_image(tmp_path):
+    """An x86-64 ELF in a section without an offload name is not a device image."""
+    bundle = "__CLANG_OFFLOAD_BUNDLE__sycl-spir64"
+    for name in ("blob", ".rodata.payload", "spirit"):
+        lib = write_elf_sections(
+            tmp_path / name.strip("."), [(bundle, 1, image(2)), (name, 1, aot(62))]
+        )
+        rows = parse_elf_metadata(lib).sycl_images
+        assert [r["section"] for r in rows] == [bundle]
