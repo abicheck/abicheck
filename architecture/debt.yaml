@@ -168,7 +168,7 @@
     },
     {
       "path": "abicheck/buildsource/source_diff.py",
-      "baseline_lines": 1009,
+      "baseline_lines": 997,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -388,7 +388,7 @@
     },
     {
       "path": "abicheck/contract_evaluation.py",
-      "baseline_lines": 1489,
+      "baseline_lines": 1486,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

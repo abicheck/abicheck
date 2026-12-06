@@ -241,12 +241,6 @@ PROBES: dict[str, Probe] = {
         "namespace lib { int use(int); }",
         "namespace lib { int use(int n) { return n * 8; } }",
     ),
-    "default_argument_changed": _inline(
-        "int f(int x = 3);",
-        "int f(int x = 4);",
-        "int f(int x) { return x; }",
-        header_reaches=False,  # producer is L4 source replay, not castxml
-    ),
     # castxml reads the specification from its clang join (generation 46);
     # DWARF records no exception specification at all.
     "func_virtual_noexcept_added": _inline(

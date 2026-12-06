@@ -71,6 +71,7 @@ SOURCE_REPLAY_EVIDENCE = "source_only"
 #: two producers ``evidence_report`` tags ``source_only``.
 REPLAY_EMITTER_MODULES: tuple[str, ...] = (
     "abicheck/buildsource/source_diff.py",
+    "abicheck/buildsource/default_arguments.py",
     "abicheck/buildsource/concept_diff.py",
     "abicheck/buildsource/template_signature.py",
     "abicheck/buildsource/source_graph_findings.py",
@@ -98,6 +99,50 @@ def _inline_removal_name(change: Change) -> str:
     """
     name = change.demangled_symbol or demangle(change.symbol) or change.symbol
     return name.split("(", 1)[0]
+
+
+def _overload_name(change: Change) -> str:
+    """A function-level finding's overload: its demangled name with parameters.
+
+    Both default-argument kinds are per function, and overloads share a bare
+    name, so ``f(int)`` must never pair with ``f(double)``. The replay copy
+    carries the demangled form of the declaration's mangled name; a side with
+    no parameter list (a C function) keys on the bare name on both tiers.
+    """
+    return change.demangled_symbol or demangle(change.symbol) or change.symbol
+
+
+def _strip_parameter_list(name: str) -> str:
+    """*name* without its trailing parameter list and qualifiers.
+
+    ``ns::f(int) const`` -> ``ns::f``; ``S::operator()(int)`` ->
+    ``S::operator()``. A name with no parameter list is returned unchanged.
+    """
+    end = name.rfind(")")
+    if end < 0:
+        return name
+    depth = 0
+    for i in range(end, -1, -1):
+        if name[i] == ")":
+            depth += 1
+        elif name[i] == "(":
+            depth -= 1
+            if depth == 0:
+                return name[:i]
+    return name
+
+
+def _function_name(change: Change) -> str:
+    """A function-level finding's qualified name, without its overload.
+
+    The fallback key for :func:`_overload_name`: a replay copy whose declaration
+    is mangled in a scheme the demangler does not read (an MSVC name, when the
+    binary carries Itanium symbols) has no parameter list to key on.
+    """
+    demangled = change.demangled_symbol or demangle(change.symbol)
+    # An undemangled symbol is already the bare qualified name: stripping it
+    # would cut ``S::operator()`` to ``S::operator``.
+    return _strip_parameter_list(demangled) if demangled else change.symbol
 
 
 def _typedef_header_name(change: Change) -> str:
@@ -151,6 +196,11 @@ class ReplayTwin:
     replay_key: KeyOf
     header_key: KeyOf
     owner: Literal["header", "replay"] = "header"
+    #: When set, a replay copy whose ``replay_key`` names no header copy still
+    #: pairs on this coarser key, but only with a header copy that is the one
+    #: candidate under it (no overload to confuse it with) and only when the
+    #: replay key itself carries no finer identity than this one.
+    fallback_key: KeyOf | None = None
 
 
 @dataclass(frozen=True)
@@ -201,12 +251,22 @@ REPLAY_TWINS: tuple[ReplayTwin, ...] = (
     ),
     # A default-argument edit: the header tier reports it per parameter
     # (PARAM_DEFAULT_VALUE_CHANGED, mangled symbol); the replay per function
-    # (qualified name). Both reduce to the function's bare name.
+    # (qualified name, demangled overload attached). Both key on the overload.
     ReplayTwin(
         ChangeKind.DEFAULT_ARGUMENT_CHANGED,
         frozenset({ChangeKind.PARAM_DEFAULT_VALUE_CHANGED}),
-        _inline_removal_name,
-        _inline_removal_name,
+        _overload_name,
+        _overload_name,
+        fallback_key=_function_name,
+    ),
+    # A removed default: the replay reports it with the header tier's own kind
+    # (ADR-030 D6, 2026-12-05 amendment), per function rather than per parameter.
+    ReplayTwin(
+        ChangeKind.PARAM_DEFAULT_VALUE_REMOVED,
+        frozenset({ChangeKind.PARAM_DEFAULT_VALUE_REMOVED}),
+        _overload_name,
+        _overload_name,
+        fallback_key=_function_name,
     ),
     # A typedef removed or retargeted: header kind on the bare alias name (the
     # namespace lives in the entity id), replay kind on the qualified name.
@@ -301,20 +361,40 @@ def _pair_one_twin(
     keeps the header copy.
     """
     header_by_key: dict[str, list[int]] = {}
+    header_by_fallback: dict[str, list[int]] = {}
     for i, c in enumerate(changes):
         if c.kind in twin.header and c.evidence_category != SOURCE_REPLAY_EVIDENCE:
             key = twin.header_key(c)
             if key is not None:
                 header_by_key.setdefault(key, []).append(i)
+            if twin.fallback_key is not None:
+                coarse = twin.fallback_key(c)
+                if coarse is not None:
+                    header_by_fallback.setdefault(coarse, []).append(i)
+    used: set[int] = set()
     pairs: list[tuple[Change, Change]] = []
     for i, c in enumerate(changes):
         if c.kind is not twin.replay or c.evidence_category != SOURCE_REPLAY_EVIDENCE:
             continue
         key = twin.replay_key(c)
-        candidates = header_by_key.get(key) if key is not None else None
+        candidates = [
+            j
+            for j in (header_by_key.get(key, []) if key is not None else [])
+            if j not in used
+        ]
+        if not candidates and twin.fallback_key is not None:
+            coarse = twin.fallback_key(c)
+            # Only a replay key with no finer identity of its own (it names no
+            # overload) may fall back, and only onto an unambiguous header copy.
+            if coarse is not None and key == coarse:
+                pool = header_by_fallback.get(coarse, [])
+                overloads = {twin.header_key(changes[j]) for j in pool}
+                if len(overloads) == 1:
+                    candidates = [j for j in pool if j not in used]
         if not candidates:
             continue
-        j = candidates.pop(0)
+        j = candidates[0]
+        used.add(j)
         replay_wins = twin.owner == "replay" or (
             _severity(c.kind) > _severity(changes[j].kind)
         )

@@ -47,6 +47,7 @@ from ...model.name_decoration.macho_underscore import (
     is_c_linkage_mangling,
     strip_darwin_itanium_decoration,
 )
+from .clang_fingerprint_norm import _closure_ordinals, template_pattern
 from .clang_labels import Position, normalize_labels
 from .clang_lambda_scope import (
     CAPTURE_ALIAS_PREFIX,
@@ -411,15 +412,17 @@ def _subtree_hash(
     together with them even though the parameter declarations live on the
     ``FunctionDecl``, outside the hashed ``CompoundStmt`` body (ADR-030 #6).
     """
+    if str(node.get("kind", "")).endswith("TemplateDecl"):
+        node = template_pattern(node)
     node, labels = (
         normalize_labels(node) if node.get("kind") == "CompoundStmt" else (node, {})
     )
     amap = _alpha_rename_map(node, param_ids)
     source = CaptureSource(file) if file else None
-    return _hash(
-        "clang-ast",
-        json.dumps(_canonical(node, amap, labels, source=source), sort_keys=True),
+    canonical = json.dumps(
+        _canonical(node, amap, labels, source=source), sort_keys=True
     )
+    return _hash("clang-ast", _closure_ordinals(canonical))
 
 
 def _param_ids(node: dict[str, Any]) -> tuple[str, ...]:

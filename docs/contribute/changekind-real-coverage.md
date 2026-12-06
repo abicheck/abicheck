@@ -17,7 +17,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 - Total kinds: **445**
 - Kinds with at least one real source: **234**
-- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **313**
+- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **312**
 - Kinds per source: catalog 159, field_shapes 9, integration 134
 
 | Tier | Kinds | Zero-source |
@@ -433,7 +433,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `constexpr_value_changed` | API_BREAK | 0 | 0 | 1 |
 | `ctor_explicit_removed` | RISK | 0 | 0 | 0 |
 | `cxx_standard_floor_raised` | API_BREAK | 0 | 0 | 0 |
-| `default_argument_changed` | API_BREAK | 0 | 0 | 0 |
+| `default_argument_changed` | COMPATIBLE | 0 | 0 | 0 |
 | `dwarf_info_missing` | COMPATIBLE | 0 | 0 | 0 |
 | `evidence_required_missing` | API_BREAK | 0 | 0 | 0 |
 | `executable_stack` | COMPATIBLE | 0 | 0 | 0 |

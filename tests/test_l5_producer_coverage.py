@@ -123,14 +123,23 @@ def test_finding_needs_the_absent_sides_producer(family: str, old_state: str) ->
     old_nodes = list(nodes)
     if family == "build_option":
         old_nodes = [n for n in nodes if n.kind != "build_option"]
-    old = _g(old_nodes, old_edges, old_state, pass_name)
-    new = _g(nodes, new_edges, "ran", pass_name)
+    if family == "mapping_drift":
+        # Only a *lost* mapping is a finding (a gained one is the binary tier's
+        # addition), so the side lacking the edge is NEW: swap the roles.
+        old_edges, new_edges = new_edges, old_edges
+        old = _g(old_nodes, old_edges, "ran", pass_name)
+        new = _g(nodes, new_edges, old_state, pass_name)
+    else:
+        old = _g(old_nodes, old_edges, old_state, pass_name)
+        new = _g(nodes, new_edges, "ran", pass_name)
     kinds = {c.kind for c in diff_source_graph_findings(old, new)}
     assert (kind in kinds) is _expected(old_state), (family, old_state, kinds)
 
 
 def test_mapping_drift_is_symmetric_in_which_side_lacks_the_edge() -> None:
-    """Losing a mapping needs NEW's producer, gaining one OLD's."""
+    """Losing a mapping needs NEW's producer; gaining one is never a mapping
+    finding, whatever either producer did: the binary tier records the
+    addition (2026-12-05)."""
     _pass, kind, nodes, edges_without, edges_with = SCENARIOS["mapping_drift"]
     for with_state, without_state, want in (
         ("ran", "ran", True),
@@ -142,6 +151,11 @@ def test_mapping_drift_is_symmetric_in_which_side_lacks_the_edge() -> None:
             _g(nodes, edges_without, without_state, "source_abi"),
         )
         assert (kind in {c.kind for c in lost}) is want, (with_state, without_state)
+        gained = diff_source_graph_findings(
+            _g(nodes, edges_without, without_state, "source_abi"),
+            _g(nodes, edges_with, with_state, "source_abi"),
+        )
+        assert kind not in {c.kind for c in gained}, (with_state, without_state)
 
 
 def test_the_oracle_is_not_constant() -> None:

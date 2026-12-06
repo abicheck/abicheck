@@ -188,11 +188,13 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         "a source-replay copy of a header-tier finding: a sources config always "
         "carries headers, and compare drops the replay twin for the header-tier "
         "kind that names the same entity (compare/source_replay_twins.REPLAY_TWINS: "
-        "CONSTANT_CHANGED, TYPEDEF_REMOVED, FUNC_REMOVED/visibility); only a "
+        "CONSTANT_CHANGED, TYPEDEF_REMOVED, FUNC_REMOVED/visibility, "
+        "PARAM_DEFAULT_VALUE_CHANGED); only a "
         "headerless source-only dump, which the corpus does not model, keeps it",
         names=frozenset(
             {
                 "constexpr_value_changed",
+                "default_argument_changed",
                 "public_typedef_removed",
             }
         ),
@@ -318,7 +320,6 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         names=frozenset(
             {
                 "call_graph_public_entry_reachability_changed",
-                "default_argument_changed",
                 "inline_body_changed",
                 "public_api_internal_dependency_added",
                 "public_macro_removed",

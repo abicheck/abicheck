@@ -74,7 +74,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .._compiler_options import explicit_language_standard, split_gcc_options
+from .._compiler_options import (
+    explicit_language_standard,
+    replays_into_parse,
+    split_gcc_options,
+)
 from ..compile_context import CompileContext
 from ..errors import HeaderCompileContextAmbiguousError
 from ..header_utils import forced_include_operands, iter_directory_headers
@@ -1214,8 +1218,10 @@ def _context_flags(
             ["-isystem", _resolve_cu_relative_path(inc, cu.directory).as_posix()]
         )
     for f in cu.abi_relevant_flags:
-        if f.startswith("@") or _is_structured_field_flag(
-            f, cu_standard=cu.standard, msvc=msvc
+        if (
+            f.startswith("@")
+            or not replays_into_parse(f)
+            or _is_structured_field_flag(f, cu_standard=cu.standard, msvc=msvc)
         ):
             continue
         flags.extend(_split_operand_survivor(f))
@@ -1229,14 +1235,8 @@ def _context_flags(
     return flags
 
 
-#: Re-export: the decode used to live here, L2-header-path-specific. It is
-#: now shared with L4 source replay (``source_extractors._argv.
-#: _carry_abi_relevant_flags``) and lives in ``adapters.base`` -- the module
-#: that *produces* the internal encoding in the first place (P2 review,
-#: "Decode normalized cc1 flags in every replay path", fresh evidence). Kept
-#: as a private alias here rather than updating every call site in this
-#: module (and this module's own test suite, which imports the private name
-#: directly) to the new public location.
+#: Private alias of the decode shared with L4 replay (``adapters.base``, which
+#: produces the encoding); this module's tests import the private name.
 _split_operand_survivor = split_operand_survivor
 
 

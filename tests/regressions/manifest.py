@@ -54,6 +54,7 @@ from .manifest_classification import CLASSIFICATION_BUG_CLASSES
 from .manifest_concurrency import CONCURRENCY_BUG_CLASSES
 from .manifest_config import CONFIG_BUG_CLASSES
 from .manifest_evidence import EVIDENCE_BUG_CLASSES
+from .manifest_evidence_tiers import EVIDENCE_TIER_BUG_CLASSES
 from .manifest_extraction import EXTRACTION_BUG_CLASSES
 from .manifest_guards import GUARD_BUG_CLASSES
 from .manifest_integration import INTEGRATION_BUG_CLASSES
@@ -82,6 +83,7 @@ BUG_CLASSES: tuple[BugClass, ...] = (
     + CONFIG_BUG_CLASSES
     + EXTRACTION_BUG_CLASSES
     + EVIDENCE_BUG_CLASSES
+    + EVIDENCE_TIER_BUG_CLASSES
     + PERFORMANCE_BUG_CLASSES
     + PLATFORM_BUG_CLASSES
     + CONCURRENCY_BUG_CLASSES

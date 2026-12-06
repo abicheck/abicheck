@@ -818,11 +818,11 @@ def _mapping_drift_findings(
     # already resolves the real declaring file via SOURCE_DECLARES edges, so
     # there was no need to leave it as a bare provenance tag.
     new_decl_files = decl_declaring_files(new)
-    # A side with no mapping must have *proven* it (gap A5, edge_query).
-    old_ok, new_ok = source_graph_covers(old, _MAPS), source_graph_covers(new, _MAPS)
+    # A lost mapping must be proven (gap A5); a gained one is a binary addition.
+    new_ok = source_graph_covers(new, _MAPS)
     for decl in sorted(old_decls & new_decls):
         old_sym, new_sym = old_map.get(decl, ""), new_map.get(decl, "")
-        if (not old_sym and not old_ok) or (not new_sym and not new_ok):
+        if not old_sym or (not new_sym and not new_ok):
             continue
         if old_sym != new_sym:
             label = new_labels.get(decl, decl)

@@ -531,3 +531,38 @@ The D7 source-replay scopes remain, but they are no longer user-facing flags:
 passing `--sources <tree>` runs L4 replay (and the L5 graph) automatically and
 selects the scope from the CI mode / changed-path signal. The standalone
 `--source-abi` / `--source-graph` flags are removed (ADR-028 D6 amendment).
+
+## Amendment (2026-12-05): a default-argument edit carries the header tier's meaning
+
+**Trigger.** D6 listed `default_argument_changed` as `API_BREAK_KINDS`, noting
+that headers already detect the edit and replay only adds build-context
+provenance. The header tier classifies the same edit per operation:
+`param_default_value_changed` is COMPATIBLE and `param_default_value_removed`
+is API_BREAK, while an added default is not reported. Replay reported all
+three as one API_BREAK kind. The fold keeps the stricter copy, so the same edit
+read COMPATIBLE at L2 and API_BREAK at L4. That made the verdict depend on the
+evidence supplied. AbiForge's all-levels sweep showed it for
+`default_argument_added` and `param_default_value_changed` under gcc and clang.
+
+**Decision.** A default argument is substituted at the caller's compile time.
+Replay now classifies each defaulted parameter as the header tier does, with
+the defaults aligned from the end (they are a suffix of the unchanged
+parameter list, so a parameter rename is not an edit):
+
+| Edit | Kind | Verdict |
+|---|---|---|
+| default gained | none | — |
+| default value changed | `default_argument_changed`, `same_event_as` `param_default_value_changed` | COMPATIBLE |
+| default removed | `param_default_value_removed` | API_BREAK |
+
+`default_argument_changed` is a `same_event_as` twin (ADR-093 D4) of the
+header kind and carries its verdict. When both tiers report one edit, dedup
+keeps one copy. A replay removal pairs with the header copy in `REPLAY_TWINS`.
+`tests/test_source_default_argument_semantics.py` enumerates the edit domain
+against a per-parameter oracle. In addition,
+`tests/test_changekind_decision_catalog.py::test_source_evidence_never_escalates_a_restated_fact`
+fails if any replay twin is stricter than the tier it restates. The only
+exceptions are documented refinements of a RISK reading.
+
+**Unchanged.** No extractor output changes (no `EXTRACTOR_GENERATION` bump):
+the stored `value` spelling is read as before.

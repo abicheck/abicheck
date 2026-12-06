@@ -48,6 +48,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .._compiler_options import replays_into_parse
+
 if TYPE_CHECKING:
     from ..compile_context import CompileContext
     from ..model import AbiSnapshot
@@ -183,6 +185,7 @@ def parse_producer_dialect(
             if token.startswith("-m")
             and len(token) > 2
             and _option_key(token) not in dropped
+            and replays_into_parse(token)
         )
     )
     std_flags = [m for t in tokens if (m := _STD_FLAG.match(t))]

@@ -158,8 +158,6 @@ L2_ONLY_KINDS: frozenset[str] = frozenset(
         "METHOD_ACCESS_CHANGED",
         "OVERLOAD_ADDED",
         "PARAM_BECAME_VA_LIST",
-        "PARAM_DEFAULT_VALUE_CHANGED",
-        "PARAM_DEFAULT_VALUE_REMOVED",
         "PARAM_LOST_VA_LIST",
         "PARAM_POINTEE_QUALIFIER_ADDED",
         "PARAM_POINTEE_QUALIFIER_CHANGED",
@@ -242,7 +240,20 @@ _JUDGED: dict[str, Row] = {
         "same const/constexpr value change as the L4 kind",
     ),
     "DEFAULT_ARGUMENT_CHANGED": Row(
-        L4_ONLY, note="parameter default; L2 has no parameter-default kind"
+        NEAR_DUPLICATE,
+        "PARAM_DEFAULT_VALUE_CHANGED",
+        "changed parameter default; L4 default_arguments, L2 the header "
+        "parameter diff; same_event_as twins with one verdict",
+    ),
+    "PARAM_DEFAULT_VALUE_CHANGED": Row(
+        NEAR_DUPLICATE,
+        "DEFAULT_ARGUMENT_CHANGED",
+        "same parameter-default change as the L4 kind",
+    ),
+    "PARAM_DEFAULT_VALUE_REMOVED": Row(
+        DUPLICATE,
+        note="removed parameter default: L4 default_arguments and the L2 header "
+        "parameter diff both emit it; source_replay_twins dedups them",
     ),
     "GENERATED_HEADER_CHANGED": Row(L4_ONLY, note="generated-header provenance"),
     "INLINE_BODY_CHANGED": Row(

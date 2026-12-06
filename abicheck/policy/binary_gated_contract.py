@@ -145,7 +145,6 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ),
     ChangeKind.FUNC_CONSTEXPR_REMOVED: "header function constexpr facts (compare/function_constexpr)",
     ChangeKind.CONSTEXPR_VALUE_CHANGED: "L4 source replay (buildsource/source_diff)",
-    ChangeKind.DEFAULT_ARGUMENT_CHANGED: "L4 source replay (buildsource/source_diff)",
     ChangeKind.PUBLIC_MACRO_REMOVED: "preprocessor macros: L4 source replay",
     ChangeKind.PUBLIC_MACRO_VALUE_CHANGED: "preprocessor macros: L4 source replay",
     ChangeKind.PUBLIC_TYPEDEF_REMOVED: "L4 source replay (buildsource/source_diff)",
@@ -157,7 +156,9 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.CXX_STANDARD_FLOOR_RAISED: "build configuration (diff_build_config)",
     ChangeKind.CONSTANT_CHANGED: "header macro and constant data (compare/constants)",
     ChangeKind.CONSTANT_REMOVED: "header macro and constant data (compare/constants)",
-    ChangeKind.PARAM_DEFAULT_VALUE_REMOVED: "header default-argument spellings (parameter_facts)",
+    ChangeKind.PARAM_DEFAULT_VALUE_REMOVED: (
+        "header default-argument spellings (parameter_facts) or L4 source replay"
+    ),
     ChangeKind.TEMPLATE_PARAM_DEFAULT_CHANGED: "header template-parameter defaults (compare/template_param_defaults, compare/template_default_table)",
 }
 
