@@ -198,6 +198,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.model.comparison_memo::scoped_cache::_MEMO": R,
     "abicheck.surface_graph::scoped_cache::_GRAPHS": "UNCOVERED: shared only under --pattern-verdicts plus --surface-metrics; tests/test_surface_graph_sharing.py states its contract",
     "abicheck.storage.snapshot_digest_cache::scoped_cache::_SCOPE": D,
+    "abicheck.extract.cache_input_digest::shared_scoped_cache::_TREE_MEMO": H,
     "abicheck.model.graph_identity::shared_scoped_cache::_NORMALIZE_MEMO": "UNCOVERED: opened only while loading a stored L5 source graph; no cell carries one",
     "abicheck.compare.surface_reconcile::instance_memo::PAIR_MEMO": R,
     "abicheck.elf_symbol_filter::instance_memo::_EXPORTED_NAMES_MEMO": B,
