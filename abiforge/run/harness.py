@@ -377,6 +377,9 @@ class Library:
     is_cxx: bool
     gcc_options: str
     config: Config
+    # Include roots the dump is given as a literal ``-I`` (``Seed.include_root``)
+    # rather than only as compile context inside ``gcc_options``.
+    include_roots: tuple[Path, ...] = ()
 
 
 def build_library(
@@ -439,6 +442,7 @@ def build_library(
         is_cxx=seed.lang == "c++",
         gcc_options=" ".join(options),
         config=config,
+        include_roots=(out_dir,) if seed.include_root and headers else (),
     )
 
 
@@ -452,6 +456,7 @@ def snapshot_library(lib: Library) -> object:
         is_cxx=lib.is_cxx,
         backend=config.header_backend,
         gcc_options=lib.gcc_options,
+        include_roots=lib.include_roots,
         build_info=lib.dir / COMPILE_DB if config.build_data else None,
         sources=lib.dir if config.sources else None,
         follow_deps=config.follow_deps,
@@ -536,10 +541,13 @@ def build_new(
 REFUSED = "REFUSED"
 
 
-def abicheck_judgement(old: Built, new: Built) -> Judgement:
+def abicheck_judgement(
+    old: Built, new: Built, contract: str | None = None
+) -> Judgement:
     """The checker's judgement of the pair: verdict, kinds, disclosed kinds and
-    structured findings, from the checker adapter."""
-    return CHECKER.judge(old.snapshot, new.snapshot)
+    structured findings, from the checker adapter; under *contract* (an
+    operator's ``EditOp.contract``) when given."""
+    return CHECKER.judge(old.snapshot, new.snapshot, contract=contract)
 
 
 def abicheck_answer(old: Built, new: Built) -> tuple[str, frozenset[str]]:
@@ -559,7 +567,7 @@ def run_operator(
     cfg = _as_config(seed, config)
     old = cache.get(seed, cfg)
     new = build_new(op, seed, cfg, root)
-    judgement = abicheck_judgement(old, new)
+    judgement = abicheck_judgement(old, new, op.contract)
     # The same expectation run_cell judges by (facts, witnesses), without the
     # execution oracle: the failures are the expectation's problems either way.
     judged = judge_cell(op, seed, cfg, (old.so, new.so), judgement, _no_oracle)

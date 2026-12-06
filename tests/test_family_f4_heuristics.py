@@ -136,7 +136,10 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # contract rule's _ZZ local-entity prefix: Itanium mangling grammar.
     # 58: plus instantiation_replacement's substitution back-reference and
     # builtin-type tests and its unparsed-parameter name-key `_Z` read.
-    "grammar": 58,
+    # 62: plus public_template_instantiations.artifact_subject's Itanium
+    # special-name prefixes (vtable/typeinfo/VTT, thunks, construction
+    # vtable), read to judge a class artifact by its class.
+    "grammar": 62,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved

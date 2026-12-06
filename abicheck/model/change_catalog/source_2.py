@@ -175,7 +175,7 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         observable_at=(
             observable(
                 ("B", "H"),
-                rationale="the ratio classifies exports against the header-resolved public contract; a binary alone has no contract to place them in",
+                rationale="the ratio counts exports against public-header declarations; a binary alone has no header records to compare with",
             ),
         ),
     ),

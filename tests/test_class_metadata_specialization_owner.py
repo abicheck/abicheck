@@ -207,6 +207,14 @@ _IDS = [
     c.header_name + ("/inline" if c.mangled_ns != c.header_ns else "")
     for c in SPECIALIZATIONS
 ]
+#: The specializations whose template the snapshot itself declares public: a
+#: global-scope record ``Box<int>`` names its template ``Box``. ADR-049's
+#: 2026-12-06 amendment puts every instantiation of a public template over
+#: public arguments, its class metadata included, in the contract
+#: (tests/test_public_template_instantiation_contract.py), so the
+#: "proves nothing" cases below do not hold for them.
+_UNADMITTED = [c for c in SPECIALIZATIONS if c.mangled_ns]
+_UNADMITTED_IDS = [i for c, i in zip(SPECIALIZATIONS, _IDS) if c.mangled_ns]
 
 DTOR_ONLY = (
     Cls(("api", "v1"), ("api",), "D"),
@@ -229,7 +237,7 @@ def test_specialization_confirmed_by_its_slot(prefix: str, cls: Cls) -> None:
     )
 
 
-@pytest.mark.parametrize("cls", SPECIALIZATIONS, ids=_IDS)
+@pytest.mark.parametrize("cls", _UNADMITTED, ids=_UNADMITTED_IDS)
 def test_other_specialization_is_not_confirmed(cls: Cls) -> None:
     """``Box<int>``'s slot proves ``Box<int>``, never ``Box<char,char>``."""
     other = Cls(cls.mangled_ns, cls.header_ns, cls.leaf, ("c", "c"))
@@ -238,7 +246,7 @@ def test_other_specialization_is_not_confirmed(cls: Cls) -> None:
     )
 
 
-@pytest.mark.parametrize("cls", SPECIALIZATIONS, ids=_IDS)
+@pytest.mark.parametrize("cls", _UNADMITTED, ids=_UNADMITTED_IDS)
 def test_primary_template_pattern_proves_nothing(cls: Cls) -> None:
     _assert_unconfirmed(
         _metadata("_ZTV", cls),
@@ -249,7 +257,7 @@ def test_primary_template_pattern_proves_nothing(cls: Cls) -> None:
 
 
 @pytest.mark.known_gap_canary
-@pytest.mark.parametrize("cls", SPECIALIZATIONS, ids=_IDS)
+@pytest.mark.parametrize("cls", _UNADMITTED, ids=_UNADMITTED_IDS)
 def test_specialization_without_mangled_member_stays_unconfirmed(cls: Cls) -> None:
     """Only its header spelling is known: unproven, so not gating."""
     if not cls.mangled_ns and not cls.args:
@@ -279,7 +287,11 @@ def test_dtor_only_without_assign_stays_unconfirmed(cls: Cls) -> None:
     _assert_unconfirmed(_metadata("_ZTV", cls), record=cls, vtable=(f"~{cls.leaf}",))
 
 
-@pytest.mark.parametrize("cls", DTOR_ONLY[:3], ids=lambda c: c.header_name)
+# A user operator= of a template specialization declares a member of that
+# public template: the amendment admits its metadata, so templates are out.
+@pytest.mark.parametrize(
+    "cls", [c for c in DTOR_ONLY[:3] if not c.args], ids=lambda c: c.header_name
+)
 def test_user_declared_assign_proves_nothing(cls: Cls) -> None:
     """A user ``operator=`` may take any type; only an implicit one is tied to
     its own class."""
@@ -391,3 +403,19 @@ def test_real_specialization_and_dtor_only_vtable_removal_gates(
         hidden = by_symbol[prefix + "N6hidden4ImplE"]
         assert hidden.contract_relevance is not ContractRelevance.IN_CONTRACT
     assert result.verdict is Verdict.BREAKING
+
+
+@pytest.mark.parametrize("prefix", PREFIXES)
+def test_specialization_of_a_declared_public_template_is_admitted(prefix: str) -> None:
+    """The amendment's side of the cases excluded above: the global record
+    ``Box<int>`` declares template ``Box``, so another specialization over
+    builtin arguments, and the specialization under a bare pattern, are in
+    contract whatever their slots prove."""
+    cls = Cls((), (), "Box", ("i",))
+    other = Cls((), (), "Box", ("c", "c"))
+    _assert_confirmed(
+        _metadata(prefix, other), record=cls, vtable=(f"~{cls.leaf}", _slot(cls))
+    )
+    _assert_confirmed(
+        _metadata(prefix, cls), record=cls, vtable=(f"~{cls.leaf}",), pattern=True
+    )

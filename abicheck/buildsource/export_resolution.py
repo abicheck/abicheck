@@ -262,13 +262,20 @@ def export_resolution(
 
 
 def contract_export_resolution(
-    snapshot: AbiSnapshot, surfaces: ComparisonPublicSurfaces | None = None
+    snapshot: AbiSnapshot, surfaces: ComparisonPublicSurfaces | object | None = None
 ) -> ExportResolution | None:
     """:func:`export_resolution` against *snapshot*'s own resolved contract,
-    read from *surfaces* (the comparison's shared resolutions) when given."""
+    read from *surfaces* (the comparison's shared resolutions) when it is a
+    ``ComparisonPublicSurfaces``; anything else resolves anew."""
     if not snapshot.from_headers or default_export_names(snapshot) is None:
         return None
-    from ..policy.public_surface_query import public_surface_of
+    from ..policy.public_surface_query import (
+        ComparisonPublicSurfaces,
+        public_surface_of,
+    )
+
+    if not isinstance(surfaces, ComparisonPublicSurfaces):
+        surfaces = None
     from ..policy.public_template_instantiations import (
         admitted_template_exports,
         public_template_names,
@@ -280,4 +287,15 @@ def contract_export_resolution(
         frozenset(surface.public_symbols),
         admitted_template_exports(snapshot, surface),
         frozenset("::".join(t) for t in public_template_names(snapshot)),
+    )
+
+
+def undocumented_exports(snapshot: AbiSnapshot, exported: frozenset[str]) -> int:
+    """``undocumented_export_count`` with the contract's admitted template
+    instantiations documented, as ``exported_not_public`` accounts them."""
+    from ..policy.admitted_templates import admitted_template_map
+    from .export_account_decision import undocumented_export_count
+
+    return undocumented_export_count(
+        snapshot, exported, admitted_template_map(snapshot)
     )

@@ -76,6 +76,15 @@ class EditOp:
     # asymmetric evidence (one side's headers or debug info absent). Applies
     # only to a config whose evidence is richer (``requires``).
     new_evidence: str | None = None
+    # Judge the pair under this public contract (``public``: ``abicheck
+    # compare --contract public``), so a claim's ``relevance`` and the
+    # expectation's ``resolved_exports`` can be decided. None judges as the
+    # checker does by default.
+    contract: str | None = None
+    # Every export of both sides must resolve: be placed in the contract or
+    # be internal (the judgement's ``unresolved_exports`` is 0). For a seed
+    # whose every exported entity its headers declare.
+    resolved_exports: bool = False
     # Needs the producer's C++ library to be libstdc++; probed at run time by
     # ``abiforge.run.toolchains.capability_gap``, never at collection.
     needs_libstdcxx: bool = False
@@ -204,6 +213,7 @@ class EditOp:
             verdict_min=self.verdict_min,
             verdict_max=self.verdict_max,
             claims=self.claims,
+            resolved_exports=self.resolved_exports,
         )
 
     def expect(

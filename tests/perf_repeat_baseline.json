@@ -25,7 +25,7 @@
     "abicheck/compare/edge_query.py(export_coverage_records)": 70,
     "abicheck/compare/edge_query.py(header_coverage_record)": 112,
     "abicheck/compare/enum_sentinel.py(identifier_tokens)": 36,
-    "abicheck/compare/export_names.py(default_export_names)": 14,
+    "abicheck/compare/export_names.py(default_export_names)": 40,
     "abicheck/compare/exported_by_mangled.py(dual_abi_function_names)": 28,
     "abicheck/compare/exported_by_mangled.py(dual_abi_function_names.<locals>.build)": 14,
     "abicheck/compare/exported_by_mangled.py(exported_functions_by_mangled)": 28,
@@ -192,7 +192,7 @@
     "abicheck/model/export_entity_name.py(_name_encoding)": 60,
     "abicheck/model/export_entity_name.py(_read_decimal_length)": 60,
     "abicheck/model/export_entity_name.py(entity_name_components)": 60,
-    "abicheck/model/export_index.py(build_raw_export_index)": 42,
+    "abicheck/model/export_index.py(build_raw_export_index)": 68,
     "abicheck/model/export_index.py(build_raw_export_indexes)": 280,
     "abicheck/model/export_index.py(read_export_platforms)": 140,
     "abicheck/model/export_index.py(snapshot_export_names)": 56,
@@ -327,5 +327,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 236666
+  "total": 236718
 }

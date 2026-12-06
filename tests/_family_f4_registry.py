@@ -176,6 +176,13 @@ HEURISTICS: dict[str, str] = {
     "abicheck.compare.instantiation_replacement::_name_end::affix.startswith:'St'": "grammar",
     "abicheck.compare.instantiation_replacement::instantiation_signature::affix.startswith:'_Z'": "grammar",
     "abicheck.policy.public_template_instantiations::public_template_instantiation::affix.startswith:'_ZZ'": "grammar",
+    # Itanium special names (vtable/typeinfo/VTT ``_ZT[VIST]``, thunks
+    # ``_ZTh``/``_ZTv``/``_ZTc``, construction vtable ``_ZTC``): grammar the
+    # class-artifact subject is read from.
+    "abicheck.policy.public_template_instantiations::<module>::vocab:_CLASS_METADATA_PREFIXES": "grammar",
+    "abicheck.policy.public_template_instantiations::artifact_subject::affix.startswith:'_ZTC'": "grammar",
+    "abicheck.policy.public_template_instantiations::artifact_subject::affix.startswith:('_ZTh', '_ZTv', '_ZTc')": "grammar",
+    "abicheck.policy.public_template_instantiations::artifact_subject::affix.startswith:_CLASS_METADATA_PREFIXES": "grammar",
     # entity_name_components' own '{ctor}'/'{op:...}' placeholder components.
     "abicheck.policy.public_template_instantiations::_matched_template::affix.startswith:'{'": "own_format",
     "abicheck.policy.public_template_instantiations::public_template_instantiation::affix.startswith:'{'": "own_format",

@@ -65,7 +65,11 @@ Purpose and claims: `README.md`.
   `python -m abiforge.run.fragment_campaign OUT`; which width and barrier
   edits stand for the rest, under a named projection, is certified by
   `model/reduction.py`), `dialect` (identical C++ source rebuilt under a
-  newer `-std=`; the gated `cxx_dialect` seed). The
+  newer `-std=`; the gated `cxx_dialect` seed), `templates` (explicit
+  class-template instantiations behind an umbrella header, judged under
+  `--contract public` (`EditOp.contract`): a claim's `relevance` and
+  `resolved_exports`, no export left unresolved; the gated `cxx_tmpl`
+  seed of `model/template_seed.py`). The
   `EditOp` type is `model/opkit.py`. The ChangeKind scope table (which kinds
   are in scope, and why not the rest) is `coverage_scope.py`.
 - **Seeds** (`model/seeds.py`): a seed's `build.*` roles carry compile and link

@@ -292,7 +292,7 @@ def run_cell(op: EditOp, seed: Seed, config: Config, ctx: CellContext) -> CellRe
     old = ctx.cache.get(seed, config)
     new = ctx.new_cache.get(op, seed, config)
     # The verdict depends on the library pair alone, never on the consumers.
-    judgement = abicheck_judgement(old, new)
+    judgement = abicheck_judgement(old, new, op.contract)
     if ctx.execute:
 
         def truth() -> ExecTruth:

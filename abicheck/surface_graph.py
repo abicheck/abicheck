@@ -564,7 +564,7 @@ def _undocumented_exports(
     declaration count applies -- ``EXPORT_ONLY`` declarations over the
     exported public ones.
     """
-    from .buildsource.export_account_decision import undocumented_export_count
+    from .buildsource.export_resolution import undocumented_exports
     from .compare.export_names import default_export_names
 
     decls: list[Function | Variable] = [
@@ -575,11 +575,7 @@ def _undocumented_exports(
     if exported is not None and any(
         d.origin == ScopeOrigin.PUBLIC_HEADER for d in decls
     ):
-        from .policy.admitted_templates import admitted_template_map
-
-        return undocumented_export_count(
-            snap, frozenset(exported), admitted_template_map(snap)
-        ), len(exported)
+        return undocumented_exports(snap, frozenset(exported)), len(exported)
     legacy = len(
         {
             d.mangled
@@ -712,8 +708,6 @@ def unresolved_export_ratio(
     without an export table or header provenance. *surfaces* is the
     comparison's ``ComparisonPublicSurfaces`` (anything else resolves anew)."""
     from .buildsource.export_resolution import contract_export_resolution
-    from .policy.public_surface_query import ComparisonPublicSurfaces
 
-    shared = surfaces if isinstance(surfaces, ComparisonPublicSurfaces) else None
-    resolution = contract_export_resolution(snap, shared)
+    resolution = contract_export_resolution(snap, surfaces)
     return None if resolution is None else resolution.unresolved_ratio
