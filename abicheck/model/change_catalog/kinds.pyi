@@ -192,6 +192,7 @@ class ChangeKind(StrEnum):
     LAYOUT_BUILD_CONFIG_UNVERIFIED = 'layout_build_config_unverified'
     MODULE_REEXPORT_REMOVED = 'module_reexport_removed'
     MODULE_REEXPORT_ADDED = 'module_reexport_added'
+    UNRESOLVED_EXPORT_RATIO_INCREASED = 'unresolved_export_ratio_increased'
     FUNC_BECAME_INLINE = 'func_became_inline'
     FUNC_LOST_INLINE = 'func_lost_inline'
     FUNC_DELETED_ELF_FALLBACK = 'func_deleted_elf_fallback'

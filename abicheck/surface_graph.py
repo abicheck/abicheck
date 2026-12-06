@@ -575,7 +575,11 @@ def _undocumented_exports(
     if exported is not None and any(
         d.origin == ScopeOrigin.PUBLIC_HEADER for d in decls
     ):
-        return undocumented_export_count(snap, frozenset(exported)), len(exported)
+        from .policy.admitted_templates import admitted_template_map
+
+        return undocumented_export_count(
+            snap, frozenset(exported), admitted_template_map(snap)
+        ), len(exported)
     legacy = len(
         {
             d.mangled
@@ -698,3 +702,18 @@ def compute_surface_metrics(
         top_fan_in=top_fan_in,
         header_coverage=coverage,
     )
+
+
+def unresolved_export_ratio(
+    snap: AbiSnapshot, surfaces: object | None = None
+) -> float | None:
+    """The share of *snap*'s exports its parsed public headers do not let
+    the contract place (``buildsource.export_resolution``), or ``None``
+    without an export table or header provenance. *surfaces* is the
+    comparison's ``ComparisonPublicSurfaces`` (anything else resolves anew)."""
+    from .buildsource.export_resolution import contract_export_resolution
+    from .policy.public_surface_query import ComparisonPublicSurfaces
+
+    shared = surfaces if isinstance(surfaces, ComparisonPublicSurfaces) else None
+    resolution = contract_export_resolution(snap, shared)
+    return None if resolution is None else resolution.unresolved_ratio

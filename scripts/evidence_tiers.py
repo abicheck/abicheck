@@ -440,6 +440,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     # ── L2: ADR-035 D4 cross-source validation that needs binary exports ↔
     # header decls ↔ header provenance (no compile DB) ──
     "exported_not_public": "L2",
+    "unresolved_export_ratio_increased": "L2",
     "public_not_exported": "L2",
     "private_header_leak": "L2",
     # ── L3: build-system context (compile DB) uniquely required ──

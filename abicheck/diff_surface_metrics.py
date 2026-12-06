@@ -30,7 +30,11 @@ from .diff_helpers import make_change
 from .model import AbiSnapshot
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
-from .surface_graph import SurfaceMetrics, compute_surface_metrics
+from .surface_graph import (
+    SurfaceMetrics,
+    compute_surface_metrics,
+    unresolved_export_ratio,
+)
 
 if TYPE_CHECKING:
     from .model.identity import EntityId
@@ -53,6 +57,7 @@ def diff_surface_metrics(
     new_public_entity_ids: frozenset[EntityId] | None = None,
     old_public_type_names: frozenset[str] | None = None,
     new_public_type_names: frozenset[str] | None = None,
+    public_surfaces: object | None = None,
 ) -> list[Change]:
     """Return informational metric-drift findings between *old* and *new*.
 
@@ -70,6 +75,10 @@ def diff_surface_metrics(
     public type closure (``PublicSurfaceQuery.public_type_names``), passed
     through to ``compute_surface_metrics``; resolving it is policy's job, not
     this compare-layer module's.
+
+    *public_surfaces*: the comparison's shared resolutions (policy's
+    ``ComparisonPublicSurfaces``, opaque to this layer), read by the
+    ``unresolved_export_ratio_increased`` check instead of resolving again.
     """
     om = compute_surface_metrics(
         old,
@@ -118,4 +127,30 @@ def diff_surface_metrics(
             )
         )
 
+    changes.extend(_unresolved_export_ratio_drift(old, new, public_surfaces))
     return changes
+
+
+def _unresolved_export_ratio_drift(
+    old: AbiSnapshot,
+    new: AbiSnapshot,
+    surfaces: object | None,
+) -> list[Change]:
+    """``unresolved_export_ratio_increased`` when the share of exports the
+    parsed public headers do not let the contract place rose by more than
+    ``_RATIO_EPSILON`` (``buildsource.export_resolution``; nothing when
+    either side has no export table or no header provenance)."""
+    o = unresolved_export_ratio(old, surfaces)
+    n = unresolved_export_ratio(new, surfaces) if o is not None else None
+    if o is None or n is None or n - o <= _RATIO_EPSILON:
+        return []
+    return [
+        make_change(
+            ChangeKind.UNRESOLVED_EXPORT_RATIO_INCREASED,
+            symbol="<surface>",
+            old=f"{o:.1%}",
+            new=f"{n:.1%}",
+            old_value=f"{o:.4f}",
+            new_value=f"{n:.4f}",
+        )
+    ]

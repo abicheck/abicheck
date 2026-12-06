@@ -70,6 +70,23 @@
     }
   ],
   "properties": {
+    "export_resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "old",
+        "new"
+      ],
+      "description": "Schema 7.12: each side's binary export table classified against that side's own resolved public contract -- `in_contract`, `internal` (an internal namespace or a leaked dependency, outside the contract on purpose) and `unresolved` (exports the parsed public headers do not let the contract place; their findings stay UNKNOWN, ADR-049 D2), the unresolved ones grouped by owning template/namespace with reasons and a hint. A side is `null` without an export table or header provenance; the key is absent when both are.",
+      "properties": {
+        "old": {
+          "$ref": "#/$defs/export_resolution_side"
+        },
+        "new": {
+          "$ref": "#/$defs/export_resolution_side"
+        }
+      }
+    },
     "report_schema_version": {
       "type": "string",
       "description": "SemVer-style version of this report schema (e.g. \"1.0\"). Consumers should accept any version with the same MAJOR component.",
@@ -3209,6 +3226,98 @@
     }
   },
   "$defs": {
+    "export_resolution_side": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "in_contract",
+        "internal",
+        "unresolved",
+        "unresolved_ratio",
+        "unresolved_groups"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_contract": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "internal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unresolved": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unresolved_ratio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "unresolved_groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/export_resolution_group"
+          }
+        }
+      }
+    },
+    "export_resolution_group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "owner",
+        "owner_kind",
+        "count",
+        "reasons",
+        "examples",
+        "hint"
+      ],
+      "properties": {
+        "owner": {
+          "type": "string",
+          "description": "Owning template or namespace (`<global>` for an unscoped or unparsed name)."
+        },
+        "owner_kind": {
+          "enum": [
+            "template",
+            "class",
+            "namespace"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reasons": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Export-accounting category (ADR-035 D4 `ACCOUNT_*`) -> count of this group's exports."
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 3
+        },
+        "hint": {
+          "type": "string",
+          "description": "What would let the contract place these exports."
+        }
+      }
+    },
     "analysis_assurance": {
       "type": "object",
       "description": "P0.4 (schema 2.38): the analysis-assurance axis, orthogonal to verdict \u2014 how complete/trustworthy the evidence behind this comparison was. Unconditionally present on every compare-report JSON (checker.compare() always populates DiffResult.analysis_assurance). See analysis_assurance.py.",

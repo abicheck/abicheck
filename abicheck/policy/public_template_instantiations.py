@@ -54,11 +54,7 @@ from typing import TYPE_CHECKING
 from ..compare.export_names import default_export_names
 from ..compare.internal_namespaces import is_internal_type
 from ..demangle import demangle
-from ..model.cxx_artifact_symbols import (
-    KIND_CONSTRUCTOR,
-    KIND_DESTRUCTOR,
-    cxx_class_artifact_kind,
-)
+from ..model.cxx_artifact_symbols import cxx_class_artifact_kind
 from ..model.export_entity_name import (
     EntityName,
     entity_name_components,
@@ -72,7 +68,11 @@ if TYPE_CHECKING:
     from ..model.snapshot import AbiSnapshot
     from .public_surface_index import PublicSurface
 
-__all__ = ["admit_public_template_instantiations", "public_template_names"]
+__all__ = [
+    "admit_public_template_instantiations",
+    "admitted_template_exports",
+    "public_template_names",
+]
 
 
 def _without_signature(name: str) -> str:
@@ -264,12 +264,48 @@ def _global_records(snap: AbiSnapshot) -> frozenset[str]:
     )
 
 
-def _structor_exports(snap: AbiSnapshot, surface: PublicSurface) -> set[str]:
-    """Exported constructors/destructors the surface has not placed.
+#: Class-metadata special names whose operand is the class's own type
+#: encoding (``_ZTV1BI1WE`` is the vtable of ``B<W>``).
+_CLASS_METADATA_PREFIXES = ("_ZTV", "_ZTI", "_ZTS", "_ZTT")
+#: Call-offset fields per thunk kind: ``h<n>_`` and ``v<n>_<n>_``.
+_THUNK_OFFSET_FIELDS = {"h": 1, "v": 2}
 
-    ``undeclared_export_symbols`` exempts class artifacts (a structor is the
+
+def artifact_subject(symbol: str) -> str | None:
+    """The mangled entity a class artifact *symbol* belongs to, judged in
+    its place: a vtable/typeinfo/typeinfo name/VTT names its class
+    (``_ZTV1BI1WE`` -> ``_Z1BI1WE``), a thunk its target function
+    (``_ZThn8_N1BI1WED1Ev`` -> ``_ZN1BI1WED1Ev``). Any other symbol is its
+    own subject; a construction vtable or a malformed thunk has none.
+    """
+    if symbol.startswith(_CLASS_METADATA_PREFIXES):
+        return "_Z" + symbol[4:]
+    if not symbol.startswith(("_ZTh", "_ZTv", "_ZTc")):
+        return None if symbol.startswith("_ZTC") else symbol
+    i = 3
+    offsets = 2 if symbol[3] == "c" else 1
+    if offsets == 2:
+        i += 1
+    for _ in range(offsets):
+        fields = _THUNK_OFFSET_FIELDS.get(symbol[i : i + 1])
+        if fields is None:
+            return None
+        i += 1
+        for _ in range(fields):
+            end = symbol.find("_", i)
+            if end < 0:
+                return None
+            i = end + 1
+    return "_Z" + symbol[i:] if i < len(symbol) else None
+
+
+def _class_artifact_exports(snap: AbiSnapshot, surface: PublicSurface) -> set[str]:
+    """Exported class artifacts (structors, vtables, typeinfo, typeinfo
+    names, VTTs, thunks) the surface has not placed.
+
+    ``undeclared_export_symbols`` exempts class artifacts (each is the
     artifact of its class's declaration), so a public instantiation's
-    structors were neither public nor undeclared and a removal read
+    artifacts were neither public nor undeclared and a removal read
     ``UNKNOWN_UNRESOLVED`` under the public contract.
     """
     if not surface.has_provenance:
@@ -278,34 +314,50 @@ def _structor_exports(snap: AbiSnapshot, surface: PublicSurface) -> set[str]:
     return {
         sym
         for sym in names - surface.public_symbols
-        if cxx_class_artifact_kind(sym) in (KIND_CONSTRUCTOR, KIND_DESTRUCTOR)
+        if cxx_class_artifact_kind(sym) is not None
     }
+
+
+def admitted_template_exports(
+    snap: AbiSnapshot, surface: PublicSurface
+) -> dict[str, str]:
+    """Each export the amendment admits, with the public template it
+    instantiates.
+
+    Examined: the exports the surface already proved undeclared
+    (``undeclared_export_symbols``, set only with header provenance), and
+    the exported class artifacts of a header-provenanced run, each judged
+    by its subject (:func:`_class_artifact_exports`, :func:`artifact_subject`).
+    A run without a public-header set admits nothing.
+    """
+    if not surface.resolvable:
+        return {}
+    candidates = surface.undeclared_export_symbols | _class_artifact_exports(
+        snap, surface
+    )
+    if not candidates:
+        return {}
+    templates = public_template_names(snap)
+    if not templates:
+        return {}
+    public_types = _qualified_public_types(surface.public_types, _global_records(snap))
+    admitted: dict[str, str] = {}
+    for sym in candidates:
+        subject = artifact_subject(sym)
+        scope = (
+            public_template_instantiation(subject, templates, public_types)
+            if subject is not None
+            else None
+        )
+        if scope is not None:
+            admitted[sym] = scope
+    return admitted
 
 
 def admit_public_template_instantiations(
     snap: AbiSnapshot, surface: PublicSurface
 ) -> PublicSurface:
-    """Add each export the amendment admits to ``surface.public_symbols``;
-    return *surface*.
-
-    Examined: the exports the surface already proved undeclared
-    (``undeclared_export_symbols``, set only with header provenance), and
-    the exported constructors/destructors of a header-provenanced run
-    (:func:`_structor_exports`). A run without a public-header set changes
-    nothing.
-    """
-    if not surface.resolvable:
-        return surface
-    candidates = surface.undeclared_export_symbols | _structor_exports(snap, surface)
-    if not candidates:
-        return surface
-    templates = public_template_names(snap)
-    if not templates:
-        return surface
-    public_types = _qualified_public_types(surface.public_types, _global_records(snap))
-    surface.public_symbols |= {
-        sym
-        for sym in candidates
-        if public_template_instantiation(sym, templates, public_types) is not None
-    }
+    """Add each export the amendment admits (:func:`admitted_template_exports`)
+    to ``surface.public_symbols``; return *surface*."""
+    surface.public_symbols |= admitted_template_exports(snap, surface).keys()
     return surface

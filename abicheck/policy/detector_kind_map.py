@@ -614,6 +614,7 @@ NON_DETECTOR_KINDS: frozenset[str] = frozenset(
         "toolchain_version_changed",
         "undocumented_export_ratio_increased",
         "uninstantiated_template_removed",
+        "unresolved_export_ratio_increased",
         "unspecified_return_now_named",
         "unversioned_exported_symbol",
         "versioned_symbol_scheme_detected",

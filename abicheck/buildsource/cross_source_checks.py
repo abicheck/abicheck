@@ -91,6 +91,7 @@ from ..model.evidence_status import Confidence
 from ..model.graph_facts import GraphNode
 from ..model.source_graph import DEPENDENCY_EDGE_KINDS, SourceGraphSummary
 from ..model.surface_facts import decl_export_satisfied
+from ..policy.admitted_templates import admitted_template_map
 
 # Export accounting (ADR-035 D4) lives in a sibling module (crosscheck hit the
 # 2000-line file cap). Re-exported so ``_check_exported_not_public`` and the tests
@@ -331,15 +332,14 @@ def _check_exported_not_public(  # noqa: ARG001 -- runner-table signature (snaps
             [], "skipped", "no binary export table on the snapshot", providers
         )
 
-    ctx = accounting_context(snapshot, frozenset(exported))
+    ctx = accounting_context(snapshot, frozenset(exported), admitted_template_map(snapshot))  # fmt: skip
 
     # Account for *every* export with a precise reason so the report can state
     # "100 % accounted": documented API and compiler artifacts are legitimate;
     # each undocumented reason yields a finding whose message names the reason
     # (an external-dependency leak reads very differently from an internal-
-    # namespace escape). ``account`` sums to len(exported). The decision itself
-    # is `export_account_decision.account_export`, shared with the wording of
-    # the `*_elf_only` existence findings so the two can never disagree.
+    # namespace escape). ``account`` sums to len(exported). `account_export` is
+    # shared with the `*_elf_only` existence wording: the two never disagree.
     account: Counter[str] = Counter()
     findings: list[Change] = []
     for sym in sorted(exported):

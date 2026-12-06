@@ -15,16 +15,16 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **452**
-- Kinds with at least one real source: **241**
+- Total kinds: **453**
+- Kinds with at least one real source: **242**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **312**
-- Kinds per source: catalog 159, field_shapes 9, integration 141
+- Kinds per source: catalog 159, field_shapes 9, integration 142
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 140 | 63 |
 | L1 | 67 | 7 |
-| L2 | 84 | 36 |
+| L2 | 85 | 36 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
@@ -289,7 +289,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `enum_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
 | `enum_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `enum_lost_scoped` | RISK | 0 | 0 | 0 |
-| `exported_not_public` | RISK | 2 | 0 | 11 |
+| `exported_not_public` | RISK | 2 | 0 | 12 |
 | `field_default_initializer_changed` | COMPATIBLE | 0 | 0 | 0 |
 | `field_default_initializer_removed` | RISK | 0 | 0 | 0 |
 | `field_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
@@ -357,6 +357,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
 | `type_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `type_lost_abstract` | COMPATIBLE | 0 | 0 | 0 |
+| `unresolved_export_ratio_increased` | COMPATIBLE | 0 | 0 | 1 |
 | `var_alignment_changed` | BREAKING | 0 | 0 | 3 |
 | `var_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
 | `var_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |

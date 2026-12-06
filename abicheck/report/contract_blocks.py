@@ -150,6 +150,12 @@ def add_contract_context(
         require_complete_analysis=require_complete_analysis,
     )
 
+    # Export-table resolution against each side's contract
+    # (``buildsource.export_resolution``): what the contract could not place,
+    # grouped by owning template/namespace with a hint. Independent of a
+    # persisted contract context, so emitted before that early return.
+    if result.export_resolution is not None:
+        d["export_resolution"] = result.export_resolution
     ctx = result.contract_context
     if ctx is None:
         return

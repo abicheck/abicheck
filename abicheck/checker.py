@@ -1315,17 +1315,17 @@ def compare(
         contract_conflicts=contract_conflicts,
         acknowledgments=acknowledgments,
     )
-    if pattern_preprocessor_scan:
-        from .workflows.pattern_preprocessor_scan import (
-            compute_pattern_preprocessor_scan_for,
-        )
+    from .workflows.post_compare_facts import attach_post_compare_facts
 
-        result.pattern_preprocessor_scan = compute_pattern_preprocessor_scan_for(
-            old,
-            new,
-            old_source_licence=old_source_licence,
-            new_source_licence=new_source_licence,
-        )
+    attach_post_compare_facts(
+        result,
+        old,
+        new,
+        pattern_preprocessor_scan=pattern_preprocessor_scan,
+        old_source_licence=old_source_licence,
+        new_source_licence=new_source_licence,
+        public_surfaces=pp_ctx.public_surfaces,
+    )
 
     # ADR-067 C-S1/D3 (also resolves `acknowledged_by`, D5): `verdict_scored`
     # is the redundant subset the verdict was scored over.

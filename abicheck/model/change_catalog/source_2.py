@@ -158,6 +158,28 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         ),
     ),
     _E(
+        "unresolved_export_ratio_increased",
+        _C,
+        impact="The fraction of exported symbols the parsed public headers do "
+        "not let the public contract place (``export_resolution``'s "
+        "*unresolved* class: neither in contract nor in an internal namespace "
+        "or a dependency) rose between versions. Findings on those exports "
+        "stay UNKNOWN, so the contract's assurance narrowed: typically a new "
+        "template or class whose header the run does not parse. "
+        "Informational; the report's ``export_resolution`` groups the "
+        "unresolved exports by owner with a hint.",
+        description_template="unresolved-export ratio rose: {old} → {new} (exports the parsed public headers do not let the contract place)",
+        entity=_ENT.ANALYSIS,
+        contract_subject=_CS.ANALYSIS,
+        operation=_OP.MODIFIED,
+        observable_at=(
+            observable(
+                ("B", "H"),
+                rationale="the ratio classifies exports against the header-resolved public contract; a binary alone has no contract to place them in",
+            ),
+        ),
+    ),
+    _E(
         "uninstantiated_template_removed",
         _A,
         impact="A public template that was never instantiated into a binary symbol "
