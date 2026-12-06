@@ -104,7 +104,7 @@
       "abicheck/extract/headers/castxml/backend.py": "222b68257de02cdcda8fdeeebecc30bfbed80b4c1d0d2a946bba6bd8a17efdd5",
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "eab280e9a0b272f33d16afda2503fb8c45c5265602b631db9b50835ac55ed1ce",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
-      "abicheck/extract/headers/castxml/calling_convention.py": "5cfa41550974b489de112e640a9a0e3f29ab40a9c8406589c627662a1cebdf9b",
+      "abicheck/extract/headers/castxml/calling_convention.py": "c9bd100f69c4866f30969acd58358c877f1b174230a6b24780941ed7a702f0ff",
       "abicheck/extract/headers/castxml/clang_semantics.py": "26044d7dc1009674fbc307d9e4234c3403421a7c6f0b3b4fda2c577db1d73d04",
       "abicheck/extract/headers/castxml/clang_semantics_join.py": "62cbd8d821dcbf0296a0745df4a5768a4c0c6801e08ccc6cd5a94ed20b529902",
       "abicheck/extract/headers/castxml/context.py": "774087fb94fc93435784bbf4c8d12f5a1d6c0292dcb3fbd73ffbb4bb2a7d2e3e",
@@ -122,7 +122,7 @@
       "abicheck/extract/headers/castxml/inline_variables.py": "60ee92e7a810d81f113a6f5fb4f218ea6287258948dc9a838fbdef37ef37ea32",
       "abicheck/extract/headers/castxml/location.py": "74194cd6acfee35170fbf908d0c14d320be46d46cde3b16a11ab2bb88b2dab0f",
       "abicheck/extract/headers/castxml/names.py": "038abc55f72f11185c0a5ec48d57bff95a1ab894380f7978b6187cd76b044796",
-      "abicheck/extract/headers/castxml/out_of_line_inline.py": "4d92c0a7efb2d9fc4ec9a70406dd3a40b6cfd2226dc4841794fd0ca23119e2de",
+      "abicheck/extract/headers/castxml/out_of_line_inline.py": "5d147378a8af0c49c94f470493fcedce7925d651525b013e65d07b769d00f69f",
       "abicheck/extract/headers/castxml/pack_index_parameters.py": "267cd86691403cef681ec28e6b7c0c0820a99349a828f616435a5e729a7ded9a",
       "abicheck/extract/headers/castxml/policy.py": "b27a307ee46d795782c19935581f69cda9f092e89225e2a2582043147967daa5",
       "abicheck/extract/headers/castxml/preprocessed_text.py": "d40631c22b1b179d9670bc28a30b10a074ab0444208b46552b87a1079ce57a1f",
@@ -286,9 +286,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "d28d01bd8bcf964c94f41a6094921da0c54397cc3d57f09d5e0a8d53c1784e43",
+    "fingerprint": "8fee91876f95d76a83375b5fc73e1dd3e04aa17c4b9eeacbb3e7472c5a19c7df",
     "generation": 131,
-    "reason": "language-key and digit-run fixes in the unparseable-header search memo"
+    "reason": "castxml parse hot paths: literal blanking once per file, shared code window"
   },
   "resolver": {
     "files": {

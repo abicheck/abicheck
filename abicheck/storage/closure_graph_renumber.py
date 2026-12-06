@@ -74,7 +74,8 @@ def _rewrite(value: Any, fn: Callable[[str], str]) -> Any:
 
 
 def _hinted(text: str) -> bool:
-    return any(h in text for h in _MARKER_HINTS)
+    # Every hint opens with "(": most strings have none and stop here.
+    return "(" in text and any(h in text for h in _MARKER_HINTS)
 
 
 def _may_hold(graph: Any) -> bool:

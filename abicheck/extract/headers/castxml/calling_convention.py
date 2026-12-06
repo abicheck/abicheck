@@ -171,9 +171,29 @@ def _blank_directives(window: str) -> str:
     return "\n".join(out)
 
 
+#: `_code_window` per (lines list, line): the calling-convention and the
+#: explicit-instantiation readers ask about the same declaration line of the
+#: same cached file lines. Each entry holds its list, so an id is never
+#: reused while the entry lives; bounded, and dropped whole when full.
+_WINDOW_MEMO: dict[tuple[int, int], tuple[list[str], tuple[str, int, int]]] = {}
+_WINDOW_MEMO_MAX = 4096
+
+
 def _code_window(lines: list[str], line_no: int) -> tuple[str, int, int]:
     """The code around *line_no* (comments/literals and directives blanked)
     and the reported line's ``[start, end)`` offsets."""
+    key = (id(lines), line_no)
+    hit = _WINDOW_MEMO.get(key)
+    if hit is not None and hit[0] is lines:
+        return hit[1]
+    result = _code_window_uncached(lines, line_no)
+    if len(_WINDOW_MEMO) >= _WINDOW_MEMO_MAX:
+        _WINDOW_MEMO.clear()
+    _WINDOW_MEMO[key] = (lines, result)
+    return result
+
+
+def _code_window_uncached(lines: list[str], line_no: int) -> tuple[str, int, int]:
     start = max(0, line_no - 1 - _LOOKBACK_LINES)
     before = "\n".join(lines[start : line_no - 1])
     here_and_after = "\n".join(lines[line_no - 1 : line_no - 1 + _LOOKAHEAD_LINES])
