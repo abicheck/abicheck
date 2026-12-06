@@ -77,8 +77,20 @@ _SCOPE = ScopedCache("abicheck.extract.unparseable_header_memo")
 
 
 def unparseable_header_scope() -> AbstractContextManager[None]:
-    """Share unparseable-header searches across one request's parses."""
-    return _SCOPE.scope()
+    """Share unparseable-header searches across one request's parses.
+
+    Also shares resolved quoted-include paths, which those searches' dialect
+    scans walk once per bisected group.
+    """
+    return _joined_scope()
+
+
+@contextmanager
+def _joined_scope() -> Iterator[None]:
+    from .quoted_include_expansion import include_resolution_scope
+
+    with _SCOPE.scope(), include_resolution_scope():
+        yield
 
 
 def current_unparseable_header_memo() -> UnparseableHeaderMemo:

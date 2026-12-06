@@ -284,9 +284,18 @@ def tree_digest_scope() -> AbstractContextManager[None]:
     The memo belongs to the request's execution context (a worker started
     with ``contextvars.copy_context()`` shares it; an overlapping request
     never does). :func:`content_tree_digest` is never memoized: it witnesses
-    a parse before and after, and must see an edit made in between.
+    a parse before and after, and must see an edit made in between. Resolved
+    quoted-include paths are shared over the same scope.
     """
-    return _TREE_MEMO.scope()
+    return _tree_and_include_scope()
+
+
+@contextmanager
+def _tree_and_include_scope() -> Iterator[None]:
+    from .quoted_include_expansion import include_resolution_scope
+
+    with _TREE_MEMO.scope(), include_resolution_scope():
+        yield
 
 
 def _tree_digest(

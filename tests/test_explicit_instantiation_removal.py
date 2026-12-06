@@ -469,6 +469,37 @@ def test_castxml_instantiation_marker_without_source(marker, expected):
     assert (fact.value if fact is not None else None) == expected
 
 
+@pytest.fixture
+def fresh_help_probe():
+    from abicheck.extract.headers.castxml import probe
+
+    probe._castxml_help.cache_clear()
+    yield
+    probe._castxml_help.cache_clear()
+
+
+def test_castxml_help_runs_once_per_binary_until_it_changes(
+    tmp_path, monkeypatch, fresh_help_probe
+):
+    from abicheck.extract.headers.castxml import probe
+
+    tool = tmp_path / "castxml"
+    tool.write_text("v1", encoding="utf-8")
+    runs: list[str] = []
+
+    def run(command, **kwargs):
+        runs.append(command[0])
+        return subprocess.CompletedProcess(command, 0, stdout="--castxml-templates=1")
+
+    monkeypatch.setattr(probe.deadline, "run_bounded", run)
+    for _ in range(5):
+        assert probe.castxml_supports_templates(str(tool))
+    assert len(runs) == 1, "one --help per binary"
+    tool.write_text("v2 replaced", encoding="utf-8")
+    assert probe.castxml_supports_templates(str(tool))
+    assert len(runs) == 2, "a replaced binary is probed again"
+
+
 @pytest.mark.parametrize(
     ("returncode", "help_output", "expected"),
     [
@@ -478,7 +509,7 @@ def test_castxml_instantiation_marker_without_source(marker, expected):
     ],
 )
 def test_castxml_template_probe_reads_help(
-    monkeypatch, returncode, help_output, expected
+    monkeypatch, fresh_help_probe, returncode, help_output, expected
 ):
     from abicheck.extract.headers.castxml import probe
 
@@ -490,7 +521,9 @@ def test_castxml_template_probe_reads_help(
     assert probe.castxml_supports_templates("castxml") is expected
 
 
-def test_castxml_template_probe_handles_missing_executable(monkeypatch):
+def test_castxml_template_probe_handles_missing_executable(
+    monkeypatch, fresh_help_probe
+):
     from abicheck.extract.headers.castxml import probe
 
     def run(command, **kwargs):
@@ -501,7 +534,9 @@ def test_castxml_template_probe_handles_missing_executable(monkeypatch):
 
 
 @pytest.mark.parametrize("expired", [False, True])
-def test_castxml_template_probe_respects_deadline(monkeypatch, expired):
+def test_castxml_template_probe_respects_deadline(
+    monkeypatch, fresh_help_probe, expired
+):
     from abicheck.extract.headers.castxml import probe
 
     def timeout(*args, **kwargs):
