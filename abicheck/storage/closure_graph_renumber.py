@@ -122,7 +122,8 @@ def renumber_graph(graph: Any, make_rewrite: RewriteFactory) -> Any:
     spans = _marker_spans(text)
     if not spans:
         return graph
-    strings = [json.loads(text[a:b]) for a, b in spans]
+    # Every token decoded in one parse, as the elements of a JSON array.
+    strings: list[str] = json.loads("[" + ",".join(text[a:b] for a, b in spans) + "]")
     make = make_rewrite(strings)
     if make is None:
         return graph
