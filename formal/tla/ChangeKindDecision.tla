@@ -30,6 +30,7 @@
      header-tier partner, a dedup-category pair, registry variant_of /
      same_event_as / subsumed_by. A fold along a Twins pair drops one copy of
      ONE fact; a fold along a DropEdges pair outside Twins drops a consequence.
+   - ReplayKinds are the replay kinds of REPLAY_TWINS; each heads one row.
    - ReplayPairs are the REPLAY_TWINS pairs (a RESTATEMENTS pair stays one,
      though it leaves Twins), which the runtime
      pairs one for one (source_replay_twins._pair_one_twin). Other Twins folds,
@@ -50,7 +51,7 @@
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS Findings, Kinds, VerdictOf, DropEdges, ExitOf, Mutant, None,
-          TierOf, Twins, ReplayPairs
+          TierOf, Twins, ReplayPairs, ReplayKinds
 
 Ranks == 0..4
 Max(S) == IF S = {} THEN 0 ELSE CHOOSE m \in S : \A x \in S : x <= m
@@ -84,8 +85,13 @@ Dedup(f, g) ==
   /\ <<kindOf[f], kindOf[g]>> \in DropEdges
   (* A replay twin pairs one for one: a header copy absorbs one replay copy.
      Every other fold (ELF-only into visibility) absorbs every copy. *)
+  (* Each REPLAY_TWINS row pairs its copies one for one, and every row runs
+     on its own: two folds into g conflict only when they come from the same
+     row, i.e. the dropped copies share a kind or g is the row's replay kind. *)
   /\ <<kindOf[f], kindOf[g]>> \in ReplayPairs =>
-       \A h \in gone : ~(survivor[h] = g /\ <<kindOf[h], kindOf[g]>> \in ReplayPairs)
+       \A h \in gone : ~(/\ survivor[h] = g
+                         /\ <<kindOf[h], kindOf[g]>> \in ReplayPairs
+                         /\ (kindOf[h] = kindOf[f] \/ kindOf[g] \in ReplayKinds))
   /\ gone' = gone \cup {f}
   /\ survivor' = IF Mutant = "unrecorded_dedup" THEN survivor
                  ELSE [survivor EXCEPT ![f] = g]
@@ -111,17 +117,20 @@ Reclassify(f, r) ==
               ELSE facts
   /\ UNCHANGED <<phase, kindOf, gone, survivor, exit, mode>>
 
-(* An acknowledgment records intent and keeps gating. Under the explicit
+(* Acknowledgments apply after reclassification (resolve_reclassifications
+   leaves the record GATING; resolve_acknowledgments then reads its effective
+   verdict), so a reclassified finding can still be acknowledged or accepted.
+   An acknowledgment records intent and keeps gating. Under the explicit
    acceptance mode (breaks: accept), acknowledging an acceptable break IS
    accepting it (policy/disposition_acknowledgment), so that case is Accept. *)
 Acknowledge(f) ==
-  /\ phase = "policy" /\ f \notin gone /\ disp[f] = "none"
+  /\ phase = "policy" /\ f \notin gone /\ disp[f] \in {"none", "reclassified"}
   /\ ~(mode = "accept" /\ eff[f] \in AcceptableRanks)
   /\ disp' = [disp EXCEPT ![f] = "acknowledged"]
   /\ UNCHANGED <<phase, kindOf, facts, gone, survivor, eff, exit, mode>>
 
 Accept(f) ==
-  /\ phase = "policy" /\ f \notin gone /\ disp[f] = "none"
+  /\ phase = "policy" /\ f \notin gone /\ disp[f] \in {"none", "reclassified"}
   /\ mode = "accept" /\ eff[f] \in AcceptableRanks
   /\ disp' = [disp EXCEPT ![f] = "accepted"]
   /\ UNCHANGED <<phase, kindOf, facts, gone, survivor, eff, exit, mode>>

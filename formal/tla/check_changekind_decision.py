@@ -14,7 +14,7 @@ or from the seven-kind subset MC_ChangeKindDecision.tla fixes for TLC.
     python3 formal/tla/check_changekind_decision.py --mutant escalate
     python3 formal/tla/check_changekind_decision.py --catalog-pairs # real edges
 
-TLC on ChangeKindDecision_ok.cfg finds 321956 distinct states; this BFS must
+TLC on ChangeKindDecision_ok.cfg finds 1056212 distinct states; this BFS must
 find the same number for the MC subset (tests/test_changekind_decision_model.py).
 """
 
@@ -130,6 +130,7 @@ class Model:
         tier_of: Mapping[str, int] | None = None,
         twins: Iterable[tuple[str, str]] = (),
         replay_pairs: Iterable[tuple[str, str]] | None = None,
+        replay_kinds: Iterable[str] | None = None,
         invariants: tuple[str, ...] = INVARIANTS,
     ) -> None:
         if mutant not in MUTANTS:
@@ -152,6 +153,15 @@ class Model:
         )
         # A replay pair need not be in twins: RESTATEMENTS take a pair out of
         # twins (verdict equality) but not out of one-for-one pairing.
+        # The replay kind heading each REPLAY_TWINS row; by default the
+        # highest-tier member of each replay pair, as in the MC fixtures.
+        self.replay_kinds = (
+            frozenset(replay_kinds)
+            if replay_kinds is not None
+            else frozenset(
+                a for a, b in self.replay_pairs if self.tier_of[a] > self.tier_of[b]
+            )
+        )
         if not self.replay_pairs <= self.twins | self.edges | {
             (b, a) for a, b in self.edges
         }:
@@ -201,10 +211,12 @@ class Model:
                     if (kinds[f], kinds[g]) not in self.edges:
                         continue
                     if self._replay_pair(kinds[f], kinds[g]) and any(
-                        surv[h] == g and self._replay_pair(kinds[h], kinds[g])
+                        surv[h] == g
+                        and self._replay_pair(kinds[h], kinds[g])
+                        and (kinds[h] == kinds[f] or kinds[g] in self.replay_kinds)
                         for h in gone
                     ):
-                        continue  # a replay twin pairs one for one
+                        continue  # one REPLAY_TWINS row pairs one for one
                     surv2 = (
                         surv if self.mutant == "unrecorded_dedup" else _set(surv, f, g)
                     )
@@ -212,7 +224,25 @@ class Model:
             yield ("policy", kinds, facts, gone, surv, disp, eff, ex, mode)
         elif phase == "policy":
             for f in range(n):
-                if f in gone or disp[f] != "none":
+                if f in gone or disp[f] not in ("none", "reclassified"):
+                    continue
+                # Acknowledgments run after reclassification, which leaves the
+                # record gating: a reclassified finding can still be
+                # acknowledged or accepted at its effective verdict.
+                eligible = mode == "accept" and eff[f] in ACCEPTABLE_RANKS
+                for mark in ("accepted",) if eligible else ("acknowledged",):
+                    yield (
+                        phase,
+                        kinds,
+                        facts,
+                        gone,
+                        surv,
+                        _set(disp, f, mark),
+                        eff,
+                        ex,
+                        mode,
+                    )
+                if disp[f] != "none":
                     continue
                 disp2 = (
                     disp
@@ -236,22 +266,6 @@ class Model:
                         surv,
                         _set(disp, f, "reclassified"),
                         _set(eff, f, r),
-                        ex,
-                        mode,
-                    )
-                # Under breaks: accept, acknowledging an acceptable break IS
-                # accepting it (disposition_acknowledgment): it cannot stay
-                # acknowledged-and-gating.
-                eligible = mode == "accept" and eff[f] in ACCEPTABLE_RANKS
-                for mark in ("accepted",) if eligible else ("acknowledged",):
-                    yield (
-                        phase,
-                        kinds,
-                        facts,
-                        gone,
-                        surv,
-                        _set(disp, f, mark),
-                        eff,
                         ex,
                         mode,
                     )

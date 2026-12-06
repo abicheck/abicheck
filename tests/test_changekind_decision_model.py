@@ -2,7 +2,7 @@
 
 The BFS (``check_changekind_decision.py``) is an independent transcription of
 the TLA+ spec. Pinned here: the MC subset's constants match the registry, the
-reachable state count matches TLC's (321956 for ChangeKindDecision_ok.cfg),
+reachable state count matches TLC's (1056212 for ChangeKindDecision_ok.cfg),
 every seeded mutant is caught by the invariant it targets, and every real fold
 edge passes the model on its own.
 """
@@ -48,7 +48,7 @@ def test_mc_subset_constants_are_the_registry_values() -> None:
 
 def test_mc_subset_holds_with_tlc_state_count() -> None:
     n, inv, _ = chk.mc_model("none").check()
-    assert (n, inv) == (321956, None)
+    assert (n, inv) == (1056212, None)
 
 
 @pytest.mark.parametrize(
@@ -139,7 +139,17 @@ def test_tla_fixture_is_the_python_fixture_edge_for_edge() -> None:
     text = (_PATH.parent / "MC_ChangeKindDecision.tla").read_text()
     assert _tla_pairs(text, "MCEdges") == chk.MC_EDGES
     assert _tla_pairs(text, "MCTwins") == chk.MC_TWINS
+    assert re.search(r"^MCWeakEdges == MCEdges \\cup", text, re.M)
     assert _tla_pairs(text, "MCWeakEdges") | chk.MC_EDGES == chk.MC_WEAK_EDGES
+    tier_cases = dict(
+        re.findall(
+            r'k = "(\w+)"\s*->\s*(\d)', text.split("MCTierOf ==")[1].split("\n")[0]
+        )
+    )
+    tier_other = int(re.search(r"MCTierOf ==.*OTHER\s*->\s*(\d)\]", text).group(1))
+    assert {
+        k: int(tier_cases.get(k, tier_other)) for k in chk.MC_VERDICT
+    } == chk.MC_TIER
     cases = dict(re.findall(r'k = "(\w+)"\s*->\s*(\d)', text.split("MCTierOf")[0]))
     other = int(re.search(r"OTHER\s*->\s*(\d)\]", text).group(1))
     tla_verdict = {k: int(cases.get(k, other)) for k in chk.MC_VERDICT}
@@ -167,8 +177,11 @@ def test_only_breaks_accept_lifts_an_acknowledged_break_off_the_gate(mode: str) 
                 done = next(u for u in m.successors(t) if u[0] == "done")
                 expected = 0 if t[5][0] == "accepted" else rank
                 assert done[7] == chk.LEGACY_EXIT[expected]
+    # Independent oracle: API_BREAK (3) and BREAKING (4) are the acceptable
+    # ranks, and every nonzero rank must get a disposition.
+    assert set(marks) == {r for r in set(chk.MC_VERDICT.values()) if r}
     for rank, seen in marks.items():
-        acceptable = mode == "accept" and rank in chk.ACCEPTABLE_RANKS
+        acceptable = mode == "accept" and rank in {3, 4}
         assert seen == ({"accepted"} if acceptable else {"acknowledged"})
     assert set(marks) >= {1, 3, 4}
 
@@ -240,5 +253,26 @@ def test_every_replay_twin_fold_is_one_for_one_in_the_catalog_model() -> None:
     for d, s in chk.replay_twin_edges():
         m = chk.catalog_pair_model(d, s)
         assert (d, s) in m.replay_pairs  # RESTATEMENTS entries included
+        if d != s:  # a self-pair is an exact-copy fold, not a replay row
+            assert _most_folds_into_one(m, (d, d, s)) == 1
         checked += 1
     assert checked
+
+
+def test_replay_rows_pair_one_for_one_each_on_its_own() -> None:
+    """Two copies of one REPLAY_TWINS row cannot both fold into one survivor;
+    copies from two different rows each fold into it (review)."""
+    edges = {("a", "g"), ("b", "g")}
+    tiers = {"a": 1, "b": 1, "g": 1}
+    verdict = {"a": 4, "b": 4, "g": 4}
+    m = chk.Model(
+        3,
+        verdict,
+        edges,
+        tier_of=tiers,
+        twins=edges,
+        replay_pairs={q for e in edges for q in (e, e[::-1])},
+        replay_kinds=set(),
+    )
+    assert _most_folds_into_one(m, ("a", "a", "g")) == 1
+    assert _most_folds_into_one(m, ("a", "b", "g")) == 2

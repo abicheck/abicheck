@@ -475,7 +475,7 @@ jobs:
             -metadir "${RUNNER_TEMP}/ckd-$1" -config "ChangeKindDecision_$1.cfg" MC_ChangeKindDecision.tla 2>&1 || true; }
           out="$(tlc ok)"; echo "$out" | tail -3
           grep -q 'No error has been found' <<<"$out"
-          grep -q ' 321956 distinct states found' <<<"$out"
+          grep -q ' 1056212 distinct states found, 0 states left on queue' <<<"$out"
           for pair in weak:SeverityPreserved unrecorded:NoSilentLoss silent:NoSilentLoss \
                       facts:PolicyDoesNotChangeFacts exit:ExitMatchesVerdict \
                       escalate:EvidenceMonotone lower:TwinVerdictEqual; do

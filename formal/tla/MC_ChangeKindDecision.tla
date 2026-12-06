@@ -39,6 +39,8 @@ MCTierOf == [k \in MCKinds |-> CASE k = "constexpr_value_changed" -> 2 [] OTHER 
 MCTwins == {<<"constexpr_value_changed", "constant_changed">>,
             <<"constant_changed", "constexpr_value_changed">>}
 
+MCReplayKinds == {"constexpr_value_changed"}
+
 MCEscVerdictOf == [MCVerdictOf EXCEPT !["constexpr_value_changed"] = 4]
 MCEscEdges == (MCEdges \ {<<"constexpr_value_changed", "constant_changed">>})
                 \cup {<<"constant_changed", "constexpr_value_changed">>}
