@@ -233,9 +233,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.extract.unparseable_header_fallback::pool::_probe_remaining->BudgetedExecutor": "UNCOVERED: parallel half-probes of an unparseable-header run; reference parity (exclusions == one-header-per-round loop) is held by tests/test_unparseable_header_round_bounds.py with a mocked frontend",
     "abicheck.extract.unparseable_header_fallback::pool::_confirm_in_context->BudgetedExecutor": "UNCOVERED: in-context re-check of probe-blamed headers; reference parity is held by tests/test_unparseable_header_round_bounds.py with a mocked frontend",
     "abicheck.extract.headers.manifest::pool::_run_tu_fragments->BudgetedExecutor": "UNCOVERED: per-TU pool of a --dump-manifest dump; needs a manifest + castxml",
-    # The one pool behind the environment-matrix probes and, since #1425,
-    # every L5 clang graph pass (buildsource/l5_ast_pass.run_ast_passes) --
-    # it replaced the six per-extractor ``extract_from_build`` pools.
+    # The environment-matrix probe pool; since #1425 also every L5 clang graph pass.
     "abicheck.parallel_probe::pool::run_parallel_probes->BudgetedExecutor": "UNCOVERED: environment-matrix probes (--probe-matrix) and the shared L5 clang AST passes; needs a probe matrix or a compile database + clang",
     "abicheck.workflows.dump.header_graph_prefetch::pool::prefetch_header_graph_ast->BudgetedExecutor": _NEEDS_L5,
     "abicheck.model.target_isa::memoized::parse_producer_target_isa": "UNCOVERED: pure parse of a producer string or note tokens; no reference-mode bypass cell applies. Equivalence is pinned by tests/unit/extract/test_target_isa_producer.py hand-written oracles",
@@ -494,8 +492,7 @@ def _memo_cell(
     if cache_root is not None:
         DiskCacheSpy().install(monkeypatch, cache_root("reference"))
     reference = _run(*args)
-    # Engagement: optimized run hit real caches; reference run never touched
-    # one, and called through every bypass this cell claims in COVERAGE.
+    # Optimized run hit real caches; reference run hit none and took every claimed bypass.
     assert optimized_hits > 0
     assert all(h + m == 0 for h, m in cache_info_totals(objs).values()), (
         "a real functools cache was consulted in reference mode"
@@ -528,8 +525,7 @@ def test_single_pair_memo_bypass_matches_default(
     ref = ReferenceMode()
     ref.install(monkeypatch, _memo_sites())
     reference = _run(*args)
-    # The single-pair path shares the release cell's memos; reference mode
-    # must have bypassed at least the comparison-scoped ones.
+    # Single-pair path shares the release memos; reference mode bypasses the comparison-scoped ones.
     assert ref.calls.get("abicheck.model.comparison_memo::scoped_cache::_MEMO")
     _assert_same(optimized, reference, "single_pair.memo")
 
