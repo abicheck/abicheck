@@ -422,6 +422,4 @@ jobs:
       - name: Install pinned AdaptiveCpp
         run: scripts/install_adaptivecpp.sh "$RUNNER_TEMP/acpp" >> "$GITHUB_PATH"
       - name: Real-compiler SYCL tests
-        env:
-          ABICHECK_MIN_EXECUTED: '20'
-        run: python -m pytest -q -n auto -m integration tests/test_sycl_icpx.py tests/test_sycl_acpp.py
+        run: python scripts/verify.py --profile full --only sycl --require-complete

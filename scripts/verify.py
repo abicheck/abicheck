@@ -637,6 +637,26 @@ STEPS: tuple[Step, ...] = (
         description="MSVC + PDB end-to-end (Windows, cl.exe on PATH)",
     ),
     Step(
+        # Real DPC++ (icpx) and AdaptiveCpp (acpp) builds of SYCL edits, run
+        # by integration.yml's sycl-dpcpp job after scripts/install_dpcpp.sh
+        # and scripts/install_adaptivecpp.sh.
+        "sycl",
+        _py(
+            "pytest",
+            "tests/test_sycl_icpx.py",
+            "tests/test_sycl_acpp.py",
+            "-m",
+            "integration",
+            "-n",
+            "auto",
+            "--tb=short",
+        ),
+        frozenset({FULL}),
+        env_defaults={"ABICHECK_MIN_EXECUTED": "20"},
+        precondition=_need_bins("icpx", "acpp"),
+        description="Real-compiler SYCL lane (DPC++ icpx, AdaptiveCpp acpp)",
+    ),
+    Step(
         # Marker-scoped over all of tests/ (not a hardcoded file list): matches
         # `pixi run -e parity test-libabigail` — a hardcoded list silently misses
         # any file added later that also carries @pytest.mark.libabigail (this

@@ -1068,6 +1068,7 @@ _INTEGRATION_WORKFLOW_STEPS = {
     "libabigail-parity",
     "abicc-parity",
     "demo-libz",
+    "sycl",
 }
 
 
