@@ -356,7 +356,7 @@ class _Run:
 def _explicit_facts(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, text: str, run: _Run
 ) -> object:
-    import abicheck.extract.headers.clang.backend as cb
+    import abicheck.extract.headers.clang.explicit_instantiation_pass as cb
 
     monkeypatch.setattr(cb, "_resolve_clang_system_includes", lambda *a, **k: ())
     monkeypatch.setattr(

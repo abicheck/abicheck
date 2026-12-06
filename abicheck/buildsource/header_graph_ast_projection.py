@@ -322,6 +322,7 @@ def parse_header_groups_bisecting(
     errors: tuple[type[BaseException], ...],
     *,
     known_failed: Sequence[_H] = (),
+    probe: Callable[[list[_H]], object] | None = None,
 ) -> tuple[list[HeaderGraphAstProjection], list[_H]]:
     """Parse *headers* in groups, halving any group whose parse raises.
 
@@ -339,6 +340,13 @@ def parse_header_groups_bisecting(
     shared include closure (18 parses, 3.75 GB of AST JSON, on oneDNN's
     SYCL headers). Only when that group fails too -- the diagnostics missed
     a header -- does the bisect run, over the rest.
+
+    *probe*, when given, answers the bisect's questions instead of *parse*:
+    it raises one of *errors* exactly when *parse* would, but builds nothing
+    (a ``-fsyntax-only`` run against a full AST dump). The groups it passes
+    are then parsed as one, again one parse instead of one per group. Should
+    that parse still fail where the probe did not, each group is parsed (and
+    if need be bisected) on its own, which is the answer without a probe.
     """
     parts: list[HeaderGraphAstProjection] = []
     failed: list[_H] = []
@@ -359,12 +367,15 @@ def parse_header_groups_bisecting(
     mid = len(items) // 2
     pending = [items[:mid], items[mid:]]
     order = {h: i for i, h in enumerate(headers)}
-    placed: list[tuple[int, HeaderGraphAstProjection]] = []
+    placed: list[tuple[int, Any]] = []  # projections, or probed groups
     lost: list[_H] = []
 
-    def attempt(group: list[_H]) -> HeaderGraphAstProjection | None:
+    def attempt(group: list[_H]) -> object | None:
         try:
-            return parse(group)
+            if probe is None:
+                return parse(group)
+            probe(group)
+            return group  # parsed once, below, with every other passing group
         except errors:
             return None
 
@@ -392,9 +403,26 @@ def parse_header_groups_bisecting(
             pending = nxt
     # Header order, as the serial depth-first walk produced: the merge keeps
     # the first declaring file, so part order is part of the result.
-    parts += [part for _i, part in sorted(placed, key=lambda p: p[0])]
+    ordered = [part for _i, part in sorted(placed, key=lambda p: p[0])]
     failed += sorted(lost, key=order.__getitem__)
-    return parts, failed
+    if probe is None:
+        return parts + ordered, failed
+    groups: list[list[_H]] = ordered
+    if not groups:
+        return parts, failed
+    try:
+        return [*parts, parse([h for g in groups for h in g])], failed
+    except errors:
+        pass
+    late: list[_H] = []
+    for group in groups:
+        try:
+            parts.append(parse(group))
+        except errors:
+            more, lost_alone = parse_header_groups_bisecting(group, parse, errors)
+            parts += more
+            late += lost_alone
+    return parts, sorted([*failed, *late], key=order.__getitem__)
 
 
 def _bisect_jobs() -> int:

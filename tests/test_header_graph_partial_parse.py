@@ -232,7 +232,7 @@ def test_recovery_parses_run_with_streaming_prune_suppressed(
 
     monkeypatch.setattr(clang_backend, "clang_header_dump", fake_dump)
     acquire_header_graph_ast([good, bad], [], "c++", None)
-    assert len(prune_seen) == 3  # batch + two halves
+    assert len(prune_seen) == 4  # batch, two probed halves, one parse of the good
     assert all(prune_seen)
 
 
