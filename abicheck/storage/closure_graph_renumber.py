@@ -27,6 +27,8 @@ graph's ``to_dict`` form and decode that -- so the two cannot differ.
 
 from __future__ import annotations
 
+import json
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -42,35 +44,41 @@ RewriteFactory = Callable[[list[str]], "Callable[[str], str] | None"]
 _MARKER_HINTS = ("(lambda", "(unnamed", "(anonymous")
 
 
-def _strings(value: Any, out: list[str]) -> None:
-    """Every marker-bearing string of *value*, in document order. A string
-    without a marker hint is never rewritten (every marker pattern starts
-    with one of the hints), so neither the rewrite factory nor the rewrite
-    needs to see it."""
-    if isinstance(value, str):
-        if _hinted(value):
-            out.append(value)
-    elif isinstance(value, dict):
-        for key, item in value.items():
-            if isinstance(key, str) and _hinted(key):
-                out.append(key)
-            _strings(item, out)
-    elif isinstance(value, list | tuple):
-        for item in value:
-            _strings(item, out)
+#: Every marker spelling, as it appears inside a JSON string token. JSON's
+#: structure has no parentheses, so a match always lies inside a string.
+_MARKER_RE = re.compile(r"\((?:lambda|unnamed|anonymous)")
 
 
-def _rewrite(value: Any, fn: Callable[[str], str]) -> Any:
-    if isinstance(value, str):
-        return fn(value)
-    if isinstance(value, dict):
-        return {
-            (fn(k) if isinstance(k, str) else k): _rewrite(v, fn)
-            for k, v in value.items()
-        }
-    if isinstance(value, list | tuple):
-        return [_rewrite(item, fn) for item in value]
-    return value
+def _escaped(text: str, pos: int) -> bool:
+    """Whether the ``"`` at *pos* is escaped (an odd backslash run before it)."""
+    run = 0
+    while pos - run > 0 and text[pos - run - 1] == "\\":
+        run += 1
+    return run % 2 == 1
+
+
+def _marker_spans(text: str) -> list[tuple[int, int]]:
+    """``(start, end)`` of every JSON string token in *text* that holds a
+    marker hint, in document order, each once. A string without a hint is
+    never rewritten (every marker pattern starts with one), so neither the
+    rewrite factory nor the rewrite needs to see it."""
+    spans: list[tuple[int, int]] = []
+    last_end = -1
+    for match in _MARKER_RE.finditer(text):
+        pos = match.start()
+        if pos < last_end:
+            continue
+        # No unescaped quote can sit between a token's opening quote and the
+        # hint, so the nearest unescaped quote on each side bounds the token.
+        start = text.rfind('"', 0, pos)
+        while _escaped(text, start):
+            start = text.rfind('"', 0, start)
+        end = text.find('"', pos)
+        while _escaped(text, end):
+            end = text.find('"', end + 1)
+        spans.append((start, end + 1))
+        last_end = end + 1
+    return spans
 
 
 def _hinted(text: str) -> bool:
@@ -108,11 +116,13 @@ def renumber_graph(graph: Any, make_rewrite: RewriteFactory) -> Any:
     Never mutates *graph*."""
     if graph is None or not hasattr(graph, "to_dict") or not _may_hold(graph):
         return graph
-    document = graph.to_dict()
-    strings: list[str] = []
-    _strings(document, strings)
-    if not strings:
+    # Walked as JSON text, the graph's storage form, so the search and the
+    # splice run in C; a stored graph already took this round trip.
+    text = json.dumps(graph.to_dict(), ensure_ascii=False)
+    spans = _marker_spans(text)
+    if not spans:
         return graph
+    strings = [json.loads(text[a:b]) for a, b in spans]
     make = make_rewrite(strings)
     if make is None:
         return graph
@@ -120,7 +130,14 @@ def renumber_graph(graph: Any, make_rewrite: RewriteFactory) -> Any:
     changed = {s: new for s in dict.fromkeys(strings) if (new := make(s)) != s}
     if not changed:
         return graph
-    rewritten = _rewrite(document, lambda text: changed.get(text, text))
+    pieces: list[str] = []
+    cursor = 0
+    for (a, b), old in zip(spans, strings, strict=True):
+        if old in changed:
+            pieces += (text[cursor:a], json.dumps(changed[old], ensure_ascii=False))
+            cursor = b
+    pieces.append(text[cursor:])
+    rewritten = json.loads("".join(pieces))
     # Content-derived: recomputed from the renumbered nodes and edges.
     rewritten.pop("graph_id", None)
     rewritten.pop("indexes", None)

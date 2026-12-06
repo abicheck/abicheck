@@ -150,7 +150,15 @@ def _reference_renumber(graph, make_rewrite):
     """The rewrite before it skipped marker-free strings: every string of
     the document goes to the factory and through the rewrite, and the
     result is compared whole."""
-    from abicheck.storage.closure_graph_renumber import _rewrite
+
+    def _rewrite(v, fn):
+        if isinstance(v, str):
+            return fn(v)
+        if isinstance(v, dict):
+            return {fn(k): _rewrite(x, fn) for k, x in v.items()}
+        if isinstance(v, list | tuple):
+            return [_rewrite(x, fn) for x in v]
+        return v
 
     document = graph.to_dict()
     strings: list[str] = []
@@ -191,6 +199,11 @@ def test_rewriting_only_marker_strings_matches_rewriting_every_string(seed) -> N
         "(unnamed struct at /x/c.h:4:2)",
         "(anonymous namespace)",
         "f<(lambda:a.h:3:5), (lambda:a.h:7:1)>",
+        # JSON escapes around and inside a marker-bearing string.
+        'q\\"(lambda:a.h:3:5)\\"',
+        "back\\\\(lambda:a.h:3:5)\\\\",
+        'x\\\\"(unnamed struct at /x/c.h:4:2)',
+        "unicode \u00e9 (lambda:a.h:3:5)\nline",
     ]
     nodes = [
         GraphNode(
