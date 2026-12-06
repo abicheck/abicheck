@@ -576,6 +576,18 @@ per-item status in the
 **Status (2026-11-06): PARTIAL.** The catalog's frontend kind-parity gate (`tests/catalog_kind_parity.py`) found castxml and clang reporting different kinds for one case in both native lanes, beyond the differences already attributed to a named gap (template defaults, case85 instantiation kind, record naming, implicit specializations). Fixed at extractor generation 43: clang now records a builtin-typed variable's natural alignment (case11 `var_alignment_changed`, case39 `exported_object_alignment_reduced`) and counts a parameter's pointer depth through a typedef (case73 `param_pointer_level_changed`); the DWARF/header dedup folds `long int` to `long` (case40 `struct_field_type_changed`). Traced backend limits, each declared with a `TRACED` reason: implicit special members (castxml emits every implicit member, clang's AST only the ones Sema declared: case68, 69, 107, 174, 28, 30); castxml 0.7 drops a `= delete`d member (case38); clang's function type carries no desugared return type (case73 `return_pointer_level_changed`); clang's scope-relative field spellings miss the DWARF dedup (case126). castxml's XML carries no record data size (dsize); since 2026-11-14 the castxml backend derives it from the Itanium POD-for-layout rule (`extract/headers/castxml/data_size.py`), leaving it unknown where compilers disagree, so `tail_padding_reuse_changed` runs on castxml snapshots too (case43); clang reporting `std::size_t` as an STL type by value (case17) was a false positive, fixed. Still untraced, declared with an `UNEXPLAINED:` reason: clang-only `struct_field_type_changed` (case187), `typedef_base_changed`/`type_removed` (case55, 80), `standard_layout_lost` (case203), `exported_not_public` (case105), `public_surface_shrank` (case108), `header_only_function_params_changed` (case122), `tail_padding_reuse_changed` (case72), `declaration_moved` (case229), `func_return_changed` (case28); castxml-only `overload_set_rerouted` (case78, 86), `abi_equivalent_type_changed` (case28), case80's implicit-member and `struct_field_type_changed` set, and `public_reachability_changed` (case72 build-source). `false-clean` — the same headers can yield a finding on one frontend only. Owner: `extract/headers/`.
 <!-- no-canary: the catalog-nightly kind-parity gate fails on each declaration once it goes stale -->
 
+#### A compiler configuration file's content is not part of the extraction profile (2026-12-05)
+
+**Status (2026-12-05): OPEN.** `compiler_sha256` hashes the compiler binary
+only; a clang/icpx `Configuration file:` is recorded by path, not content. Two
+snapshots dumped with the same binary and the same config path but an edited
+config (for example one adding `-fpack-struct=1`) read as comparable. This held
+before relocated installs were accepted and still does; the relocation
+carve-out only requires the config path to stay inside the moved install tree.
+The fix is a digest of the effective configuration (or option set) in the
+extraction profile, compared on both sides.
+<!-- no-canary: missing profile field; nothing to assert until it exists -->
+
 ### False-positive risk
 
 #### A Mach-O weak copy of a C++ runtime symbol is not bound by its weak flag, so it gates as a name-only finding (2026-11-19)

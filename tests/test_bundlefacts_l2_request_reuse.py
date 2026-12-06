@@ -201,7 +201,7 @@ class _AcquisitionCounters:
         real_run = dumper_cache.run_ast_acquisition
         real_elf = bundle.parse_elf_metadata
 
-        def wrapped(backend, key, producer, group=None):
+        def wrapped(backend, key, producer, group=None, witness=None):
             """Count the request, then the producer run it actually caused.
 
             *group* is forwarded verbatim: it is what keeps the AST root
@@ -216,7 +216,7 @@ class _AcquisitionCounters:
                 self.producer_runs[(backend, key)] += 1
                 return producer()
 
-            return real_run(backend, key, counted_producer, group=group)
+            return real_run(backend, key, counted_producer, group, witness)
 
         def wrapped_elf(path, *args, **kwargs):
             """Count an ELF parse made by bundle-topology assembly."""

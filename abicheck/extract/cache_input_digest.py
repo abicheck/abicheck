@@ -45,6 +45,9 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 import abicheck.deadline as deadline
@@ -54,8 +57,10 @@ from .cache_header_scan import iter_cache_input_rel_parts
 
 __all__ = [
     "compiler_search_dirs",
+    "excluding_run_outputs",
     "env_include_material",
     "file_digest",
+    "root_digest",
     "flush_digest_store",
     "parse_include_search_dirs",
     "search_dirs_material",
@@ -63,6 +68,36 @@ __all__ = [
 ]
 
 _LOCK = threading.Lock()
+
+#: Absolute paths this run writes and so can never be one of its parses'
+#: inputs (:func:`excluding_run_outputs`).
+_RUN_OUTPUTS: ContextVar[frozenset[str]] = ContextVar(
+    "abicheck_run_outputs", default=frozenset()
+)
+
+
+@contextmanager
+def excluding_run_outputs(paths: Iterable[Path | str | None]) -> Iterator[None]:
+    """Leave *paths* -- the files this run is about to write -- out of every
+    :func:`tree_digest` taken inside the block.
+
+    A dump's ``-o`` file often sits under an include root (the header's own
+    directory is one), and it is rewritten each run with a new
+    ``created_at``. Hashed into the key, it made every cache entry
+    unreachable: each run's key named the previous run's output. The file
+    is written after the parse, so it is never an input of it; if a header
+    did ``#include`` it, the parse's dependency manifest still records and
+    verifies it, so leaving it out of the key cannot serve a stale entry.
+    """
+    absolute = frozenset(
+        os.path.abspath(os.fspath(p)) for p in paths if p is not None and str(p) != "-"
+    )
+    token = _RUN_OUTPUTS.set(_RUN_OUTPUTS.get() | absolute)
+    try:
+        yield
+    finally:
+        _RUN_OUTPUTS.reset(token)
+
 
 #: ``path -> (stat signature, digest)``. Process-wide: the signature check makes
 #: a stale entry unreachable, so the memo never needs a run scope to be correct.
@@ -179,6 +214,47 @@ def tree_digest(root: Path | str) -> str:
     digest is a property of the tree's content, and the caller decides
     whether the root's own spelling is part of its key.
     """
+    return _tree_digest(root, listing_only=frozenset())
+
+
+#: Suffixes whose files enter :func:`root_digest` by name only. Their content
+#: is never read by a header-reading Python pass (those walk
+#: ``CACHE_HEADER_SUFFIXES``); a parse that ``#include``s one records it in
+#: the entry's dependency manifest, which validates its content instead.
+_LISTED_ONLY_SUFFIXES = frozenset(
+    ".json .zst .gz .xz .bz2 .zip .log .txt .md .html .xml .sarif .csv .o .obj "
+    ".a .so .dll .dylib .lib .pdb .pyc .tmp .lock".split()
+)
+
+
+def root_digest(root: Path | str) -> str:
+    """Key material for a project include root (ADR-062 D11, 2026-12 note).
+
+    Like :func:`tree_digest` -- every file's relative path, so a file that
+    appears or disappears still changes the key -- except that a file with
+    a suffix in :data:`_LISTED_ONLY_SUFFIXES` enters by name only. Reports,
+    logs and snapshots written beside the headers (a ``compare -o``, a
+    ``dump -o`` of an earlier run) then no longer change the key each time
+    they are rewritten. A parse that did read such a file lists it in its
+    depfile, so the entry's dependency manifest validates it; a parse with
+    no depfile records this root's full :func:`tree_digest` instead
+    (:class:`~.cache_dep_manifest.ParseDeps`'s no-depfile witness).
+    """
+    return _tree_digest(root, listing_only=_LISTED_ONLY_SUFFIXES)
+
+
+def content_tree_digest(root: Path | str) -> str:
+    """:func:`tree_digest` with every file's content, run outputs included.
+
+    For a dependency manifest that must witness everything a parse could
+    have read (no depfile said which): a run's own output rewritten under
+    a root is exactly such a file when a header includes it."""
+    return _tree_digest(root, listing_only=frozenset(), honor_outputs=False)
+
+
+def _tree_digest(
+    root: Path | str, *, listing_only: frozenset[str], honor_outputs: bool = True
+) -> str:
     p = Path(root)
     try:
         if p.is_file():
@@ -195,13 +271,24 @@ def tree_digest(root: Path | str) -> str:
     base = os.fspath(p)
     sep = os.sep
     join = os.path.join
+    # A run's own output keeps its *name* in the digest (its appearance can
+    # change what `__has_include` selects) but not its rewritten content.
+    outputs = _RUN_OUTPUTS.get() if honor_outputs else frozenset()
+    absolute_base = os.path.abspath(base) if outputs else base
+    splitext = os.path.splitext
     for parts in children:
         h.update(sep.join(parts).encode("utf-8", "surrogateescape"))
         h.update(b"\x00")
+        if outputs and join(absolute_base, *parts) in outputs:
+            h.update(b"output\x00")
+            continue
+        if listing_only and splitext(parts[-1])[1].lower() in listing_only:
+            h.update(b"listed\x00")
+            continue
         h.update(_marked_digest(join(base, *parts)).encode())
         h.update(b"\x00")
     flush_digest_store()
-    return "dir:" + h.hexdigest()
+    return ("root:" if listing_only else "dir:") + h.hexdigest()
 
 
 def parse_include_search_dirs(stderr: str) -> list[str]:

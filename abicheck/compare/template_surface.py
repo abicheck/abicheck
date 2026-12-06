@@ -508,7 +508,21 @@ def qualified_name_table(snap: AbiSnapshot) -> dict[int, str]:
     """
 
     def build() -> dict[int, str]:
+        from ..demangle import demangle_batch
+
         decls = snap.declarations
+        # One c++filt run for the whole table, as `_reconcile` does: built
+        # before any reconciliation warmed the cache, each first-time name
+        # cost its own process (7,500 on a 2,500-class library, ~6% of the
+        # compare).
+        pending = [
+            d.mangled
+            for group in (decls.functions, decls.variables)
+            for d in group
+            if d.mangled
+        ]
+        if pending:
+            demangle_batch(pending)
         return {
             id(d): qualified_declaration_name(d.name, d.mangled)
             for group in (decls.functions, decls.variables)

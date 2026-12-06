@@ -253,7 +253,7 @@ def _reencode(key: str, work: Path) -> bytes:
             save_bundle_facts(facts, out / "x.json")
             return (out / "x.json").read_bytes()
         save_bundle_facts(facts, out / "x.zip", format="archive")
-        return (out / "x.zip").read_bytes()
+        return _archive_content(out / "x.zip")
     if sample == "package":
         return _tree_bytes(_repackage(key, work))
     snapshot = _as_stored(snapshot_from_dict(read_json_document(path)), key)
@@ -263,8 +263,29 @@ def _reencode(key: str, work: Path) -> bytes:
 def _frozen_bytes(sample: str, path: Path) -> bytes:
     if sample == "package":
         return _tree_bytes(path)
+    if sample == "g40_archive":
+        return _archive_content(path)
     raw = path.read_bytes()
     return gzip.decompress(raw) if path.suffix == ".gz" else raw
+
+
+def _archive_content(path: Path) -> bytes:
+    """A G40 archive's members by name with each blob decompressed: its
+    content, without the zstd envelope (a blob's name already hashes its
+    decoded payload), just as a ``.gz`` container is compared without gzip's.
+    The compression level is a storage detail (ADR-059), not an encoder."""
+    import zipfile
+
+    import zstandard
+
+    parts = []
+    with zipfile.ZipFile(path) as archive:
+        for name in sorted(archive.namelist()):
+            data = archive.read(name)
+            if name.endswith(".zst"):
+                data = zstandard.ZstdDecompressor().decompress(data)
+            parts.append(name.encode() + b"\0" + data + b"\0")
+    return b"".join(parts)
 
 
 def _tree_bytes(root: Path) -> bytes:

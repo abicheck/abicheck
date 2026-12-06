@@ -59,7 +59,7 @@ permissions:
 
 jobs:
   integration:
-    name: integration (${{ matrix.os }}${{ matrix.shard && format(', shard {0}/3', matrix.shard) || '' }})
+    name: integration (${{ matrix.os }}${{ matrix.shard && format(', shard {0}/4', matrix.shard) || '' }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 55
     permissions:
@@ -85,6 +85,11 @@ jobs:
       # 2 hit the 40-min cancel on main (44592009546, 44555163422,
       # 44477956683). A third shard, with weights refreshed from that run's
       # durations, puts each shard back near 24 min.
+      # Three stopped fitting by 2026-12: run 47512119557 measured 473
+      # worker-minutes (the recorded weights summed to 325), and shard 1 hit
+      # the 47-min step timeout at 94%, as on main (47466023837's sibling at
+      # 06:23). A fourth shard, with weights refreshed from the job logs of
+      # 47466023837, puts each shard near 30 min.
       matrix:
         include:
           - os: ubuntu-24.04
@@ -93,6 +98,8 @@ jobs:
             shard: 2
           - os: ubuntu-24.04
             shard: 3
+          - os: ubuntu-24.04
+            shard: 4
           - os: macos-latest
           - os: windows-latest
     steps:
@@ -198,7 +205,7 @@ jobs:
           # The edit corpus's PR tier writes one coverage record per cell
           # (abiforge/coverage.py); the next step reports them.
           ABICHECK_EDIT_CORPUS_COVERAGE_DIR: edit-corpus-coverage
-          PYTEST_ADDOPTS: -n auto --dist worksteal --shard=${{ matrix.shard }}/3 --shard-weights=tests/shard_weights_integration.json --cov=abicheck --cov-report=xml:coverage-integration.xml -v -o faulthandler_timeout=420
+          PYTEST_ADDOPTS: -n auto --dist worksteal --shard=${{ matrix.shard }}/4 --shard-weights=tests/shard_weights_integration.json --cov=abicheck --cov-report=xml:coverage-integration.xml -v -o faulthandler_timeout=420
           SHARD: ${{ matrix.shard }}
         run: |
           # The shard marker is written here, once the test command has
@@ -246,7 +253,7 @@ jobs:
           # only when a corpus cell ran.
           if find edit-corpus-coverage -type f ! -name 'shard-*.done' 2>/dev/null | grep -q .; then
             python -m abiforge.coverage report edit-corpus-coverage \
-              --title "Edit corpus PR-tier coverage (shard ${SHARD}/3)" \
+              --title "Edit corpus PR-tier coverage (shard ${SHARD}/4)" \
               --summary "$GITHUB_STEP_SUMMARY"
           fi
       - name: Upload edit corpus coverage records
@@ -302,18 +309,18 @@ jobs:
       - name: libabigail parity
         # Marker-scoped, and the step sets its own ABICHECK_MIN_EXECUTED.
         # This tail (libabigail, ABICC, libz demo) runs on one Linux shard (the last).
-        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 3
+        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 4
         run: python scripts/verify.py --profile full --only libabigail-parity --require-complete
       - name: ABICC parity
         # Native `compare` verdicts against the real abi-compliance-checker;
         # the step sets its own ABICHECK_MIN_EXECUTED.
-        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 3
+        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 4
         run: python scripts/verify.py --profile full --only abicc-parity --require-complete
       - name: End-to-end demo (libz)
         # Formerly ci.yml's `e2e` job: the distro libz dumped with its real
         # zlib.h through CastXML, then mutated and classified. The demo takes
         # ~3 s; as its own job it paid a full runner's setup on every PR.
-        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 3
+        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 4
         run: python scripts/verify.py --profile full --only demo-libz --require-complete
       - name: Upload integration coverage to Codecov
         if: ${{ always() && runner.os == 'Linux' }}
@@ -363,8 +370,8 @@ jobs:
           # (No artifact at all leaves no directory: find fails, count is 0.)
           # $(( )) strips the leading blanks BSD `wc -l` pads its count with.
           done_shards=$(( $({ find edit-corpus-coverage -name 'shard-*.done' 2>/dev/null || true; } | wc -l) ))
-          if [ "$done_shards" -lt 3 ]; then
-            echo "::notice::only ${done_shards} of 3 Linux shards finished (cancelled run); the PR-tier floor is not judged"
+          if [ "$done_shards" -lt 4 ]; then
+            echo "::notice::only ${done_shards} of 4 Linux shards finished (cancelled run); the PR-tier floor is not judged"
             exit 0
           fi
           # A shard whose test files hold no corpus cells uploads no records; the

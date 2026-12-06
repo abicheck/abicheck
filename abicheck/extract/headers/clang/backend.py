@@ -356,11 +356,8 @@ def clang_header_dump(
                 _expected_acquisition_key=key,
                 run_ast=run_ast,
             ),
+            cache_dep_manifest.witnessed,
         )
-        # Served from the request's table, a result names its dependencies
-        # only through the entry it was stored as.
-        served = _entry_path(acquired)
-        cache_dep_manifest.note(cache_dep_manifest.recall(str(served), served))
         return acquired
 
     def _command(
@@ -396,16 +393,17 @@ def clang_header_dump(
             record_import_targets(root, active, command, run_ast, manifest)
 
     _memoize = resolve_request_memoization(memoize)
+    cache_dep_manifest.take_verified()  # a hit names only what it verified
     _cached_result = load_cached_ast(
         key,
         "clang",
         cached,
         memoize=_memoize,
         on_disk_load=materialize_locations,
-        entry_valid=cache_dep_manifest.entry_valid,
+        entry_gate=cache_dep_manifest.entry_gate,
     )
     if _cached_result is not None:
-        manifest = cache_dep_manifest.recall(str(cached), cached)
+        manifest = cache_dep_manifest.take_verified()
         cache_dep_manifest.note(manifest)
         root = cast("dict[str, Any]", _cached_result)
         _read_probes(root, headers, force_cpp, force_cpp20, system_includes, manifest)
@@ -427,7 +425,8 @@ def clang_header_dump(
     # DPC++ multi-pass driver run is left without one: the full-content
     # fallback stands in.
     parse_deps = cache_dep_manifest.ParseDeps(
-        enabled=not (dpcpp_multi_context or dpcpp_host_context)
+        enabled=not (dpcpp_multi_context or dpcpp_host_context),
+        project_roots=(*headers, *extra_includes, *extra_hash_dirs),
     )
 
     def _run_clang(
@@ -531,7 +530,14 @@ def clang_header_dump(
         _read_probes(root, active_headers, cur_fcpp, cur_fcpp20, cur_sysinc, manifest)
         if identities_stable and _memoize:
             # The graph handoff looks up the original pre-retry key.
-            store_cached_ast(key, "clang", root)
+            # Validated by its own manifest: a retry stored the disk entry
+            # under another key, so the lookup has no entry to check.
+            store_cached_ast(
+                key,
+                "clang",
+                root,
+                still_valid=cache_dep_manifest.VerifiedGate(manifest),
+            )
         return root, resolved_kind, cur_fcpp
     finally:
         parse_deps.close()

@@ -55,6 +55,7 @@ ALLOWLIST: dict[str, str] = {
     "abicheck/extract/cache_dep_manifest.py::_KNOWN": "bounded map of an entry path to the dependency manifest that validated or produced it, so a result served from the shared acquisition table can name its dependencies; a miss falls back to the sidecar on disk and an unknown one makes the dump cache store nothing, so it can only cause a miss, never a hit",
     "abicheck/extract/cache_dep_manifest.py::_JOURNAL": "the manifests noted while a recording is open, read back only as a union that can add dependencies (extra misses), never drop one; cleared when the last recording closes",
     "abicheck/extract/cache_dep_manifest.py::_ACTIVE": "count of open recordings; bookkeeping, not a cache",
+    "abicheck/workflows/dump/cache/background_store.py::_PENDING": "pids of forked cache-store children not yet reaped, kept only so a lookup and the scope exit can wait for them; never read as a cache",
     "abicheck/model/execution_cache.py::_REGISTRY": "the cache wrapper's own registry: one record per cache definition, written at import, never per request",
     "abicheck/model/name_heuristics.py::_REGISTRY": "the name-heuristic registry: one record per heuristic, written by register_name_heuristic at import, never per request or per comparison",
     "abicheck/storage/ast_cache_location.py::_REFERENCE_SCRATCH": "reference mode's scratch-directory list, kept only to delete them at exit; never read as a cache",

@@ -466,7 +466,7 @@ def _domain_segment_to_dict(segment: _DomainScopeSegment) -> dict[str, Any]:
     if isinstance(segment, Namespace):
         return {"kind": "namespace", "name": segment.name}
     if isinstance(segment, Record):
-        return {"kind": "record", "name": segment.name, "access": segment.access}
+        return {"access": segment.access, "kind": "record", "name": segment.name}
     if isinstance(segment, InlineNamespace):
         return {
             "kind": "inline_namespace",
@@ -480,11 +480,12 @@ def _domain_segment_to_dict(segment: _DomainScopeSegment) -> dict[str, Any]:
         # the two `"kind"`-shaped things sharing one document never collide.
         return {
             "kind": "anonymous",
-            "scope_kind": segment.kind,
             "ordinal": segment.ordinal,
+            "scope_kind": segment.kind,
         }
     if isinstance(segment, LocalToFunction):
         return {
+            "block_ordinal": segment.block_ordinal,
             "kind": "local_to_function",
             # Recursive, not a bare string: `owner` is itself a full domain
             # `EntityId` (this module's own docstring on `LocalToFunction`
@@ -492,7 +493,6 @@ def _domain_segment_to_dict(segment: _DomainScopeSegment) -> dict[str, Any]:
             # locals), so it needs the identical typed round trip this
             # function's own caller is providing for the outer entity.
             "owner": domain_entity_id_to_dto(segment.owner),
-            "block_ordinal": segment.block_ordinal,
         }
     raise TypeError(f"unrecognized ScopePath segment type: {type(segment).__name__}")
 
@@ -584,12 +584,14 @@ def domain_entity_id_to_dto(entity_id: _DomainEntityId) -> dict[str, Any]:
     :func:`domain_entity_id_from_dto` can reconstruct the identical domain
     object, not merely some string that happens to describe it.
     """
+    # Keys in sorted order, the canonical form the write path stores, so
+    # `canonical_form_shared` reuses this dict instead of rebuilding it.
     return {
-        "schema_version": DOMAIN_ENTITY_ID_SCHEMA_VERSION,
-        "scope": [_domain_segment_to_dict(segment) for segment in entity_id.scope],
+        "extra": list(entity_id.extra),
         "kind": entity_id.kind.value,
         "leaf_name": entity_id.leaf_name,
-        "extra": list(entity_id.extra),
+        "schema_version": DOMAIN_ENTITY_ID_SCHEMA_VERSION,
+        "scope": [_domain_segment_to_dict(segment) for segment in entity_id.scope],
     }
 
 

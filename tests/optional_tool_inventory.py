@@ -455,9 +455,11 @@ INVENTORY: tuple[ToolLookup, ...] = (
                 "ABICHECK_HEADER_GRAPH_STREAM_MIN_MIB",
                 "ABICHECK_AST_CACHE_MAX_BYTES",
                 "ABICHECK_SNAPSHOT_CACHE_WRITE",
+                "ABICHECK_BACKGROUND_CACHE_WRITE",
                 "ABICHECK_TEMPORARY_SNAPSHOT_DIR",
                 "ABICHECK_SNAPSHOT_MAX_DECODED_BYTES",
                 "ABICHECK_SNAPSHOT_MAX_STORED_BYTES",
+                "ABICHECK_SNAPSHOT_ZSTD_LEVEL",
                 "ABICHECK_REFERENCE_MODE",
             )
         ),

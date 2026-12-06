@@ -28,7 +28,7 @@ from ..._compiler_options import (
 from ...dumper_ast_config_cpp20 import _preprocessed_header_content
 from ...header_utils import drop_include_tokens_duplicating_paths
 from ...storage.tu_parse_store import content_key
-from ..cache_input_digest import env_include_material, tree_digest
+from ..cache_input_digest import env_include_material, root_digest
 from ..castxml_compiler_emulation import (
     castxml_parser_arguments,
     emulated_compiler_command,
@@ -170,9 +170,9 @@ def _cache_key(
     # forced ``-include``/``-imacros``, any suffix) digests as itself; a
     # directory as every file under it, whatever its suffix.
     for p in sorted(str(x.resolve()) for x in headers):
-        h.update(f"header:{p}:{tree_digest(p)}".encode())
+        h.update(f"header:{p}:{root_digest(p)}".encode())
     for inc_dir in sorted(str(x) for x in (*extra_includes, *extra_hash_dirs)):
-        h.update(f"root:{inc_dir}:{tree_digest(inc_dir)}".encode())
+        h.update(f"root:{inc_dir}:{root_digest(inc_dir)}".encode())
     h.update(compiler.encode())
     # Include toolchain parameters so different cross-compilation configs
     # produce distinct cache entries
@@ -288,9 +288,9 @@ def _castxml_store_key(
         f"force_cpp20={force_cpp20}",
     ]
     for header in sorted(str(p.resolve()) for p in headers):
-        parts.append(f"header:{header}:{tree_digest(header)}")
+        parts.append(f"header:{header}:{root_digest(header)}")
     for root in sorted(str(p) for p in (*extra_includes, *extra_hash_dirs)):
-        parts.append(f"root:{root}:{tree_digest(root)}")
+        parts.append(f"root:{root}:{root_digest(root)}")
     if invocation_tool:
         parts.append(
             "invocation="

@@ -28,13 +28,13 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from ..snapshot_io import (
-    ZSTD_LEVEL_BASELINE,
     SnapshotCompression,
     SnapshotWriteResult,
     _atomic_write_bytes,
     resolve_write_compression,
 )
 from .incremental_encode import encode_chunks
+from .zstd_level import baseline_zstd_level
 
 __all__ = ["write_snapshot_text_stream"]
 
@@ -70,7 +70,7 @@ def write_snapshot_text_stream(
     """
     p = Path(path)
     resolved = resolve_write_compression(p, compression)
-    level = zstd_level if zstd_level is not None else ZSTD_LEVEL_BASELINE
+    level = baseline_zstd_level(zstd_level)
 
     digest = hashlib.sha256()
     decoded = 0

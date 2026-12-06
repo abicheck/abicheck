@@ -29,6 +29,7 @@ from elftools.common.exceptions import ELFError
 from elftools.elf.elffile import ELFFile
 from elftools.elf.sections import SymbolTableSection
 
+from .elf_bulk_entries import relocations_of, symbols_of
 from .headers.scope_segments import entity_is_record_member
 
 if TYPE_CHECKING:
@@ -142,7 +143,7 @@ def _read_symbol_values(
             continue
         if section["sh_type"] != "SHT_DYNSYM":
             continue
-        for sym in section.iter_symbols():
+        for sym in symbols_of(section):
             name = sym.name
             if name in values or name not in candidates:
                 continue
@@ -245,7 +246,7 @@ def _read_symbol_bytes(fh: IO[bytes], names: set[str]) -> dict[str, bytes]:
             continue
         if section["sh_type"] != "SHT_DYNSYM":
             continue
-        for sym in section.iter_symbols():
+        for sym in symbols_of(section):
             if sym.name in names and _is_defined_object(sym):
                 defined.setdefault(sym.name, []).append(sym)
     relocated = _relocation_offsets(elf) if defined else []
@@ -278,7 +279,7 @@ def _relocation_offsets(elf: ELFFile) -> list[int]:
     offsets: list[int] = []
     for section in elf.iter_sections():
         if isinstance(section, (RelocationSection, RelrRelocationSection)):
-            offsets.extend(int(rel["r_offset"]) for rel in section.iter_relocations())
+            offsets.extend(int(rel["r_offset"]) for rel in relocations_of(section))
     return sorted(offsets)
 
 

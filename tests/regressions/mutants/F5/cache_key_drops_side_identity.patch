@@ -11,7 +11,7 @@
      # ADR-062 D11: identity is content only. Each header/include input folds
 @@ -513,7 +513,6 @@
              h.update(label + str(inp).encode() + b"\x00")
-             h.update(tree_digest(inp).encode() + b"\x00")
+             h.update(root_digest(inp).encode() + b"\x00")
      # Compiler params
 -    h.update(version.encode())
      h.update(lang.encode())

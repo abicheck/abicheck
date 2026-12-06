@@ -68,11 +68,22 @@ _ast_memoize_scope: contextvars.ContextVar[bool] = contextvars.ContextVar(
 #: -- both worker threads, reintroducing exactly the cross-side steal above.
 class _AstMemoSlot(threading.local):
     value: tuple[str, str, Any] | None = None
+    # The value's own dependency check (its disk entry may be keyed apart).
+    still_valid: Callable[[], bool] | None = None
 
 
 _ast_memo_slot = _AstMemoSlot()
 
 _T = TypeVar("_T")
+#: Runs a producer; returns its result and a check of what that run read.
+Witness = Callable[[Callable[[], _T]], tuple[_T, Callable[[], bool]]]
+
+
+class _Entry(Future[Any]):
+    """A table entry; *gate* is its producer's witness check, if any."""
+
+    gate: Callable[[], bool] | None = None
+
 
 #: Where a header-AST cache entry lives (historical name; owner moved).
 _cache_path = ast_cache_entry_path
@@ -111,11 +122,8 @@ MAX_RETAINED_CONTEXT_GROUPS = 8
 #: ``_entries`` for the life of the request, however long ago its last
 #: consumer finished.
 #:
-#: That is not a small residual. A measured six-member release retained 24
-#: raw roots this way while ``group_stats()`` reported the expected eight
-#: retained groups and sixteen releases -- the bookkeeping was correct and
-#: described the wrong half of the table. Evicting the completed ungrouped
-#: entries took the live root count to eight.
+#: A measured six-member release retained 24 raw roots this way; evicting
+#: the completed ungrouped entries took the live root count to eight.
 #:
 #: Releasing one is safe for the same reason releasing a group is: every
 #: entry here is a pure cache, and a later consumer re-runs the producer
@@ -166,7 +174,7 @@ class AstAcquisitionScope:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._entries: dict[tuple[str, str], Future[Any]] = {}
+        self._entries: dict[tuple[str, str], _Entry] = {}
         #: id -> (object, keys created under it). Insertion order is the LRU
         #: order; a group is refreshed on every use.
         self._groups: dict[int, tuple[Any, set[tuple[str, str]]]] = {}
@@ -393,8 +401,15 @@ class AstAcquisitionScope:
                 self._ungrouped.pop(lookup, None)
 
     def run(
-        self, backend: str, key: str, producer: Callable[[], _T], group: Any = None
+        self,
+        backend: str,
+        key: str,
+        producer: Callable[[], _T],
+        group: Any = None,
+        witness: Witness[_T] | None = None,
     ) -> _T:
+        """*witness* binds the result to a check of what its producer read; a
+        caller served a result that fails it discards it and acquires again."""
         lookup = (backend, key)
         with self._lock:
             if group is not None:
@@ -414,7 +429,7 @@ class AstAcquisitionScope:
                 self._evict_groups_locked(protect=token)
             future = self._entries.get(lookup)
             if future is None:
-                future = Future()
+                future = _Entry()
                 self._entries[lookup] = future
                 owns_production = True
             else:
@@ -434,22 +449,32 @@ class AstAcquisitionScope:
                 # The producer was cancelled because *its* request's dump
                 # failed, not because this waiter gave up. This waiter still
                 # needs the value, so acquire it again as leader or follower.
-                return self.run(backend, key, producer, group=group)
+                return self.run(backend, key, producer, group, witness)
             except FutureTimeoutError:
-                if future.done():
-                    return cast("_T", future.result())
-                # Do not cancel the shared producer: another member may still
-                # need it.  The waiter's own request deadline is nevertheless
-                # authoritative and must bound queue time as well as compiler
-                # time.
-                left_after = deadline.remaining()
-                raise deadline.DeadlineExceeded(
-                    left_after if left_after is not None else 0.0
-                )
-            deadline.check()
+                if not future.done():
+                    # Do not cancel the shared producer: another member may
+                    # still need it. The waiter's own deadline still bounds
+                    # queue time as well as compiler time.
+                    left_after = deadline.remaining()
+                    raise deadline.DeadlineExceeded(
+                        left_after if left_after is not None else 0.0
+                    ) from None
+                result = future.result()
+            else:
+                deadline.check()
+            if future.gate is not None and not future.gate():
+                self.discard_result(backend, key, result)
+                return self.run(backend, key, producer, group, witness)
             return cast("_T", result)
+
+        def _produce() -> _T:
+            if witness is None:
+                return producer()
+            value, future.gate = witness(producer)
+            return value
+
         try:
-            result = produce_ast_once_across_processes(backend, key, producer, group)
+            result = produce_ast_once_across_processes(backend, key, _produce, group)
         except BaseException as exc:
             # Settle with the frames detached, then re-attach them so this
             # caller's re-raise stays diagnosable. Waiters share this one
@@ -460,24 +485,12 @@ class AstAcquisitionScope:
             raise
         future.set_result(result)
         with self._lock:
-            # Retry the bound now that this producer has settled. Admission
-            # alone cannot enforce it: a release fan-out starts many members
-            # at once, so at admission time *every* candidate group can hold
-            # an in-flight Future, nothing is releasable, and the bound is
-            # deliberately exceeded (correctness over size). Without this
-            # retry that overflow persisted until scope exit unless some
-            # later acquisition happened to come along -- so the peak AST
-            # set stayed resident for the whole request, which is precisely
-            # what the bound exists to prevent. `protect` is not passed:
-            # this group's entry is already published, so it is an ordinary
-            # eviction candidate like any other.
+            # Retry both bounds now that this producer has settled: at
+            # admission a release fan-out can have every older candidate in
+            # flight, so nothing was releasable and the peak AST set would
+            # otherwise stay resident for the whole request. This group's
+            # entry is published now, an ordinary candidate (no `protect`).
             self._evict_groups_locked()
-            # Same argument for the ungrouped half, and it matters more
-            # there: a fan-out admits many members at once, so at admission
-            # time every older candidate can still be in flight and nothing
-            # is releasable. Without this retry the raw roots stayed
-            # resident for the whole request -- exactly the accumulation
-            # MAX_RETAINED_RAW_ENTRIES exists to stop.
             self._evict_ungrouped_locked()
         return result
 
@@ -513,7 +526,11 @@ def ast_acquisition_scope() -> Iterator[AstAcquisitionScope]:
 
 
 def run_ast_acquisition(
-    backend: str, key: str, producer: Callable[[], _T], group: Any = None
+    backend: str,
+    key: str,
+    producer: Callable[[], _T],
+    group: Any = None,
+    witness: Witness[_T] | None = None,
 ) -> _T:
     """Run *producer* once per request and effective AST cache key.
 
@@ -547,7 +564,7 @@ def run_ast_acquisition(
     scope = _ast_acquisition_scope.get()
     if scope is None:
         return producer()
-    return scope.run(backend, key, producer, group=group)
+    return scope.run(backend, key, producer, group, witness)
 
 
 def run_ast_acquisition_offering_entry(
@@ -555,6 +572,7 @@ def run_ast_acquisition_offering_entry(
     key: str,
     entry_path: Path | Callable[[_T], Path],
     producer: Callable[[], _T],
+    witness: Witness[_T] | None = None,
 ) -> _T:
     """:func:`run_ast_acquisition` for a producer whose result is ``(ast, ...)``.
 
@@ -575,7 +593,7 @@ def run_ast_acquisition_offering_entry(
         return producer()
 
     while True:
-        result = run_ast_acquisition(backend, key, _tracked)
+        result = run_ast_acquisition(backend, key, _tracked, None, witness)
         if ran or not carries_superseded_ast(result):
             break
         # Served another consumer's derived answer: its `derived_ast_scope`
@@ -684,16 +702,17 @@ def ast_memoize_active() -> bool:
     return _ast_memoize_scope.get()
 
 
-def store_cached_ast(key: str, backend: str, root: Any) -> None:
-    """Memoize an already-parsed AST *root* for (*backend*, *key*) in the
-    calling thread's own pending slot (see :data:`_ast_memo_slot`'s own
-    docstring) -- overwrites whatever this thread's slot already held, if
-    anything (there is at most one legitimate pending handoff at a time)."""
+def store_cached_ast(
+    key: str, backend: str, root: Any, *, still_valid: Callable[[], bool] | None = None
+) -> None:
+    """Memoize *root* for (*backend*, *key*) in this thread's slot (one
+    pending handoff at a time); *still_valid* gates a later hit."""
     if reference_mode():
         _AST_SLOT_STATS.bypasses += 1
         return
     _AST_SLOT_STATS.stores += 1
     _ast_memo_slot.value = (backend, key, root)
+    _ast_memo_slot.still_valid = still_valid
 
 
 def load_cached_ast(
@@ -703,54 +722,34 @@ def load_cached_ast(
     *,
     memoize: bool = True,
     on_disk_load: Callable[[Any], Any] | None = None,
-    entry_valid: Callable[[Path], bool] | None = None,
+    entry_gate: Callable[[Path], Callable[[], bool] | None] | None = None,
 ) -> Any | None:
     """Return a previously-parsed AST for (*backend*, *key*), or ``None``.
 
-    *entry_valid* -- the entry's gate beyond its key; ``False`` is a miss.
+    *entry_gate* -- the entry's gate beyond its key: ``None`` is a miss, else
+    a check bound to the dependencies just verified, which gates the memo.
 
-    *cache_path* is the caller's own already-resolved :func:`_cache_path`
-    result, not recomputed here -- callers that patch ``_cache_path`` in
-    their own module namespace (as several tests do) must have that
-    override actually govern the disk path this function reads, which a
-    second, independent ``_cache_path`` call from this module could not see.
+    *cache_path* is the caller's resolved :func:`_cache_path`, so a caller's
+    (or test's) patched ``_cache_path`` governs the path read here.
 
-    *on_disk_load* -- applied to a tree decoded from the disk cache, before
-    it is memoized, and to nothing else: a memo-slot hit is the very object a
-    previous caller already processed. The clang backend passes
-    ``extract.headers.clang.locations.materialize_locations`` (a callback,
-    since this storage-layer module may not import ``extract``).
+    *on_disk_load* -- applied only to a tree decoded from disk, before it is
+    memoized (clang's ``materialize_locations``; storage cannot import extract).
 
-    *memoize* -- ``False`` for a caller that is itself the *final* consumer
-    of this AST (the header-graph attach step, when the primary snapshot
-    pass used ``castxml`` and never wrote a memo entry of its own): a disk
-    hit there has no further same-thread reader to hand off to, so setting
-    this thread's slot would just hold a potentially multi-GB tree for no
-    benefit (Codex review). The primary snapshot pass's own call keeps the
-    default ``True`` -- that write *is* the intended handoff
-    :func:`store_cached_ast`'s docstring describes.
+    *memoize* -- ``False`` for the *final* consumer of this AST (the
+    header-graph attach after a castxml primary pass): it has no same-thread
+    reader to hand off to, so the slot would only hold a multi-GB tree. The
+    primary pass keeps ``True``, the handoff :func:`store_cached_ast` describes.
 
-    Checks this thread's own pending slot first (see :data:`_ast_memo_slot`'s
-    own docstring) -- consuming it only when its ``(backend, key)`` matches
-    the request (a mismatch means this thread's slot holds something
-    unrelated, e.g. a stale leftover from an earlier, differently-shaped
-    call in a reused worker thread; left alone rather than guessed at) --
-    falling back to the on-disk cache, deadline-checked the same way the
-    original inline disk-cache read was (once before the parse, so an
-    already-exceeded deadline skips it, and once after, since parsing a
-    huge cached AST can itself eat the rest of the budget). A
-    corrupt/unreadable cache file is evicted, same as before. Never a
-    staleness risk: this only ever returns a value this same thread already
-    validated (from disk or a fresh parse) under this identical
-    content-addressed key.
-
-    A slot hit is itself deadline-checked too, even though it does no real
-    work -- a caller relying on ``--budget``/``deadline.deadline_scope`` to
-    bound the whole scan must see a consistently-enforced deadline on every
-    path back out of this function, not just the ones that happen to be
-    expensive (mirrors the disk-cache-hit contract PR #591 established).
+    Consumes this thread's pending slot (:data:`_ast_memo_slot`) only when
+    its ``(backend, key)`` matches -- a mismatch is an unrelated leftover,
+    left alone -- else reads the disk cache, evicting a corrupt entry. Every
+    path is deadline-checked (before a read and after decoding a huge tree),
+    so ``--budget`` holds on all of them (the disk-hit contract of PR #591).
     """
     slot = _ast_memo_slot.value
+    check = _ast_memo_slot.still_valid  # inputs the key does not cover
+    if slot is not None and slot[:2] == (backend, key) and check and not check():
+        _ast_memo_slot.value = slot = None
     if slot is not None and slot[0] == backend and slot[1] == key:
         _AST_SLOT_STATS.hits += 1
         _ast_memo_slot.value = None
@@ -766,7 +765,8 @@ def load_cached_ast(
         return slot[2]
     # A derived-artifact consumer gets the entry's path before anything is
     # read (the parse avoided is the point); a stale entry's forms are gone.
-    if entry_valid is not None and not entry_valid(cache_path):
+    bound = None if entry_gate is None else entry_gate(cache_path)
+    if entry_gate is not None and bound is None:
         cache_integrity.evict_with_derived(cache_path)  # stale, with its forms
     superseded = offer_derived_ast_source(cache_path, is_cache_entry=True)
     if superseded is not None:
@@ -796,5 +796,5 @@ def load_cached_ast(
         root = on_disk_load(root)
     ast_parse_exclusions.attach_parse_exclusions(root, cache_path)
     if memoize:
-        store_cached_ast(key, backend, root)
+        store_cached_ast(key, backend, root, still_valid=bound)
     return root

@@ -149,13 +149,13 @@ def _fact_to_dict(fact: Fact[Any]) -> dict[str, Any]:
     next encode-then-decode round trip -- Codex review, PR #1075.
     """
     value = fact.value
-    result: dict[str, Any] = {
-        "status": fact.status.value,
-        "value": list(value) if isinstance(value, tuple) else value,
-        "diagnostics": list(fact.diagnostics),
-    }
+    # Keys in sorted order (the stored canonical form), so the write path's
+    # `canonical_form_shared` reuses this dict rather than rebuilding it.
+    result: dict[str, Any] = {"diagnostics": list(fact.diagnostics)}
     if fact.producer is not None:
         result["producer"] = fact.producer
+    result["status"] = fact.status.value
+    result["value"] = list(value) if isinstance(value, tuple) else value
     return result
 
 
@@ -265,7 +265,7 @@ def _entity_to_dict(entity: CanonicalEntity, *, is_record: bool) -> dict[str, An
     }
     if entity.producer:
         document["producer"] = entity.producer
-    return document
+    return {name: document[name] for name in sorted(document)}
 
 
 def _entity_from_dict(raw: Any, *, is_record: bool, version: int) -> CanonicalEntity:
@@ -346,16 +346,17 @@ def semantic_ir_to_document(
         }
     if ir is not None and ir.canonical:
         out["semantic_ir"] = {
-            "version": IR_DOCUMENT_VERSION,
+            # Every literal below is in sorted key order, the canonical form
+            # the write path stores, so it is reused rather than rebuilt.
             "occurrences": [
                 {
-                    "occurrence": {
-                        "entity_id": domain_entity_id_to_dto(occ_id.entity_id),
-                        "disambiguator": occ_id.disambiguator,
-                    },
                     "entity": _entity_to_dict(
                         entity, is_record=occ_id.entity_id.kind is EntityKind.TYPE
                     ),
+                    "occurrence": {
+                        "disambiguator": occ_id.disambiguator,
+                        "entity_id": domain_entity_id_to_dto(occ_id.entity_id),
+                    },
                 }
                 # Sorted, never the mapping's incidental insertion order: two
                 # equal ``SemanticIR`` values built in opposite orders must
@@ -366,6 +367,7 @@ def semantic_ir_to_document(
                     ir.occurrences.items(), key=lambda item: canonical_key(item[0])
                 )
             ],
+            "version": IR_DOCUMENT_VERSION,
         }
     return out
 

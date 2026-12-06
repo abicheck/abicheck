@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from ..model.elf_facts import ElfMetadata
+from .elf_bulk_entries import relocations_of, symbol_at, symbols_of
 
 PURE_VIRTUAL_SYMBOL = "__cxa_pure_virtual"
 #: Offset-to-top and typeinfo pointer precede the first virtual function.
@@ -76,7 +77,7 @@ def read_pure_virtual_slots(
                 return None
             vtables = [
                 (s.name, s["st_value"], s["st_size"])
-                for s in symtab.iter_symbols()
+                for s in symbols_of(symtab)
                 if s.name.startswith("_ZTV")
                 and s["st_size"]
                 and s["st_shndx"] != "SHN_UNDEF"
@@ -88,9 +89,9 @@ def read_pure_virtual_slots(
                 link = elf.get_section(section["sh_link"])
                 if not isinstance(link, SymbolTableSection):
                     continue
-                for rel in section.iter_relocations():
+                for rel in relocations_of(section):
                     idx = rel["r_info_sym"]
-                    if not idx or link.get_symbol(idx).name != PURE_VIRTUAL_SYMBOL:
+                    if not idx or symbol_at(link, idx).name != PURE_VIRTUAL_SYMBOL:
                         continue
                     off = rel["r_offset"]
                     for name, start, size in vtables:
