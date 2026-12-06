@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Read SPIR-V target evidence from ELF sections without loading the library."""
 
+from __future__ import annotations
+
 import re
 import struct
+from typing import Any
 
 from elftools.elf.elffile import ELFFile
 
@@ -35,6 +38,22 @@ def _spirv_target(elf: ELFFile, size: int, order: str) -> str:
     return ""
 
 
+# An AOT image is a native ELF object; its e_machine names the target. Only
+# the x86-64 CPU target is mapped: Intel GPU AOT images of different devices
+# share one e_machine, so their target stays unknown rather than merged.
+# Only an offload-named section is read this way: any other embedded ELF is
+# not a device image.
+_AOT_MACHINE = {62: "spir64_x86_64"}
+
+
+def _aot_target(header: bytes) -> str:
+    if header[:4] != b"\x7fELF" or header[5] not in (1, 2):
+        return ""
+    order = "<" if header[5] == 1 else ">"
+    (machine,) = struct.unpack(order + "H", header[18:20])
+    return _AOT_MACHINE.get(machine, "")
+
+
 def read_sycl_images(elf: ELFFile) -> list[dict[str, str]]:
     images = []
     for section in elf.iter_sections():
@@ -53,7 +72,9 @@ def read_sycl_images(elf: ELFFile) -> list[dict[str, str]]:
         ):
             elf.stream.seek(section["sh_offset"])
             header = elf.stream.read(20)
-            if len(header) == 20:
+            if len(header) == 20 and candidate and (aot := _aot_target(header)):
+                target, fmt = aot, "ELF"
+            elif len(header) == 20:
                 for order in ("<", ">"):
                     magic, version, _, bound, schema = struct.unpack(
                         order + "5I", header
@@ -71,3 +92,10 @@ def read_sycl_images(elf: ELFFile) -> list[dict[str, str]]:
         if candidate or target:
             images.append({"section": name, "target": target, "format": fmt})
     return images
+
+
+def read_sycl(elf: ELFFile) -> tuple[list[dict[str, str]], list[dict[str, Any]] | None]:
+    """The embedded image inventory and the images' kernel requirements."""
+    from .sycl_properties import read_sycl_kernel_requirements
+
+    return read_sycl_images(elf), read_sycl_kernel_requirements(elf)

@@ -34,7 +34,7 @@ the "Adding a new ChangeKind" procedure names those five modules by name.
 
 from __future__ import annotations
 
-from .observability import ObservabilityCondition, Platform, observable
+from .observability import ELF_X86_64, ObservabilityCondition, Platform, observable
 from .registry import (
     ChangeEntity,
     ChangeKindMeta,
@@ -46,6 +46,8 @@ from .registry import (
 _OBS_B_ELF = observable(
     ("B",), condition=ObservabilityCondition(platform=frozenset({Platform.ELF}))
 )
+# The DPC++ property-set reader reads x86-64 ELF64 only.
+_OBS_B_ELF_X86_64 = observable(("B",), condition=ELF_X86_64)
 _OBS_BH_ELF = observable(
     ("B", "H"),
     rationale="declared in the public header on both sides; the bare-name export is "
@@ -256,6 +258,76 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
         contract_subject=_CS.BINARY_WIDE,
         operation=_OP.MODIFIED,
         observable_at=(_OBS_B_ELF,),
+    ),
+    _E(
+        "sycl_kernel_aspect_required",
+        _B,
+        impact="A device without the aspect now refuses the kernel at launch; consumers on such devices fail.",
+        description_template="SYCL kernel {symbol} now requires device aspects {new} (was {old}).",
+        entity=_ENT.BINARY,
+        contract_subject=_CS.BINARY_WIDE,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF_X86_64,),
+    ),
+    _E(
+        "sycl_kernel_launch_size_required",
+        _B,
+        impact="A launch with any other work-group or sub-group size now fails.",
+        description_template="SYCL kernel {symbol} now requires launch sizes {new} (was {old}).",
+        entity=_ENT.BINARY,
+        contract_subject=_CS.BINARY_WIDE,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF_X86_64,),
+    ),
+    _E(
+        "sycl_kernel_removed",
+        _R,
+        impact="A consumer that looks the kernel up by name or kernel_id (kernel bundles, interop) no longer finds it.",
+        description_template="SYCL kernel {symbol} is no longer in any device image.",
+        entity=_ENT.BINARY,
+        contract_subject=_CS.BINARY_WIDE,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF_X86_64,),
+    ),
+    _E(
+        "sycl_device_global_size_changed",
+        _B,
+        impact="Host copies to and from the device global use the old size; consumers compiled against the old type read or write the wrong bytes.",
+        description_template="SYCL device global {symbol} changed size from {old} to {new} bytes.",
+        entity=_ENT.BINARY,
+        contract_subject=_CS.BINARY_WIDE,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF_X86_64,),
+    ),
+    _E(
+        "sycl_spec_constant_size_changed",
+        _B,
+        impact="A consumer setting the specialization constant through the old type writes the wrong number of bytes.",
+        description_template="SYCL specialization constant {symbol} changed size from {old} to {new} bytes.",
+        entity=_ENT.BINARY,
+        contract_subject=_CS.BINARY_WIDE,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF_X86_64,),
+    ),
+    _E(
+        "sycl_spec_constant_removed",
+        _R,
+        impact="A consumer that sets the specialization constant through a kernel bundle no longer finds it.",
+        description_template="SYCL specialization constant {symbol} removed.",
+        entity=_ENT.BINARY,
+        contract_subject=_CS.BINARY_WIDE,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF_X86_64,),
+    ),
+    _E(
+        "sycl_spec_constant_default_changed",
+        _R,
+        impact="Kernels run with a different value for every consumer that does not set the constant itself.",
+        description_template="SYCL specialization constant {symbol} default changed from {old} to {new}.",
+        entity=_ENT.BINARY,
+        contract_subject=_CS.BINARY_WIDE,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF_X86_64,),
     ),
     _E(
         "sycl_image_coverage_unknown",

@@ -1,0 +1,186 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Compare SYCL kernel launch requirements and the device-image inventory.
+
+A kernel's requirements are those of every image that holds it (the runtime
+checks the image's requirements before any of its kernels launches). A
+requirement the new version adds narrows the devices or launch sizes that
+work, so an existing consumer can fail; one it drops widens them. A kernel
+present on one side only, or an unreadable value, decides nothing here.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from ..diff_helpers import make_change
+from ..model.change import Change
+from ..model.change_catalog.kinds import ChangeKind
+from ..model.elf_facts import ElfMetadata
+
+_SIZES = ("reqd_work_group_size", "reqd_sub_group_size")
+# DPC++ ``sycl/info/aspects.def`` values of the SYCL 2020 aspects; another
+# value is shown as its number.
+_ASPECTS = {
+    1: "cpu",
+    2: "gpu",
+    3: "accelerator",
+    4: "custom",
+    5: "fp16",
+    6: "fp64",
+    9: "image",
+    10: "online_compiler",
+    11: "online_linker",
+    12: "queue_profiling",
+    13: "usm_device_allocations",
+    14: "usm_host_allocations",
+    15: "usm_shared_allocations",
+    17: "usm_system_allocations",
+    25: "usm_atomic_host_allocations",
+    26: "usm_atomic_shared_allocations",
+    27: "atomic64",
+    31: "host_debuggable",
+    38: "emulated",
+}
+
+
+def _names(aspects: set[int]) -> str:
+    return ", ".join(_ASPECTS.get(a, str(a)) for a in sorted(aspects)) or "none"
+
+
+def _by_kernel(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        for kernel in row.get("kernels", []):
+            req = out.setdefault(kernel, {"aspects": set(), "unread": False})
+            aspects = row.get("aspects", [])
+            if aspects is None:
+                req["unread"] = True
+            else:
+                req["aspects"].update(aspects)
+            for key in _SIZES:
+                if key in row:
+                    if row[key] is None:
+                        req["unread"] = True
+                    else:
+                        req[key] = tuple(row[key])
+    return out
+
+
+def compare_sycl_kernels(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
+    if old.sycl_kernel_requirements is None or new.sycl_kernel_requirements is None:
+        return []
+    before = _by_kernel(old.sycl_kernel_requirements)
+    after = _by_kernel(new.sycl_kernel_requirements)
+    changes: list[Change] = []
+    for kernel in sorted(before.keys() & after.keys()):
+        o, n = before[kernel], after[kernel]
+        if o["unread"] or n["unread"]:
+            continue
+        if n["aspects"] - o["aspects"]:
+            changes.append(
+                make_change(
+                    ChangeKind.SYCL_KERNEL_ASPECT_REQUIRED,
+                    symbol=kernel,
+                    old=_names(o["aspects"]),
+                    new=_names(n["aspects"]),
+                )
+            )
+        added = {k: n[k] for k in _SIZES if k in n and o.get(k) != n[k]}
+        if added:
+            changes.append(
+                make_change(
+                    ChangeKind.SYCL_KERNEL_LAUNCH_SIZE_REQUIRED,
+                    symbol=kernel,
+                    old=str({k: list(o[k]) for k in added if k in o}),
+                    new=str({k: list(v) for k, v in added.items()}),
+                )
+            )
+    changes.extend(
+        _compare_inventory(old.sycl_kernel_requirements, new.sycl_kernel_requirements)
+    )
+    changes.extend(
+        _compare_defaults(old.sycl_kernel_requirements, new.sycl_kernel_requirements)
+    )
+    return changes
+
+
+def _defaults(rows: list[dict[str, Any]]) -> dict[str, str | None]:
+    out: dict[str, str | None] = {}
+    for row in rows:
+        for name, value in (row.get("spec_defaults") or {}).items():
+            out[name] = value if out.get(name, value) == value else None
+    return out
+
+
+def _compare_defaults(
+    old: list[dict[str, Any]], new: list[dict[str, Any]]
+) -> list[Change]:
+    """A specialization constant whose default bytes changed at the same size.
+
+    Its kernels compute with the new value for every consumer that never sets
+    the constant: a behavior change, a risk rather than a break. A size change
+    is ``sycl_spec_constant_size_changed`` and is not repeated here.
+    """
+    before, after = _defaults(old), _defaults(new)
+    changes: list[Change] = []
+    for name in sorted(before.keys() & after.keys()):
+        o, n = before[name], after[name]
+        if o is not None and n is not None and o != n and len(o) == len(n):
+            changes.append(
+                make_change(
+                    ChangeKind.SYCL_SPEC_CONSTANT_DEFAULT_CHANGED,
+                    symbol=name,
+                    old="0x" + o,
+                    new="0x" + n,
+                )
+            )
+    return changes
+
+
+def _sizes(rows: list[dict[str, Any]], key: str) -> dict[str, int | None]:
+    out: dict[str, int | None] = {}
+    for row in rows:
+        for name, size in (row.get(key) or {}).items():
+            # The same entity in two images with two sizes reads as unknown.
+            out[name] = size if out.get(name, size) == size else None
+    return out
+
+
+def _compare_inventory(
+    old: list[dict[str, Any]], new: list[dict[str, Any]]
+) -> list[Change]:
+    """Kernels, device globals and specialization constants by name.
+
+    A kernel or constant the new images no longer hold is gone for a consumer
+    that looks it up by name; a size that changed means the consumer, built
+    against the old type, moves the wrong number of bytes. A device global
+    that disappears is reported by the host-symbol detectors (its host
+    shadow is an exported variable), so only its size is compared here.
+    """
+    changes: list[Change] = []
+    gone = {k for r in old for k in r.get("kernels", [])} - {
+        k for r in new for k in r.get("kernels", [])
+    }
+    changes += [
+        make_change(ChangeKind.SYCL_KERNEL_REMOVED, symbol=k) for k in sorted(gone)
+    ]
+    for key, resized, removed in (
+        ("device_globals", ChangeKind.SYCL_DEVICE_GLOBAL_SIZE_CHANGED, None),
+        (
+            "spec_constants",
+            ChangeKind.SYCL_SPEC_CONSTANT_SIZE_CHANGED,
+            ChangeKind.SYCL_SPEC_CONSTANT_REMOVED,
+        ),
+    ):
+        before, after = _sizes(old, key), _sizes(new, key)
+        for name in sorted(before):
+            if name not in after:
+                if removed is not None:
+                    changes.append(make_change(removed, symbol=name))
+                continue
+            o, n = before[name], after[name]
+            if o is not None and n is not None and o != n:
+                changes.append(
+                    make_change(resized, symbol=name, old=str(o), new=str(n))
+                )
+    return changes

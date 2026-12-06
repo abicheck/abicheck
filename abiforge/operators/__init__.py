@@ -59,6 +59,7 @@ from abiforge.operators.platform import PLATFORM_OPERATORS
 from abiforge.operators.runtime_floor import RUNTIME_FLOOR_OPERATORS
 from abiforge.operators.source_evidence import SOURCE_EVIDENCE_OPERATORS
 from abiforge.operators.source_tree import SOURCE_TREE_OPERATORS
+from abiforge.operators.sycl import SYCL_OPERATORS
 from abiforge.operators.symbols import SYMBOL_OPERATORS
 from abiforge.operators.variables import VARIABLE_OPERATORS
 from abiforge.operators.vtable import VTABLE_OPERATORS
@@ -1170,6 +1171,7 @@ OPERATORS: tuple[EditOp, ...] = (
     *CORE_OPERATORS,
     *MAP_OPERATORS,
     *ELF_OPERATORS,
+    *SYCL_OPERATORS,
     *PLATFORM_OPERATORS,
     *CXX_OPERATORS,
     *LAYOUT_OPERATORS,

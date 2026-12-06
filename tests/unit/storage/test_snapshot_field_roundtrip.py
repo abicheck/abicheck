@@ -251,7 +251,7 @@ def _rich_overrides(cls: type, depth: int) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for f in dataclasses.fields(cls):
         if f.init and not f.name.startswith("_") and f.name not in _STR_DOMAINS:
-            if f.name in {"rtti_access", "sycl_images"}:
+            if f.name in {"rtti_access", "sycl_images", "sycl_kernel_requirements"}:
                 out[f.name] = _nondefault_value(cls, f.name)
                 continue
             out[f.name] = _synth(hints[f.name], _NO_AVOID, depth)
@@ -288,6 +288,17 @@ def _nondefault_value(cls: type, fname: str) -> Any:
     avoid = _default_of(f)
     if fname == "sycl_images":
         return [{"section": "spir64", "target": "spir64", "format": "SPIR-V"}]
+    if fname == "sycl_kernel_requirements":
+        return [
+            {
+                "kernels": ["_ZTS1K"],
+                "aspects": [6],
+                "reqd_work_group_size": [32, 1, 1],
+                "device_globals": {"_Z1g": 4},
+                "spec_constants": {"_ZL1s": 8},
+                "spec_defaults": {"_ZL1s": "0100000000000000"},
+            }
+        ]
     if fname == "rtti_access":
         return {"_ZTI7Derived": {"_ZTI4Base": True}}
     if cls is RecordType and fname == "cxx_designator_order":

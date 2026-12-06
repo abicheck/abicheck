@@ -1,0 +1,288 @@
+"""SYCL kernel launch requirements: property-set reader and comparison.
+
+The libraries are built from the DPC++ property-set layout with the host C
+compiler (``abiforge.model.seeds.sycl_property_sets``), so the oracle is the
+layout the offload wrapper emits, not the reader's own helper.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+
+import pytest
+from elftools.elf.elffile import ELFFile
+
+from abicheck.compare.sycl_kernels import compare_sycl_kernels
+from abicheck.extract.sycl_properties import read_sycl_kernel_requirements
+from abicheck.model.elf_facts import ElfMetadata
+from abiforge.model.seeds import (
+    SYCL_GLOBALS,
+    SYCL_KERNELS,
+    SYCL_SPEC_CONSTANTS,
+    sycl_property_sets,
+)
+
+needs_cc = pytest.mark.skipif(
+    not sys.platform.startswith("linux") or shutil.which("cc") is None,
+    reason="needs a host C compiler producing x86-64 ELF",
+)
+
+
+def _rows(tmp_path, name, **props):
+    src = tmp_path / f"{name}.c"
+    lib = tmp_path / f"lib{name}.so"
+    src.write_text(sycl_property_sets(**props))
+    subprocess.run(["cc", "-shared", "-fPIC", str(src), "-o", str(lib)], check=True)
+    with lib.open("rb") as f:
+        return read_sycl_kernel_requirements(ELFFile(f))
+
+
+BASE = {
+    "kernels": sorted(SYCL_KERNELS),
+    "aspects": [],
+    "device_globals": SYCL_GLOBALS,
+    "spec_constants": SYCL_SPEC_CONSTANTS,
+    "spec_defaults": {name: "00" * size for name, size in SYCL_SPEC_CONSTANTS.items()},
+}
+
+
+@needs_cc
+@pytest.mark.parametrize(
+    ("props", "changed"),
+    [
+        ({}, {}),
+        ({"aspects": (5, 6)}, {"aspects": [5, 6]}),
+        ({"wg": (16, 2, 1)}, {"reqd_work_group_size": [16, 2, 1]}),
+        ({"kernels": ("_ZTS1K",)}, {"kernels": ["_ZTS1K"]}),
+        (
+            {"globals_": {"_Z1a": 8, "_Z1b": 24}},
+            {"device_globals": {"_Z1a": 8, "_Z1b": 24}},
+        ),
+        # One {id, offset, size} triple per 4-byte element, summed back.
+        (
+            {"spec": {"_ZL1s": 12}},
+            {"spec_constants": {"_ZL1s": 12}, "spec_defaults": {"_ZL1s": "00" * 12}},
+        ),
+        # Defaults are recovered per constant, in element-id order.
+        (
+            {
+                "spec": {"_ZL1a": 4, "_ZL1b": 8},
+                "defaults": {"_ZL1a": 7, "_ZL1b": 2**40},
+            },
+            {
+                "spec_constants": {"_ZL1a": 4, "_ZL1b": 8},
+                "spec_defaults": {"_ZL1a": "07000000", "_ZL1b": "0000000000010000"},
+            },
+        ),
+        (
+            {"globals_": {}, "spec": {}},
+            {"device_globals": None, "spec_constants": None, "spec_defaults": None},
+        ),
+    ],
+)
+def test_reader_recovers_the_layout(tmp_path, props, changed):
+    expected = {**BASE, **changed}
+    expected = {k: v for k, v in expected.items() if v is not None}
+    assert _rows(tmp_path, "lib", **props) == [expected]
+
+
+def _kinds(old_rows, new_rows):
+    old, new = ElfMetadata(), ElfMetadata()
+    old.sycl_kernel_requirements, new.sycl_kernel_requirements = old_rows, new_rows
+    return [c.kind.value for c in compare_sycl_kernels(old, new)]
+
+
+K = "_ZTS1K"
+ASPECT = "sycl_kernel_aspect_required"
+SIZE = "sycl_kernel_launch_size_required"
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "expected"),
+    [
+        # Requirements added narrow what works; dropped ones widen it.
+        ({"aspects": []}, {"aspects": [6]}, [ASPECT]),
+        ({"aspects": [6]}, {"aspects": []}, []),
+        ({"aspects": [5]}, {"aspects": [5, 6]}, [ASPECT]),
+        ({"aspects": [5, 6]}, {"aspects": [6, 5]}, []),
+        ({"aspects": []}, {"aspects": [], "reqd_work_group_size": [32, 1, 1]}, [SIZE]),
+        (
+            {"aspects": [], "reqd_work_group_size": [32, 1, 1]},
+            {"aspects": [], "reqd_work_group_size": [64, 1, 1]},
+            [SIZE],
+        ),
+        ({"aspects": [], "reqd_work_group_size": [32, 1, 1]}, {"aspects": []}, []),
+        ({"aspects": []}, {"aspects": [], "reqd_sub_group_size": [16]}, [SIZE]),
+        (
+            {"aspects": []},
+            {"aspects": [6], "reqd_sub_group_size": [16]},
+            [ASPECT, SIZE],
+        ),
+        # An unreadable value decides nothing.
+        ({"aspects": []}, {"aspects": None}, []),
+        ({"aspects": []}, {"aspects": [6], "reqd_work_group_size": None}, []),
+    ],
+)
+def test_added_requirement_iff_reported(old, new, expected):
+    assert _kinds([{"kernels": [K], **old}], [{"kernels": [K], **new}]) == expected
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (None, [{"kernels": [K], "aspects": [6]}]),
+        ([{"kernels": [K], "aspects": []}], None),
+        # A kernel on one side only is not compared.
+        ([{"kernels": ["_ZTS1A"], "aspects": []}], [{"kernels": [K], "aspects": [6]}]),
+    ],
+)
+def test_nothing_without_both_sides(old, new):
+    assert ASPECT not in _kinds(old, new)
+
+
+def test_kernel_takes_every_image_requirement():
+    # The same kernel in two images: the runtime checks the image it loads,
+    # so a requirement of either is the kernel's.
+    old = [{"kernels": [K], "aspects": []}, {"kernels": [K], "aspects": []}]
+    new = [{"kernels": [K], "aspects": []}, {"kernels": [K], "aspects": [6]}]
+    assert _kinds(old, new) == [ASPECT]
+
+
+@needs_cc
+def test_non_x86_64_is_not_read(tmp_path):
+    src = tmp_path / "p.c"
+    src.write_text(sycl_property_sets(aspects=(6,)))
+    lib = tmp_path / "lib32.so"
+    built = subprocess.run(
+        ["cc", "-m32", "-shared", "-fPIC", str(src), "-o", str(lib)],
+        capture_output=True,
+    )
+    if built.returncode:
+        pytest.skip("no 32-bit toolchain")
+    with lib.open("rb") as f:
+        assert read_sycl_kernel_requirements(ELFFile(f)) is None
+
+
+KERNEL_GONE = "sycl_kernel_removed"
+GLOBAL = "sycl_device_global_size_changed"
+SPEC_SIZE = "sycl_spec_constant_size_changed"
+SPEC_GONE = "sycl_spec_constant_removed"
+DEFAULT = "sycl_spec_constant_default_changed"
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "expected"),
+    [
+        ({"kernels": ["_ZTS1A", K]}, {"kernels": [K]}, [KERNEL_GONE]),
+        ({"kernels": [K]}, {"kernels": ["_ZTS1A", K]}, []),
+        ({"device_globals": {"g": 4}}, {"device_globals": {"g": 8}}, [GLOBAL]),
+        ({"device_globals": {"g": 4}}, {"device_globals": {"g": 4}}, []),
+        # A device global that goes is the host-symbol detectors' finding.
+        ({"device_globals": {"g": 4}}, {}, []),
+        ({"device_globals": {"g": 4}}, {"device_globals": {"g": None}}, []),
+        ({"spec_constants": {"s": 4}}, {"spec_constants": {"s": 8}}, [SPEC_SIZE]),
+        (
+            {"spec_constants": {"s": 4, "t": 4}},
+            {"spec_constants": {"s": 4}},
+            [SPEC_GONE],
+        ),
+        ({"spec_constants": {"s": 4}}, {"spec_constants": {"s": 4, "t": 4}}, []),
+        (
+            {"spec_defaults": {"s": "01000000"}},
+            {"spec_defaults": {"s": "05000000"}},
+            [DEFAULT],
+        ),
+        (
+            {"spec_defaults": {"s": "01000000"}},
+            {"spec_defaults": {"s": "01000000"}},
+            [],
+        ),
+        # A size change is the size finding, not a second default finding.
+        (
+            {"spec_defaults": {"s": "01000000"}},
+            {"spec_defaults": {"s": "0100000000000000"}},
+            [],
+        ),
+        ({"spec_defaults": {"s": "01000000"}}, {"spec_defaults": {"s": None}}, []),
+    ],
+)
+def test_inventory_change_iff_reported(old, new, expected):
+    old_row = {"kernels": [K], **old}
+    new_row = {"kernels": [K], **new}
+    assert _kinds([old_row], [new_row]) == expected
+
+
+def test_one_entity_two_sizes_is_unknown():
+    old = [{"kernels": [K], "device_globals": {"g": 4}}]
+    new = [
+        {"kernels": [K], "device_globals": {"g": 8}},
+        {"kernels": [K], "device_globals": {"g": 4}},
+    ]
+    assert _kinds(old, new) == []
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        {},
+        [{"aspects": [6]}],  # no kernel list
+        [{"kernels": [1]}],
+        [{"kernels": [], "aspects": ["fp64"]}],
+        [{"kernels": [], "device_globals": {"g": "4"}}],
+        [{"kernels": [], "spec_constants": [4]}],
+        [{"kernels": [], "spec_defaults": {"s": 1}}],
+        ["row"],
+    ],
+)
+def test_stored_value_is_validated(value):
+    from abicheck.storage.sycl_extension_facts import ELF_SYCL_KERNEL_REQUIREMENTS
+
+    with pytest.raises(ValueError):
+        ELF_SYCL_KERNEL_REQUIREMENTS.decode(value)
+
+
+def test_valid_stored_value_round_trips():
+    from abicheck.storage.sycl_extension_facts import ELF_SYCL_KERNEL_REQUIREMENTS
+
+    value = [{"kernels": [K], "aspects": None, "device_globals": {"g": None}}]
+    assert ELF_SYCL_KERNEL_REQUIREMENTS.decode(value) == value
+
+
+@needs_cc
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("props", "kind"),
+    [
+        ({"aspects": (6,)}, "sycl_kernel_aspect_required"),
+        ({"wg": (32, 1, 1)}, "sycl_kernel_launch_size_required"),
+        ({"kernels": (SYCL_KERNELS[0],)}, "sycl_kernel_removed"),
+        ({"globals_": {"_Z6sy_glb": 8}}, "sycl_device_global_size_changed"),
+        ({"spec": {"_ZL5sy_sc": 8, "_ZL5sy_sd": 4}}, "sycl_spec_constant_size_changed"),
+        ({"spec": {"_ZL5sy_sc": 4}}, "sycl_spec_constant_removed"),
+        ({"defaults": {"_ZL5sy_sd": 9}}, "sycl_spec_constant_default_changed"),
+    ],
+)
+def test_compare_reports_the_edit_end_to_end(tmp_path, props, kind):
+    """Two built libraries through the public dump and compare: only the edit shows."""
+    from abicheck.checker import compare
+    from abicheck.elf_metadata import parse_elf_metadata
+    from abicheck.model import AbiSnapshot
+
+    def snapshot(name, **edit):
+        src = tmp_path / f"{name}.c"
+        lib = tmp_path / f"lib{name}.so"
+        src.write_text(sycl_property_sets(**edit))
+        subprocess.run(["cc", "-shared", "-fPIC", str(src), "-o", str(lib)], check=True)
+        snap = AbiSnapshot(library="libsy.so", version=name)
+        snap.elf = parse_elf_metadata(lib)
+        return snap
+
+    kinds = [
+        c.kind.value
+        for c in compare(snapshot("old"), snapshot("new", **props)).changes
+        if c.kind.value.startswith("sycl_")
+    ]
+    assert kind in kinds
+    assert set(kinds) == {kind}

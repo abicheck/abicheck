@@ -28,6 +28,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import StrEnum
+from typing import Any
 
 from .execution_cache import memoized_property
 from .export_read import ExportReadState
@@ -296,6 +297,11 @@ class ElfMetadata:
     )
 
     sycl_images: list[dict[str, str]] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+    # One row per DPC++ device image: its kernel names and launch
+    # requirements (extract/sycl_properties.py). ``None``: not read.
+    sycl_kernel_requirements: list[dict[str, Any]] | None = field(
         default=None, kw_only=True, metadata={"wire": False}
     )
 
