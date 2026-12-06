@@ -90,6 +90,35 @@ class TestWarmHitEqualsColdRun:
         assert store.lookup(key) == _CASTXML_DOC
 
 
+class TestProbeOnly:
+    """A probe answers only "does this parse": it neither reads nor writes
+    the cache, yet runs castxml and returns the same tree a full dump would."""
+
+    def test_a_probe_skips_the_cache_both_ways_and_parses_the_same_tree(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        header = tmp_path / "api.hpp"
+        header.write_text("int api();\n", encoding="utf-8")
+        store = TuParseStore(tmp_path / "store")
+        _use_store(monkeypatch, store)
+        runs: list[int] = []
+
+        probed = _cx.castxml_dump(
+            [header], [], lang="c", run=_fake_castxml(runs), _probe_only=True
+        )
+        assert runs == [1]
+        assert not list((tmp_path / "store").glob("*.json")), "a probe wrote"
+
+        full = _cx.castxml_dump([header], [], lang="c", run=_fake_castxml(runs))
+        assert runs == [1, 1]
+        assert _signature(probed) == _signature(full)
+
+        _cx.castxml_dump(
+            [header], [], lang="c", run=_fake_castxml(runs), _probe_only=True
+        )
+        assert runs == [1, 1, 1], "a probe must not answer from the cache"
+
+
 class TestCacheKeySensitivity:
     @pytest.fixture
     def tree(self, tmp_path: Path) -> dict[str, Path]:
