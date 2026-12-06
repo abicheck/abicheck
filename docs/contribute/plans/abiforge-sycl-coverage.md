@@ -100,6 +100,8 @@ and compared with `abicheck compare`:
 | `device_global<int>`→`<long>` | was missed; now `sycl_device_global_size_changed` |
 | `reqd_sub_group_size` added | now `sycl_kernel_launch_size_required` |
 | USM, `accessor`/`buffer` dimension, `vec` width in host signatures | caught by existing C++ kinds |
+| `SYCL_EXTERNAL` export removed, `-fsycl-allow-device-image-dependencies` | `sycl_device_export_removed`; without the flag no image exports, nothing decided (correct) |
+| any kernel edit | was a false `exported_object_alignment_reduced` on the runtime headers' `sycl::_V1::detail` per-kernel objects; fixed |
 
 The two requirement kinds read the DPC++ property sets in the host binary
 (`abicheck/extract/sycl_properties.py`); `operators/sycl.py` generates both
@@ -108,7 +110,9 @@ layout. A changed specialization-constant default (`specialization_id<int> S{1}`
 `{5}`) is now `sycl_spec_constant_default_changed`; the new offload driver's
 per-target sections are read as before. A `SYCL_EXTERNAL` function dropped
 from `SYCL/exported symbols` is `sycl_device_export_removed`. Next: the `dpcpp` toolchain in `Config` so these
-pairs run as corpus cells instead of by hand.
+pairs run as corpus cells instead of by hand. `tests/test_sycl_icpx.py`
+(`integration`, skipped without `icpx`) builds these edits with the real
+compiler and checks each finding.
 
 ## Configuration space (from the DPC++ and SYCL 2020 documents)
 

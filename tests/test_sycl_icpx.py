@@ -1,0 +1,138 @@
+"""SYCL findings on libraries built by the real DPC++ compiler (``icpx -fsycl``).
+
+The property-set tests (``test_sycl_kernel_requirements.py``) build the
+offload wrapper's layout with a C compiler. These build the same edits as
+SYCL source with icpx, so the oracle is the compiler's own output: each edit
+must yield its SYCL finding and no SYCL-runtime placement noise. Skipped when
+``icpx`` is not on PATH.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+
+import pytest
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(shutil.which("icpx") is None, reason="needs icpx (DPC++)"),
+]
+
+_LIB = r"""
+#include <sycl/sycl.hpp>
+using namespace sycl;
+{globals}
+SYCL_EXTERNAL float sy_help(float x) {{ return x * 2; }}
+{extra}
+void scale(queue &q, float *p, size_t n) {{
+  q.submit([&](handler &h) {{
+    h.parallel_for<class sy_kern>({range}, [=]({item} it{kh}) {attrs} {{ {body} }});
+  }}).wait();
+}}
+{reduce}
+"""
+_REDUCE = (
+    "void reduce(queue &q, float *p) "
+    "{ q.single_task<class sy_reduce>([=]{ p[0] += 1; }).wait(); }"
+)
+_ND = {
+    "range": "nd_range<1>(n, 32)",
+    "item": "nd_item<1>",
+    "body": "p[it.get_global_id(0)] = sy_help(1);",
+}
+_SPEC = {"kh": ", kernel_handler kh"}
+_BASE = {
+    "globals": "",
+    "extra": "SYCL_EXTERNAL float sy_scal(float x) { return x + 1; }",
+    "range": "range<1>(n)",
+    "item": "id<1>",
+    "kh": "",
+    "attrs": "",
+    "body": "p[it] = sy_help(p[it]);",
+    "reduce": _REDUCE,
+}
+_SC = "constexpr specialization_id<{}> sy_sc{{{}}};"
+_GET = "p[it] = kh.get_specialization_constant<sy_sc>();"
+_DEPS = ("-fsycl-allow-device-image-dependencies",)
+
+# name: (old fields, new fields, flags of both sides, the SYCL finding)
+CASES = {
+    "aspect": (
+        {},
+        {"attrs": "[[sycl::device_has(sycl::aspect::fp64)]]"},
+        (),
+        "sycl_kernel_aspect_required",
+    ),
+    "work_group": (
+        _ND,
+        {**_ND, "attrs": "[[sycl::reqd_work_group_size(32)]]"},
+        (),
+        "sycl_kernel_launch_size_required",
+    ),
+    "sub_group": (
+        _ND,
+        {**_ND, "attrs": "[[sycl::reqd_sub_group_size(16)]]"},
+        (),
+        "sycl_kernel_launch_size_required",
+    ),
+    "kernel_removed": (
+        {},
+        {"reduce": "void reduce(queue &q, float *p) { p[0] += 1; }"},
+        (),
+        "sycl_kernel_removed",
+    ),
+    "spec_size": (
+        {**_SPEC, "globals": _SC.format("int", 1), "body": _GET},
+        {**_SPEC, "globals": _SC.format("long", 1), "body": _GET},
+        (),
+        "sycl_spec_constant_size_changed",
+    ),
+    "spec_default": (
+        {**_SPEC, "globals": _SC.format("int", 1), "body": _GET},
+        {**_SPEC, "globals": _SC.format("int", 5), "body": _GET},
+        (),
+        "sycl_spec_constant_default_changed",
+    ),
+    "device_export": ({}, {"extra": ""}, _DEPS, "sycl_device_export_removed"),
+}
+
+
+def _build(path, fields, flags):
+    path.mkdir()
+    (path / "lib.cpp").write_text(_LIB.format(**{**_BASE, **fields}))
+    cmd = ["icpx", "-fsycl", "-fPIC", "-shared", *flags, "lib.cpp", "-o", "libsy.so"]
+    done = subprocess.run(cmd, cwd=path, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr[-2000:]
+    return path / "libsy.so"
+
+
+def _kinds(tmp_path, old, new, flags=()):
+    from abicheck.checker import compare
+    from abicheck.dumper import dump
+
+    snaps = [
+        dump(_build(tmp_path / side, fields, flags), [])
+        for side, fields in (("old", old), ("new", new))
+    ]
+    return {c.kind.value for c in compare(*snaps).changes}
+
+
+@pytest.mark.parametrize("case", sorted(CASES))
+def test_edit_yields_its_sycl_finding(tmp_path, case):
+    old, new, flags, kind = CASES[case]
+    kinds = _kinds(tmp_path, old, new, flags)
+    assert {k for k in kinds if k.startswith("sycl_")} == {kind}
+    # The runtime headers' per-kernel objects move with every kernel edit.
+    assert "exported_object_alignment_reduced" not in kinds
+
+
+def test_static_device_code_exports_nothing(tmp_path):
+    """Without dynamic device linking no image exports, so nothing is decided."""
+    kinds = _kinds(tmp_path, {}, {"extra": ""})
+    assert not {k for k in kinds if k.startswith("sycl_")}
+
+
+def test_unchanged_rebuild_is_clean(tmp_path):
+    kinds = _kinds(tmp_path, {}, {})
+    assert not {k for k in kinds if k.startswith("sycl_")}
