@@ -203,8 +203,10 @@ one repeat per variant, `main` at `87731bc` vs this phase:
   unexported members, templated owners, overloads indistinguishable after
   namespace-leaf reduction, typedefs reachable only through using-declarations
   or base classes, and constructors when no demangler is available.
-- castxml drops an inline-namespace segment (`ns::S` vs clang `ns::v1::S`);
-  per G15 the two stay separate without further evidence.
+- castxml emits no element for an inline namespace; since extractor
+  generation 132 a record's name gets it back from a member's mangling
+  (`ns::v1::S`, as clang names it). A record with no mangled member keeps
+  castxml's `ns::S` and, per G15, stays separate without further evidence.
 - Kythe/CodeQL-ingested nodes keep their VName-signature ids.
 - The DWARF (L1) and export-table (L0) sides of I1 are Phase 2's joins onto
   this key; this phase covers the L2 header-AST producers and L4/L5 replay.
@@ -246,8 +248,10 @@ of I1 and states I2/I3 for both.
   qualified name and kind, and no contradiction on any layout fact both sides
   carry (union-ness, size, field offsets, enumerator values). A contradicted
   candidate goes to `rejected` with reason `layout_conflict`; a match
-  records `layout_corroborated` or `layout_unavailable`. castxml's dropped
-  inline namespace stays separate (G15). ODR conflicts are now *observed*:
+  records `layout_corroborated` or `layout_unavailable`. castxml names a
+  record in an inline namespace with that namespace (read from its members'
+  mangling, extractor generation 132), so it joins DWARF's record; one with no
+  mangled member still stays separate (G15). ODR conflicts are now *observed*:
   the DWARF walk keeps every further, layout-distinct definition
   (`DwarfMetadata.struct_odr_conflicts`/`enum_odr_conflicts`), each its own
   `#n` occurrence; layout may single one out, otherwise the header entity is
