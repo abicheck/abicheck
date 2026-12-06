@@ -264,7 +264,7 @@
       "abicheck/extract/toolchain_identity.py": "a695a96ce37cc859a048d7cde13d2b28ca5b2509c0a800d238cb268248cf1d1f",
       "abicheck/extract/tu_jobs.py": "6ed530395738f83bc46664a6ae9e91fa7286a2a6bb81e4fbb723447f6524b070",
       "abicheck/extract/unparseable_header_fallback.py": "a5f67a6809bad23f857b238a5d7ab2b87bd96300e9092bb00477cc78cc3ecd2b",
-      "abicheck/extract/unparseable_header_memo.py": "aeef714aca85eed554575e570b4efff3e441f997aab7f43cc27cc12ca8a8e6fc",
+      "abicheck/extract/unparseable_header_memo.py": "522f280fc2a77607c79a8475326e9f2e51a44948084b35e2d2839222972b23ba",
       "abicheck/extract/wheel_tags.py": "0a6eff34860223c9efb0fc2d62469804d50d59ae1825c726abafaf7c898789db",
       "abicheck/header_utils.py": "37916294f10c30dc6de85240d8b10410f6ca7c6ac0b1f4fecbda0b1bfceab830",
       "abicheck/macho_metadata.py": "002115ba2e956218205cb34ff5a7afb12f0661e7fe942ba1f628bd813daf99f8",
@@ -285,9 +285,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "1b9bcaab62656a22609fbf3f5c59e0004ecfafb0d5575c3cac1ab7190543b331",
+    "fingerprint": "0ed7554c8566aba16f39ba3af8b20939eec7c084517f5510c083b9fa05a15c9d",
     "generation": 131,
-    "reason": "castxml search memo keys on the exports that can decide a subset's language mode; probes take no witness"
+    "reason": "License header on the unparseable-header memo module"
   },
   "resolver": {
     "files": {
@@ -306,12 +306,12 @@
       "abicheck/type_reachability.py": "1fe18d38eef5ebed444a3aac59247f72bbef677755652be333cb631dceaeb0c2",
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
-      "abicheck/workflows/compare/resolve.py": "812d01feb2c557e04aaa8643ad883998474ea6522fa390709d89d965f41e5a4c",
+      "abicheck/workflows/compare/resolve.py": "bbb246e4003ea143561b7d0875899a3e5c21e4628bb852a35dcc4f4175449fee",
       "abicheck/workflows/elf_dependency_resolver.py": "69cdd9d8129410f824768fdc67ab14b2836761552fe300b63ebb0e290ee3a0b5"
     },
-    "fingerprint": "0c9646b870e0db166de85b7f35724663d8b20e00f75b9bfff4d203cc62fa2acd",
+    "fingerprint": "d3cf94b3bd229e12b2019cbef0e8db8fd15321d15b099ace8a1d2e1e6af9a855",
     "generation": 6,
-    "reason": "the eager-template flag moved from the shared AST tail to the source-replay command; the header pass is back to its previous argv"
+    "reason": "Open the request-scoped header search and bisection memos in release/bundle-facts workflows; results unchanged"
   },
   "source": {
     "files": {
