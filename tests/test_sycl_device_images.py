@@ -75,7 +75,6 @@ def aot(machine, order="<"):
     return data + struct.pack(order + "HH", 0xFF04, machine) + bytes(44)
 
 
-@pytest.mark.integration
 @pytest.mark.parametrize("order", ["<", ">"])
 @pytest.mark.parametrize(
     ("machine", "expected"),
