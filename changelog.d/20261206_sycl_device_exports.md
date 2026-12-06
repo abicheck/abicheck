@@ -4,8 +4,14 @@
   `SYCL/exported symbols` property set is reported as
   `sycl_device_export_removed` (breaking: device code in another image that
   calls it fails to link when the runtime builds the program). abiforge
-  generates the edit on `c_elf` without a SYCL toolchain. Snapshots record
-  the export list; the extractor generation is now 133.
+  generates the edit on `c_elf` without a SYCL toolchain. Images are
+  compared one to one when both sides have the same number; when the target
+  set changed, only a function no image exports any more is reported.
+  Nothing is decided when the new side records no export list (built
+  without `-fsycl-allow-device-image-dependencies`, or a snapshot from an
+  older reader). Snapshots record the export list under its own optional
+  extension fact `abicheck.elf_sycl_device_exports`; the extractor
+  generation is now 133.
 
 ### Fixed
 

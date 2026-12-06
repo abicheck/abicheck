@@ -186,17 +186,10 @@ def _compare_inventory(
         for k in sorted(gone)
         if _nameable(k)
     ]
-    # A SYCL_EXTERNAL function another device image links against: gone, that
-    # image fails to link at program build. Decided only when the new side
-    # lists exports at all (a row from an older reader carries none).
-    if any("exported_symbols" in r for r in new):
-        lost = {s for r in old for s in r.get("exported_symbols", [])} - {
-            s for r in new for s in r.get("exported_symbols", [])
-        }
-        changes += [
-            make_change(ChangeKind.SYCL_DEVICE_EXPORT_REMOVED, symbol=s)
-            for s in sorted(lost)
-        ]
+    changes += [
+        make_change(ChangeKind.SYCL_DEVICE_EXPORT_REMOVED, symbol=s)
+        for s in _lost_exports(old, new)
+    ]
     for key, resized, removed in (
         ("device_globals", ChangeKind.SYCL_DEVICE_GLOBAL_SIZE_CHANGED, None),
         (
@@ -217,3 +210,30 @@ def _compare_inventory(
                     make_change(resized, symbol=name, old=str(o), new=str(n))
                 )
     return changes
+
+
+def _lost_exports(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> list[str]:
+    """``SYCL_EXTERNAL`` functions a device image no longer exports.
+
+    Another image's device code that calls one fails to link when the runtime
+    builds the program. The image is the unit of linking and the runtime picks
+    only images the device can run, so a function kept by another target's
+    image does not cover the image that lost it: with the same number of
+    images on both sides (the offload wrapper emits them in target order),
+    image *i* is compared with image *i*. Otherwise the targets changed, which
+    ``sycl_image_target_removed`` reports, and only a function no image exports
+    any more is lost. Nothing is decided when the new side lists no exports at
+    all (a snapshot from a reader without the exports fact).
+    """
+
+    def names(rows: list[dict[str, Any]]) -> list[set[str]]:
+        return [set(r.get("exported_symbols") or ()) for r in rows]
+
+    if not any("exported_symbols" in r for r in new):
+        return []
+    before, after = names(old), names(new)
+    if len(before) == len(after):
+        lost = set().union(*(o - n for o, n in zip(before, after)))
+    else:
+        lost = set().union(*before) - set().union(*after)
+    return sorted(lost)

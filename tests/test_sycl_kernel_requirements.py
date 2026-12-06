@@ -92,6 +92,12 @@ def test_reader_recovers_the_layout(tmp_path, props, changed):
     assert _rows(tmp_path, "lib", **props) == [expected]
 
 
+def _changes(old_rows, new_rows):
+    old, new = ElfMetadata(), ElfMetadata()
+    old.sycl_kernel_requirements, new.sycl_kernel_requirements = old_rows, new_rows
+    return compare_sycl_kernels(old, new)
+
+
 def _kinds(old_rows, new_rows):
     old, new = ElfMetadata(), ElfMetadata()
     old.sycl_kernel_requirements, new.sycl_kernel_requirements = old_rows, new_rows
@@ -243,6 +249,29 @@ def test_inventory_change_iff_reported(old, new, expected):
     assert _kinds([old_row], [new_row]) == expected
 
 
+@pytest.mark.parametrize(
+    ("old", "new", "lost"),
+    [
+        # Two targets export f; one stops: that image fails to link.
+        ([["f"], ["f"]], [["f"], []], ["f"]),
+        ([["f"], ["f"]], [["f"], ["f"]], []),
+        # A target removed (fewer images): only what no image keeps is lost.
+        ([["f", "g"], ["f"]], [["f"]], ["g"]),
+        ([["f"], ["f"]], [["f"]], []),
+        # Exports moving between images of the same count still count per image.
+        ([["f"], ["g"]], [["g"], ["f"]], ["f", "g"]),
+    ],
+)
+def test_exports_are_decided_per_image(old, new, lost):
+    def rows(lists):
+        return [{"kernels": [K], "exported_symbols": e} for e in lists]
+
+    kinds = [
+        c.symbol for c in _changes(rows(old), rows(new)) if c.kind.value == EXPORT_GONE
+    ]
+    assert kinds == lost
+
+
 def test_one_entity_two_sizes_is_unknown():
     old = [{"kernels": [K], "device_globals": {"g": 4}}]
     new = [
@@ -262,7 +291,6 @@ def test_one_entity_two_sizes_is_unknown():
         [{"kernels": [], "device_globals": {"g": "4"}}],
         [{"kernels": [], "spec_constants": [4]}],
         [{"kernels": [], "spec_defaults": {"s": 1}}],
-        [{"kernels": [], "exported_symbols": [1]}],
         ["row"],
     ],
 )
@@ -278,6 +306,62 @@ def test_valid_stored_value_round_trips():
 
     value = [{"kernels": [K], "aspects": None, "device_globals": {"g": None}}]
     assert ELF_SYCL_KERNEL_REQUIREMENTS.decode(value) == value
+
+
+@pytest.mark.parametrize("value", [{}, [["f"], "g"], [[1]], "f"])
+def test_stored_exports_are_validated(value):
+    from abicheck.storage.sycl_extension_facts import ELF_SYCL_DEVICE_EXPORTS
+
+    with pytest.raises(ValueError):
+        ELF_SYCL_DEVICE_EXPORTS.decode(value)
+
+
+def test_exports_travel_apart_from_the_requirements():
+    """The requirements payload never carries exports: a reader that predates
+    the exports fact decodes it unchanged (ADR-062 D19)."""
+    from abicheck.storage.sycl_extension_facts import (
+        ELF_SYCL_KERNEL_REQUIREMENTS,
+        merge_device_exports,
+        split_device_exports,
+    )
+
+    rows = [
+        {"kernels": [K], "exported_symbols": ["f", "g"]},
+        {"kernels": ["_ZTS1L"]},
+    ]
+    bare, exports = split_device_exports(rows)
+    assert all("exported_symbols" not in row for row in bare)
+    assert ELF_SYCL_KERNEL_REQUIREMENTS.decode(bare) == bare
+    assert exports == [["f", "g"], None]
+    assert merge_device_exports(bare, exports) == rows
+    # No image exports anything: no exports fact at all.
+    assert split_device_exports([{"kernels": [K]}]) == ([{"kernels": [K]}], None)
+
+
+def test_exports_for_other_images_are_unreadable():
+    from abicheck.errors import SnapshotError
+    from abicheck.storage.sycl_extension_facts import merge_device_exports
+
+    with pytest.raises(SnapshotError):
+        merge_device_exports([{"kernels": [K]}], [["f"], ["g"]])
+
+
+def test_snapshot_round_trip_keeps_exports_per_image():
+    from abicheck.model import AbiSnapshot
+    from abicheck.model.elf_facts import ElfMetadata
+    from abicheck.storage.extension_facts import (
+        apply_model_extension_facts,
+        sync_model_extension_facts,
+    )
+
+    rows = [{"kernels": [K], "exported_symbols": ["f"]}, {"kernels": ["_ZTS1L"]}]
+    snap = AbiSnapshot(library="libsy.so", version="1")
+    snap.elf = ElfMetadata()
+    snap.elf.sycl_kernel_requirements = rows
+    sync_model_extension_facts(snap)
+    snap.elf.sycl_kernel_requirements = None
+    apply_model_extension_facts(snap)
+    assert snap.elf.sycl_kernel_requirements == rows
 
 
 @needs_cc
