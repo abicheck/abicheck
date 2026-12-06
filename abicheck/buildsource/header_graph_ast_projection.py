@@ -376,11 +376,10 @@ def parse_header_groups_bisecting(
             # the serial walk ran here: the deadline, the cancel token and
             # the request's scopes go with it (one copy per group, since a
             # Context cannot be entered by two threads at once).
-            futures = [
-                pool.submit(contextvars.copy_context().run, attempt, group)
-                for group in pending
-            ]
-            outcomes = [f.result() for f in futures]
+            contexts = [contextvars.copy_context() for _group in pending]
+            outcomes = list(
+                pool.map(lambda ctx, group: ctx.run(attempt, group), contexts, pending)
+            )
             nxt: list[list[_H]] = []
             for group, part in zip(pending, outcomes, strict=True):
                 if part is not None:
