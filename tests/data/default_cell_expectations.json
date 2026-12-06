@@ -3233,6 +3233,16 @@
   "verdict_max": null,
   "verdict_min": "BREAKING"
  },
+ "sycl_queue_overloads_withdrawn|cxx_sycl": {
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "SYCL_OVERLOAD_SET_REMOVED"
+  ],
+  "any_of": [],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
+ },
  "symbol_moved_version_node_keeping_alias|c_elf": {
   "any_of": [],
   "expected": [

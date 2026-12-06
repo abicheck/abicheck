@@ -18,7 +18,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 - Total kinds: **453**
 - Kinds with at least one real source: **242**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **312**
-- Kinds per source: catalog 159, field_shapes 9, integration 142
+- Kinds per source: catalog 159, field_shapes 9, integration 143
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
@@ -87,12 +87,12 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `elf_machine_changed` | BREAKING | 0 | 0 | 0 |
 | `elf_osabi_changed` | RISK | 0 | 0 | 0 |
 | `executable_stack_removed` | COMPATIBLE | 2 | 0 | 0 |
-| `exported_object_alignment_reduced` | RISK | 0 | 0 | 7 |
+| `exported_object_alignment_reduced` | RISK | 0 | 0 | 8 |
 | `func_added` | COMPATIBLE | 9 | 0 | 11 |
 | `func_added_elf_only` | COMPATIBLE | 0 | 0 | 0 |
 | `func_export_added` | COMPATIBLE | 2 | 0 | 0 |
 | `func_language_linkage_changed` | BREAKING | 1 | 0 | 0 |
-| `func_removed` | BREAKING | 15 | 1 | 30 |
+| `func_removed` | BREAKING | 15 | 1 | 31 |
 | `func_removed_elf_only` | BREAKING | 5 | 0 | 10 |
 | `func_visibility_changed` | BREAKING | 2 | 0 | 3 |
 | `func_visibility_protected_changed` | RISK | 1 | 0 | 0 |
@@ -155,14 +155,14 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `support_promise_component_introduced` | COMPATIBLE | 0 | 0 | 0 |
 | `support_promise_component_retired` | BREAKING | 0 | 0 | 0 |
 | `sycl_device_export_removed` | BREAKING | 0 | 0 | 1 |
-| `sycl_device_global_size_changed` | BREAKING | 0 | 0 | 1 |
+| `sycl_device_global_size_changed` | BREAKING | 0 | 0 | 2 |
 | `sycl_image_coverage_unknown` | COMPATIBLE | 0 | 0 | 1 |
 | `sycl_image_packaging_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `sycl_image_target_removed` | BREAKING | 0 | 0 | 1 |
 | `sycl_kernel_aspect_required` | BREAKING | 0 | 0 | 2 |
 | `sycl_kernel_launch_size_required` | BREAKING | 0 | 0 | 1 |
 | `sycl_kernel_removed` | RISK | 0 | 0 | 3 |
-| `sycl_overload_set_removed` | BREAKING | 1 | 0 | 0 |
+| `sycl_overload_set_removed` | BREAKING | 1 | 0 | 1 |
 | `sycl_spec_constant_default_changed` | RISK | 0 | 0 | 1 |
 | `sycl_spec_constant_removed` | RISK | 0 | 0 | 1 |
 | `sycl_spec_constant_size_changed` | BREAKING | 0 | 0 | 1 |

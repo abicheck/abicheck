@@ -238,6 +238,16 @@ int main(void) {
 }
 """
 
+# cxx_sycl: the host overloads, which every build keeps.
+_SQ_CALL = r"""#include <cstdio>
+#include "edit_seed.h"
+int main() {
+  float v[2] = {1, 2};
+  std::printf("compute=%d train=%d\n", sq_compute(v, 2), sq_train(v, 3));
+  return 0;
+}
+"""
+
 # c_sycl_rt: the library's own call. Its runtime siblings are an inventory a
 # device consumer would load; this host consumer only shows the library
 # itself still links and runs.
@@ -414,6 +424,7 @@ CONSUMERS: dict[str, dict[str, str]] = {
         "hier": _MORE_HIER,
         "symbols": _MORE_SYMBOLS,
     },
+    "cxx_sycl": {"call": _SQ_CALL},
     "cxx_alt": {"call": _XA_CALL},
     "c_opaque": {"handle": _OPQ_HANDLE, "call": _OPQ_CALL},
     "c_byval": {"value": _BV_VALUE, "call": _BV_CALL},

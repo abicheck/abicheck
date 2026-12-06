@@ -33,3 +33,9 @@
   declared inside a function body (a local type), or the SYCL runtime's own
   `sycl::_V1::detail` wrapper kernels. A kernel named by a namespace-scope
   type is reported as before.
+- abiforge generates `sycl_overload_set_removed` on a new gated `cxx_sycl`
+  seed (host and `sycl::queue&` overloads of each entry point), so every
+  SYCL `ChangeKind` is now generated. A CI job (`sycl-dpcpp` in
+  `integration.yml`) installs the pinned DPC++ compiler with
+  `scripts/install_dpcpp.sh` and runs the real-icpx SYCL tests, now also
+  covering a `device_global` resize and a withdrawn queue-overload family.

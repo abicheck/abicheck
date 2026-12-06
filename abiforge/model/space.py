@@ -246,6 +246,7 @@ ROLE_CONSTRUCT: dict[str, str] = {
     "elf.sycl_props": "device_image",
     "build.siblings": "runtime_component",
     "sy": "function",
+    "sq": "function",
     "elf.const": "header_constant",
     "elf.union": "union",
     "elf.flags": "struct",
@@ -390,6 +391,7 @@ GATE_ROLES = frozenset(
         "lf.gate",
         "dl.gate",
         "sy.gate",
+        "sq.gate",
     }
 )
 

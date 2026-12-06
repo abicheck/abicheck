@@ -173,3 +173,58 @@ def test_static_device_code_exports_nothing(tmp_path):
 def test_unchanged_rebuild_is_clean(tmp_path):
     kinds = _kinds(tmp_path, {}, {})
     assert not {k for k in kinds if k.startswith("sycl_")}
+
+
+def test_device_global_size_change(tmp_path):
+    """A ``device_global`` whose element type widens changes its device size."""
+    dg = "namespace sycl_ext = sycl::ext::oneapi::experimental;\nsycl_ext::device_global<{}> sy_dg;"
+    body = "p[it] = sy_dg;"
+    kinds = _kinds(
+        tmp_path,
+        {"globals": dg.format("int"), "body": body},
+        {"globals": dg.format("long"), "body": body},
+    )
+    assert "sycl_device_global_size_changed" in kinds
+    assert "exported_object_alignment_reduced" not in kinds
+
+
+_QUEUE = "namespace sycl { inline namespace _V1 { class queue; } }\n"
+_ENTRY = ("compute", "train")
+
+
+def _overload_lib(path, with_queue):
+    path.mkdir()
+    head, src = _QUEUE, '#include <sycl/sycl.hpp>\n#include "api.h"\n'
+    for name in _ENTRY:
+        head += f"void {name}(float *p, unsigned long n);\n"
+        src += f"void {name}(float *p, unsigned long n) {{ p[0] += n; }}\n"
+        if with_queue:
+            head += f"void {name}(sycl::queue &q, float *p, unsigned long n);\n"
+            src += (
+                f"void {name}(sycl::queue &q, float *p, unsigned long n) "
+                "{ q.single_task([=]{ p[0] += n; }).wait(); }\n"
+            )
+    (path / "api.h").write_text(head)
+    (path / "lib.cpp").write_text(src)
+    cmd = ["icpx", "-fsycl", "-fPIC", "-shared", "lib.cpp", "-o", "libsy.so"]
+    done = subprocess.run(cmd, cwd=path, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr[-2000:]
+    return path
+
+
+@pytest.mark.parametrize("withdrawn", [True, False])
+def test_queue_overload_family_withdrawn(tmp_path, withdrawn):
+    """A DPC++-disabled build drops every ``sycl::queue&`` overload while the
+    host overloads stay: one grouped finding, not per-symbol removals."""
+    from abicheck.checker import compare
+    from abicheck.dumper import dump
+
+    sides = [
+        _overload_lib(tmp_path / "old", True),
+        _overload_lib(tmp_path / "new", not withdrawn),
+    ]
+    snaps = [dump(p / "libsy.so", [p / "api.h"]) for p in sides]
+    kinds = {c.kind.value for c in compare(*snaps).changes}
+    assert ("sycl_overload_set_removed" in kinds) is withdrawn
+    if withdrawn:
+        assert "func_removed" not in kinds

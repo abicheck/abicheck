@@ -717,8 +717,9 @@ def test_pr_tier_guards_every_axis() -> None:
     )
     # Four stripped {B,H} guards (C and C++, gcc and clang: the primary
     # configuration is an axis value of its own) sit on top of the 20, and
-    # one guard for the c_sycl_rt seed (every seed has one, above).
-    assert len(_PR) - extra - len(KIND_REACH_PR) <= 25
+    # one guard each for the c_sycl_rt and cxx_sycl seeds (every seed has
+    # one, above).
+    assert len(_PR) - extra - len(KIND_REACH_PR) <= 26
     assert len(KIND_REACH_PR) <= 8
     assert {op for op, _, _, _ in BUILD_DATA_PR} == {
         op.name for op in BUILD_DATA_OPERATORS

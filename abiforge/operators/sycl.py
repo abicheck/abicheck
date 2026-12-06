@@ -24,10 +24,12 @@ from typing import Any
 from abiforge.model.opkit import EditOp, Roles, _set
 from abiforge.model.seeds import (
     SYCL_BUNDLE,
+    SYCL_ENTRY_POINTS,
     SYCL_KERNEL,
     RoleText,
     _spirv_image,
     sycl_property_sets,
+    sycl_queue_overloads,
 )
 
 __all__ = ["SYCL_OPERATORS"]
@@ -307,5 +309,26 @@ SYCL_OPERATORS += (
         props={"defaults": {"_ZL5sy_sc": 5}},
         expected=frozenset({"SYCL_SPEC_CONSTANT_DEFAULT_CHANGED"}),
         **_AT_MOST_RISK_FLOOR,
+    ),
+)
+
+
+# --- the host interface (gated ``cxx_sycl`` seed) ---------------------------
+#
+# Ground truth from overload resolution: a consumer that passes a
+# ``sycl::queue`` calls the queue overload; withdrawing it (a build without
+# DPC++) leaves a call that no longer compiles and a binary whose symbol is
+# gone, for every entry point at once. The host overloads stay, so it is a
+# withdrawn family, not a deleted algorithm.
+SYCL_OPERATORS += (
+    EditOp(
+        "sycl_queue_overloads_withdrawn",
+        ("sq.gate", "sq"),
+        lambda r: {"sq": sycl_queue_overloads(*SYCL_ENTRY_POINTS, queue=False)},
+        "every sycl::queue& overload is gone while the host ones stay: a "
+        "consumer offloading through any entry point no longer links",
+        touches=("sq",),
+        edit_classes=("function/function_removed",),
+        expected=frozenset({"SYCL_OVERLOAD_SET_REMOVED"}),
     ),
 )

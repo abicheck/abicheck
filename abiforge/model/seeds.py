@@ -1850,6 +1850,52 @@ SYCL_RT_SEED = Seed(
 )
 
 
+# A C++ library offering each entry point twice, on the host and on a
+# ``sycl::queue&`` (oneDAL's shape). The queue type is only declared, so a
+# plain C++ compiler builds it: the overload family is a header fact, the
+# kernels behind it are not modelled. Gated: only operators naming
+# ``sq.gate`` apply.
+_SQ_QUEUE = "namespace sycl { inline namespace _V1 { class queue; } }"
+
+
+def sycl_queue_overloads(*names: str, queue: bool = True) -> RoleText:
+    """Host overloads of *names*, plus ``sycl::queue&`` twins when *queue*."""
+    head, src = [_SQ_QUEUE], []
+    for n in names:
+        head.append(f"int {n}(float *p, unsigned long n);")
+        src.append(
+            f"int {n}(float *p, unsigned long n) {{ return (int)n + (p != 0); }}"
+        )
+        if queue:
+            head.append(f"int {n}(sycl::queue &q, float *p, unsigned long n);")
+            src.append(
+                f"int {n}(sycl::queue &q, float *p, unsigned long n) "
+                f"{{ return (int)n + 2 * (&q != 0) + (p != 0); }}"
+            )
+    return "\n".join(head), "\n".join(src)
+
+
+SYCL_ENTRY_POINTS = ("sq_compute", "sq_train")
+SYCL_QUEUE_SEED = Seed(
+    name="cxx_sycl",
+    lang="c++",
+    header_template=(
+        "#ifndef EDIT_SEED_SQ_HPP",
+        "#define EDIT_SEED_SQ_HPP",
+        _VIS_OPEN,
+        "@@sq@@",
+        _VIS_CLOSE,
+        "#endif",
+    ),
+    source_template=('#include "edit_seed.h"', "@@sq@@"),
+    roles={
+        "sq.gate": ("", ""),
+        "sq": sycl_queue_overloads(*SYCL_ENTRY_POINTS),
+    },
+    gate_role="sq.gate",
+)
+
+
 SEEDS: tuple[Seed, ...] = (
     C_SEED,
     CXX_SEED,
@@ -1866,5 +1912,6 @@ SEEDS: tuple[Seed, ...] = (
     DIALECT_SEED,
     MAP_SEED,
     SYCL_RT_SEED,
+    SYCL_QUEUE_SEED,
 )
 SEED_BY_NAME: dict[str, Seed] = {s.name: s for s in SEEDS}
