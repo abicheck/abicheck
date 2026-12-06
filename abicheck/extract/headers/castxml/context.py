@@ -130,10 +130,6 @@ class CastxmlParserContext:
         #: it reads (with the list they came from, so a new list recomputes).
         self.beside_public_cache: dict[str, bool] = {}
         self.owned_dirs: tuple[object, list[tuple[str, ...]]] | None = None
-        #: ``_ctx_code_window`` per (id of a lines list, line), with the list.
-        self.code_window_cache: dict[
-            tuple[int, int], tuple[list[str], tuple[str, int, int]]
-        ] = {}
         #: Preprocessed declaration text and the target's default calling
         #: convention (``preprocessed_text``); ``None`` when the document
         #: carries none.

@@ -24,7 +24,7 @@ _LINES = [
 
 
 def _ctx() -> types.SimpleNamespace:
-    return types.SimpleNamespace(code_window_cache={})
+    return types.SimpleNamespace()
 
 
 @pytest.mark.parametrize("line_no", range(1, len(_LINES) + 1))
@@ -33,7 +33,7 @@ def test_memoized_window_matches_the_reader(line_no: int) -> None:
     first = cc._ctx_code_window(ctx, _LINES, line_no)
     again = cc._ctx_code_window(ctx, _LINES, line_no)
     assert first == again == cc._code_window(_LINES, line_no)
-    assert len(ctx.code_window_cache) == 1
+    assert len(vars(ctx)[cc._WINDOW_MEMO.attr]) == 1
 
 
 def test_a_different_list_is_never_served_anothers_window() -> None:
@@ -49,4 +49,4 @@ def test_reference_mode_bypasses_the_memo(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setenv(REFERENCE_MODE_ENV_VAR, "1")
     ctx = _ctx()
     assert cc._ctx_code_window(ctx, _LINES, 6) == cc._code_window(_LINES, 6)
-    assert ctx.code_window_cache == {}
+    assert cc._WINDOW_MEMO.attr not in vars(ctx)

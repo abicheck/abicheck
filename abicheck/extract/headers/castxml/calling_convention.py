@@ -27,7 +27,8 @@ from pathlib import Path
 from xml.etree.ElementTree import Element
 
 from ....model.cc_attributes import CC_ATTRIBUTE_BASES, is_cc_attribute
-from ....model.execution_cache import reference_mode
+from ....model.execution_cache import request_key
+from ....model.execution_cache_scoped import InstanceMemo
 from ....model.special_member_identity import split_top_level
 from .context import CastxmlParserContext
 from .location import contract_attributes
@@ -172,26 +173,24 @@ def _blank_directives(window: str) -> str:
     return "\n".join(out)
 
 
+#: `_code_window` per (id of a lines list, line), on the parse's context and
+#: pinned to the list: the calling-convention and explicit-instantiation
+#: readers ask about the same declaration line of the same cached lines.
+_WINDOW_MEMO = InstanceMemo(
+    "abicheck.extract.headers.castxml.code_window", "_abicheck_code_windows"
+)
+
+
 def _ctx_code_window(
     ctx: CastxmlParserContext, lines: list[str], line_no: int
 ) -> tuple[str, int, int]:
-    """`_code_window`, memoized on the parse's context: the calling-convention
-    and explicit-instantiation readers ask about the same declaration line of
-    the same cached file lines. Each entry keeps its list, so an id is never
-    reused while the entry lives. Off in reference mode, and for a context
-    that carries no memo."""
-    cache: dict[tuple[int, int], tuple[list[str], tuple[str, int, int]]] | None = (
-        getattr(ctx, "code_window_cache", None)
+    """`_code_window`, memoized for one parse (off in reference mode)."""
+    return _WINDOW_MEMO.get_or_compute(
+        ctx,
+        request_key(lines=id(lines), line=line_no),
+        lambda: _code_window(lines, line_no),
+        pin=lines,
     )
-    if cache is None or reference_mode():
-        return _code_window(lines, line_no)
-    key = (id(lines), line_no)
-    hit = cache.get(key)
-    if hit is not None and hit[0] is lines:
-        return hit[1]
-    result = _code_window(lines, line_no)
-    cache[key] = (lines, result)
-    return result
 
 
 def _code_window(lines: list[str], line_no: int) -> tuple[str, int, int]:
