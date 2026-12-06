@@ -185,7 +185,7 @@ def _diff_visibility_leak_detector(old: AbiSnapshot, new: AbiSnapshot) -> list[C
 @registry.detector("elf", requires_support=_has_elf_on_both_sides)
 def _diff_elf(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """ELF-only detectors (Sprint 2): no debug info required."""
-    from .compare.sycl_images import compare_sycl_images
+    from .compare.sycl_images import compare_sycl
     from .diff_versioning import (
         detect_version_node_changes,
         detect_version_script_missing,
@@ -194,7 +194,7 @@ def _diff_elf(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     o, n = old.elf, new.elf
     if o is None or n is None:
         return []
-    changes = compare_sycl_images(o, n)
+    changes = compare_sycl(o, n)
     changes.extend(_diff_elf_dynamic_section(o, n))
     # Emit version-node removals first so they win cross-detector deduplication.
     changes.extend(detect_version_node_changes(o, n))

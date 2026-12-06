@@ -22,8 +22,7 @@ __all__ = ["SPELLING_MIGRATIONS"]
 SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     1: GenerationSpellingChange("85d745b9a (#1538): first stamp, no rewrite."),
     2: GenerationSpellingChange(
-        "9d291e8df (#1589): header declaration-order witness, ELF "
-        "symbol-versioned alias binding and DWARF advanced-extraction status "
+        "9d291e8df (#1589): header declaration-order witness, ELF symbol-versioned alias binding and DWARF advanced-extraction status "
         "are new facts; the lambda-closure respelling fix (d150dbdd0) is a "
         "compare-side filter -- no stored type spelling changed"
     ),
@@ -743,7 +742,9 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "spellings. A castxml parameter whose written type is va_list now records "
         "Param.is_va_list as present; an older snapshot's unsupported fact is not compared."
     ),
-    92: GenerationSpellingChange("Interior -H dirs are not searched; no rewrite."),
+    92: GenerationSpellingChange(
+        "Inferred -H roots: an interior -H dir is no longer searched; no rewrite applies."
+    ),
     93: GenerationSpellingChange(
         "PI plugin ELF extraction now includes piext exports in the entry point list and inferred interface version. Replay older DPC++ host AST jobs. No spelling rewrite."
     ),
@@ -795,5 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     129: GenerationSpellingChange("Re-dump for pack-indexed callable slots."),
     130: GenerationSpellingChange("Re-dump for the combined C++ callable evidence."),
     131: GenerationSpellingChange("Re-dump pack-selected C and C++ returns."),
-    132: GenerationSpellingChange("Re-dump CastXML specializations with clang names."),
+    132: GenerationSpellingChange("Re-dump for SYCL AOT and kernel requirements."),
 }

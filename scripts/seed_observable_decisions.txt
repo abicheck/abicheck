@@ -17,6 +17,13 @@ symbol_renamed_batch  B  # diff_symbols_renames.py:682-690: rename pairs from sy
 sycl_image_packaging_changed  B:ELF
 sycl_image_target_removed  B:ELF
 sycl_image_coverage_unknown  B:ELF
+sycl_kernel_aspect_required  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
+sycl_kernel_launch_size_required  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
+sycl_kernel_removed  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
+sycl_device_global_size_changed  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
+sycl_spec_constant_size_changed  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
+sycl_spec_constant_removed  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
+sycl_spec_constant_default_changed  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
 symbol_size_changed              B:ELF  # st_size in .dynsym; no PE/Mach-O analogue
 symbol_size_changed_const_object B:ELF
 symbol_size_changed_internal     B:ELF

@@ -14,6 +14,7 @@ expected ChangeKinds live with the operators in ``abiforge.operators``.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -32,6 +33,7 @@ BUILD_ROLES: tuple[str, ...] = (
     "build.ldflags",  # extra link flags, space-separated
     "build.vscript",  # GNU ld version-script text ("" = none)
     "build.soname",  # DT_SONAME ("" = none); absent role = the harness default
+    "build.siblings",  # files installed beside the library (``parse_siblings``)
 )
 
 
@@ -42,6 +44,10 @@ class BuildArgs:
     vscript: str = ""
     # None: the seed has no ``build.soname`` role, the harness picks its default.
     soname: str | None = None
+    # Files installed next to the library (``build.siblings``): each a
+    # (path relative to the library's directory, exported functions) shared
+    # object, or a directory when the path ends in "/" (a plugin search dir).
+    siblings: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -89,6 +95,7 @@ class Seed:
             ldflags=tuple((text("build.ldflags") or "").split()),
             vscript=text("build.vscript") or "",
             soname=text("build.soname"),
+            siblings=parse_siblings(text("build.siblings") or ""),
         )
 
     def render(
@@ -124,6 +131,16 @@ class Seed:
             )
             for path, template in self.extra_files
         }
+
+
+def parse_siblings(text: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """``build.siblings`` text, one ``path: fn fn ...`` per line, as tuples."""
+    out = []
+    for line in text.splitlines():
+        if line.strip():
+            path, _, names = line.partition(":")
+            out.append((path.strip(), tuple(names.split())))
+    return tuple(out)
 
 
 def _render(
@@ -391,10 +408,131 @@ STDLIB_SEED = Seed(
     roles=_STDLIB_ROLES,
 )
 
+
 # A C library seen as an ELF object: symbol versions, SONAME, NEEDED,
 # hardening, TLS, binding and visibility, exported data, header constants,
 # unions, bitfields, flexible arrays, deprecation and parameter qualifiers.
 # Its role names start with ``elf.`` so the core operators never apply to it.
+def _spirv_image(section: str, addressing: int) -> str:
+    """A minimal SPIR-V module (header + OpMemoryModel <addressing> OpenCL) in
+    *section*: the shape a DPC++ offload bundle embeds per device target.
+    Addressing 1 is Physical32 (``spir``), 2 is Physical64 (``spir64``)."""
+    words = (0x07230203, 0x00010000, 0, 8, 0, (3 << 16) | 14, addressing, 2)
+    var = "img_" + re.sub(r"\W", "_", section)
+    body = ", ".join(f"0x{w:x}u" for w in words)
+    return (
+        f'__attribute__((used, section("{section}"), aligned(4))) '
+        f"static const unsigned int {var}[] = {{{body}}};"
+    )
+
+
+SYCL_BUNDLE = "__CLANG_OFFLOAD_BUNDLE__sycl-"
+SYCL_KERNEL = "_ZTSZ4scalPfEUlvE_"
+
+
+SYCL_KERNELS = (SYCL_KERNEL, "_ZTS9sy_reduce")
+SYCL_GLOBALS = {"_Z6sy_glb": 4}
+SYCL_SPEC_CONSTANTS = {"_ZL5sy_sc": 4, "_ZL5sy_sd": 4}
+
+
+def sycl_property_sets(
+    aspects: tuple[int, ...] = (),
+    wg: tuple[int, ...] | None = None,
+    kernels: tuple[str, ...] = SYCL_KERNELS,
+    globals_: dict[str, int] | None = None,
+    spec: dict[str, int] | None = None,
+    defaults: dict[str, int] | None = None,
+) -> str:
+    """DPC++ device-image property sets (``sycl/detail/pi.h`` layout) for one
+    image: ``SYCL/kernel param opt`` (the kernels), ``SYCL/device
+    requirements`` (aspects as u32s, an optional
+    ``reqd_work_group_size_uint64_t``), ``SYCL/device globals`` (``{u32 size,
+    u32 image scope}``) and ``SYCL/specialization constants`` (one ``{id,
+    offset, size}`` per 4-byte element, under a ``uid<hash>___`` prefix).
+    ``SYCL/specialization constants default values`` holds one ``all`` blob:
+    each constant's default (*defaults*, else 0, little-endian at its size)
+    in element-id order. Each byte-array value starts with its size in bits. Pointer fields become
+    relative relocations in the library, as the offload wrapper's are."""
+    globals_ = SYCL_GLOBALS if globals_ is None else globals_
+    spec = SYCL_SPEC_CONSTANTS if spec is None else spec
+
+    def array(name: str, ctype: str, values: tuple[int, ...]) -> str:
+        width = 4 if ctype == "unsigned int" else 8
+        bits = 8 * width * len(values)
+        body = ", ".join(f"{v}u" for v in values)
+        return (
+            f"static const struct {{ unsigned long long bits; {ctype} v[{max(len(values), 1)}]; }} "
+            f"{name} = {{ {bits}ull, {{ {body or '0'} }} }};"
+        )
+
+    lines = [
+        "struct sy_prop { const char *name; const void *value; unsigned type; "
+        "unsigned long long size; };",
+        "struct sy_set { const char *name; const struct sy_prop *begin; "
+        "const struct sy_prop *end; };",
+        "static const unsigned char sy_opt[9] = { 8, 0, 0, 0, 0, 0, 0, 0, 0 };",
+        array("sy_aspects", "unsigned int", aspects),
+    ]
+    reqs = [f'{{ "aspects", &sy_aspects, 2, {8 + 4 * len(aspects)} }}']
+    if wg is not None:
+        lines.append(array("sy_wg", "unsigned long long", wg))
+        reqs.append(
+            f'{{ "reqd_work_group_size_uint64_t", &sy_wg, 2, {8 + 8 * len(wg)} }}'
+        )
+    glb, sc = [], []
+    for i, (name, size) in enumerate(globals_.items()):
+        lines.append(array(f"sy_g{i}", "unsigned int", (size, 0)))
+        glb.append(f'{{ "{name}", &sy_g{i}, 2, 16 }}')
+    next_id = 0
+    for i, (name, size) in enumerate(spec.items()):
+        elems = []
+        for k in range(size // 4):
+            elems += [next_id, 4 * k, 4]
+            next_id += 1
+        lines.append(array(f"sy_s{i}", "unsigned int", tuple(elems)))
+        sc.append(
+            f'{{ "uid0123456789abcdef___{name}", &sy_s{i}, 2, {8 + 4 * len(elems)} }}'
+        )
+    blob = b"".join(
+        (defaults or {}).get(name, 0).to_bytes(size, "little")
+        for name, size in spec.items()
+    )
+    if spec:
+        body = ", ".join(str(b) for b in blob)
+        lines.append(
+            f"static const struct {{ unsigned long long bits; unsigned char v[{len(blob)}]; }} "
+            f"sy_defaults = {{ {8 * len(blob)}ull, {{ {body} }} }};"
+        )
+    sets = [
+        (
+            "SYCL/kernel param opt",
+            "sy_kernels",
+            [f'{{ "{k}", sy_opt, 2, 9 }}' for k in kernels],
+        ),
+        ("SYCL/device requirements", "sy_reqs", reqs),
+        ("SYCL/device globals", "sy_globals", glb),
+        ("SYCL/specialization constants", "sy_spec", sc),
+        (
+            "SYCL/specialization constants default values",
+            "sy_spec_defaults",
+            [f'{{ "all", &sy_defaults, 2, {8 + len(blob)} }}'] if spec else [],
+        ),
+    ]
+    entries = []
+    for set_name, var, props in sets:
+        if props:
+            lines.append(
+                f"static const struct sy_prop {var}[] = {{ {', '.join(props)} }};"
+            )
+            entries.append(f'    {{ "{set_name}", {var}, {var} + {len(props)} }},')
+    lines += [
+        "__attribute__((used)) static const struct sy_set sy_sets[] = {",
+        *entries,
+        "};",
+    ]
+    return "\n".join(lines)
+
+
 _ELF_ROLES: dict[str, RoleText] = {
     "build.cflags": ("-fstack-protector-strong", ""),
     "build.ldflags": ("-Wl,--no-as-needed -lm -lgcc_s -Wl,--as-needed -Wl,-z,now", ""),
@@ -506,6 +644,17 @@ _ELF_ROLES: dict[str, RoleText] = {
         "int cread(const int *p);",
         "int cread(const int *p) { return *p + 2; }",
     ),
+    # Embedded SYCL device images, one per target, as DPC++ packages them
+    # (source only: an image is a section, not a declaration).
+    "elf.sycl": (
+        "",
+        _spirv_image(SYCL_BUNDLE + "spir", 1)
+        + "\n"
+        + _spirv_image(SYCL_BUNDLE + "spir64", 2),
+    ),
+    # The DPC++ property sets describing one image's kernel and its launch
+    # requirements (source only: host data the runtime reads, no declaration).
+    "elf.sycl_props": ("", sycl_property_sets()),
     # Declarations an operator adds land here.
     "elf.extra": ("", ""),
 }
@@ -592,6 +741,8 @@ ELF_SEED = Seed(
         "@@elf.ser@@",
         "@@elf.ren@@",
         "@@elf.itab@@",
+        "@@elf.sycl@@",
+        "@@elf.sycl_props@@",
         "@@elf.extra@@",
     ),
     roles=_ELF_ROLES,
@@ -1657,6 +1808,37 @@ MAP_SEED = Seed(
     gate_role="map.gate",
 )
 
+
+# A library installed in a SYCL runtime directory: beside it the runtime
+# (``libsycl.so``, the DPC++ marker) and an OpenCL PI plugin exporting
+# ``piPluginInit`` and ``piextDeviceSelect`` (PI 1.1 by its landmarks). The
+# siblings are plain C shared objects: they model the distribution's
+# inventory, which is what a dump reads, not device execution. Gated: only
+# operators naming ``sy.gate`` apply.
+SYCL_RUNTIME_SIBLINGS = (
+    "libsycl.so: runtimeAnchor\nlibpi_opencl.so: piPluginInit piextDeviceSelect"
+)
+SYCL_RT_SEED = Seed(
+    name="c_sycl_rt",
+    lang="c",
+    header_template=(
+        "#ifndef EDIT_SEED_SYCL_RT_H",
+        "#define EDIT_SEED_SYCL_RT_H",
+        _VIS_OPEN,
+        "@@sy@@",
+        _VIS_CLOSE,
+        "#endif",
+    ),
+    source_template=('#include "edit_seed.h"', "@@sy@@"),
+    roles={
+        "sy.gate": ("", ""),
+        "sy": ("int sy_offload(int n);", "int sy_offload(int n) { return n + 1; }"),
+        "build.siblings": (SYCL_RUNTIME_SIBLINGS, ""),
+    },
+    gate_role="sy.gate",
+)
+
+
 SEEDS: tuple[Seed, ...] = (
     C_SEED,
     CXX_SEED,
@@ -1672,5 +1854,6 @@ SEEDS: tuple[Seed, ...] = (
     LAYOUT_SEED,
     DIALECT_SEED,
     MAP_SEED,
+    SYCL_RT_SEED,
 )
 SEED_BY_NAME: dict[str, Seed] = {s.name: s for s in SEEDS}
