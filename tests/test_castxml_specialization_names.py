@@ -17,6 +17,7 @@ import pytest
 
 from abicheck.extract.headers.castxml.specialization_names import (
     _template_tables,
+    clang_record_spelling,
     complete_specialization_leaf,
     inline_namespace_segments,
 )
@@ -132,3 +133,34 @@ def test_no_mangled_member_keeps_castxml_scope() -> None:
 )
 def test_default_elided_names(name: str, expected: list[str]) -> None:
     assert default_elided_names(name) == expected
+
+
+def test_template_table_keeps_class_defaults_and_drops_conflicts() -> None:
+    rows = [
+        ("class lib::A", (None, "int"), "a.hpp"),
+        ("class lib::A", (None, "long"), "b.hpp"),  # two rows: ambiguous
+        ("class lib::B", (None, "lib::A<type-param-0>"), "a.hpp"),
+        ("function lib::f(type-param-0 (type-param-0))", (None,), "a.hpp"),
+        ("other key", (None,), "a.hpp"),
+    ]
+    ctx = SimpleNamespace(
+        clang_semantics=SimpleNamespace(template_defaults=rows), id_map={}
+    )
+    defaults, names = _template_tables(ctx)
+    assert defaults == {"lib::A": None, "lib::B": (None, "lib::A<type-param-0>")}
+    assert names == {"lib::A", "lib::B", "lib::f"}
+    assert _template_tables(ctx) is ctx._specialization_name_tables  # cached
+
+
+def test_full_record_spelling_completes_scopes_and_inserts_inline_namespace() -> None:
+    ctx = _ctx()
+    member = Element("Method", mangled="_ZN3lib2v17Context1fEv")
+    ctx.resolve = {"m0": member}.get
+    el = Element("Class", members="m0")
+    # castxml: lib::Context, enclosing scopes innermost first
+    got = clang_record_spelling(ctx, el, ["lib"], set(), "Context")
+    assert got == "lib::v1::Context"
+    # an enclosing class-template specialization is completed too
+    enum = Element("Enumeration")
+    got = clang_record_spelling(ctx, enum, ["descriptor<double>", "lib"], {0}, "Kind")
+    assert got == "lib::descriptor<double, lib::minkowski<double>>::Kind"

@@ -20,8 +20,12 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.model import AbiSnapshot
+from abicheck.policy.public_surface_index import PublicSurface
 from abicheck.policy.public_template_instantiations import (
+    admit_public_template_instantiations,
     public_template_instantiation,
+    public_template_names,
 )
 from tests._abicheck_subprocess import abicheck_command, abicheck_env
 
@@ -73,6 +77,55 @@ def test_public_template_admitted_iff_arguments_are_public(
 )
 def test_other_exports_are_not_admitted(symbol: str) -> None:
     assert public_template_instantiation(symbol, _TEMPLATES, _PUBLIC_TYPES) is None
+
+
+def test_template_names_come_from_the_stored_table() -> None:
+    snap = AbiSnapshot(
+        library="l",
+        version="1",
+        cxx_template_defaults={
+            "class api::Box": (None,),
+            # a function template's key spells its signature; only the name counts
+            "function api::twice(type-param-0 (type-param-0, int))": (None,),
+            # ... except operator(), whose own parentheses are part of the name
+            "function api::X::operator()(type-param-0 (int))": (None,),
+            "not-a-family key": (None,),
+        },
+    )
+    assert public_template_names(snap) == {
+        ("api", "Box"),
+        ("api", "twice"),
+        ("api", "X", "operator()"),
+    }
+
+
+_BOX_WIDGET = "_ZN3api3BoxINS_6WidgetEE3getEv"
+_BOX_HIDDEN = "_ZN3api3BoxINS_6HiddenEE3getEv"
+
+
+@pytest.mark.parametrize(
+    ("resolvable", "table", "admitted"),
+    [
+        (True, {"class api::Box": (None,)}, {_BOX_WIDGET}),
+        # no header provenance: the surface is not touched
+        (False, {"class api::Box": (None,)}, set()),
+        # no public template at all
+        (True, {}, set()),
+    ],
+)
+def test_admission_adds_only_public_instantiations(
+    resolvable: bool, table: dict, admitted: set[str]
+) -> None:
+    snap = AbiSnapshot(library="l", version="1", cxx_template_defaults=table)
+    surface = PublicSurface(
+        public_symbols={"api_init"},
+        public_types={"api::Widget"},
+        resolvable=resolvable,
+        undeclared_export_symbols={_BOX_WIDGET, _BOX_HIDDEN},
+    )
+    got = admit_public_template_instantiations(snap, surface)
+    assert got is surface
+    assert got.public_symbols == {"api_init"} | admitted
 
 
 # -- Integration: the public CLI on case180 and a private sibling -------------

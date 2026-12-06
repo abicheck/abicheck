@@ -119,6 +119,94 @@ def test_signature_parse(symbol: str, expected: object) -> None:
     assert instantiation_signature(symbol) == expected
 
 
+# Each Itanium <type> production the skipper models, as the one parameter of
+# ``ns::Box<int>::f(T)``; the expected tuple is the production spelled by hand.
+_PREFIX = "_ZN2ns3BoxIiE1fE"
+
+
+@pytest.mark.parametrize(
+    "param",
+    [
+        "i",  # builtin
+        "PKc",  # pointer to const char
+        "RVi",  # reference to volatile int
+        "OS_",  # rvalue ref to a substitution
+        "u6__bf16",  # vendor extended type
+        "Dn",  # nullptr_t
+        "DpT_",  # pack expansion
+        "DtfpT_E",  # decltype(expr)
+        "Dv4_f",  # vector
+        "DF16_",  # _Float16
+        "DF32x_",  # _Float32x
+        "DB8_",  # _BitInt(8)
+        "N2ns6WidgetE",  # nested name
+        "3FooIiE",  # unscoped template-id
+        "St6vectorIiSaIiEE",  # ::std:: name with arguments
+        "St4pair",  # ::std:: name without arguments
+        "Ss",  # std::string abbreviation
+        "S_",  # substitution
+        "PFviE",  # pointer to function
+        "PFYviE",  # extern "C" function
+        "PFvRiE",  # function taking int&
+        "A3_i",  # array
+        "M3Fooi",  # pointer to data member
+        "M3FooFviE",  # pointer to member function
+    ],
+)
+def test_each_type_production_is_one_parameter(param: str) -> None:
+    sig = instantiation_signature(_PREFIX + param)
+    assert sig == ("N2ns3BoxIiE1fE", None, (param,))
+
+
+@pytest.mark.parametrize(
+    "symbol",
+    [
+        _PREFIX + "Dv4f",  # vector without '_'
+        _PREFIX + "DF16",  # _FloatN without '_'
+        _PREFIX + "A3i",  # array without '_'
+        _PREFIX + "PFvi",  # function type never closed
+        _PREFIX + "Q",  # not a modelled production
+        _PREFIX + "K",  # qualifier with no type
+        _PREFIX + "D",  # truncated D-form
+        _PREFIX + "M3Foo",  # member pointer without its member type
+        _PREFIX + "u99x",  # vendor name past the end
+        "_ZN2ns3BoxIiE1f",  # nested name never closed
+        "_ZN2ns3BoxIiE1fEv"[:-1],  # no parameter types
+        "_ZN2ns3BoxIiE!fEv",  # unknown component
+        "_Z3fooIiE",  # template with only a return type
+    ],
+)
+def test_malformed_encodings_are_not_claimed(symbol: str) -> None:
+    assert instantiation_signature(symbol) is None
+
+
+@pytest.mark.parametrize(
+    ("symbol", "key"),
+    [
+        ("_ZNK2ns3BoxIiE3getEv", "NK2ns3BoxIiE3getE"),  # cv-qualified member
+        ("_ZN2ns3BoxIiEplERKS1_", "N2ns3BoxIiEplE"),  # operator+
+        ("_ZN2ns3BoxIiEC1IlEET_", "N2ns3BoxIiEC1IlEE"),  # template constructor
+        ("_ZNSt6vectorIiSaIiEE4sizeEv", "NSt6vectorIiSaIiEE4sizeE"),  # St in N
+        ("_ZSt4swapIiEvRT_S1_", "St4swapIiE"),  # ::std function template
+    ],
+)
+def test_name_encoding_shapes(symbol: str, key: str) -> None:
+    sig = instantiation_signature(symbol)
+    assert sig is not None and sig[0] == key
+
+
+def test_ambiguous_removals_never_pair() -> None:
+    a, b = _MEMBER + "i", _MEMBER + "il"
+    new = _MEMBER + "l"
+    changes = [
+        _change(ChangeKind.FUNC_REMOVED, a),
+        _change(ChangeKind.FUNC_REMOVED, b),
+        _change(ChangeKind.FUNC_ADDED, new),
+    ]
+    got = pair_instantiation_replacements(changes, [a, b], [new])
+    assert [c.kind for c in got] == [c.kind for c in changes]
+
+
 # -- Integration -----------------------------------------------------------
 
 _HEADER = """#pragma once

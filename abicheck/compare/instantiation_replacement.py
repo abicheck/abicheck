@@ -141,6 +141,9 @@ def _skip_type(s: str, i: int) -> int | None:  # noqa: PLR0911 - one branch per 
         return None if name is None else _skip_optional_args(s, end)
     if c == "N":
         return skip_balanced(s, i)
+    if c == "S" and s[i + 1 : i + 2] == "t":  # ::std:: prefix of a name
+        name, end = read_length_prefixed_name(s, i + 2)
+        return None if name is None else _skip_optional_args(s, end)
     if c in "ST":
         return _skip_optional_args(s, skip_substitution(s, i))
     if c == "F":
