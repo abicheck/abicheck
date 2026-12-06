@@ -34,10 +34,10 @@ from elftools.elf.elffile import ELFFile
 from elftools.elf.gnuversions import GNUVerSymSection
 from elftools.elf.sections import SymbolTableSection
 
+from abicheck.extract.elf_bulk_entries import symbols_of
 from abicheck.extract.elf_symbol_versions import (
     decode_versym,
     parse_ver_entries,
-    symbols_of,
 )
 
 pytestmark = pytest.mark.skipif(

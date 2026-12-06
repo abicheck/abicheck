@@ -60,7 +60,7 @@ def _stub_bsd_wc(bindir: Path) -> None:
     (bindir / "wc").chmod(0o755)
 
 
-@pytest.mark.parametrize("shard", ["1", "2", "3"])
+@pytest.mark.parametrize("shard", ["1", "2", "3", "4"])
 @pytest.mark.parametrize("test_rc", [0, 1, 3], ids=["pass", "fail", "error"])
 @_NEEDS_POSIX_PROCESS_TOOLS
 def test_a_returned_test_command_leaves_its_marker(
@@ -180,19 +180,19 @@ def test_the_shard_report_runs_only_on_records(
     ("markers", "records", "rc", "message"),
     [
         # A cancelled shard: not judged, whatever was uploaded.
-        ((), False, 0, "only 0 of 3 Linux shards finished"),
-        (("1",), False, 0, "only 1 of 3 Linux shards finished"),
-        (("2",), True, 0, "only 1 of 3 Linux shards finished"),
-        (("1", "3"), True, 0, "only 2 of 3 Linux shards finished"),
+        ((), False, 0, "only 0 of 4 Linux shards finished"),
+        (("1",), False, 0, "only 1 of 4 Linux shards finished"),
+        (("2",), True, 0, "only 1 of 4 Linux shards finished"),
+        (("1", "4"), True, 0, "only 2 of 4 Linux shards finished"),
         # All finished and none recorded the PR tier: a real failure.
         (
-            ("1", "2", "3"),
+            ("1", "2", "3", "4"),
             False,
             1,
             "no Linux shard uploaded edit corpus coverage records",
         ),
         # All finished with records: the report decides (a stub that fails).
-        (("1", "2", "3"), True, 1, ""),
+        (("1", "2", "3", "4"), True, 1, ""),
     ],
     ids=[
         "none-finished",

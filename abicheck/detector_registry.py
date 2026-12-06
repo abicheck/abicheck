@@ -340,8 +340,10 @@ class DetectorRegistry:
         Returns:
             (changes, detector_results) — aggregated changes and per-detector metadata.
         """
+        from .compare.demangle_warm import warm_demangle_cache
         from .compare.detection_memo import detection_memo_scope
 
+        warm_demangle_cache(old, new)
         with detection_memo_scope():
             changes, results = self._run_all(old, new)
         # Schema v69: a retype between ABI-identical fundamental types is re-kinded
@@ -369,8 +371,10 @@ class DetectorRegistry:
         ``policy.no_baseline_findings`` reports it as candidate-side
         evidence rather than an impossible comparison finding.
         """
+        from .compare.demangle_warm import warm_demangle_cache
         from .compare.detection_memo import detection_memo_scope
 
+        warm_demangle_cache(subject)
         with detection_memo_scope():
             changes, results = self._run_all(
                 subject, subject, only=lambda e: e.one_sided

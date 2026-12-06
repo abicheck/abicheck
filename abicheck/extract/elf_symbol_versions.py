@@ -32,7 +32,6 @@ from __future__ import annotations
 
 import logging
 import struct
-from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -45,6 +44,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
     from ..model.elf_facts import ElfMetadata
 
 from ..model.elf_facts import ElfVersionBinding, SymbolBinding
+from .elf_bulk_entries import symbols_of
 from .elf_string_table import buffered_string_table, string_table_of
 from .elf_symbol_tables import _BINDING_MAP, _HIDDEN_VISIBILITIES
 from .parse_failures import note_export_read_failure
@@ -55,7 +55,6 @@ __all__ = [
     "correlate_symbol_versions",
     "decode_versym",
     "parse_ver_entries",
-    "symbols_of",
 ]
 
 log = logging.getLogger(__name__)
@@ -63,34 +62,6 @@ log = logging.getLogger(__name__)
 #: ``VER_NDX_GLOBAL``: the index the ``VER_FLG_BASE`` definition carries, and
 #: the one every exported symbol a version script names in no node gets.
 _BASE_INDEX = 1
-
-#: Attribute holding a symbol table's fully-walked entries on the section
-#: object itself. A parse walks ``.dynsym`` twice -- once to build the
-#: symbol lists, once to attach versions -- and every ``iter_symbols`` entry
-#: is a pyelftools ``construct`` parse plus a string-table read. Stored on
-#: the section (whose class defines ``__eq__`` without ``__hash__``, so it
-#: cannot key a mapping), the cache lives exactly as long as the ``ELFFile``
-#: that owns it.
-_SYMBOLS_ATTR = "_abicheck_walked_symbols"
-
-
-def symbols_of(section: Any) -> Iterator[Any]:
-    """``section.iter_symbols()``, parsed at most once per section object.
-
-    Lazy on the first walk -- entries are yielded as they are decoded, so a
-    table that fails part-way raises at the same entry as before -- and
-    cached only once that walk completes.
-    """
-    cached = getattr(section, _SYMBOLS_ATTR, None)
-    if type(cached) is list:  # only what this function stored, never a stand-in
-        yield from cached
-        return
-    walked: list[Any] = []
-    for sym in section.iter_symbols():
-        walked.append(sym)
-        yield sym
-    setattr(section, _SYMBOLS_ATTR, walked)
-
 
 #: ``.gnu.version`` values pyelftools names rather than returning as an int.
 _NAMED_VERSYM = {v: k for k, v in ENUM_VERSYM.items() if isinstance(v, int)}

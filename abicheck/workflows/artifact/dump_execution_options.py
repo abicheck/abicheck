@@ -152,3 +152,7 @@ class DumpExecutionOptions:
     compile_db_filter: str | None = None
     seed_collect_mode: str | None = None
     source_frontend_from_folded_context: bool = False
+    #: Files this run writes after the dump (its ``-o``). Never one of the
+    #: parse's inputs, so they stay out of the cache keys' include-root
+    #: digests (`extract.cache_input_digest.excluding_run_outputs`).
+    run_outputs: tuple[Path, ...] = ()

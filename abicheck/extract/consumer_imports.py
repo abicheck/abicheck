@@ -37,6 +37,7 @@ from ..model.consumer_requirements import (
     AppRequirements,
     ConsumerImportFacts,
 )
+from .elf_bulk_entries import symbols_of
 from .pe_image import open_pe
 
 log = logging.getLogger(__name__)
@@ -168,7 +169,7 @@ def _collect_undefined_symbols(
         if not (isinstance(section, SymbolTableSection) and section.name == table_name):
             continue
         reqs.direct_elf_imports = []
-        for idx, sym in enumerate(section.iter_symbols()):
+        for idx, sym in enumerate(symbols_of(section)):
             if sym.entry.st_shndx != "SHN_UNDEF" or not sym.name:
                 continue
             binding = sym.entry.st_info.bind

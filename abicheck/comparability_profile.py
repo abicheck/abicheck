@@ -169,11 +169,54 @@ def _clang_version_without_install_dir(value: object) -> tuple[str, str] | None:
     for banner in parts[1:]:
         if not isinstance(banner, str):
             return None
-        version, sep, path = banner.rpartition("\nInstalledDir: ")
-        if not sep or not version or not path.startswith("/") or "\n" in path:
+        normalized = _banner_without_install_dir(banner)
+        if normalized is None:
             return None
-        banners.append(version)
+        banners.append(normalized)
     return banners[0], banners[1]
+
+
+_CONFIG_FILE_PREFIX = "Configuration file: "
+
+
+def _banner_without_install_dir(banner: str) -> str | None:
+    """Drop the install-location lines from one ``--version`` banner.
+
+    ``InstalledDir: <abs>`` must be present once. Lines after it may only
+    be ``Configuration file: <InstalledDir>/<rel>`` (icpx prints
+    ``.../bin/compiler/../icpx.cfg``); those keep their install-relative
+    tail, so a config file outside the moved tree still differs.
+    """
+    version, sep, rest = banner.partition("\nInstalledDir: ")
+    if not sep or not version or "\nInstalledDir: " in rest:
+        return None
+    path, *trailing = rest.split("\n")
+    if not path.startswith("/"):
+        return None
+    root = path.rstrip("/")
+    kept = [version]
+    for line in trailing:
+        config = line.removeprefix(_CONFIG_FILE_PREFIX)
+        if config == line or not config.startswith(root + "/"):
+            return None
+        tail = config[len(root) :]
+        if not _within_install_tree(tail):
+            return None
+        kept.append(_CONFIG_FILE_PREFIX + "<InstalledDir>" + tail)
+    return "\n".join(kept)
+
+
+def _within_install_tree(tail: str) -> bool:
+    """Whether ``<InstalledDir><tail>`` stays inside the install tree, taken
+    as ``InstalledDir``'s parent (icpx's ``bin/compiler/../icpx.cfg`` is in
+    ``bin``). A path that climbs further resolves outside both moved trees,
+    so the same spelling on both sides names unrelated files."""
+    import posixpath
+
+    # Relative to InstalledDir, normpath moves every ".." to the front, so
+    # the path stays inside InstalledDir's parent iff it climbs at most once.
+    parts = posixpath.normpath(tail.lstrip("/")).split("/")
+    return parts[:2] != ["..", ".."] and parts != [".."]
 
 
 def _unexplained_profile_fields(

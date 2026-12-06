@@ -89,6 +89,15 @@ from abicheck.snapshot_io import (
     SnapshotCompression,
     detect_snapshot_compression,
 )
+from abicheck.storage.zstd_level import ZSTD_LEVEL_ENV
+
+
+@pytest.fixture(autouse=True)
+def _default_zstd_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests expect the default level's frame; an operator override in
+    the environment would make a correct write fail them."""
+    monkeypatch.delenv(ZSTD_LEVEL_ENV, raising=False)
+
 
 _MARKER_NAME = "brand_new_marker_fn"
 _MARKER_MANGLED = "_Z20brand_new_marker_fnv"
@@ -134,7 +143,10 @@ def _assert_realistic_zstd_window(zstandard, p) -> None:
     zstd production-scale test performs, confirming this really is the
     realistic (not toy-collapsed) frame shape."""
     frame = zstandard.get_frame_parameters(p.read_bytes())
-    assert frame.window_size == 8 * 1024 * 1024
+    params = zstandard.ZstdCompressionParameters.from_level(
+        ZSTD_LEVEL_BASELINE, source_size=frame.content_size
+    )
+    assert frame.window_size == 1 << params.window_log
 
 
 def _compression_for_suffix(suffix: str) -> SnapshotCompression:

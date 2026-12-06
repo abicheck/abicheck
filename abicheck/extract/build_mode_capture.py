@@ -58,6 +58,7 @@ from pathlib import Path
 from ..model import AbiSnapshot
 from ..model.stack_protector import stack_protector_census
 from .dwarf_producer import best_cu_from, decode_attr, read_cu_units
+from .elf_bulk_entries import symbols_of
 
 log = logging.getLogger(__name__)
 
@@ -96,7 +97,7 @@ def _exported_code_addresses(elf: object) -> list[int] | None:
         return None
     return [
         sym["st_value"]
-        for sym in section.iter_symbols()
+        for sym in symbols_of(section)
         if sym["st_info"]["type"] in _CODE_SYMBOL_TYPES
         and sym["st_shndx"] != "SHN_UNDEF"
         and sym["st_value"]

@@ -306,7 +306,7 @@ def test_clang_singleflight_binds_producer_to_registered_key(
     header.write_text("int api();\n", encoding="utf-8")
 
     def mutate_then_run(
-        backend: str, key: str, producer: object, group: object = None
+        backend: str, key: str, producer: object, *_a: object, **_k: object
     ) -> object:
         assert callable(producer)
         header.write_text("int api();\nint appeared();\n", encoding="utf-8")
@@ -331,7 +331,7 @@ def test_castxml_singleflight_binds_producer_to_registered_key(
     )
 
     def mutate_then_run(
-        backend: str, key: str, producer: object, group: object = None
+        backend: str, key: str, producer: object, *_a: object, **_k: object
     ) -> object:
         assert callable(producer)
         header.write_text("int api();\nint appeared();\n", encoding="utf-8")
@@ -359,6 +359,12 @@ def test_castxml_singleflight_binds_producer_to_registered_key(
 # --------------------------------------------------------------------------
 
 
+def _seed_valid_entry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An entry seeded by hand: valid, and its manifest the empty one."""
+    empty = cache_dep_manifest.VerifiedGate(cache_dep_manifest.DepManifest())
+    monkeypatch.setattr(cache_dep_manifest, "entry_gate", lambda e: empty() and empty)
+
+
 def _stub_clang_resolution(monkeypatch: pytest.MonkeyPatch, cache: Path) -> None:
     """Pin every input of the clang cache key so the test owns the key."""
     monkeypatch.setattr(clang_backend, "resolve_clang_bin", lambda *a, **k: "clang")
@@ -375,9 +381,7 @@ def _stub_clang_resolution(monkeypatch: pytest.MonkeyPatch, cache: Path) -> None
     )
     monkeypatch.setattr(clang_backend, "_tool_identity", lambda *a, **k: "stable")
     monkeypatch.setattr(clang_backend, "_cache_path", lambda *a, **k: cache)
-    monkeypatch.setattr(
-        cache_dep_manifest, "entry_valid", lambda entry: True
-    )  # seeded by hand
+    _seed_valid_entry(monkeypatch)
 
 
 def _count_json_decodes(monkeypatch: pytest.MonkeyPatch) -> Callable[[], int]:
@@ -549,9 +553,7 @@ def test_warm_castxml_disk_hit_shares_producer_metadata(
     header.write_text("int api();\n", encoding="utf-8")
     store = TuParseStore(tmp_path / "store")
     store.publish("same", "<GCC_XML/>", ())
-    monkeypatch.setattr(
-        cache_dep_manifest, "entry_valid", lambda entry: True
-    )  # seeded by hand
+    _seed_valid_entry(monkeypatch)
     monkeypatch.setattr(
         castxml_backend, "_resolve_gated_castxml_bin", lambda value: "castxml"
     )
@@ -759,14 +761,12 @@ def acquisition_counters(monkeypatch: pytest.MonkeyPatch) -> _AcquisitionCounter
     scope_run = dumper_cache.AstAcquisitionScope.run
 
     def counted_run(
-        self, backend: str, key: str, producer: object, group: object = None
+        self, backend: str, key: str, producer: object, *args: object, **kwargs: object
     ):  # type: ignore[no-untyped-def]
-        # *group* is forwarded verbatim: it is what retains the AST root
-        # while a key derived from its ``id()`` lives, so a double that
-        # dropped it would disable the retention this test drives through.
+        # Forwarded verbatim: *group* retains the AST root its id()-key names.
         counters.requested_keys.append((backend, key))
         assert callable(producer)
-        return scope_run(self, backend, key, producer, group=group)
+        return scope_run(self, backend, key, producer, *args, **kwargs)
 
     monkeypatch.setattr(dumper_cache.AstAcquisitionScope, "run", counted_run)
 

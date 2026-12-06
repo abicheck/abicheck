@@ -62,6 +62,7 @@ delegating call to ``handle_non_elf_dump``.
 
 from __future__ import annotations
 
+import dataclasses
 from typing import TYPE_CHECKING, Any
 
 import click
@@ -73,7 +74,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from ...model import AbiSnapshot
-    from ...workflows.dump.request import ResolvedDumpRequest
+
+from ...workflows.dump.cache.background_store import background_stores
+from ...workflows.dump.request import ResolvedDumpRequest
 
 __all__ = [
     "execute_and_write_dump_cli_run",
@@ -201,6 +204,25 @@ def execute_dump_cli_run(
     return result.snapshot
 
 
+def _with_run_output(
+    resolved: ResolvedDumpRequest, output: Path | None
+) -> ResolvedDumpRequest:
+    """*resolved* with ``-o`` recorded as a file this run writes: it often
+    sits under an include root, and hashing it into the cache key made each
+    run miss on the previous run's output."""
+    if output is None:
+        return resolved
+    from ...workflows.dump.request import DumpExecutionOptions
+
+    options = resolved.execution_options or DumpExecutionOptions()
+    return dataclasses.replace(
+        resolved,
+        execution_options=dataclasses.replace(
+            options, run_outputs=(*options.run_outputs, output)
+        ),
+    )
+
+
 def execute_and_write_dump_cli_run(
     exec_resolved: ResolvedDumpRequest,
     *,
@@ -254,27 +276,30 @@ def execute_and_write_dump_cli_run(
     ``exec_resolved.execution_options.build_config`` (the caller already
     attached the identical value there for execution's own use).
     """
-    with _exclusion_scope(include_dependencies, header_roots):
-        snap = execute_dump_cli_run(exec_resolved, notify=notify)
-
-    stamp_provenance(snap, git_tag=git_tag, build_id=build_id, no_git=no_git)
-    write_snapshot_output(
-        snap,
-        output,
-        build_info,
-        sources,
-        build_config,
-        collect_mode,
-        extractor=header_backend,
-        depth=requested_depth,
-        include_dependencies=include_dependencies,
-        header_roots=header_roots,
-        clang_bin=clang_bin,
-        snapshot_compression=snapshot_compression,
-        public_headers=public_headers,
-        public_header_dirs=public_header_dirs,
-        build_config_explicit=build_config_explicit,
-    )
+    exec_resolved = _with_run_output(exec_resolved, output)
+    # The cache entry is written in a forked child while this process writes
+    # the output (`background_store`); the scope waits for it on the way out.
+    with background_stores():
+        with _exclusion_scope(include_dependencies, header_roots):
+            snap = execute_dump_cli_run(exec_resolved, notify=notify)
+        stamp_provenance(snap, git_tag=git_tag, build_id=build_id, no_git=no_git)
+        write_snapshot_output(
+            snap,
+            output,
+            build_info,
+            sources,
+            build_config,
+            collect_mode,
+            extractor=header_backend,
+            depth=requested_depth,
+            include_dependencies=include_dependencies,
+            header_roots=header_roots,
+            clang_bin=clang_bin,
+            snapshot_compression=snapshot_compression,
+            public_headers=public_headers,
+            public_header_dirs=public_header_dirs,
+            build_config_explicit=build_config_explicit,
+        )
 
 
 def execute_and_write_header_only_dump_cli_run(
@@ -336,6 +361,7 @@ def execute_and_write_header_only_dump_cli_run(
             allow_build_query=True,
             seed_collect_mode=resolved.collect_mode,
             source_frontend_from_folded_context=True,
+            run_outputs=(output,) if output is not None else (),
         ),
     )
     scoping_roots = (

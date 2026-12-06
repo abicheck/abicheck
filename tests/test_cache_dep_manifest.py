@@ -110,6 +110,28 @@ def test_build_refuses_a_dependency_modified_after_the_parse_started(
     assert m.build_manifest([str(tmp_path / "gone.h")]) is None
 
 
+@pytest.mark.parametrize("edits", [0, 1, 2])
+def test_an_edit_while_the_dependency_is_digested_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, edits: int
+) -> None:
+    """The digest would record the edited bytes the parse never read, so a
+    manifest built across the edit must be refused; with no edit, kept."""
+    files = _files(tmp_path, 3)
+    started = max(max(f.stat().st_mtime_ns, f.stat().st_ctime_ns) for f in files) + 1
+    real = m.file_digest
+    edited = files[:edits]
+
+    def digest_then_edit(path: str) -> str:
+        out = real(path)
+        if Path(path) in edited:  # lands after the read, before the check
+            Path(path).write_text("edited during the digest\n")
+        return out
+
+    monkeypatch.setattr(m, "file_digest", digest_then_edit)
+    built = m.build_manifest([str(f) for f in files], started_ns=started)
+    assert (built is None) is bool(edits)
+
+
 @pytest.mark.parametrize(
     "damage",
     ["missing", "not json", "wrong format", "wrong types", "files not a map"],
@@ -231,3 +253,49 @@ def test_key_derivation_reads_nothing_under_the_system_dirs(
     _cache_key([header], [], "cc", backend=backend, system_includes=(str(sysdir),))
     snapshot_key.system_include_cache_field(["cc"], cpp=False)
     assert touched == [str(header.resolve())]
+
+
+def test_a_cache_hit_names_the_manifest_it_verified_not_a_later_one(
+    tmp_path: Path,
+) -> None:
+    """Another parse of the same entry remembering its own manifest between
+    this thread's verified load and its note must not change what the load
+    is recorded as depending on (review follow-up on PR 2257)."""
+    import threading
+
+    dep = tmp_path / "table.txt"
+    dep.write_text("old\n")
+    entry = tmp_path / "entry.json"
+    entry.write_text("{}")
+    loaded = m.build_manifest([str(dep)])
+    assert loaded is not None and m.write_sidecar(entry, loaded)
+    m.take_verified()
+
+    gate = m.entry_gate(entry)  # this thread loads the AST behind *loaded*
+    dep.write_text("new, longer\n")
+    later = m.build_manifest([str(dep)])
+    assert later is not None
+
+    def other_parse() -> None:  # a concurrent dump's own verified hit
+        m.remember(str(entry), later)
+        assert m.VerifiedGate(later)() is True
+
+    worker = threading.Thread(target=other_parse)
+    worker.start()
+    worker.join()
+    assert gate is not None and gate.manifest == loaded
+    assert m.take_verified() is gate.manifest  # not *later*: no recall by path
+    assert loaded != later
+    assert m.verify(loaded) is False  # so the stale AST is never accepted
+    assert m.take_verified() is None  # cleared on read: no stale carry-over
+
+
+def test_a_failed_gate_records_nothing(tmp_path: Path) -> None:
+    dep = tmp_path / "a.h"
+    dep.write_text("1\n")
+    manifest = m.build_manifest([str(dep)])
+    m.take_verified()
+    dep.write_text("2, edited\n")
+    assert m.VerifiedGate(manifest)() is False
+    assert m.VerifiedGate(None)() is False
+    assert m.take_verified() is None

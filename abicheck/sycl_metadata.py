@@ -53,6 +53,8 @@ import re
 import stat
 from pathlib import Path
 
+from .extract.elf_bulk_entries import symbols_of
+
 # Fact dataclasses live in the model package (ADR-061 Phase 5): this module
 # parses into them and re-exports them so the historical
 # ``from abicheck.sycl_metadata import SyclMetadata`` spelling keeps resolving.
@@ -136,7 +138,7 @@ def _extract_plugin_symbols(
                 # static functions that are not part of the public surface.
                 if section.name != ".dynsym":
                     continue
-                for sym in section.iter_symbols():
+                for sym in symbols_of(section):
                     name = sym.name
                     if not name:
                         continue
