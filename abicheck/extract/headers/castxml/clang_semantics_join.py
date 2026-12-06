@@ -467,10 +467,19 @@ def join_clang_semantics(
     edition = last_language_standard(
         parse_option_tokens(gcc_options, gcc_option_tokens)
     )
+    files, dirs = _local_roots(headers)
+    local_files = {
+        path
+        for el in root.iter("File")
+        if (path := os.path.realpath(el.get("name") or "")) in files
+        or path.startswith(dirs)
+    }
+    # Every parsed local header, not just the -H files: an umbrella header
+    # that only #includes spells no template itself (oneDAL's dal.hpp).
     wants_concepts = cxx and (
         (language_standard_year(edition) or 0) >= 2020
         or concept_header_scan(headers)
-        or _spells_template(headers)
+        or _spells_template([*headers, *map(Path, sorted(local_files))])
     )
     # Exported record returns, parameters and typed callback arguments need
     # Clang's call-triviality facts even without a template or noexcept clause.
@@ -478,7 +487,6 @@ def join_clang_semantics(
 
     # A traditional header constexpr function is implicitly inline. Reuse the
     # compiler join for inline declarations in the supplied public headers.
-    files, dirs = _local_roots(headers)
     local_ids = {
         el.get("id")
         for el in root.iter("File")

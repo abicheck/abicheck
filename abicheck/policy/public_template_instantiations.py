@@ -51,8 +51,14 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from ..compare.export_names import default_export_names
 from ..compare.internal_namespaces import is_internal_type
 from ..demangle import demangle
+from ..model.cxx_artifact_symbols import (
+    KIND_CONSTRUCTOR,
+    KIND_DESTRUCTOR,
+    cxx_class_artifact_kind,
+)
 from ..model.export_entity_name import (
     EntityName,
     entity_name_components,
@@ -258,17 +264,40 @@ def _global_records(snap: AbiSnapshot) -> frozenset[str]:
     )
 
 
+def _structor_exports(snap: AbiSnapshot, surface: PublicSurface) -> set[str]:
+    """Exported constructors/destructors the surface has not placed.
+
+    ``undeclared_export_symbols`` exempts class artifacts (a structor is the
+    artifact of its class's declaration), so a public instantiation's
+    structors were neither public nor undeclared and a removal read
+    ``UNKNOWN_UNRESOLVED`` under the public contract.
+    """
+    if not surface.has_provenance:
+        return set()
+    names = default_export_names(snap) or set()
+    return {
+        sym
+        for sym in names - surface.public_symbols
+        if cxx_class_artifact_kind(sym) in (KIND_CONSTRUCTOR, KIND_DESTRUCTOR)
+    }
+
+
 def admit_public_template_instantiations(
     snap: AbiSnapshot, surface: PublicSurface
 ) -> PublicSurface:
-    """Add each undeclared export the amendment admits to
-    ``surface.public_symbols``; return *surface*.
+    """Add each export the amendment admits to ``surface.public_symbols``;
+    return *surface*.
 
-    Only the exports the surface already proved undeclared are examined
-    (``undeclared_export_symbols``, set only with header provenance), so a
-    run without a public-header set changes nothing.
+    Examined: the exports the surface already proved undeclared
+    (``undeclared_export_symbols``, set only with header provenance), and
+    the exported constructors/destructors of a header-provenanced run
+    (:func:`_structor_exports`). A run without a public-header set changes
+    nothing.
     """
-    if not surface.resolvable or not surface.undeclared_export_symbols:
+    if not surface.resolvable:
+        return surface
+    candidates = surface.undeclared_export_symbols | _structor_exports(snap, surface)
+    if not candidates:
         return surface
     templates = public_template_names(snap)
     if not templates:
@@ -276,7 +305,7 @@ def admit_public_template_instantiations(
     public_types = _qualified_public_types(surface.public_types, _global_records(snap))
     surface.public_symbols |= {
         sym
-        for sym in surface.undeclared_export_symbols
+        for sym in candidates
         if public_template_instantiation(sym, templates, public_types) is not None
     }
     return surface
