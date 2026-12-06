@@ -1716,7 +1716,9 @@ SYCL_RT_SEED = Seed(
     header_template=(
         "#ifndef EDIT_SEED_SYCL_RT_H",
         "#define EDIT_SEED_SYCL_RT_H",
+        _VIS_OPEN,
         "@@sy@@",
+        _VIS_CLOSE,
         "#endif",
     ),
     source_template=('#include "edit_seed.h"', "@@sy@@"),

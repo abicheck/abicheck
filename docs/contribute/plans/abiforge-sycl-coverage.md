@@ -1,3 +1,10 @@
+---
+doc_type: contributor
+level: expert
+lifecycle: active
+generated: false
+---
+
 # abiforge: SYCL coverage
 
 Status (2026-12-06): **step 1 done, step 3 in progress** — the `sycl` scope
@@ -46,8 +53,9 @@ edit there; **none** marks a catalog gap (no kind exists).
 | Adapters | PI/UR entry points, interface version, search paths, driver requirement | entry point removed, version bump | `SYCL_PI_*`, `SYCL_PLUGIN_*`, `SYCL_BACKEND_DRIVER_REQ_CHANGED` |
 | Interop | `get_native<backend>`, `backend` enum | native type change | **none** |
 
-Header-only templates (reductions, group algorithms) are API, not ABI; the
-consumer-compiles-new-header oracle covers them.
+Header-only templates (reductions, group algorithms) are API, not ABI. The
+new-header compile oracle is the planned witness for them; no current SYCL
+operator or consumer exercises them (the runtime consumer is a host call).
 
 ## Steps
 

@@ -24,7 +24,7 @@ The [oneDAL scenario crosswalk](../research/onedal-coverage/scenario-basis.md) t
 
 The [formal language and consumer scenario plan](../docs/contribute/plans/abiforge-formal-language-scenarios.md) covers C qualifiers, union and bit-field layout, C++ overload resolution, and mixed-version ELF upgrades. It includes reproduction commands and the measured checker coverage.
 
-The [SYCL coverage plan](../docs/contribute/plans/abiforge-sycl-coverage.md) puts the SYCL kinds in scope as uncovered, lists the SYCL constructs and standards the space must reach, and the steps to a SYCL toolchain axis and operators.
+The [SYCL coverage plan](../docs/contribute/plans/abiforge-sycl-coverage.md) puts the 13 SYCL kinds in scope (ten generated without a SYCL toolchain, three uncovered), lists the SYCL constructs and standards the space must reach, and the steps to a SYCL toolchain axis and operators.
 
 The [C++ parameter campaign](../research/standard-space/coverage-map.md#one-enclosing-c-parameter-declarator) replays single-layer declarator combinations and checks which spelling variants share a type-transition representative. Its stable-symbol lane verifies header extraction independently of export removal.
 

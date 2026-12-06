@@ -245,6 +245,13 @@ class TestDiffPluginSearchPaths:
         changes = _diff_plugin_search_paths(old, new)
         assert bool(changes) == (old_layout != new_layout)
 
+    def test_parent_traversal_stays_spelled(self):
+        # ``root/../../plugins`` leaves the tree: under different roots it
+        # names different directories, so the change is kept.
+        old = _make_sycl(plugin_search_paths=["/opt/old/lib", "/opt/old/lib/../../p"])
+        new = _make_sycl(plugin_search_paths=["/home/new/lib", "/home/new/lib/../../p"])
+        assert _diff_plugin_search_paths(old, new)
+
 
 # ---------------------------------------------------------------------------
 # Runtime version diff

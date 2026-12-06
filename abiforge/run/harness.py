@@ -311,7 +311,10 @@ def _install_siblings(
         unit = out_dir / ".siblings" / f"{rel}.c"
         unit.parent.mkdir(parents=True, exist_ok=True)
         unit.write_text(
-            "".join(f"int {n}(void) {{ return 7; }}\n" for n in names),
+            "".join(
+                f'__attribute__((visibility("default"))) int {n}(void) {{ return 7; }}\n'
+                for n in names
+            ),
             encoding="utf-8",
         )
         cmd = compile_cmd(config.producer, config.std, flags, debug=False)

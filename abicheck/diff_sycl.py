@@ -214,7 +214,8 @@ def _origin_relative(paths: list[str]) -> list[str]:
     it, then the environment's plugin directories. The first two move with
     the install, so two trees installed under different roots (an old and a
     new release side by side) search the same places relative to their
-    library; only a directory outside the tree is compared as spelled.
+    library; a directory outside the tree, or one reached through ``..``
+    (which can leave it), is compared as spelled.
     """
     if not paths:
         return []
@@ -223,7 +224,9 @@ def _origin_relative(paths: list[str]) -> list[str]:
     for path in paths:
         if path == origin:
             out.append("$ORIGIN")
-        elif path.startswith((origin + "/", origin + "\\")):
+        elif path.startswith((origin + "/", origin + "\\")) and ".." not in (
+            path[len(origin) + 1 :].replace("\\", "/").split("/")
+        ):
             out.append("$ORIGIN/" + path[len(origin) + 1 :].replace("\\", "/"))
         else:
             out.append(path)
