@@ -132,6 +132,34 @@ def read_offload_binaries(data: bytes) -> list[dict[str, str]]:
     ]
 
 
+def _classify(elf: ELFFile, section: Any, candidate: bool) -> tuple[str, str]:
+    """(format, target) of one section's contents; ("unknown", "") if neither."""
+    size = section["sh_size"]
+    if (
+        section["sh_type"] != "SHT_PROGBITS"
+        or size < 20
+        or section["sh_flags"] & 0x800
+    ):
+        return "unknown", ""
+    elf.stream.seek(section["sh_offset"])
+    header = elf.stream.read(20)
+    if len(header) != 20:
+        return "unknown", ""
+    if candidate and (aot := _aot_target(header)):
+        return "ELF", aot
+    for order in ("<", ">"):
+        magic, version, _, bound, schema = struct.unpack(order + "5I", header)
+        if (
+            magic == 0x07230203
+            and version >> 16 == 1
+            and bound
+            and schema == 0
+            and size % 4 == 0
+        ):
+            return "SPIR-V", _spirv_target(elf, size, order)
+    return "unknown", ""
+
+
 def read_sycl_images(elf: ELFFile) -> list[dict[str, str]]:
     images = []
     for section in elf.iter_sections():
@@ -144,32 +172,7 @@ def read_sycl_images(elf: ELFFile) -> list[dict[str, str]]:
             or name.startswith(_PREFIX)
             or name == ".llvm.offloading"
         )
-        size = section["sh_size"]
-        fmt, target = "unknown", ""
-        if (
-            section["sh_type"] == "SHT_PROGBITS"
-            and size >= 20
-            and not section["sh_flags"] & 0x800
-        ):
-            elf.stream.seek(section["sh_offset"])
-            header = elf.stream.read(20)
-            if len(header) == 20 and candidate and (aot := _aot_target(header)):
-                target, fmt = aot, "ELF"
-            elif len(header) == 20:
-                for order in ("<", ">"):
-                    magic, version, _, bound, schema = struct.unpack(
-                        order + "5I", header
-                    )
-                    if (
-                        magic == 0x07230203
-                        and version >> 16 == 1
-                        and bound
-                        and schema == 0
-                        and size % 4 == 0
-                    ):
-                        target = _spirv_target(elf, size, order)
-                        fmt = "SPIR-V"
-                        break
+        fmt, target = _classify(elf, section, candidate)
         if candidate or target:
             images.append({"section": name, "target": target, "format": fmt})
     return images
