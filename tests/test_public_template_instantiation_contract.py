@@ -293,3 +293,20 @@ def test_operator_markers_are_judged_only_through_a_class_template() -> None:
         )
         == "api::Box"
     )
+
+
+def test_a_bare_leaf_of_a_namespaced_public_type_proves_no_global_type() -> None:
+    from abicheck.policy.public_template_instantiations import _qualified_public_types
+
+    # the closure records other::Widget and its bare RecordType.name
+    got = _qualified_public_types({"other::Widget", "Widget", "Global"})
+    assert got == frozenset({"other::Widget", "Global"})
+    # so a global ::Widget argument is not admitted on other::Widget's leaf
+    assert (
+        public_template_instantiation("_ZN3api3BoxI6WidgetE3getEv", _TEMPLATES, got)
+        is None
+    )
+    assert (
+        public_template_instantiation("_ZN3api3BoxI6GlobalE3getEv", _TEMPLATES, got)
+        == "api::Box"
+    )

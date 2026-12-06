@@ -176,6 +176,18 @@ def public_template_instantiation(
     return scope
 
 
+def _qualified_public_types(names: set[str]) -> frozenset[str]:
+    """The surface's public type names usable as qualified identities.
+
+    The closure also records a record's bare ``RecordType.name``; a bare
+    ``Widget`` may only stand for a global-scope type, so it is dropped
+    whenever some public ``ns::Widget`` shares its leaf (a global ``Widget``
+    is then unproven and stays unadmitted).
+    """
+    leaves = {n.rsplit("::", 1)[-1] for n in names if "::" in n}
+    return frozenset(n for n in names if "::" in n or n not in leaves)
+
+
 def admit_public_template_instantiations(
     snap: AbiSnapshot, surface: PublicSurface
 ) -> PublicSurface:
@@ -191,7 +203,7 @@ def admit_public_template_instantiations(
     templates = public_template_names(snap)
     if not templates:
         return surface
-    public_types = frozenset(surface.public_types)
+    public_types = _qualified_public_types(surface.public_types)
     surface.public_symbols |= {
         sym
         for sym in surface.undeclared_export_symbols
