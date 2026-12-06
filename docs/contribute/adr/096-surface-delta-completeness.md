@@ -26,6 +26,17 @@ ones most likely to fall through silently.
 There is no oracle that says "these two snapshots differ in N places, and
 the findings account for M of them".
 
+**Measured example (2026-12-06).** `abicheck dump` of oneDAL 2026.3.0
+(`libonedal.so.4` with `oneapi/dal.hpp`) records 2,410 functions and 360
+types, but no uninstantiated class template: `kmeans::descriptor<Float,
+Method, Task>`, `descriptor_base<Task>` and their accessors (about 167 class
+templates and ~1,500 `get_`/`set_` members in the public headers) are not in
+the snapshot at all. A change there is invisible to the structural diff as
+well as to the detectors, so D1 alone cannot catch it. D6 below addresses
+this: the residual is only as complete as the snapshot. Related open gap:
+[an exported instantiation of a public class template is not in the public
+contract](../known-gaps/an-exported-instantiation-of-a-public-class-template-is-not-in-the-public-contract.md).
+
 ## Decision
 
 ### D1 — A structural surface diff is computed beside the detectors
@@ -66,6 +77,15 @@ The report's `analysis_caveats` and the JSON report gain
 `surface_delta: {differences, explained, unexplained}`. abiforge records
 the residual per edit operator (ADR plan WS below), so "which kinds are
 missing" becomes a measured list instead of a guess.
+
+### D6 — Snapshot coverage is declared, not assumed
+
+The structural diff sees only what extraction recorded. Each snapshot
+declares which declaration families it collected (for example functions,
+records, enums, class templates, aliases, macros) with ADR-062 fact status;
+`surface_delta` reports a family as `not_collected` instead of counting it
+as zero differences. A family that is `not_collected` on either side keeps
+the pair from reading "no surface changes".
 
 ## Consequences
 
