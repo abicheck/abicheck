@@ -145,7 +145,7 @@
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "f695f5bb01048fa924a1b67acbbcc29630c871607f1a3b4329ec781133f296f8",
       "abicheck/extract/headers/clang/attributes.py": "4f35afe72ef319265695d3e199e10c9ef0076db4a5238161b33a076fd3a599fe",
-      "abicheck/extract/headers/clang/backend.py": "413b7e67895e9516899009de24179d98f7440d21546903a183698e08361fcfbf",
+      "abicheck/extract/headers/clang/backend.py": "9b1b0d12f6197ca30734d1f227c1d2d88cc8225a106b6db1cb062a63ae929499",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/callable_alias.py": "6a3d43398ec3e21e31ea658e29d37ddbb75bee44c33a553a3fb7c3589df351ca",
       "abicheck/extract/headers/clang/callable_alias_types.py": "3703b6b253695de7e8fccfd6ea2c0b5090459b4b5ac8f835c785adc8b60943c2",
@@ -157,6 +157,7 @@
       "abicheck/extract/headers/clang/enums.py": "a4fbea7a29a7aa0f79a992ab954502358873995cdd0d5655ae58ff9c1f9c56e8",
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "eec14a71abb073af259f2283e3ade1fabf84b3610af359c8a1bdf81d89fe2e74",
+      "abicheck/extract/headers/clang/explicit_instantiation_pass.py": "4610e5d6e0646418a95297e009ca3ac0aee45d4b5843a3b3e76e8440c591d1f7",
       "abicheck/extract/headers/clang/explicit_specialization_records.py": "c321bbe6c6bd1bd60f91f8096b5a73269966609c6eec80b993aa1793f1a93c66",
       "abicheck/extract/headers/clang/explicit_specifier.py": "f4046b43deadd4af7da2e13717039b84cfdb56685c5b871005d31cb625e8a8db",
       "abicheck/extract/headers/clang/expr.py": "da2554d914f005f8525e0a411b36e93e3dd3dc80957cc7597245c9257b875994",
@@ -285,9 +286,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "0ed7554c8566aba16f39ba3af8b20939eec7c084517f5510c083b9fa05a15c9d",
+    "fingerprint": "a9986647b46a5eddf3d74d92205defb10ce25c8d8b9cdbe2c2afc60fac262cb9",
     "generation": 131,
-    "reason": "clang probe-only mode and moved explicit-instantiation pass; same facts"
+    "reason": "clang syntax-only probe for the header-graph bisection; same facts"
   },
   "resolver": {
     "files": {
@@ -311,7 +312,7 @@
     },
     "fingerprint": "d3cf94b3bd229e12b2019cbef0e8db8fd15321d15b099ace8a1d2e1e6af9a855",
     "generation": 6,
-    "reason": "probe-driven header-graph bisection; same result"
+    "reason": "clang syntax-only probe for the header-graph bisection; same facts"
   },
   "source": {
     "files": {
