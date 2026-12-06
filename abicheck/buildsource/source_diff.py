@@ -34,6 +34,7 @@ import re
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from .concept_diff import diff_concepts as _diff_concepts
+from .default_arguments import default_argument_changes as _default_argument_changes
 from .fact_set import FactCompatibility, check_fact_compatibility, incomplete_families
 from .revision_comparability import (
     REVISION_COMPARABLE_FIELDS,
@@ -674,31 +675,18 @@ def _diff_declarations(old: SourceAbiSurface, new: SourceAbiSurface) -> list[Cha
         if _is_generated(nv):
             continue
 
-        # Default-argument change: same type signature, different normalized
+        # Default-argument edits: same type signature, different normalized
         # default-argument string (ADR-030 D6). Restricted to function/method
         # entities: a non-function decl (notably a `variable`) carries an empty
         # signature_hash on both sides and a `value` (its initializer), which
-        # would otherwise spuriously fire default_argument_changed even though it
-        # has no default argument.
+        # would otherwise spuriously fire a default-argument finding even though
+        # it has no default argument.
         if (
             nv.kind in _FUNCTION_KINDS
             and ov.signature_hash == nv.signature_hash
             and ov.value != nv.value
         ):
-            changes.append(
-                Change(
-                    kind=ChangeKind.DEFAULT_ARGUMENT_CHANGED,
-                    symbol=name,
-                    description=(
-                        f"Default argument of {name!r} changed: "
-                        f"{ov.value!r} -> {nv.value!r}. Newly compiled callers "
-                        "that omit the argument get a different value."
-                    ),
-                    old_value=ov.value,
-                    new_value=nv.value,
-                    source_location=_loc(nv),
-                )
-            )
+            changes.extend(_default_argument_changes(name, ov, nv, _loc))
     return changes
 
 

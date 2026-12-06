@@ -58,6 +58,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from .._compiler_options import replays_into_parse
+
 __all__ = [
     "emulated_compiler_command",
     "emulation_arguments",
@@ -139,7 +141,7 @@ def _is_feature_macro_flag(token: str) -> bool:
 
 
 def _gnu_argument_kept(token: str, *, clang_family: bool) -> bool:
-    return (
+    return replays_into_parse(token) and (
         token in _GNU_EXACT_FLAGS
         or token.startswith(_GNU_PREFIXES)
         or _is_target_flag(token)

@@ -186,10 +186,16 @@ class EditOp:
         return None
 
     def new_side_config(self, config: Config) -> Config:
-        """The config the new side is built and dumped under (less evidence, if any)."""
+        """The config the new side is built and dumped under (less evidence, if any).
+
+        Build data and sources sit on top of headers, so a new side dumped
+        without headers is dumped without them too.
+        """
         if self.new_evidence is None:
             return config
-        return config.with_(evidence=self.new_evidence, stripped=False)
+        return config.with_(
+            evidence=self.new_evidence, stripped=False, build_data=False, sources=False
+        )
 
     def base(self) -> Expectation:
         return Expectation(

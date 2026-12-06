@@ -34,6 +34,7 @@ from abicheck.buildsource.source_abi import EVIDENCE_TIER_L4
 from abicheck.checker_policy import (
     API_BREAK_KINDS,
     BREAKING_KINDS,
+    COMPATIBLE_KINDS,
     RISK_KINDS,
     ChangeKind,
 )
@@ -2038,9 +2039,8 @@ def test_source_replay_kinds_never_breaking() -> None:
     }
     # ADR-028 D3 / ADR-030 D6: source-only findings never default to BREAKING.
     assert l4_kinds.isdisjoint(BREAKING_KINDS)
-    # Every one is partitioned into exactly API_BREAK or RISK.
-    for kind in l4_kinds:
-        assert (kind in API_BREAK_KINDS) ^ (kind in RISK_KINDS)
+    parts = (API_BREAK_KINDS, RISK_KINDS, COMPATIBLE_KINDS)  # one each (2026-12-05)
+    assert all(sum(k in p for p in parts) == 1 for k in l4_kinds)
 
 
 # -- pack persistence --------------------------------------------------------

@@ -1086,7 +1086,14 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"GLIBCXX_DUAL_ABI_CHANGED"}),
         # Symbols alone show the old names gone; a tool that pairs by demangled
         # name sees std::__cxx11::basic_string become std::basic_string instead.
-        any_of=(_REMOVED | {"FUNC_PARAMS_CHANGED", "FUNC_RETURN_CHANGED"},),
+        # A stripped header dump parses the unchanged header at the default
+        # ABI, so it still declares the __cxx11 name: "declared, no longer
+        # exported" (FUNC_VISIBILITY_CHANGED) is the true reading there, as for
+        # rebuild_against_libcxx and the dialect renames.
+        any_of=(
+            _REMOVED
+            | {"FUNC_PARAMS_CHANGED", "FUNC_RETURN_CHANGED", "FUNC_VISIBILITY_CHANGED"},
+        ),
         precondition=_libstdcxx,
         rebuild=_with(cxx11_abi=0),
         needs_libstdcxx=True,
@@ -1118,6 +1125,19 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         "-fvisibility=hidden changes nothing when every public declaration is in a default-visibility block",
         verdict_min="NO_CHANGE",
         verdict_max="NO_CHANGE",
+        rules=(
+            Rule(
+                # --sources hands each side's compile DB to the dump as well.
+                lambda c: c.build_data or c.sources,
+                {
+                    "expected": frozenset({"ABI_RELEVANT_BUILD_FLAG_CHANGED"}),
+                    "verdict_max": "COMPATIBLE_WITH_RISK",
+                },
+                "the compile commands record -fvisibility itself: an ABI-relevant "
+                "flag moved with no export changed, the RISK l3_language_standard_raised "
+                "reads too",
+            ),
+        ),
         precondition=_all(_gnu, _visibility_attr, _not_already("visibility", "hidden")),
         rebuild=_with(visibility="hidden"),
         constructs=("compile_option",),

@@ -16,6 +16,10 @@ re-verification status line (2026-10-09, `456989f`). Do not re-open an
 entry from here without reproducing it on current `main`; record a new
 gap on the main page instead.
 
+### Source-replay twins disagree on the verdict (closed 2026-12-05)
+
+A changed default argument read COMPATIBLE at L2 (`param_default_value_changed`) and API_BREAK at L4 (`default_argument_changed`), and an added default was flagged at L4 too. Closed by ADR-030's 2026-12-05 amendment: replay classifies each defaulted parameter as the header tier does. `concept_tightened` / `concept_constraint_changed` remains an unequal twin by design, because the RISK kind is the classifier's reading of an opaque constraint, which source evidence refines. Regression tests: `tests/test_source_default_argument_semantics.py`, `tests/test_changekind_decision_catalog.py::test_source_evidence_never_escalates_a_restated_fact`.
+
 ### Added `noexcept` on an already `final` method reports a lost override
 
 **Status (2026-12-03): CLOSED.** The comparison uses the old method and its

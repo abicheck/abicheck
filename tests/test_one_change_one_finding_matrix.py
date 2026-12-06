@@ -307,8 +307,9 @@ EXPECTED: dict[tuple[str, str], tuple[frozenset[str], frozenset[str]]] = {
         _k(),
     ),
     ("static_constexpr_member_value_changed", "clang"): (_k("constant_changed"), _k()),
-    ("default_argument_changed", "castxml"): (_k("default_argument_changed"), _k()),
-    ("default_argument_changed", "clang"): (_k("default_argument_changed"), _k()),
+    # The header copy survives; the replay twin folds into it (ADR-030 2026-12-05).
+    ("default_argument_changed", "castxml"): (_k("param_default_value_changed"), _k()),
+    ("default_argument_changed", "clang"): (_k("param_default_value_changed"), _k()),
     ("function_became_deleted", "castxml"): (_k("func_removed"), _k()),
     ("function_became_deleted", "clang"): (_k("func_deleted"), _k()),
     ("inline_function_removed", "castxml"): (_k("inline_function_removed"), _k()),

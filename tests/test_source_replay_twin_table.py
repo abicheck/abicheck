@@ -170,9 +170,10 @@ def _replay(kind: ChangeKind, symbol: str, **kw) -> Change:
                 "da_fn",
                 old_value="p0=1",
                 new_value="p0=2",
+                demangled_symbol="da_fn(int)",
             ),
-            ChangeKind.DEFAULT_ARGUMENT_CHANGED,
-            id="default-argument-replay-more-severe-survives",
+            ChangeKind.PARAM_DEFAULT_VALUE_CHANGED,
+            id="default-argument-header-owns-equal-severity",
         ),
         pytest.param(
             _header(ChangeKind.INLINE_FUNCTION_REMOVED, "UT_tpl"),
@@ -240,3 +241,104 @@ def test_distinct_facet_keeps_both_findings() -> None:
         "TEMPLATE_BODY_CHANGED",
         "TEMPLATE_PARAM_DEFAULT_CHANGED",
     ]
+
+
+@pytest.mark.parametrize(
+    ("header", "replay"),
+    [
+        (
+            ChangeKind.PARAM_DEFAULT_VALUE_REMOVED,
+            ChangeKind.PARAM_DEFAULT_VALUE_REMOVED,
+        ),
+        (ChangeKind.PARAM_DEFAULT_VALUE_CHANGED, ChangeKind.DEFAULT_ARGUMENT_CHANGED),
+    ],
+)
+def test_default_argument_twins_pair_by_overload(header, replay) -> None:
+    """Overloads share a bare name: each replay copy pairs with its own
+    overload's header copy, and an overload the header tier did not report
+    stays visible (review, 2026-12-05)."""
+    h_double = _header(header, "_Z1fd")  # f(double)
+    r_int = _replay(replay, "f", demangled_symbol="f(int)")
+    r_double = _replay(replay, "f", demangled_symbol="f(double)")
+    kept = drop_replay_twins([h_double, r_int, r_double])
+    assert r_int in kept and h_double in kept
+    assert r_double not in kept
+
+
+_DEFAULT_TWINS = [
+    (ChangeKind.PARAM_DEFAULT_VALUE_REMOVED, ChangeKind.PARAM_DEFAULT_VALUE_REMOVED),
+    (ChangeKind.PARAM_DEFAULT_VALUE_CHANGED, ChangeKind.DEFAULT_ARGUMENT_CHANGED),
+]
+
+
+@pytest.mark.parametrize(("header", "replay"), _DEFAULT_TWINS)
+@pytest.mark.parametrize(
+    ("header_symbols", "replay_symbol", "paired"),
+    [
+        # The replay declaration's mangling is not demangled (an MSVC name on
+        # a MinGW binary): it has only its qualified name to key on.
+        (["_Z5da_fni"], "da_fn", True),
+        (["_ZN2ns1gEv"], "ns::g", True),
+        (["_ZNK1S1hEi"], "S::h", True),
+        (["_ZN1SclEi"], "S::operator()", True),
+        # Two header overloads of the name: no unambiguous partner.
+        (["_Z1fi", "_Z1fd"], "f", False),
+        # A different function never pairs.
+        (["_Z5da_fni"], "other", False),
+    ],
+)
+def test_default_argument_twins_fall_back_to_an_unambiguous_name(
+    header, replay, header_symbols: list[str], replay_symbol: str, paired: bool
+) -> None:
+    """A replay copy with no overload of its own pairs on its qualified name,
+    but only with the one header overload under that name (Windows CI,
+    2026-12-05: MinGW-built Itanium binary, MSVC-mode source replay)."""
+    headers = [_header(header, s) for s in header_symbols]
+    r = _replay(replay, replay_symbol)
+    kept = drop_replay_twins([*headers, r])
+    assert all(h in kept for h in headers)
+    assert (r not in kept) == paired
+
+
+@pytest.mark.parametrize(("header", "replay"), _DEFAULT_TWINS)
+def test_a_replay_copy_naming_its_overload_never_falls_back(header, replay) -> None:
+    """``f(double)`` reported by the replay must not pair with the header's
+    lone ``f(int)`` through the name fallback."""
+    h_int = _header(header, "_Z1fi")
+    r_double = _replay(replay, "f", demangled_symbol="f(double)")
+    kept = drop_replay_twins([h_int, r_double])
+    assert h_int in kept and r_double in kept
+
+
+def test_replay_rows_pair_one_for_one_each_on_its_own() -> None:
+    """Runtime side of the model's per-row guard: copies from two REPLAY_TWINS
+    rows both fold into one header finding, two copies of one row do not
+    (review, 2026-12-06)."""
+    header = _header(ChangeKind.FUNC_REMOVED, "_Z1fv")
+    decl = _replay(ChangeKind.SOURCE_DECL_BINARY_SYMBOL_MISMATCH, "_Z1fv")
+    mapping = _replay(
+        ChangeKind.SOURCE_TO_BINARY_MAPPING_CHANGED, "f", old_value="_Z1fv"
+    )
+    assert [c.kind for c in drop_replay_twins([header, decl, mapping])] == [
+        ChangeKind.FUNC_REMOVED
+    ]
+    again = _replay(ChangeKind.SOURCE_DECL_BINARY_SYMBOL_MISMATCH, "_Z1fv")
+    assert [c.kind for c in drop_replay_twins([header, decl, again])] == [
+        ChangeKind.FUNC_REMOVED,
+        ChangeKind.SOURCE_DECL_BINARY_SYMBOL_MISMATCH,
+    ]
+
+
+def test_a_same_kind_replay_pair_folds_one_copy() -> None:
+    """PARAM_DEFAULT_VALUE_REMOVED is its own replay twin: one header copy
+    absorbs one replay copy, and a second replay copy stays visible."""
+    kind = ChangeKind.PARAM_DEFAULT_VALUE_REMOVED
+    kept = drop_replay_twins(
+        [
+            _header(kind, "_Z1fi"),
+            _replay(kind, "f", demangled_symbol="f(int)"),
+            _replay(kind, "f", demangled_symbol="f(int)"),
+        ]
+    )
+    assert [c.kind for c in kept] == [kind, kind]
+    assert sum(c.evidence_category == SOURCE_REPLAY_EVIDENCE for c in kept) == 1

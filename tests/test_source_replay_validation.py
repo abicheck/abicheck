@@ -44,6 +44,7 @@ from abicheck.buildsource.source_diff import diff_source_abi
 from abicheck.checker_policy import (
     API_BREAK_KINDS,
     BREAKING_KINDS,
+    COMPATIBLE_KINDS,
     RISK_KINDS,
     ChangeKind,
 )
@@ -238,13 +239,17 @@ def test_source_only_fixture_fires_expected_kind(label, builder, expected) -> No
 @pytest.mark.parametrize("label,builder,expected", CORPUS, ids=[c[0] for c in CORPUS])
 def test_source_only_fixture_is_never_breaking(label, builder, expected) -> None:
     # ADR-028 D3 / ADR-030 D6: L4 source-only findings never decide a shipped-ABI
-    # BREAKING verdict on their own — each kind is API_BREAK or RISK, stamped L4.
+    # BREAKING verdict on their own — each kind is API_BREAK or RISK, stamped L4;
+    # default_argument_changed is COMPATIBLE, the verdict of the header kind it
+    # restates (ADR-030 D6, 2026-12-05 amendment).
     old, new = builder()
     changes = diff_source_abi(old, new)
     assert changes, f"{label}: expected at least one finding"
     for change in changes:
         assert change.kind not in BREAKING_KINDS, f"{label}: {change.kind} is BREAKING"
-        assert change.kind in API_BREAK_KINDS | RISK_KINDS
+        assert change.kind in API_BREAK_KINDS | RISK_KINDS | (
+            COMPATIBLE_KINDS & {ChangeKind.DEFAULT_ARGUMENT_CHANGED}
+        )
         assert EVIDENCE_TIER_L4 in (change.source_location or ""), (
             f"{label}: {change.kind} missing L4 evidence-tier stamp"
         )

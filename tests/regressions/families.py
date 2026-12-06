@@ -775,6 +775,8 @@ _F21 = (
     # A const object's changed initializer read as nothing on the binary lane,
     # while the same edit under headers reads as VAR_VALUE_CHANGED.
     "extraction.binary_only_const_initializer_not_read",
+    # Supplying sources raised an unchanged fact's verdict (2026-12-05).
+    "evidence.richer_tier_raises_an_unchanged_fact",
 )
 _F12 = (
     # The public-root probe read only `/I` from a CL-mode argv, so a `-I` or

@@ -22,7 +22,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from ..._compiler_options import clang_ast_dump_tail
+from ..._compiler_options import SOURCE_AST_PARSE_FLAGS, clang_ast_dump_tail
 from ...extract.compiler_driver import (
     is_intel_sycl_driver,
     needs_sycl_host_only,
@@ -239,7 +239,7 @@ def build_clang_command(
     """
     invocation = parse_compile_invocation(compile_unit, compiler_binary)
     cmd, _msvc = _clang_context_args(invocation, clang_bin=clang_bin)
-    return [clang_bin, *cmd, *clang_ast_dump_tail(str(source))]
+    return [clang_bin, *cmd, *SOURCE_AST_PARSE_FLAGS, *clang_ast_dump_tail(str(source))]
 
 
 def build_clang_macro_command(

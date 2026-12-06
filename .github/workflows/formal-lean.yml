@@ -463,6 +463,27 @@ jobs:
           grep -qxF "TLC: $TLC_BANNER" "${RUNNER_TEMP}/tlc.out"
           test "$(grep -c ' AGREE$' "${RUNNER_TEMP}/tlc.out")" -eq "$(ls formal/tla/MC_*.cfg | wc -l)"
 
+      - name: TLC on the ChangeKind decision model (ChangeKindDecision.tla)
+        # Its cfgs are not MC_*.cfg: the graph comparison above does not map
+        # this model's states. The faithful cfg must hold with the state count
+        # the Python BFS reaches (tests/test_changekind_decision_model.py
+        # pins it); each seeded mutant must violate its named invariant.
+        run: |
+          set -euo pipefail
+          cd formal/tla
+          tlc() { java -XX:+UseParallelGC -cp "$TLA2TOOLS_JAR" tlc2.TLC -deadlock -workers 2 \
+            -metadir "${RUNNER_TEMP}/ckd-$1" -config "ChangeKindDecision_$1.cfg" MC_ChangeKindDecision.tla 2>&1 || true; }
+          out="$(tlc ok)"; echo "$out" | tail -3
+          grep -q 'No error has been found' <<<"$out"
+          grep -q ' 1056212 distinct states found, 0 states left on queue' <<<"$out"
+          for pair in weak:SeverityPreserved unrecorded:NoSilentLoss silent:NoSilentLoss \
+                      facts:PolicyDoesNotChangeFacts exit:ExitMatchesVerdict \
+                      escalate:EvidenceMonotone lower:TwinVerdictEqual; do
+            out="$(tlc "${pair%%:*}")"
+            grep -q "Invariant ${pair##*:} is violated" <<<"$out" \
+              || { echo "$out" | tail -5; echo "mutant ${pair%%:*} not caught" >&2; exit 1; }
+          done
+
       - name: The comparison detects a wrong Python checker
         # Each seeded-wrong check_scope.py variant must make the comparison
         # fail; a comparison that can never fail proves nothing.
