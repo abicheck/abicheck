@@ -80,6 +80,8 @@ fallback) stays there -- it touches no AST at all.
 
 from __future__ import annotations
 
+import contextvars
+import os
 import threading
 from collections.abc import Callable, Hashable, Iterator, Sequence
 from contextlib import AbstractContextManager, ExitStack, contextmanager
@@ -107,6 +109,7 @@ from ..model.source_graph_coverage import (
     HEADER_DECLARATIONS_PASS,
     HEADER_TYPE_GRAPH_PASS as _HEADER_TYPE_GRAPH_PASS,
 )
+from ..process_resources import BudgetedExecutor
 from ..storage.acyclic_json import gc_paused
 from .ast_special_members import collect_special_member_names
 from .call_graph import (
@@ -319,6 +322,7 @@ def parse_header_groups_bisecting(
     errors: tuple[type[BaseException], ...],
     *,
     known_failed: Sequence[_H] = (),
+    probe: Callable[[list[_H]], object] | None = None,
 ) -> tuple[list[HeaderGraphAstProjection], list[_H]]:
     """Parse *headers* in groups, halving any group whose parse raises.
 
@@ -326,7 +330,9 @@ def parse_header_groups_bisecting(
     alone)``. The whole list is assumed to have failed already, so it is
     split before the first attempt. Cost is ``O(f * log n)`` parses for
     ``f`` failing headers, never one parse per header unless every header
-    fails.
+    fails. The groups of one halving wave are independent and parse
+    concurrently, so the wall time is ``O(log n)`` waves; parts and failures
+    come back in header order, exactly as a serial walk returns them.
 
     *known_failed* are headers the failed batch's own diagnostics already
     blame. They are dropped first and the rest parsed as one group: one
@@ -334,6 +340,16 @@ def parse_header_groups_bisecting(
     shared include closure (18 parses, 3.75 GB of AST JSON, on oneDNN's
     SYCL headers). Only when that group fails too -- the diagnostics missed
     a header -- does the bisect run, over the rest.
+
+    *probe*, when given, answers the bisect's questions instead of *parse*:
+    it raises one of *errors* exactly when *parse* would, but builds nothing
+    (a ``-fsyntax-only`` run against a full AST dump). The groups it passes
+    are then parsed as one, again one parse instead of one per group, and
+    the same one translation unit a batch with no failure (or with
+    *known_failed*) gets: macros an earlier header defines reach the later
+    ones, as in the library's real aggregate. Should
+    that parse still fail where the probe did not, each group is parsed (and
+    if need be bisected) on its own, which is the answer without a probe.
     """
     parts: list[HeaderGraphAstProjection] = []
     failed: list[_H] = []
@@ -353,17 +369,74 @@ def parse_header_groups_bisecting(
         return parts, failed + items
     mid = len(items) // 2
     pending = [items[:mid], items[mid:]]
-    while pending:
-        group = pending.pop(0)
+    order = {h: i for i, h in enumerate(headers)}
+    placed: list[tuple[int, Any]] = []  # projections, or probed groups
+    lost: list[_H] = []
+
+    def attempt(group: list[_H]) -> object | None:
+        try:
+            if probe is None:
+                return parse(group)
+            probe(group)
+            return group  # parsed once, below, with every other passing group
+        except errors:
+            return None
+
+    with BudgetedExecutor(
+        _bisect_jobs(), thread_name_prefix="abicheck-hgraph-bisect"
+    ) as pool:
+        while pending:
+            # Each group runs in its own copy of this thread's context, as
+            # the serial walk ran here: the deadline, the cancel token and
+            # the request's scopes go with it (one copy per group, since a
+            # Context cannot be entered by two threads at once).
+            contexts = [contextvars.copy_context() for _group in pending]
+            outcomes = list(
+                pool.map(lambda ctx, group: ctx.run(attempt, group), contexts, pending)
+            )
+            nxt: list[list[_H]] = []
+            for group, part in zip(pending, outcomes, strict=True):
+                if part is not None:
+                    placed.append((order[group[0]], part))
+                elif len(group) == 1:
+                    lost.append(group[0])
+                else:
+                    half = len(group) // 2
+                    nxt += [group[:half], group[half:]]
+            pending = nxt
+    # Header order, as the serial depth-first walk produced: the merge keeps
+    # the first declaring file, so part order is part of the result.
+    ordered = [part for _i, part in sorted(placed, key=lambda p: p[0])]
+    failed += sorted(lost, key=order.__getitem__)
+    if probe is None:
+        return parts + ordered, failed
+    groups: list[list[_H]] = ordered
+    if not groups:
+        return parts, failed
+    try:
+        return [*parts, parse([h for g in groups for h in g])], failed
+    except errors:
+        pass
+    late: list[_H] = []
+    for group in groups:
         try:
             parts.append(parse(group))
         except errors:
-            if len(group) == 1:
-                failed.append(group[0])
-            else:
-                half = len(group) // 2
-                pending[:0] = [group[:half], group[half:]]
-    return parts, failed
+            more, lost_alone = parse_header_groups_bisecting(group, parse, errors)
+            parts += more
+            late += lost_alone
+    return parts, sorted([*failed, *late], key=order.__getitem__)
+
+
+def _bisect_jobs() -> int:
+    """Concurrent group parses per bisection wave (``ABICHECK_HEADER_GRAPH_
+    BISECT_JOBS``; default up to 4). Each is a whole clang JSON AST, so the
+    cap bounds memory as much as CPU."""
+    try:
+        jobs = int(os.environ.get("ABICHECK_HEADER_GRAPH_BISECT_JOBS", "0"))
+    except ValueError:
+        jobs = 0
+    return jobs if jobs > 0 else max(1, min(4, os.cpu_count() or 1))
 
 
 def _seed_ast_type_nodes(

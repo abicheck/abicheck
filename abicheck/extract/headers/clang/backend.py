@@ -48,7 +48,6 @@ from ....dumper_clang_errors import (
     run_clang_ast,
 )
 from ....errors import SnapshotError
-from ....model import ExplicitInstantiation, Fact
 from ....storage.header_ast_cache import (
     _cache_path,
     ast_acquisition_active,
@@ -88,10 +87,8 @@ from .error_header_retry import retry_excluding_error_headers
 from .explicit_instantiation import (
     EXPLICIT_INSTANTIATION_GAP as EXPLICIT_INSTANTIATION_GAP,
     apply_explicit_instantiations as _apply_explicit_instantiations,
-    explicit_instantiation_facts,
-    may_hold_explicit_instantiation,
-    parse_explicit_dump,
 )
+from .explicit_instantiation_pass import _explicit_instantiation_facts
 from .literal_constant_probe import record_literal_values
 from .locations import materialize_locations
 from .module_import_targets import record_import_targets
@@ -225,6 +222,7 @@ def clang_header_dump(
     _coordinated: bool = False,
     _expected_acquisition_key: str | None = None,
     run_ast: ClangAstRunner = run_clang_ast,
+    _probe_only: bool = False,
 ) -> tuple[dict[str, Any], str | None, bool]:
     """Run clang over *headers* and return ``(root, resolved_kind, resolved_force_cpp)``.
 
@@ -242,6 +240,11 @@ def clang_header_dump(
 
     Without explicit ``lang``, ``resolved_lang_mode="c++"`` retains an earlier
     pass's C++ mode and cache key even without that pass's export evidence.
+
+    ``_probe_only`` answers only whether the parse would succeed: the same
+    command and retries without ``-ast-dump=json``, no cache read or write,
+    and an empty root (``-fsyntax-only`` reports the same errors at a
+    fraction of the cost of a dump clang writes and Python reads).
     """
     # Canonicalize includes before sharing the acquisition cache key.
     extra_includes = absolutize_include_roots(list(extra_includes))
@@ -327,7 +330,7 @@ def clang_header_dump(
         retry_key = None if acquired[2] == force_cpp else _make_key(*_cpp_retry_mode())
         return cached if retry_key is None else _cache_path(retry_key, backend="clang")
 
-    if not _coordinated and ast_acquisition_active():
+    if not (_coordinated or _probe_only) and ast_acquisition_active():
         # A warm disk hit is an acquisition too, so it is read on the
         # `_coordinated=True` re-entry below, never ahead of this call --
         # `run_ast_acquisition`'s own docstring has the rule.
@@ -394,13 +397,17 @@ def clang_header_dump(
 
     _memoize = resolve_request_memoization(memoize)
     cache_dep_manifest.take_verified()  # a hit names only what it verified
-    _cached_result = load_cached_ast(
-        key,
-        "clang",
-        cached,
-        memoize=_memoize,
-        on_disk_load=materialize_locations,
-        entry_gate=cache_dep_manifest.entry_gate,
+    _cached_result = (
+        None
+        if _probe_only
+        else load_cached_ast(
+            key,
+            "clang",
+            cached,
+            memoize=_memoize,
+            on_disk_load=materialize_locations,
+            entry_gate=cache_dep_manifest.entry_gate,
+        )
     )
     if _cached_result is not None:
         manifest = cache_dep_manifest.take_verified()
@@ -425,7 +432,7 @@ def clang_header_dump(
     # DPC++ multi-pass driver run is left without one: the full-content
     # fallback stands in.
     parse_deps = cache_dep_manifest.ParseDeps(
-        enabled=not (dpcpp_multi_context or dpcpp_host_context),
+        enabled=not (dpcpp_multi_context or dpcpp_host_context or _probe_only),
         project_roots=(*headers, *extra_includes, *extra_hash_dirs),
     )
 
@@ -434,6 +441,9 @@ def clang_header_dump(
     ) -> subprocess.CompletedProcess[str]:
         cmd = _command(module_input or agg_path, fcpp, fcpp20, sysinc)
         cmd[-1:-1] = parse_deps.args()  # the aggregate header stays last
+        if _probe_only and "-ast-dump=json" in cmd:  # and its `-Xclang`
+            i = cmd.index("-ast-dump=json")
+            del cmd[i - 1 : i + 1]
         try:
             return run_ast(cmd, timeout=120, on_created=_ast_paths.append)
         except subprocess.TimeoutExpired as exc:
@@ -467,6 +477,10 @@ def clang_header_dump(
             agg_path=agg_path,
             active_headers=active_headers,
         )
+        if _probe_only:
+            if result.returncode != 0:  # raises the parse's own error
+                _parse_clang_ast_result(result, cached, agg_path, cache_write=False)
+            return {}, resolved_kind, cur_fcpp
         identities_stable = _tool_identity(clang_bin) == frontend_identity
         if not identities_stable:
             log.warning(
@@ -544,92 +558,6 @@ def clang_header_dump(
         agg_path.unlink(missing_ok=True)
         for _p in _ast_paths:
             _p.unlink(missing_ok=True)
-
-
-def _explicit_instantiation_facts(
-    request: HeaderParseRequest,
-    ast_root: dict[str, Any],
-    *,
-    clang_bin: str,
-    force_cpp: bool,
-    run_ast: ClangAstRunner,
-) -> dict[int, Fact[ExplicitInstantiation]] | None:
-    """The explicit-instantiation facts of *ast_root*, from a text AST pass.
-
-    Runs one extra ``clang -Xclang -ast-dump`` over the same aggregate header
-    the JSON pass used, only when a header spells an explicit instantiation or
-    specialization (:func:`may_hold_explicit_instantiation`). Not cached: a warm
-    and a cold dump read the same facts. A failed text pass answers ``None``:
-    the facts stay unset (``NOT_COLLECTED``) rather than guessed, and the
-    caller records the gap (:data:`EXPLICIT_INSTANTIATION_GAP`), since an
-    unset fact reads as an implicit instance the removal rule then excuses.
-    """
-    try:
-        texts = [
-            h.read_text(encoding="utf-8", errors="replace") for h in request.headers
-        ]
-    except OSError:
-        return {}  # the JSON pass owns reporting an unreadable header
-    if not may_hold_explicit_instantiation(texts):
-        return {}
-    headers = list(request.headers)
-    extra_includes = absolutize_include_roots(list(request.extra_includes))
-    system_includes = _resolve_clang_system_includes(
-        request.compiler,
-        gcc_path=request.gcc_path,
-        gcc_prefix=request.gcc_prefix,
-        sysroot=request.sysroot,
-        nostdinc=request.nostdinc,
-        force_cpp=force_cpp,
-        gcc_options=request.gcc_options,
-        gcc_option_tokens=request.gcc_option_tokens,
-    )
-    with tempfile.NamedTemporaryFile(
-        suffix=".hpp" if force_cpp else ".h", mode="w", delete=False
-    ) as agg:
-        agg.write(clang_aggregate_text(headers))
-    agg_path = Path(agg.name)
-    module_input = clang_module_input(headers)
-    dumps: list[Path] = []
-    try:
-        cmd = _build_clang_header_command(
-            clang_bin,
-            "gnu",
-            extra_includes,
-            module_input or agg_path,
-            sysroot=request.sysroot,
-            nostdinc=request.nostdinc,
-            gcc_options=request.gcc_options,
-            gcc_option_tokens=request.gcc_option_tokens,
-            force_cpp=force_cpp,
-            force_cpp20=force_cpp
-            and (module_input is not None or _detect_cpp20_headers(headers)),
-            system_includes=system_includes,
-        )
-        text_cmd = ["-ast-dump" if tok == "-ast-dump=json" else tok for tok in cmd]
-        try:
-            run = run_ast(text_cmd, timeout=120, on_created=dumps.append)
-        except subprocess.TimeoutExpired:
-            # The text pass is optional: a slow pass leaves the facts unset and
-            # must not abort the dump the JSON pass already completed.
-            log.warning(
-                "clang text AST pass timed out; explicit-instantiation facts left unset"
-            )
-            return None
-        if run.returncode != 0 or not dumps:
-            log.debug(
-                "clang text AST pass failed (rc=%s); explicit-instantiation facts left unset",
-                run.returncode,
-            )
-            return None
-        dump = parse_explicit_dump(
-            dumps[0].read_text(encoding="utf-8", errors="replace")
-        )
-        return explicit_instantiation_facts(ast_root, dump)
-    finally:
-        agg_path.unlink(missing_ok=True)
-        for path in dumps:
-            path.unlink(missing_ok=True)
 
 
 class ClangBackend:

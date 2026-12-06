@@ -126,6 +126,10 @@ class CastxmlParserContext:
         self.clang_semantics: CastxmlClangSemantics = load_clang_semantics(root)
         self.virtual_methods_by_class: dict[str, list[Element]] = {}
         self.source_lines_cache: dict[str, list[str]] = {}
+        #: ``_beside_a_public_header`` per header, and the public directories
+        #: it reads (with the list they came from, so a new list recomputes).
+        self.beside_public_cache: dict[str, bool] = {}
+        self.owned_dirs: tuple[object, list[tuple[str, ...]]] | None = None
         #: Preprocessed declaration text and the target's default calling
         #: convention (``preprocessed_text``); ``None`` when the document
         #: carries none.

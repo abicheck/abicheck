@@ -424,3 +424,51 @@ def test_library_header_duplicate_still_warns(shape: str, tmp_path: Path) -> Non
     snap, first_wins = _dump_and_index_first_wins(lib, header)
     assert len(first_wins) == 1 and "api_lookup (\u00d72)" in first_wins[0]
     assert [f.mangled for f in snap.declarations.functions].count("api_lookup") == 2
+
+
+_PUBLIC_SETS = (
+    ["/opt/lib/api.h"],
+    ["/usr/include/mylib/api.h"],
+    ["/usr/include/zlib.h"],
+    ["/usr/include/mylib/api.h", "/usr/include/zlib.h", "/src/x/include/a.h"],
+)
+_HEADERS = (
+    "/usr/include/c++/13/bits/w.h",
+    "/usr/include/mylib/detail.h",
+    "/usr/include/mylib/sub/deep.h",
+    "/usr/include/zlib_helper.h",
+    "/src/x/include/b.h",
+    "/opt/lib/other.h",
+)
+
+
+@pytest.mark.parametrize("public", _PUBLIC_SETS)
+def test_beside_public_memo_answers_what_a_fresh_context_answers(public) -> None:
+    """Oracle: a new parser context per question (nothing memoized). One
+    context asked every header twice, in shuffled order, must agree; and
+    swapping its public set must answer for the new set, not the old."""
+    import random
+
+    from abicheck.extract.headers.castxml.dumper import _CastxmlParser
+    from abicheck.extract.headers.castxml.location import _beside_a_public_header
+
+    def fresh(pub, header):
+        ctx = _CastxmlParser(
+            _two_ctor_root(header), set(), set(), public_header_paths=pub
+        )._ctx
+        return _beside_a_public_header(ctx, header)
+
+    shared = _CastxmlParser(
+        _two_ctor_root(_HEADERS[0]), set(), set(), public_header_paths=public
+    )._ctx
+    asks = list(_HEADERS) * 2
+    random.Random(len(public)).shuffle(asks)
+    for header in asks:
+        assert _beside_a_public_header(shared, header) == fresh(public, header)
+    other = next(p for p in _PUBLIC_SETS if p != public)
+    swap = _CastxmlParser(
+        _two_ctor_root(_HEADERS[0]), set(), set(), public_header_paths=other
+    )._ctx
+    shared.pub_header_segs = swap.pub_header_segs
+    for header in _HEADERS:
+        assert _beside_a_public_header(shared, header) == fresh(other, header)
