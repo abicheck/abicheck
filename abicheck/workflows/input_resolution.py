@@ -53,7 +53,7 @@ from typing import TYPE_CHECKING, Any
 from ..compile_context import CompileContext
 from ..errors import SnapshotError, ValidationError
 from ..extract.binary_identity import record_binary_sha256
-from ..extract.cache_input_digest import file_digest
+from ..extract.cache_input_digest import file_digest, tree_digest_scope
 from ..extract.header_exclusions import (
     apply_header_exclusions_to_inputs,
     reject_exclusions_against_a_manifest,
@@ -438,7 +438,7 @@ def resolve_input(
         if extracted_now and kwargs.get("dump_manifest") is None
         else None
     )
-    with offering(finisher):
+    with offering(finisher), tree_digest_scope():
         snapshot = _resolve_input_impl(path, headers, includes, version, lang, **kwargs)
     if finisher is not None and finisher.applied:
         return snapshot

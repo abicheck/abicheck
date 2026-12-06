@@ -54,9 +54,10 @@ from ..deadline import carry_cancel_token
 from ..errors import SnapshotError
 from ..model.header_exclusion_record import EXCLUDED_HEADERS_TOOLCHAIN_KEY
 from ..process_resources import BudgetedExecutor
+from .unparseable_header_memo import current_unparseable_header_memo
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Hashable, Sequence
 
 __all__ = [
     "EXCLUDED_HEADERS_TOOLCHAIN_KEY",
@@ -188,6 +189,8 @@ def parse_excluding_unparseable_headers(
     attempt: Callable[[list[Path]], T],
     *,
     is_header_specific: Callable[[SnapshotError], bool] = lambda _exc: True,
+    probe: Callable[[list[Path]], object] | None = None,
+    memo_key: Hashable | None = None,
 ) -> tuple[T, list[Path]]:
     """Run ``attempt(headers)``, dropping headers that fail to compile.
 
@@ -198,7 +201,48 @@ def parse_excluding_unparseable_headers(
     no header is attributable, when every remaining header is, or when
     *is_header_specific* says the failure is not about any one header (a
     toolchain-version mismatch).
+
+    *probe* runs the isolated and in-context probes, whose results are
+    discarded: it must fail exactly when *attempt* would, and may skip work
+    whose only use is the result (default: *attempt* itself).
+
+    *memo_key*, when given, names everything the outcome depends on: a
+    sibling parse of the same request with the same key starts from the
+    headers the first search excluded, verified by one full parse of the
+    rest (:mod:`abicheck.extract.unparseable_header_memo`).
     """
+    if memo_key is None or len(headers) < 2:
+        return _search(headers, attempt, is_header_specific, probe)
+    memo = current_unparseable_header_memo()
+    with memo.slot(memo_key):
+        known = memo.get(memo_key)
+        if known:
+            blamed = set(known)
+            try:
+                result = attempt([h for h in headers if h not in blamed])
+            except SnapshotError:
+                pass  # stale for this parse: search from scratch below
+            else:
+                log.warning(
+                    "L2 header parse: excluding %d header(s) an earlier parse "
+                    "of this request found unparseable (reduced evidence: "
+                    "their declarations are absent from the L2 surface): %s",
+                    len(known),
+                    ", ".join(str(p) for p in known),
+                )
+                return result, list(known)
+        result, excluded = _search(headers, attempt, is_header_specific, probe)
+        memo.put(memo_key, excluded)
+        return result, excluded
+
+
+def _search(
+    headers: Sequence[Path],
+    attempt: Callable[[list[Path]], T],
+    is_header_specific: Callable[[SnapshotError], bool],
+    probe: Callable[[list[Path]], object] | None,
+) -> tuple[T, list[Path]]:
+    check = attempt if probe is None else probe
     active = list(headers)
     excluded: list[Path] = []
     # Headers blamed only by an isolated probe, not yet confirmed in the
@@ -237,7 +281,7 @@ def parse_excluding_unparseable_headers(
                 # them one round at a time costs one full parse per bad
                 # header (21 rounds on oneDAL). Probe the rest in halving
                 # waves instead: rounds scale with log(n), not with f.
-                found = _probe_remaining(active, attempt, is_header_specific)
+                found = _probe_remaining(active, check, is_header_specific)
                 if found:
                     log.warning(
                         "L2 header parse: probing found %d more unparseable "
@@ -256,7 +300,7 @@ def parse_excluding_unparseable_headers(
             # fails there but not here. Re-check each in its real context;
             # the restored set then goes through one full parse, and any
             # failure there is attributed by the ordinary full-context rules.
-            restored = _confirm_in_context(headers, active, unconfirmed, attempt)
+            restored = _confirm_in_context(headers, active, unconfirmed, check)
             unconfirmed = []
             probing = False
             if restored:

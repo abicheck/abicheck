@@ -443,6 +443,7 @@ INVENTORY: tuple[ToolLookup, ...] = (
                 "ABICHECK_TU_JOBS",
                 "ABICHECK_TU_JOB_MEM_GIB",
                 "ABICHECK_UNPARSEABLE_PROBE_JOBS",
+                "ABICHECK_HEADER_GRAPH_BISECT_JOBS",
                 "ABICHECK_PARALLEL_EXTRACTION",
                 "ABICHECK_SIDE_PROCESSES",
                 "ABICHECK_MEMBER_PROCESSES",

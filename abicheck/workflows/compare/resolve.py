@@ -39,6 +39,7 @@ from ...compile_context import CompileContext
 from ...dependency_info import populate_pair_dependency_info
 from ...errors import ValidationError
 from ...extract.env_flags import env_flag
+from ...extract.unparseable_header_memo import unparseable_header_scope
 from ...process_resources import BudgetedExecutor
 from ...storage.header_ast_cache import ast_acquisition_scope
 from ..artifact.compile_context_gate import (
@@ -446,7 +447,11 @@ def _resolve_compare_request_once(
     concurrent = not tuning.sequential_sides and not resolve_sides_sequentially(request)
     # One header-graph bisection memo per request, joined by an enclosing
     # release fan-out's; the side workers below inherit it (copy_context).
-    with ast_acquisition_scope(), header_graph_bisection_scope():
+    with (
+        ast_acquisition_scope(),
+        header_graph_bisection_scope(),
+        unparseable_header_scope(),
+    ):
         if tuning.isolate_sides or (
             concurrent and concurrent_children_apply(tuning, old_fmt, new_fmt)
         ):

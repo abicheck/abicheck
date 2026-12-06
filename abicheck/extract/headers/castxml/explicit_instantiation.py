@@ -29,7 +29,7 @@ from xml.etree.ElementTree import Element
 
 from ....model.explicit_instantiation import ExplicitInstantiation
 from ....model.fact import Fact
-from .calling_convention import _code_window
+from .calling_convention import _ctx_code_window
 from .context import CastxmlParserContext
 
 #: ``template <>`` (a specialization's introducer; the closing ``>`` may sit
@@ -55,7 +55,7 @@ def castxml_explicit_instantiation_fact(
     if decl is None or not name:
         return None
     lines, line_no = decl
-    code, start, end = _code_window(lines, line_no)
+    code, start, end = _ctx_code_window(ctx, lines, line_no)
     if not _declares_specialization(code, start, end, name):
         return None
     return Fact.present(ExplicitInstantiation.SPECIALIZATION, producer="castxml")
