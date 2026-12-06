@@ -311,16 +311,82 @@ def castxml_dump_excluding_unparseable(
             call_kwargs["_selected_meta_out"] = metas
         return castxml_dump(active, *args, **call_kwargs), tools, metas
 
+    def probe(active: list[Path]) -> object:
+        # Same castxml run and validation; none of the result-only work.
+        return castxml_dump(active, *args, _probe_only=True, **kwargs)
+
     (root, tools, metas), excluded = parse_excluding_unparseable_headers(
         headers,
         attempt,
         is_header_specific=castxml_failure_is_header_specific,
+        probe=probe,
+        memo_key=_search_memo_key(headers, args, kwargs),
     )
     if tool_out is not None:
         tool_out.extend(tools)
     if meta_out is not None:
         meta_out.extend(metas)
     return root, excluded
+
+
+def _search_memo_key(
+    headers: list[Path], args: tuple[Any, ...], kwargs: dict[str, Any]
+) -> tuple[Any, ...]:
+    """What every parse of the search depends on, for the request memo.
+
+    Each probe re-picks C or C++ for its own subset of *headers*. A header
+    whose own text is C++ (or flags forcing it) settles that for any subset
+    holding it; only a subset made entirely of headers with no such signal
+    falls through to the exported symbols, and then only those naming one of
+    their identifiers can decide it. The C++20 signal does not count here:
+    it reads the whole aggregate, where one header can cancel another's. The key holds exactly that slice of the (per-library)
+    symbol table, so libraries whose exports differ elsewhere still share.
+    """
+    from ...._compiler_options import explicit_c_standard, has_explicit_cpp_std
+    from ...unparseable_header_memo import (
+        exports_correlating_with,
+        header_list_signature,
+    )
+    from ..ast_config import (
+        _CPP_ONLY_PATTERNS,
+        _detect_cpp_headers,
+        _header_declared_identifiers,
+    )
+
+    lang = kwargs.get("lang")
+    options = kwargs.get("gcc_options")
+    tokens = tuple(kwargs.get("gcc_option_tokens", ()))
+    symbols = frozenset(kwargs.get("exported_symbols", frozenset()))
+    if lang or not symbols:
+        undecided: list[Path] = []
+    elif has_explicit_cpp_std(options, tokens):
+        undecided = []  # the flags make every subset C++
+    else:
+        weak = not explicit_c_standard(options, tokens)
+        # Only signals read from one header's own text count: they hold in
+        # every subset holding it. The C++20 one is left out: it reads the
+        # whole aggregate, where another header can cancel it (a `typedef
+        # int constinit;` hides api.h's keyword), so such a header's exports
+        # still decide.
+        undecided = [
+            h
+            for h in headers
+            if not (
+                _detect_cpp_headers([h], _CPP_ONLY_PATTERNS)
+                or (weak and _detect_cpp_headers([h]))
+            )
+        ]
+    deciding = exports_correlating_with(
+        symbols, _header_declared_identifiers(undecided)
+    )
+    rest = {k: v for k, v in kwargs.items() if k != "exported_symbols"}
+    return (
+        "castxml",
+        header_list_signature(headers),
+        repr(args),
+        repr(sorted(rest.items())),
+        tuple(sorted(deciding)),
+    )
 
 
 def castxml_failure_is_header_specific(exc: SnapshotError) -> bool:

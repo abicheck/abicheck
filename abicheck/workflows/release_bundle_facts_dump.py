@@ -94,7 +94,11 @@ def dump_release_bundle_facts(
     operand holding no library, and the release resolution's other typed
     errors unchanged.
     """
+    from ..buildsource.header_graph_ast_projection import (
+        header_graph_bisection_scope,
+    )
     from ..errors import ReleaseOperandContentError
+    from ..extract.unparseable_header_memo import unparseable_header_scope
     from .bundle_facts_library_overrides import resolve_release_interfaces
     from .extraction import ast_acquisition_scope, load_build_config
     from .no_baseline_set import (
@@ -172,7 +176,13 @@ def dump_release_bundle_facts(
                 degraded.setdefault(key_of[path], resolved.failure)
             return resolved
 
-        with ast_acquisition_scope():
+        # The members share one header tree: their header searches and
+        # header-graph bisections are shared, as a release comparison's are.
+        with (
+            ast_acquisition_scope(),
+            header_graph_bisection_scope(),
+            unparseable_header_scope(),
+        ):
             # The release's public contract from its own headers: the one
             # acquisition the comparison makes, with this side on both of its
             # inputs (the identity keys them alike, so it parses once).

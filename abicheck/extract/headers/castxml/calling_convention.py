@@ -27,6 +27,8 @@ from pathlib import Path
 from xml.etree.ElementTree import Element
 
 from ....model.cc_attributes import CC_ATTRIBUTE_BASES, is_cc_attribute
+from ....model.execution_cache import request_key
+from ....model.execution_cache_scoped import InstanceMemo
 from ....model.special_member_identity import split_top_level
 from .context import CastxmlParserContext
 from .location import contract_attributes
@@ -171,6 +173,26 @@ def _blank_directives(window: str) -> str:
     return "\n".join(out)
 
 
+#: `_code_window` per (id of a lines list, line), on the parse's context and
+#: pinned to the list: the calling-convention and explicit-instantiation
+#: readers ask about the same declaration line of the same cached lines.
+_WINDOW_MEMO = InstanceMemo(
+    "abicheck.extract.headers.castxml.code_window", "_abicheck_code_windows"
+)
+
+
+def _ctx_code_window(
+    ctx: CastxmlParserContext, lines: list[str], line_no: int
+) -> tuple[str, int, int]:
+    """`_code_window`, memoized for one parse (off in reference mode)."""
+    return _WINDOW_MEMO.get_or_compute(
+        ctx,
+        request_key(lines=id(lines), line=line_no),
+        lambda: _code_window(lines, line_no),
+        pin=lines,
+    )
+
+
 def _code_window(lines: list[str], line_no: int) -> tuple[str, int, int]:
     """The code around *line_no* (comments/literals and directives blanked)
     and the reported line's ``[start, end)`` offsets."""
@@ -242,7 +264,7 @@ def source_calling_conventions(
     located = _declaration_lines(ctx, el) if name else None
     if located is None:
         return set()
-    window, line_start, line_end = _code_window(*located)
+    window, line_start, line_end = _ctx_code_window(ctx, *located)
     # Every spelling of ``name(`` on the reported line, not the first: the
     # line may also carry an expression or another declaration naming it,
     # and a first-match search would let that shadow the real declaration
@@ -293,7 +315,7 @@ def source_null_contracts(
         ]
     ):
         return set()
-    window, start, end = _code_window(lines, line_no)
+    window, start, end = _ctx_code_window(ctx, lines, line_no)
     matches = list(
         re.compile(rf"(?<![\w:]){re.escape(name)}\s*\(").finditer(window, start, end)
     )

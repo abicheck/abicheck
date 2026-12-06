@@ -12,10 +12,13 @@ from __future__ import annotations
 
 import itertools
 import random
+import threading
+import time
 from pathlib import Path
 
 import pytest
 
+from abicheck import process_resources as pr
 from abicheck.buildsource.call_graph import CallEdge
 from abicheck.buildsource.header_graph_ast_projection import (
     HeaderGraphAstProjection,
@@ -229,7 +232,7 @@ def test_recovery_parses_run_with_streaming_prune_suppressed(
 
     monkeypatch.setattr(clang_backend, "clang_header_dump", fake_dump)
     acquire_header_graph_ast([good, bad], [], "c++", None)
-    assert len(prune_seen) == 3  # batch + two halves
+    assert len(prune_seen) == 4  # batch, two probed halves, one parse of the good
     assert all(prune_seen)
 
 
@@ -318,3 +321,90 @@ def test_real_clang_diagnostics_blame_exactly_the_failing_headers(
         Path(f).name
         for f in merge_header_graph_ast_projections(parts).type_files.values()
     } >= good
+
+
+def _serial_reference(headers, parse, errors):
+    """The depth-first serial bisection the concurrent waves replaced."""
+    parts, failed = [], []
+    mid = len(headers) // 2
+    pending = [headers[:mid], headers[mid:]]
+    while pending:
+        group = pending.pop(0)
+        try:
+            parts.append(parse(group))
+        except errors:
+            if len(group) == 1:
+                failed.append(group[0])
+            else:
+                half = len(group) // 2
+                pending[:0] = [group[:half], group[half:]]
+    return parts, failed
+
+
+@pytest.mark.parametrize("jobs", ["1", "4", "0", "not-a-number"])
+def test_concurrent_waves_return_what_the_serial_walk_returned(
+    monkeypatch, jobs
+) -> None:
+    """Part order is part of the result (the merge keeps the first declaring
+    file), so the concurrent waves must hand back the serial walk's parts
+    and failures in the serial walk's order, whatever order groups finish."""
+    monkeypatch.setenv("ABICHECK_HEADER_GRAPH_BISECT_JOBS", jobs)
+    rng = random.Random(7)
+    for headers, bad in _cases():
+        if len(headers) < 2:
+            continue
+
+        def parse(group, _bad=bad):
+            if rng.random() < 0.3:
+                time.sleep(0.0005)  # let later groups finish first
+            return _parser(_bad, [])(group)
+
+        expected = _serial_reference(headers, _parser(bad, []), (_Boom,))
+        parts, failed = parse_header_groups_bisecting(headers, parse, (_Boom,))
+        assert failed == expected[1]
+        assert [p.type_files for p in parts] == [p.type_files for p in expected[0]]
+
+
+def test_the_groups_of_one_wave_parse_at_the_same_time(monkeypatch) -> None:
+    # A fresh, uncapped budget: two workers must actually be granted.
+    monkeypatch.delenv("ABICHECK_REFERENCE_MODE", raising=False)
+    monkeypatch.delenv("ABICHECK_MAX_THREADS", raising=False)
+    monkeypatch.setattr(pr, "THREAD_BUDGET", pr._ThreadBudget())
+    monkeypatch.setenv("ABICHECK_HEADER_GRAPH_BISECT_JOBS", "2")
+    both = threading.Barrier(2, timeout=10)
+
+    def parse(group):
+        both.wait()  # deadlocks (BrokenBarrierError) if groups run serially
+        return _parser(set(), [])(group)
+
+    parts, failed = parse_header_groups_bisecting(["a.h", "b.h"], parse, (_Boom,))
+    assert failed == [] and [p.type_files for p in parts] == [
+        {"T_a.h": "a.h"},
+        {"T_b.h": "b.h"},
+    ]
+
+
+def test_each_worker_runs_in_the_submitting_threads_context(monkeypatch) -> None:
+    """The serial walk ran every parse under the caller's deadline, cancel
+    token and request scopes; a worker must see the same context values."""
+    import contextvars
+
+    monkeypatch.setenv("ABICHECK_HEADER_GRAPH_BISECT_JOBS", "4")
+    marker: contextvars.ContextVar[str] = contextvars.ContextVar("marker")
+    seen: list[str] = []
+    lock = threading.Lock()
+
+    def parse(group):
+        with lock:
+            seen.append(marker.get("missing"))
+        return _parser({"h3.h"}, [])(group)
+
+    token = marker.set("request")
+    try:
+        _parts, failed = parse_header_groups_bisecting(
+            [f"h{i}.h" for i in range(8)], parse, (_Boom,)
+        )
+    finally:
+        marker.reset(token)
+    assert failed == ["h3.h"]
+    assert seen and set(seen) == {"request"}

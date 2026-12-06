@@ -645,11 +645,10 @@ def _acquire_header_graph_ast(
             # its call/reference edges. Re-parse in halves and keep each
             # group that succeeds; only the headers that fail on their own
             # are lost, and the pass stays marked degraded below.
-            def _parse_group(group: list[Path]) -> HeaderGraphAstProjection:
-                # Same scope as the batch parse above: the call-graph reader
-                # needs the dependency declarations a prune would collapse.
+            def _dump_group(group: list[Path], probe: bool = False) -> Any:
+                # As the batch parse: the graph needs what a prune collapses.
                 with suppress_streaming_prune():
-                    tree, _kind, _force = clang_header_dump(
+                    return clang_header_dump(
                         group,
                         eff_includes,
                         compiler="cc" if _is_c else "c++",
@@ -664,13 +663,13 @@ def _acquire_header_graph_ast(
                         frontend_context=cc.frontend_context,
                         resolved_lang_mode=resolved_lang_mode,
                         memoize=False,
-                    )
-                return project_header_graph_ast(tree)
+                        _probe_only=probe,
+                    )[0]
 
             with memory_trace.phase("dump.header_graph.clang_ast_bisect"):
                 parts, failed = parse_header_groups_bisecting(
                     resolved_headers,
-                    _parse_group,
+                    lambda g: project_header_graph_ast(_dump_group(g)),
                     (SnapshotError, ValidationError, *_MALFORMED_AST_ERRORS),
                     known_failed=(
                         memo_hit[0]
@@ -679,6 +678,7 @@ def _acquire_header_graph_ast(
                         if isinstance(exc, SnapshotError)
                         else ()
                     ),
+                    probe=lambda g: _dump_group(g, probe=True),
                 )
             if memo_key is not None and memo_hit is None:
                 bisection_memo.put(memo_key, failed, ast_failure)

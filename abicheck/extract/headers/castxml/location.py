@@ -299,19 +299,32 @@ def decl_is_system_dependency(ctx: CastxmlParserContext, el: Any) -> bool:
 
 
 def _beside_a_public_header(ctx: CastxmlParserContext, header: str) -> bool:
-    owned = [
-        p[:-1]
-        for p in ctx.pub_header_segs
-        if len(p) > 1 and not _is_bare_system_dir(p[:-1])
-    ]
+    # Asked once per declaration, about a few hundred headers: the answer
+    # depends only on the header and the public set, so both are memoized.
+    if ctx.owned_dirs is None or ctx.owned_dirs[0] is not ctx.pub_header_segs:
+        ctx.owned_dirs = (
+            ctx.pub_header_segs,
+            [
+                p[:-1]
+                for p in ctx.pub_header_segs
+                if len(p) > 1 and not _is_bare_system_dir(p[:-1])
+            ],
+        )
+        ctx.beside_public_cache.clear()
+    hit = ctx.beside_public_cache.get(header)
+    if hit is not None:
+        return hit
+    owned = ctx.owned_dirs[1]
     # Alias-aware both ways, as classify_origin is: the public set already
     # carries each root's canonical spelling, and the header contributes its
     # own, so a symlinked install (/usr/include/mylib -> /opt/mylib/include)
     # still meets its public header.
-    return any(
+    found = any(
         _matches_any_dir(spelling, owned)
         for spelling in source_header_alias_segments(header)
     )
+    ctx.beside_public_cache[header] = found
+    return found
 
 
 def visibility(ctx: CastxmlParserContext, mangled: str, name: str = "") -> Visibility:
