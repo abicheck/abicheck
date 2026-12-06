@@ -104,10 +104,10 @@
       "abicheck/extract/headers/castxml/backend.py": "222b68257de02cdcda8fdeeebecc30bfbed80b4c1d0d2a946bba6bd8a17efdd5",
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "eab280e9a0b272f33d16afda2503fb8c45c5265602b631db9b50835ac55ed1ce",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
-      "abicheck/extract/headers/castxml/calling_convention.py": "c9bd100f69c4866f30969acd58358c877f1b174230a6b24780941ed7a702f0ff",
+      "abicheck/extract/headers/castxml/calling_convention.py": "83cfded9b998ace03b71cd9b1859617ade02d7f93b8ce56f094b1f891bac27f0",
       "abicheck/extract/headers/castxml/clang_semantics.py": "26044d7dc1009674fbc307d9e4234c3403421a7c6f0b3b4fda2c577db1d73d04",
       "abicheck/extract/headers/castxml/clang_semantics_join.py": "62cbd8d821dcbf0296a0745df4a5768a4c0c6801e08ccc6cd5a94ed20b529902",
-      "abicheck/extract/headers/castxml/context.py": "774087fb94fc93435784bbf4c8d12f5a1d6c0292dcb3fbd73ffbb4bb2a7d2e3e",
+      "abicheck/extract/headers/castxml/context.py": "33ee423388d2bdf7114c93d0248ff3815212ab1f089004c993a8d17ea75fc451",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "1480218726fc8db4dd5aa7bb925920f1427b6571f74dcc8b43a5657d87eedc9c",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
       "abicheck/extract/headers/castxml/deduced_returns.py": "f4057c5faa6bc3d847e3d3328c01dd2fe1bcc80155a1f1b61a1d5f858c63a325",
@@ -115,7 +115,7 @@
       "abicheck/extract/headers/castxml/dumper.py": "c005f2c16c8ec8cde54c1c19b765ba95402a40c5e0304b70e0cf1315fbeac3b9",
       "abicheck/extract/headers/castxml/duplicate_declarations.py": "8668fddc69d8838cc093315726c53d96dd9c878020e675e34a44a435dc54d2f7",
       "abicheck/extract/headers/castxml/enums.py": "e616c768543061d71812378dd92cbcb7b8d00afbb734bcb7b4b5334ee34042aa",
-      "abicheck/extract/headers/castxml/explicit_instantiation.py": "124bbb215925a2b083e775b8251b59b3b35d7e78e26dbe6c5fb9652ffb3274ef",
+      "abicheck/extract/headers/castxml/explicit_instantiation.py": "d4c178cb8eaa1bf7096ed661f1dfe299b54cd5db3c5cf9bf9dc883923679d3be",
       "abicheck/extract/headers/castxml/function_type_cc.py": "629328f9a0e9c3842ef43c05e11ef3f781b9f5c351e3f14638ce54b91e36405a",
       "abicheck/extract/headers/castxml/functions.py": "9409983e514c2e091df605af8fa577b28af4f26f1ee21639593ed70671d62972",
       "abicheck/extract/headers/castxml/hidden_declarations.py": "500abf62faa042e1c33a3ef3897557e263f0c7b1060b60c323d8d34895f5b057",
@@ -286,9 +286,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "8fee91876f95d76a83375b5fc73e1dd3e04aa17c4b9eeacbb3e7472c5a19c7df",
+    "fingerprint": "170c90c6a384312ff6698276f9ba5868d24157e4b0424161eff55ed177146fe7",
     "generation": 131,
-    "reason": "castxml parse hot paths: literal blanking once per file, shared code window"
+    "reason": "castxml code-window memo moved from module state to the parser context"
   },
   "resolver": {
     "files": {

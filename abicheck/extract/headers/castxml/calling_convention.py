@@ -27,6 +27,7 @@ from pathlib import Path
 from xml.etree.ElementTree import Element
 
 from ....model.cc_attributes import CC_ATTRIBUTE_BASES, is_cc_attribute
+from ....model.execution_cache import reference_mode
 from ....model.special_member_identity import split_top_level
 from .context import CastxmlParserContext
 from .location import contract_attributes
@@ -171,29 +172,31 @@ def _blank_directives(window: str) -> str:
     return "\n".join(out)
 
 
-#: `_code_window` per (lines list, line): the calling-convention and the
-#: explicit-instantiation readers ask about the same declaration line of the
-#: same cached file lines. Each entry holds its list, so an id is never
-#: reused while the entry lives; bounded, and dropped whole when full.
-_WINDOW_MEMO: dict[tuple[int, int], tuple[list[str], tuple[str, int, int]]] = {}
-_WINDOW_MEMO_MAX = 4096
+def _ctx_code_window(
+    ctx: CastxmlParserContext, lines: list[str], line_no: int
+) -> tuple[str, int, int]:
+    """`_code_window`, memoized on the parse's context: the calling-convention
+    and explicit-instantiation readers ask about the same declaration line of
+    the same cached file lines. Each entry keeps its list, so an id is never
+    reused while the entry lives. Off in reference mode, and for a context
+    that carries no memo."""
+    cache: dict[tuple[int, int], tuple[list[str], tuple[str, int, int]]] | None = (
+        getattr(ctx, "code_window_cache", None)
+    )
+    if cache is None or reference_mode():
+        return _code_window(lines, line_no)
+    key = (id(lines), line_no)
+    hit = cache.get(key)
+    if hit is not None and hit[0] is lines:
+        return hit[1]
+    result = _code_window(lines, line_no)
+    cache[key] = (lines, result)
+    return result
 
 
 def _code_window(lines: list[str], line_no: int) -> tuple[str, int, int]:
     """The code around *line_no* (comments/literals and directives blanked)
     and the reported line's ``[start, end)`` offsets."""
-    key = (id(lines), line_no)
-    hit = _WINDOW_MEMO.get(key)
-    if hit is not None and hit[0] is lines:
-        return hit[1]
-    result = _code_window_uncached(lines, line_no)
-    if len(_WINDOW_MEMO) >= _WINDOW_MEMO_MAX:
-        _WINDOW_MEMO.clear()
-    _WINDOW_MEMO[key] = (lines, result)
-    return result
-
-
-def _code_window_uncached(lines: list[str], line_no: int) -> tuple[str, int, int]:
     start = max(0, line_no - 1 - _LOOKBACK_LINES)
     before = "\n".join(lines[start : line_no - 1])
     here_and_after = "\n".join(lines[line_no - 1 : line_no - 1 + _LOOKAHEAD_LINES])
@@ -262,7 +265,7 @@ def source_calling_conventions(
     located = _declaration_lines(ctx, el) if name else None
     if located is None:
         return set()
-    window, line_start, line_end = _code_window(*located)
+    window, line_start, line_end = _ctx_code_window(ctx, *located)
     # Every spelling of ``name(`` on the reported line, not the first: the
     # line may also carry an expression or another declaration naming it,
     # and a first-match search would let that shadow the real declaration
@@ -313,7 +316,7 @@ def source_null_contracts(
         ]
     ):
         return set()
-    window, start, end = _code_window(lines, line_no)
+    window, start, end = _ctx_code_window(ctx, lines, line_no)
     matches = list(
         re.compile(rf"(?<![\w:]){re.escape(name)}\s*\(").finditer(window, start, end)
     )
