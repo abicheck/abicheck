@@ -4386,5 +4386,33 @@
   "observable": true,
   "verdict_max": null,
   "verdict_min": "BREAKING"
+ },
+ "sycl_image_target_removed|c_elf": {
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "SYCL_IMAGE_TARGET_REMOVED"
+  ],
+  "any_of": [],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
+ },
+ "sycl_image_repackaged|c_elf": {
+  "expected": [
+   "SYCL_IMAGE_PACKAGING_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE",
+  "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
+ },
+ "sycl_image_target_unreadable|c_elf": {
+  "expected": [
+   "SYCL_IMAGE_COVERAGE_UNKNOWN"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE",
+  "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
  }
 }

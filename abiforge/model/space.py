@@ -207,6 +207,8 @@ CONSTRUCTS: tuple[Construct, ...] = (
     Construct("soname", _BOTH),
     Construct("link_option", _BOTH),
     Construct("compile_option", _BOTH),
+    # An embedded offload image (a SYCL device image section): a binary fact.
+    Construct("device_image", _BOTH),
     Construct("class", _CXX),
     Construct("inheritance", _CXX),
     Construct("inline_namespace", _CXX),
@@ -238,6 +240,7 @@ ROLE_CONSTRUCT: dict[str, str] = {
     "build.soname": "soname",
     "build.ldflags": "link_option",
     "build.cflags": "compile_option",
+    "elf.sycl": "device_image",
     "elf.const": "header_constant",
     "elf.union": "union",
     "elf.flags": "struct",

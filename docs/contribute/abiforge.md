@@ -51,4 +51,4 @@ for the PR and nightly matrices and the [comparison receipts](https://github.com
 for recorded cross-tool runs. For observations on installed SDKs and
 unchanged clients, see [Measurements beyond the example catalog](../reference/tool-comparison.md#measurements-beyond-the-example-catalog).
 
-SYCL kinds are in the corpus scope but not yet generated; the [SYCL coverage plan](plans/abiforge-sycl-coverage.md) lists the constructs and the remaining steps.
+SYCL kinds are in the corpus scope; the device-image kinds are generated, the rest not yet. The [SYCL coverage plan](plans/abiforge-sycl-coverage.md) lists the constructs and the remaining steps.

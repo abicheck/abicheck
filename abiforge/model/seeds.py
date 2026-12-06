@@ -14,6 +14,7 @@ expected ChangeKinds live with the operators in ``abiforge.operators``.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -391,10 +392,27 @@ STDLIB_SEED = Seed(
     roles=_STDLIB_ROLES,
 )
 
+
 # A C library seen as an ELF object: symbol versions, SONAME, NEEDED,
 # hardening, TLS, binding and visibility, exported data, header constants,
 # unions, bitfields, flexible arrays, deprecation and parameter qualifiers.
 # Its role names start with ``elf.`` so the core operators never apply to it.
+def _spirv_image(section: str, addressing: int) -> str:
+    """A minimal SPIR-V module (header + OpMemoryModel <addressing> OpenCL) in
+    *section*: the shape a DPC++ offload bundle embeds per device target.
+    Addressing 1 is Physical32 (``spir``), 2 is Physical64 (``spir64``)."""
+    words = (0x07230203, 0x00010000, 0, 8, 0, (3 << 16) | 14, addressing, 2)
+    var = "img_" + re.sub(r"\W", "_", section)
+    body = ", ".join(f"0x{w:x}u" for w in words)
+    return (
+        f'__attribute__((used, section("{section}"), aligned(4))) '
+        f"static const unsigned int {var}[] = {{{body}}};"
+    )
+
+
+SYCL_BUNDLE = "__CLANG_OFFLOAD_BUNDLE__sycl-"
+
+
 _ELF_ROLES: dict[str, RoleText] = {
     "build.cflags": ("-fstack-protector-strong", ""),
     "build.ldflags": ("-Wl,--no-as-needed -lm -lgcc_s -Wl,--as-needed -Wl,-z,now", ""),
@@ -506,6 +524,14 @@ _ELF_ROLES: dict[str, RoleText] = {
         "int cread(const int *p);",
         "int cread(const int *p) { return *p + 2; }",
     ),
+    # Embedded SYCL device images, one per target, as DPC++ packages them
+    # (source only: an image is a section, not a declaration).
+    "elf.sycl": (
+        "",
+        _spirv_image(SYCL_BUNDLE + "spir", 1)
+        + "\n"
+        + _spirv_image(SYCL_BUNDLE + "spir64", 2),
+    ),
     # Declarations an operator adds land here.
     "elf.extra": ("", ""),
 }
@@ -592,6 +618,7 @@ ELF_SEED = Seed(
         "@@elf.ser@@",
         "@@elf.ren@@",
         "@@elf.itab@@",
+        "@@elf.sycl@@",
         "@@elf.extra@@",
     ),
     roles=_ELF_ROLES,
