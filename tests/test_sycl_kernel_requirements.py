@@ -211,3 +211,39 @@ def test_valid_stored_value_round_trips():
 
     value = [{"kernels": [K], "aspects": None, "device_globals": {"g": None}}]
     assert ELF_SYCL_KERNEL_REQUIREMENTS.decode(value) == value
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("props", "kind"),
+    [
+        ({"aspects": (6,)}, "sycl_kernel_aspect_required"),
+        ({"wg": (32, 1, 1)}, "sycl_kernel_launch_size_required"),
+        ({"kernels": (SYCL_KERNELS[0],)}, "sycl_kernel_removed"),
+        ({"globals_": {"_Z6sy_glb": 8}}, "sycl_device_global_size_changed"),
+        ({"spec": {"_ZL5sy_sc": 8, "_ZL5sy_sd": 4}}, "sycl_spec_constant_size_changed"),
+        ({"spec": {"_ZL5sy_sc": 4}}, "sycl_spec_constant_removed"),
+    ],
+)
+def test_compare_reports_the_edit_end_to_end(tmp_path, props, kind):
+    """Two built libraries through the public dump and compare: only the edit shows."""
+    from abicheck.checker import compare
+    from abicheck.elf_metadata import parse_elf_metadata
+    from abicheck.model import AbiSnapshot
+
+    def snapshot(name, **edit):
+        src = tmp_path / f"{name}.c"
+        lib = tmp_path / f"lib{name}.so"
+        src.write_text(sycl_property_sets(**edit))
+        subprocess.run(["cc", "-shared", "-fPIC", str(src), "-o", str(lib)], check=True)
+        snap = AbiSnapshot(library="libsy.so", version=name)
+        snap.elf = parse_elf_metadata(lib)
+        return snap
+
+    kinds = [
+        c.kind.value
+        for c in compare(snapshot("old"), snapshot("new", **props)).changes
+        if c.kind.value.startswith("sycl_")
+    ]
+    assert kind in kinds
+    assert set(kinds) == {kind}

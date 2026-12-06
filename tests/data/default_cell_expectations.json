@@ -4472,5 +4472,63 @@
   "verdict_min": "BREAKING",
   "verdict_max": null,
   "observable": true
+ },
+ "sycl_kernel_aspect_required|c_elf": {
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "SYCL_KERNEL_ASPECT_REQUIRED"
+  ],
+  "any_of": [],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
+ },
+ "sycl_kernel_work_group_size_required|c_elf": {
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "SYCL_KERNEL_LAUNCH_SIZE_REQUIRED"
+  ],
+  "any_of": [],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
+ },
+ "sycl_kernel_removed|c_elf": {
+  "expected": [
+   "SYCL_KERNEL_REMOVED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE_WITH_RISK",
+  "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
+ },
+ "sycl_device_global_resized|c_elf": {
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "SYCL_DEVICE_GLOBAL_SIZE_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
+ },
+ "sycl_spec_constant_resized|c_elf": {
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "SYCL_SPEC_CONSTANT_SIZE_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
+ },
+ "sycl_spec_constant_removed|c_elf": {
+  "expected": [
+   "SYCL_SPEC_CONSTANT_REMOVED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE_WITH_RISK",
+  "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
  }
 }

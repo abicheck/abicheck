@@ -41,6 +41,7 @@ def image(address):
         ({LEGACY: image(2)}, {"spir64": b"opaque format"}, "coverage_unknown"),
     ],
 )
+@pytest.mark.integration
 def test_embedded_images(tmp_path, before, after, expected):
     def snapshot(version, sections):
         lib = write_elf_sections(
