@@ -487,7 +487,11 @@ def catalog_tiers(kinds: Iterable[str]) -> dict[str, int]:
 
 
 def catalog_edges() -> tuple[dict[str, int], frozenset[tuple[str, str]]]:
-    """Every (dropped, survivor) kind pair the real code can fold, with ranks.
+    """The kind-pair folds of the modeled families, with ranks.
+
+    Covers declared subsumption, the cross-kind fold tables and replay twins;
+    the separate ``DeduplicateAstDwarf`` exact-copy dedup (same finding seen
+    twice) is not a kind-pair fold and is out of scope here.
 
     Reads the registry's declared ``subsumed_by``, the hand-written fold
     tables of ``compare/finding_dedup.py`` and ``REPLAY_TWINS`` (oriented by
