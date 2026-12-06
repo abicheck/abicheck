@@ -258,7 +258,7 @@
       "abicheck/extract/stdlib_local_origin.py": "c489a6ff7e3e66f09f9f50835d7a2e909bb77b8c86ea7571e15d1b15bee216a7",
       "abicheck/extract/surface_fact_producers.py": "3a6c9b3a355342de1f4658a2154f9769dde9c1165dd7b90aba7d449f5f6b7cda",
       "abicheck/extract/sycl_images.py": "d9793b712297241c3c3a476935609f7ee9d8b809fe800a7bbf4cb1c05b377240",
-      "abicheck/extract/sycl_properties.py": "70fd31a0699e4ef5cc8d3ae0394f57dde9824732a3dd7d56748f13143e4bf8bb",
+      "abicheck/extract/sycl_properties.py": "673a139de6465b60c895b27c470d1970694cd130bd86ba3da382bea8f13cd068",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
       "abicheck/extract/target_platform_probe.py": "b8f0c127648d1b71190a1150ef9f9c710798fb08f8c35ed1e271392084270ecf",
@@ -285,9 +285,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "524568af520e01aab51b39965557545ec3fe5d47f4379ac280b51c20433c277d",
-    "generation": 132,
-    "reason": "reword the generation-132 row"
+    "fingerprint": "c5a0b84666545559235547eadbc1f0d6757bdece7243b76fe11e0e58ac5478c7",
+    "generation": 133,
+    "reason": "SYCL exported symbols"
   },
   "resolver": {
     "files": {

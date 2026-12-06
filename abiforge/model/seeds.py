@@ -433,6 +433,7 @@ SYCL_KERNEL = "_ZTSZ4scalPfEUlvE_"
 SYCL_KERNELS = (SYCL_KERNEL, "_ZTS9sy_reduce")
 SYCL_GLOBALS = {"_Z6sy_glb": 4}
 SYCL_SPEC_CONSTANTS = {"_ZL5sy_sc": 4, "_ZL5sy_sd": 4}
+SYCL_EXPORTS = ("_Z7sy_helpf", "_Z7sy_scalf")
 
 
 def sycl_property_sets(
@@ -442,6 +443,7 @@ def sycl_property_sets(
     globals_: dict[str, int] | None = None,
     spec: dict[str, int] | None = None,
     defaults: dict[str, int] | None = None,
+    exports: tuple[str, ...] = SYCL_EXPORTS,
 ) -> str:
     """DPC++ device-image property sets (``sycl/detail/pi.h`` layout) for one
     image: ``SYCL/kernel param opt`` (the kernels), ``SYCL/device
@@ -451,7 +453,8 @@ def sycl_property_sets(
     offset, size}`` per 4-byte element, under a ``uid<hash>___`` prefix).
     ``SYCL/specialization constants default values`` holds one ``all`` blob:
     each constant's default (*defaults*, else 0, little-endian at its size)
-    in element-id order. Each byte-array value starts with its size in bits. Pointer fields become
+    in element-id order. ``SYCL/exported symbols`` names the image's
+    ``SYCL_EXTERNAL`` functions (*exports*), each a uint32 property. Each byte-array value starts with its size in bits. Pointer fields become
     relative relocations in the library, as the offload wrapper's are."""
     globals_ = SYCL_GLOBALS if globals_ is None else globals_
     spec = SYCL_SPEC_CONSTANTS if spec is None else spec
@@ -510,6 +513,11 @@ def sycl_property_sets(
             [f'{{ "{k}", sy_opt, 2, 9 }}' for k in kernels],
         ),
         ("SYCL/device requirements", "sy_reqs", reqs),
+        (
+            "SYCL/exported symbols",
+            "sy_exports",
+            [f'{{ "{e}", 0, 1, 0 }}' for e in exports],
+        ),
         ("SYCL/device globals", "sy_globals", glb),
         ("SYCL/specialization constants", "sy_spec", sc),
         (

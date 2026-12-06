@@ -44,7 +44,7 @@ def _sycl_kernel_requirements_codec(value: Any) -> list[dict[str, Any]]:
         )
 
     def field_ok(key: str, v: Any) -> bool:
-        if key == "kernels":
+        if key in ("kernels", "exported_symbols"):
             return isinstance(v, list) and all(isinstance(k, str) for k in v)
         if key in ("device_globals", "spec_constants"):
             return sizes(v)

@@ -28,8 +28,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     ),
     3: GenerationSpellingChange(
         "27e6c848d (#1599): build_mode capture from detached debug and "
-        "Mach-O and compiler-family switch bounds; the header-backend edits "
-        "are import renames -- no stored type spelling changed"
+        "Mach-O and compiler-family switch bounds; the header-backend edits are import renames -- no stored type spelling changed"
     ),
     4: GenerationSpellingChange(
         "9245b872f (#1649): malformed DW_OP member locations read as unknown "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     130: GenerationSpellingChange("Re-dump for the combined C++ callable evidence."),
     131: GenerationSpellingChange("Re-dump pack-selected C and C++ returns."),
     132: GenerationSpellingChange("Re-dump for SYCL AOT and kernel requirements."),
+    133: GenerationSpellingChange("Re-dump for SYCL device exports."),
 }

@@ -164,6 +164,17 @@ def _compare_inventory(
     changes += [
         make_change(ChangeKind.SYCL_KERNEL_REMOVED, symbol=k) for k in sorted(gone)
     ]
+    # A SYCL_EXTERNAL function another device image links against: gone, that
+    # image fails to link at program build. Decided only when the new side
+    # lists exports at all (a row from an older reader carries none).
+    if any("exported_symbols" in r for r in new):
+        lost = {s for r in old for s in r.get("exported_symbols", [])} - {
+            s for r in new for s in r.get("exported_symbols", [])
+        }
+        changes += [
+            make_change(ChangeKind.SYCL_DEVICE_EXPORT_REMOVED, symbol=s)
+            for s in sorted(lost)
+        ]
     for key, resized, removed in (
         ("device_globals", ChangeKind.SYCL_DEVICE_GLOBAL_SIZE_CHANGED, None),
         (

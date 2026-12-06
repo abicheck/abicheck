@@ -18,6 +18,7 @@ from abicheck.compare.sycl_kernels import compare_sycl_kernels
 from abicheck.extract.sycl_properties import read_sycl_kernel_requirements
 from abicheck.model.elf_facts import ElfMetadata
 from abiforge.model.seeds import (
+    SYCL_EXPORTS,
     SYCL_GLOBALS,
     SYCL_KERNELS,
     SYCL_SPEC_CONSTANTS,
@@ -41,6 +42,7 @@ def _rows(tmp_path, name, **props):
 
 BASE = {
     "kernels": sorted(SYCL_KERNELS),
+    "exported_symbols": sorted(SYCL_EXPORTS),
     "aspects": [],
     "device_globals": SYCL_GLOBALS,
     "spec_constants": SYCL_SPEC_CONSTANTS,
@@ -76,6 +78,8 @@ BASE = {
                 "spec_defaults": {"_ZL1a": "07000000", "_ZL1b": "0000000000010000"},
             },
         ),
+        ({"exports": ("_Z1z", "_Z1a")}, {"exported_symbols": ["_Z1a", "_Z1z"]}),
+        ({"exports": ()}, {"exported_symbols": None}),
         (
             {"globals_": {}, "spec": {}},
             {"device_globals": None, "spec_constants": None, "spec_defaults": None},
@@ -170,6 +174,7 @@ GLOBAL = "sycl_device_global_size_changed"
 SPEC_SIZE = "sycl_spec_constant_size_changed"
 SPEC_GONE = "sycl_spec_constant_removed"
 DEFAULT = "sycl_spec_constant_default_changed"
+EXPORT_GONE = "sycl_device_export_removed"
 
 
 @pytest.mark.parametrize(
@@ -206,6 +211,14 @@ DEFAULT = "sycl_spec_constant_default_changed"
             [],
         ),
         ({"spec_defaults": {"s": "01000000"}}, {"spec_defaults": {"s": None}}, []),
+        (
+            {"exported_symbols": ["f", "g"]},
+            {"exported_symbols": ["f"]},
+            [EXPORT_GONE],
+        ),
+        ({"exported_symbols": ["f"]}, {"exported_symbols": ["f", "g"]}, []),
+        # A new side with no export list at all (an older reader) decides nothing.
+        ({"exported_symbols": ["f"]}, {}, []),
     ],
 )
 def test_inventory_change_iff_reported(old, new, expected):
@@ -233,6 +246,7 @@ def test_one_entity_two_sizes_is_unknown():
         [{"kernels": [], "device_globals": {"g": "4"}}],
         [{"kernels": [], "spec_constants": [4]}],
         [{"kernels": [], "spec_defaults": {"s": 1}}],
+        [{"kernels": [], "exported_symbols": [1]}],
         ["row"],
     ],
 )
@@ -262,6 +276,7 @@ def test_valid_stored_value_round_trips():
         ({"spec": {"_ZL5sy_sc": 8, "_ZL5sy_sd": 4}}, "sycl_spec_constant_size_changed"),
         ({"spec": {"_ZL5sy_sc": 4}}, "sycl_spec_constant_removed"),
         ({"defaults": {"_ZL5sy_sd": 9}}, "sycl_spec_constant_default_changed"),
+        ({"exports": (SYCL_EXPORTS[0],)}, "sycl_device_export_removed"),
     ],
 )
 def test_compare_reports_the_edit_end_to_end(tmp_path, props, kind):

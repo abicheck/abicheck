@@ -15,14 +15,14 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **452**
-- Kinds with at least one real source: **241**
+- Total kinds: **453**
+- Kinds with at least one real source: **242**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **312**
-- Kinds per source: catalog 159, field_shapes 9, integration 141
+- Kinds per source: catalog 159, field_shapes 9, integration 142
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
-| L0 | 140 | 63 |
+| L0 | 141 | 63 |
 | L1 | 67 | 7 |
 | L2 | 84 | 36 |
 | L3 | 16 | 5 |
@@ -154,6 +154,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `static_tls_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `support_promise_component_introduced` | COMPATIBLE | 0 | 0 | 0 |
 | `support_promise_component_retired` | BREAKING | 0 | 0 | 0 |
+| `sycl_device_export_removed` | BREAKING | 0 | 0 | 1 |
 | `sycl_device_global_size_changed` | BREAKING | 0 | 0 | 1 |
 | `sycl_image_coverage_unknown` | COMPATIBLE | 0 | 0 | 1 |
 | `sycl_image_packaging_changed` | COMPATIBLE | 0 | 0 | 1 |

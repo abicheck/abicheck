@@ -34,6 +34,7 @@ _KERNELS = "SYCL/kernel param opt"
 _GLOBALS = "SYCL/device globals"
 _SPEC = "SYCL/specialization constants"
 _SPEC_DEFAULTS = "SYCL/specialization constants default values"
+_EXPORTED = "SYCL/exported symbols"
 _NO_ID = 0xFFFFFFFF  # a padding element of a composite constant
 # Requirement name -> element width of its byte-array value.
 _SIZED = {
@@ -204,6 +205,8 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
                     key = "reqd_work_group_size" if prop in _SIZED_WG else prop
                     # None: present, value unreadable
                     row[key] = _value(image, prop, kind, value, size)
+                elif name == _EXPORTED:
+                    row.setdefault("exported_symbols", []).append(prop)
                 elif name == _GLOBALS:
                     row.setdefault("device_globals", {})[prop] = _sized(
                         image, name, kind, value, size
@@ -229,5 +232,7 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
         if order:
             row["spec_defaults"] = _defaults(blob, order)
         row["kernels"].sort()
+        if "exported_symbols" in row:
+            row["exported_symbols"].sort()
         rows.append(row)
     return rows

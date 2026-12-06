@@ -273,6 +273,14 @@ SYCL_OPERATORS += (
         **_AT_MOST_RISK_FLOOR,
     ),
     _props_op(
+        "sycl_device_export_removed",
+        "the SYCL_EXTERNAL sy_scal is no longer exported from the device "
+        "image: a consumer's device code that calls it fails to link when "
+        "the runtime builds the program",
+        props={"exports": ("_Z7sy_helpf",)},
+        expected=frozenset({"SYCL_DEVICE_EXPORT_REMOVED"}),
+    ),
+    _props_op(
         "sycl_spec_constant_default_changed",
         "a specialization constant's default goes from 0 to 5: kernels compute "
         "differently for every consumer that never sets it",
