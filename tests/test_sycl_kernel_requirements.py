@@ -24,7 +24,7 @@ from abiforge.model.seeds import (
     sycl_property_sets,
 )
 
-pytestmark = pytest.mark.skipif(
+needs_cc = pytest.mark.skipif(
     not sys.platform.startswith("linux") or shutil.which("cc") is None,
     reason="needs a host C compiler producing x86-64 ELF",
 )
@@ -48,6 +48,7 @@ BASE = {
 }
 
 
+@needs_cc
 @pytest.mark.parametrize(
     ("props", "changed"),
     [
@@ -149,6 +150,7 @@ def test_kernel_takes_every_image_requirement():
     assert _kinds(old, new) == [ASPECT]
 
 
+@needs_cc
 def test_non_x86_64_is_not_read(tmp_path):
     src = tmp_path / "p.c"
     src.write_text(sycl_property_sets(aspects=(6,)))
@@ -230,6 +232,8 @@ def test_one_entity_two_sizes_is_unknown():
         [{"kernels": [], "aspects": ["fp64"]}],
         [{"kernels": [], "device_globals": {"g": "4"}}],
         [{"kernels": [], "spec_constants": [4]}],
+        [{"kernels": [], "spec_defaults": {"s": 1}}],
+        ["row"],
     ],
 )
 def test_stored_value_is_validated(value):
@@ -246,6 +250,7 @@ def test_valid_stored_value_round_trips():
     assert ELF_SYCL_KERNEL_REQUIREMENTS.decode(value) == value
 
 
+@needs_cc
 @pytest.mark.integration
 @pytest.mark.parametrize(
     ("props", "kind"),
