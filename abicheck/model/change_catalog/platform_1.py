@@ -34,7 +34,7 @@ the "Adding a new ChangeKind" procedure names those five modules by name.
 
 from __future__ import annotations
 
-from .observability import ObservabilityCondition, Platform, observable
+from .observability import ELF_X86_64, ObservabilityCondition, Platform, observable
 from .registry import (
     ChangeEntity,
     ChangeKindMeta,
@@ -46,6 +46,8 @@ from .registry import (
 _OBS_B_ELF = observable(
     ("B",), condition=ObservabilityCondition(platform=frozenset({Platform.ELF}))
 )
+# The DPC++ property-set reader reads x86-64 ELF64 only.
+_OBS_B_ELF_X86_64 = observable(("B",), condition=ELF_X86_64)
 _OBS_BH_ELF = observable(
     ("B", "H"),
     rationale="declared in the public header on both sides; the bare-name export is "
@@ -265,7 +267,7 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
         entity=_ENT.BINARY,
         contract_subject=_CS.BINARY_WIDE,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_B_ELF,),
+        observable_at=(_OBS_B_ELF_X86_64,),
     ),
     _E(
         "sycl_kernel_launch_size_required",
@@ -275,7 +277,7 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
         entity=_ENT.BINARY,
         contract_subject=_CS.BINARY_WIDE,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_B_ELF,),
+        observable_at=(_OBS_B_ELF_X86_64,),
     ),
     _E(
         "sycl_kernel_removed",
@@ -285,7 +287,7 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
         entity=_ENT.BINARY,
         contract_subject=_CS.BINARY_WIDE,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_B_ELF,),
+        observable_at=(_OBS_B_ELF_X86_64,),
     ),
     _E(
         "sycl_device_global_size_changed",
@@ -295,7 +297,7 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
         entity=_ENT.BINARY,
         contract_subject=_CS.BINARY_WIDE,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_B_ELF,),
+        observable_at=(_OBS_B_ELF_X86_64,),
     ),
     _E(
         "sycl_spec_constant_size_changed",
@@ -305,7 +307,7 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
         entity=_ENT.BINARY,
         contract_subject=_CS.BINARY_WIDE,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_B_ELF,),
+        observable_at=(_OBS_B_ELF_X86_64,),
     ),
     _E(
         "sycl_spec_constant_removed",
@@ -315,7 +317,7 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
         entity=_ENT.BINARY,
         contract_subject=_CS.BINARY_WIDE,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_B_ELF,),
+        observable_at=(_OBS_B_ELF_X86_64,),
     ),
     _E(
         "sycl_spec_constant_default_changed",
@@ -325,7 +327,7 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
         entity=_ENT.BINARY,
         contract_subject=_CS.BINARY_WIDE,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_B_ELF,),
+        observable_at=(_OBS_B_ELF_X86_64,),
     ),
     _E(
         "sycl_image_coverage_unknown",
