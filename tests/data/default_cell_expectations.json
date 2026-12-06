@@ -4548,10 +4548,6 @@
    [
     "FUNC_REMOVED",
     "FUNC_REMOVED_ELF_ONLY"
-   ],
-   [
-    "VAR_REMOVED",
-    "VAR_REMOVED_ELF_ONLY"
    ]
   ],
   "verdict_min": "BREAKING",

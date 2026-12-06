@@ -33,7 +33,9 @@ __all__ = ["TEMPLATE_OPERATORS"]
 _GATE = "tm.gate"
 _IN = "IN_CONTRACT"
 _FUNC_GONE = frozenset({"FUNC_REMOVED", "FUNC_REMOVED_ELF_ONLY"})
-_VAR_GONE = frozenset({"VAR_REMOVED", "VAR_REMOVED_ELF_ONLY"})
+# A vtable export is an object on ELF but untyped in a Mach-O export trie,
+# where its removal reads as a function's.
+_ARTIFACT_GONE = _FUNC_GONE | {"VAR_REMOVED", "VAR_REMOVED_ELF_ONLY"}
 _BOX_F = "_ZN3BoxI1WE1fEv"
 _BOX_VTABLE = "_ZTV3BoxI1WE"
 _HBOX_F = "_ZN3BoxIN6detail1HEE1fEv"
@@ -89,7 +91,7 @@ TEMPLATE_OPERATORS: tuple[EditOp, ...] = (
         "the library stops instantiating Box<W>, a public template over a "
         "public argument: a consumer calling Box<W>::f or deriving from "
         "Box<W> no longer finds its members, vtable or typeinfo",
-        any_of=(_FUNC_GONE, _VAR_GONE),
+        any_of=(_FUNC_GONE,),
         verdict_min="BREAKING",
         contract="public",
         resolved_exports=True,
@@ -97,7 +99,7 @@ TEMPLATE_OPERATORS: tuple[EditOp, ...] = (
         touches=("tm.inst",),
         claims=(
             _in_contract(_BOX_F, _FUNC_GONE, "Box<W>::f is in the contract"),
-            _in_contract(_BOX_VTABLE, _VAR_GONE, "Box<W>'s vtable is too"),
+            _in_contract(_BOX_VTABLE, _ARTIFACT_GONE, "Box<W>'s vtable is too"),
         ),
         edit_classes=("template/instantiation_dropped",),
     ),
