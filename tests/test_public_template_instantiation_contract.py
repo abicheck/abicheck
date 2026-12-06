@@ -276,3 +276,20 @@ def test_private_argument_instantiation_is_not_admitted(tmp_path: Path) -> None:
         ]
         assert binding == []
         assert report["verdict"] == "NO_CHANGE"
+
+
+def test_operator_markers_are_judged_only_through_a_class_template() -> None:
+    # even with the namespace itself in the table, a free operator template
+    # is never admitted by its enclosing scope
+    templates = _TEMPLATES | {("api",)}
+    assert (
+        public_template_instantiation("_ZN3apiplIiEEvT_", templates, _PUBLIC_TYPES)
+        is None
+    )
+    # a member operator of a public class-template specialization is judged by Box
+    assert (
+        public_template_instantiation(
+            "_ZN3api3BoxIiEplERKS1_", _TEMPLATES, _PUBLIC_TYPES
+        )
+        == "api::Box"
+    )

@@ -40,6 +40,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from ....model.specialization_spelling import split_top_level
+
 #: Stand-alone layout entry header line.
 _HEADER = "*** Dumping AST Record Layout"
 _SIZE_RE = re.compile(r"sizeof=(\d+)")
@@ -279,7 +281,13 @@ def proven_default_elisions(name: str, defaults: dict[str, Any] | None) -> list[
         )
         if "\0" in spelled or "type-param" in spelled:
             break
-        if normalized_record_name(spelled) != args[n]:
+        # clang spells a default as written, relative to the template's
+        # scope (``minkowski_distance<T>`` inside ``mylib``): resolve it
+        # innermost scope first.
+        scope = split_top_level(head[:-1], "::")[:-1]
+        spelled = normalized_record_name(spelled)
+        candidates = {"::".join([*scope[:k], spelled]) for k in range(len(scope) + 1)}
+        if args[n] not in candidates:
             break
         out.append(f"{head}{','.join(args[:n])}>")
     return out

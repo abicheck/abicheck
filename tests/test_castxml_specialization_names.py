@@ -209,3 +209,12 @@ def test_global_scope_specialization_is_completed_too() -> None:
     assert record_spelling(ctx, el, "descriptor<double>") == (
         "descriptor<double, minkowski<double>>"
     )
+
+
+def test_default_spelled_relative_to_the_template_scope() -> None:
+    # clang writes the default as written inside ``namespace mylib``
+    table = {"class mylib::descriptor": (None, "minkowski_distance<type-param-0>")}
+    name = "mylib::descriptor<double, mylib::minkowski_distance<double>>"
+    assert proven_default_elisions(name, table) == ["mylib::descriptor<double>"]
+    other = "mylib::descriptor<double, other::minkowski_distance<double>>"
+    assert proven_default_elisions(other, table) == []
