@@ -1,4 +1,5 @@
-"""Edit operators for embedded SYCL device images (the ``elf.sycl`` role of ``c_elf``).
+"""SYCL edit operators: embedded device images (``c_elf``'s ``elf.sycl`` role)
+and the runtime directory around a library (the gated ``c_sycl_rt`` seed).
 
 A DPC++ library carries one device image per offload target, each in an ELF
 section (``__CLANG_OFFLOAD_BUNDLE__sycl-<target>``, or a bare per-target
@@ -76,5 +77,83 @@ SYCL_OPERATORS: tuple[EditOp, ...] = (
         "whether the target survives cannot be established from the binary",
         expected=frozenset({"SYCL_IMAGE_COVERAGE_UNKNOWN"}),
         **_AT_MOST_RISK,
+    ),
+)
+
+
+# --- the runtime directory (gated ``c_sycl_rt`` seed) ----------------------
+#
+# Ground truth from how the DPC++ runtime finds its backends: it loads every
+# plugin in its directory (and ``sycl/`` below it) and calls entry points by
+# name. A consumer whose device is served by a plugin loses it when the
+# plugin goes, or fails at the call when an entry point goes; an added plugin
+# or entry point serves no existing consumer differently; a new search
+# directory can shadow a plugin, a risk only; another SYCL implementation is
+# a different runtime ABI, so every SYCL consumer must be rebuilt.
+
+_RT = "build.siblings"
+_GATE = "sy.gate"
+_RUNTIME = "libsycl.so: runtimeAnchor"
+_PLUGIN = "libpi_opencl.so: piPluginInit piextDeviceSelect"
+_COMPAT_ONLY: dict[str, Any] = {
+    "verdict_min": "COMPATIBLE",
+    "verdict_max": "COMPATIBLE",
+}
+
+
+def _runtime(*lines: str) -> Any:
+    def edit(r: Roles) -> dict[str, RoleText]:
+        return _set(r, _RT, "\n".join(lines), "")
+
+    return edit
+
+
+def _rt_op(name: str, edit: Any, why: str, **kw: Any) -> EditOp:
+    return EditOp(name, (_GATE, _RT), edit, why, touches=(_RT,), **kw)
+
+
+SYCL_OPERATORS += (
+    _rt_op(
+        "sycl_plugin_removed",
+        _runtime(_RUNTIME),
+        "the OpenCL plugin is gone: a consumer on an OpenCL device finds no backend",
+        expected=frozenset({"SYCL_PLUGIN_REMOVED"}),
+    ),
+    _rt_op(
+        "sycl_plugin_added",
+        _runtime(_RUNTIME, _PLUGIN, "libpi_level_zero.so: piPluginInit"),
+        "a Level Zero plugin joins: existing OpenCL consumers are served as before",
+        expected=frozenset({"SYCL_PLUGIN_ADDED"}),
+        **_COMPAT_ONLY,
+    ),
+    _rt_op(
+        "sycl_pi_entrypoint_removed",
+        _runtime(_RUNTIME, "libpi_opencl.so: piPluginInit"),
+        "piextDeviceSelect is gone (PI 1.1 landmarks drop to 1.0): the runtime's "
+        "call to it fails",
+        expected=frozenset({"SYCL_PI_ENTRYPOINT_REMOVED", "SYCL_PI_VERSION_CHANGED"}),
+    ),
+    _rt_op(
+        "sycl_pi_entrypoint_added",
+        _runtime(_RUNTIME, _PLUGIN + " piextDeviceGetNativeHandle"),
+        "a new entry point within the same PI 1.1 landmarks: nothing an existing "
+        "consumer calls changes",
+        expected=frozenset({"SYCL_PI_ENTRYPOINT_ADDED"}),
+        **_COMPAT_ONLY,
+    ),
+    _rt_op(
+        "sycl_plugin_search_dir_added",
+        _runtime(_RUNTIME, _PLUGIN, "sycl/"),
+        "a sycl/ plugin directory appears: a plugin placed there can shadow the "
+        "installed one",
+        expected=frozenset({"SYCL_PLUGIN_SEARCH_PATH_CHANGED"}),
+        **_AT_MOST_RISK,
+    ),
+    _rt_op(
+        "sycl_implementation_changed",
+        _runtime("libacpp-rt.so: runtimeAnchor", _PLUGIN),
+        "the runtime is now AdaptiveCpp: a different SYCL runtime ABI, every "
+        "DPC++-built consumer must be rebuilt",
+        expected=frozenset({"SYCL_IMPLEMENTATION_CHANGED"}),
     ),
 )

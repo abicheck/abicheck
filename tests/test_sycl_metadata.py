@@ -456,3 +456,18 @@ class TestSyclMetadataModel:
         m = meta.plugin_map
         assert m[("pi", "cuda")] is pi
         assert m[("ur", "cuda")] is ur
+
+
+@pytest.mark.known_gap_canary
+def test_known_gap_runtime_and_driver_versions_not_extracted(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Pins docs/contribute/known-gaps.md: the extractor leaves runtime_version
+    and min_driver_version unset, even for a versioned runtime beside a plugin."""
+    monkeypatch.delenv("SYCL_PI_PLUGINS_DIR", raising=False)
+    monkeypatch.delenv("SYCL_UR_ADAPTERS_DIR", raising=False)
+    (tmp_path / "libsycl.so.8").write_bytes(b"")
+    meta = parse_sycl_metadata(tmp_path)
+    assert meta is not None and meta.implementation == "dpcpp"
+    assert meta.runtime_version == ""
+    assert all(p.min_driver_version is None for p in meta.plugins)

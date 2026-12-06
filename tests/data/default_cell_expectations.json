@@ -4414,5 +4414,63 @@
   "verdict_min": "COMPATIBLE",
   "verdict_max": "COMPATIBLE_WITH_RISK",
   "observable": true
+ },
+ "sycl_plugin_removed|c_sycl_rt": {
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "SYCL_PLUGIN_REMOVED"
+  ],
+  "any_of": [],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
+ },
+ "sycl_plugin_added|c_sycl_rt": {
+  "expected": [
+   "SYCL_PLUGIN_ADDED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE",
+  "verdict_max": "COMPATIBLE",
+  "observable": true
+ },
+ "sycl_pi_entrypoint_removed|c_sycl_rt": {
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "SYCL_PI_ENTRYPOINT_REMOVED",
+   "SYCL_PI_VERSION_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
+ },
+ "sycl_pi_entrypoint_added|c_sycl_rt": {
+  "expected": [
+   "SYCL_PI_ENTRYPOINT_ADDED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE",
+  "verdict_max": "COMPATIBLE",
+  "observable": true
+ },
+ "sycl_plugin_search_dir_added|c_sycl_rt": {
+  "expected": [
+   "SYCL_PLUGIN_SEARCH_PATH_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE",
+  "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
+ },
+ "sycl_implementation_changed|c_sycl_rt": {
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "SYCL_IMPLEMENTATION_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
  }
 }

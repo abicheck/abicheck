@@ -290,7 +290,37 @@ def _compile_library(
         strip_debug(so)
     elif macho_debug:
         make_dsym(so)
+    _install_siblings(config, flags, out_dir, extra.siblings)
     return so
+
+
+def _install_siblings(
+    config: Config,
+    flags: Flags,
+    out_dir: Path,
+    siblings: tuple[tuple[str, tuple[str, ...]], ...],
+) -> None:
+    """Build each ``build.siblings`` entry next to the library: a C shared
+    object exporting its functions, or a directory for a path ending in "/"."""
+    for rel, names in siblings:
+        target = out_dir / rel
+        if rel.endswith("/"):
+            target.mkdir(parents=True, exist_ok=True)
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        unit = out_dir / ".siblings" / f"{rel}.c"
+        unit.parent.mkdir(parents=True, exist_ok=True)
+        unit.write_text(
+            "".join(f"int {n}(void) {{ return 7; }}\n" for n in names),
+            encoding="utf-8",
+        )
+        cmd = compile_cmd(config.producer, config.std, flags, debug=False)
+        cmd += ["-shared", "-fPIC", "-o", str(target), str(unit)]
+        _check(
+            cmd,
+            subprocess.run(cmd, capture_output=True, text=True, check=False),
+            "sibling",
+        )
 
 
 def _compile_macho_objects(

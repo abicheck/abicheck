@@ -33,6 +33,7 @@ BUILD_ROLES: tuple[str, ...] = (
     "build.ldflags",  # extra link flags, space-separated
     "build.vscript",  # GNU ld version-script text ("" = none)
     "build.soname",  # DT_SONAME ("" = none); absent role = the harness default
+    "build.siblings",  # files installed beside the library (``parse_siblings``)
 )
 
 
@@ -43,6 +44,10 @@ class BuildArgs:
     vscript: str = ""
     # None: the seed has no ``build.soname`` role, the harness picks its default.
     soname: str | None = None
+    # Files installed next to the library (``build.siblings``): each a
+    # (path relative to the library's directory, exported functions) shared
+    # object, or a directory when the path ends in "/" (a plugin search dir).
+    siblings: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -90,6 +95,7 @@ class Seed:
             ldflags=tuple((text("build.ldflags") or "").split()),
             vscript=text("build.vscript") or "",
             soname=text("build.soname"),
+            siblings=parse_siblings(text("build.siblings") or ""),
         )
 
     def render(
@@ -125,6 +131,16 @@ class Seed:
             )
             for path, template in self.extra_files
         }
+
+
+def parse_siblings(text: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """``build.siblings`` text, one ``path: fn fn ...`` per line, as tuples."""
+    out = []
+    for line in text.splitlines():
+        if line.strip():
+            path, _, names = line.partition(":")
+            out.append((path.strip(), tuple(names.split())))
+    return tuple(out)
 
 
 def _render(
@@ -1684,6 +1700,35 @@ MAP_SEED = Seed(
     gate_role="map.gate",
 )
 
+
+# A library installed in a SYCL runtime directory: beside it the runtime
+# (``libsycl.so``, the DPC++ marker) and an OpenCL PI plugin exporting
+# ``piPluginInit`` and ``piextDeviceSelect`` (PI 1.1 by its landmarks). The
+# siblings are plain C shared objects: they model the distribution's
+# inventory, which is what a dump reads, not device execution. Gated: only
+# operators naming ``sy.gate`` apply.
+SYCL_RUNTIME_SIBLINGS = (
+    "libsycl.so: runtimeAnchor\nlibpi_opencl.so: piPluginInit piextDeviceSelect"
+)
+SYCL_RT_SEED = Seed(
+    name="c_sycl_rt",
+    lang="c",
+    header_template=(
+        "#ifndef EDIT_SEED_SYCL_RT_H",
+        "#define EDIT_SEED_SYCL_RT_H",
+        "@@sy@@",
+        "#endif",
+    ),
+    source_template=('#include "edit_seed.h"', "@@sy@@"),
+    roles={
+        "sy.gate": ("", ""),
+        "sy": ("int sy_offload(int n);", "int sy_offload(int n) { return n + 1; }"),
+        "build.siblings": (SYCL_RUNTIME_SIBLINGS, ""),
+    },
+    gate_role="sy.gate",
+)
+
+
 SEEDS: tuple[Seed, ...] = (
     C_SEED,
     CXX_SEED,
@@ -1699,5 +1744,6 @@ SEEDS: tuple[Seed, ...] = (
     LAYOUT_SEED,
     DIALECT_SEED,
     MAP_SEED,
+    SYCL_RT_SEED,
 )
 SEED_BY_NAME: dict[str, Seed] = {s.name: s for s in SEEDS}

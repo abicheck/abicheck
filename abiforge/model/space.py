@@ -209,6 +209,8 @@ CONSTRUCTS: tuple[Construct, ...] = (
     Construct("compile_option", _BOTH),
     # An embedded offload image (a SYCL device image section): a binary fact.
     Construct("device_image", _BOTH),
+    # A runtime component installed beside the library (a SYCL plugin).
+    Construct("runtime_component", _BOTH),
     Construct("class", _CXX),
     Construct("inheritance", _CXX),
     Construct("inline_namespace", _CXX),
@@ -241,6 +243,8 @@ ROLE_CONSTRUCT: dict[str, str] = {
     "build.ldflags": "link_option",
     "build.cflags": "compile_option",
     "elf.sycl": "device_image",
+    "build.siblings": "runtime_component",
+    "sy": "function",
     "elf.const": "header_constant",
     "elf.union": "union",
     "elf.flags": "struct",
@@ -384,6 +388,7 @@ GATE_ROLES = frozenset(
         "map.gate",
         "lf.gate",
         "dl.gate",
+        "sy.gate",
     }
 )
 
