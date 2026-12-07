@@ -52,6 +52,7 @@ from abiforge.model.compiler_fp_startup import (
 )
 from abiforge.model.compiler_inventory import integer_level_matches, option_inventory
 from abiforge.model.compiler_numeric_warnings import STRICT_LEVELS
+from abiforge.model.compiler_packing import PACK, PACK_LEVELS
 from abiforge.model.compiler_page_probes import (
     GUARD,
     GUARD_VALUES,
@@ -118,6 +119,7 @@ from abiforge.run.compiler_option_interactions import (
     native_gcc,
     replay as replay_aliases,
 )
+from abiforge.run.compiler_packing import replay as replay_packing
 from abiforge.run.compiler_page_probes import replay as replay_page_probes
 from abiforge.run.compiler_pic_pie import replay as replay_pic_pie
 from abiforge.run.compiler_plt_binding import replay as replay_plt_binding
@@ -150,6 +152,7 @@ _INTEGER_LEVELS = {
     "-Wstrict-overflow": STRICT_LEVELS,
     FALLTHROUGH: FALLTHROUGH_LEVELS,
     STRICT_FLEX: STRICT_FLEX_LEVELS,
+    PACK: PACK_LEVELS,
     **dict.fromkeys(FORMAT_LEVEL_OPTIONS, FORMAT_WARNING_LEVELS),
     **dict.fromkeys(ARRAY_LEVEL_OPTIONS, ARRAY_WARNING_LEVELS),
 }
@@ -442,6 +445,7 @@ def run_inventory(
     switch_warnings: bool = False,
     array_warnings: bool = False,
     flexible_arrays: bool = False,
+    packing: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -562,6 +566,8 @@ def run_inventory(
         campaigns["gcc-array-warnings"] = replay_array_warnings
     if flexible_arrays:
         campaigns["gcc-flexible-arrays"] = replay_flexible_arrays
+    if packing:
+        campaigns["gcc-packing"] = replay_packing
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -865,6 +871,11 @@ def main() -> None:
         action="store_true",
         help="include GCC strict flexible array levels, field overrides and native object-size results",
     )
+    parser.add_argument(
+        "--packing",
+        action="store_true",
+        help="include GCC packing options, pragma scope, native layouts and packed-member diagnostics",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -924,6 +935,7 @@ def main() -> None:
             switch_warnings=args.switch_warnings,
             array_warnings=args.array_warnings,
             flexible_arrays=args.flexible_arrays,
+            packing=args.packing,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

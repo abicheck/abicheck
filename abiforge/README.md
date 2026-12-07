@@ -1380,6 +1380,43 @@ python -m abiforge.run.compiler_flexible_arrays /tmp/flexible-arrays-compact.jso
 python -m abiforge.run.compiler_flexible_arrays /tmp/flexible-arrays-artifacts.json --reference /tmp/flexible-arrays-full.json --artifacts
 ```
 
+### GCC structure packing and pragma scope
+
+The 1,474-profile GCC 14.2.0 reference covers C11 and C++17.
+It replays every ordered pair of the bare, negative and
+numeric packing options, all orders of the three forms
+for each numeric limit, and packed-layout warning and severity
+selectors. It checks the accepted numeric limits 1, 2, 4, 8
+and 16 and records direct refusals for 0, 3 and 32.
+
+The fixture checks nested `#pragma pack` scopes and restoration.
+With the bare `-fpack-struct` switch, GCC ignores those pragmas.
+With `-fpack-struct=1`, the ordinary structure has the same
+layout and a local `#pragma pack(2)` still applies. A trailing
+`-fno-pack-struct` can clear the forced mode while retaining
+an earlier numeric limit. A `long double` field exposes limits
+above the natural alignment of an integer.
+
+The frozen client reads compiled sizes, alignments, field offsets
+and a byte at the provider's field offset through a scalar ABI.
+The runner separately reads the record sizes and offsets from
+DWARF in the object and shared library, and compares each provider
+to the matching default-layout baseline with AbiCheck.
+The compile-only probe records padding, unaligned-member,
+historical-bitfield and pragma diagnostics independently of the
+native provider. The provider builds in 1,382 profiles, including
+186 with a rejected diagnostic probe. The minimum schedule for
+diagnostics, exact ELF and outcomes has 128 profiles. The minimum
+schedule for compilation outcomes, exact ELF and results has 31.
+Both rebuild one representative per distinct observation from the
+complete certificate.
+
+```sh
+python -m abiforge.run.compiler_packing /tmp/packing-full.json
+python -m abiforge.run.compiler_packing /tmp/packing-compact.json --reference /tmp/packing-full.json
+python -m abiforge.run.compiler_packing /tmp/packing-artifacts.json --reference /tmp/packing-full.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -2362,6 +2399,8 @@ Adding `--array-warnings` reports 520 spellings with fixture evidence,
 18 terminal queries, and 1,351 unresolved spellings.
 Adding `--flexible-arrays` reports 524 spellings with fixture evidence,
 18 terminal queries, and 1,347 unresolved spellings.
+Adding `--packing` reports 531 spellings with fixture evidence,
+18 terminal queries, and 1,340 unresolved spellings.
 Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
