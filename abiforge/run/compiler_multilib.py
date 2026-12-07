@@ -173,12 +173,25 @@ def _require_elf(path: Path, elf: ELFFile, mode: Mode, kind: str) -> None:
 
 
 def inspect_provider(
-    path: Path, mode: Mode, kind: str, *, language: str, swapped: bool
+    path: Path,
+    mode: Mode,
+    kind: str,
+    *,
+    language: str,
+    swapped: bool,
+    source_name: str | None = None,
 ) -> dict[str, Any]:
     with path.open("rb") as stream:
         elf = ELFFile(stream)
         _require_elf(path, elf, mode, kind)
         units = list(elf.get_dwarf_info().iter_CUs())
+        if source_name is not None:
+            units = [
+                unit
+                for unit in units
+                if (name := unit.get_top_DIE().attributes.get("DW_AT_name"))
+                and name.value == source_name.encode()
+            ]
         if len(units) != 1 or units[0]["address_size"] != mode.word_bytes:
             raise ValueError(f"{path}: unexpected DWARF address size")
         unit = units[0]

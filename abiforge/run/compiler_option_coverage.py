@@ -32,6 +32,9 @@ from abiforge.model.compiler_fp_evaluation import (
     MATH as FP_MATH,
     MATH_VALUES as FP_MATH_VALUES,
 )
+from abiforge.model.compiler_fp_startup import (
+    UNSUPPORTED_NEGATIVES as UNSUPPORTED_PRECISION_NEGATIVES,
+)
 from abiforge.model.compiler_inventory import option_inventory
 from abiforge.model.compiler_page_probes import (
     GUARD,
@@ -76,6 +79,7 @@ from abiforge.run.compiler_driver_stages import replay as replay_driver_stages
 from abiforge.run.compiler_dwarf_indexes import replay as replay_dwarf_indexes
 from abiforge.run.compiler_dwarf_type_units import replay as replay_dwarf_type_units
 from abiforge.run.compiler_fp_evaluation import replay as replay_fp_evaluation
+from abiforge.run.compiler_fp_startup import replay as replay_fp_startup
 from abiforge.run.compiler_include_search import replay as replay_include_search
 from abiforge.run.compiler_intermediate_files import replay as replay_intermediate_files
 from abiforge.run.compiler_lifetime import replay as replay_lifetime
@@ -152,7 +156,11 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
     for pattern, spelling in _ATTACHED_MACRO_SPELLINGS:
         if spelling in options and pattern.fullmatch(flag):
             return spelling
-    if flag in REJECTED_NEGATIVES or flag == NO_CF_PROTECTION:
+    if flag in (
+        *REJECTED_NEGATIVES,
+        *UNSUPPORTED_PRECISION_NEGATIVES,
+        NO_CF_PROTECTION,
+    ):
         return None
     if flag.startswith(("-fno-", "-mno-", "-Wno-")):
         flag = flag[:2] + flag[5:]
@@ -383,6 +391,7 @@ def run_inventory(
     cet: bool = False,
     branch_hardening: bool = False,
     fp_evaluation: bool = False,
+    fp_startup: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -489,6 +498,8 @@ def run_inventory(
         campaigns["gcc-x86-branch-hardening"] = replay_branch_hardening
     if fp_evaluation:
         campaigns["gcc-x86-fp-evaluation"] = replay_fp_evaluation
+    if fp_startup:
+        campaigns["gcc-x86-fp-startup"] = replay_fp_startup
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -757,6 +768,11 @@ def main() -> None:
         action="store_true",
         help="include GCC x86-64 floating evaluation and x87 return checks",
     )
+    parser.add_argument(
+        "--fp-startup",
+        action="store_true",
+        help="include GCC x86-64 floating startup objects and rounding state",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -809,6 +825,7 @@ def main() -> None:
             cet=args.cet,
             branch_hardening=args.branch_hardening,
             fp_evaluation=args.fp_evaluation,
+            fp_startup=args.fp_startup,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

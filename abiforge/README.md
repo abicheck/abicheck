@@ -1102,6 +1102,45 @@ python -m abiforge.run.compiler_fp_evaluation /tmp/fp-evaluation-compact.json --
 python -m abiforge.run.compiler_fp_evaluation /tmp/fp-evaluation-artifacts.json --artifacts
 ```
 
+### GCC x86-64 floating startup controls
+
+The 860-profile GCC 14.2.0 reference places floating startup flags on
+shared libraries and position-independent executables. It covers ordered
+subsets and repeated selections of `-mpc32`, `-mpc64` and `-mpc80`,
+explicit denormal toggles, fast-math and unsafe-math toggles, and
+`-Ofast` versus `-O2`. It also covers simultaneous selections on both
+links and `-nostartfiles` on the library link.
+
+Driver traces show that GCC emits the selected precision startup objects
+in the order `crtprec32.o`, `crtprec64.o`, `crtprec80.o` regardless of
+command-line order. The frozen client reads the x87 precision field and SSE
+DAZ and FTZ bits after both links' initializers have run. The executable's
+precision initializer runs after the library's, and an executable
+`-mno-daz-ftz` leaves the bits enabled if the library already set them.
+Explicit `-mdaz-ftz` adds `crtfastmath.o` to either link. In the tested
+default configuration `-ffast-math` adds it only to the executable.
+`-nostartfiles` suppresses the library's initializer array in this fixture.
+
+The runner verifies each ELF initializer array and checks the exact linked
+bytes. The client also measures cancellation at 2²⁴ and 2⁵⁴ with the same
+x87 object and adds two subnormals with the same SSE object. Compiling with
+the startup switches alone preserves the x87 object bytes. AbiCheck reports
+`NO_CHANGE` for the equal-layout library with new initializers and
+`BREAKING` with two changed offsets for the reordered layout.
+
+Independent replays reproduce every reference row in their respective
+projections. The minimum schedules contain 576 profiles with driver
+observations, 258 with exact ELF and outcomes, and six with frozen-client
+and checker outcomes. In each projection the representatives give
+pairwise distinct observations.
+
+```sh
+python -m abiforge.run.compiler_fp_startup /tmp/fp-startup-full.json
+python -m abiforge.run.compiler_fp_startup /tmp/fp-startup-compact.json --compact
+python -m abiforge.run.compiler_fp_startup /tmp/fp-startup-artifacts.json --artifacts
+python -m abiforge.run.compiler_fp_startup /tmp/fp-startup-runtime.json --runtime
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -2070,7 +2109,9 @@ and 1,430 unresolved spellings. Adding `--branch-hardening`
 reports 445 spellings with fixture evidence, 18 terminal queries,
 and 1,426 unresolved spellings. Adding `--fp-evaluation` reports
 451 spellings with fixture evidence, 18 terminal queries, and 1,420
-unresolved spellings. Each measurement applies to its fixture and
+unresolved spellings. Adding `--fp-startup` reports 457 spellings with
+fixture evidence, 18 terminal queries, and 1,414 unresolved spellings.
+Each measurement applies to its fixture and
 concrete flag values.
 
 ### Frozen source clients on Linux
