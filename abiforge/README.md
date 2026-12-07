@@ -802,6 +802,41 @@ python -m abiforge.run.compiler_call_frames /tmp/call-frames-compact.json --comp
 python -m abiforge.run.compiler_call_frames /tmp/call-frames-artifacts.json --artifacts
 ```
 
+### GCC x86-64 stack checks and page probes
+
+The 1,108-profile GCC 14.2.0 reference crosses the default, generic and
+specific stack checks with default or enabled stack-clash protection and
+every admitted probe-interval exponent (10–16) and guard-size exponent
+(12–30), including omitted parameters. It runs every advertised
+`-fstack-check` spelling and the disabling aliases, ordered pairs of check
+selectors, opposing clash selectors, and both orders of numeric overrides
+at the probe-interval endpoints and the fixture's guard thresholds. Four
+separate controls verify rejection immediately outside the parameter ranges.
+
+GCC warns in 351 profiles that clash protection disables stack checking.
+Disassembly distinguishes the generic check's dynamic frame from the
+specific check's probe sequence. The clash protection probes track the
+selected interval. The guard threshold can change the prologue even
+when the stack adjustment is shorter than the interval and emits no
+probe write. The two frame sizes are 16 KiB and 128 KiB.
+
+The frozen client checks four array access results and observes the
+layout change from 24 to 34 in every profile. AbiCheck identifies both
+field offsets. The public CLI reports `NO_CHANGE` for equal layouts with
+different probe settings and `BREAKING` for the reordered layout.
+
+The 665-profile schedule preserves the numeric settings and warnings
+with the artifacts and outcomes. The 17-profile schedule preserves
+exact ELF, disassembly, frozen-client observations and checker findings.
+In each projection, independently built representatives reproduce the
+whole reference and differ pairwise.
+
+```sh
+python -m abiforge.run.compiler_page_probes /tmp/page-probes-full.json
+python -m abiforge.run.compiler_page_probes /tmp/page-probes-compact.json --compact
+python -m abiforge.run.compiler_page_probes /tmp/page-probes-artifacts.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -1757,8 +1792,10 @@ fixture evidence, 18 terminal queries, and 1,458 unresolved spellings.
 Adding `--stack-options` reports 418 spellings with fixture evidence, 18
 terminal queries, and 1,453 unresolved spellings. Adding `--call-frames`
 reports 423 spellings with fixture evidence, 18 terminal queries, and
-1,448 unresolved spellings. Each measurement applies to its fixture and
-concrete flag values.
+1,448 unresolved spellings. Adding `--page-probes` reports 427 spellings
+with fixture evidence, 18 terminal queries, and 1,444 unresolved
+spellings. Each measurement applies to its fixture and concrete flag
+values.
 
 ### Frozen source clients on Linux
 

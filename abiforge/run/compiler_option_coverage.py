@@ -15,6 +15,12 @@ from typing import Any
 
 from abiforge.model.compiler_code_models import CODE_MODELS
 from abiforge.model.compiler_inventory import option_inventory
+from abiforge.model.compiler_page_probes import (
+    GUARD,
+    GUARD_VALUES,
+    INTERVAL,
+    INTERVAL_VALUES,
+)
 from abiforge.model.compiler_stack_options import INCOMING, PREFERRED
 from abiforge.model.compiler_x86_addressing import ADDRESS_OPTIONS
 from abiforge.run.compiler_allocation import replay as replay_allocation
@@ -55,6 +61,7 @@ from abiforge.run.compiler_option_interactions import (
     native_gcc,
     replay as replay_aliases,
 )
+from abiforge.run.compiler_page_probes import replay as replay_page_probes
 from abiforge.run.compiler_pic_pie import replay as replay_pic_pie
 from abiforge.run.compiler_plt_binding import replay as replay_plt_binding
 from abiforge.run.compiler_sections import replay as replay_sections
@@ -146,7 +153,9 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         return "-gz"
     if "-O<number>" in options and re.fullmatch(r"-O[0-9]+", flag):
         return "-O<number>"
-    name, equals, value = flag.partition("=")
+    name, equals, value = (
+        flag.rpartition("=") if flag.startswith("--param=") else flag.partition("=")
+    )
     if not (equals and value):
         return None
     if name == "-maddress-mode" and flag not in ADDRESS_OPTIONS:
@@ -158,6 +167,10 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
     prefix = name + equals
     if prefix in (INCOMING, PREFERRED) and not re.fullmatch(r"[0-9]+", value):
         return None
+    if prefix in (INTERVAL, GUARD):
+        allowed = INTERVAL_VALUES if prefix == INTERVAL else GUARD_VALUES
+        if not re.fullmatch(r"[0-9]{1,2}", value) or int(value) not in allowed:
+            return None
     matches = []
     for spelling in options:
         if not spelling.startswith(prefix):
@@ -309,6 +322,7 @@ def run_inventory(
     code_models: bool = False,
     stack_options: bool = False,
     call_frames: bool = False,
+    page_probes: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -400,6 +414,8 @@ def run_inventory(
         campaigns["gcc-x86-stack-options"] = replay_stack_options
     if call_frames:
         campaigns["gcc-x86-call-frames"] = replay_call_frames
+    if page_probes:
+        campaigns["gcc-x86-page-probes"] = replay_page_probes
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -633,6 +649,11 @@ def main() -> None:
         action="store_true",
         help="include GCC x86-64 argument placement, frame pointers and call helpers",
     )
+    parser.add_argument(
+        "--page-probes",
+        action="store_true",
+        help="include GCC x86-64 stack checks and stack-clash probe parameters",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -678,6 +699,7 @@ def main() -> None:
             code_models=args.code_models,
             stack_options=args.stack_options,
             call_frames=args.call_frames,
+            page_probes=args.page_probes,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

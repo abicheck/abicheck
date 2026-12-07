@@ -9,7 +9,7 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol, TypeVar
 
 from abiforge.model.compiler_multilib import MODES
 from abiforge.model.compiler_stack_options import (
@@ -358,7 +358,17 @@ def _observe(
     }
 
 
-def _check_cover(rows: dict[str, Any], cover: dict[Profile, Profile], key: str) -> None:
+class _NamedProfile(Protocol):
+    @property
+    def name(self) -> str: ...
+
+
+_Profile = TypeVar("_Profile", bound=_NamedProfile)
+
+
+def check_observation_cover(
+    rows: dict[str, Any], cover: dict[_Profile, _Profile], key: str
+) -> None:
     for profile, representative in cover.items():
         if (
             profile.name in rows
@@ -417,8 +427,8 @@ def replay(
         profile.name: _observe(work, cc, profile, mark, client) for profile in profiles
     }
     if not artifacts_only:
-        _check_cover(rows, joint, "observation")
-    _check_cover(rows, artifacts, "artifact_observation")
+        check_observation_cover(rows, joint, "observation")
+    check_observation_cover(rows, artifacts, "artifact_observation")
     return {
         "compiler": compiler,
         "target": target,
