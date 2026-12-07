@@ -256,6 +256,7 @@ def _rich_overrides(cls: type, depth: int) -> dict[str, Any]:
                 "sycl_entry_points",
                 "sycl_images",
                 "sycl_kernel_requirements",
+                "sycl_target_kernels",
             }:
                 out[f.name] = _nondefault_value(cls, f.name)
                 continue
@@ -295,6 +296,8 @@ def _nondefault_value(cls: type, fname: str) -> Any:
         return [{"section": "spir64", "target": "spir64", "format": "SPIR-V"}]
     if fname == "sycl_entry_points":
         return {"kernels": ["_ZTS1K"]}
+    if fname == "sycl_target_kernels":
+        return {"spir64": ["_ZTS1K"], "spir64_gen": None}
     if fname == "sycl_kernel_requirements":
         return [
             {

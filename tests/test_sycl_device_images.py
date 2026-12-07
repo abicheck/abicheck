@@ -406,3 +406,42 @@ def test_section_only_snapshot_and_indexed_snapshot_agree_at_shared_granularity(
     assert not any(
         c.kind.value.startswith("sycl_") for c in compare(older, indexed).changes
     )
+
+
+@pytest.mark.parametrize("case", ["removed", "reordered", "unreadable"])
+def test_offload_kernel_comparison_after_snapshot_roundtrip(tmp_path, case):
+    from abiforge.run.sycl_images import spirv_image
+    from abiforge.run.sycl_targets import offload_binary
+
+    shared = spirv_image("shared")
+    entries = [("spir64", shared), ("spir64_gen", shared)]
+    edited = {
+        "removed": [("spir64", spirv_image("replacement")), entries[1]],
+        "reordered": list(reversed(entries)),
+        "unreadable": [("spir64", shared[:-1]), entries[1]],
+    }
+    expected = {
+        "removed": [("sycl_kernel_removed", "shared", "spir64")],
+        "reordered": [],
+        "unreadable": [("sycl_image_coverage_unknown", "sycl::images", None)],
+    }
+
+    def capture(name, target_entries):
+        path = write_elf_sections(
+            tmp_path / name,
+            [(".llvm.offloading", 1, offload_binary(target_entries))],
+        )
+        snapshot = AbiSnapshot(library="libdevice.so", version=name)
+        snapshot.elf = parse_elf_metadata(path)
+        stored_path = tmp_path / f"{name}.json.zst"
+        save_snapshot(snapshot, stored_path)
+        stored = load_snapshot(stored_path)
+        assert stored.elf.sycl_target_kernels == snapshot.elf.sycl_target_kernels
+        return stored
+
+    changes = compare(capture("old", entries), capture("new", edited[case])).changes
+    assert [
+        (change.kind.value, change.symbol, change.old_value)
+        for change in changes
+        if change.kind.value.startswith("sycl_")
+    ] == expected[case]
