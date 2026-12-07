@@ -66,7 +66,7 @@ jobs:
   integration:
     name: integration (${{ matrix.os }}, shard ${{ matrix.shard }}/4)
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 55
+    timeout-minutes: 75
     permissions:
       contents: read
       id-token: write  # Codecov OIDC upload (Linux)
@@ -151,14 +151,10 @@ jobs:
       # consumer, so coverage stays -- only its serial cost goes.
       - name: Integration tests (Linux, with coverage)
         if: (success() || failure()) && runner.os == 'Linux'
-        # A step timeout below the job's: a stalled shard then fails this step
-        # with its log kept, where the job-level cancel discards the log
-        # (shard 2/2's main cancellations left none, BlobNotFound). `-v` names
-        # each finished test per worker, and faulthandler_timeout dumps every
-        # thread's stack for a test still running after 7 min, so the log
-        # Shard 1 reached only 82% at 35 minutes on two independent runs.
-        # Allow it to finish while preserving time for logs and artifacts.
-        timeout-minutes: 47
+        # A full shard can reach the end of the tests near the step deadline.
+        # Leave time for the coverage report, followed by artifact uploads
+        # within the job's separate deadline.
+        timeout-minutes: 60
         env:
           # Only PRs use the representative default-corpus matrix.
           ABICHECK_EDIT_CORPUS_SAMPLE: ${{ github.event_name == 'pull_request' }}
@@ -173,7 +169,7 @@ jobs:
           # (abiforge/coverage.py); the next step reports them.
           ABICHECK_EDIT_CORPUS_COVERAGE_DIR: edit-corpus-coverage
           # Complete compiler profile grids can exceed the standard per-test
-          # budget under coverage. The step still has its 47-minute deadline.
+          # budget under coverage.
           PYTEST_ADDOPTS: -n auto --dist worksteal --collect-partition=${{ matrix.shard }}/4 --shard-weights=tests/shard_weights_integration.json --cov=abicheck --cov-report=xml:coverage-integration.xml -v -o faulthandler_timeout=420 -o timeout=900
           SHARD: ${{ matrix.shard }}
         run: |
