@@ -311,6 +311,8 @@ _PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
     # c_sycl_rt: the SYCL runtime directory beside the library, from the
     # binary inventory alone.
     ("sycl_plugin_removed", "c_sycl_rt", "gcc", {"evidence": "binary"}),
+    # cxx_sycl: a queue-overload family withdrawn, from the public headers.
+    ("sycl_queue_overloads_withdrawn", "cxx_sycl", "clang", {}),
     ("union_member_retyped", "c_elf", "gcc", {"evidence": "dwarf"}),
     ("bases_reordered", "cxx_more", "gcc", {}),
     # c_elf_alt / cxx_alt: a reverse link edit from symbols alone, an

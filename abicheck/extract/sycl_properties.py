@@ -34,6 +34,7 @@ _KERNELS = "SYCL/kernel param opt"
 _GLOBALS = "SYCL/device globals"
 _SPEC = "SYCL/specialization constants"
 _SPEC_DEFAULTS = "SYCL/specialization constants default values"
+_EXPORTED = "SYCL/exported symbols"
 _NO_ID = 0xFFFFFFFF  # a padding element of a composite constant
 # Requirement name -> element width of its byte-array value.
 _SIZED = {
@@ -177,11 +178,14 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
     sets: list[tuple[int, str, int, int]] = []
     for slot, target in sorted(image.rel.items()):
         begin, end = image.pointer(slot + 8), image.pointer(slot + 16)
-        if begin is None or end is None:
-            continue
         name = image.cstr(target)
-        if name is not None and name[:5] == "SYCL/":
-            sets.append((slot, name, begin, end))
+        if name is None or name[:5] != "SYCL/":
+            continue
+        if begin is None or end is None:
+            # Unreadable bounds: kept (end < begin reads nothing) so the set's
+            # image still sees it, and an export set reads as not read.
+            begin, end = 0, -1
+        sets.append((slot, name, begin, end))
     if not sets:
         return None
     # The sets of one image are one contiguous array.
@@ -196,14 +200,21 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
         row: dict[str, Any] = {"kernels": []}
         order: list[tuple[int | None, str, int | None]] = []
         blob: bytes | None = None
+        exports_read = True
         for _slot, name, begin, end in group:
-            for prop, (kind, value, size) in _properties(image, begin, end):
+            props = _properties(image, begin, end)
+            if name == _EXPORTED and len(props) * _PROP_SIZE != end - begin:
+                # Bad bounds or an unreadable entry: the list is not known.
+                exports_read = False
+            for prop, (kind, value, size) in props:
                 if name == _KERNELS:
                     row["kernels"].append(prop)
                 elif name == _REQUIREMENTS and (prop in _SIZED or prop in _SCALAR):
                     key = "reqd_work_group_size" if prop in _SIZED_WG else prop
                     # None: present, value unreadable
                     row[key] = _value(image, prop, kind, value, size)
+                elif name == _EXPORTED:
+                    row.setdefault("exported_symbols", []).append(prop)
                 elif name == _GLOBALS:
                     row.setdefault("device_globals", {})[prop] = _sized(
                         image, name, kind, value, size
@@ -229,5 +240,11 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
         if order:
             row["spec_defaults"] = _defaults(blob, order)
         row["kernels"].sort()
+        # Set on a read image: [] is "exports nothing" (a static build, or
+        # every SYCL_EXTERNAL gone), absent is "not read" (a failed read).
+        if exports_read:
+            row["exported_symbols"] = sorted(row.get("exported_symbols", ()))
+        else:
+            row.pop("exported_symbols", None)
         rows.append(row)
     return rows

@@ -477,6 +477,7 @@ UNVERIFIED = frozenset(
         "sycl_spec_constant_size_changed",
         "sycl_spec_constant_removed",
         "sycl_spec_constant_default_changed",
+        "sycl_device_export_removed",
         "sycl_plugin_search_path_changed",
         "sycl_runtime_version_changed",
         "symbol_binding_became_unique",

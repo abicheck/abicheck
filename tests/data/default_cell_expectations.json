@@ -3233,6 +3233,16 @@
   "verdict_max": null,
   "verdict_min": "BREAKING"
  },
+ "sycl_queue_overloads_withdrawn|cxx_sycl": {
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "SYCL_OVERLOAD_SET_REMOVED"
+  ],
+  "any_of": [],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
+ },
  "symbol_moved_version_node_keeping_alias|c_elf": {
   "any_of": [],
   "expected": [
@@ -4463,6 +4473,24 @@
   "verdict_max": "COMPATIBLE_WITH_RISK",
   "observable": true
  },
+ "sycl_runtime_version_changed|c_sycl_rt": {
+  "expected": [
+   "SYCL_RUNTIME_VERSION_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE",
+  "verdict_max": "COMPATIBLE",
+  "observable": true
+ },
+ "sycl_backend_driver_req_changed|c_sycl_rt": {
+  "expected": [
+   "SYCL_BACKEND_DRIVER_REQ_CHANGED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE_WITH_RISK",
+  "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
+ },
  "sycl_implementation_changed|c_sycl_rt": {
   "expected": [
    "SONAME_BUMP_RECOMMENDED",
@@ -4529,6 +4557,16 @@
   "any_of": [],
   "verdict_min": "COMPATIBLE_WITH_RISK",
   "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
+ },
+ "sycl_device_export_removed|c_elf": {
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED",
+   "SYCL_DEVICE_EXPORT_REMOVED"
+  ],
+  "any_of": [],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
   "observable": true
  },
  "sycl_spec_constant_default_changed|c_elf": {

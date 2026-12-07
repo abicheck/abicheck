@@ -38,6 +38,7 @@ from .compare.elf_version_floor import (
     evidence_limited_node_change,
 )
 from .compare.elf_visibility_change import elf_visibility_change
+from .compare.sycl_runtime_objects import is_sycl_runtime_header_object
 from .compare.unbound_version_node import unbound_node_grade
 from .diff_helpers import make_change
 from .diff_versioning import (  # noqa: F401 — re-exported for existing callers
@@ -584,6 +585,10 @@ def _check_object_alignment_reduced(
     if sym_name.startswith(("_ZTV", "_ZTI", "_ZTS", "_ZTT")):
         return []
     if stdlib_namespaces_excluded(old, new) and is_stdlib_local_name_symbol(sym_name):
+        return []
+    # The same placement noise from the SYCL runtime headers' per-kernel
+    # objects (compare/sycl_runtime_objects.py).
+    if is_sycl_runtime_header_object(old, new, sym_name):
         return []
     old_align = getattr(s_old, "value_alignment", 0)
     new_align = getattr(s_new, "value_alignment", 0)

@@ -54,6 +54,7 @@ import stat
 from pathlib import Path
 
 from .extract.elf_bulk_entries import symbols_of
+from .extract.sycl_runtime_versions import plugin_driver_requirement, runtime_version
 
 # Fact dataclasses live in the model package (ADR-061 Phase 5): this module
 # parses into them and re-exports them so the historical
@@ -251,6 +252,7 @@ def parse_sycl_plugin(
             pi_version=_detect_pi_version_from_symbols(entry_points),
             entry_points=entry_points,
             backend_type=_detect_backend_type(plugin_name),
+            min_driver_version=plugin_driver_requirement(so_path),
         )
 
     # Try UR pattern: libur_adapter_<backend>.so
@@ -268,6 +270,7 @@ def parse_sycl_plugin(
             pi_version=_detect_ur_version_from_symbols(entry_points),
             entry_points=entry_points,
             backend_type=_detect_backend_type(plugin_name),
+            min_driver_version=plugin_driver_requirement(so_path),
         )
 
     log.debug("Not a SYCL plugin (name mismatch): %s", so_path.name)
@@ -394,6 +397,7 @@ def parse_sycl_metadata(lib_dir: Path) -> SyclMetadata | None:
 
     return SyclMetadata(
         implementation=implementation,
+        runtime_version=runtime_version(lib_dir, implementation),
         pi_version=runtime_pi_version,
         plugins=plugins,
         plugin_search_paths=[str(p) for p in search_paths],

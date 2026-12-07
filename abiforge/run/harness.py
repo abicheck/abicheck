@@ -301,7 +301,9 @@ def _install_siblings(
     siblings: tuple[tuple[str, tuple[str, ...]], ...],
 ) -> None:
     """Build each ``build.siblings`` entry next to the library: a C shared
-    object exporting its functions, or a directory for a path ending in "/"."""
+    object exporting its functions, or a directory for a path ending in "/".
+    A name with a dot is not a function but a string the object carries (a
+    SONAME a plugin ``dlopen``s, as a SYCL backend plugin names its driver)."""
     for rel, names in siblings:
         target = out_dir / rel
         if rel.endswith("/"):
@@ -312,8 +314,10 @@ def _install_siblings(
         unit.parent.mkdir(parents=True, exist_ok=True)
         unit.write_text(
             "".join(
-                f'__attribute__((visibility("default"))) int {n}(void) {{ return 7; }}\n'
-                for n in names
+                f'__attribute__((used)) static const char s{i}[] = "{n}";\n'
+                if "." in n
+                else f'__attribute__((visibility("default"))) int {n}(void) {{ return 7; }}\n'
+                for i, n in enumerate(names)
             ),
             encoding="utf-8",
         )

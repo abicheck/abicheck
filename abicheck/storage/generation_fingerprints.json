@@ -261,8 +261,10 @@
       "abicheck/extract/semantic_normalizer_template_args.py": "9e07ae6b02395411ad22cbd02e2acbe3f9d70b5a33283b606a9296ba9d55b1b2",
       "abicheck/extract/stdlib_local_origin.py": "c489a6ff7e3e66f09f9f50835d7a2e909bb77b8c86ea7571e15d1b15bee216a7",
       "abicheck/extract/surface_fact_producers.py": "3a6c9b3a355342de1f4658a2154f9769dde9c1165dd7b90aba7d449f5f6b7cda",
-      "abicheck/extract/sycl_images.py": "d9793b712297241c3c3a476935609f7ee9d8b809fe800a7bbf4cb1c05b377240",
-      "abicheck/extract/sycl_properties.py": "70fd31a0699e4ef5cc8d3ae0394f57dde9824732a3dd7d56748f13143e4bf8bb",
+      "abicheck/extract/sycl_hcf.py": "e04dd70d90033121f550fa37a417d2cca2766d8750a05dc7caf0e6b97491bacc",
+      "abicheck/extract/sycl_images.py": "e6a6ca6e93bf423ec2706db8516d1662b1e5abd9cdc1f2f4d570d0e189f75f50",
+      "abicheck/extract/sycl_properties.py": "7471e61ddd07b4b8c95cf923e87c2ece6e66f2b2707b3e2234d7d0e5dc9d3ddf",
+      "abicheck/extract/sycl_runtime_versions.py": "b8e83a8d25f33d53cefdbd88d73900f565009c2ff70b5b00f71b0d3e926bc99d",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
       "abicheck/extract/target_platform_probe.py": "b8f0c127648d1b71190a1150ef9f9c710798fb08f8c35ed1e271392084270ecf",
@@ -281,7 +283,7 @@
       "abicheck/pdb_parser.py": "cfcb071ded9843b10834a236b6d61ca2db9522fb6d18d535a0f3861cb8a6caf6",
       "abicheck/pdb_utils.py": "c170ddb97ffa41a4fd4add3057cbebedc032116408252453c65f3be3b7117817",
       "abicheck/pe_metadata.py": "51282f8d0e8809e10883b0121368e40c5da1246c1060654cc4f7d6e7becd4722",
-      "abicheck/sycl_metadata.py": "064859d94c9adf711e70308d994269656c675f55c7fd7d377f75423191b86b93",
+      "abicheck/sycl_metadata.py": "3d074d45e8bfb7eb16f0b1e69996a10f402ae5e582ba4f9c80a1454adc09725a",
       "abicheck/symvers_metadata.py": "372737765cd132e6e87ed891dd465d2958e04debbef774e45212ceb3036871cb",
       "abicheck/type_metadata.py": "9997189de8dac522fd1db8be5ae491d811139503f83abaaded89038eb4aa9cdf",
       "abicheck/workflows/dump/elf_fallback.py": "31947cad933371a0d3863476ad34e1f9e3e60f8474b2eddbe161fdc1182eb2fa",
@@ -290,9 +292,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "21fc774abc338ae6226fd357a0764e7f237138cdfaed0b12fa56e5ea647985a1",
-    "generation": 133,
-    "reason": "ADR-097 step 1: observe/bind normalize their IR; parse class reads the recorded language"
+    "fingerprint": "5b8e62e3f0242e2ec017c0d2d2755a19befb5ec3e5da8f10376aaa327e67d8ac",
+    "generation": 134,
+    "reason": "ADR-097 step 1: header surface seam and equivalence harness"
   },
   "resolver": {
     "files": {
@@ -316,7 +318,7 @@
     },
     "fingerprint": "d3cf94b3bd229e12b2019cbef0e8db8fd15321d15b099ace8a1d2e1e6af9a855",
     "generation": 6,
-    "reason": "ADR-097 step 1: observe/bind seam, identity binding"
+    "reason": "request-scoped unparseable-header memo entered around resolution (no output change)"
   },
   "source": {
     "files": {
@@ -374,6 +376,6 @@
     },
     "fingerprint": "706e9b43ad1a376983f4c7ab8765b2b07e4c4b92f3b000b7c7c6e01aa24aef06",
     "generation": 22,
-    "reason": "ADR-097 step 1: observe/bind seam, identity binding"
+    "reason": "source-replay AST argv gains -fno-delayed-template-parsing (MSVC targets only); covered by this change's unshipped source generation 22"
   }
 }

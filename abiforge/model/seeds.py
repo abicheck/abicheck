@@ -444,6 +444,7 @@ SYCL_KERNEL = "_ZTSZ4scalPfEUlvE_"
 SYCL_KERNELS = (SYCL_KERNEL, "_ZTS9sy_reduce")
 SYCL_GLOBALS = {"_Z6sy_glb": 4}
 SYCL_SPEC_CONSTANTS = {"_ZL5sy_sc": 4, "_ZL5sy_sd": 4}
+SYCL_EXPORTS = ("_Z7sy_helpf", "_Z7sy_scalf")
 
 
 def sycl_property_sets(
@@ -453,6 +454,7 @@ def sycl_property_sets(
     globals_: dict[str, int] | None = None,
     spec: dict[str, int] | None = None,
     defaults: dict[str, int] | None = None,
+    exports: tuple[str, ...] = SYCL_EXPORTS,
 ) -> str:
     """DPC++ device-image property sets (``sycl/detail/pi.h`` layout) for one
     image: ``SYCL/kernel param opt`` (the kernels), ``SYCL/device
@@ -462,7 +464,8 @@ def sycl_property_sets(
     offset, size}`` per 4-byte element, under a ``uid<hash>___`` prefix).
     ``SYCL/specialization constants default values`` holds one ``all`` blob:
     each constant's default (*defaults*, else 0, little-endian at its size)
-    in element-id order. Each byte-array value starts with its size in bits. Pointer fields become
+    in element-id order. ``SYCL/exported symbols`` names the image's
+    ``SYCL_EXTERNAL`` functions (*exports*), each a uint32 property. Each byte-array value starts with its size in bits. Pointer fields become
     relative relocations in the library, as the offload wrapper's are."""
     globals_ = SYCL_GLOBALS if globals_ is None else globals_
     spec = SYCL_SPEC_CONSTANTS if spec is None else spec
@@ -521,6 +524,11 @@ def sycl_property_sets(
             [f'{{ "{k}", sy_opt, 2, 9 }}' for k in kernels],
         ),
         ("SYCL/device requirements", "sy_reqs", reqs),
+        (
+            "SYCL/exported symbols",
+            "sy_exports",
+            [f'{{ "{e}", 0, 1, 0 }}' for e in exports],
+        ),
         ("SYCL/device globals", "sy_globals", glb),
         ("SYCL/specialization constants", "sy_spec", sc),
         (
@@ -1826,8 +1834,11 @@ MAP_SEED = Seed(
 # siblings are plain C shared objects: they model the distribution's
 # inventory, which is what a dump reads, not device execution. Gated: only
 # operators naming ``sy.gate`` apply.
+# The runtime's versioned file carries its version; the OpenCL plugin names
+# the driver it dlopens (a string, ``build.siblings``).
 SYCL_RUNTIME_SIBLINGS = (
-    "libsycl.so: runtimeAnchor\nlibpi_opencl.so: piPluginInit piextDeviceSelect"
+    "libsycl.so: runtimeAnchor\nlibsycl.so.9.0.0: runtimeAnchor\n"
+    "libpi_opencl.so: piPluginInit piextDeviceSelect libOpenCL.so.1"
 )
 SYCL_RT_SEED = Seed(
     name="c_sycl_rt",
@@ -1847,6 +1858,52 @@ SYCL_RT_SEED = Seed(
         "build.siblings": (SYCL_RUNTIME_SIBLINGS, ""),
     },
     gate_role="sy.gate",
+)
+
+
+# A C++ library offering each entry point twice, on the host and on a
+# ``sycl::queue&`` (oneDAL's shape). The queue type is only declared, so a
+# plain C++ compiler builds it: the overload family is a header fact, the
+# kernels behind it are not modelled. Gated: only operators naming
+# ``sq.gate`` apply.
+_SQ_QUEUE = "namespace sycl { inline namespace _V1 { class queue; } }"
+
+
+def sycl_queue_overloads(*names: str, queue: bool = True) -> RoleText:
+    """Host overloads of *names*, plus ``sycl::queue&`` twins when *queue*."""
+    head, src = [_SQ_QUEUE], []
+    for n in names:
+        head.append(f"int {n}(float *p, unsigned long n);")
+        src.append(
+            f"int {n}(float *p, unsigned long n) {{ return (int)n + (p != 0); }}"
+        )
+        if queue:
+            head.append(f"int {n}(sycl::queue &q, float *p, unsigned long n);")
+            src.append(
+                f"int {n}(sycl::queue &q, float *p, unsigned long n) "
+                f"{{ return (int)n + 2 * (&q != 0) + (p != 0); }}"
+            )
+    return "\n".join(head), "\n".join(src)
+
+
+SYCL_ENTRY_POINTS = ("sq_compute", "sq_train")
+SYCL_QUEUE_SEED = Seed(
+    name="cxx_sycl",
+    lang="c++",
+    header_template=(
+        "#ifndef EDIT_SEED_SQ_HPP",
+        "#define EDIT_SEED_SQ_HPP",
+        _VIS_OPEN,
+        "@@sq@@",
+        _VIS_CLOSE,
+        "#endif",
+    ),
+    source_template=('#include "edit_seed.h"', "@@sq@@"),
+    roles={
+        "sq.gate": ("", ""),
+        "sq": sycl_queue_overloads(*SYCL_ENTRY_POINTS),
+    },
+    gate_role="sq.gate",
 )
 
 
@@ -1880,6 +1937,7 @@ SEEDS: tuple[Seed, ...] = (
     DIALECT_SEED,
     MAP_SEED,
     SYCL_RT_SEED,
+    SYCL_QUEUE_SEED,
     TMPL_SEED,
 )
 SEED_BY_NAME: dict[str, Seed] = {s.name: s for s in SEEDS}

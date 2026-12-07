@@ -330,6 +330,16 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
         observable_at=(_OBS_B_ELF_X86_64,),
     ),
     _E(
+        "sycl_device_export_removed",
+        _B,
+        impact="A consumer whose device code calls the SYCL_EXTERNAL function fails when the runtime links its device image.",
+        description_template="SYCL device function {symbol} no longer exported from the device image.",
+        entity=_ENT.BINARY,
+        contract_subject=_CS.BINARY_WIDE,
+        operation=_OP.REMOVED,
+        observable_at=(_OBS_B_ELF_X86_64,),
+    ),
+    _E(
         "sycl_image_coverage_unknown",
         _C,
         is_informational=True,

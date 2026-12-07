@@ -44,7 +44,6 @@ from .extension_fact_catalog import (
     CXX_TEMPLATE_DEFAULTS,
     ELF_RTTI_ACCESS,
     ELF_SYCL_IMAGES,
-    ELF_SYCL_KERNEL_REQUIREMENTS,
     ELF_VTT_ENTRIES,
     ENUM_USING_BINDINGS,
     EXPORT_READ,
@@ -66,6 +65,7 @@ from .function_extension_facts import FUNCTION_FACTS
 from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
 from .module_reexports import MODULE_REEXPORTS
 from .record_extension_values import capture_record_values
+from .sycl_extension_facts import apply_sycl_kernel_facts, sync_sycl_kernel_facts
 from .wire_extensions import (
     EXTENSIONS_KEY,
     MUST_UNDERSTAND_KEY,
@@ -362,13 +362,17 @@ def sync_model_extension_facts(snap: Any) -> None:
     if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
         for fact, value in (
             (ELF_SYCL_IMAGES, elf.sycl_images),
-            (ELF_SYCL_KERNEL_REQUIREMENTS, elf.sycl_kernel_requirements),
             (ELF_RTTI_ACCESS, elf.rtti_access),
         ):
             if value is None:
                 _drop_extension_fact(snap, fact)
             else:
                 write_extension_fact(snap, fact, value)
+        sync_sycl_kernel_facts(
+            elf,
+            lambda f, v: write_extension_fact(snap, f, v),
+            lambda f: _drop_extension_fact(snap, f),
+        )
     sync_vtt_entries_fact(snap)
     _sync_binary_sha256(snap)
     # Typedef origins belong to a different section than the early return.
@@ -672,11 +676,7 @@ def apply_model_extension_facts(snap: Any) -> None:
             raise SnapshotError(
                 "snapshot's embedded SYCL image inventory is unreadable"
             )
-        kernels = read_extension_fact(snap, ELF_SYCL_KERNEL_REQUIREMENTS)
-        if kernels.status is FactStatus.PRESENT:
-            elf.sycl_kernel_requirements = kernels.value
-        elif kernels.status is not FactStatus.NOT_COLLECTED:
-            raise SnapshotError("snapshot's SYCL kernel requirements are unreadable")
+        apply_sycl_kernel_facts(elf, lambda f: read_extension_fact(snap, f))
         access = read_extension_fact(snap, ELF_RTTI_ACCESS)
         if access.status is FactStatus.PRESENT:
             elf.rtti_access = access.value

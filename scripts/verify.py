@@ -115,6 +115,7 @@ if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verify_clang_lane import clang_lane_steps  # noqa: E402 -- sibling leaf
 from verify_preconditions import (  # noqa: E402 -- sibling leaf, see that module
+    _need_all_bins,
     _need_bins,
     _need_castxml_and_system_zlib,
     _need_linux_and_all_bins,
@@ -637,6 +638,14 @@ STEPS: tuple[Step, ...] = (
         description="MSVC + PDB end-to-end (Windows, cl.exe on PATH)",
     ),
     Step(
+        "sycl",
+        _pyscript("scripts/run_sycl_lane.py", "-n", "auto", "--tb=short"),
+        frozenset({FULL}),
+        env_defaults={"ABICHECK_MIN_EXECUTED": "20"},
+        precondition=_need_all_bins("icpx", "acpp"),
+        description="Real-compiler SYCL lane (icpx, acpp) + sycl coverage floor",
+    ),
+    Step(
         # Marker-scoped over all of tests/ (not a hardcoded file list): matches
         # `pixi run -e parity test-libabigail` — a hardcoded list silently misses
         # any file added later that also carries @pytest.mark.libabigail (this
@@ -867,7 +876,8 @@ def _git_commit() -> str:
 
 
 def _is_pytest_step(step: Step) -> bool:
-    return "pytest" in step.cmd
+    # run_sycl_lane.py forwards its extra arguments (--junitxml) to pytest.
+    return "pytest" in step.cmd or "scripts/run_sycl_lane.py" in step.cmd
 
 
 def step_command(step: Step, junit_dir: str | None = None) -> tuple[str, ...]:
