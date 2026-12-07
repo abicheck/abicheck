@@ -720,6 +720,7 @@ class TestParseFull:
         from elftools.elf.sections import SymbolTableSection
 
         dyn = MagicMock(spec=DynamicSection)
+        dyn.name = ".dynamic"
         dyn.iter_tags.return_value = [
             MagicMock(entry=MagicMock(d_tag="DT_SONAME"), soname="lib.so")
         ]
@@ -727,6 +728,7 @@ class TestParseFull:
         verdef_aux = MagicMock()
         verdef_aux.name = "VER_DEF_1"
         verdef = MagicMock(spec=GNUVerDefSection)
+        verdef.name = ".gnu.version_d"
         verdef_vd = MagicMock()
         verdef_vd.entry.vd_flags = 0  # not VER_FLG_BASE — real version node
         verdef_vd.entry.vd_ndx = 2
@@ -737,6 +739,7 @@ class TestParseFull:
         vernaux = MagicMock()
         vernaux.name = "GLIBC_2.17"
         verneed = MagicMock(spec=GNUVerNeedSection)
+        verneed.name = ".gnu.version_r"
         verneed.iter_versions.return_value = [(verneed_entry, [vernaux])]
 
         sym = MagicMock()
