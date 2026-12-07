@@ -63,7 +63,12 @@ def compile_warning_source(
     )
     driver: list[str] = []
     lines = proc.stderr.splitlines()
-    while lines and _DRIVER_LINE.fullmatch(lines[0]):
+    unsupported_switch = re.compile(
+        rf"{re.escape(Path(cc).name)}: warning: switch '-[a-z0-9-]+' is no longer supported"
+    )
+    while lines and any(
+        pattern.fullmatch(lines[0]) for pattern in (_DRIVER_LINE, unsupported_switch)
+    ):
         driver.append(lines.pop(0))
     diagnostics: list[dict[str, Any]] = json.loads("\n".join(lines))
     errors = any(row["kind"] == "error" for row in diagnostics) or any(

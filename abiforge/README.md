@@ -1417,6 +1417,49 @@ python -m abiforge.run.compiler_packing /tmp/packing-compact.json --reference /t
 python -m abiforge.run.compiler_packing /tmp/packing-artifacts.json --reference /tmp/packing-full.json --artifacts
 ```
 
+### GCC enum and wide-character widths
+
+The 1,876-profile GCC 14.2.0 reference covers C11, C23, C++17 and C++20. It
+replays every ordered pair of the positive and negative enum
+and wchar width switches, including repeated switches. The
+warning profiles exercise each named enable, disable, promote
+and demote selector in its applicable languages, its order
+relative to warning groups, and selected cross-language and
+representation interactions.
+
+The fixture brackets the unsigned 8- and 16-bit boundaries and
+the signed 8-bit boundary. Short enums use smaller underlying
+types where the enumerators fit. The fixed `unsigned int` enum
+keeps its width in C23 and C++. Short wchar changes the size
+and signedness of the wide-character type. The two switches
+independently affect the packet layout and together move its
+wide-character field from byte 8 to byte 2.
+
+The object and shared library supply exact ELF bytes, DWARF
+enum widths and encodings, and packet size and offsets. A frozen
+client calls through scalar signatures and records the compiled
+layout, a byte selected at the wide-character offset, and
+whether casting 0x12345 to wchar retains the high bit.
+The provider is compared to its default-width baseline with
+AbiCheck. A separate compile-only probe records enum comparisons,
+conversions, language-specific defaults and declaration
+conflicts. The C enum/integer mismatch becomes a hard error
+under short enums even if its warning is disabled. The retired
+`-fenum-int-equiv` spelling emits a driver warning and leaves
+the measured artifacts unchanged.
+
+All profiles produce a provider, and 677 reject the compile-only
+probe. The minimum schedule for diagnostics, exact ELF and
+outcomes has 285 profiles. The minimum schedule for compilation
+outcomes, exact ELF and results has 52. Each schedule rebuilds
+one representative per distinct reference observation.
+
+```sh
+python -m abiforge.run.compiler_enum_widths /tmp/enum-widths-full.json
+python -m abiforge.run.compiler_enum_widths /tmp/enum-widths-compact.json --reference /tmp/enum-widths-full.json
+python -m abiforge.run.compiler_enum_widths /tmp/enum-widths-artifacts.json --reference /tmp/enum-widths-full.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -2401,6 +2444,8 @@ Adding `--flexible-arrays` reports 524 spellings with fixture evidence,
 18 terminal queries, and 1,347 unresolved spellings.
 Adding `--packing` reports 531 spellings with fixture evidence,
 18 terminal queries, and 1,340 unresolved spellings.
+Adding `--enum-widths` reports 539 spellings with fixture evidence,
+18 terminal queries, and 1,332 unresolved spellings.
 Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux

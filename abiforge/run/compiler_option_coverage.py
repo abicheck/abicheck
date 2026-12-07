@@ -97,6 +97,7 @@ from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_que
 from abiforge.run.compiler_driver_stages import replay as replay_driver_stages
 from abiforge.run.compiler_dwarf_indexes import replay as replay_dwarf_indexes
 from abiforge.run.compiler_dwarf_type_units import replay as replay_dwarf_type_units
+from abiforge.run.compiler_enum_widths import replay as replay_enum_widths
 from abiforge.run.compiler_flexible_arrays import replay as replay_flexible_arrays
 from abiforge.run.compiler_format_warnings import replay as replay_format_warnings
 from abiforge.run.compiler_fp_contraction import replay as replay_fp_contraction
@@ -446,6 +447,7 @@ def run_inventory(
     array_warnings: bool = False,
     flexible_arrays: bool = False,
     packing: bool = False,
+    enum_widths: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -568,6 +570,8 @@ def run_inventory(
         campaigns["gcc-flexible-arrays"] = replay_flexible_arrays
     if packing:
         campaigns["gcc-packing"] = replay_packing
+    if enum_widths:
+        campaigns["gcc-enum-widths"] = replay_enum_widths
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -876,6 +880,11 @@ def main() -> None:
         action="store_true",
         help="include GCC packing options, pragma scope, native layouts and packed-member diagnostics",
     )
+    parser.add_argument(
+        "--enum-widths",
+        action="store_true",
+        help="include GCC enum and wchar width, layout, and front-end diagnostic interactions",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -936,6 +945,7 @@ def main() -> None:
             array_warnings=args.array_warnings,
             flexible_arrays=args.flexible_arrays,
             packing=args.packing,
+            enum_widths=args.enum_widths,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
