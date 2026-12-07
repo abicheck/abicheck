@@ -446,7 +446,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "undeclared_exports": frozenset(
             {
                 "func_added_elf_only",
+                "func_params_changed",
                 "func_removed_elf_only",
+                "func_return_changed",
                 "var_added_elf_only",
                 "var_removed_elf_only",
             }
@@ -612,6 +614,7 @@ NON_DETECTOR_KINDS: frozenset[str] = frozenset(
         "toolchain_version_changed",
         "undocumented_export_ratio_increased",
         "uninstantiated_template_removed",
+        "unresolved_export_ratio_increased",
         "unspecified_return_now_named",
         "unversioned_exported_symbol",
         "versioned_symbol_scheme_detected",

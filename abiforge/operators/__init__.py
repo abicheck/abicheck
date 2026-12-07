@@ -61,6 +61,7 @@ from abiforge.operators.source_evidence import SOURCE_EVIDENCE_OPERATORS
 from abiforge.operators.source_tree import SOURCE_TREE_OPERATORS
 from abiforge.operators.sycl import SYCL_OPERATORS
 from abiforge.operators.symbols import SYMBOL_OPERATORS
+from abiforge.operators.templates import TEMPLATE_OPERATORS
 from abiforge.operators.variables import VARIABLE_OPERATORS
 from abiforge.operators.vtable import VTABLE_OPERATORS
 
@@ -1180,6 +1181,7 @@ OPERATORS: tuple[EditOp, ...] = (
     *SYMBOL_OPERATORS,
     *KIND_OPERATORS,
     *VTABLE_OPERATORS,
+    *TEMPLATE_OPERATORS,
     *ENUM_OPERATORS,
     *VARIABLE_OPERATORS,
     *ALIAS_OPERATORS,

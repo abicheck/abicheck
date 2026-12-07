@@ -48,6 +48,9 @@ class Finding:
     old_value: str | None = None
     new_value: str | None = None
     affected_symbols: tuple[str, ...] = ()
+    # The finding's contract relevance (``IN_CONTRACT``, ``UNKNOWN_*`` …)
+    # when the pair was judged under a contract; None otherwise.
+    contract_relevance: str | None = None
 
     def names(self) -> frozenset[str]:
         """Every spelling the finding is attributed under."""
@@ -66,7 +69,8 @@ class Finding:
             if self.old_value is not None or self.new_value is not None
             else ""
         )
-        return f"{self.kind} {self.symbol}{mem}{q}{val}{imp}"
+        rel = f" <{self.contract_relevance}>" if self.contract_relevance else ""
+        return f"{self.kind} {self.symbol}{mem}{q}{val}{imp}{rel}"
 
 
 @dataclass(frozen=True)
@@ -112,6 +116,10 @@ class EntityClaim:
     # public header shows that a record is not part of the contract). A
     # configuration without them leaves the claim *undecided*, never passed.
     needs: frozenset[str] = frozenset()
+    # The contract relevance the claim is about (judged under a contract):
+    # a required claim needs a matching finding with this relevance; a
+    # forbidden one forbids any finding on the entity with it.
+    relevance: str | None = None
 
     def violation(
         self, findings: tuple[Finding, ...], impact_of: dict[str, str]
@@ -123,12 +131,24 @@ class EntityClaim:
         """
         on = [f for f in findings if self.entity.matches(f)]
         if self.required:
-            if any(f.kind in self.kinds for f in on):
+            if any(
+                f.kind in self.kinds
+                and (self.relevance is None or f.contract_relevance == self.relevance)
+                for f in on
+            ):
                 return None
+            at = f" as {self.relevance}" if self.relevance else ""
             return (
                 f"missing claim on {self.entity.label}: none of "
-                f"{sorted(self.kinds)} attributed to it"
+                f"{sorted(self.kinds)} attributed to it{at}"
             )
+        if self.relevance is not None:
+            for f in on:
+                if f.contract_relevance == self.relevance and (
+                    not self.kinds or f.kind in self.kinds
+                ):
+                    return f"false claim {f.kind} on {self.entity.label} as {self.relevance}"
+            return None
         for f in on:
             if self.kinds:
                 bad = f.kind in self.kinds

@@ -130,7 +130,7 @@ def _positional(spelling: str, levels: tuple[tuple[str, ...], ...]) -> str:
 
 class _Collector:
     def __init__(
-        self, root: dict[str, Any], arities: list[tuple[str, int, str]] | None = None
+        self, root: dict[str, Any], arities: list[ArityRow] | None = None
     ) -> None:
         self.arities = arities
         self._span: Callable[[str, int, int], str | None] = _source_span_reader()
@@ -276,7 +276,13 @@ class _Collector:
                 and child.get("defaultArg") is None
                 and not child.get("isParameterPack")
             )
-            self.arities.append((name, minimum, header))
+            # whether this declaration is the template's definition: a
+            # specialization of a template only declared in the headers stays
+            # opaque to callers (compare/debug_type_scope.py)
+            # Only a serialized `true` proves a definition; an absent key is
+            # "not proven", which keeps the specialization layout out of scope.
+            defined = pattern.get("completeDefinition") is True
+            self.arities.append((name, minimum, header, defined))
         if family == "function":
             # Overloads differ in their function type; a parameter rename does
             # not change the key.
@@ -287,8 +293,13 @@ class _Collector:
         self.entries.append((template_default_key(family, name), defaults, header))
 
 
+#: ``(qualified class template, mandatory argument count, declaring header,
+#: this declaration is its definition)``.
+ArityRow = tuple[str, int, str, bool]
+
+
 def template_default_entries(
-    root: dict[str, Any], *, arities: list[tuple[str, int, str]] | None = None
+    root: dict[str, Any], *, arities: list[ArityRow] | None = None
 ) -> list[TemplateDefaultEntry]:
     """Every namespace- or class-scope template of a clang ``-ast-dump=json``
     root, as ``(key, defaults, declaring header)``, before any public-set
@@ -297,12 +308,12 @@ def template_default_entries(
 
 
 def public_class_template_arities(
-    entries: list[tuple[str, int, str]],
+    entries: list[ArityRow],
     headers: list[tuple[str, ...]],
     directories: list[tuple[str, ...]],
 ) -> dict[str, int]:
     result: dict[str, int] = {}
-    for name, minimum, header in entries:
+    for name, minimum, header, _ in entries:
         if (
             classify_origin(header, headers, directories, have_public_set=True)
             == ScopeOrigin.PUBLIC_HEADER
@@ -310,6 +321,22 @@ def public_class_template_arities(
             # Redeclarations may introduce additional defaults.
             result[name] = min(minimum, result.get(name, minimum))
     return result
+
+
+def public_defined_class_templates(
+    entries: list[ArityRow],
+    headers: list[tuple[str, ...]],
+    directories: list[tuple[str, ...]],
+) -> dict[str, bool]:
+    """The namespace-scope class templates a public header *defines*
+    (``{name: True}``), so a specialization's layout is visible to callers."""
+    return {
+        name: True
+        for name, _, header, defined in entries
+        if defined
+        and classify_origin(header, headers, directories, have_public_set=True)
+        == ScopeOrigin.PUBLIC_HEADER
+    }
 
 
 def public_template_defaults(

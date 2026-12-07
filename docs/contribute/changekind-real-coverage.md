@@ -15,16 +15,16 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **452**
-- Kinds with at least one real source: **241**
+- Total kinds: **453**
+- Kinds with at least one real source: **242**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **312**
-- Kinds per source: catalog 159, field_shapes 9, integration 141
+- Kinds per source: catalog 159, field_shapes 9, integration 142
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 140 | 63 |
 | L1 | 67 | 7 |
-| L2 | 84 | 36 |
+| L2 | 85 | 36 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
@@ -167,7 +167,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `sycl_spec_constant_size_changed` | BREAKING | 0 | 0 | 1 |
 | `symbol_binding_became_unique` | RISK | 0 | 0 | 0 |
 | `symbol_binding_changed` | COMPATIBLE | 1 | 0 | 0 |
-| `symbol_binding_lost_unique` | RISK | 1 | 0 | 2 |
+| `symbol_binding_lost_unique` | RISK | 1 | 0 | 3 |
 | `symbol_binding_strengthened` | COMPATIBLE | 1 | 0 | 0 |
 | `symbol_elf_visibility_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `symbol_size_changed` | BREAKING | 1 | 0 | 0 |
@@ -226,7 +226,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_renamed` | API_BREAK | 1 | 0 | 1 |
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 0 |
-| `func_params_changed` | BREAKING | 5 | 1 | 22 |
+| `func_params_changed` | BREAKING | 5 | 1 | 21 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 0 |
 | `func_return_changed` | BREAKING | 5 | 0 | 10 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
@@ -289,7 +289,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `enum_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
 | `enum_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `enum_lost_scoped` | RISK | 0 | 0 | 0 |
-| `exported_not_public` | RISK | 2 | 0 | 11 |
+| `exported_not_public` | RISK | 2 | 0 | 12 |
 | `field_default_initializer_changed` | COMPATIBLE | 0 | 0 | 0 |
 | `field_default_initializer_removed` | RISK | 0 | 0 | 0 |
 | `field_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
@@ -357,6 +357,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
 | `type_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `type_lost_abstract` | COMPATIBLE | 0 | 0 | 0 |
+| `unresolved_export_ratio_increased` | COMPATIBLE | 0 | 0 | 1 |
 | `var_alignment_changed` | BREAKING | 0 | 0 | 3 |
 | `var_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
 | `var_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |

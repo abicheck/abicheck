@@ -172,6 +172,13 @@ SOURCE_TIER_FILES: tuple[str, ...] = (
 #: Resolver-named modules that do not decide resolver semantics, each with the
 #: reason a reviewer can check against the file.
 RESOLVER_NON_SEMANTIC_FILES: dict[str, str] = {
+    "abicheck/buildsource/export_resolution.py": (
+        "compare-time accounting of exports against the contract already "
+        "resolved; derives no snapshot fact or graph"
+    ),
+    "abicheck/report/export_resolution_markdown.py": (
+        "renders the export-resolution report block; derives nothing"
+    ),
     "abicheck/compare/callable_alias_targets.py": (
         "compares recorded typedef targets without deriving a snapshot fact or graph"
     ),

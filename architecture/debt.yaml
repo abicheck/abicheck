@@ -256,7 +256,7 @@
     },
     {
       "path": "abicheck/checker.py",
-      "baseline_lines": 1369,
+      "baseline_lines": 1368,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -498,7 +498,7 @@
     },
     {
       "path": "abicheck/diff_templates.py",
-      "baseline_lines": 1335,
+      "baseline_lines": 1334,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -762,7 +762,7 @@
     },
     {
       "path": "abicheck/tu_merge.py",
-      "baseline_lines": 1432,
+      "baseline_lines": 1429,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

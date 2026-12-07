@@ -132,6 +132,7 @@ from .public_surface_index import (
     _record_origin,
     _symbol_keys,
 )
+from .public_template_instantiations import admit_public_template_instantiations
 
 if TYPE_CHECKING:
     from ..model.declarations import Function, Variable
@@ -780,21 +781,10 @@ def resolve_public_surface(snapshot: AbiSnapshot) -> PublicSurface:
     surface from. The resolution is entirely snapshot-derived, with no
     external root injection.
     """
-    return _resolve_public_surface_from_snapshot(snapshot)
+    surface = _resolve_public_surface_from_snapshot(snapshot)
+    return admit_public_template_instantiations(snapshot, surface)
 
 
-# ``type_reachability.directly_referenced_stdlib_types()`` migrating here
-# (D5's own closing note: "itself a relevance decision... becomes a second,
-# narrower query in policy/public_surface_index.py") is deliberately NOT done in
-# this slice, for a reason specific to this one function rather than this
-# module's general scoping note above: `type_reachability.py` itself
-# imports `diff_cxx_rules.py`/`type_reachability_spelling.py`, both already
-# classified `extract` layer in `architecture/modules.yaml` — reclassifying
-# `type_reachability.py` as `policy` (this module's own layer) would
-# introduce a genuine new `policy -> extract` dependency-direction
-# violation for those two pre-existing imports, not merely thread a
-# passthrough. Resolving that needs its own real investigation (does
-# `diff_cxx_rules.py`/`type_reachability_spelling.py` belong in `policy`
-# too, or does `type_reachability.py` itself not actually belong here),
-# not a same-slice reclassification alongside everything else in this
-# file. Left as a named, scoped-out follow-up.
+# ``type_reachability.directly_referenced_stdlib_types()`` is deliberately not
+# migrated here: it would add a ``policy -> extract`` edge through
+# ``diff_cxx_rules.py``/``type_reachability_spelling.py``. A named follow-up.

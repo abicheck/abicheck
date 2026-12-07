@@ -164,11 +164,6 @@ dependency walk and debug roots to every member. No open gap remains.
 <!-- canary: tests/test_rebuild_toolchain_drift_integration.py::test_gcc_dwarf_loses_a_definition_only_alignas -->
 `false-clean` — From a GCC-built DWARF snapshot, an exported object whose definition-only `alignas` is dropped reports the address reduction demoted to COMPATIBLE; a header specifier change is missed only when the new placement still satisfies both sides.
 
-#### castxml elides defaulted template arguments and inline namespaces from record names (2026-11-05)
-
-**Status (2026-11-05): OPEN.** castxml names a class-template specialization with its defaulted arguments left out (`descriptor<double>`, `knn_descriptor<>`), where the clang backend spells every argument (`descriptor<double, minkowski_distance<double>>`), and drops an inline namespace from a record's qualified name (`crypto::Context`, clang: `crypto::v1::Context`). The same record therefore has a different name per frontend, so a castxml baseline compared with a clang dump reports it removed and added, and under castxml an inline-namespace move (case71) is visible only through the mangled symbols. Declared, per case and record, in `BACKEND_EXCEPTIONS` of `tests/test_family_f8_catalog_backend_parity.py` (case71, case77, case87), which fails when a row goes stale. Owner: `extract/headers/castxml/`.
-<!-- canary: tests/test_family_f8_catalog_backend_parity.py::test_clang_record_layout_matches_castxml_across_the_catalog -->
-
 #### The clang header backend records only explicitly instantiated class-template specializations (2026-11-05)
 
 **Status (2026-11-05): OPEN.** castxml records every class-template specialization the headers instantiate, including one only used as a member's or base's type (`detail::P<int> p;`); the clang backend records a specialization as its own `X<Args>` record only when the header instantiates or specializes it explicitly (`extern template`, an explicit specialization). An implicitly instantiated specialization is absent from a clang snapshot, so a layout change inside it is seen only through the containing record's size and offsets. Declared in `BACKEND_EXCEPTIONS` of `tests/test_family_f8_catalog_backend_parity.py` (case87, case109, case217, case218). Owner: `extract/headers/clang/`.
@@ -208,11 +203,6 @@ dependency walk and debug roots to every member. No open gap remains.
 
 **Status (2026-10-28): OPEN.** A finding the compatibility policy left `NOT_EVALUATED` is in `summary.total_changes` and in no bucket, and the JSON names it nowhere except as that surplus; its per-change status is emitted only under a stamped contract relevance. The one-line summary states it as `N not evaluated`. The release line's total is the sum of member buckets, so unscored release findings are absent from it. Owner: `report/release_oneline.py`, `report/json_sections.py`.
 <!-- no-canary: report-shape decision: naming unscored findings needs a JSON/release-line field and its schema ruling; the counts reconcile today -->
-
-#### An exported instantiation of a public class template is not in the public contract (2026-11-03)
-
-**Status (2026-11-03): OPEN.** case180's `symbol_binding_lost_unique` is excluded under the default public contract: its owner `Registry<Widget>::instance()` is an instantiation of a public-header class template that no header frontend emits, so it reads `exported_not_public`. The local-static-to-owner link is fixed; the instantiation membership needs an ADR-049 ruling. [Full write-up](known-gaps/an-exported-instantiation-of-a-public-class-template-is-not-in-the-public-contract.md)
-<!-- canary: tests/test_known_gap_canaries_extraction.py::test_case180_binding_loss_is_filtered_as_exported_not_public -->
 
 #### The `#ifdef` guard census is runtime-only, so stored snapshots fall back to the `sycl::` name rule (2026-10-25)
 
@@ -269,11 +259,6 @@ current emitter, which is unchanged.
 
 ### False-clean risk
 
-#### Overload sets of two class-template specializations are compared as one (2026-11-13)
-
-**Status (2026-11-13): OPEN.** `diff_templates.detect_overload_set_rerouted` groups functions by `function_overload_stem`, a stem that drops every template argument list, the enclosing class's included, so `C<int>::f` and `C<long>::f` share one overload set. When each specialization loses one overload and gains another (`C<int>::f`: `{f(int), f(double)}` -> `{f(int), f(float)}`, and the reverse for `C<long>`), the merged old and new sets are equal and no `overload_set_rerouted` is reported. The removed overloads still read `func_removed`, so the release still gates, but the re-routing explanation is missing. `main` grouped by `_strip_template_args` with the same effect; #2028 kept it. Closing it means keying on the enclosing scope with its template arguments, normalized so that two backends' spellings (`C<long>`, `C<long int>`) still match. Found by review on #2049. Owner: `diff_templates.py` (`compare/`).
-`false-clean` — a reroute inside one class-template specialization is unreported when another specialization of the same template moves the opposite way.
-<!-- canary: tests/test_template_stem_real_mangling.py::test_two_specializations_swapping_overloads_read_as_no_reroute -->
 
 #### A declaration-only DWARF record on one side reads as an added type (2026-11-13)
 

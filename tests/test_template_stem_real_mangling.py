@@ -145,15 +145,39 @@ def _member(spec: str, code: str) -> Function:
     )
 
 
-@pytest.mark.known_gap_canary
-def test_two_specializations_swapping_overloads_read_as_no_reroute() -> None:
-    # Known gap: the overload-set key drops the enclosing class's template
-    # arguments, so C<int>::f and C<long>::f share one set. Each specialization
-    # loses one overload and gains another, yet the merged sets are equal.
+def test_two_specializations_swapping_overloads_each_reroute() -> None:
+    # C<int>::f and C<long>::f are two scopes, so two overload sets: each
+    # specialization loses one overload and gains another, and each reroutes.
     old = _snap(
         [_member("i", "i"), _member("i", "d"), _member("l", "i"), _member("l", "f")]
     )
     new = _snap(
         [_member("i", "i"), _member("i", "f"), _member("l", "i"), _member("l", "d")]
     )
-    assert detect_overload_set_rerouted(old, new) == []
+    found = detect_overload_set_rerouted(old, new)
+    assert sorted(c.symbol for c in found) == ["C<int>::f", "C<long>::f"]
+    assert {c.kind for c in found} == {ChangeKind.OVERLOAD_SET_REROUTED}
+
+
+@pytest.mark.parametrize("spec", ["i", "l"])
+def test_one_specialization_rerouting_leaves_the_other_quiet(spec: str) -> None:
+    # Sibling control: only one specialization's set moves.
+    other = "l" if spec == "i" else "i"
+    old = _snap(
+        [
+            _member(spec, "i"),
+            _member(spec, "d"),
+            _member(other, "i"),
+            _member(other, "f"),
+        ]
+    )
+    new = _snap(
+        [
+            _member(spec, "i"),
+            _member(spec, "f"),
+            _member(other, "i"),
+            _member(other, "f"),
+        ]
+    )
+    (found,) = detect_overload_set_rerouted(old, new)
+    assert found.symbol == f"C<{_BUILTINS[spec]}>::f"

@@ -24,17 +24,24 @@ class Judgement:
     ``verdict`` is the checker's verdict name (``REFUSED`` when it refuses to
     compare, with the refusal's error type in ``kinds``); ``kinds`` are the
     finding kinds it reports; ``disclosed`` the kinds it reported with a
-    disclosed downgrade; ``findings`` each reported change with its entity.
+    disclosed downgrade; ``findings`` each reported change with its entity
+    (and, judged under a contract, its contract relevance).
     """
 
     verdict: str
     kinds: frozenset[str]
     disclosed: frozenset[str]
     findings: tuple[Finding, ...]
+    #: The exports the checker could not place in either side's public
+    #: contract (the larger side's count); None when it states no such count.
+    unresolved_exports: int | None = None
 
 
 @runtime_checkable
 class Checker(Protocol[S]):
     """A checker under test: judges an old/new pair of its own snapshots."""
 
-    def judge(self, old: S, new: S) -> Judgement: ...
+    def judge(self, old: S, new: S, *, contract: str | None = None) -> Judgement:
+        """*contract* names the public contract to judge under (``public``);
+        None judges as the checker does by default."""
+        ...

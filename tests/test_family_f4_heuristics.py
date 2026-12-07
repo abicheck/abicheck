@@ -107,7 +107,16 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # the native gcc header backend vs DWARF's "char[8]"), C++ type spelling.
     # 80: paired enum-parameter spelling checks the direct C++ type grammar
     # against a single enum identity recorded by the producer.
-    "spelling": 80,
+    # 87: overload_set_key's seven demangled-declarator rules (parameter
+    # list, trailing qualifiers, operator names, own template arguments).
+    # 90: overload_set_key's qualifier-context and operator-token regexes and
+    # its pointer-return declarator read (two `startswith("operator")` rows
+    # folded into the token), plus the contract rule's demangled-argument
+    # identifier tokenizer and its `std::` pass.
+    # 94: an operator template's own argument list and conversion target
+    # (overload_set_key), and the contract rule's demangled entity split
+    # past an operator token -- C++ demangled-declarator spelling.
+    "spelling": 92,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.
@@ -123,7 +132,14 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # castxml bare-leaf declaration from its own mangling.
     # 51: plus compare/live_member_scopes' `_Z` test, reading a member
     # function's record scope from its own Itanium mangling.
-    "grammar": 51,
+    # 55: instantiation_replacement's N/St/_Z nested-name reads and the
+    # contract rule's _ZZ local-entity prefix: Itanium mangling grammar.
+    # 58: plus instantiation_replacement's substitution back-reference and
+    # builtin-type tests and its unparsed-parameter name-key `_Z` read.
+    # 62: plus public_template_instantiations.artifact_subject's Itanium
+    # special-name prefixes (vtable/typeinfo/VTT, thunks, construction
+    # vtable), read to judge a class artifact by its class.
+    "grammar": 65,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved
@@ -134,7 +150,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # module moved from the root into a scanned policy subpackage). Format
     # check on abicheck's own key shape, not a naming heuristic.
     # Probe rejection parses the harness error prefix and compiler location.
-    "own_format": 51,
+    # 53: the contract rule's two tests for entity_name_components' own
+    # "{ctor}"/"{op:...}" placeholder components.
+    "own_format": 53,
     # 22: plus the retired function-name prefix check (castxml's reserved
     # __builtin_*, declared by the generation-57 SPELLING_MIGRATIONS row) in
     # policy/retired_function_drift.

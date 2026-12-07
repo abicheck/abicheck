@@ -507,6 +507,7 @@ PROVENANCE_UNVERIFIED = frozenset(
         "typedef_version_sentinel",
         "undocumented_export_ratio_increased",
         "uninstantiated_template_removed",
+        "unresolved_export_ratio_increased",
         "union_field_added",
         "union_field_removed",
         "union_field_type_changed",

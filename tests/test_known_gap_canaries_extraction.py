@@ -231,52 +231,6 @@ def test_castxml_dropped_explicit_function_instance_is_not_a_removal(
     assert "func_removed" not in kinds
 
 
-# -- "An exported instantiation of a public class template is not in the
-#    public contract" (case180)
-
-
-@pytest.mark.integration
-@_LINUX_ONLY
-def test_case180_binding_loss_is_filtered_as_exported_not_public(
-    tmp_path: Path,
-) -> None:
-    _require("castxml", "g++")
-    root = _ROOT / "catalog" / "cases" / "case180_symbol_binding_lost_unique"
-    snaps = []
-    for tag, extra in (("v1", []), ("v2", ["-fno-gnu-unique"])):
-        side = tmp_path / tag
-        side.mkdir()
-        lib = side / "lib.so"
-        subprocess.run(
-            [
-                "g++",
-                "-std=c++17",
-                "-g",
-                *extra,
-                "-shared",
-                "-fPIC",
-                f"-I{root}",
-                str(root / f"{tag}.cpp"),
-                "-o",
-                str(lib),
-            ],
-            check=True,
-        )
-        snaps.append(_dump(lib, root / f"{tag}.hpp"))
-    report = _compare(*snaps)
-    kinds = _kinds(report)
-    assert (
-        "symbol_binding_lost_unique" not in kinds
-    )  # truth: COMPATIBLE_WITH_RISK with it
-    owner = [
-        c
-        for c in report["changes"]
-        if c["symbol"] == "_ZN8RegistryI6WidgetE8instanceEv"
-    ]
-    assert [c["kind"] for c in owner] == ["exported_not_public"]
-    assert report["verdict"] == "NO_CHANGE"
-
-
 # -- "A reloaded binary snapshot written since ADR-079 cannot be flattened
 #    with snapshot_to_dict"
 

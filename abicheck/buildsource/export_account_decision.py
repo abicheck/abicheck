@@ -38,7 +38,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 from ..model import AbiSnapshot, Function, ScopeOrigin, Variable
 from ..model.cxx_artifact_symbols import is_cxx_class_artifact_symbol
@@ -177,6 +177,11 @@ class ExportAccountingContext:
     self_names: tuple[str, ...]
     interposer: bool
     evidence: ExportDeclarationEvidence
+    #: Exports the public contract admits as template instantiations, each
+    #: with its template (``policy.public_template_instantiations.
+    #: admitted_template_exports``), passed in by a caller that may import
+    #: policy: an export the contract admits is never "undocumented" here.
+    admitted_templates: Mapping[str, str] = field(default_factory=dict)
 
 
 _CONTEXTS = ScopedCache("abicheck.buildsource.export_accounting_context")
@@ -195,7 +200,9 @@ def accounting_scope() -> Iterator[None]:
 
 
 def accounting_context(
-    snapshot: AbiSnapshot, exported: frozenset[str]
+    snapshot: AbiSnapshot,
+    exported: frozenset[str],
+    admitted_templates: Mapping[str, str] | None = None,
 ) -> ExportAccountingContext:
     """Build (or, inside :func:`accounting_scope`, reuse) *snapshot*'s context.
 
@@ -204,11 +211,14 @@ def accounting_context(
     part of the memo key.
     """
     interposer = _ALLOCATOR_INTERPOSER_MARKER in exported
-    return _CONTEXTS.get_or_compute(
+    ctx = _CONTEXTS.get_or_compute(
         request_key(name="accounting_context", subject=id(snapshot), extra=interposer),
         lambda: _build_context(snapshot, interposer),
         pin=snapshot,
     )
+    if not admitted_templates:
+        return ctx
+    return replace(ctx, admitted_templates=admitted_templates)
 
 
 def _build_context(snapshot: AbiSnapshot, interposer: bool) -> ExportAccountingContext:
@@ -245,6 +255,11 @@ def account_export(sym: str, ctx: ExportAccountingContext) -> ExportAccount:
     """Account *sym* with the precise reason it is (or is not) documented."""
     if sym in ctx.public_syms:
         return ExportAccount(ACCOUNT_PUBLIC)
+    admitted = ctx.admitted_templates.get(sym)
+    if admitted is not None:
+        # the contract admits it (a public template instantiation or one of
+        # its class artifacts): the two owners must not disagree
+        return ExportAccount(ACCOUNT_PUBLIC_TEMPLATE, public_template=admitted)
     # A malloc-proxy library deliberately exports allocator replacements
     # (``malloc``/``operator new``/…); they are native + intentional, so they
     # are legitimate and never advised hidden (Codex).
@@ -282,9 +297,13 @@ def account_export(sym: str, ctx: ExportAccountingContext) -> ExportAccount:
     )
 
 
-def undocumented_export_count(snapshot: AbiSnapshot, exported: frozenset[str]) -> int:
+def undocumented_export_count(
+    snapshot: AbiSnapshot,
+    exported: frozenset[str],
+    admitted_templates: Mapping[str, str] | None = None,
+) -> int:
     """How many of *exported* no public declaration, C++ compiler artifact,
     allocator interposer or public template instantiation documents -- the
     same accounting ``exported_not_public`` applies, over every export."""
-    ctx = accounting_context(snapshot, exported)
+    ctx = accounting_context(snapshot, exported, admitted_templates)
     return sum(1 for sym in exported if not account_export(sym, ctx).documented)

@@ -564,7 +564,7 @@ def _undocumented_exports(
     declaration count applies -- ``EXPORT_ONLY`` declarations over the
     exported public ones.
     """
-    from .buildsource.export_account_decision import undocumented_export_count
+    from .buildsource.export_resolution import undocumented_exports
     from .compare.export_names import default_export_names
 
     decls: list[Function | Variable] = [
@@ -575,7 +575,7 @@ def _undocumented_exports(
     if exported is not None and any(
         d.origin == ScopeOrigin.PUBLIC_HEADER for d in decls
     ):
-        return undocumented_export_count(snap, frozenset(exported)), len(exported)
+        return undocumented_exports(snap, frozenset(exported)), len(exported)
     legacy = len(
         {
             d.mangled
@@ -698,3 +698,16 @@ def compute_surface_metrics(
         top_fan_in=top_fan_in,
         header_coverage=coverage,
     )
+
+
+def unresolved_export_ratio(
+    snap: AbiSnapshot, surfaces: object | None = None
+) -> float | None:
+    """The share of *snap*'s exports its parsed public headers do not let
+    the contract place (``buildsource.export_resolution``), or ``None``
+    without an export table or header provenance. *surfaces* is the
+    comparison's ``ComparisonPublicSurfaces`` (anything else resolves anew)."""
+    from .buildsource.export_resolution import contract_export_resolution
+
+    resolution = contract_export_resolution(snap, surfaces)
+    return None if resolution is None else resolution.unresolved_ratio

@@ -435,6 +435,7 @@ _SURFACE_METRIC_KINDS = frozenset(
         "public_surface_grew",
         "public_surface_shrank",
         "undocumented_export_ratio_increased",
+        "unresolved_export_ratio_increased",
     }
 )
 

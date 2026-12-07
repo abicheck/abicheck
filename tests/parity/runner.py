@@ -254,6 +254,7 @@ SURFACE_METRIC_KINDS = frozenset(
         ChangeKind.PUBLIC_SURFACE_GREW.value,
         ChangeKind.PUBLIC_SURFACE_SHRANK.value,
         ChangeKind.UNDOCUMENTED_EXPORT_RATIO_INCREASED.value,
+        ChangeKind.UNRESOLVED_EXPORT_RATIO_INCREASED.value,
     }
 )
 

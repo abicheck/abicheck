@@ -489,6 +489,7 @@ Aggregate roll-up signals computed from the [API surface metrics](../use/api-sur
 | `public_surface_grew` | The net count of public declarations (functions, variables, types, enums) increased between versions. A trendable signal for CI dashboards and release notes. |
 | `public_surface_shrank` | The net count of public declarations decreased between versions. A roll-up signal; the individual removals (which may be breaking) are reported separately. |
 | `undocumented_export_ratio_increased` | The fraction of exported symbols with no public-header declaration (EXPORT_ONLY origin) rose — a packaging-hygiene regression where a symbol was exported without a corresponding public header. |
+| `unresolved_export_ratio_increased` | The fraction of exported symbols the parsed public headers do not let the public contract place (neither in contract nor internal) rose. Findings on those exports stay UNKNOWN; the report's `export_resolution` groups them by owning template, class or namespace, with a hint. Informational: never changes the exit code. |
 
 ### Source-Level Kind Change
 
