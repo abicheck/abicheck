@@ -1025,6 +1025,44 @@ python -m abiforge.run.compiler_cet /tmp/cet-lto-compact.json --lto --compact
 python -m abiforge.run.compiler_cet /tmp/cet-lto-artifacts.json --lto --artifacts
 ```
 
+### GCC x86-64 indirect branch and return hardening
+
+The 1,041-profile GCC 14.2.0 reference crosses the indirect-branch
+and function-return modes `keep`, `thunk`, `thunk-inline` and
+`thunk-extern` with register selection and the CS prefix. It covers
+default and explicit states, ordered selector and toggle overrides,
+and explicit modes crossed with the large code model and CET branch,
+return and full protection.
+
+The fixture checks register and memory callback operands, a callback
+in an extended register, and separate return sites. Disassembly
+identifies the compiler-generated inline instructions and the CS
+prefix on the extended-register thunk call. Object relocations and
+symbol tables distinguish emitted hidden thunks from external
+references. The preprocessor and ELF properties independently record
+the code model and CET mode.
+
+GCC rejects 336 profiles for incompatible code-model or CET
+combinations. GNU ld refuses 279 other profiles under strict linking
+and identifies the missing external thunks. In the 426 linked
+profiles, the frozen client checks four calls and the layout scores
+24 and 34. AbiCheck detects both reordered offsets. The public CLI
+reports `NO_CHANGE` for equal layouts with hidden thunks and
+`BREAKING` for the reordered layout.
+
+The 512-profile schedule preserves queried settings, diagnostics,
+and outcomes. The 108-profile schedule preserves exact object and
+linked ELF, compiler and linker outcomes, client results and checker
+findings. Each independently built schedule reproduces every
+reference row in its projection, and its representatives differ
+pairwise.
+
+```sh
+python -m abiforge.run.compiler_branch_hardening /tmp/branch-hardening-full.json
+python -m abiforge.run.compiler_branch_hardening /tmp/branch-hardening-compact.json --compact
+python -m abiforge.run.compiler_branch_hardening /tmp/branch-hardening-artifacts.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -1989,7 +2027,9 @@ terminal queries, and 1,438 unresolved spellings. Adding
 `--stack-segments` reports 437 spellings with fixture evidence, 18
 terminal queries, and 1,434 unresolved spellings. Adding `--cet`
 reports 441 spellings with fixture evidence, 18 terminal queries,
-and 1,430 unresolved spellings. Each measurement applies to its
+and 1,430 unresolved spellings. Adding `--branch-hardening`
+reports 445 spellings with fixture evidence, 18 terminal queries,
+and 1,426 unresolved spellings. Each measurement applies to its
 fixture and concrete flag values.
 
 ### Frozen source clients on Linux

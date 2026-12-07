@@ -13,6 +13,11 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+from abiforge.model.compiler_branch_hardening import (
+    INDIRECT as HARDENED_INDIRECT,
+    KINDS as BRANCH_HARDENING_KINDS,
+    RETURN as HARDENED_RETURN,
+)
 from abiforge.model.compiler_canary_guards import (
     GUARD as CANARY_GUARD,
     GUARD_VALUES as CANARY_GUARD_VALUES,
@@ -48,6 +53,7 @@ from abiforge.run.compiler_allocation_diagnostics import (
 from abiforge.run.compiler_assembler_locations import (
     replay as replay_assembler_locations,
 )
+from abiforge.run.compiler_branch_hardening import replay as replay_branch_hardening
 from abiforge.run.compiler_call_frames import replay as replay_call_frames
 from abiforge.run.compiler_canary_guards import replay as replay_canary_guards
 from abiforge.run.compiler_cet import replay as replay_cet
@@ -207,6 +213,11 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         return None
     if prefix == STACK_LIMIT_REGISTER and value not in STACK_LIMIT_REGISTERS:
         return None
+    if (
+        prefix in (HARDENED_INDIRECT, HARDENED_RETURN)
+        and value not in BRANCH_HARDENING_KINDS
+    ):
+        return None
     matches = []
     for spelling in options:
         if not spelling.startswith(prefix):
@@ -363,6 +374,7 @@ def run_inventory(
     canary_guards: bool = False,
     stack_segments: bool = False,
     cet: bool = False,
+    branch_hardening: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -465,6 +477,8 @@ def run_inventory(
     if cet:
         campaigns["gcc-x86-cet-native"] = replay_cet
         campaigns["gcc-x86-cet-lto"] = partial(replay_cet, lto=True)
+    if branch_hardening:
+        campaigns["gcc-x86-branch-hardening"] = replay_branch_hardening
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -723,6 +737,11 @@ def main() -> None:
         action="store_true",
         help="include GCC x86-64 CET modes, ELF properties and LTO agreement checks",
     )
+    parser.add_argument(
+        "--branch-hardening",
+        action="store_true",
+        help="include GCC x86-64 hardening modes for indirect calls and returns",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -773,6 +792,7 @@ def main() -> None:
             canary_guards=args.canary_guards,
             stack_segments=args.stack_segments,
             cet=args.cet,
+            branch_hardening=args.branch_hardening,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
