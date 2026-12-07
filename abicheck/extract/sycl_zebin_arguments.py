@@ -15,7 +15,7 @@ from elftools.elf.elffile import ELFFile
 from yaml.tokens import AliasToken
 
 from ..model.yaml_strict import load_strict_yaml
-from .sycl_image_payload import MAX_IMAGE_BYTES
+from .sycl_image_payload import MAX_IMAGE_BYTES, read_elf_image_section
 
 # Intel compute-runtime zebin_elf.h and hw_ip_version.h.
 _ELF64_LE = b"\x7fELF\x02\x01"
@@ -49,34 +49,20 @@ def read_zebin_arguments(
         elf = ELFFile(BytesIO(data))
         if not 0 < elf.num_sections() <= _MAX_SECTIONS:
             return "", None
-        notes = _section_bytes(elf, data, ".note.intelgt.compat", "SHT_NOTE", _MAX_NOTE)
+        notes = read_elf_image_section(
+            elf, data, ".note.intelgt.compat", "SHT_NOTE", _MAX_NOTE
+        )
         product = _product_ip_version(notes)
         if not product:
             return "", None
         if not include_layout:
             return product, None
-        zeinfo = _section_bytes(elf, data, ".ze_info", _SHT_ZEBIN_ZEINFO, _MAX_ZEINFO)
+        zeinfo = read_elf_image_section(
+            elf, data, ".ze_info", _SHT_ZEBIN_ZEINFO, _MAX_ZEINFO
+        )
     except (ELFError, IndexError, ValueError, struct.error):
         return "", None
     return product, _kernel_shapes(zeinfo)
-
-
-def _section_bytes(
-    elf: ELFFile, data: bytes, name: str, section_type: str | int, limit: int
-) -> bytes:
-    sections = [section for section in elf.iter_sections() if section.name == name]
-    if len(sections) != 1:
-        return b""
-    section = sections[0]
-    start, size = section["sh_offset"], section["sh_size"]
-    if (
-        section["sh_type"] != section_type
-        or section.compressed
-        or not 0 < size <= limit
-        or not 0 <= start <= len(data) - size
-    ):
-        return b""
-    return data[start : start + size]
 
 
 def _product_ip_version(notes: bytes) -> str:

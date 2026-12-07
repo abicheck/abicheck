@@ -17,6 +17,7 @@ read (``R_X86_64_RELATIVE`` or its packed RELR form).
 from __future__ import annotations
 
 import struct
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,6 +26,7 @@ from elftools.elf.relocation import RelocationSection, RelrRelocationSection
 
 from .elf_bulk_entries import relocations_of
 from .sycl_image_payload import MAX_IMAGE_BYTES, ZSTD_MAGIC, decompress_sycl_payload
+from .sycl_opencl_cpu_arguments import is_opencl_cpu_header, read_opencl_cpu_arguments
 from .sycl_spirv_arguments import read_kernel_arguments
 from .sycl_zebin_arguments import is_zebin_header, read_zebin_arguments
 
@@ -58,6 +60,7 @@ _SCALAR = ("reqd_sub_group_size", _WG_DIM)
 _IMAGE_VERSION_AND_KIND = b"\x03\x00\x04"
 _NEW_ENTRY_HEADER = struct.pack("<QHHI", 0, 1, 8, 0)
 _SPIRV_MAGICS = (b"\x03\x02\x23\x07", b"\x07\x23\x02\x03")
+_OPENCL_CPU_TARGET = "spir64_x86_64"
 
 
 class _Image:
@@ -263,7 +266,10 @@ def _image_arguments(
     header = image.read(begin, min(20, end - begin)) or b""
     compressed = header.startswith(ZSTD_MAGIC)
     recognized = (
-        compressed or is_zebin_header(header) or header.startswith(_SPIRV_MAGICS)
+        compressed
+        or is_zebin_header(header)
+        or (target == _OPENCL_CPU_TARGET and is_opencl_cpu_header(header))
+        or header.startswith(_SPIRV_MAGICS)
     )
     payload = (
         image.read(begin, end - begin)
@@ -277,14 +283,31 @@ def _image_arguments(
         target == "spir64_gen" and not decoded_header.startswith(_SPIRV_MAGICS)
     ):
         return _zebin_image_arguments(target, payload, kernels)
+    if target == _OPENCL_CPU_TARGET and not decoded_header.startswith(_SPIRV_MAGICS):
+        return {
+            "target": target,
+            "format": "opencl-cpu-aot",
+            "arguments": _registered_arguments(
+                payload, kernels, read_opencl_cpu_arguments
+            ),
+        }
+    return {
+        "target": target,
+        "arguments": _registered_arguments(payload, kernels, read_kernel_arguments),
+    }
+
+
+def _registered_arguments(
+    payload: bytes | None,
+    kernels: set[str] | None,
+    read: Callable[[bytes], dict[str, list[str] | None] | None],
+) -> dict[str, list[str] | None] | None:
     if kernels is not None and not kernels:
-        return {"target": target, "arguments": {}}
-    arguments: dict[str, list[str] | None] | None = None
+        return {}
     if kernels and payload is not None:
-        parsed = read_kernel_arguments(payload)
-        if parsed is not None:
-            arguments = {name: parsed.get(name) for name in kernels}
-    return {"target": target, "arguments": arguments}
+        if (parsed := read(payload)) is not None:
+            return {name: parsed.get(name) for name in kernels}
+    return None
 
 
 def _zebin_image_arguments(

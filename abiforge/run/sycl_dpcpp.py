@@ -34,7 +34,7 @@ import os
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from abiforge.run.sycl_toolchains import ICPX, SyclToolchain, record, selected
@@ -152,6 +152,7 @@ _LAUNCH_REDUCE = """
 """
 _ARGUMENT_KIND = "sycl_kernel_argument_abi_changed"
 _INVALID_ARGUMENT_SIZE = "INVALID_KERNEL_ARGUMENT_SIZE"
+_CPU_AOT_TARGET = "spir64_x86_64"
 _GPU_AOT_FLAGS = ("-fsycl-targets=intel_gpu_pvc,intel_gpu_bmg",)
 
 
@@ -199,6 +200,7 @@ class SyclEdit:
     #: A diagnostic emitted by the runtime if the edit breaks this consumer.
     consumer_error: str = ""
     requires_ocloc: bool = False
+    requires_opencl_aot: bool = False
     #: Exact kernel, image target, and old/new shapes for argument ABI findings.
     argument_changes: frozenset[tuple[str, str, str, str]] | None = None
 
@@ -207,6 +209,8 @@ class SyclEdit:
             return reason
         if self.requires_ocloc and shutil.which("ocloc") is None:
             return "needs ocloc for Intel GPU AOT"
+        if self.requires_opencl_aot and shutil.which("opencl-aot") is None:
+            return "needs opencl-aot for Intel CPU AOT"
         return None
 
 
@@ -241,7 +245,7 @@ def _interop(native: str, obj: str) -> dict[str, str]:
     }
 
 
-EDITS: tuple[SyclEdit, ...] = (
+_BASE_EDITS: tuple[SyclEdit, ...] = (
     SyclEdit(
         "aspect_required",
         {},
@@ -499,6 +503,44 @@ EDITS: tuple[SyclEdit, ...] = (
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE",
         consumer="runs",
+    ),
+)
+_CPU_AOT_WIDTHS = {
+    "kernel_scalar_width_changed": (4, 8),
+    "kernel_byval_layout_changed": (12, 16),
+    "kernel_body_changed_argument_abi_stable": None,
+}
+
+
+def _cpu_aot_edit(edit: SyclEdit, widths: tuple[int, int] | None) -> SyclEdit:
+    changes = frozenset()
+    if widths is not None:
+        old, new = widths
+        changes = frozenset(
+            {
+                (
+                    "_ZTS9sy_reduce",
+                    _CPU_AOT_TARGET,
+                    f"(pointer<global>:8B, byval:{old}B)",
+                    f"(pointer<global>:8B, byval:{new}B)",
+                )
+            }
+        )
+    return replace(
+        edit,
+        name=f"cpu_aot_{edit.name}",
+        flags=(f"-fsycl-targets={_CPU_AOT_TARGET}",),
+        requires_opencl_aot=True,
+        argument_changes=changes,
+    )
+
+
+EDITS = (
+    *_BASE_EDITS,
+    *(
+        _cpu_aot_edit(edit, _CPU_AOT_WIDTHS[edit.name])
+        for edit in _BASE_EDITS
+        if edit.name in _CPU_AOT_WIDTHS
     ),
 )
 EDIT_BY_NAME = {e.name: e for e in EDITS}

@@ -94,19 +94,16 @@ def test_registers_zero_argument_kernels_across_packaging(tmp_path, variant, fla
 
 
 @_icpx
-def test_gpu_aot_kernel_arguments_in_compressed_images(tmp_path):
-    edit = EDIT_BY_NAME["gpu_aot_kernel_scalar_width_changed"]
+@pytest.mark.parametrize("device", ["cpu", "gpu"])
+def test_aot_kernel_arguments_in_compressed_images(tmp_path, device):
+    edit = EDIT_BY_NAME[f"{device}_aot_kernel_scalar_width_changed"]
+    name = f"{device}_aot_compressed_kernel_scalar_width_changed"
     if reason := edit.unavailable(ICPX):
-        record(
-            ICPX,
-            "gpu_aot_compressed_kernel_scalar_width_changed",
-            expected=edit.expected,
-            unavailable=reason,
-        )
+        record(ICPX, name, expected=edit.expected, unavailable=reason)
         pytest.skip(reason)
     compressed = replace(
         edit,
-        name="gpu_aot_compressed_kernel_scalar_width_changed",
+        name=name,
         flags=(*edit.flags, "--offload-new-driver", "--offload-compress"),
     )
     assert judge(compressed, tmp_path).problems == []

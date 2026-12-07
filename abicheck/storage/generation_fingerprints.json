@@ -263,13 +263,14 @@
       "abicheck/extract/stdlib_local_origin.py": "c489a6ff7e3e66f09f9f50835d7a2e909bb77b8c86ea7571e15d1b15bee216a7",
       "abicheck/extract/surface_fact_producers.py": "3a6c9b3a355342de1f4658a2154f9769dde9c1165dd7b90aba7d449f5f6b7cda",
       "abicheck/extract/sycl_hcf.py": "e04dd70d90033121f550fa37a417d2cca2766d8750a05dc7caf0e6b97491bacc",
-      "abicheck/extract/sycl_image_payload.py": "265778dbb621d60137343541310780fd4cffdcf7334f17728851327c576d6ce8",
+      "abicheck/extract/sycl_image_payload.py": "ed6ef6cb556d685c46c3b9fe03585775f1ed57361e9e37a0642a91dddd45845d",
       "abicheck/extract/sycl_images.py": "aea791654208e593b692a8f46687042c60307867cce97f94a0ed76681708b52e",
       "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
-      "abicheck/extract/sycl_properties.py": "f10ccffab54041181c813596b9ab44a7910f4589dc7693e596b6390efae65680",
+      "abicheck/extract/sycl_opencl_cpu_arguments.py": "020927af85a33679a2309e2ca85ec6aa645b0ce2d7f7d9d9592bea3d59a504fa",
+      "abicheck/extract/sycl_properties.py": "f8a2a451dcf5a621ef25698c2438d98969743babb6c882eceb62b780b1d661fe",
       "abicheck/extract/sycl_runtime_versions.py": "b8e83a8d25f33d53cefdbd88d73900f565009c2ff70b5b00f71b0d3e926bc99d",
       "abicheck/extract/sycl_spirv_arguments.py": "3d28222c4042071c974f7cb131ab9bc6942953f733241e4f5233298563388e32",
-      "abicheck/extract/sycl_zebin_arguments.py": "3a431f12565d422244a234a130da2cfca57ff03ba1a017a806d8bf9e8f202a0b",
+      "abicheck/extract/sycl_zebin_arguments.py": "1a63911ae1aff94278eeb1aaa34d589d3189122e38ac6371f5bafbc27baf6cdd",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
       "abicheck/extract/target_platform_probe.py": "b8f0c127648d1b71190a1150ef9f9c710798fb08f8c35ed1e271392084270ecf",
@@ -297,9 +298,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "b185046657e113aa1fb8adbef89e3edb6c6ae51a05f27b2943bb9cf12bf84cb0",
+    "fingerprint": "9bd2b42782d00ee4ab7fdbcfcecde49f78f82d8f7dc6fe0e27bd1bc33703940f",
     "generation": 137,
-    "reason": "Capture DPC++ kernel registration, launch requirements and argument ABI from SPIR-V and Intel GPU Zebin images, with per-product AOT identities and multi-target frontend selection"
+    "reason": "Record DPC++ kernel registration, launch and SPIR-V argument evidence, plus Intel GPU Zebin and OpenCL CPU AOT layouts."
   },
   "resolver": {
     "files": {

@@ -111,7 +111,7 @@ and the checker evidence level recorded.
 
 | Area | Remaining coverage |
 |---|---|
-| Kernel compilation | L4 replay with device frontend forwarding and additional accelerator targets, argument layouts in CPU AOT and other device formats, additional Zebin argument categories, and further kernel attributes and launch properties |
+| Kernel compilation | L4 replay with device frontend forwarding and additional accelerator targets, unsupported CPU AOT and Zebin argument categories, additional native device formats, and further kernel attributes and launch properties |
 | Device memory and synchronization | Address spaces, `multi_ptr`, atomic order and scope, barriers and fences, local and image accessors, and USM capability variants |
 | Host and command-group APIs | Device selection, queue properties, asynchronous error handlers, host tasks, and dependency-graph changes beyond event-dependent USM copies |
 | Device library and templates | Built-ins, vector and `marray` operations, additional group and subgroup algorithms, and kernel bundle transitions |
@@ -123,10 +123,14 @@ product IP version. A body-only control preserves the input widths. The
 compressed variant runs under the new offload driver. These checks use
 compiled native images and the existing comparison pipeline.
 
-The same scalar-width edit built for `spir64_x86_64` fails the old
-direct-launch consumer with `INVALID_KERNEL_ARGUMENT_SIZE` on OpenCL CPU.
-The native image stores the changed argument width in `.ocl.meta`, and
-the checker currently has no argument finding for that format.
+The Intel CPU AOT cases build for `spir64_x86_64` with `opencl-aot`.
+Widening a scalar capture from 4 to 8 bytes or a record capture from 12
+to 16 bytes produces a kernel argument finding from the native
+metadata. Both edits pass the baseline launch and fail the old client's
+launch against the new library with `INVALID_KERNEL_ARGUMENT_SIZE` on
+OpenCL CPU. The control changes the captured value and keeps the layout
+and client launch valid. The new offload driver's compressed image is
+also checked for the scalar edit.
 
 ## Steps
 

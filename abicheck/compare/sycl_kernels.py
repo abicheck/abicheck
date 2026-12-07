@@ -181,7 +181,7 @@ def _argument_shapes(
             continue
         target, arguments = image["target"], image["arguments"]
         encoding = image.get("format", "spirv")
-        if encoding not in ("spirv", "zebin"):
+        if encoding not in ("spirv", "zebin", "opencl-cpu-aot"):
             continue
         if arguments is None:
             unknown_targets.add((encoding, target))

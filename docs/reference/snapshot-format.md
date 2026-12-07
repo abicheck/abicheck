@@ -649,9 +649,13 @@ per-registered-image argument shapes keyed by kernel name. An absent
 `format` denotes the existing SPIR-V encoding. A native Intel GPU row
 uses `format: "zebin"` and appends the IntelGT product IP version to its
 registered target, for example `spir64_gen@12.60.7`. The layout captures
-explicit argument positions and input widths. A null layout marks unknown
-evidence. Indexed image inventories also use the product IP version to
-identify native images that share a section or DPC++ target.
+explicit argument positions and input widths. Intel OpenCL CPU AOT rows
+use `format: "opencl-cpu-aot"` and retain the `spir64_x86_64` target.
+The CPU reader handles scalar and aggregate byte widths and global and
+constant pointers from the versioned native `.ocl.meta` records.
+A null layout marks unknown evidence, including unsupported metadata
+versions or argument kinds. Indexed Intel GPU image inventories also use
+the product IP version to identify images that share a section or target.
 
 ### SYCL/DPC++ frontend context (schema v17, header-AST parses only)
 
