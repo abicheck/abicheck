@@ -400,8 +400,9 @@ def test_castxml_call_traits_do_not_require_an_exported_record_slot(
 @pytest.mark.skipif(
     sys.platform == "win32", reason="uses the same default ABI class on Unix"
 )
-def test_castxml_warm_observation_rebinds_across_requests(
-    tmp_path: Path, isolated_cache: None, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("producer", ["castxml", "clang"])
+def test_warm_observation_rebinds_across_requests(
+    producer: str, tmp_path: Path, isolated_cache: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from abicheck.extract import header_surface
     from abicheck.storage.header_ast_cache import ast_acquisition_scope
@@ -414,7 +415,7 @@ def test_castxml_warm_observation_rebinds_across_requests(
         "int api(int);\n",
         encoding="utf-8",
     )
-    backend = CastxmlBackend()
+    backend = CastxmlBackend() if producer == "castxml" else ClangBackend()
     exports_a = ExportTable.of({"api"}, ())
     exports_b = ExportTable.of((), {"_Z3apii"})
     original = header_surface.read_header_ast
@@ -445,9 +446,10 @@ def test_castxml_warm_observation_rebinds_across_requests(
         next(fn for fn in warm_binding.functions if fn.name == "api").mangled
         == "_Z3apii"
     )
+    spellings = {"castxml": "api", "clang": "_Z3apii"}
     assert (
         next(fn for fn in bind(warm, exports_a).functions if fn.name == "api").mangled
-        == "api"
+        == spellings[producer]
     )
 
     header.write_text("int added();\n", encoding="utf-8")
