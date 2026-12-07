@@ -532,6 +532,65 @@ class TestTemplateParamTypeChanged:
 class TestTemplateReturnTypeChanged:
     """Positive tests: template return type inner change is detected."""
 
+    @pytest.mark.parametrize(
+        ("old_export", "new_export", "virtual", "inline", "verdict"),
+        [
+            (False, False, False, True, Verdict.API_BREAK),
+            (True, False, False, True, Verdict.BREAKING),
+            (False, True, False, True, Verdict.BREAKING),
+            (None, False, False, True, Verdict.BREAKING),
+            (False, None, False, True, Verdict.BREAKING),
+            (False, False, True, True, Verdict.BREAKING),
+            (False, False, False, False, Verdict.BREAKING),
+        ],
+    )
+    def test_return_findings_use_header_and_export_evidence(
+        self,
+        old_export: bool | None,
+        new_export: bool | None,
+        virtual: bool,
+        inline: bool,
+        verdict: Verdict,
+    ) -> None:
+        mangled = "_Z7getVecv"
+
+        def side(inner_type: str, exported: bool | None) -> AbiSnapshot:
+            func = _func(
+                "getVec",
+                mangled,
+                return_type=f"std::vector<{inner_type}>",
+                is_inline=inline,
+                is_virtual=virtual,
+                declared_in_headers_fact=Fact.present(True, producer="test_headers"),
+                binary_exported_fact=(
+                    Fact.present(exported, producer="test_export_table")
+                    if exported is not None
+                    else Fact.not_collected("test_export_table")
+                ),
+            )
+            return _snap(
+                from_headers=True,
+                functions=[func],
+                elf=_elf_with_syms(mangled) if exported else _elf_with_syms(),
+            )
+
+        result = compare(side("int", old_export), side("double", new_export))
+        return_kinds = {
+            ChangeKind.FUNC_RETURN_CHANGED,
+            ChangeKind.TEMPLATE_RETURN_TYPE_CHANGED,
+        }
+        changes = [change for change in result.changes if change.kind in return_kinds]
+        assert {change.kind for change in changes} == return_kinds
+        assert result.verdict is verdict
+        for change in changes:
+            if verdict is Verdict.API_BREAK:
+                assert change.effective_verdict is Verdict.API_BREAK
+                assert (
+                    change.modulation_rule == f"{change.kind.value}.unexported_header"
+                )
+            else:
+                assert change.effective_verdict is None
+
     def test_vector_int_to_double_return(self) -> None:
         """Return type std::vector<int> → std::vector<double>: TEMPLATE_RETURN_TYPE_CHANGED."""
         mangled = "_Z7getVecv"

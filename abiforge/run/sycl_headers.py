@@ -37,7 +37,7 @@ inline auto copy_after(Queue &q, int *dst, const int *src, const Event &done) {
 
 # Use the DPC++ enum values with forward declarations so this fixture's
 # public AST stays small. The client instantiates it with the SDK's types.
-_MULTI_PTR = """namespace sycl { inline namespace _V1 {
+_MULTI_PTR_DECL = """namespace sycl { inline namespace _V1 {
 namespace access {
 enum class address_space : int;
 enum class decorated : int;
@@ -45,7 +45,11 @@ enum class decorated : int;
 template <class T, access::address_space Space, access::decorated Decorated>
 class multi_ptr;
 }}
+"""
 
+_MULTI_PTR_PARAM = (
+    _MULTI_PTR_DECL
+    + """
 template <class T>
 inline T load_sample(sycl::multi_ptr<T,
         static_cast<sycl::access::address_space>(SPACE),
@@ -53,6 +57,24 @@ inline T load_sample(sycl::multi_ptr<T,
     return *ptr;
 }
 """
+)
+
+
+_MULTI_PTR_RETURN = (
+    _MULTI_PTR_DECL
+    + """namespace sycl { inline namespace _V1 {
+template <access::address_space Space, access::decorated Decorated, class T>
+multi_ptr<T, Space, Decorated> address_space_cast(T*);
+}}
+
+template <class T>
+inline sycl::multi_ptr<T, static_cast<sycl::access::address_space>(SPACE),
+                          static_cast<sycl::access::decorated>(0)> make_pointer(T* p) {
+    return sycl::address_space_cast<static_cast<sycl::access::address_space>(SPACE),
+                                    static_cast<sycl::access::decorated>(0)>(p);
+}
+"""
+)
 
 
 @dataclass(frozen=True)
@@ -63,7 +85,7 @@ class SyclHeaderEdit:
     new: str
     client: str
     expected: tuple[str, ...]
-    updated_call: tuple[str, str] | None = None
+    client_edit: tuple[str, str] | None = None
     device_only: bool = False
 
 
@@ -130,8 +152,8 @@ void fold(sycl::queue &q, int *result) {
     SyclHeaderEdit(
         "multi_ptr_address_space_changed",
         "load_sample",
-        _MULTI_PTR.replace("SPACE", "1"),  # global_space
-        _MULTI_PTR.replace("SPACE", "3"),  # local_space
+        _MULTI_PTR_PARAM.replace("SPACE", "1"),  # global_space
+        _MULTI_PTR_PARAM.replace("SPACE", "3"),  # local_space
         """
 void load(sycl::queue &q, int *in, int *out) {
     q.submit([&](sycl::handler &h) {
@@ -149,6 +171,26 @@ void load(sycl::queue &q, int *in, int *out) {
 """,
         (_PARAMS, _TEMPLATE_PARAM),
         ("load_sample(global_ptr)", "load_sample(local_ptr)"),
+    ),
+    SyclHeaderEdit(
+        "multi_ptr_return_space_changed",
+        "make_pointer",
+        _MULTI_PTR_RETURN.replace("SPACE", "1"),  # global_space
+        _MULTI_PTR_RETURN.replace("SPACE", "4"),  # generic_space
+        """
+#include <type_traits>
+void load(sycl::queue &q, int *in, int *out) {
+    q.single_task([=] {
+        using expected = sycl::multi_ptr<int, sycl::access::address_space::global_space,
+                                              sycl::access::decorated::no>;
+        static_assert(std::is_same_v<decltype(make_pointer(in)), expected>,
+                      "make_pointer return type must preserve the expected address space");
+        *out = *make_pointer(in);
+    });
+}
+""",
+        ("func_return_changed", "template_return_type_changed"),
+        ("global_space", "generic_space"),
     ),
     SyclHeaderEdit(
         "event_dependent_usm_copy_withdrawn",
@@ -237,8 +279,8 @@ def judge_header(
                 compiler=toolchain.cxx,
                 frontend_context=context,
             )
-    if edit.updated_call is not None:
-        old_call, new_call = edit.updated_call
+    if edit.client_edit is not None:
+        old_call, new_call = edit.client_edit
         updated = root / "new" / "updated_client.cpp"
         updated.write_text(client.replace(old_call, new_call, 1))
         compiled = _compile(toolchain, "-fsyntax-only", str(updated))

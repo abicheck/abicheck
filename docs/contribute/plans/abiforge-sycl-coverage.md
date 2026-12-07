@@ -52,7 +52,7 @@ the device edit, and unchanged comparisons in each context.
 
 ## The space: standards and constructs
 
-Reference documents: Khronos SYCL 2020 (current revision), the Itanium C++
+Reference documents include Khronos SYCL 2020 revision 13, the Itanium C++
 ABI (the host side is ordinary C++), SPIR-V, the DPC++ offload-bundle /
 device-image packaging, the Unified Runtime (formerly PI) adapter ABI, the
 `sycl_ext_oneapi_*` extensions, and AdaptiveCpp as a second implementation.
@@ -87,6 +87,12 @@ the client adapted to the local accessor. The checker reports `API_BREAK`
 and retains the old and new template arguments in the finding. The
 provider's export table confirms the declaration is header-only in both
 versions.
+A second `multi_ptr` case changes the return type from global to generic
+address space. The old client checks the return type in a kernel, and DPC++
+accepts it after the expected type is updated. The checker retains the
+function return and template argument findings and grades both `API_BREAK`
+for an inline nonvirtual declaration whose absence from both libraries'
+export tables is confirmed.
 
 The L4 campaign in `abiforge/run/sycl_source.py` replays a real DPC++
 compile database and compares saved snapshots. A compiler oracle checks
@@ -111,24 +117,46 @@ wrapper also checks that replay honors the recorded option order.
 
 The Khronos SYCL CTS at `9cdbac28` passed the `kernel`, `kernel_args`,
 `is_device_copyable`, `address_space`, and `atomic_fence` categories on
-DPC++ 2026.2 with OpenCL CPU and extended type coverage enabled. The CTS
-checks toolchain behavior. AbiForge checks compatibility across edits.
+DPC++ 2026.2 with OpenCL CPU and extended type coverage enabled. The
+`multi_ptr` access-member and accessor-constructor CTS cases also passed
+with 1,224 assertions across six cases. The CTS checks toolchain behavior.
+AbiForge checks compatibility across edits.
 
-### Remaining language and toolchain coverage
+### SYCL 2020 coverage matrix
 
-The finding ledger counts detection categories. The coverage target for the
-[SYCL 2020 specification](https://registry.khronos.org/SYCL/specs/sycl-2020/html/sycl-2020.html)
-is an independently checked before/after edit for each consumer-observable
-language or library contract, with the compile, link, or execution witness
-and the checker evidence level recorded.
+The language inventory follows Khronos SYCL 2020 revision 13. The DPC++
+source replay lane selects `-sycl-std=2020`. The table links existing
+compatibility witnesses to the standard's public surfaces and names the
+edits still needed. A checked finding kind and a passing CTS category
+measure different things. The compatibility column requires a before/after
+checker comparison checked against a compile, link, execution, or compiled
+artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup/SYCL-Docs/tree/SYCL-2020/final-rev13/adoc/chapters)
 
-| Area | Remaining coverage |
-|---|---|
-| Kernel compilation | L4 replay with frontend forwarding beyond joined macro options and on additional accelerator targets, unsupported CPU AOT and Zebin argument categories, additional native device formats, and further kernel attributes and launch properties |
-| Device memory and synchronization | Further address-space and `multi_ptr` contracts, atomic order and scope, barriers and fences, local and image accessors, and USM capability variants |
-| Host and command-group APIs | Device selection, queue properties, asynchronous error handlers, host tasks, and dependency-graph changes beyond event-dependent USM copies |
-| Device library and templates | Built-ins, vector and `marray` operations, additional group and subgroup algorithms, and kernel bundle transitions |
-| Runtime and build configurations | Wider AdaptiveCpp coverage, accelerator backends, non-x86 hosts, and the remaining compiler option combinations below |
+| Specification surface | Compatibility witness and checker depth | Open coverage |
+|---|---|---|
+| Programming interface, backends, headers, and namespaces | Host, generic device, CPU AOT, and Intel GPU AOT macro/body edits with real frontend replay at L4 | Standard and backend feature-macro withdrawal, deprecated header and namespace spellings, additional targets and portable extension macros |
+| Common interfaces, properties, and information queries | DPC++ builds expose a changed OpenCL handle type at L2 | Reference and by-value contracts, property removal and incompatibility, and changed descriptor return types |
+| Runtime classes | DPC++ `queue` overload withdrawal at L2. A real event-dependent USM copy wrapper loses its event parameter at L2 | Platform enumeration, device selectors and aspects, context compatibility, queue properties, event status and profiling |
+| Data access and storage | L2 `multi_ptr` changes of parameter and return address space. The parameter witness uses a real local accessor | Address-space conversions and decoration, host allocation, buffer requirements, accessor modes and targets, image and sampler types, shared host memory and synchronization |
+| Unified shared memory | L2 compile witness for withdrawal of an event dependency | Allocation kinds, allocation capabilities, pointer queries, and memory lifetime across queue and context boundaries |
+| Parallelism, command groups, and handler | L2 compile witness for reduction identity. L0 launch witnesses for work-group size and rank and named kernel lookup | Range and item types and dimension changes, reducer types and initialization, command dependencies, hierarchical kernels, and handler overloads |
+| Specialization constants | L0 DPC++ snapshots for changed size and default and synthetic removal evidence | Real removal and set/get behavior in kernel bundles, additional types and specialization-specific identity checks |
+| Host tasks | Pending | Host task and `interop_handle` signature, dependency, and backend changes |
+| Kernel bundles | L0 execution witnesses for `kernel_id` lookup and direct launch with scalar and record arguments | Bundle state transitions, queries and compatibility, join/build/link, fixed-function kernels, and device-image queries |
+| Defining kernels and device copyability | L0 named and unnamed kernel identity, scalar and by-value argument widths in SPIR-V and native CPU/GPU metadata | Named function objects, explicit device-copyable specializations, additional accessor and aggregate captures, and argument categories with incomplete metadata |
+| Error handling | Pending | Asynchronous handler signatures, error codes and categories, and delivery at synchronization points |
+| Data types and stream | Pending | `half`, vector widths and swizzles, `marray` dimensions, stream sizes and capabilities, and host/device availability |
+| Synchronization and atomics | Pending | Barrier and fence semantics, `atomic_ref` type/address space/order/scope, device events, and deprecated atomics |
+| Built-ins | L2 compile witness for group algorithm withdrawal in both public and device-only headers | Group and subgroup constraints, function objects, and math, integer, common, geometric, and relational built-ins |
+| Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. L4 parses host and device contexts across DPC++ drivers | Unverified kernel attributes, language restrictions and diagnostics, address-space deduction, frontend arguments, targets, and separate-compilation configurations |
+| Feature sets and OpenCL backend | OpenCL CPU launches and OpenCL native handle type witness | Reduced feature sets, OpenCL object ownership and bundle interop, and offline linking with OpenCL C |
+
+Track implementation contracts alongside the core matrix. DPC++ image
+containers, Intel native AOT payloads, AdaptiveCpp HCF, PI/UR adapters, and
+`sycl_ext_oneapi_*` extensions have their own formats and feature gates.
+The ledger and the real-compiler lane cover the specific edits above.
+Additional accelerator backends, non-x86 hosts, and unverified feature
+and compiler combinations remain open.
 
 The Intel GPU AOT edit builds PVC and BMG images with `ocloc`. Widening a
 named kernel's scalar capture from 32 to 64 bits gives one finding for each
