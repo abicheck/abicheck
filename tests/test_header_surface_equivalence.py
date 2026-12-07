@@ -169,12 +169,15 @@ _MISSING_INCLUDE = re.compile(r"fatal error: '([^']+)' file not found")
 def _missing_system_include(
     backend: HeaderAstBackend, header: Path, exc: SnapshotError
 ) -> bool:
-    """Whether *exc* is clang failing on an include the case does not ship."""
+    """Whether *exc* is clang missing a C++ standard library header."""
     if backend.name != "clang":
         return False
     missing = _MISSING_INCLUDE.findall(str(exc))
-    return bool(missing) and not any(
-        Path(name).is_absolute() or (header.parent / name).exists() for name in missing
+    # C++ standard library headers are extensionless (<vector>); a missing
+    # "x.h" may be the case's own header and must fail.
+    return bool(missing) and all(
+        "/" not in name and "." not in name and not (header.parent / name).exists()
+        for name in missing
     )
 
 
