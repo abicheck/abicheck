@@ -325,6 +325,33 @@ python -m abiforge.run.inline_storage_options /tmp/inline-storage-full.json
 python -m abiforge.run.inline_storage_options /tmp/inline-storage-compact.json --compact
 ```
 
+### Driver stage selection
+
+The reference supplies a shared-library link request and checks all 65
+ordered subsets of `-E`, `-S`, `-c` and `-fsyntax-only`, with each option
+present at most once. Each invocation sees both valid C++ and C++ whose
+preprocessing tokens are valid but whose syntax the compiler rejects.
+
+| Representative | Valid source output | Malformed source output | Reference flag orders |
+|---|---|---|---:|
+| `-E` | Preprocessed text | Preprocessed text | 49 |
+| `-fsyntax-only` | No artifact, success | Rejected | 11 |
+| `-S` | Assembly | Rejected | 3 |
+| `-c` | Relocatable ELF | Rejected | 1 |
+| Shared link with no stop option | Shared ELF | Rejected | 1 |
+
+The listed order is GCC's precedence for this fixture regardless of
+argument order. The runner continues every emitted valid intermediate to
+a shared ELF, then runs the frozen client and checks the ABI verdict.
+All 54 valid-source invocations that emit artifacts reach the same client result and
+`NO_CHANGE` verdict after continuation. Five profiles are necessary for
+the five distinct initial results. The compact run rebuilds one of each.
+
+```sh
+python -m abiforge.run.compiler_driver_stages /tmp/driver-stages-full.json
+python -m abiforge.run.compiler_driver_stages /tmp/driver-stages-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -337,18 +364,18 @@ and target, then runs the interaction references. Each interaction entry
 links a concrete option value to the replacement profiles that used it.
 Help groups can overlap. The report counts each spelling once in its totals.
 
-For GCC 14.2.0 on `x86_64-linux-gnu`, 256 of 1,889 spellings carry fixture
+For GCC 14.2.0 on `x86_64-linux-gnu`, 260 of 1,889 spellings carry fixture
 evidence. The archived single-factor trials account for 246 and the
-interactions add ten. Another 18 spellings are terminal driver queries
+interactions add fourteen. Another 18 spellings are terminal driver queries
 in the direct replacement command. For each query the runner supplies both
 valid C++ and a translation unit with `#error` and checks that neither
-invocation produces a library or reaches the `#error`. The untreated 1,615
+invocation produces a library or reaches the `#error`. The untreated 1,611
 spellings stay visible by spelling and help group.
 
-With `--abi-values`, the 1,260-build reference adds `-Wabi=` for 257
-spellings with fixture evidence, 18 terminal queries and 1,614 unresolved
-spellings. Adding `--prefix-maps` reports 261 spellings with fixture evidence,
-18 terminal queries and 1,610 unresolved spellings. Each measurement applies
+With `--abi-values`, the 1,260-build reference adds `-Wabi=` for 261
+spellings with fixture evidence, 18 terminal queries and 1,610 unresolved
+spellings. Adding `--prefix-maps` reports 265 spellings with fixture evidence,
+18 terminal queries and 1,606 unresolved spellings. Each measurement applies
 to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux

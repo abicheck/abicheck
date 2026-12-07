@@ -15,6 +15,7 @@ from typing import Any
 
 from abiforge.model.compiler_inventory import option_inventory
 from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_queries
+from abiforge.run.compiler_driver_stages import replay as replay_driver_stages
 from abiforge.run.compiler_option_interactions import (
     native_gcc,
     replay as replay_aliases,
@@ -35,6 +36,7 @@ _CAMPAIGNS: dict[str, Callable[[Path, str], dict[str, Any]]] = {
     "gcc-warning-precedence": replay_warnings,
     "gcc-machine-abi": replay_machine_abi,
     "gcc-inline-storage": replay_inline_storage,
+    "gcc-driver-stages": replay_driver_stages,
 }
 
 
