@@ -20,6 +20,7 @@ from abiforge.model.compiler_page_probes import (
     GUARD_VALUES,
     INTERVAL,
     INTERVAL_VALUES,
+    NO_CLASH,
     Profile,
     minimum_cover,
 )
@@ -93,6 +94,9 @@ def _command(work: Path, cc: str, profile: Profile) -> list[str]:
         "-std=c11",
         "-O2",
         "-fPIC",
+        "-fcf-protection=none",
+        "-fno-stack-protector",
+        NO_CLASH,
         "-gdwarf-5",
         "-gno-record-gcc-switches",
         f"-fdebug-prefix-map={work}=/abiforge/page-probes",

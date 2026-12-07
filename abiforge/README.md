@@ -1033,6 +1033,9 @@ fixture checks ordinary calls and layout evidence.
 
 The 162-profile slim LTO reference crosses nine ordered input
 sequences for each translation unit with ordinary and checked links.
+The fixture pins the empty selector sequence to `-fcf-protection=none`
+on every GCC build. The empty sequence and explicit `none` serialize
+identically, as do the bare selector and explicit `full`.
 It compares exact serialized option sections, the GCC linker plugin
 invocation, final GNU properties, and the exact linked ELF. Input
 object hashes stay in the receipt as provenance because GCC embeds
@@ -1051,7 +1054,7 @@ comparison reports the addition of the IBT property with equal
 layouts as `COMPATIBLE`, and both reordered field offsets as
 `BREAKING`. The native schedules reduce 499 profiles to 32 with
 compiler settings and 12 with artifacts and outcomes. The LTO
-schedules reduce 162 to 128 with compiler inputs and 26 with exact
+schedules reduce 162 to 98 with compiler inputs and 26 with exact
 linked ELF and outcomes. Independently built representatives match
 every reference row in their projection and differ pairwise.
 

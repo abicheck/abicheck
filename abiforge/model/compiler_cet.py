@@ -128,8 +128,8 @@ class LtoProfile:
             return None
         # lto-wrapper uses the first stored selector from the first input
         # to check each stored selector in the subsequent input.
-        first = (self.serialized(self.first) or (NONE,))[0]
-        for flag in self.serialized(self.second) or (NONE,):
+        first = self.serialized(self.first)[0]
+        for flag in self.serialized(self.second):
             if flag != first:
                 return first.split("=", 1)[1], flag.split("=", 1)[1]
         return None
@@ -140,7 +140,7 @@ class LtoProfile:
 
     @staticmethod
     def serialized(flags: tuple[str, ...]) -> tuple[str, ...]:
-        return tuple(FULL if flag == CF else flag for flag in flags)
+        return tuple(FULL if flag == CF else flag for flag in flags) or (NONE,)
 
     @property
     def joint_key(self) -> tuple[object, ...]:

@@ -155,6 +155,7 @@ def provider_compile_flags(
         "-std=c++17",
         "-g2",
         "-gno-record-gcc-switches",
+        "-fcf-protection=none",
         f"-fdebug-prefix-map={work}=/abiforge/location-views",
         *flags,
         "-fPIC",

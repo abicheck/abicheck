@@ -179,6 +179,8 @@ def _command(work: Path, cc: str, profile: Profile) -> list[str]:
         "-std=c11",
         "-O2",
         "-fPIC",
+        "-fno-stack-protector",
+        "-fno-stack-clash-protection",
         "-gdwarf-5",
         "-gno-record-gcc-switches",
         f"-fdebug-prefix-map={work}=/abiforge/stack-segments",

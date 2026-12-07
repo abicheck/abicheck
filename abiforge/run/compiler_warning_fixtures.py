@@ -13,6 +13,14 @@ from abiforge.run.compiler_multilib import LIBRARY, inspect_provider, shared_fla
 from abiforge.run.compiler_option_interactions import dynamic_symbols
 from abiforge.run.single_factors import run
 
+# Warning probes control their own compiler flags and link selected imports.
+# Distro defaults can add CET notes and libc calls outside that domain.
+WARNING_FIXTURE_FLAGS = (
+    "-fcf-protection=none",
+    "-fno-stack-protector",
+    "-U_FORTIFY_SOURCE",
+)
+
 
 class _WarningProfile(Protocol):
     @property
@@ -53,6 +61,7 @@ def compile_warning_source(
             "-m64",
             "-x",
             profile.language,
+            *WARNING_FIXTURE_FLAGS,
             *profile.flags,
             "-fdiagnostics-format=json",
             "-fPIC",

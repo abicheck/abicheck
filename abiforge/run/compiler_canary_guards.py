@@ -119,6 +119,7 @@ def _command(work: Path, cc: str, profile: Profile) -> list[str]:
         "-std=c11",
         "-O2",
         "-fPIC",
+        "-fno-stack-protector",
         "-gdwarf-5",
         "-gno-record-gcc-switches",
         "-fno-ident",

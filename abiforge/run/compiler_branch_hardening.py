@@ -120,6 +120,7 @@ def _command(work: Path, cc: str, profile: Profile) -> list[str]:
         "-gdwarf-5",
         "-gno-record-gcc-switches",
         "-fno-diagnostics-show-caret",
+        "-fcf-protection=none",
         f"-fdebug-prefix-map={work}=/abiforge/branch-hardening",
         *profile.flags,
     ]

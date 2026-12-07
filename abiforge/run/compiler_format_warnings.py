@@ -23,6 +23,7 @@ from abiforge.run.compiler_multilib import (
 )
 from abiforge.run.compiler_observation_schedules import measure_schedule
 from abiforge.run.compiler_option_interactions import dynamic_symbols, native_gcc
+from abiforge.run.compiler_warning_fixtures import WARNING_FIXTURE_FLAGS
 from abiforge.run.single_factors import run
 
 # The declarations and calls are compile-only witnesses. The provider and
@@ -87,6 +88,9 @@ int main(void) {
 }
 """
 _EXPORTS = {SYMBOL, "format_score"}
+# Some GCC builds inject format warnings through driver specs. The empty
+# expansion lets GCC resolve the supplied bundles and selectors on their own.
+_SPECS = "*distro_defaults:\n%{Wformat:}\n\n"
 
 
 def _digest(path: Path) -> str:
@@ -108,6 +112,8 @@ def _compile(
             "-m64",
             "-x",
             profile.language,
+            "-specs=warning-baseline.specs",
+            *WARNING_FIXTURE_FLAGS,
             *profile.flags,
             "-fdiagnostics-format=json",
             "-fPIC",
@@ -318,6 +324,7 @@ def replay(
         )
     work = work.resolve()
     prepare_fixture(work)
+    (work / "warning-baseline.specs").write_text(_SPECS)
     provider = work / "provider.c"
     provider.write_text(provider.read_text() + _FORMATTER)
     (work / "format.c").write_text(_PROBE)

@@ -118,6 +118,12 @@ def _command(work: Path, cc: str, flags: tuple[str, ...]) -> list[str]:
         "-gno-record-gcc-switches",
         "-fno-diagnostics-show-caret",
         f"-fdebug-prefix-map={work}=/abiforge/cet",
+        # Pin the implicit baseline without altering explicit LTO selectors.
+        *(
+            (NONE,)
+            if not any(flag == CF or flag.startswith(CF + "=") for flag in flags)
+            else ()
+        ),
         *flags,
     ]
 
@@ -306,7 +312,7 @@ def _compile_lto(
             if item.name.startswith(".gnu.lto_")
         )
     cet = tuple(flag for flag in opts if flag.startswith(CF + "="))
-    expected = LtoProfile.serialized(flags) or (NONE,)
+    expected = LtoProfile.serialized(flags)
     if cet != expected:
         raise ValueError(f"{obj}: serialized CET options {cet} differ from {expected}")
     macros = _macros(work, cc, flags)

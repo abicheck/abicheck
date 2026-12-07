@@ -143,6 +143,8 @@ def _compiler_flags(work: Path, cc: str, profile: Profile) -> list[str]:
     return [
         cc,
         "-m64",
+        "-fno-stack-protector",
+        "-fno-stack-clash-protection",
         *profile.flags,
         "-x",
         "c",

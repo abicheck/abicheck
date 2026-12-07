@@ -35,7 +35,7 @@ def test_cet_profiles_follow_accumulated_bits_and_ordered_lto_inputs():
     assert len(LTO_PROFILES) == len(set(LTO_PROFILES)) == 162
     assert len(set(native_cover().values())) == 32
     assert len(set(native_cover(artifacts_only=True).values())) == 12
-    assert len(set(lto_cover().values())) == 128
+    assert len(set(lto_cover().values())) == 98
     assert len(set(lto_cover(artifacts_only=True).values())) == 26
     assert (
         NativeProfile((BRANCH, RETURN)).bits
@@ -56,6 +56,7 @@ def test_cet_profiles_follow_accumulated_bits_and_ordered_lto_inputs():
         LtoProfile((CF,), (FULL,), True).joint_key
         == LtoProfile((FULL,), (FULL,), True).joint_key
     )
+    assert LtoProfile().joint_key == LtoProfile((NONE,), (NONE,)).joint_key
     assert LtoProfile((BRANCH,), (RETURN,), True).rejects
     assert not LtoProfile((BRANCH,), (RETURN,)).rejects
     assert LtoProfile((FULL,), (BRANCH, RETURN), True).mismatch == ("full", "branch")
@@ -79,7 +80,7 @@ def _verify(work: Path, cc: str, *, lto: bool):
     joint = replay(work / "compiler schedule", cc, lto=lto, compact=True)
     artifacts = replay(work / "artifact schedule", cc, lto=lto, artifacts_only=True)
     assert [len(report["rows"]) for report in (reference, joint, artifacts)] == (
-        [162, 128, 26] if lto else [499, 32, 12]
+        [162, 98, 26] if lto else [499, 32, 12]
     )
     assert reference["controls"] == joint["controls"] == artifacts["controls"]
     assert reference["certificate"] == joint["certificate"] == artifacts["certificate"]
