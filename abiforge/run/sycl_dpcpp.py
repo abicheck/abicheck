@@ -339,6 +339,35 @@ def _interop(native: str, obj: str) -> dict[str, str]:
     }
 
 
+def _host_task(*, interop: bool) -> dict[str, str]:
+    handle = ", sycl::interop_handle" if interop else ""
+    signature = (
+        "void schedule_host_task(sycl::queue &q, float *p, "
+        f"void (*task)(float *{handle}))"
+    )
+    callback = (
+        "[=](interop_handle handle) { task(p, handle); }"
+        if interop
+        else "[=] { task(p); }"
+    )
+    return {
+        "api": "namespace sycl { inline namespace _V1 { class interop_handle; }}\n"
+        + signature
+        + ";",
+        "extra": _EXPORT
+        + "\n"
+        + signature
+        + f""" {{
+  auto predecessor = q.single_task([=] {{ p[0] = 61; }});
+  q.submit([&](handler &h) {{
+    h.depends_on(predecessor);
+    h.host_task({callback});
+  }}).wait_and_throw();
+}}
+""",
+    }
+
+
 _BASE_EDITS: tuple[SyclEdit, ...] = (
     SyclEdit(
         "aspect_required",
@@ -651,6 +680,26 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         frozenset(),
         headers=True,
         also=frozenset({"func_return_changed"}),
+    ),
+    SyclEdit(
+        "host_task_interop_callback_removed",
+        _host_task(interop=True),
+        _host_task(interop=False),
+        "the public host-task callback loses the interop handle it previously "
+        "used to query its native queue",
+        frozenset(),
+        headers=True,
+        also=frozenset({"func_params_changed"}),
+        consumer="fails",
+        consumer_error="undefined symbol: _Z18schedule_host_task",
+        consumer_check="""
+    schedule_host_task(q, p, [](float *v, sycl::interop_handle handle) {
+      if (handle.get_backend() == sycl::backend::opencl &&
+          handle.get_native_queue<sycl::backend::opencl>() != nullptr &&
+          v[0] == 61) v[0] = 62;
+    });
+    if (p[0] != 62) return 2;
+""",
     ),
     SyclEdit(
         "queue_overloads_withdrawn",
