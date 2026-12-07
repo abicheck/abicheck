@@ -457,12 +457,18 @@ def test_castxml_clang_side_pass_parses_for_the_binarys_abi(
             gcc_path=None,
             gcc_prefix=None,
             gcc_options=None,
-            gcc_option_tokens=("-DX",),
+            gcc_option_tokens=abi_target.compile_binary_abi_tokens(
+                "c++",
+                gcc_path=None,
+                gcc_prefix=None,
+                gcc_options=None,
+                tokens=("-DX",),
+                exported={"_ZN1C4safeEv"},
+            ),
             sysroot=None,
             nostdinc=False,
             lang=None,
             extra_hash_dirs=(),
-            exported_symbols=frozenset({"_ZN1C4safeEv"}),
         )
         assert seen[-1] == expected, default
     assert len(seen) == len(cases)

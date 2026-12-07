@@ -298,7 +298,6 @@ def _join(monkeypatch: pytest.MonkeyPatch, store: _FakeStore, calls: list[int]):
         nostdinc=False,
         lang=None,
         extra_hash_dirs=(),
-        exported_symbols=frozenset(),
     )
 
 
@@ -496,7 +495,6 @@ def test_clang_launch_failure_leaves_vectors_unresolved(
         nostdinc=False,
         lang=None,
         extra_hash_dirs=(),
-        exported_symbols=frozenset(),
     )
     # The vectors stay as castxml wrote them, on a copy that names the failed
     # join so the snapshot reads the gap instead of an empty clean spelling.

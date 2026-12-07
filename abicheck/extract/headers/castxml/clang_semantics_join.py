@@ -63,7 +63,6 @@ from ....model.file_revision import content_witness
 from ....model.language_standard import language_standard_year, last_language_standard
 from ....storage.ast_cache_location import ast_cache_store
 from ... import cache_dep_manifest
-from ..clang.abi_target import compile_binary_abi_tokens
 from ..clang.aggregate_designators import designator_orders
 from ..clang.ast_inner import ast_inner
 from ..clang.backend import clang_header_dump, parse_option_tokens
@@ -446,7 +445,6 @@ def join_clang_semantics(
     nostdinc: bool,
     lang: str | None,
     extra_hash_dirs: tuple[Path, ...],
-    exported_symbols: frozenset[str],
     resolved_lang_mode: str | None = None,
 ) -> Element:
     """Attach Clang's declaration facts. In C++20 and later an observed empty
@@ -481,9 +479,9 @@ def join_clang_semantics(
         or concept_header_scan(headers)
         or _spells_template([*headers, *map(Path, sorted(local_files))])
     )
-    # Exported record returns, parameters and typed callback arguments need
+    # Record returns, parameters and typed callback arguments need
     # Clang's call-triviality facts even without a template or noexcept clause.
-    from .return_by_value import has_exported_record_argument
+    from .return_by_value import has_record_argument
 
     # A traditional header constexpr function is implicitly inline. Reuse the
     # compiler join for inline declarations in the supplied public headers.
@@ -505,7 +503,7 @@ def join_clang_semantics(
             for el in root
         )
     )
-    wants_traits = cxx and has_exported_record_argument(root, exported_symbols)
+    wants_traits = cxx and has_record_argument(root)
     has_noexcept_types = (language_standard_year(edition) or 2017) >= 2017
     wants_callbacks = cxx and has_callback_parameters(
         root, local_ids, has_noexcept_types
@@ -582,15 +580,6 @@ def join_clang_semantics(
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
-            # Use the binary's C++ ABI as the primary clang parse does.
-            clang_tokens = compile_binary_abi_tokens(
-                compiler,
-                gcc_path=gcc_path,
-                gcc_prefix=gcc_prefix,
-                gcc_options=gcc_options,
-                tokens=gcc_option_tokens,
-                exported=exported_symbols,
-            )
             clang_root, _kind, _force_cpp = clang_header_dump(
                 headers,
                 extra_includes,
@@ -598,13 +587,12 @@ def join_clang_semantics(
                 gcc_path=gcc_path,
                 gcc_prefix=gcc_prefix,
                 gcc_options=gcc_options,
-                gcc_option_tokens=clang_tokens,
+                gcc_option_tokens=gcc_option_tokens,
                 sysroot=sysroot,
                 nostdinc=nostdinc,
                 lang=lang,
                 resolved_lang_mode=resolved_lang_mode,
                 extra_hash_dirs=extra_hash_dirs,
-                exported_symbols=exported_symbols,
             )
     except (SnapshotError, OSError) as exc:
         log.warning(
@@ -626,7 +614,7 @@ def join_clang_semantics(
     literal_values = clang_root.get(VALUES_KEY, {})
     target_triple = None
     if deduced_targets or wants_callbacks:
-        target_triple = explicit_target_triple(gcc_options, clang_tokens) or (
+        target_triple = explicit_target_triple(gcc_options, gcc_option_tokens) or (
             probe_target_triple(compiler, gcc_path, gcc_prefix, ())
         )
     deduced_returns = clang_deduced_returns(clang_root, deduced_targets, target_triple)

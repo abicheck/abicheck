@@ -12,7 +12,10 @@ used by both backends. Step 3 is implemented: the B decision is one rule
 `exported_cxx_files` splitting castxml's C++-file evidence into its header
 part and its export part); the castxml parsers record both spelling
 outcomes and the identity each implies, and `rebind_fields()` re-decides
-B then A from a neutral surface under the harness. Steps 4–7 are open.
+B then A from a neutral surface under the harness. Step 4 is implemented.
+The compiler inputs resolve the parse class before observation, and the
+in-request observation key includes it. CastXML's supplementary Clang
+passes receive the resolved language and target options. Steps 5–7 are open.
 Builds on ADR-061 (responsibility packages), ADR-063 (one model, any
 cardinality) and ADR-067 (record before disposing).
 
@@ -142,8 +145,10 @@ today, once the join runs, `castxml/records.py` stores `trivial_for_calls`
 on every record it resolves, not only on exported functions' arguments.
 The surface keeps exactly that, and `bind()` applies no export-only
 retention. Where the join now runs for a member that would have skipped
-it, the extra traits are a D4 difference to be documented. The join then runs once per surface instead of being
-skipped per member, so the cost moves from N members to one surface.
+it, the extra traits are a D4 correction recorded by extractor generation
+138 and tested by `test_castxml_call_traits_do_not_require_an_exported_record_slot`.
+A re-dump can add previously unobserved traits to records resolved by the
+join. The join then runs once per surface.
 
 ### D3. Storage and reuse
 

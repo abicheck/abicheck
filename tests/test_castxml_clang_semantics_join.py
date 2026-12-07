@@ -262,7 +262,6 @@ def test_a_c_parse_that_spells_no_alignment_is_never_joined(tmp_path: Path) -> N
         root, "k", headers=[header], extra_includes=[], compiler="cc",
         gcc_path=None, gcc_prefix=None, gcc_options=None, gcc_option_tokens=(),
         sysroot=None, nostdinc=False, lang="c", extra_hash_dirs=(),
-        exported_symbols=frozenset(),
     )  # fmt: skip
     assert out is root and out.get(SEMANTICS_ATTR) is None
 
@@ -437,7 +436,7 @@ def test_call_traits_join_only_when_the_slot_can_use_it(layout, argument, needs_
     from defusedxml.ElementTree import fromstring
 
     from abicheck.extract.headers.castxml.return_by_value import (
-        has_exported_record_argument,
+        has_record_argument,
     )
 
     root = fromstring(
@@ -446,7 +445,7 @@ def test_call_traits_join_only_when_the_slot_can_use_it(layout, argument, needs_
         + ('<Argument type="r"/>' if argument else "")
         + "</Function></CastXML>"
     )
-    assert has_exported_record_argument(root, frozenset({"api"})) is needs_traits
+    assert has_record_argument(root) is needs_traits
 
 
 def test_castxml_callable_alias_join_requires_one_scoped_target() -> None:
