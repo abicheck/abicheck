@@ -293,8 +293,8 @@
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
     "fingerprint": "5b8e62e3f0242e2ec017c0d2d2755a19befb5ec3e5da8f10376aaa327e67d8ac",
-    "generation": 134,
-    "reason": "ADR-097 step 1: header surface seam and equivalence harness"
+    "generation": 135,
+    "reason": "ADR-097 step 1: clang neutral surface keeps probe-confirmed enum underlying types"
   },
   "resolver": {
     "files": {

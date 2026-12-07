@@ -35,7 +35,7 @@ from abicheck.storage.generation_spelling_types import is_placeholder_reason
 # (axis, the value the hand-bumped literal held before the ledger, the head
 # accessor). These are the numbers stamped into packages today.
 _TODAY_HEADS = [
-    pytest.param(GenerationAxis.EXTRACTOR, 134, EXTRACTOR_GENERATION, id="extractor"),
+    pytest.param(GenerationAxis.EXTRACTOR, 135, EXTRACTOR_GENERATION, id="extractor"),
     pytest.param(GenerationAxis.RESOLVER, 6, RESOLVER_GENERATION, id="resolver"),
     pytest.param(GenerationAxis.SOURCE, 22, SOURCE_GENERATION, id="source"),
 ]
@@ -82,8 +82,8 @@ def test_fixed_axis_constants_are_unchanged(
 
 
 def test_this_build_generations_matches_today() -> None:
-    assert this_build_generations() == (134, 6, UNSTATED_GENERATION)
-    assert this_build_generations(carries_source_facts=True) == (134, 6, 22)
+    assert this_build_generations() == (135, 6, UNSTATED_GENERATION)
+    assert this_build_generations(carries_source_facts=True) == (135, 6, 22)
 
 
 def test_extractor_steps_are_contiguous_from_one() -> None:
