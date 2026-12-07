@@ -163,6 +163,26 @@ def _assert_equivalent(
         )
 
 
+#: The C++ standard library headers (C++23); clang on a host without a C++
+#: standard library cannot find them. Any other missing include fails.
+_CXX_STANDARD_HEADERS = frozenset(
+    """
+    algorithm any array atomic barrier bit bitset cassert cctype cerrno cfenv
+    cfloat charconv chrono cinttypes climits clocale cmath codecvt compare
+    complex concepts condition_variable coroutine csetjmp csignal cstdarg
+    cstddef cstdint cstdio cstdlib cstring ctime cuchar cwchar cwctype deque
+    exception execution expected filesystem flat_map flat_set format
+    forward_list fstream functional future generator initializer_list iomanip
+    ios iosfwd iostream istream iterator latch limits list locale map mdspan
+    memory memory_resource mutex new numbers numeric optional ostream print
+    queue random ranges ratio regex scoped_allocator semaphore set
+    shared_mutex source_location span spanstream sstream stack stacktrace
+    stdexcept stdfloat stop_token streambuf string string_view strstream
+    syncstream system_error thread tuple type_traits typeindex typeinfo
+    unordered_map unordered_set utility valarray variant vector version
+    """.split()
+)
+
 _MISSING_INCLUDE = re.compile(r"fatal error: '([^']+)' file not found")
 
 
@@ -173,10 +193,8 @@ def _missing_system_include(
     if backend.name != "clang":
         return False
     missing = _MISSING_INCLUDE.findall(str(exc))
-    # C++ standard library headers are extensionless (<vector>); a missing
-    # "x.h" may be the case's own header and must fail.
     return bool(missing) and all(
-        "/" not in name and "." not in name and not (header.parent / name).exists()
+        name in _CXX_STANDARD_HEADERS and not (header.parent / name).exists()
         for name in missing
     )
 
@@ -247,6 +265,8 @@ def test_catalog_headers_bind_equivalently(header: Path, isolated_cache: None) -
         ("clang", "type_traits", True),
         ("clang", "v1_internal.h", False),
         ("clang", "detail/impl", False),
+        ("clang", "config", False),
+        ("clang", "memroy", False),
         ("clang", "/abs/vector", False),
         ("castxml", "vector", False),
     ],
@@ -271,7 +291,7 @@ def test_a_standard_header_name_the_case_ships_is_not_a_host_limit(
 ) -> None:
     from types import SimpleNamespace
 
-    (tmp_path / "config").write_text("")
-    error = SnapshotError("fatal error: 'config' file not found")
+    (tmp_path / "vector").write_text("")
+    error = SnapshotError("fatal error: 'vector' file not found")
     clang = SimpleNamespace(name="clang")
     assert not _missing_system_include(clang, tmp_path / "v1.h", error)  # type: ignore[arg-type]
