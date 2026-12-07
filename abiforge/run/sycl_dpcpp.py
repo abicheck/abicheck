@@ -146,7 +146,9 @@ _DG = (
 # the runtime builds the consumer's program).
 _CONSUMER = """#include <sycl/sycl.hpp>
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
+#include <exception>
 #include <string_view>
 #include "api.h"
 {import_decl}
@@ -379,6 +381,39 @@ def _host_task(*, interop: bool) -> dict[str, str]:
     h.host_task({callback});
   }}).wait_and_throw();
 }}
+""",
+    }
+
+
+def _async_error(*, exception_list: bool) -> dict[str, str]:
+    callback = "sycl::exception_list" if exception_list else "const sycl::exception &"
+    signature = f"void observe_async_error(void (*report)({callback}))"
+    queue = (
+        "  queue q(report);"
+        if exception_list
+        else """  queue q([report](sycl::exception_list errors) {
+    for (const auto &error : errors) {
+      try { std::rethrow_exception(error); }
+      catch (const sycl::exception &e) { report(e); }
+    }
+  });"""
+    )
+    return {
+        "api": "namespace sycl { inline namespace _V1 { class exception_list; class exception; }}\n"
+        + signature
+        + ";",
+        "extra": _EXPORT
+        + "\n"
+        + signature
+        + " {\n"
+        + queue
+        + """
+  q.submit([](handler &h) {
+    h.host_task([] {
+      throw sycl::exception(sycl::make_error_code(sycl::errc::runtime), "async contract error");
+    });
+  }).wait_and_throw();
+}
 """,
     }
 
@@ -739,6 +774,30 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
           v[0] == 61) v[0] = 62;
     });
     if (p[0] != 62) return 2;
+""",
+    ),
+    SyclEdit(
+        "async_handler_exception_list_replaced",
+        _async_error(exception_list=True),
+        _async_error(exception_list=False),
+        "the old callback consumes an exception list at event synchronization",
+        frozenset(),
+        headers=True,
+        also=frozenset({"func_params_changed"}),
+        consumer="fails",
+        consumer_error="undefined symbol: _Z19observe_async_error",
+        consumer_check="""
+    static std::atomic_bool saw{false};
+    observe_async_error([](sycl::exception_list errors) {
+      for (const auto &error : errors) {
+        try { std::rethrow_exception(error); }
+        catch (const sycl::exception &e) {
+          saw = e.code() == sycl::make_error_code(sycl::errc::runtime)
+                && std::string_view(e.what()).find("async contract error") != std::string_view::npos;
+        }
+      }
+    });
+    if (!saw.load()) return 2;
 """,
     ),
     SyclEdit(

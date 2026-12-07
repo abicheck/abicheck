@@ -147,7 +147,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Host tasks | L2 and frozen-client witnesses for removal of an `interop_handle` callback parameter. The host task follows a device event and queries its native OpenCL queue | Dependency changes, backend changes, and accessor requirements |
 | Kernel bundles | L0 execution witnesses for `kernel_id` lookup and direct launch with scalar and record arguments | Bundle state transitions, queries and compatibility, join/build/link, fixed-function kernels, and device-image queries |
 | Defining kernels and device copyability | L0 named and unnamed kernel identity, scalar and by-value argument widths in SPIR-V and native CPU/GPU metadata | Named function objects, explicit device-copyable specializations, additional accessor and aggregate captures, and argument categories with incomplete metadata |
-| Error handling | Pending | Asynchronous handler signatures, error codes and categories, and delivery at synchronization points |
+| Error handling | L2 and frozen-client witnesses for changing an asynchronous handler from an `exception_list` callback to a single-exception callback. The old handler observes `errc::runtime` at event synchronization | Additional error codes and categories, synchronous exceptions, and delivery at other synchronization points |
 | Data types and stream | Pending | `half`, vector widths and swizzles, `marray` dimensions, stream sizes and capabilities, and host/device availability |
 | Synchronization and atomics | L2 compile witnesses for `atomic_ref` default order and scope changes | Barrier and fence semantics, explicit atomic orders and scopes, `atomic_ref` value types and address spaces, device events, and deprecated atomics |
 | Built-ins | L2 compile witness for group algorithm withdrawal in both public and device-only headers | Group and subgroup constraints, function objects, and math, integer, common, geometric, and relational built-ins |
@@ -189,6 +189,12 @@ checks the predecessor's output, queries the native queue with an
 callback parameter type, which changes the exported C++ symbol and breaks
 the frozen client. The Khronos CTS host-task invocation and OpenCL interop
 cases pass on the same toolchain. The CUDA case is skipped on this device.
+
+The asynchronous error-handling case throws from a host task and delivers
+the exception to the old client at `event::wait_and_throw`. The client checks
+the error category, code, and message. Changing the callback parameter breaks
+that client. Khronos CTS at `9cdbac28` passes `exception_handling` and
+`exceptions` on DPC++ with OpenCL CPU.
 
 The Intel GPU AOT edit builds PVC and BMG images with `ocloc`. Widening a
 named kernel's scalar capture from 32 to 64 bits gives one finding for each
