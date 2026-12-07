@@ -51,8 +51,8 @@ __all__ = [
     "suppress_dependency_exclusion",
 ]
 
-_PREDICATE: ContextVar[Callable[[str | None], bool] | None] = ContextVar(
-    "abicheck_dependency_exclusion_predicate", default=None
+_EXCLUSION: ContextVar[tuple[tuple[str, ...], Callable[[str | None], bool]] | None] = (
+    ContextVar("abicheck_dependency_exclusion", default=None)
 )
 
 
@@ -65,17 +65,25 @@ def dependency_exclusion_scope(
 
     *header_roots* must be the exact root set that call receives.
     """
-    token = _PREDICATE.set(dependency_header_predicate(header_roots))
+    roots = tuple(str(Path(root).resolve()) for root in header_roots or ())
+    token = _EXCLUSION.set((roots, dependency_header_predicate(header_roots)))
     try:
         yield
     finally:
-        _PREDICATE.reset(token)
+        _EXCLUSION.reset(token)
 
 
 def active_dependency_predicate() -> Callable[[str | None], bool] | None:
     """The in-scope ``is_dependency(source_header)`` predicate, or ``None``
     when no caller has declared that dependency scoping will run."""
-    return _PREDICATE.get()
+    context = _EXCLUSION.get()
+    return context[1] if context is not None else None
+
+
+def active_dependency_roots() -> tuple[str, ...] | None:
+    """The roots determining a cached observation's early declaration scope."""
+    context = _EXCLUSION.get()
+    return context[0] if context is not None else None
 
 
 @contextmanager
@@ -86,8 +94,8 @@ def suppress_dependency_exclusion() -> Iterator[None]:
     hand ``dumper_hybrid.merge_snapshots`` two legs that disagree about the
     dependency declarations it reconciles and backfills from.
     """
-    token = _PREDICATE.set(None)
+    token = _EXCLUSION.set(None)
     try:
         yield
     finally:
-        _PREDICATE.reset(token)
+        _EXCLUSION.reset(token)

@@ -50,6 +50,7 @@ from ..storage.header_ast_cache import ast_acquisition_active, run_ast_acquisiti
 from ..storage.header_observation_cache import load_or_observe
 from ..storage.tu_parse_store import content_key
 from . import cache_dep_manifest
+from .dependency_exclusion import active_dependency_roots
 from .header_ast_fields import (
     AST_SCOPE_ATTRIBUTES,
     HeaderAstFields,
@@ -85,6 +86,7 @@ class HeaderRebinding:
     binds_surface: bool = False
     observation_key: str | None = None
     effective_abi: CxxAbiTarget | None = None
+    observation_exports: ExportTable = NO_EXPORTS
 
     def rebind(self, exports: ExportTable) -> Any:
         parser = self.factory(exports)
@@ -97,7 +99,7 @@ class HeaderRebinding:
         return parser
 
     def neutral(self) -> Any:
-        return self.rebind(NO_EXPORTS)
+        return self.rebind(self.observation_exports)
 
 
 @dataclass(frozen=True, eq=False)
@@ -160,7 +162,9 @@ def _observe(parser: object, *, producer: str, publish: bool) -> HeaderSurface:
             parse_class,
             *(tuple(getattr(parser, a, ())) for a in AST_SCOPE_ATTRIBUTES[1:]),
             getattr(parser, "_target_triple", None),
-            tuple(getattr(parser, name) for name in rebinding.carried),
+            active_dependency_roots()
+            if rebinding.observation_exports.no_binary_evidence
+            else None,
         )
     )
     if rebinding.observation_key is not None:
