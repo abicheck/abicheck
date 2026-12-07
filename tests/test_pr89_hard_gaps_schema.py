@@ -21,6 +21,7 @@ from abicheck.checker import ChangeKind, Verdict, compare
 from abicheck.checker_policy import API_BREAK_KINDS, BREAKING_KINDS
 from abicheck.elf_metadata import ElfMetadata, ElfSymbol, SymbolBinding, SymbolType
 from abicheck.model import AbiSnapshot, Function, Param, ParamKind, Visibility
+from abicheck.model.fact import Fact
 from abicheck.serialization import (
     SCHEMA_VERSION,
     load_snapshot,
@@ -381,6 +382,43 @@ class TestTemplateParamTypeChanged:
         )
         result = compare(old, new)
         assert ChangeKind.TEMPLATE_PARAM_TYPE_CHANGED not in _kinds(result)
+
+    @pytest.mark.parametrize(
+        ("old_export", "new_export", "verdict"),
+        [
+            (False, False, Verdict.API_BREAK),
+            (True, False, Verdict.BREAKING),
+            (False, True, Verdict.BREAKING),
+            (None, False, Verdict.BREAKING),
+            (False, None, Verdict.BREAKING),
+        ],
+    )
+    def test_template_parameter_change_uses_export_evidence(
+        self, old_export: bool | None, new_export: bool | None, verdict: Verdict
+    ) -> None:
+        def side(inner_type: str, exported: bool | None) -> AbiSnapshot:
+            func = self._make_func_with_vec_param("process", "process", inner_type)
+            func.binary_exported_fact = (
+                Fact.present(exported, producer="test_export_table")
+                if exported is not None
+                else Fact.not_collected("test_export_table")
+            )
+            return _snap(functions=[func])
+
+        result = compare(side("int", old_export), side("double", new_export))
+        (change,) = [
+            c
+            for c in result.changes
+            if c.kind is ChangeKind.TEMPLATE_PARAM_TYPE_CHANGED
+        ]
+        assert result.verdict is verdict
+        if verdict is Verdict.API_BREAK:
+            assert change.effective_verdict is Verdict.API_BREAK
+            assert (
+                change.modulation_rule == "template_param_type.unexported_declaration"
+            )
+        else:
+            assert change.effective_verdict is None
 
     def test_fires_even_for_a_layout_equivalent_non_type_argument_change(self) -> None:
         """Fires on a same-layout instantiation pair too (Codex review, PR #882).

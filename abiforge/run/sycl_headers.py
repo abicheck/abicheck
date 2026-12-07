@@ -17,6 +17,7 @@ from abiforge.run.sycl_toolchains import SyclToolchain, record
 
 _PARAMS = "header_only_function_params_changed"
 _REMOVED = "inline_function_removed"
+_TEMPLATE_PARAM = "template_param_type_changed"
 
 _REDUCTION = """template <class Buffer, class Handler, class Op>
 inline auto make_reduction(Buffer &buffer, Handler &h, Op op) {
@@ -34,6 +35,25 @@ inline auto copy_after(Queue &q, int *dst, const int *src, const Event &done) {
 }
 """
 
+# Use the DPC++ enum values with forward declarations so this fixture's
+# public AST stays small. The client instantiates it with the SDK's types.
+_MULTI_PTR = """namespace sycl { inline namespace _V1 {
+namespace access {
+enum class address_space : int;
+enum class decorated : int;
+}
+template <class T, access::address_space Space, access::decorated Decorated>
+class multi_ptr;
+}}
+
+template <class T>
+inline T load_sample(sycl::multi_ptr<T,
+        static_cast<sycl::access::address_space>(SPACE),
+        static_cast<sycl::access::decorated>(0)> ptr) {
+    return *ptr;
+}
+"""
+
 
 @dataclass(frozen=True)
 class SyclHeaderEdit:
@@ -42,7 +62,7 @@ class SyclHeaderEdit:
     old: str
     new: str
     client: str
-    expected: str | None
+    expected: tuple[str, ...]
     updated_call: tuple[str, str] | None = None
     device_only: bool = False
 
@@ -66,7 +86,7 @@ void sum(sycl::queue &q, sycl::buffer<int> &buffer) {
     });
 }
 """,
-        _PARAMS,
+        (_PARAMS,),
         (
             "make_reduction(buffer, h, sycl::plus<int>{})",
             "make_reduction(buffer, h, sycl::plus<int>{}, 0)",
@@ -85,7 +105,7 @@ void fold(sycl::queue &q, int *result) {
     });
 }
 """,
-        _REMOVED,
+        (_REMOVED,),
     ),
     SyclHeaderEdit(
         "device_only_group_algorithm_withdrawn",
@@ -104,8 +124,31 @@ void fold(sycl::queue &q, int *result) {
     });
 }
 """,
-        _REMOVED,
+        (_REMOVED,),
         device_only=True,
+    ),
+    SyclHeaderEdit(
+        "multi_ptr_address_space_changed",
+        "load_sample",
+        _MULTI_PTR.replace("SPACE", "1"),  # global_space
+        _MULTI_PTR.replace("SPACE", "3"),  # local_space
+        """
+void load(sycl::queue &q, int *in, int *out) {
+    q.submit([&](sycl::handler &h) {
+        sycl::local_accessor<int, 1> local(sycl::range<1>(1), h);
+        h.parallel_for(sycl::nd_range<1>(1, 1), [=](sycl::nd_item<1>) {
+            auto global_ptr = sycl::address_space_cast<
+                sycl::access::address_space::global_space,
+                sycl::access::decorated::no>(in);
+            auto local_ptr = local.get_multi_ptr<sycl::access::decorated::no>();
+            *local_ptr = *global_ptr;
+            *out = load_sample(global_ptr);
+        });
+    });
+}
+""",
+        (_PARAMS, _TEMPLATE_PARAM),
+        ("load_sample(global_ptr)", "load_sample(local_ptr)"),
     ),
     SyclHeaderEdit(
         "event_dependent_usm_copy_withdrawn",
@@ -121,7 +164,7 @@ void copy(sycl::queue &q, int *dst, const int *src, const sycl::event &done) {
     copy_after(q, dst, src, done);
 }
 """,
-        _PARAMS,
+        (_PARAMS,),
         ("copy_after(q, dst, src, done)", "copy_after(q, dst, src)"),
     ),
     SyclHeaderEdit(
@@ -134,7 +177,7 @@ void copy(sycl::queue &q, int *dst, const int *src, const sycl::event &done) {
     copy_after(q, dst, src, done);
 }
 """,
-        None,
+        (),
     ),
 )
 
@@ -163,7 +206,7 @@ def judge_header(
     if built.returncode:
         return [f"provider failed to build: {built.stderr[-2000:]}"]
 
-    expected = {edit.expected} if edit.expected else set()
+    expected = set(edit.expected)
     accepts = {"old": True, "new": not expected}
     contexts = ("host", "device") if edit.device_only else ("host",)
     snapshots = {context: {} for context in contexts}

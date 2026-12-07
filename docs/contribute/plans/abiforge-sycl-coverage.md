@@ -81,6 +81,12 @@ The checker judges these edits at L2 using the existing C++ findings
 `header_only_function_params_changed` and `inline_function_removed`.
 The device-only group algorithm case exercises the device header projection
 and checks that the host projection stays clean.
+The `multi_ptr` case changes the parameter's address space from global to
+local. DPC++ rejects the old client against the edited header and compiles
+the client adapted to the local accessor. The checker reports `API_BREAK`
+and retains the old and new template arguments in the finding. The
+provider's export table confirms the declaration is header-only in both
+versions.
 
 The L4 campaign in `abiforge/run/sycl_source.py` replays a real DPC++
 compile database and compares saved snapshots. A compiler oracle checks
@@ -119,7 +125,7 @@ and the checker evidence level recorded.
 | Area | Remaining coverage |
 |---|---|
 | Kernel compilation | L4 replay with frontend forwarding beyond joined macro options and on additional accelerator targets, unsupported CPU AOT and Zebin argument categories, additional native device formats, and further kernel attributes and launch properties |
-| Device memory and synchronization | Address spaces, `multi_ptr`, atomic order and scope, barriers and fences, local and image accessors, and USM capability variants |
+| Device memory and synchronization | Further address-space and `multi_ptr` contracts, atomic order and scope, barriers and fences, local and image accessors, and USM capability variants |
 | Host and command-group APIs | Device selection, queue properties, asynchronous error handlers, host tasks, and dependency-graph changes beyond event-dependent USM copies |
 | Device library and templates | Built-ins, vector and `marray` operations, additional group and subgroup algorithms, and kernel bundle transitions |
 | Runtime and build configurations | Wider AdaptiveCpp coverage, accelerator backends, non-x86 hosts, and the remaining compiler option combinations below |

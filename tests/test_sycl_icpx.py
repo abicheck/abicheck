@@ -49,7 +49,7 @@ def test_header_only_sycl_clients(tmp_path, toolchain, edit):
         record(
             toolchain,
             edit.name,
-            expected=filter(None, [edit.expected]),
+            expected=edit.expected,
             unavailable=reason,
         )
         pytest.skip(reason)
