@@ -113,13 +113,34 @@ def test_properties_skip_unnamed_and_reject_bad_bounds():
     assert sp._properties(mem, BASE, BASE + 31) == []  # not whole records
 
 
-@pytest.mark.parametrize("raw", [b"", b"\x01\x02\0", b"\x80\0"])
+@pytest.mark.parametrize("raw", [b"", b"\x01\x02\0", b"\x80\0", b"unterminated"])
 def test_unprintable_or_empty_name_is_none(raw):
     assert _Mem(raw).cstr(BASE) is None
 
 
 def test_name_reads_up_to_the_terminator():
     assert _Mem(b"SYCL/x\0junk").cstr(BASE) == "SYCL/x"
+
+
+@pytest.mark.parametrize("layout", ["legacy", "versioned"])
+def test_registration_reader_recovers_names_without_optimization_records(layout):
+    # The fixture follows the two host entry structs from DPC++ compiler.hpp.
+    if layout == "legacy":
+        entry = struct.pack("<QQQii", 0, 0, 0, 0, 0)
+        name_offset = 8
+    else:
+        entry = struct.pack("<QHHI5Q", 0, 1, 8, 0, 0, 0, 0, 0, 0)
+        name_offset = 24
+    names = b"_ZTS1K\0_ZTS1L\0"
+    end = BASE + 2 * len(entry)
+    pointers = {BASE + name_offset: end, BASE + len(entry) + name_offset: end + 7}
+    assert sp._entry_names(_Mem(entry * 2 + names, pointers), BASE, end) == {
+        "_ZTS1K",
+        "_ZTS1L",
+    }
+    assert sp._entry_names(_Mem(entry * 2 + names, pointers), BASE, end - 1) is None
+    del pointers[BASE + len(entry) + name_offset]
+    assert sp._entry_names(_Mem(entry * 2 + names, pointers), BASE, end) is None
 
 
 @pytest.mark.parametrize(

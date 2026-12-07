@@ -89,7 +89,7 @@ def _host_only_single_pass(
     )
 
 
-def _driver_jobs(cmd: list[str]) -> list[list[str]] | None:
+def _driver_jobs(cmd: list[str], *, cwd: str | None = None) -> list[list[str]] | None:
     """The jobs *cmd* would run (``-###``), each as an argv; ``None`` when
     the driver cannot be asked."""
     from .._compiler_options import split_command_line
@@ -102,6 +102,7 @@ def _driver_jobs(cmd: list[str]) -> list[list[str]] | None:
             capture_output=True,
             text=True,
             input="",
+            cwd=cwd,
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -113,9 +114,16 @@ def _driver_jobs(cmd: list[str]) -> list[list[str]] | None:
             "-fsycl-host-only" in cmd
             and "unknown argument: '-fsycl-host-only'" in proc.stderr
         ):
-            ordinary = _driver_jobs([arg for arg in cmd if arg != "-fsycl-host-only"])
-            if ordinary is not None and _split_device_host(_frontend_jobs(ordinary)):
-                return ordinary
+            plain = [arg for arg in cmd if arg != "-fsycl-host-only"]
+            ordinary = (
+                _driver_jobs(plain) if cwd is None else _driver_jobs(plain, cwd=cwd)
+            )
+            if ordinary:
+                frontends = _frontend_jobs(ordinary)
+                if "-E" in cmd:
+                    frontends = _drop_device_preprocessor(frontends)
+                if _split_device_host(frontends):
+                    return ordinary
         return []
     return [
         split_command_line(line)
@@ -160,6 +168,18 @@ def _frontend_jobs(jobs: list[list[str]]) -> list[list[str]]:
     return jobs
 
 
+def _drop_device_preprocessor(jobs: list[list[str]]) -> list[list[str]]:
+    if len(jobs) == 3:
+        device_preprocessors = [
+            job for job in jobs if "-fsycl-is-device" in job and "-E" in job
+        ]
+        if len(device_preprocessors) == 1:
+            # The driver runs another device -E after the host preprocessor.
+            # Only the first device job provides the host's integration files.
+            jobs = [job for job in jobs if job is not device_preprocessors[0]]
+    return jobs
+
+
 def spelled_parent(path: str) -> str:
     """The directory part of *path*, spelled exactly as the driver spelled it.
 
@@ -171,7 +191,7 @@ def spelled_parent(path: str) -> str:
 
 
 def sycl_host_replay_jobs(
-    cmd: list[str], scratch: Path
+    cmd: list[str], scratch: Path, *, cwd: str | None = None
 ) -> tuple[list[str], list[str]] | None:
     """The two jobs a host-only DPC++ request runs, ready to execute: the
     device ``-cc1`` without its AST dump (it is still needed for the
@@ -186,14 +206,19 @@ def sycl_host_replay_jobs(
     """
     if not {"-fsycl-host-only", "--offload-host-only"}.intersection(cmd):
         return None
-    jobs = _driver_jobs(cmd)
+    jobs = _driver_jobs(cmd) if cwd is None else _driver_jobs(cmd, cwd=cwd)
     if not jobs and "-fsycl-host-only" in cmd:
         from ..errors import AstContextMissingError
 
         raise AstContextMissingError(
             "cannot establish a host compilation job for -fsycl-host-only"
         )
-    replay = _select_replay(jobs, scratch, "host") if jobs is not None else None
+    preprocess = "-E" in cmd
+    replay = (
+        _select_replay(jobs, scratch, "host", "-dD" if preprocess else "-ast-dump=json")
+        if jobs is not None
+        else None
+    )
     if replay is not None and len(replay) == 2:
         return replay[0], replay[1]
     return None
@@ -238,6 +263,9 @@ def _select_replay(
 ) -> tuple[list[str], ...] | None:
     frontends = _frontend_jobs(jobs)
     bundled = frontends is not jobs
+    preprocess = frontend_flag == "-dD"
+    if preprocess and context == "host":
+        frontends = _drop_device_preprocessor(frontends)
     devices = [job for job in frontends if "-cc1" in job and "-fsycl-is-device" in job]
     hosts = [job for job in frontends if "-cc1" in job and "-fsycl-is-host" in job]
     if len(devices) + len(hosts) != len(frontends) or any(
@@ -281,7 +309,8 @@ def _select_replay(
 
     def relocate(job: list[str]) -> list[str]:
         return [
-            relocate_token(tok) for tok in (_bundled_frontend(job) if bundled else job)
+            relocate_token(tok)
+            for tok in (_bundled_frontend(job, preprocess) if bundled else job)
         ]
 
     producers = tuple(
@@ -291,11 +320,11 @@ def _select_replay(
     return (*producers, relocate(selected))
 
 
-def _bundled_frontend(job: list[str]) -> list[str]:
+def _bundled_frontend(job: list[str], preprocess: bool) -> list[str]:
     # The driver schedules a preprocessor action for the text bundler.
     # Parsing is needed for layouts and to generate host integration files.
     redirected = list(job)
     redirected[redirected.index("-o") + 1] = "-"
-    if "-E" in redirected:
+    if not preprocess and "-E" in redirected:
         redirected[redirected.index("-E")] = "-fsyntax-only"
     return redirected

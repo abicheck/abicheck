@@ -597,11 +597,13 @@ def diff_embedded_build_source(
     _src: list[Change] = []
     if old_surface is not None and new_surface is not None:
         from .source_diff import diff_source_abi
+        from .sycl_source_diff import diff_sycl_device_source
 
         _src = diff_source_abi(old_surface, new_surface)
-        tag_evidence_category(_src, "source_only")
-        apply_evidence_policy(_src, "source_only", policy_file)
-        changes.extend(_src)
+        source_changes = _src + diff_sycl_device_source(old_surface, new_surface)
+        tag_evidence_category(source_changes, "source_only")
+        apply_evidence_policy(source_changes, "source_only", policy_file)
+        changes.extend(source_changes)
 
     # L5 source graph diff (ADR-031 D6): both packs must carry a graph summary.
     # Per ADR-028 D3 / ADR-031 D6 these are ordinary RISK findings folded into

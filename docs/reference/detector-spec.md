@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (454 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (455 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -340,6 +340,7 @@ One row per `ChangeKind` (454 total). Columns fuse the verdict partition (`check
 | `sycl_image_packaging_changed` | informational | `COMPATIBLE` | `warning` | L0 | `sycl_image_packaging_changed` | — |
 | `sycl_image_target_removed` | breaking | `BREAKING` | `error` | L0 | `sycl_image_target_removed` | — |
 | `sycl_implementation_changed` | breaking | `BREAKING` | `error` | unspecified | `sycl_implementation_changed` | — |
+| `sycl_kernel_argument_abi_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `sycl_kernel_argument_abi_changed` | — |
 | `sycl_kernel_aspect_required` | breaking | `BREAKING` | `error` | L0 | `sycl_kernel_aspect_required` | — |
 | `sycl_kernel_launch_size_required` | breaking | `BREAKING` | `error` | L0 | `sycl_kernel_launch_size_required` | — |
 | `sycl_kernel_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `sycl_kernel_removed` | — |

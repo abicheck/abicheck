@@ -83,6 +83,11 @@ _ND = {
     "item": "nd_item<1>",
     "body": "p[it.get_global_id(0)] = sy_help(1);",
 }
+_ND_2D = {
+    "range": "nd_range<2>(range<2>(1, n), range<2>(1, 32))",
+    "item": "nd_item<2>",
+    "body": "p[it.get_global_id(1)] = sy_help(1);",
+}
 _SPEC = {"kh": ", kernel_handler kh"}
 _SC = "constexpr specialization_id<{}> sy_sc{{{}}};"
 _GET = "p[it] = kh.get_specialization_constant<sy_sc>();"
@@ -96,7 +101,9 @@ _DG = (
 # the library's SYCL_EXTERNAL sy_scal (resolved from the library's image when
 # the runtime builds the consumer's program).
 _CONSUMER = """#include <sycl/sycl.hpp>
+#include <algorithm>
 #include <cstdio>
+#include <string_view>
 #include "api.h"
 {import_decl}
 int main() {{
@@ -107,6 +114,7 @@ int main() {{
     scale(q, p, 64);
     reduce(q, p);
     {import_call}
+    {check}
     std::printf("ok %g\\n", p[0]);
     sycl::free(p, q);
     return 0;
@@ -118,6 +126,50 @@ int main() {{
 """
 _IMPORT_DECL = "SYCL_EXTERNAL float sy_scal(float x);"
 _IMPORT_CALL = "q.single_task([=]{ p[1] = sy_scal(p[1]); }).wait();"
+_FIND_REDUCE = """
+    auto kernels = sycl::get_kernel_ids();
+    if (std::none_of(kernels.begin(), kernels.end(), [](const sycl::kernel_id &id) {
+      return std::string_view(id.get_name()) == "_ZTS9sy_reduce";
+    })) return 1;
+"""
+_LAUNCH_REDUCE = """
+    auto kernels = sycl::get_kernel_ids();
+    auto kernel_id = std::find_if(kernels.begin(), kernels.end(), [](const sycl::kernel_id &id) {{
+      return std::string_view(id.get_name()) == "_ZTS9sy_reduce";
+    }});
+    if (kernel_id == kernels.end()) return 2;
+    auto bundle = sycl::get_kernel_bundle<sycl::bundle_state::executable>(
+        q.get_context(), {{q.get_device()}}, {{*kernel_id}});
+    auto kernel = bundle.get_kernel(*kernel_id);
+    {setup}
+    q.submit([&](sycl::handler &h) {{
+      h.set_arg(0, p);
+      h.set_arg(1, argument);
+      h.single_task(kernel);
+    }}).wait_and_throw();
+    if (p[0] != {value}) return 3;
+"""
+_ARGUMENT_KIND = "sycl_kernel_argument_abi_changed"
+_INVALID_ARGUMENT_SIZE = "INVALID_KERNEL_ARGUMENT_SIZE"
+
+
+def _captured_argument(
+    type_name: str, *, aggregate: bool = False, initial: int = 7
+) -> str:
+    if aggregate:
+        declaration = (
+            f"struct Payload {{ {type_name} number; int items[2]; }}; "
+            f"Payload argument{{{initial}, {{1, 2}}}};"
+        )
+        value = "argument.number + argument.items[1]"
+    else:
+        declaration = f"{type_name} argument = {initial};"
+        value = "argument"
+    return (
+        "class sy_reduce;\nvoid reduce(queue &q, float *p) { "
+        f"{declaration} q.single_task<sy_reduce>([p, argument] {{ "
+        f"p[0] = static_cast<float>({value}); }}).wait_and_throw(); }}"
+    )
 
 
 @dataclass(frozen=True)
@@ -140,6 +192,10 @@ class SyclEdit:
     headers: bool = False
     #: Further non-SYCL kinds the edit must produce.
     also: frozenset[str] = field(default_factory=frozenset)
+    #: An extra assertion for the old-built consumer.
+    consumer_check: str = ""
+    #: A diagnostic emitted by the runtime if the edit breaks this consumer.
+    consumer_error: str = ""
 
 
 _ORDER = ("COMPATIBLE", "COMPATIBLE_WITH_RISK", "API_BREAK", "BREAKING")
@@ -219,11 +275,68 @@ EDITS: tuple[SyclEdit, ...] = (
         consumer="runs",  # the library launches with 32
     ),
     SyclEdit(
+        "work_group_dimensions_changed",
+        {**_ND, "attrs": "[[sycl::reqd_work_group_size(32)]]"},
+        {**_ND_2D, "attrs": "[[sycl::reqd_work_group_size(1, 32)]]"},
+        "the same padded sizes now require a two-dimensional launch",
+        frozenset({"sycl_kernel_launch_size_required"}),
+        consumer="runs",  # the new library issues the matching launch
+    ),
+    SyclEdit(
         "sub_group_size_required",
         _ND,
         {**_ND, "attrs": "[[sycl::reqd_sub_group_size(16)]]"},
         "a device without sub-group size 16 refuses the kernel",
         frozenset({"sycl_kernel_launch_size_required"}),
+    ),
+    SyclEdit(
+        "zero_argument_kernel_removed",
+        {
+            "reduce": "class sy_reduce;\nvoid reduce(queue &q, float *p) "
+            "{ q.single_task<sy_reduce>([]{}).wait(); p[0] += 1; }"
+        },
+        {"reduce": "void reduce(queue &, float *p) { p[0] += 1; }"},
+        "a nameable kernel with no arguments is withdrawn from the kernel inventory",
+        frozenset({"sycl_kernel_removed"}),
+        verdict_min="COMPATIBLE_WITH_RISK",
+        consumer="fails",
+        consumer_check=_FIND_REDUCE,
+    ),
+    SyclEdit(
+        "kernel_scalar_width_changed",
+        {"reduce": _captured_argument("int")},
+        {"reduce": _captured_argument("long")},
+        "the device kernel keeps its name, but an old launch passes four bytes for an eight-byte argument",
+        frozenset({_ARGUMENT_KIND}),
+        verdict_min="COMPATIBLE_WITH_RISK",
+        consumer="fails",
+        consumer_check=_LAUNCH_REDUCE.format(setup="int argument = 9;", value=9),
+        consumer_error=_INVALID_ARGUMENT_SIZE,
+    ),
+    SyclEdit(
+        "kernel_byval_layout_changed",
+        {"reduce": _captured_argument("int", aggregate=True)},
+        {"reduce": _captured_argument("long", aggregate=True)},
+        "widening the captured record member changes the kernel's by-value argument layout",
+        frozenset({_ARGUMENT_KIND}),
+        verdict_min="COMPATIBLE_WITH_RISK",
+        consumer="fails",
+        consumer_check=_LAUNCH_REDUCE.format(
+            setup="struct Payload { int number; int items[2]; }; Payload argument{9, {1, 2}};",
+            value=11,
+        ),
+        consumer_error=_INVALID_ARGUMENT_SIZE,
+    ),
+    SyclEdit(
+        "kernel_body_changed_argument_abi_stable",
+        {"reduce": _captured_argument("int")},
+        {"reduce": _captured_argument("int", initial=11)},
+        "changing the producer's input value does not change the kernel argument ABI",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE_WITH_RISK",
+        consumer="runs",
+        consumer_check=_LAUNCH_REDUCE.format(setup="int argument = 9;", value=9),
     ),
     SyclEdit(
         "kernel_removed",
@@ -377,7 +490,9 @@ def build(
     return directory / "libsy.so"
 
 
-def _run(exe: Path, lib: Path, toolchain: SyclToolchain = ICPX) -> str:
+def _run(
+    exe: Path, lib: Path, toolchain: SyclToolchain = ICPX, *, expected_error: str = ""
+) -> str:
     """Run *exe* with *lib*'s directory first, then the compiler's libsycl."""
     runtime = toolchain.runtime_libdir()
     paths = [str(lib), str(runtime), os.environ.get("LD_LIBRARY_PATH", "")]
@@ -386,11 +501,21 @@ def _run(exe: Path, lib: Path, toolchain: SyclToolchain = ICPX) -> str:
     done = subprocess.run(
         [str(exe)], capture_output=True, text=True, env=env, timeout=120, check=False
     )
-    return "runs" if done.returncode == 0 and done.stdout.startswith("ok") else "fails"
+    if done.returncode == 0 and done.stdout.startswith("ok"):
+        return "runs"
+    if expected_error and expected_error not in done.stdout + done.stderr:
+        return f"unexpected failure ({done.returncode}): {(done.stdout + done.stderr)[-500:]}"
+    return "fails"
 
 
 def run_consumer(
-    old: Path, new: Path, flags: tuple[str, ...], toolchain: SyclToolchain = ICPX
+    old: Path,
+    new: Path,
+    flags: tuple[str, ...],
+    toolchain: SyclToolchain = ICPX,
+    *,
+    check: str = "",
+    expected_error: str = "",
 ) -> str:
     """Build the consumer against *old* and run it with *new*: runs/fails.
 
@@ -404,6 +529,7 @@ def run_consumer(
         _CONSUMER.format(
             import_decl=_IMPORT_DECL if imports else "",
             import_call=_IMPORT_CALL if imports else "",
+            check=check,
         )
     )
     exe = old / "consumer"
@@ -413,7 +539,7 @@ def run_consumer(
     )
     if _run(exe, old, toolchain) != "runs":
         return "baseline-fails"
-    return _run(exe, new, toolchain)
+    return _run(exe, new, toolchain, expected_error=expected_error)
 
 
 @dataclass
@@ -469,7 +595,14 @@ def judge(
         problems.append(f"verdict {result.verdict} above {edit.verdict_max}")
     ran = None
     if execute and edit.consumer is not None:
-        ran = run_consumer(root / "old", root / "new", edit.flags, toolchain)
+        ran = run_consumer(
+            root / "old",
+            root / "new",
+            edit.flags,
+            toolchain,
+            check=edit.consumer_check,
+            expected_error=edit.consumer_error,
+        )
         if ran != edit.consumer:
             problems.append(f"consumer {ran}, expected {edit.consumer}")
     record(

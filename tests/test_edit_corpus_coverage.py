@@ -165,6 +165,8 @@ def _independent_declared() -> set[str]:
     fields: ``expected``, and an ``any_of`` group of one (a requirement spelled
     as a group). A member of a larger group is an accepted alternative, not
     declared coverage."""
+    from abiforge.run.sycl_dpcpp import EDITS
+
     out: set[str] = set()
     for op in OPERATORS:
         out |= set(op.expected)
@@ -174,6 +176,7 @@ def _independent_declared() -> set[str]:
             for g in rule.changes.get("any_of", ()):  # type: ignore[union-attr]
                 if len(g) == 1:
                     out |= g
+    out.update(kind.upper() for edit in EDITS for kind in (*edit.expected, *edit.also))
     # Kinds owed by a verdict rather than an edit are not declared coverage;
     # the hand-listed _SONAME_ADVISORY_ORACLE below pins which edits owe them.
     return out - {SONAME_ADVISORY}
@@ -223,9 +226,15 @@ def test_declared_kinds_match_an_independent_reading_of_the_operators() -> None:
 
 
 def test_declared_kinds_name_their_operators() -> None:
+    from abiforge.run.sycl_dpcpp import EDIT_BY_NAME
+
     for kind, ops in cov.declared_kinds().items():
         for name in ops:
-            assert kind in cov.op_declared_kinds(OP_BY_NAME[name])
+            if name.startswith("dpcpp:"):
+                edit = EDIT_BY_NAME[name.removeprefix("dpcpp:")]
+                assert kind.lower() in edit.expected | edit.also
+            else:
+                assert kind in cov.op_declared_kinds(OP_BY_NAME[name])
 
 
 def test_ledger_declared_coverage_never_drops() -> None:

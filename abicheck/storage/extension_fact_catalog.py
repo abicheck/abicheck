@@ -719,10 +719,8 @@ STD_REEXPORTS: ExtensionFact[dict[str, str]] = ExtensionFact(
     decode=_std_reexport_map,
 )
 
-#: Facts that record the capture, not the evidence: like ``build_id`` among
-#: ``evidence_digest.VOLATILE_CAPTURE_FIELDS``, they stay out of the ADR-062
-#: D16 evidence digest, so two dumps whose extracted facts agree keep one
-#: evidence identity whatever bytes they were read from.
+#: Capture metadata such as ``build_id`` stays outside the evidence digest
+#: (ADR-062 D16). Identical evidence keeps its identity across files.
 VOLATILE_CAPTURE_FACTS = frozenset({BINARY_SHA256.name})
 
 
@@ -747,8 +745,7 @@ def evidence_header_extras(
     return out
 
 
-#: This build's optional extension facts (ADR-062 D19). Add a fact by
-#: declaring it as a module constant above and listing it here.
+#: Optional extension facts supplied by this build (ADR-062 D19).
 EXTENSION_FACTS = ExtensionFactRegistry(
     (
         BINARY_PURITY,

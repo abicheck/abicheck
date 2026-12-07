@@ -1,0 +1,233 @@
+"""Compare header-only SYCL interfaces and compile existing client source.
+
+Each pair shares one binary. The public templates call SYCL via dependent
+lookup, so the checker can read their declarations without parsing the
+implementation's entire header tree. The compiler oracle instantiates the
+templates against real SYCL headers in the host and device passes.
+"""
+
+from __future__ import annotations
+
+import shlex
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from abiforge.run.sycl_toolchains import SyclToolchain, record
+
+_PARAMS = "header_only_function_params_changed"
+_REMOVED = "inline_function_removed"
+
+_REDUCTION = """template <class Buffer, class Handler, class Op>
+inline auto make_reduction(Buffer &buffer, Handler &h, Op op) {
+    return reduction(buffer, h, op);
+}
+"""
+_GROUP = """template <class Group, class T, class Op>
+inline T fold_group(Group group, T value, Op op) {
+    return reduce_over_group(group, value, op);
+}
+"""
+_COPY = """template <class Queue, class Event>
+inline auto copy_after(Queue &q, int *dst, const int *src, const Event &done) {
+    return q.memcpy(dst, src, sizeof(int), done);
+}
+"""
+
+
+@dataclass(frozen=True)
+class SyclHeaderEdit:
+    name: str
+    subject: str
+    old: str
+    new: str
+    client: str
+    expected: str | None
+    updated_call: tuple[str, str] | None = None
+    device_only: bool = False
+
+
+HEADER_EDITS = (
+    SyclHeaderEdit(
+        "reduction_identity_required",
+        "make_reduction",
+        _REDUCTION,
+        """template <class Buffer, class Handler, class Op, class T>
+inline auto make_reduction(Buffer &buffer, Handler &h, Op op, T identity) {
+    return reduction(buffer, h, identity, op);
+}
+""",
+        """
+void sum(sycl::queue &q, sycl::buffer<int> &buffer) {
+    q.submit([&](sycl::handler &h) {
+        auto sum = make_reduction(buffer, h, sycl::plus<int>{});
+        h.parallel_for(sycl::range<1>(16), sum,
+            [=](sycl::id<1>, auto &out) { out += 1; });
+    });
+}
+""",
+        _PARAMS,
+        (
+            "make_reduction(buffer, h, sycl::plus<int>{})",
+            "make_reduction(buffer, h, sycl::plus<int>{}, 0)",
+        ),
+    ),
+    SyclHeaderEdit(
+        "group_algorithm_withdrawn",
+        "fold_group",
+        _GROUP,
+        "",
+        """
+void fold(sycl::queue &q, int *result) {
+    q.parallel_for(sycl::nd_range<1>(16, 16), [=](sycl::nd_item<1> it) {
+        int total = fold_group(it.get_group(), 1, sycl::plus<int>{});
+        if (it.get_local_id(0) == 0) result[0] = total;
+    });
+}
+""",
+        _REMOVED,
+    ),
+    SyclHeaderEdit(
+        "device_only_group_algorithm_withdrawn",
+        "fold_group",
+        "#ifdef __SYCL_DEVICE_ONLY__\n" + _GROUP + "#endif\n",
+        "",
+        """
+void fold(sycl::queue &q, int *result) {
+    q.parallel_for(sycl::nd_range<1>(16, 16), [=](sycl::nd_item<1> it) {
+#ifdef __SYCL_DEVICE_ONLY__
+        int total = fold_group(it.get_group(), 1, sycl::plus<int>{});
+#else
+        int total = 0;
+#endif
+        if (it.get_local_id(0) == 0) result[0] = total;
+    });
+}
+""",
+        _REMOVED,
+        device_only=True,
+    ),
+    SyclHeaderEdit(
+        "event_dependent_usm_copy_withdrawn",
+        "copy_after",
+        _COPY,
+        """template <class Queue>
+inline auto copy_after(Queue &q, int *dst, const int *src) {
+    return q.memcpy(dst, src, sizeof(int));
+}
+""",
+        """
+void copy(sycl::queue &q, int *dst, const int *src, const sycl::event &done) {
+    copy_after(q, dst, src, done);
+}
+""",
+        _PARAMS,
+        ("copy_after(q, dst, src, done)", "copy_after(q, dst, src)"),
+    ),
+    SyclHeaderEdit(
+        "event_dependent_usm_copy_unchanged",
+        "copy_after",
+        _COPY,
+        _COPY,
+        """
+void copy(sycl::queue &q, int *dst, const int *src, const sycl::event &done) {
+    copy_after(q, dst, src, done);
+}
+""",
+        None,
+    ),
+)
+
+
+def _compile(toolchain: SyclToolchain, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        toolchain.command("-std=c++17", *args),
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+
+
+def judge_header(
+    edit: SyclHeaderEdit, root: Path, toolchain: SyclToolchain
+) -> list[str]:
+    """Validate an API edit against the checker and a compiler acceptance test."""
+    from abiforge.checkers.abicheck import CHECKER, snapshot
+
+    library = root / "libheader.so"
+    provider = root / "provider.cpp"
+    declaration = 'extern "C" int campaign_anchor()'
+    provider.write_text(declaration + " { return 1; }\n")
+    built = _compile(toolchain, "-shared", "-fPIC", str(provider), "-o", str(library))
+    if built.returncode:
+        return [f"provider failed to build: {built.stderr[-2000:]}"]
+
+    expected = {edit.expected} if edit.expected else set()
+    accepts = {"old": True, "new": not expected}
+    contexts = ("host", "device") if edit.device_only else ("host",)
+    snapshots = {context: {} for context in contexts}
+    problems = []
+    client = '#include <sycl/sycl.hpp>\n#include "api.hpp"\n' + edit.client
+    for side, body in (("old", edit.old), ("new", edit.new)):
+        directory = root / side
+        directory.mkdir()
+        header = directory / "api.hpp"
+        header.write_text(declaration + ";\n" + body)
+        source = directory / "client.cpp"
+        source.write_text(client)
+        compiled = _compile(toolchain, "-fsyntax-only", str(source))
+        if (compiled.returncode == 0) != accepts[side]:
+            problems.append(f"{side} client acceptance: {compiled.stderr[-2000:]}")
+        elif not accepts[side] and edit.subject not in compiled.stderr:
+            problems.append(
+                f"client failed outside the edited API: {compiled.stderr[-2000:]}"
+            )
+        for context in contexts:
+            snapshots[context][side] = snapshot(
+                library,
+                [header],
+                version=side,
+                is_cxx=True,
+                backend="clang",
+                gcc_options=shlex.join((*toolchain.flags, "-std=c++17")),
+                compiler=toolchain.cxx,
+                frontend_context=context,
+            )
+    if edit.updated_call is not None:
+        old_call, new_call = edit.updated_call
+        updated = root / "new" / "updated_client.cpp"
+        updated.write_text(client.replace(old_call, new_call, 1))
+        compiled = _compile(toolchain, "-fsyntax-only", str(updated))
+        if compiled.returncode:
+            problems.append(f"updated client failed: {compiled.stderr[-2000:]}")
+
+    if edit.device_only:
+        host = CHECKER.judge(snapshots["host"]["old"], snapshots["host"]["new"])
+        if host.verdict != "NO_CHANGE":
+            problems.append(
+                f"device-only edit reported in the host projection: {host.verdict}"
+            )
+    chosen = snapshots["device" if edit.device_only else "host"]
+    result = CHECKER.judge(chosen["old"], chosen["new"])
+    kinds = {kind.lower() for kind in result.kinds}
+    actual = {
+        finding.kind.lower()
+        for finding in result.findings
+        if finding.symbol == edit.subject
+    }
+    verdict = "API_BREAK" if expected else "NO_CHANGE"
+    if actual != expected or result.verdict != verdict:
+        problems.append(
+            f"{edit.subject}: {result.verdict} {sorted(actual)} "
+            f"!= {verdict} {sorted(expected)}"
+        )
+    record(
+        toolchain,
+        edit.name,
+        expected=expected,
+        kinds=kinds,
+        verdict=result.verdict,
+        passed=not problems,
+    )
+    return problems

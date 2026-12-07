@@ -180,7 +180,7 @@ from .launcher_env import effective_directory
 #: remains available.
 #: 0.22 records jumps, 0.23–0.24 ignore unused binding attributes, 0.25 resolves local packs.
 #: 0.26 handles control scopes and implicit declarations. 0.27–0.29 handle lambda captures.
-CLANG_EXTRACTOR_VERSION = "0.29"
+CLANG_EXTRACTOR_VERSION = "0.30"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -1005,15 +1005,15 @@ class ClangSourceExtractor:
         ``unredact_home`` only rewrites a ``~`` standing in for a home directory,
         so a literal ``~`` mid-token is left intact (mirrors castxml, PR #336).
         """
-        # Bound by min(self.timeout, active --budget) and process-group-safe on
-        # timeout, same fix as the L2 header-AST subprocess (Codex review, PR
-        # #591, round 7).
+        # The shared runner caps the complete command, including DPC++ setup,
+        # at the per-TU timeout or the remaining scan deadline.
         cmd = [unredact_home(tok) for tok in cmd]
         return run_bounded_for_extraction(
             cmd,
             timeout=self.timeout,
             tool_label="clang",
             unit_label=source_label,
+            replay_dpcpp_host=True,
             capture_output=True,
             text=True,
             cwd=directory or None,

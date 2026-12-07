@@ -61,6 +61,7 @@ def snapshot(
     sources: Path | None = None,
     follow_deps: bool = False,
     include_roots: Sequence[Path] = (),
+    frontend_context: str = "host",
 ) -> AbiSnapshot:
     """abicheck's snapshot of one built library, made the way users get it.
 
@@ -74,6 +75,7 @@ def snapshot(
     searching the library's own directory (where the harness puts it).
     *include_roots* are given as ``abicheck dump -I`` gives them: include
     search roots that the public set may own (``Seed.include_root``).
+    *frontend_context* selects the DPC++ host or device header parse.
     """
     snap = _snapshot(
         so,
@@ -86,6 +88,7 @@ def snapshot(
         sources,
         compiler=compiler,
         include_roots=list(include_roots),
+        frontend_context=frontend_context,
     )
     if snap.sycl is None:
         # The public dump attaches the SYCL runtime inventory around the
@@ -130,6 +133,7 @@ def _snapshot(
     *,
     compiler: str | None,
     include_roots: list[Path],
+    frontend_context: str,
 ) -> AbiSnapshot:
     from abicheck.compile_context import CompileContext
     from abicheck.dumper import dump
@@ -140,6 +144,7 @@ def _snapshot(
         gcc_path=compiler,
         gcc_options=gcc_options if headers else None,
         frontend=backend,
+        frontend_context=frontend_context,
     )
     if build_info is not None or sources is not None:
         from abicheck.workflows.dump.request import run_dump_request
@@ -185,6 +190,7 @@ def _snapshot(
             lang=lang,
             header_backend=backend,
             gcc_options=gcc_options if headers else None,
+            frontend_context=frontend_context,
             # ``abicheck dump -H`` tags each header it is given public
             # (ADR-015 provenance); the bare ``dump()`` only does when told,
             # and without it the cross-source checks (public-not-exported,

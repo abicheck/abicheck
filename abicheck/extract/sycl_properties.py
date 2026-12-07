@@ -2,26 +2,29 @@
 """Read the DPC++ device-image property sets from a host ELF.
 
 The DPC++ offload wrapper describes each embedded device image with property
-sets (``sycl/detail/pi.h``: ``_pi_device_binary_property_set_struct`` and
-``_pi_device_binary_property_struct``) placed in host data. The runtime reads
+sets (``sycl/source/detail/compiler.hpp``) placed in host data. The runtime reads
 them before a launch: ``SYCL/device requirements`` lists the aspects and
-fixed work-group / sub-group sizes the image's kernels need, and ``SYCL/kernel
-param opt`` names the image's kernels. A launch on a device or with a size
-the requirements exclude fails, so these are part of what the library offers.
+fixed work-group / sub-group sizes the image's kernels need. The offload
+entry table includes kernels without parameter optimization records. An
+excluded device or launch size causes the launch to fail.
 
 The structures hold pointers, so in a shared object every pointer field is a
 relative relocation; the reader finds a property set as three consecutive
 relocated words whose first points at a ``SYCL/`` name. Only x86-64 ELF64 is
-read (``R_X86_64_RELATIVE``); any other object answers ``None``: not read.
+read (``R_X86_64_RELATIVE`` or its packed RELR form).
 """
 
 from __future__ import annotations
 
 import struct
+from dataclasses import dataclass
 from typing import Any
 
 from elftools.elf.elffile import ELFFile
-from elftools.elf.relocation import RelocationSection
+from elftools.elf.relocation import RelocationSection, RelrRelocationSection
+
+from .elf_bulk_entries import relocations_of
+from .sycl_spirv_arguments import MAX_SPIRV_IMAGE_BYTES, read_kernel_arguments
 
 __all__ = ["read_sycl_kernel_requirements"]
 
@@ -31,6 +34,7 @@ _PROP_SIZE = 32  # name, value, type (u32 + pad), size (u64)
 _TYPE_UINT32, _TYPE_BYTES, _TYPE_STRING = 1, 2, 3
 _REQUIREMENTS = "SYCL/device requirements"
 _KERNELS = "SYCL/kernel param opt"
+_KERNEL_NAMES = "SYCL/kernel names"
 _GLOBALS = "SYCL/device globals"
 _SPEC = "SYCL/specialization constants"
 _SPEC_DEFAULTS = "SYCL/specialization constants default values"
@@ -38,14 +42,19 @@ _EXPORTED = "SYCL/exported symbols"
 _NO_ID = 0xFFFFFFFF  # a padding element of a composite constant
 _NAME_LIMIT = 64 * 1024
 _NAME_CHUNK_SIZE = 256
+_WG = "reqd_work_group_size"
+_WG_WIDE = "reqd_work_group_size_uint64_t"
+_WG_DIM = "work_group_num_dim"
 # Requirement name -> element width of its byte-array value.
 _SIZED = {
     "aspects": 4,
-    "reqd_work_group_size": 4,
-    "reqd_work_group_size_uint64_t": 8,
+    _WG: 4,
+    _WG_WIDE: 8,
 }
-_SCALAR = ("reqd_sub_group_size",)
-_SIZED_WG = ("reqd_work_group_size", "reqd_work_group_size_uint64_t")
+_SCALAR = ("reqd_sub_group_size", _WG_DIM)
+# DPC++ sycl/source/detail/compiler.hpp, ELF64 layout.
+_IMAGE_VERSION_AND_KIND = b"\x03\x00\x04"
+_NEW_ENTRY_HEADER = struct.pack("<QHHI", 0, 1, 8, 0)
 
 
 class _Image:
@@ -55,9 +64,14 @@ class _Image:
         self.rel: dict[int, int] = {}
         for section in elf.iter_sections():
             if isinstance(section, RelocationSection) and section.is_RELA():
-                for reloc in section.iter_relocations():
+                for reloc in relocations_of(section):
                     if reloc["r_info_type"] == _R_X86_64_RELATIVE:
                         self.rel[reloc["r_offset"]] = reloc["r_addend"]
+            elif isinstance(section, RelrRelocationSection):
+                for reloc in relocations_of(section):
+                    address = reloc["r_offset"]
+                    if (word := self.read(address, 8)) is not None:
+                        self.rel[address] = int.from_bytes(word, "little")
 
     def read(self, address: int, size: int) -> bytes | None:
         for seg in self.loads:
@@ -68,10 +82,10 @@ class _Image:
                 return data if len(data) == size else None
         return None
 
-    def cstr(self, address: int) -> str | None:
+    def cstr(self, address: int, limit: int = _NAME_LIMIT) -> str | None:
         out = bytearray()
-        while len(out) < _NAME_LIMIT:
-            size = min(_NAME_CHUNK_SIZE, _NAME_LIMIT - len(out))
+        while len(out) < limit:
+            size = min(_NAME_CHUNK_SIZE, limit - len(out))
             data = self.read(address, size)
             # The terminator can be in the last few bytes of a load segment.
             while data is None and size > 1:
@@ -178,6 +192,103 @@ def _properties(image: _Image, begin: int, end: int) -> list[tuple[str, Any]]:
     return out
 
 
+def _finish_work_group(row: dict[str, Any]) -> None:
+    # The runtime prefers the 64-bit array independently of property order.
+    if _WG_WIDE in row:
+        row[_WG] = row.pop(_WG_WIDE)
+    if _WG not in row:
+        row.pop(_WG_DIM, None)
+        return
+    sizes = row[_WG]
+    dims = row.get(_WG_DIM, [len(sizes)] if sizes is not None else None)
+    if (
+        sizes is None
+        or dims is None
+        or len(dims) != 1
+        or not 1 <= dims[0] <= len(sizes) <= 3
+        or any(size <= 0 for size in sizes)
+        or any(size != 1 for size in sizes[dims[0] :])
+    ):
+        dims = None
+    row[_WG_DIM] = dims
+
+
+@dataclass(frozen=True)
+class _DeviceImage:
+    target_at: int | None
+    binary: tuple[int, int]
+    entries: tuple[int | None, int | None]
+
+
+def _entry_tables(
+    image: _Image, property_starts: set[int]
+) -> dict[tuple[int, int], _DeviceImage]:
+    """Locate v3 image descriptors by their relocated property-set bounds."""
+    tables = {}
+    for slot, start in image.rel.items():
+        if start not in property_starts:
+            continue
+        end = image.pointer(slot + 8)
+        if end is None or image.read(slot - 64, 3) != _IMAGE_VERSION_AND_KIND:
+            continue
+        binary_begin, binary_end = image.pointer(slot - 32), image.pointer(slot - 24)
+        if binary_begin is None or binary_end is None or binary_end <= binary_begin:
+            continue
+        entry_begin, entry_end = image.pointer(slot - 16), image.pointer(slot - 8)
+        if entry_begin is None and entry_end is None:
+            # A literal null range is empty; absent relocations alone are
+            # insufficient to establish that no entries were registered.
+            if image.read(slot - 16, 16) == b"\0" * 16:
+                entry_begin = entry_end = 0
+        tables[start, end] = _DeviceImage(
+            image.pointer(slot - 56),
+            (binary_begin, binary_end),
+            (entry_begin, entry_end),
+        )
+    return tables
+
+
+def _image_arguments(
+    image: _Image, descriptor: _DeviceImage, kernels: set[str] | None
+) -> dict[str, Any] | None:
+    if descriptor.target_at is None:
+        return None
+    target = image.cstr(descriptor.target_at, limit=128)
+    if not target or target == "unknown":
+        return None
+    if kernels is not None and not kernels:
+        return {"target": target, "arguments": {}}
+    begin, end = descriptor.binary
+    arguments: dict[str, list[str] | None] | None = None
+    if kernels and end - begin <= MAX_SPIRV_IMAGE_BYTES:
+        if image.read(begin, 4) in (b"\x03\x02\x23\x07", b"\x07\x23\x02\x03"):
+            payload = image.read(begin, end - begin)
+            parsed = read_kernel_arguments(payload) if payload is not None else None
+            if parsed is not None:
+                arguments = {name: parsed.get(name) for name in kernels}
+    return {"target": target, "arguments": arguments}
+
+
+def _entry_names(image: _Image, begin: int | None, end: int | None) -> set[str] | None:
+    """Walk either generation of DPC++ host registration entries."""
+    if begin is None or end is None or not 0 <= end - begin <= 1 << 20:
+        return None
+    if begin == end:
+        return set()
+    new = image.read(begin, len(_NEW_ENTRY_HEADER)) == _NEW_ENTRY_HEADER
+    stride, name_slot = (56, 24) if new else (32, 8)
+    if (end - begin) % stride:
+        return None
+    names = set()
+    for slot in range(begin, end, stride):
+        target = image.pointer(slot + name_slot)
+        name = image.cstr(target) if target is not None else None
+        if name is None:
+            return None
+        names.add(name)
+    return names
+
+
 def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
     """One row per device image: its kernels, launch requirements, device
     globals and specialization constants (name -> byte size).
@@ -190,9 +301,11 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
     image = _Image(elf)
     sets: list[tuple[int, str, int, int]] = []
     for slot, target in sorted(image.rel.items()):
+        if image.read(target, 5) != b"SYCL/":
+            continue
         begin, end = image.pointer(slot + 8), image.pointer(slot + 16)
-        name = image.cstr(target)
-        if name is None or name[:5] != "SYCL/":
+        name = image.cstr(target, limit=512)
+        if name is None:
             continue
         if begin is None or end is None:
             # Unreadable bounds: kept (end < begin reads nothing) so the set's
@@ -201,10 +314,16 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
         sets.append((slot, name, begin, end))
     if not sets:
         return None
-    # The sets of one image are one contiguous array.
+    # A descriptor gives exact boundaries even when arrays are adjacent.
+    tables = _entry_tables(image, {entry[0] for entry in sets})
+    starts = {start for start, _ in tables}
     groups: list[list[tuple[int, str, int, int]]] = []
     for entry in sets:
-        if groups and entry[0] == groups[-1][-1][0] + _SET_SIZE:
+        if (
+            groups
+            and entry[0] not in starts
+            and entry[0] == groups[-1][-1][0] + _SET_SIZE
+        ):
             groups[-1].append(entry)
         else:
             groups.append([entry])
@@ -214,18 +333,24 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
         order: list[tuple[int | None, str, int | None]] = []
         blob: bytes | None = None
         exports_read = True
+        kernel_names: set[str] | None = None
         for _slot, name, begin, end in group:
             props = _properties(image, begin, end)
-            if name == _EXPORTED and len(props) * _PROP_SIZE != end - begin:
+            complete = len(props) * _PROP_SIZE == end - begin
+            if name == _EXPORTED and not complete:
                 # Bad bounds or an unreadable entry: the list is not known.
                 exports_read = False
+            if name == _KERNEL_NAMES:
+                if complete:
+                    kernel_names = {prop for prop, _ in props}
+                else:
+                    row["registered_kernel_count"] = None
             for prop, (kind, value, size) in props:
                 if name == _KERNELS:
                     row["kernels"].append(prop)
                 elif name == _REQUIREMENTS and (prop in _SIZED or prop in _SCALAR):
-                    key = "reqd_work_group_size" if prop in _SIZED_WG else prop
                     # None: present, value unreadable
-                    row[key] = _value(image, prop, kind, value, size)
+                    row[prop] = _value(image, prop, kind, value, size)
                 elif name == _EXPORTED:
                     row.setdefault("exported_symbols", []).append(prop)
                 elif name == _GLOBALS:
@@ -252,12 +377,27 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
                     blob = data[8:] if data else None
         if order:
             row["spec_defaults"] = _defaults(blob, order)
-        row["kernels"].sort()
+        _finish_work_group(row)
         # Set on a read image: [] is "exports nothing" (a static build, or
         # every SYCL_EXTERNAL gone), absent is "not read" (a failed read).
         if exports_read:
             row["exported_symbols"] = sorted(row.get("exported_symbols", ()))
         else:
             row.pop("exported_symbols", None)
+        table = tables.get((group[0][0], group[-1][0] + _SET_SIZE))
+        if kernel_names is None and table is not None:
+            names = _entry_names(image, *table.entries)
+            if names is not None and exports_read:
+                kernel_names = names.difference(row["exported_symbols"])
+            else:
+                row["registered_kernel_count"] = None
+        if kernel_names is not None:
+            row["kernels"] = sorted(kernel_names)
+            # Missing on old snapshots which only read the optimization map.
+            row["registered_kernel_count"] = [len(kernel_names)]
+        else:
+            row["kernels"].sort()
+        if table is not None and (args := _image_arguments(image, table, kernel_names)):
+            row["kernel_arguments"] = args
         rows.append(row)
     return rows

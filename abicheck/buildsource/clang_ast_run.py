@@ -135,6 +135,7 @@ def dump_tu_ast(
                     timeout=timeout,
                     tool_label="clang",
                     unit_label=unit_label,
+                    replay_dpcpp_host=True,
                     stdout=out,
                     stderr=subprocess.PIPE,
                     cwd=cwd,

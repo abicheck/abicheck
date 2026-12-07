@@ -17,7 +17,9 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.elf_facts import ElfMetadata
 
-_SIZES = ("reqd_work_group_size", "reqd_sub_group_size")
+_WG = "reqd_work_group_size"
+_WG_DIM = "work_group_num_dim"
+_SG = "reqd_sub_group_size"
 # DPC++ ``sycl/info/aspects.def`` values of the SYCL 2020 aspects; another
 # value is shown as its number.
 _ASPECTS = {
@@ -85,13 +87,46 @@ def _by_kernel(
                 req["unread"] = True
             else:
                 req["aspects"].update(aspects)
-            for key in _SIZES:
+            for key in (_WG, _SG):
                 if key in row:
                     if row[key] is None:
                         req["unread"] = True
                     else:
                         req[key] = tuple(row[key])
+            if _WG in row:
+                dims = row.get(_WG_DIM)
+                req[_WG_DIM] = tuple(dims) if dims is not None else None
+                if _WG_DIM in row and dims is None:
+                    req["unread"] = True
     return out
+
+
+def _changed_launch_sizes(
+    old: dict[str, Any], new: dict[str, Any]
+) -> tuple[dict[str, list[int]], dict[str, list[int]]]:
+    before, after = {}, {}
+    if _SG in new and old.get(_SG) != new[_SG]:
+        if _SG in old:
+            before[_SG] = list(old[_SG])
+        after[_SG] = list(new[_SG])
+    if _WG in new:
+        o_size, n_size = old.get(_WG, ()), new[_WG]
+        o_dim, n_dim = old.get(_WG_DIM), new.get(_WG_DIM)
+        # Older snapshots only carry the raw sizes. Padding with unit axes
+        # compares their extents without guessing the original launch rank.
+        equivalent = o_size + (1,) * (3 - len(o_size)) == n_size + (1,) * (
+            3 - len(n_size)
+        )
+        dims_changed = o_dim is not None and n_dim is not None and o_dim != n_dim
+        if not o_size or not equivalent or dims_changed:
+            if o_size:
+                before[_WG] = list(o_size)
+            after[_WG] = list(n_size)
+            if o_dim is not None:
+                before[_WG_DIM] = list(o_dim)
+            if n_dim is not None:
+                after[_WG_DIM] = list(n_dim)
+    return before, after
 
 
 def compare_sycl_kernels(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
@@ -120,18 +155,65 @@ def compare_sycl_kernels(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
                     new=_names(n["aspects"]),
                 )
             )
-        added = {k: n[k] for k in _SIZES if k in n and o.get(k) != n[k]}
+        previous, added = _changed_launch_sizes(o, n)
         if added:
             changes.append(
                 make_change(
                     ChangeKind.SYCL_KERNEL_LAUNCH_SIZE_REQUIRED,
                     symbol=kernel,
-                    old=str({k: list(o[k]) for k in added if k in o}),
-                    new=str({k: list(v) for k, v in added.items()}),
+                    old=str(previous),
+                    new=str(added),
                 )
             )
     changes.extend(_compare_sizes(old_props, new_props))
     changes.extend(_compare_defaults(old_props, new_props))
+    changes.extend(_compare_arguments(old_props, new_props))
+    return changes
+
+
+def _argument_shapes(
+    rows: list[dict[str, Any]],
+) -> dict[tuple[str, str], list[str] | None]:
+    shapes: dict[tuple[str, str], list[str] | None] = {}
+    unknown_targets = set()
+    for row in rows:
+        if (image := row.get("kernel_arguments")) is None:
+            continue
+        target, arguments = image["target"], image["arguments"]
+        if arguments is None:
+            unknown_targets.add(target)
+            continue
+        for kernel, signature in arguments.items():
+            key = (target, kernel)
+            # Conflicting alternate images cannot be matched by target alone.
+            shapes[key] = signature if shapes.get(key, signature) == signature else None
+    return {key: val for key, val in shapes.items() if key[0] not in unknown_targets}
+
+
+def _compare_arguments(
+    old: list[dict[str, Any]], new: list[dict[str, Any]]
+) -> list[Change]:
+    before, after = _argument_shapes(old), _argument_shapes(new)
+    changes = []
+    for key in sorted(before.keys() & after.keys()):
+        target, kernel = key
+        left, right = before[key], after[key]
+        if (
+            left is not None
+            and right is not None
+            and left != right
+            and _nameable(kernel)
+        ):
+            changes.append(
+                make_change(
+                    ChangeKind.SYCL_KERNEL_ARGUMENT_ABI_CHANGED,
+                    symbol=kernel,
+                    detail=target,
+                    field_name=target,
+                    old=f"({', '.join(left)})",
+                    new=f"({', '.join(right)})",
+                )
+            )
     return changes
 
 
@@ -186,23 +268,33 @@ def _removed_kernels(
     new_entries = new.sycl_entry_points or {}
     if "kernels" in old_entries and "kernels" in new_entries:
         before, after = old_entries["kernels"], new_entries["kernels"]
-        return (
-            set(before) - set(after)
-            if before is not None and after is not None
-            else set()
-        )
-    if old.sycl_kernel_requirements is None or new.sycl_kernel_requirements is None:
+        if before is not None and after is not None:
+            return set(before) - set(after)
+        if not _has_complete_registration(new.sycl_kernel_requirements or []):
+            return set()
+    old_props, new_props = old.sycl_kernel_requirements, new.sycl_kernel_requirements
+    if old_props is None or new_props is None:
+        return set()
+    count = "registered_kernel_count"
+    if any(count in row and row[count] is None for row in new_props):
+        return set()
+    if any(row.get(count) is not None for row in old_props) and not (
+        _has_complete_registration(new_props)
+    ):
         return set()
     if new.sycl_entry_points is not None:
         return missing_properties
     # A name absent from old-format properties may survive under a truncated key.
     truncated = {
-        k
-        for row in new.sycl_kernel_requirements
-        for k in row.get("kernels", [])
-        if len(k) == 512
+        k for row in new_props for k in row.get("kernels", []) if len(k) == 512
     }
     return {k for k in missing_properties if k[:512] not in truncated}
+
+
+def _has_complete_registration(rows: list[dict[str, Any]]) -> bool:
+    return bool(rows) and all(
+        row.get("registered_kernel_count") is not None for row in rows
+    )
 
 
 def _compare_sizes(
@@ -234,6 +326,22 @@ def _compare_sizes(
                     make_change(resized, symbol=name, old=str(o), new=str(n))
                 )
     return changes
+
+
+def _lost_kernels(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> list[str]:
+    count = "registered_kernel_count"
+    # A failed registration read leaves absence unproven. When comparing a
+    # newly collected inventory with a legacy optimization-only snapshot,
+    # the extra kernel names may simply be missing from the older reader.
+    if any(count in row and row[count] is None for row in new):
+        return []
+    if any(old_row.get(count) is not None for old_row in old) and not all(
+        row.get(count) is not None for row in new
+    ):
+        return []
+    before = {kernel for row in old for kernel in row.get("kernels", ())}
+    after = {kernel for row in new for kernel in row.get("kernels", ())}
+    return sorted(kernel for kernel in before - after if _nameable(kernel))
 
 
 def _lost_exports(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> list[str]:

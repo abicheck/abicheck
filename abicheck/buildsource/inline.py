@@ -1031,7 +1031,9 @@ def _run_inline_source_abi(
         SourceAbiCache,
         public_header_roots_for,
         run_source_replay,
+        select_compile_units,
     )
+    from .sycl_source_replay import collect_sycl_device_replay
 
     if extractor == "hybrid":
         extractors.append(
@@ -1088,8 +1090,6 @@ def _run_inline_source_abi(
     # already-computed include graph — no extra clang pass). Returned so the L5
     # call-graph pass can match the L4 scope for an unseeded run (Gap-1 fix) rather
     # than re-parsing the whole compile DB.
-    from .source_replay import select_compile_units
-
     selected_units = select_compile_units(
         merged,
         scope=scope,
@@ -1123,9 +1123,11 @@ def _run_inline_source_abi(
         include_map=include_map,
         l5_run=l5_run,
     )
+    collect_sycl_device_replay(
+        surface, merged, impl, selected_units, roots, cache, include_map
+    )
     elapsed = time.monotonic() - started
-    if surface is not None:
-        surface.coverage.setdefault("elapsed_s", round(elapsed, 3))
+    surface.coverage.setdefault("elapsed_s", round(elapsed, 3))
     if cache is not None:
         rate = cache.hit_rate
         if rate is not None:
@@ -1136,9 +1138,7 @@ def _run_inline_source_abi(
         # Thread the cache stats into the surface so the live L4 coverage row can
         # report them too (ADR-035 P5) — not only `scan --estimate` (which probes
         # the cache up front). `build_inline_coverage` reads these keys.
-        if surface is not None:
-            surface.coverage["cache_hits"] = cache.hits
-            surface.coverage["cache_misses"] = cache.misses
+        surface.coverage.update(cache_hits=cache.hits, cache_misses=cache.misses)
     for diag in diagnostics:
         merged.diagnostics.append(f"source_abi: {diag}")
     failed = failed_unit_names(selected_units, diagnostics)

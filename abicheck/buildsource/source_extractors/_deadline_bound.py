@@ -35,6 +35,8 @@ message.
 from __future__ import annotations
 
 import subprocess
+import tempfile
+from pathlib import Path
 from typing import Any
 
 from ... import deadline
@@ -47,6 +49,7 @@ def run_bounded_for_extraction(
     timeout: float,
     tool_label: str,
     unit_label: str,
+    replay_dpcpp_host: bool = False,
     **run_kwargs: Any,
 ) -> subprocess.CompletedProcess[Any]:
     """``deadline.run_bounded()``, but capped by ``min(timeout, scan remaining)``.
@@ -67,6 +70,11 @@ def run_bounded_for_extraction(
     )
     try:
         with deadline.deadline_scope(effective_timeout):
+            if replay_dpcpp_host and {
+                "-fsycl-host-only",
+                "--offload-host-only",
+            }.intersection(cmd):
+                return _run_dpcpp_host(cmd, timeout, run_kwargs)
             return deadline.run_bounded(cmd, timeout=timeout, **run_kwargs)
     except subprocess.TimeoutExpired as exc:
         # Always active for an ordinary (no outer deadline) timeout, since the
@@ -96,3 +104,33 @@ def run_bounded_for_extraction(
         raise SourceExtractionError(
             f"scan deadline exceeded running {tool_label} on {unit_label}"
         ) from exc
+
+
+def _run_dpcpp_host(
+    cmd: list[str], timeout: float, run_kwargs: dict[str, Any]
+) -> subprocess.CompletedProcess[Any]:
+    from ...errors import AstContextMissingError
+    from ...extract.dpcpp_jobs import sycl_host_replay_jobs
+
+    cwd = run_kwargs.get("cwd")
+    text = run_kwargs.get("text", False)
+    with tempfile.TemporaryDirectory(prefix="abicheck-l4-sycl-") as scratch:
+        try:
+            jobs = sycl_host_replay_jobs(cmd, Path(scratch), cwd=cwd)
+        except AstContextMissingError as exc:
+            raise SourceExtractionError(str(exc)) from exc
+        if jobs is not None:
+            integration, cmd = jobs
+            generated = deadline.run_bounded(
+                integration,
+                timeout=timeout,
+                cwd=cwd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=text,
+            )
+            if generated.returncode:
+                return subprocess.CompletedProcess(
+                    cmd, generated.returncode, "" if text else b"", generated.stderr
+                )
+        return deadline.run_bounded(cmd, timeout=timeout, **run_kwargs)

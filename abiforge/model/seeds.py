@@ -455,11 +455,14 @@ def sycl_property_sets(
     spec: dict[str, int] | None = None,
     defaults: dict[str, int] | None = None,
     exports: tuple[str, ...] = SYCL_EXPORTS,
+    *,
+    wg_dims: int | None = None,
+    legacy_wg: tuple[int, ...] | None = None,
 ) -> str:
     """DPC++ device-image property sets (``sycl/detail/pi.h`` layout) for one
     image: ``SYCL/kernel param opt`` (the kernels), ``SYCL/device
     requirements`` (aspects as u32s, an optional
-    ``reqd_work_group_size_uint64_t``), ``SYCL/device globals`` (``{u32 size,
+    ``reqd_work_group_size_uint64_t`` and ``work_group_num_dim``), ``SYCL/device globals`` (``{u32 size,
     u32 image scope}``) and ``SYCL/specialization constants`` (one ``{id,
     offset, size}`` per 4-byte element, under a ``uid<hash>___`` prefix).
     ``SYCL/specialization constants default values`` holds one ``all`` blob:
@@ -492,6 +495,14 @@ def sycl_property_sets(
         lines.append(array("sy_wg", "unsigned long long", wg))
         reqs.append(
             f'{{ "reqd_work_group_size_uint64_t", &sy_wg, 2, {8 + 8 * len(wg)} }}'
+        )
+    if wg_dims is not None:
+        reqs.append(f'{{ "work_group_num_dim", 0, 1, {wg_dims} }}')
+    if legacy_wg is not None:
+        lines.append(array("sy_wg_legacy", "unsigned int", legacy_wg))
+        # Put the legacy encoding last to check the runtime's fixed precedence.
+        reqs.append(
+            f'{{ "reqd_work_group_size", &sy_wg_legacy, 2, {8 + 4 * len(legacy_wg)} }}'
         )
     glb, sc = [], []
     for i, (name, size) in enumerate(globals_.items()):

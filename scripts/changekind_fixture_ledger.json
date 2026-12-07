@@ -1,8 +1,8 @@
 {
   "_comment": "Real-fixture backing per ChangeKind: catalog expected_kinds and the edit corpus verified_floor. A kind listed under `backed` may not lose every source (tests/test_changekind_real_coverage.py). Regenerate with `python scripts/changekind_real_coverage.py --write-fixture-ledger`.",
   "summary": {
-    "total_kinds": 454,
-    "backed": 319,
+    "total_kinds": 455,
+    "backed": 320,
     "unbacked": 135
   },
   "backed": {
@@ -572,7 +572,8 @@
     ],
     "header_only_function_params_changed": [
       "catalog:case122_template_signature_uninstantiated",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "hidden_friend_added": [
       "edit_corpus:nightly",
@@ -604,7 +605,8 @@
       "edit_corpus:pr"
     ],
     "inline_body_changed": [
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "inline_body_references_renamed_member": [
       "catalog:case89_inline_accessor_renamed_pimpl_member",
@@ -613,7 +615,8 @@
     ],
     "inline_function_removed": [
       "catalog:case157_inline_function_removed",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "inline_namespace_moved": [
       "catalog:case71_inline_namespace_moved",
@@ -800,7 +803,8 @@
       "edit_corpus:pr"
     ],
     "public_macro_value_changed": [
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "public_not_exported": [
       "catalog:case150_xcheck_export_public_pair",
@@ -957,6 +961,9 @@
       "edit_corpus:sycl"
     ],
     "sycl_device_global_size_changed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_kernel_argument_abi_changed": [
       "edit_corpus:sycl"
     ],
     "sycl_kernel_aspect_required": [

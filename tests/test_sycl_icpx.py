@@ -10,10 +10,17 @@ on PATH; CI's ``sycl-dpcpp`` job installs it.
 from __future__ import annotations
 
 import shutil
+from dataclasses import replace
 
 import pytest
+from elftools.elf.elffile import ELFFile
 
 from abiforge.run.sycl_dpcpp import EDIT_BY_NAME, EDITS, judge
+from abiforge.run.sycl_headers import HEADER_EDITS, judge_header
+from abiforge.run.sycl_source import (
+    SOURCE_REPLAY_EDITS,
+    judge_source_replay,
+)
 from abiforge.run.sycl_toolchains import ICPX, record, selected
 
 # The icpx-only tests follow ABICHECK_SYCL_TOOLCHAIN like the parametrized one.
@@ -33,6 +40,57 @@ def test_edit_is_judged_and_executed_as_declared(tmp_path, toolchain, name):
         pytest.skip(reason)
     outcome = judge(edit, tmp_path, toolchain=toolchain)
     assert outcome.problems == []
+
+
+@pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
+@pytest.mark.parametrize("edit", HEADER_EDITS, ids=lambda edit: edit.name)
+def test_header_only_sycl_clients(tmp_path, toolchain, edit):
+    if reason := toolchain.available():
+        record(
+            toolchain,
+            edit.name,
+            expected=filter(None, [edit.expected]),
+            unavailable=reason,
+        )
+        pytest.skip(reason)
+    assert judge_header(edit, tmp_path, toolchain) == []
+
+
+@pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
+@pytest.mark.parametrize("edit", SOURCE_REPLAY_EDITS, ids=lambda edit: edit.name)
+def test_dpcpp_replays_contextual_source_facts(tmp_path, toolchain, edit):
+    if reason := toolchain.available():
+        record(
+            toolchain,
+            edit.name,
+            expected={kind for kind, _ in edit.expected},
+            unavailable=reason,
+        )
+        pytest.skip(reason)
+    assert judge_source_replay(edit, tmp_path, toolchain) == []
+
+
+@_icpx
+@pytest.mark.parametrize(
+    ("variant", "flags"),
+    [
+        ("new_driver", ("--offload-new-driver",)),
+        ("packed_relocations", ("-Wl,-s,-z,pack-relative-relocs",)),
+    ],
+)
+def test_registers_zero_argument_kernels_across_packaging(tmp_path, variant, flags):
+    edit = replace(
+        EDIT_BY_NAME["zero_argument_kernel_removed"],
+        name=f"zero_argument_kernel_removed_{variant}",
+        flags=flags,
+    )
+    assert judge(edit, tmp_path).problems == []
+    with (tmp_path / "old" / "libsy.so").open("rb") as stream:
+        section = ".relr.dyn" if variant == "packed_relocations" else "spir64"
+        elf = ELFFile(stream)
+        assert elf.get_section_by_name(section) is not None
+        if variant == "packed_relocations":
+            assert elf.get_section_by_name(".symtab") is None
 
 
 @_icpx

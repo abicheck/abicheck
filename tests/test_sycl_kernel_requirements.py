@@ -7,6 +7,7 @@ layout the offload wrapper emits, not the reader's own helper.
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import sys
@@ -56,7 +57,18 @@ BASE = {
     [
         ({}, {}),
         ({"aspects": (5, 6)}, {"aspects": [5, 6]}),
-        ({"wg": (16, 2, 1)}, {"reqd_work_group_size": [16, 2, 1]}),
+        (
+            {"wg": (16, 2, 1)},
+            {"reqd_work_group_size": [16, 2, 1], "work_group_num_dim": [3]},
+        ),
+        (
+            {"wg": (16, 1, 1), "wg_dims": 2, "legacy_wg": (8, 1, 1)},
+            {"reqd_work_group_size": [16, 1, 1], "work_group_num_dim": [2]},
+        ),
+        (
+            {"legacy_wg": (16, 2)},
+            {"reqd_work_group_size": [16, 2], "work_group_num_dim": [2]},
+        ),
         ({"kernels": ("_ZTS1K",)}, {"kernels": ["_ZTS1K"]}),
         (
             {"globals_": {"_Z1a": 8, "_Z1b": 24}},
@@ -91,6 +103,90 @@ def test_reader_recovers_the_layout(tmp_path, props, changed):
     expected = {**BASE, **changed}
     expected = {k: v for k, v in expected.items() if v is not None}
     assert _rows(tmp_path, "lib", **props) == [expected]
+
+
+@needs_cc
+@pytest.mark.integration
+@pytest.mark.parametrize(("old_dim", "new_dim"), [(1, 2), (2, 3), (3, 1)])
+def test_runtime_launch_rank_changes_with_the_same_padded_sizes(
+    tmp_path, old_dim, new_dim
+):
+    old = _rows(tmp_path, "old", wg=(16, 1, 1), wg_dims=old_dim)
+    new = _rows(tmp_path, "new", wg=(16, 1, 1), wg_dims=new_dim)
+    changes = _changes(old, new)
+    assert len(changes) == len(SYCL_KERNELS)
+    assert all(change.kind.value == SIZE for change in changes)
+    assert all(
+        f"'work_group_num_dim': [{old_dim}]" in change.old_value for change in changes
+    )
+    assert all(
+        f"'work_group_num_dim': [{new_dim}]" in change.new_value for change in changes
+    )
+
+
+@needs_cc
+@pytest.mark.integration
+def test_padded_and_unpadded_encodings_have_the_same_launch_contract(tmp_path):
+    old = _rows(tmp_path, "old", legacy_wg=(16, 2))
+    new = _rows(tmp_path, "new", wg=(16, 2, 1), wg_dims=2)
+    assert _changes(old, new) == []
+
+
+def test_older_snapshot_does_not_infer_launch_rank_from_padding():
+    old = [{"kernels": [K], "reqd_work_group_size": [16, 1, 1]}]
+    new = [{**old[0], "work_group_num_dim": [1]}]
+    assert _changes(old, new) == []
+
+
+@needs_cc
+@pytest.mark.integration
+def test_launch_rank_is_reported_for_live_and_stored_operands(tmp_path):
+    from click.testing import CliRunner
+
+    from abicheck.cli import main
+
+    runner = CliRunner()
+    libraries, snapshots = [], []
+    for side, rank in (("old", 1), ("new", 2)):
+        _rows(tmp_path, side, wg=(16, 1, 1), wg_dims=rank)
+        lib = tmp_path / f"lib{side}.so"
+        stored = tmp_path / f"{side}.json"
+        dumped = runner.invoke(main, ["dump", str(lib), "-o", str(stored)])
+        assert dumped.exit_code == 0, dumped.output
+        libraries.append(str(lib))
+        snapshots.append(str(stored))
+
+    report = tmp_path / "report.json"
+    for operands in (libraries, snapshots):
+        compared = runner.invoke(
+            main, ["compare", *operands, "--output", f"json={report}"]
+        )
+        assert compared.exit_code == 4, compared.output
+        findings = [
+            change
+            for change in json.loads(report.read_text())["changes"]
+            if change["kind"] == SIZE
+        ]
+        assert {finding["symbol"] for finding in findings} == set(SYCL_KERNELS)
+        for finding in findings:
+            assert "'work_group_num_dim': [1]" in finding["old_value"]
+            assert "'work_group_num_dim': [2]" in finding["new_value"]
+
+
+@pytest.mark.parametrize(
+    ("new_inventory", "expected"),
+    [
+        ({"registered_kernel_count": [0]}, ["sycl_kernel_removed"]),
+        ({"registered_kernel_count": None}, []),
+        ({}, []),
+    ],
+)
+def test_kernel_absence_requires_a_comparable_registration_inventory(
+    new_inventory, expected
+):
+    old = [{"kernels": [K], "registered_kernel_count": [1]}]
+    new = [{"kernels": [], **new_inventory}]
+    assert _kinds(old, new) == expected
 
 
 def _changes(old_rows, new_rows):

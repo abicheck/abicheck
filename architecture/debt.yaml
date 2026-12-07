@@ -25,7 +25,7 @@
     },
     {
       "path": "abicheck/buildsource/baseline_set.py",
-      "baseline_lines": 1270,
+      "baseline_lines": 1255,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",

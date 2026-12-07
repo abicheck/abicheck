@@ -145,6 +145,7 @@ ABI_RELEVANT_FLAG_PREFIXES: tuple[str, ...] = (
     # replay unchanged.
     "-fsycl",
     "-fno-sycl",
+    "-sycl-std=",
 )
 
 

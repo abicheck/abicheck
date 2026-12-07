@@ -566,3 +566,18 @@ exceptions are documented refinements of a RISK reading.
 
 **Unchanged.** No extractor output changes (no `EXTRACTOR_GENERATION` bump):
 the stored `value` spelling is read as before.
+
+## Amendment (2026-12-07) for DPC++ device source replay
+
+An unpinned DPC++ build targeting generic SPIR64 produces two source
+projections over the selected translation units. The host projection uses the
+library's ELF exports as link roots. The device projection uses the recorded
+public-header roots and is stored as the optional `sycl_spir64` object in the
+L4 source surface. It uses the same buckets, fact-set identities, and
+coverage counters. Old snapshots can omit the object.
+
+Comparison uses the same L4 rules within each projection. Device subjects
+carry the `[SYCL device spir64]` suffix, so a macro or inline function with
+the same name on both sides of `__SYCL_DEVICE_ONLY__` can yield two findings.
+Incomplete or missing evidence yields a coverage finding when either
+snapshot recorded a device replay or an unsupported device target.

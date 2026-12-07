@@ -504,6 +504,39 @@ _SURFACE_UNMATCHED_KEYS: tuple[str, ...] = (
 )
 
 
+# Replay timing and cache counters describe the collection run.
+_VOLATILE_COVERAGE_KEYS = frozenset(
+    {
+        "cache_lookup_s",
+        "extract_s",
+        "link_s",
+        "elapsed_s",
+        "extractor_jobs",
+        "cache_misses",
+        "cache_hits",
+    }
+)
+
+
+def normalize_source_abi_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Ignore run-specific counters in both projections for content hashing."""
+    normalized = _normalize_projection_coverage(payload)
+    device = normalized.get("sycl_spir64")
+    if isinstance(device, dict):
+        normalized["sycl_spir64"] = _normalize_projection_coverage(device)
+    return normalized
+
+
+def _normalize_projection_coverage(payload: dict[str, Any]) -> dict[str, Any]:
+    normalized = dict(payload)
+    coverage = payload.get("coverage")
+    if isinstance(coverage, dict):
+        normalized["coverage"] = {
+            k: v for k, v in coverage.items() if k not in _VOLATILE_COVERAGE_KEYS
+        }
+    return normalized
+
+
 @dataclass
 class SourceAbiSurface:
     """Linked per-library source ABI surface — ``source/source_abi.json`` (D5).
@@ -577,6 +610,8 @@ class SourceAbiSurface:
         default_factory=lambda: {"symbols_without_decl": [], "decls_without_symbol": []}
     )
     coverage: dict[str, Any] = field(default_factory=dict)
+    #: Independent DPC++ SPIR64 source projection, without host ELF exports.
+    sycl_spir64: SourceAbiSurface | None = field(default=None, kw_only=True)
 
     def reachable_buckets(self) -> dict[str, list[SourceEntity]]:
         return {
@@ -588,6 +623,12 @@ class SourceAbiSurface:
         }
 
     def to_dict(self) -> dict[str, Any]:
+        data = self._projection_dict()
+        if self.sycl_spir64 is not None:
+            data["sycl_spir64"] = self.sycl_spir64._projection_dict()
+        return data
+
+    def _projection_dict(self) -> dict[str, Any]:
         return {
             "schema_version": self.schema_version,
             "library": self.library,
@@ -614,6 +655,14 @@ class SourceAbiSurface:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> SourceAbiSurface:
+        result = cls._from_projection(d)
+        device = d.get("sycl_spir64")
+        if isinstance(device, dict):
+            result.sycl_spir64 = cls._from_projection(device)
+        return result
+
+    @classmethod
+    def _from_projection(cls, d: dict[str, Any]) -> SourceAbiSurface:
         surface = d.get("reachable_source_surface", {})
 
         def _ents(key: str) -> list[SourceEntity]:

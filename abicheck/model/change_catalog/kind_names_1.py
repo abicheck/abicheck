@@ -612,6 +612,7 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
     ),
     ("MODULE_REEXPORT_REMOVED", "module_reexport_removed", None),
     ("MODULE_REEXPORT_ADDED", "module_reexport_added", None),
+    ("SYCL_KERNEL_ARGUMENT_ABI_CHANGED", "sycl_kernel_argument_abi_changed", None),
     (
         "UNRESOLVED_EXPORT_RATIO_INCREASED",
         "unresolved_export_ratio_increased",

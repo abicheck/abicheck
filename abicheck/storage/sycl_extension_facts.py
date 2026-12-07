@@ -15,6 +15,7 @@ __all__ = [
     "ELF_SYCL_ENTRY_POINTS",
     "ELF_SYCL_FACTS",
     "ELF_SYCL_IMAGES",
+    "ELF_SYCL_KERNEL_ARGUMENTS",
     "ELF_SYCL_KERNEL_REQUIREMENTS",
     "apply_sycl_elf_facts",
     "merge_device_exports",
@@ -112,14 +113,74 @@ ELF_SYCL_DEVICE_EXPORTS = ExtensionFact(
 )
 
 
+def _kernel_arguments_codec(value: Any) -> list[dict[str, Any] | None]:
+    def valid(row: Any) -> bool:
+        if row is None:
+            return True
+        if not isinstance(row, dict) or not isinstance(row.get("target"), str):
+            return False
+        arguments = row.get("arguments")
+        return "arguments" in row and (
+            arguments is None
+            or (
+                isinstance(arguments, dict)
+                and all(
+                    isinstance(name, str)
+                    and (
+                        shape is None
+                        or (
+                            isinstance(shape, list)
+                            and all(isinstance(s, str) for s in shape)
+                        )
+                    )
+                    for name, shape in arguments.items()
+                )
+            )
+        )
+
+    if not isinstance(value, list) or not all(valid(row) for row in value):
+        raise ValueError("invalid SYCL kernel argument ABI")
+    return value
+
+
+ELF_SYCL_KERNEL_ARGUMENTS = ExtensionFact(
+    name="abicheck.elf_sycl_kernel_arguments",
+    section="binary",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="device kernel argument ABI not read",
+    owner="ADR-062",
+    encode=_kernel_arguments_codec,
+    decode=_kernel_arguments_codec,
+)
+
+
+def _split_image_field(
+    rows: list[dict[str, Any]], field: str
+) -> tuple[list[dict[str, Any]], list[Any] | None]:
+    values = [row.get(field) for row in rows]
+    bare = [{k: v for k, v in row.items() if k != field} for row in rows]
+    return bare, (values if any(v is not None for v in values) else None)
+
+
 def split_device_exports(
     rows: list[dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], list[list[str] | None] | None]:
     """The rows without their exports, and the exports per row (``None`` when
     no image lists any)."""
-    exports = [row.get("exported_symbols") for row in rows]
-    bare = [{k: v for k, v in row.items() if k != "exported_symbols"} for row in rows]
-    return bare, (exports if any(e is not None for e in exports) else None)
+    return _split_image_field(rows, "exported_symbols")
+
+
+def _merge_image_field(
+    rows: list[dict[str, Any]], values: list[Any] | None, field: str, label: str
+) -> list[dict[str, Any]]:
+    if values is None:
+        return rows
+    if len(values) != len(rows):
+        raise SnapshotError(f"SYCL {label} do not match the device images")
+    return [
+        row if value is None else {**row, field: value}
+        for row, value in zip(rows, values)
+    ]
 
 
 def merge_device_exports(
@@ -127,14 +188,7 @@ def merge_device_exports(
 ) -> list[dict[str, Any]]:
     """Put each image's exports back on its row; a count that disagrees with
     the rows is unreadable, not a guess."""
-    if exports is None:
-        return rows
-    if len(exports) != len(rows):
-        raise SnapshotError("SYCL device exports do not match the device images")
-    return [
-        row if names is None else {**row, "exported_symbols": names}
-        for row, names in zip(rows, exports)
-    ]
+    return _merge_image_field(rows, exports, "exported_symbols", "device exports")
 
 
 def sync_sycl_elf_facts(
@@ -142,14 +196,20 @@ def sync_sycl_elf_facts(
     write: Callable[[ExtensionFact[Any], Any], None],
     drop: Callable[[ExtensionFact[Any]], None],
 ) -> None:
-    """Write image inventories, kernel requirements, and device exports."""
+    """Write image inventories and optional per-image kernel evidence."""
     rows = elf.sycl_kernel_requirements
     bare, exports = split_device_exports(rows) if rows is not None else (None, None)
     image_facts = ((fact, getattr(elf, attr)) for attr, fact, _ in _IMAGE_FACTS)
+    bare, arguments = (
+        _split_image_field(bare, "kernel_arguments")
+        if bare is not None
+        else (None, None)
+    )
     for fact, value in (
         *image_facts,
         (ELF_SYCL_KERNEL_REQUIREMENTS, bare),
         (ELF_SYCL_DEVICE_EXPORTS, exports),
+        (ELF_SYCL_KERNEL_ARGUMENTS, arguments),
     ):
         if value is None:
             drop(fact)
@@ -168,13 +228,18 @@ def apply_sycl_elf_facts(elf: Any, read: Callable[[ExtensionFact[Any]], Any]) ->
         elif evidence.status is not FactStatus.NOT_COLLECTED:
             raise SnapshotError(f"snapshot's {description} is unreadable")
     kernels, exports = read(ELF_SYCL_KERNEL_REQUIREMENTS), read(ELF_SYCL_DEVICE_EXPORTS)
-    for fact in (kernels, exports):
+    arguments = read(ELF_SYCL_KERNEL_ARGUMENTS)
+    for fact in (kernels, exports, arguments):
         if fact.status not in (FactStatus.PRESENT, FactStatus.NOT_COLLECTED):
             raise SnapshotError("snapshot's SYCL kernel requirements are unreadable")
     if kernels.status is FactStatus.PRESENT:
         present = exports.status is FactStatus.PRESENT
-        elf.sycl_kernel_requirements = merge_device_exports(
-            kernels.value, exports.value if present else None
+        rows = merge_device_exports(kernels.value, exports.value if present else None)
+        elf.sycl_kernel_requirements = _merge_image_field(
+            rows,
+            arguments.value if arguments.status is FactStatus.PRESENT else None,
+            "kernel_arguments",
+            "kernel argument records",
         )
 
 
@@ -203,6 +268,7 @@ ELF_SYCL_FACTS = (
     ELF_SYCL_DEVICE_EXPORTS,
     ELF_SYCL_ENTRY_POINTS,
     ELF_SYCL_IMAGES,
+    ELF_SYCL_KERNEL_ARGUMENTS,
     ELF_SYCL_KERNEL_REQUIREMENTS,
 )
 

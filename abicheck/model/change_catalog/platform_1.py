@@ -260,6 +260,17 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
         observable_at=(_OBS_B_ELF,),
     ),
     _E(
+        "sycl_kernel_argument_abi_changed",
+        _R,
+        impact="A consumer launching the named kernel directly can pass arguments "
+        "with the wrong sizes, layout or position.",
+        description_template="SYCL kernel {symbol} on {detail} changed device argument ABI from {old} to {new}.",
+        entity=_ENT.BINARY,
+        contract_subject=_CS.BINARY_WIDE,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF_X86_64,),
+    ),
+    _E(
         "sycl_kernel_aspect_required",
         _B,
         impact="A device without the aspect now refuses the kernel at launch; consumers on such devices fail.",

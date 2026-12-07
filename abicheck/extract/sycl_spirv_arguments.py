@@ -1,0 +1,210 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Read the argument ABI of OpenCL kernel entry points from a SPIR-V image.
+
+The SPIR-V grammar supplies the opcodes and decoration enumerants. Result IDs,
+debug names and instructions in the function body do not describe the ABI.
+An unhandled argument type leaves that kernel's signature unknown.
+"""
+
+from __future__ import annotations
+
+import struct
+
+MAX_SPIRV_IMAGE_BYTES = 64 << 20
+_MAGIC = {b"\x03\x02\x23\x07": "<", b"\x07\x23\x02\x03": ">"}
+_MEMORY_MODEL, _ENTRY_POINT = 14, 15
+_VOID, _INT, _FLOAT, _VECTOR = 19, 21, 22, 23
+_ARRAY, _STRUCT, _POINTER, _FUNCTION_TYPE = 28, 30, 32, 33
+_CONSTANT, _FUNCTION, _PARAMETER, _FUNCTION_END = 43, 54, 55, 56
+_DECORATE, _MEMBER_DECORATE = 71, 72
+_GROUP_DECORATE, _GROUP_MEMBER_DECORATE = 74, 75
+_ARRAY_STRIDE, _PACKED, _OFFSET, _PARAM_ATTR, _ALIGNMENT = 6, 10, 35, 38, 44
+_BY_VALUE = 2
+_TYPES = {_VOID, _INT, _FLOAT, _VECTOR, _ARRAY, _STRUCT, _POINTER, _FUNCTION_TYPE}
+
+
+class _Module:
+    def __init__(self) -> None:
+        self.address_bits = 0
+        self.entries: dict[str, int | None] = {}
+        self.entry_ids: set[int] = set()
+        self.types: dict[int, tuple[int, tuple[int, ...]]] = {}
+        self.constants: dict[int, tuple[int, ...]] = {}
+        self.functions: dict[int, tuple[int, int, list[tuple[int, int]]]] = {}
+        self._completed: set[int] = set()
+        self.decorations: dict[tuple[int, int], int] = {}
+        self.member_offsets: dict[tuple[int, int], int] = {}
+        self._shapes: dict[tuple[int, int], str | None] = {}
+        self._parameters: list[tuple[int, int]] | None = None
+        self._active: int | None = None
+
+    def instruction(self, op: int, args: tuple[int, ...]) -> None:
+        if op == _MEMORY_MODEL and len(args) == 2 and args[1] == 2:  # OpenCL
+            self.address_bits = {1: 32, 2: 64}.get(args[0], 0)
+        elif op in _TYPES and args:
+            self.types[args[0]] = op, args[1:]
+        elif op == _CONSTANT and len(args) in (3, 4):
+            self.constants[args[1]] = (args[0], *args[2:])
+        elif op == _FUNCTION:
+            self._parameters = None
+            self._active = None
+            if len(args) == 4 and args[1] in self.entry_ids:
+                self._active = args[1]
+                self._completed.discard(args[1])
+                self._parameters = []
+                self.functions[args[1]] = args[0], args[3], self._parameters
+        elif op == _PARAMETER and len(args) == 2 and self._parameters is not None:
+            self._parameters.append((args[0], args[1]))
+        elif op == _FUNCTION_END:
+            if not args and self._active is not None:
+                self._completed.add(self._active)
+            self._active = None
+            self._parameters = None
+        elif op == _DECORATE and len(args) == 3:
+            self.decorations[args[0], args[1]] = args[2]
+        elif op == _DECORATE and len(args) == 2 and args[1] == _PACKED:
+            self.decorations[args[0], _PACKED] = 1
+        elif op == _MEMBER_DECORATE and len(args) == 4 and args[2] == _OFFSET:
+            self.member_offsets[args[0], args[1]] = args[3]
+
+    def entry(self, name: str, function: int) -> None:
+        self.entries[name] = None if name in self.entries else function
+        self.entry_ids.add(function)
+
+    def signature(self, function: int | None) -> list[str] | None:
+        if function is None or function not in self._completed:
+            return None
+        result, func_type, params = self.functions[function]
+        if (
+            len(params) > 256
+            or self.types.get(result) != (_VOID, ())
+            or self.types.get(func_type)
+            != (_FUNCTION_TYPE, (result, *(type_id for type_id, _ in params)))
+        ):
+            return None
+        signature = []
+        for type_id, param_id in params:
+            if self.decorations.get((param_id, _PARAM_ATTR)) == _BY_VALUE:
+                kind, pointee = self.types.get(type_id, (0, ()))
+                if kind != _POINTER or len(pointee) != 2:
+                    return None
+                shape = self.shape(pointee[1])
+                if shape is not None:
+                    align = self.decorations.get((param_id, _ALIGNMENT))
+                    shape = f"byval({shape})" + (f" align={align}" if align else "")
+            else:
+                shape = self.shape(type_id)
+            if shape is None:
+                return None
+            signature.append(shape)
+        return signature
+
+    def shape(self, type_id: int, depth: int = 24) -> str | None:
+        if not depth:
+            return None
+        key = (type_id, depth)
+        if key not in self._shapes:
+            self._shapes[key] = self._shape(type_id, depth - 1)
+        return self._shapes[key]
+
+    def _shape(self, type_id: int, depth: int) -> str | None:
+        kind, args = self.types.get(type_id, (0, ()))
+        if kind == _INT and len(args) == 2 and 0 < args[0] <= 128:
+            return f"i{args[0]}"
+        if kind == _FLOAT and len(args) == 1 and args[0] in (16, 32, 64):
+            return f"f{args[0]}"
+        if kind == _POINTER and len(args) == 2:
+            # A USM pointer is an address. Its pointee is not passed by value.
+            return f"ptr{self.address_bits}[{args[0]}]"
+        if kind in (_ARRAY, _VECTOR) and len(args) == 2:
+            base = self.shape(args[0], depth)
+            length = self._array_length(args[1]) if kind == _ARRAY else args[1]
+            if base is None or not length:
+                return None
+            stride = self.decorations.get((type_id, _ARRAY_STRIDE))
+            if kind == _ARRAY:
+                return f"{base}[{length}]" + (f" stride={stride}" if stride else "")
+            return f"vec{length}<{base}>"
+        if kind == _STRUCT and len(args) <= 128:
+            fields = []
+            size = 0
+            for index, member in enumerate(args):
+                field = self.shape(member, depth)
+                if field is None:
+                    return None
+                offset = self.member_offsets.get((type_id, index))
+                fields.append(f"{field}@{offset}" if offset is not None else field)
+                size += len(fields[-1]) + 2
+                if size > 4096:
+                    return None
+            prefix = "packed" if (type_id, _PACKED) in self.decorations else ""
+            return prefix + "{" + ", ".join(fields) + "}"
+        return None
+
+    def _array_length(self, result_id: int) -> int | None:
+        value = self.constants.get(result_id)
+        if value is None:
+            return None
+        kind, args = self.types.get(value[0], (0, ()))
+        if kind != _INT or len(args) != 2:
+            return None
+        if args[0] in (8, 16, 32) and len(value) == 2:
+            return value[1]
+        if args[0] == 64 and len(value) == 3:
+            return value[1] | (value[2] << 32)
+        return None
+
+
+def read_kernel_arguments(data: bytes) -> dict[str, list[str] | None] | None:
+    """Return kernel argument shapes, or None for an unreadable/other image."""
+    order = _MAGIC.get(data[:4])
+    if order is None or len(data) % 4 or not 20 <= len(data) <= MAX_SPIRV_IMAGE_BYTES:
+        return None
+    version, _, bound, schema = struct.unpack_from(order + "4I", data, 4)
+    if version >> 16 != 1 or not bound or schema:
+        return None
+    module = _Module()
+    at = 20
+    word = struct.Struct(order + "I")
+    while at < len(data):
+        (opcode,) = word.unpack_from(data, at)
+        words, op = opcode >> 16, opcode & 0xFFFF
+        end = at + words * 4
+        if not words or end > len(data):
+            return None
+        if op == _ENTRY_POINT and words >= 4:
+            model, function = struct.unpack_from(order + "II", data, at + 4)
+            if model == 6:  # Kernel
+                # SPIR-V strings are words in module byte order, then bytes
+                # in increasing significance within each word.
+                name_bytes = data[at + 12 : end]
+                if order == ">":
+                    name_bytes = b"".join(
+                        name_bytes[i : i + 4][::-1]
+                        for i in range(0, len(name_bytes), 4)
+                    )
+                name, nul, _interface = name_bytes.partition(b"\0")
+                if not nul or not name or any(not 32 <= c < 127 for c in name):
+                    return None
+                module.entry(name.decode("ascii"), function)
+        elif op in (_GROUP_DECORATE, _GROUP_MEMBER_DECORATE):
+            # Indirect decorations could carry layout or by-value attributes.
+            return None
+        elif op in _TYPES or op in (
+            _MEMORY_MODEL,
+            _CONSTANT,
+            _FUNCTION,
+            _PARAMETER,
+            _FUNCTION_END,
+            _DECORATE,
+            _MEMBER_DECORATE,
+        ):
+            module.instruction(
+                op, struct.unpack_from(f"{order}{words - 1}I", data, at + 4)
+            )
+        at = end
+    if not module.address_bits:
+        return None
+    return {
+        name: module.signature(function) for name, function in module.entries.items()
+    }
