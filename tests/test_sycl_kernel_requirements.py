@@ -472,3 +472,29 @@ def test_unreadable_export_entry_leaves_the_list_undecided(tmp_path, monkeypatch
     monkeypatch.setattr(sycl_properties, "_properties", drop_one_export)
     (row,) = _rows(tmp_path, "lib", exports=("_Z1a", "_Z1b"))
     assert "exported_symbols" not in row
+
+
+@needs_cc
+@pytest.mark.integration
+def test_unreadable_export_descriptor_leaves_the_list_undecided(tmp_path, monkeypatch):
+    """An export set whose bounds cannot be read is not "exports nothing",
+    even when the image's other sets read."""
+    from abicheck.extract import sycl_properties
+
+    real_pointer = sycl_properties._Image.pointer
+    real_cstr = sycl_properties._Image.cstr
+
+    def pointer(self, at):
+        for slot in (at - 8, at - 16):  # a set's begin / end field
+            target = self.rel.get(slot)
+            if (
+                target is not None
+                and real_cstr(self, target) == sycl_properties._EXPORTED
+            ):
+                return None
+        return real_pointer(self, at)
+
+    monkeypatch.setattr(sycl_properties._Image, "pointer", pointer)
+    (row,) = _rows(tmp_path, "lib", exports=("_Z1a",))
+    assert "exported_symbols" not in row
+    assert row["kernels"] == sorted(SYCL_KERNELS)

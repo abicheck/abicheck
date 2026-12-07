@@ -115,6 +115,7 @@ if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verify_clang_lane import clang_lane_steps  # noqa: E402 -- sibling leaf
 from verify_preconditions import (  # noqa: E402 -- sibling leaf, see that module
+    _need_all_bins,
     _need_bins,
     _need_castxml_and_system_zlib,
     _need_linux_and_all_bins,
@@ -637,7 +638,6 @@ STEPS: tuple[Step, ...] = (
         description="MSVC + PDB end-to-end (Windows, cl.exe on PATH)",
     ),
     Step(
-        # Real DPC++/AdaptiveCpp builds; integration.yml's sycl-dpcpp job.
         "sycl",
         _py(
             "pytest",
@@ -651,7 +651,7 @@ STEPS: tuple[Step, ...] = (
         ),
         frozenset({FULL}),
         env_defaults={"ABICHECK_MIN_EXECUTED": "20"},
-        precondition=_need_bins("icpx", "acpp"),
+        precondition=_need_all_bins("icpx", "acpp"),
         description="Real-compiler SYCL lane (DPC++ icpx, AdaptiveCpp acpp)",
     ),
     Step(

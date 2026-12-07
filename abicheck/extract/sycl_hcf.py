@@ -46,6 +46,19 @@ def parse_hcf(text: str) -> dict[str, Any]:
     return root
 
 
+def _closed(text: str) -> bool:
+    """Every ``{.`` node closed in order: a blob cut short is not complete."""
+    depth = 0
+    for line in text.splitlines():
+        if line.startswith("{."):
+            depth += 1
+        elif line.startswith("}."):
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0
+
+
 def _blobs(data: bytes) -> list[str]:
     out = []
     at = data.find(_GENERATOR)
@@ -73,9 +86,15 @@ def read_hcf(
         for text in _blobs(data):
             tree = parse_hcf(text)
             nodes, kernel_node = tree.get("images", {}), tree.get("kernels", {})
-            if not isinstance(nodes, dict) or not isinstance(kernel_node, dict):
-                # Malformed container: one image whose coverage is unknown.
+            if (
+                not _closed(text)
+                or not isinstance(nodes, dict)
+                or not isinstance(kernel_node, dict)
+            ):
+                # Malformed or cut short: one image of unknown coverage and a
+                # row without an export list, so no export is decided.
                 images.append({"section": "hcf", "target": "", "format": "unknown"})
+                rows.append({"kernels": []})
                 continue
             kernels = sorted(kernel_node)
             for name, image in nodes.items():

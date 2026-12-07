@@ -178,11 +178,14 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
     sets: list[tuple[int, str, int, int]] = []
     for slot, target in sorted(image.rel.items()):
         begin, end = image.pointer(slot + 8), image.pointer(slot + 16)
-        if begin is None or end is None:
-            continue
         name = image.cstr(target)
-        if name is not None and name[:5] == "SYCL/":
-            sets.append((slot, name, begin, end))
+        if name is None or name[:5] != "SYCL/":
+            continue
+        if begin is None or end is None:
+            # Unreadable bounds: kept (end < begin reads nothing) so the set's
+            # image still sees it, and an export set reads as not read.
+            begin, end = 0, -1
+        sets.append((slot, name, begin, end))
     if not sets:
         return None
     # The sets of one image are one contiguous array.

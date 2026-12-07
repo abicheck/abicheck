@@ -182,7 +182,7 @@ def test_sections_without_a_readable_hcf_add_nothing(section):
         (
             "object-id=1\ngenerator=hipSYCL SSCP\nimages=x\n",
             [{"section": "hcf", "target": "", "format": "unknown"}],
-            [],
+            [{"kernels": []}],
         ),
         # A malformed export node leaves that image's list undecided.
         (
@@ -195,3 +195,27 @@ def test_sections_without_a_readable_hcf_add_nothing(section):
 )
 def test_malformed_hcf_is_unknown_not_empty(text, images, rows):
     assert read_hcf(_Elf(_Section(text.encode() + b"\0"))) == (images, rows)
+
+
+def test_truncated_export_node_is_undecided():
+    """A blob cut inside exported-symbols records no (partial) export list."""
+    text = (
+        "object-id=1\ngenerator=hipSYCL SSCP\n{.images\n{.i.v\nvariant=v\n"
+        "{.exported-symbols\nf=1\n"
+    )
+    images, rows = read_hcf(_Elf(_Section(text.encode() + b"\0")))
+    assert images == [{"section": "hcf", "target": "", "format": "unknown"}]
+    assert rows == [{"kernels": []}]
+
+
+def test_one_unreadable_blob_leaves_every_export_undecided():
+    from abicheck.compare.sycl_kernels import _lost_exports
+
+    good = _BLOB.encode() + b"\0"
+    bad = b"object-id=2\ngenerator=hipSYCL SSCP\nimages=x\n\0"
+    _, rows = read_hcf(_Elf(_Section(good + bad)))
+    old = [
+        {"kernels": ["_Z18__acpp_sscp_kernelX"], "exported_symbols": ["_Z3fooPf"]},
+        {"kernels": ["_Z18__acpp_sscp_kernelY"], "exported_symbols": ["_Z3barPf"]},
+    ]
+    assert _lost_exports(old, rows) == []

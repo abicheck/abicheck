@@ -7,7 +7,7 @@
 set -euo pipefail
 PREFIX="${1:-/opt/dpcpp}"
 VERSION="2026.2.0"
-runtime=("$PREFIX/conda-meta/intel-opencl-rt-"*.json)
+runtime=("$PREFIX/conda-meta/intel-opencl-rt-$VERSION-"*.json)
 if [ -x "$PREFIX/bin/icpx" ] && "$PREFIX/bin/icpx" --version | grep -q "$VERSION" \
     && [ -e "${runtime[0]}" ]; then
   echo "$PREFIX/bin"; exit 0
