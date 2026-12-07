@@ -837,6 +837,54 @@ python -m abiforge.run.compiler_page_probes /tmp/page-probes-compact.json --comp
 python -m abiforge.run.compiler_page_probes /tmp/page-probes-artifacts.json --artifacts
 ```
 
+### GCC x86-64 stack-canary selection
+
+The 1,260-profile GCC 14.2.0 reference covers the default, regular,
+strong, all, explicit and disabled stack protectors. The fixture uses
+fixed arrays of seven and eight bytes, a variable-length array, an
+address-taken scalar, two functions without local arrays, and a function
+with `no_stack_protector`. One function without an array requests
+protection with `stack_protect`.
+
+The bounded reference tests the default `ssp-buffer-size`, every value
+from 6 through 10 and the accepted endpoints 1 and 65536. It crosses
+these choices with the six modes and individual warning selectors,
+checks all ordered pairs of distinct warning selectors at the default
+threshold, and all ordered pairs of distinct explicit modes at default,
+7 and 9. It also tests reordered parameter overrides and warning
+triples for specific error promotion, general promotion and suppression.
+Five separate controls verify that GCC rejects 0, 65537 and the three
+unsupported per-mode `-fno-stack-protector-*` spellings.
+
+Disassembly and relocations identify every instrumented function.
+Regular protection changes at the seven- and eight-byte boundaries.
+Strong also protects the address-taken scalar. Explicit protects the
+annotated function, and even all respects `no_stack_protector`. With
+`-Wstack-protector`, GCC can warn about local variables in the
+variable-length array function while still emitting a canary for that
+function. Compilation succeeds in 1,112 profiles, 140 of them with
+warnings. Promotion rejects the other 148 profiles before any provider
+is produced.
+
+Both libraries are checked in every accepted profile. The frozen client
+verifies seven safe call results and measures the layout change from 24
+to 34. The public CLI reports `COMPATIBLE_WITH_RISK` when canary
+instrumentation adds a versioned `__stack_chk_fail` import and libc
+dependency to the same layout. For the reordered layout it reports
+`BREAKING` and identifies both changed field offsets.
+
+The 106-profile schedule preserves queried mode and threshold, warning
+diagnostics, outcomes, and exact ELF artifacts. Eight profiles suffice
+for artifacts and outcomes. The independent compact builds match all
+1,260 rows in their respective projections, and every representative
+within each projection is distinct.
+
+```sh
+python -m abiforge.run.compiler_stack_canaries /tmp/stack-canaries-full.json
+python -m abiforge.run.compiler_stack_canaries /tmp/stack-canaries-compact.json --compact
+python -m abiforge.run.compiler_stack_canaries /tmp/stack-canaries-artifacts.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -1794,8 +1842,9 @@ terminal queries, and 1,453 unresolved spellings. Adding `--call-frames`
 reports 423 spellings with fixture evidence, 18 terminal queries, and
 1,448 unresolved spellings. Adding `--page-probes` reports 427 spellings
 with fixture evidence, 18 terminal queries, and 1,444 unresolved
-spellings. Each measurement applies to its fixture and concrete flag
-values.
+spellings. Adding `--stack-canaries` reports 429 spellings with fixture
+evidence, 18 terminal queries, and 1,442 unresolved spellings. Each
+measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

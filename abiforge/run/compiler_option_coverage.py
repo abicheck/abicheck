@@ -21,6 +21,11 @@ from abiforge.model.compiler_page_probes import (
     INTERVAL,
     INTERVAL_VALUES,
 )
+from abiforge.model.compiler_stack_canaries import (
+    REJECTED_NEGATIVES,
+    THRESHOLD,
+    VALID_THRESHOLDS,
+)
 from abiforge.model.compiler_stack_options import INCOMING, PREFERRED
 from abiforge.model.compiler_x86_addressing import ADDRESS_OPTIONS
 from abiforge.run.compiler_allocation import replay as replay_allocation
@@ -66,6 +71,7 @@ from abiforge.run.compiler_pic_pie import replay as replay_pic_pie
 from abiforge.run.compiler_plt_binding import replay as replay_plt_binding
 from abiforge.run.compiler_sections import replay as replay_sections
 from abiforge.run.compiler_split_dwarf import replay as replay_split_dwarf
+from abiforge.run.compiler_stack_canaries import replay as replay_stack_canaries
 from abiforge.run.compiler_stack_options import replay as replay_stack_options
 from abiforge.run.compiler_struct_debug import replay as replay_struct_debug
 from abiforge.run.compiler_sysroot_options import replay as replay_sysroots
@@ -119,6 +125,8 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
     for pattern, spelling in _ATTACHED_MACRO_SPELLINGS:
         if spelling in options and pattern.fullmatch(flag):
             return spelling
+    if flag in REJECTED_NEGATIVES:
+        return None
     if flag.startswith(("-fno-", "-mno-", "-Wno-")):
         flag = flag[:2] + flag[5:]
         if flag in options:
@@ -171,6 +179,10 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         allowed = INTERVAL_VALUES if prefix == INTERVAL else GUARD_VALUES
         if not re.fullmatch(r"[0-9]{1,2}", value) or int(value) not in allowed:
             return None
+    if prefix == THRESHOLD and (
+        not re.fullmatch(r"[0-9]{1,5}", value) or int(value) not in VALID_THRESHOLDS
+    ):
+        return None
     matches = []
     for spelling in options:
         if not spelling.startswith(prefix):
@@ -323,6 +335,7 @@ def run_inventory(
     stack_options: bool = False,
     call_frames: bool = False,
     page_probes: bool = False,
+    stack_canaries: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -416,6 +429,8 @@ def run_inventory(
         campaigns["gcc-x86-call-frames"] = replay_call_frames
     if page_probes:
         campaigns["gcc-x86-page-probes"] = replay_page_probes
+    if stack_canaries:
+        campaigns["gcc-x86-stack-canaries"] = replay_stack_canaries
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -654,6 +669,11 @@ def main() -> None:
         action="store_true",
         help="include GCC x86-64 stack checks and stack-clash probe parameters",
     )
+    parser.add_argument(
+        "--stack-canaries",
+        action="store_true",
+        help="include GCC x86-64 stack protector selection and diagnostic precedence",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -700,6 +720,7 @@ def main() -> None:
             stack_options=args.stack_options,
             call_frames=args.call_frames,
             page_probes=args.page_probes,
+            stack_canaries=args.stack_canaries,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
