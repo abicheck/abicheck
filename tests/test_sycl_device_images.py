@@ -5,11 +5,9 @@ import sys
 
 import pytest
 import zstandard
-from elftools.elf.elffile import ELFFile
 
 from abicheck.checker import compare
 from abicheck.elf_metadata import parse_elf_metadata
-from abicheck.extract.sycl_images import read_sycl_images
 from abicheck.model import AbiSnapshot
 from abicheck.serialization import load_snapshot, save_snapshot
 from tests._elf_sections import write_elf_sections
@@ -75,11 +73,11 @@ def test_indexed_elf_recovers_names_and_rejects_unreadable_payloads(
     bad = write_elf_sections(
         tmp_path / "trailing", _indexed_sections(payload + b"x", spans)
     )
-    assert parse_elf_metadata(bad).sycl_entry_points == {"kernels": None}
-    with bad.open("rb") as stream:
-        assert read_sycl_images(ELFFile(stream)) == [
-            {"section": LEGACY, "target": "", "format": "unknown"},
-        ]
+    bad_metadata = parse_elf_metadata(bad)
+    assert bad_metadata.sycl_entry_points == {"kernels": None}
+    assert bad_metadata.sycl_images == [
+        {"section": LEGACY, "target": "", "format": "unknown"},
+    ]
 
 
 @pytest.mark.parametrize(
