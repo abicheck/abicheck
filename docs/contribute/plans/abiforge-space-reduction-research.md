@@ -689,8 +689,10 @@ from checker ChangeKinds and from already-proved local representative counts.
 Track the observation and unit of work for each bound in the
 [coverage map](https://github.com/abicheck/abicheck/blob/main/research/standard-space/coverage-map.md). A draft
 grammar head and an advertised driver spelling are inventory units. Neither
-alone defines a replacement scenario. Within GCC 14.2 / C++23 the inventories
-contain 351 grammar heads and 1,889 advertised option spellings.
+alone defines a replacement scenario. The C++23 inventory contains 351
+grammar heads. The GCC 14.2.0 option inventory contains 1,924 advertised
+spellings across the C and C++ front ends and the common driver groups.
+The earlier C++ driver inventory recorded 1,889 spellings.
 
 | Work item | Measured full → selected | Decision |
 |---|---|---|

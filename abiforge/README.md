@@ -2335,19 +2335,31 @@ python -m abiforge.run.compiler_debug_controls /tmp/legacy-formats-artifacts.jso
 python -m abiforge.run.compiler_option_coverage /tmp/gcc-option-coverage.json
 ```
 
-The inventory counts every spelling advertised by the selected native GCC.
-It attaches archived single-factor trials for the matching compiler banner
+The inventory counts the union of the selected native GCC's C and C++
+front-end help groups and its driver, common, target, warning, optimizer,
+parameter and undocumented groups. It attaches archived single-factor trials
+for the matching compiler banner
 and target, then runs the interaction references. Each interaction entry
 links a concrete option value to the replacement profiles that used it.
 Help groups can overlap. The report counts each spelling once in its totals.
 
-For GCC 14.2.0 on `x86_64-linux-gnu`, 265 of 1,889 spellings carry fixture
-evidence. The archived single-factor trials account for 246 and the
-interactions add nineteen. Another 18 spellings are terminal driver queries
+GCC 14.2.0 on `x86_64-linux-gnu` advertises 1,924 unique spellings in
+this scope. The C front end contributes 35 additional spellings, including
+explicit C standards and the scalar-storage-order selector. With all
+campaigns through enum and wchar widths, 541 spellings carry fixture
+evidence and 1,365 remain unresolved. Exact C standard spellings now take
+precedence over the generic `-std=<standard>` row when matching observed flags.
+
+Another 18 spellings are terminal driver queries
 in the direct replacement command. For each query the runner supplies both
 valid C++ and a translation unit with `#error` and checks that neither
-invocation produces a library or reaches the `#error`. The untreated 1,606
-spellings stay visible by spelling and help group.
+invocation produces a library or reaches the `#error`.
+
+The historical progression below uses the 1,889-spelling denominator
+from the C++ driver inventory. Its original baseline carried fixture
+evidence for 265 spellings. The archive accounted for 246 and the
+interactions added nineteen, leaving 1,606 unresolved after accounting for
+the 18 terminal driver queries.
 
 With `--abi-values`, the 1,260-build reference adds `-Wabi=` for 266
 spellings with fixture evidence, 18 terminal queries and 1,605 unresolved

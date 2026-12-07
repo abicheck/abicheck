@@ -393,6 +393,37 @@ def test_report_counts_overlap_and_preserves_evidence_gaps():
 
 
 @pytest.mark.integration
+def test_gcc_inventory_accounts_for_c_and_cxx_help_groups():
+    cc = which("g++")
+    if platform.system() != "Linux" or cc is None:
+        pytest.skip("requires Linux GCC")
+    archive = option_inventory(cc)
+    if "clang" in archive["compiler"].lower():
+        pytest.skip("requires GCC rather than a Clang driver alias")
+
+    live = option_inventory(cc, include_c=True)
+    assert (archive["compiler"], archive["target"]) == (
+        live["compiler"],
+        live["target"],
+    )
+    assert live["options"].keys() >= archive["options"].keys()
+    assert {
+        spelling: [group for group in groups if group != "c"]
+        for spelling, groups in live["options"].items()
+        if spelling in archive["options"]
+    } == archive["options"]
+    assert "c" in live["options"]["-std=c11"]
+    assert "c++" in live["options"]["-std=c++17"]
+    scalar_order = "-fsso-struct=[big-endian|little-endian|native]"
+    assert live["options"][scalar_order] == ["c"]
+    assert (
+        advertised_spelling("-fsso-struct=big-endian", live["options"]) == scalar_order
+    )
+    assert advertised_spelling("-fsso-struct=middle-endian", live["options"]) is None
+    assert advertised_spelling("-std=c11", live["options"]) == "-std=c11"
+
+
+@pytest.mark.integration
 def test_advertised_driver_queries_never_build_the_supplied_source(tmp_path):
     cc = which("g++")
     if platform.system() != "Linux" or cc is None:

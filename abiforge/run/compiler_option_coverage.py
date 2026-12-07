@@ -450,7 +450,7 @@ def run_inventory(
     enum_widths: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
-    inventory = option_inventory(driver)
+    inventory = option_inventory(driver, include_c=True)
     terminal_queries = measure_driver_queries(
         work / "driver-queries", driver, inventory["options"]
     )

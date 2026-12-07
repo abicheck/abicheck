@@ -1,4 +1,4 @@
-"""Discover option spellings advertised by the selected C++ driver."""
+"""Discover option spellings advertised by the selected compiler driver."""
 
 import os
 import re
@@ -23,7 +23,7 @@ def integer_level_matches(value: str, levels: tuple[int, ...]) -> bool:
     return any(format(level, notation) == digits for level in levels)
 
 
-def option_inventory(compiler: str) -> OptionInventory:
+def option_inventory(compiler: str, *, include_c: bool = False) -> OptionInventory:
     def help_text(*args: str) -> str:
         return subprocess.check_output(
             [compiler, *args], text=True, env={**os.environ, "LC_ALL": "C"}
@@ -45,6 +45,17 @@ def option_inventory(compiler: str) -> OptionInventory:
             "undocumented",
         ):
             groups[group] = ("-Q", "--help=" + group)
+        if include_c:
+            groups["c"] = (
+                "-Q",
+                "--help=c",
+                "-x",
+                "c",
+                "-c",
+                os.devnull,
+                "-o",
+                os.devnull,
+            )
     entries: dict[str, list[str]] = {}
     for group, args in groups.items():
         for line in help_text(*args).splitlines():
