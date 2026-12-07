@@ -716,6 +716,7 @@ contain 351 grammar heads and 1,889 advertised option spellings.
 | [GCC macro definitions and forced headers](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#macro-definitions-and-forced-headers) | 652 → 24 ordered command profiles | Preserve preprocessed tokens, diagnostics, stripped providers, an unchanged client and attributed checker findings. |
 | [GCC header search and dependency classification](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#header-search-and-dependency-classification) | 326 → 10 ordered command profiles | Preserve header selection, system dependency classification, provider bytes and attributed ABI results across three source contexts. |
 | [GCC header and linker sysroots](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#header-and-linker-sysroots) | 326 → 12 ordered command profiles | Preserve header selection and fallback, GNU ld archive resolution, and ABI observations from both routes. |
+| [Concrete GCC 14.2 C++ dialects](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#concrete-gcc-142-c-dialects) | 842 → 14 joint or 2 ABI profiles | Preserve selected macros and GNU syntax acceptance for the joint bound. Preserve exact ELF bytes, both frozen clients and attributed checker findings for both bounds. |
 | Frozen array reads across C17 and C++17 | 288 → 144 executions | Preserve all header comparisons for signedness. |
 
 These domains overlap. Report each denominator separately. Evaluate future

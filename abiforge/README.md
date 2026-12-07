@@ -518,6 +518,31 @@ python -m abiforge.run.compiler_sysroot_options /tmp/sysroots-full.json
 python -m abiforge.run.compiler_sysroot_options /tmp/sysroots-compact.json --compact
 ```
 
+### Concrete GCC 14.2 C++ dialects
+
+GCC 14.2.0 advertises 28 concrete `-std=c++*` and `-std=gnu++*`
+spellings in this inventory. The reference includes all of them and
+`-ansi`, covering the default, each single selector and all 812 ordered
+pairs of distinct selectors. The runner confirms the concrete list
+against the live help inventory before starting the 842-profile replay.
+
+The rightmost selector determines `__cplusplus`, `__STRICT_ANSI__` and
+`__cpp_char8_t`. A separate parser probe checks that GNU `typeof` is
+accepted in the GNU dialects and rejected in the ISO dialects. These
+observations require 14 representatives in the fixture.
+
+The provider exposes an overload whose parameter is `char` through C++17
+and `char8_t` starting at C++20. The reference checks every provider's
+stripped ELF bytes and exports, both previously built clients, and both
+checker comparisons. Those observations fall into two classes, so two
+representatives suffice for an ABI-only replay of this fixture. The
+independently rebuilt 14-profile run preserves both scopes.
+
+```sh
+python -m abiforge.run.compiler_cxx_dialects /tmp/cxx-dialects-full.json
+python -m abiforge.run.compiler_cxx_dialects /tmp/cxx-dialects-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -550,8 +575,9 @@ spellings. Adding `--prefix-maps` reports 270 spellings with fixture evidence,
 spellings. Adding `--include-search` reports 285 spellings with fixture
 evidence, 18 terminal queries and 1,586 unresolved spellings. Adding
 `--sysroots` reports 288 spellings with fixture evidence, 18 terminal queries
-and 1,583 unresolved spellings. Each measurement applies to its fixture and
-concrete flag values.
+and 1,583 unresolved spellings. Adding `--cxx-dialects` reports 317 spellings
+with fixture evidence, 18 terminal queries and 1,554 unresolved spellings.
+Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

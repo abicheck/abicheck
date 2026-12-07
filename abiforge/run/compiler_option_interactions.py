@@ -8,6 +8,7 @@ import platform
 import tempfile
 from pathlib import Path
 from shutil import which
+from subprocess import run as run_process
 from typing import TYPE_CHECKING, Any
 
 from abiforge.checkers.abicheck import CHECKER, snapshot
@@ -139,22 +140,33 @@ def _freeze_client(cc: str, baseline: Profile, library: Path) -> Path:
     return client
 
 
-def _run_client(
-    client: Path, library: Path, symbol: str, *, binds: bool, release_id: int
+def run_symbol_client(
+    client: Path,
+    library: Path,
+    symbol: str,
+    *,
+    binds: bool,
+    release_id: int,
+    value: int,
 ) -> dict[str, str | int | list[str] | None]:
+    """Verify which provider loaded and whether the client's frozen import binds."""
     # Lazy PLT binding lets the control identify the actual loaded provider even
-    # when the subsequent vector call fails. Start with a clean loader environment.
-    result = run(
-        ["env", "-i", "LC_ALL=C", f"LD_LIBRARY_PATH={library.parent}", client],
-        library.parent,
+    # when the subsequent typed call fails. Start with a clean loader environment.
+    result = run_process(
+        [client],
+        cwd=library.parent,
+        env={"LC_ALL": "C", "LD_LIBRARY_PATH": str(library.parent)},
+        capture_output=True,
+        text=True,
         check=False,
+        timeout=60,
     )
     output = result.stdout.splitlines()
     diagnostic, _, missing = result.stderr.strip().rpartition("undefined symbol: ")
     if binds:
         expected = (
             result.returncode == 0
-            and output == [str(release_id), str(_VALUE)]
+            and output == [str(release_id), str(value)]
             and not result.stderr
         )
     else:
@@ -183,9 +195,10 @@ def binary_snapshot(library: Path, version: str) -> AbiSnapshot:
     )
 
 
-def _checker_result(
-    old: AbiSnapshot, new: AbiSnapshot, profile: Profile, symbol: str, *, binds: bool
+def check_symbol_linkage(
+    old: AbiSnapshot, new: AbiSnapshot, name: str, symbol: str, *, binds: bool
 ) -> dict[str, Any]:
+    """Check the ABI verdict and whether it attributes a break to the client import."""
     judgement = CHECKER.judge(old, new)
     findings = sorted(
         (f.kind, f.symbol, f.impact or "", tuple(sorted(f.affected_symbols)))
@@ -204,7 +217,7 @@ def _checker_result(
         expected = judgement.verdict == "BREAKING" and attribution
     if not expected:
         raise ValueError(
-            f"{profile.name}, {symbol}: expected binds={binds}, "
+            f"{name}, {symbol}: expected binds={binds}, "
             f"checker gave {judgement.verdict}: {findings}"
         )
     return {"verdict": judgement.verdict, "findings": findings}
@@ -244,8 +257,8 @@ def freeze_vector_clients(
         symbol = VECTOR_SYMBOLS[profile.abi]
         controls[profile.name] = {
             "flags": profile.flags(),
-            "execution": _run_client(
-                client, library, symbol, binds=True, release_id=_OLD_ID
+            "execution": run_symbol_client(
+                client, library, symbol, binds=True, release_id=_OLD_ID, value=_VALUE
             ),
         }
         baselines[symbol] = (client, binary_snapshot(library, "old"))
@@ -262,10 +275,12 @@ def observe_vector_provider(
     for symbol, (client, before) in baselines.items():
         binds = symbol in profile.vector_exports()
         clients[symbol] = {
-            "execution": _run_client(
-                client, library, symbol, binds=binds, release_id=_NEW_ID
+            "execution": run_symbol_client(
+                client, library, symbol, binds=binds, release_id=_NEW_ID, value=_VALUE
             ),
-            "checker": _checker_result(before, after, profile, symbol, binds=binds),
+            "checker": check_symbol_linkage(
+                before, after, profile.name, symbol, binds=binds
+            ),
         }
     return {"exports": exports, "strong_alias": strong_alias, "clients": clients}
 
