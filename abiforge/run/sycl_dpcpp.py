@@ -1389,6 +1389,86 @@ def _resized_composite_specialization_edit() -> SyclEdit:
     )
 
 
+_VECTOR_SPECIALIZATION = """using Sample = int __attribute__((ext_vector_type(2)));
+namespace {{ constexpr sycl::specialization_id<Sample> local_default{{Sample{{{}, {}}}}}; }}
+"""
+
+
+def _vector_specialization_fields(first: int, second: int) -> dict[str, str]:
+    return {
+        "api": "void sibling_default(sycl::queue &, float *);",
+        "globals": _VECTOR_SPECIALIZATION.format(first, second),
+        "reduce": """class sy_reduce;
+void reduce(queue &q, float *p) {
+  q.single_task<sy_reduce>([=](kernel_handler h) {
+    p[0] = h.get_specialization_constant<local_default>()[1];
+  }).wait_and_throw();
+}
+""",
+    }
+
+
+def _vector_specialization_edits() -> tuple[SyclEdit, SyclEdit]:
+    sibling = (
+        '#include <sycl/sycl.hpp>\n#include "api.h"\n'
+        + _VECTOR_SPECIALIZATION.format(4, 7)
+        + """class sibling_default_kernel;
+void sibling_default(sycl::queue &q, float *p) {
+  q.single_task<sibling_default_kernel>([=](sycl::kernel_handler h) {
+    p[1] = h.get_specialization_constant<local_default>()[0];
+  }).wait_and_throw();
+}
+"""
+    )
+    selected = SyclEdit(
+        "same_image_selected_spec_constant_member_default_changed",
+        _vector_specialization_fields(1, 3),
+        _vector_specialization_fields(1, 5),
+        "the named kernel returns the new default of the vector lane it reads",
+        frozenset({_SPEC_DEFAULT_KIND}),
+        verdict_min="COMPATIBLE_WITH_RISK",
+        verdict_max="COMPATIBLE_WITH_RISK",
+        flags=("-fsycl-targets=spir64", "-fsycl-device-code-split=off"),
+        consumer="fails",
+        consumer_error="selected specialization lane changed result",
+        consumer_check="""
+    sibling_default(q, p);
+    if (p[1] != 4.0f) return 2;
+    if (p[0] == 5.0f) {
+      std::puts("selected specialization lane changed result");
+      return 3;
+    }
+    if (p[0] != 3.0f) return 4;
+""",
+        image_changes={
+            _SPEC_DEFAULT_KIND: frozenset(
+                {
+                    (
+                        "_ZN12_GLOBAL__N_113local_defaultE",
+                        "_ZTS9sy_reduce on spir64 at byte offset 4",
+                        "0x03000000",
+                        "0x05000000",
+                    ),
+                }
+            )
+        },
+        extra_sources={"sibling.cpp": sibling},
+    )
+    unused = replace(
+        selected,
+        name="same_image_unused_spec_constant_member_default_changed",
+        new=_vector_specialization_fields(5, 3),
+        why="each kernel returns the same value from the lane it selects",
+        expected=frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        consumer="runs",
+        consumer_error="",
+        image_changes={_SPEC_DEFAULT_KIND: frozenset()},
+    )
+    return selected, unused
+
+
 EDITS = (
     *_BASE_EDITS,
     replace(
@@ -1405,6 +1485,7 @@ EDITS = (
     _composite_specialization_edit(padded=True),
     _composite_specialization_edit(padded=False, debug=True),
     _resized_composite_specialization_edit(),
+    *_vector_specialization_edits(),
     *(
         _cpu_aot_edit(edit, _CPU_AOT_WIDTHS[edit.name])
         for edit in _BASE_EDITS

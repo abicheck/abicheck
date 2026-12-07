@@ -268,7 +268,7 @@
       "abicheck/extract/sycl_images.py": "aea791654208e593b692a8f46687042c60307867cce97f94a0ed76681708b52e",
       "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
       "abicheck/extract/sycl_opencl_cpu_arguments.py": "020927af85a33679a2309e2ca85ec6aa645b0ce2d7f7d9d9592bea3d59a504fa",
-      "abicheck/extract/sycl_properties.py": "8aac5440970196219bb812abf50c9a0a1bfeba0b1be99c7e09c3d23da0a9e3f1",
+      "abicheck/extract/sycl_properties.py": "76a275f99e52542a217d9715bcb6c42801c53c1dc9459946a6fec475dd6c8269",
       "abicheck/extract/sycl_runtime_versions.py": "b8e83a8d25f33d53cefdbd88d73900f565009c2ff70b5b00f71b0d3e926bc99d",
       "abicheck/extract/sycl_spirv_arguments.py": "656ecc93fb5dbc2ad672a21ea27e03f7e8e9bc86b34bc457e8459251f16e1839",
       "abicheck/extract/sycl_spirv_specialization.py": "d0cb14d02fb7e50be2ecccedc0a8c52e808d6b575aa629129d68d6bba7b4ef84",
@@ -300,9 +300,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "01dc488576603958f77ab4dca4475c560b66ca8f4a6a53bd4d27b08b5cad031e",
+    "fingerprint": "7b0b45bb200185decd86d75ae52705d6c524187af3bec2600637957172859e2c",
     "generation": 137,
-    "reason": "Record kernel-scoped sizes of DPC++ specialization constants, including partially selected SPIR-V aggregates."
+    "reason": "Preserve kernel-scoped default bytes for observed SPIR-V specialization members and their ABI offsets."
   },
   "resolver": {
     "files": {

@@ -28,11 +28,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any
+from typing import Any, TypedDict
 
 from .execution_cache import memoized_property
 from .export_read import ExportReadState
 from .fact import Fact, bridge_legacy_and_fact
+
+
+class SyclSpecMemberDefault(TypedDict):
+    """A scalar specialization default at its byte offset in the aggregate."""
+
+    offset: int
+    value: str
 
 
 class SymbolBinding(StrEnum):

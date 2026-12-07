@@ -235,11 +235,21 @@ def test_nested_specialization_composite_needs_every_leaf_for_a_default(
     data = _specialization_module(composite=True, projection=projection)
     assert read_specialization_uses(data, {0, 1}) == {"K": leaves, "J": {1}}
     item = _LocalSpecialization(
-        "local", _SpecializationLayout(frozenset({0, 1}), 8), "0100000007000000"
+        "local", _SpecializationLayout(((0, 0, 4), (1, 4, 4)), 8), "0100000007000000"
     )
-    sizes, defaults = _kernel_specializations(data, {"K", "J"}, {0: item, 1: item})
+    sizes, defaults, members = _kernel_specializations(
+        data, {"K", "J"}, {0: item, 1: item}
+    )
     assert sizes == {name: {"local": 8} for name in ("K", "J") if name == "J" or leaves}
     assert defaults == ({"K": {"local": "0100000007000000"}} if not projection else {})
+    first = {"offset": 0, "value": "01000000"}
+    second = {"offset": 4, "value": "07000000"}
+    expected = {"J": {"local": [second]}}
+    if leaves:
+        expected["K"] = {
+            "local": [member for i, member in enumerate((first, second)) if i in leaves]
+        }
+    assert members == expected
 
 
 def test_stored_kernel_defaults_require_matching_unambiguous_evidence(tmp_path):
@@ -323,3 +333,68 @@ def test_stored_kernel_spec_sizes_need_a_unique_registered_image(
         if expected
         else []
     )
+
+
+@pytest.mark.parametrize(
+    ("old_full", "new_full", "offset", "value", "size", "alternate", "scope"),
+    [
+        (False, False, 4, "05000000", 8, False, "member"),
+        (True, False, 4, "05000000", 8, False, "member"),
+        (False, True, 4, "05000000", 8, False, "member"),
+        (True, True, 4, "05000000", 8, False, "whole"),
+        (False, False, 4, "01000000", 8, False, None),
+        (False, False, 0, "05000000", 8, False, None),
+        (False, False, 4, "0500", 8, False, None),
+        (False, False, 4, "05000000", 16, False, None),
+        (False, False, 4, "05000000", 8, True, None),
+    ],
+)
+def test_stored_member_defaults_compare_matching_byte_ranges(
+    tmp_path, old_full, new_full, offset, value, size, alternate, scope
+):
+    def stored(side, full, member, width, extra_image=False):
+        row = {
+            **_row({KERNEL: []}),
+            "registered_kernel_count": [1],
+            "spec_constant_count": [2],
+            "spec_constants": {"s": None},
+            "spec_defaults": {"s": None},
+            "kernel_spec_sizes": {KERNEL: {"s": width}},
+        }
+        observed = [member]
+        if full:
+            observed.insert(0, {"offset": 0, "value": "00000000"})
+            row["kernel_spec_defaults"] = {KERNEL: {"s": "00000000" + member["value"]}}
+        row["kernel_spec_default_members"] = {KERNEL: {"s": observed}}
+        binary = AbiSnapshot(library="lib.so", version=side)
+        competing = {
+            **_row({KERNEL: []}),
+            "registered_kernel_count": [1],
+            "spec_constant_count": [0],
+        }
+        binary.elf = _metadata(row, competing) if extra_image else _metadata(row)
+        path = tmp_path / f"{side}.json"
+        save_snapshot(binary, path)
+        evidence = load_snapshot(path).elf
+        assert evidence.sycl_kernel_requirements[0]["kernel_spec_default_members"] == {
+            KERNEL: {"s": observed}
+        }
+        return evidence
+
+    old = stored("old", old_full, {"offset": 4, "value": "01000000"}, 8)
+    new = stored("new", new_full, {"offset": offset, "value": value}, size, alternate)
+    observed = [
+        (c.symbol, c.field_name, c.old_value, c.new_value)
+        for c in compare_sycl_kernels(old, new)
+        if c.kind.value == "sycl_spec_constant_default_changed"
+    ]
+    expected = []
+    if scope == "member":
+        expected.append(
+            ("s", f"{KERNEL} on spir64 at byte offset 4", "0x01000000", "0x05000000")
+        )
+    elif scope == "whole":
+        expected.append(
+            ("s", f"{KERNEL} on spir64", "0x0000000001000000", "0x0000000005000000")
+        )
+    assert observed == expected

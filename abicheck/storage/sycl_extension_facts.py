@@ -8,6 +8,7 @@ from typing import Any
 
 from ..errors import SnapshotError
 from ..model.availability import FactStatus
+from ..model.elf_facts import SyclSpecMemberDefault
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
 __all__ = [
@@ -17,6 +18,7 @@ __all__ = [
     "ELF_SYCL_IMAGES",
     "ELF_SYCL_KERNEL_ARGUMENTS",
     "ELF_SYCL_KERNEL_REQUIREMENTS",
+    "ELF_SYCL_KERNEL_SPEC_DEFAULT_MEMBERS",
     "ELF_SYCL_KERNEL_SPEC_DEFAULTS",
     "ELF_SYCL_KERNEL_SPEC_SIZES",
     "apply_sycl_elf_facts",
@@ -190,6 +192,44 @@ def _kernel_spec_sizes_codec(value: Any) -> list[dict[str, dict[str, int]] | Non
     )
 
 
+def _valid_default_members(value: Any) -> bool:
+    if not isinstance(value, list) or not value:
+        return False
+    end = 0
+    for member in value:
+        if not isinstance(member, dict) or member.keys() != {"offset", "value"}:
+            return False
+        offset, data = member["offset"], member["value"]
+        if (
+            type(offset) is not int
+            or offset < end
+            or not isinstance(data, str)
+            or not data
+            or len(data) % 2
+            or not all(char in "0123456789abcdef" for char in data)
+        ):
+            return False
+        end = offset + len(data) // 2
+    return True
+
+
+def _kernel_spec_default_members_codec(
+    value: Any,
+) -> list[dict[str, dict[str, list[SyclSpecMemberDefault]]] | None]:
+    return _kernel_spec_records(value, _valid_default_members, "default members")
+
+
+ELF_SYCL_KERNEL_SPEC_DEFAULT_MEMBERS = ExtensionFact(
+    name="abicheck.elf_sycl_kernel_spec_default_members",
+    section="binary",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="kernel-scoped specialization member defaults not resolved",
+    owner="ADR-062",
+    encode=_kernel_spec_default_members_codec,
+    decode=_kernel_spec_default_members_codec,
+)
+
+
 ELF_SYCL_KERNEL_SPEC_DEFAULTS = ExtensionFact(
     name="abicheck.elf_sycl_kernel_spec_defaults",
     section="binary",
@@ -256,30 +296,15 @@ def sync_sycl_elf_facts(
 ) -> None:
     """Write image inventories and optional per-image kernel evidence."""
     rows = elf.sycl_kernel_requirements
-    bare, exports = split_device_exports(rows) if rows is not None else (None, None)
-    image_facts = ((fact, getattr(elf, attr)) for attr, fact, _ in _IMAGE_FACTS)
-    bare, arguments = (
-        _split_image_field(bare, "kernel_arguments")
-        if bare is not None
-        else (None, None)
-    )
-    bare, defaults = (
-        _split_image_field(bare, "kernel_spec_defaults")
-        if bare is not None
-        else (None, None)
-    )
-    bare, sizes = (
-        _split_image_field(bare, "kernel_spec_sizes")
-        if bare is not None
-        else (None, None)
-    )
+    image_facts = [(fact, getattr(elf, attr)) for attr, fact, _ in _IMAGE_FACTS]
+    for field, descriptor, _ in _KERNEL_IMAGE_FACTS:
+        rows, values = (
+            _split_image_field(rows, field) if rows is not None else (None, None)
+        )
+        image_facts.append((descriptor, values))
     for fact, value in (
         *image_facts,
-        (ELF_SYCL_KERNEL_REQUIREMENTS, bare),
-        (ELF_SYCL_DEVICE_EXPORTS, exports),
-        (ELF_SYCL_KERNEL_ARGUMENTS, arguments),
-        (ELF_SYCL_KERNEL_SPEC_DEFAULTS, defaults),
-        (ELF_SYCL_KERNEL_SPEC_SIZES, sizes),
+        (ELF_SYCL_KERNEL_REQUIREMENTS, rows),
     ):
         if value is None:
             drop(fact)
@@ -288,43 +313,25 @@ def sync_sycl_elf_facts(
 
 
 def apply_sycl_elf_facts(elf: Any, read: Callable[[ExtensionFact[Any]], Any]) -> None:
-    """Read the kernel requirements with each image's exports back on its row.
-
-    Raises ``SnapshotError`` when either fact is present but unreadable."""
+    """Restore kernel requirements with each image's optional facts on its row."""
     for attr, descriptor, description in _IMAGE_FACTS:
         evidence = read(descriptor)
         if evidence.status is FactStatus.PRESENT:
             setattr(elf, attr, evidence.value)
         elif evidence.status is not FactStatus.NOT_COLLECTED:
             raise SnapshotError(f"snapshot's {description} is unreadable")
-    kernels, exports = read(ELF_SYCL_KERNEL_REQUIREMENTS), read(ELF_SYCL_DEVICE_EXPORTS)
-    arguments = read(ELF_SYCL_KERNEL_ARGUMENTS)
-    defaults = read(ELF_SYCL_KERNEL_SPEC_DEFAULTS)
-    sizes = read(ELF_SYCL_KERNEL_SPEC_SIZES)
-    for fact in (kernels, exports, arguments, defaults, sizes):
+    kernels = read(ELF_SYCL_KERNEL_REQUIREMENTS)
+    if kernels.status not in (FactStatus.PRESENT, FactStatus.NOT_COLLECTED):
+        raise SnapshotError("snapshot's SYCL kernel requirements are unreadable")
+    rows = kernels.value if kernels.status is FactStatus.PRESENT else None
+    for field, descriptor, description in _KERNEL_IMAGE_FACTS:
+        fact = read(descriptor)
         if fact.status not in (FactStatus.PRESENT, FactStatus.NOT_COLLECTED):
             raise SnapshotError("snapshot's SYCL kernel requirements are unreadable")
-    if kernels.status is FactStatus.PRESENT:
-        present = exports.status is FactStatus.PRESENT
-        rows = merge_device_exports(kernels.value, exports.value if present else None)
-        rows = _merge_image_field(
-            rows,
-            arguments.value if arguments.status is FactStatus.PRESENT else None,
-            "kernel_arguments",
-            "kernel argument records",
-        )
-        rows = _merge_image_field(
-            rows,
-            defaults.value if defaults.status is FactStatus.PRESENT else None,
-            "kernel_spec_defaults",
-            "kernel specialization defaults",
-        )
-        elf.sycl_kernel_requirements = _merge_image_field(
-            rows,
-            sizes.value if sizes.status is FactStatus.PRESENT else None,
-            "kernel_spec_sizes",
-            "kernel specialization sizes",
-        )
+        if rows is not None and fact.status is FactStatus.PRESENT:
+            rows = _merge_image_field(rows, fact.value, field, description)
+    if rows is not None:
+        elf.sycl_kernel_requirements = rows
 
 
 def _entry_points_codec(value: Any) -> dict[str, list[str] | None]:
@@ -354,6 +361,7 @@ ELF_SYCL_FACTS = (
     ELF_SYCL_IMAGES,
     ELF_SYCL_KERNEL_ARGUMENTS,
     ELF_SYCL_KERNEL_REQUIREMENTS,
+    ELF_SYCL_KERNEL_SPEC_DEFAULT_MEMBERS,
     ELF_SYCL_KERNEL_SPEC_DEFAULTS,
     ELF_SYCL_KERNEL_SPEC_SIZES,
 )
@@ -362,4 +370,20 @@ ELF_SYCL_FACTS = (
 _IMAGE_FACTS = (
     ("sycl_images", ELF_SYCL_IMAGES, "embedded SYCL image inventory"),
     ("sycl_entry_points", ELF_SYCL_ENTRY_POINTS, "SYCL entry-point inventory"),
+)
+
+_KERNEL_IMAGE_FACTS = (
+    ("exported_symbols", ELF_SYCL_DEVICE_EXPORTS, "device exports"),
+    ("kernel_arguments", ELF_SYCL_KERNEL_ARGUMENTS, "kernel argument records"),
+    (
+        "kernel_spec_defaults",
+        ELF_SYCL_KERNEL_SPEC_DEFAULTS,
+        "kernel specialization defaults",
+    ),
+    ("kernel_spec_sizes", ELF_SYCL_KERNEL_SPEC_SIZES, "kernel specialization sizes"),
+    (
+        "kernel_spec_default_members",
+        ELF_SYCL_KERNEL_SPEC_DEFAULT_MEMBERS,
+        "kernel specialization member defaults",
+    ),
 )

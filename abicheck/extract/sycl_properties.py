@@ -20,11 +20,13 @@ import struct
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any
 
 from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection, RelrRelocationSection
 
+from ..model.elf_facts import SyclSpecMemberDefault
 from .elf_bulk_entries import relocations_of
 from .sycl_image_payload import MAX_IMAGE_BYTES, ZSTD_MAGIC, decompress_sycl_payload
 from .sycl_opencl_cpu_arguments import is_opencl_cpu_header, read_opencl_cpu_arguments
@@ -146,8 +148,12 @@ def _device_global_size(
 
 @dataclass(frozen=True)
 class _SpecializationLayout:
-    ids: frozenset[int]
+    members: tuple[tuple[int, int, int], ...]
     size: int
+
+    @cached_property
+    def ids(self) -> frozenset[int]:
+        return frozenset(spec_id for spec_id, _, _ in self.members)
 
     @property
     def first_id(self) -> int:
@@ -163,6 +169,7 @@ def _specialization_layout(
         return None
     extent = 0
     ids: set[int] = set()
+    members: list[tuple[int, int, int]] = []
     for spec_id, offset, width in struct.iter_unpack("<III", memoryview(data)[8:]):
         if offset < extent or width == 0 or spec_id in ids:
             return None
@@ -171,7 +178,8 @@ def _specialization_layout(
         extent = offset + width
         if spec_id != _NO_ID:
             ids.add(spec_id)
-    return _SpecializationLayout(frozenset(ids), extent) if ids else None
+            members.append((spec_id, offset, width))
+    return _SpecializationLayout(tuple(members), extent) if members else None
 
 
 @dataclass(frozen=True)
@@ -342,21 +350,29 @@ def _read_image_evidence(
             "arguments": _registered_arguments(payload, kernels, read_kernel_arguments),
         }
         if payload and kernels and local_constants:
-            sizes, defaults = _kernel_specializations(payload, kernels, local_constants)
+            sizes, defaults, members = _kernel_specializations(
+                payload, kernels, local_constants
+            )
             if sizes:
                 row["kernel_spec_sizes"] = sizes
             if defaults:
                 row["kernel_spec_defaults"] = defaults
+            if members:
+                row["kernel_spec_default_members"] = members
+
+
+_MemberDefaults = dict[str, dict[str, list[SyclSpecMemberDefault]]]
 
 
 def _kernel_specializations(
     payload: bytes,
     kernels: set[str],
     local_constants: dict[int, _LocalSpecialization],
-) -> tuple[dict[str, dict[str, int]], dict[str, dict[str, str]]]:
+) -> tuple[dict[str, dict[str, int]], dict[str, dict[str, str]], _MemberDefaults]:
     uses = read_specialization_uses(payload, set(local_constants)) or {}
     sizes: dict[str, dict[str, int]] = {}
     defaults: dict[str, dict[str, str]] = {}
+    members: _MemberDefaults = {}
     for kernel in sorted(kernels):
         used = uses.get(kernel) or set()
         constants = {local_constants[spec_id] for spec_id in used}
@@ -371,7 +387,17 @@ def _kernel_specializations(
         }
         if complete:
             defaults[kernel] = complete
-    return sizes, defaults
+        for item in unique:
+            if item.default is not None and len(item.layout.members) > 1:
+                members.setdefault(kernel, {})[item.name] = [
+                    {
+                        "offset": offset,
+                        "value": item.default[2 * offset : 2 * (offset + width)],
+                    }
+                    for spec_id, offset, width in item.layout.members
+                    if spec_id in used
+                ]
+    return sizes, defaults, members
 
 
 def _registered_arguments(

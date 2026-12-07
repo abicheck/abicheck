@@ -398,14 +398,16 @@ def _agreed_default(rows: list[dict[str, Any]], name: str) -> str | None:
     return values.pop() if len(values) == 1 else None
 
 
-def _kernel_scoped_defaults(images: _DefaultImages, name: str) -> dict[str, str]:
+def _kernel_scoped_default_rows(
+    images: _DefaultImages, name: str
+) -> dict[str, dict[str, Any]]:
     occurrences = Counter(
         kernel
         for kernels, rows in images.items()
         for kernel in kernels or ()
         for _row in rows
     )
-    defaults: dict[str, str] = {}
+    result = {}
     for kernels, rows in images.items():
         if (
             kernels is None
@@ -413,15 +415,24 @@ def _kernel_scoped_defaults(images: _DefaultImages, name: str) -> dict[str, str]
             or rows[0]["spec_defaults"][name] is not None
         ):
             continue
-        values = rows[0].get("kernel_spec_defaults", {})
         for kernel in kernels:
-            if (
-                occurrences[kernel] == 1
-                and _nameable(kernel)
-                and (value := values.get(kernel, {}).get(name)) is not None
-            ):
-                defaults[kernel] = value
-    return defaults
+            if occurrences[kernel] == 1 and _nameable(kernel):
+                result[kernel] = rows[0]
+    return result
+
+
+def _default_members(
+    row: dict[str, Any], kernel: str, name: str, size: int
+) -> dict[tuple[int, int], str]:
+    members = row.get("kernel_spec_default_members", {}).get(kernel, {}).get(name, ())
+    values = {}
+    for member in members:
+        offset, value = member["offset"], member["value"]
+        width = len(value) // 2
+        if offset + width > size:
+            return {}
+        values[offset, width] = value
+    return values
 
 
 def _compare_image_defaults(
@@ -432,6 +443,16 @@ def _compare_image_defaults(
     if not unresolved:
         return []
     before, after = _image_defaults(old, unresolved), _image_defaults(new, unresolved)
+    old_sizes, new_sizes = {}, {}
+    if all(
+        any(row.get("kernel_spec_default_members") for row in rows)
+        for rows in (old, new)
+    ):
+        names = {name for name, _ in unresolved}
+        old_sizes, new_sizes = (
+            _kernel_spec_sizes(old, names),
+            _kernel_spec_sizes(new, names),
+        )
     changes = []
     for name, target in sorted(before.keys() & after.keys()):
         left, right = before[name, target], after[name, target]
@@ -448,13 +469,29 @@ def _compare_image_defaults(
                 scope,
             ):
                 changes.append(change)
-        old_kernels = _kernel_scoped_defaults(left, name)
-        new_kernels = _kernel_scoped_defaults(right, name)
+        old_kernels = _kernel_scoped_default_rows(left, name)
+        new_kernels = _kernel_scoped_default_rows(right, name)
         for kernel in sorted(old_kernels.keys() & new_kernels.keys()):
-            if change := _default_change(
-                name, old_kernels[kernel], new_kernels[kernel], f"{kernel} on {target}"
-            ):
-                changes.append(change)
+            old_row, new_row = old_kernels[kernel], new_kernels[kernel]
+            o = old_row.get("kernel_spec_defaults", {}).get(kernel, {}).get(name)
+            n = new_row.get("kernel_spec_defaults", {}).get(kernel, {}).get(name)
+            scope = f"{kernel} on {target}"
+            if o is not None and n is not None:
+                if change := _default_change(name, o, n, scope):
+                    changes.append(change)
+                continue
+            key = (name, target, kernel)
+            if (size := old_sizes.get(key)) is not None and size == new_sizes.get(key):
+                old_members = _default_members(old_row, kernel, name, size)
+                new_members = _default_members(new_row, kernel, name, size)
+                for span in sorted(old_members.keys() & new_members.keys()):
+                    if change := _default_change(
+                        name,
+                        old_members[span],
+                        new_members[span],
+                        f"{scope} at byte offset {span[0]}",
+                    ):
+                        changes.append(change)
     return changes
 
 

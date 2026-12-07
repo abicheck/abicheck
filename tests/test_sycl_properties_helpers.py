@@ -72,16 +72,20 @@ def test_unreadable_device_global_size_is_none(kind, value, size, data):
 
 
 @pytest.mark.parametrize(
-    ("data", "ids", "size"),
+    ("data", "members", "size"),
     [
-        (_blob(3, 0, 4, 2, 4, 4), {2, 3}, 8),
-        (_blob(2, 0, 1, 3, 4, 4, 4, 8, 1, sp._NO_ID, 9, 3), {2, 3, 4}, 12),
+        (_blob(3, 0, 4, 2, 4, 4), ((3, 0, 4), (2, 4, 4)), 8),
+        (
+            _blob(2, 0, 1, 3, 4, 4, 4, 8, 1, sp._NO_ID, 9, 3),
+            ((2, 0, 1), (3, 4, 4), (4, 8, 1)),
+            12,
+        ),
     ],
 )
-def test_specialization_layout(data, ids, size):
+def test_specialization_layout(data, members, size):
     layout = sp._specialization_layout(_Mem(data), 2, BASE, len(data))
-    assert layout == sp._SpecializationLayout(frozenset(ids), size)
-    assert layout.first_id == min(ids)
+    assert layout == sp._SpecializationLayout(members, size)
+    assert layout.first_id == min(member[0] for member in members)
 
 
 @pytest.mark.parametrize(
@@ -99,16 +103,16 @@ def test_unreadable_specialization_layout(data):
 
 def test_interleaved_specialization_layouts_have_no_defaults_or_widths():
     order = [
-        ("a", sp._SpecializationLayout(frozenset({0, 2}), 8)),
-        ("b", sp._SpecializationLayout(frozenset({1}), 4)),
+        ("a", sp._SpecializationLayout(((0, 0, 4), (2, 4, 4)), 8)),
+        ("b", sp._SpecializationLayout(((1, 0, 4),), 4)),
     ]
     assert sp._defaults(bytes(12), order) == ({"a": None, "b": None}, [])
 
 
 def test_missing_default_blob_preserves_specialization_layouts():
     layouts = [
-        ("s", sp._SpecializationLayout(frozenset({0, 1}), 8)),
-        ("s", sp._SpecializationLayout(frozenset({2}), 4)),
+        ("s", sp._SpecializationLayout(((0, 0, 4), (1, 4, 4)), 8)),
+        ("s", sp._SpecializationLayout(((2, 0, 4),), 4)),
     ]
     defaults, constants = sp._defaults(None, layouts)
     assert defaults == {"s": None}
@@ -136,7 +140,7 @@ def test_defaults_split_in_id_order(blob, order, expected):
     layouts = [
         (
             name,
-            sp._SpecializationLayout(frozenset({spec_id}), size)
+            sp._SpecializationLayout(((spec_id, 0, size),), size)
             if spec_id is not None
             else None,
         )

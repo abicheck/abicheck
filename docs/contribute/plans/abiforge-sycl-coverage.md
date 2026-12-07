@@ -143,7 +143,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Data access and storage | L2 `multi_ptr` address spaces, buffer accessor mode, and local accessor rank. L0 direct launch checks for local-accessor captures | Address-space conversions and decoration, host allocation, buffer requirements, additional accessor modes and targets, image and sampler types, shared host memory and synchronization |
 | Unified shared memory | L2 compile witness for withdrawal of an event dependency. OpenCL CPU clients query the allocation kind and owning device after a default-argument change | Allocation capabilities, device-only allocation contracts, and memory lifetime across queue and context boundaries |
 | Parallelism, command groups, and handler | L2 compile witness for reduction identity. L0 launch witnesses for work-group size and rank and named kernel lookup | Range and item types and dimension changes, reducer types and initialization, command dependencies, hierarchical kernels, and handler overloads |
-| Specialization constants | L0 DPC++ snapshots for size changes of same-named constants scoped to the affected kernel, scalar and composite default changes scoped to target, image, or kernel, and removal from a named kernel's input bundle. OpenCL CPU clients observe defaults for packed and padded aggregates and can set a constant through the bundle | Indirect or unresolved SPIR-V uses, default changes to only part of a composite, and alternate images with the same registered kernels |
+| Specialization constants | L0 DPC++ snapshots for size changes of same-named constants scoped to the affected kernel, scalar, aggregate, and selected-member default changes, and removal from a named kernel's input bundle. OpenCL CPU clients observe defaults for packed and padded aggregates, select vector components, and set a constant through the bundle | Indirect or unresolved SPIR-V uses, dynamically indexed composite members, and alternate images with the same registered kernels |
 | Host tasks | L2 and frozen-client witnesses for removal of an `interop_handle` callback parameter. The host task follows a device event and queries its native OpenCL queue | Dependency changes, backend changes, and accessor requirements |
 | Kernel bundles | L0 execution witnesses for `kernel_id` lookup and direct launch with scalar and record arguments. Frozen clients query input and executable states, join, compile, and link an input bundle, select device images, and observe when a named kernel becomes incompatible with their device | Other state and compatibility combinations, fixed-function kernels, and executable launch from a selected device-image bundle |
 | Defining kernels and device copyability | L0 named and unnamed kernel identity, scalar and by-value argument widths in SPIR-V and native CPU/GPU metadata | Named function objects, explicit device-copyable specializations, additional accessor and aggregate captures, and argument categories with incomplete metadata |
@@ -203,6 +203,15 @@ member can identify the aggregate and its size even when only part of the
 value is used. This was verified on DPC++ images rewritten to select
 members, validated with SPIR-V Tools, and run on OpenCL CPU. A complete
 default requires evidence for all leaves.
+
+The selected-member cases build two same-named vector constants into one
+DPC++ device image. The kernels use `OpCompositeExtract` to select their
+own lane. A change to a lane read by the old client produces a finding
+scoped to the kernel, target, and byte offset. The control changes the
+other lane and the frozen client still returns its original result.
+Saved snapshots retain the selected byte ranges. Checker matches ranges
+of equal width that both builds use at the same offset in an aggregate
+of the same size.
 
 The packaging cases compare real linked libraries from DPC++. Compression
 changes the packaging of `spir64` and preserves the client result. Removing
