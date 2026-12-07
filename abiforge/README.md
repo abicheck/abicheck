@@ -697,6 +697,34 @@ python -m abiforge.run.compiler_data_storage /tmp/data-storage-full.json
 python -m abiforge.run.compiler_data_storage /tmp/data-storage-compact.json --compact
 ```
 
+### Function and data sections with linker garbage collection
+
+The reference crosses the default, the positive and negative forms, and both
+orders of three switch pairs. GCC compiles with `-ffunction-sections` and
+`-fdata-sections`, and `-Wl` forwards `--gc-sections` and `--no-gc-sections`
+to GNU ld. Thirteen explicit-root sequences cover no root, either private
+symbol alone, and both symbols in both orders. The runner uses `-Wl` and
+`-Xlinker` to forward `--undefined` for each symbol.
+
+The fixture has a public function, a live private function and object, and
+an unreferenced private function and object. The runner inspects the object
+symbol table and validates GNU ld's removal trace against the final symbol
+table. An unrooted symbol is discarded when garbage collection is enabled
+and its own input section separates it from the live code or data. Every
+linked library exports the same function and the frozen client returns 17.
+The binary-only AbiForge checker reports `NO_CHANGE` in all cases.
+
+Of the 1,625 profiles, 1,513 keep both private symbols, 52 discard only the
+function, 52 discard only the object, and eight discard both. Four exact
+linked ELF images cover these outcomes. Preserving the per-symbol object
+section as well requires nine independently rebuilt profiles, which reproduce
+the whole reference from the compiler output through the checker.
+
+```sh
+python -m abiforge.run.compiler_sections /tmp/sections-full.json
+python -m abiforge.run.compiler_sections /tmp/sections-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -740,8 +768,9 @@ inventory keeps the measured `-no-pie` spelling in the unadvertised list.
 Adding `--plt-binding` reports 332 spellings with fixture evidence,
 18 terminal queries and 1,539 unresolved spellings. Adding `--data-storage`
 reports 335 spellings with fixture evidence, 18 terminal queries and 1,536
-unresolved spellings. Each measurement applies to its fixture and concrete flag
-values.
+unresolved spellings. Adding `--sections` reports 337 spellings with fixture
+evidence, 18 terminal queries and 1,534 unresolved spellings. Each measurement
+applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

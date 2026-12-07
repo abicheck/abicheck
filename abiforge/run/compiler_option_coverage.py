@@ -31,6 +31,7 @@ from abiforge.run.compiler_option_interactions import (
 )
 from abiforge.run.compiler_pic_pie import replay as replay_pic_pie
 from abiforge.run.compiler_plt_binding import replay as replay_plt_binding
+from abiforge.run.compiler_sections import replay as replay_sections
 from abiforge.run.compiler_sysroot_options import replay as replay_sysroots
 from abiforge.run.gcc_abi_version_values import replay as replay_abi_values
 from abiforge.run.inline_storage_options import replay as replay_inline_storage
@@ -65,6 +66,10 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         return "-Wl,<options>"
     if "-x" in options and re.fullmatch(r"-x [A-Za-z0-9+_-]+", flag):
         return "-x"
+    if "-Xlinker" in options and re.fullmatch(
+        r"-Xlinker --undefined=[A-Za-z_][A-Za-z0-9_]*", flag
+    ):
+        return "-Xlinker"
     for spelling in ("-MF", "-I"):
         if (
             spelling in options
@@ -209,6 +214,7 @@ def run_inventory(
     pic_pie: bool = False,
     plt_binding: bool = False,
     data_storage: bool = False,
+    sections: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -244,6 +250,8 @@ def run_inventory(
         campaigns["gcc-x86-plt-binding"] = replay_plt_binding
     if data_storage:
         campaigns["gcc-data-storage"] = replay_data_storage
+    if sections:
+        campaigns["gcc-sections-and-gc"] = replay_sections
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -342,6 +350,11 @@ def main() -> None:
         action="store_true",
         help="include GCC C and C++ tentative definitions and zero-initialized storage",
     )
+    parser.add_argument(
+        "--sections",
+        action="store_true",
+        help="include GCC per-symbol sections and GNU ld garbage collection with roots",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -360,6 +373,7 @@ def main() -> None:
             pic_pie=args.pic_pie,
             plt_binding=args.plt_binding,
             data_storage=args.data_storage,
+            sections=args.sections,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
