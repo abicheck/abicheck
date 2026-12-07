@@ -279,13 +279,17 @@ and target, then runs the interaction references. Each interaction entry
 links a concrete option value to the replacement profiles that used it.
 Help groups can overlap. The report counts each spelling once in its totals.
 
-For GCC 14.2.0 on `x86_64-linux-gnu`, 254 of 1,889 spellings carry evidence
-in this report. The archived single-factor trials account for 246 spellings
-and the interactions add eight across mangling, visibility, warning
-precedence and target ABI. The remaining 1,635 stay visible by spelling and help group.
-Each evidence entry describes the measured fixture and flag values.
-With `--abi-values`, the 1,260-build reference also adds `-Wabi=` for 255
-spellings with evidence and 1,634 without it.
+For GCC 14.2.0 on `x86_64-linux-gnu`, 254 of 1,889 spellings carry fixture
+evidence. The archived single-factor trials account for 246 and the
+interactions add eight. Another 18 spellings are terminal driver queries
+in the direct replacement command. For each query the runner supplies both
+valid C++ and a translation unit with `#error` and checks that neither
+invocation produces a library or reaches the `#error`. The untreated 1,617
+spellings stay visible by spelling and help group.
+
+With `--abi-values`, the 1,260-build reference adds `-Wabi=` for 255
+spellings with fixture evidence, 18 terminal queries and 1,616 unresolved
+spellings. Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

@@ -1,9 +1,13 @@
 """Keep unmeasured spellings visible when accounting for compiler observations."""
 
+import platform
 from collections import Counter
+from shutil import which
 
 import pytest
 
+from abiforge.model.compiler_inventory import option_inventory
+from abiforge.run.compiler_driver_queries import measure_driver_queries
 from abiforge.run.compiler_option_coverage import (
     account_for_options,
     advertised_spelling,
@@ -17,6 +21,7 @@ _OPTIONS = {
     "-fpack-struct=<number>": ["common"],
     "-O<number>": ["optimizers"],
     "-fvisibility-inlines-hidden": ["c++"],
+    "--version": ["driver"],
 }
 
 
@@ -66,24 +71,36 @@ def test_report_counts_overlap_and_preserves_evidence_gaps():
                 "d": ("-fabi-version=4", "-O2", "-funadvertised"),
             },
         },
+        terminal_queries={
+            "--version": {
+                "argument": "--version",
+                "valid_input_exit": 0,
+                "rejected_source_input_exit": 0,
+            }
+        },
     )
     assert set(result["options"]) == set(_OPTIONS)
     assert result["counts"] == {
-        "advertised_spellings": 7,
+        "advertised_spellings": 8,
         "archived_single_factor_spellings": 2,
         "interaction_spellings": 3,
         "spellings_with_evidence": 4,
-        "spellings_without_evidence": 3,
+        "spellings_without_evidence": 4,
+        "terminal_driver_queries": 1,
+        "unresolved_spellings": 3,
     }
     assert result["options"]["-frtti"] == {
         "help_groups": ["c++", "optimizers"],
         "archived_single_factor_variants": ["-fno-rtti"],
         "interaction_profiles": {"runtime": {"-fno-rtti": ["a"], "-frtti": ["b"]}},
+        "terminal_driver_query": None,
     }
     assert result["help_groups"]["c++"] == {
         "advertised_spellings": 2,
         "spellings_with_evidence": 1,
         "spellings_without_evidence": 1,
+        "terminal_driver_queries": 0,
+        "unresolved_spellings": 1,
     }
     gaps = set(_OPTIONS) - {"-frtti", "-fpack-struct", "-O<number>", "-fabi-version="}
     assert Counter(
@@ -95,3 +112,32 @@ def test_report_counts_overlap_and_preserves_evidence_gaps():
         "mangling": {"-funadvertised": ["d"]}
     }
     assert result["archived_spellings_missing_from_live_help"] == ["-fold"]
+    assert (
+        result["options"]["--version"]["terminal_driver_query"]["argument"]
+        == "--version"
+    )
+
+
+@pytest.mark.integration
+def test_advertised_driver_queries_never_build_the_supplied_source(tmp_path):
+    cc = which("g++")
+    if platform.system() != "Linux" or cc is None:
+        pytest.skip("requires Linux GCC")
+    inventory = option_inventory(cc)
+    if "clang" in inventory["compiler"].lower():
+        pytest.skip("requires GCC rather than a Clang driver alias")
+    work = tmp_path / "driver-queries"
+    observed = measure_driver_queries(work, cc, inventory["options"])
+    assert {
+        "-###",
+        "--help",
+        "--version",
+        "-print-file-name=<lib>",
+        "-dumpmachine",
+    } <= observed.keys()
+    assert {"-v", "-time", "-save-temps"}.isdisjoint(observed)
+    assert all(
+        row["valid_input_exit"] == row["rejected_source_input_exit"]
+        for row in observed.values()
+    )
+    assert list(work.iterdir()) == []

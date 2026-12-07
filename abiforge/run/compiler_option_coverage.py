@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from abiforge.model.compiler_inventory import option_inventory
+from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_queries
 from abiforge.run.compiler_option_interactions import (
     native_gcc,
     replay as replay_aliases,
@@ -88,6 +89,7 @@ def account_for_options(
     options: Mapping[str, list[str]],
     historical: Mapping[str, list[str]],
     references: Mapping[str, Mapping[str, tuple[str, ...]]],
+    terminal_queries: Mapping[str, DriverQuery] | None = None,
 ) -> dict[str, Any]:
     """Attach evidence from measured profiles and retain the entire denominator."""
     interactions: dict[str, dict[str, dict[str, list[str]]]] = defaultdict(dict)
@@ -105,17 +107,21 @@ def account_for_options(
                     flag, []
                 ).append(profile)
 
+    terminal_queries = terminal_queries or {}
     rows = {
         spelling: {
             "help_groups": groups,
             "archived_single_factor_variants": historical.get(spelling, []),
             "interaction_profiles": interactions.get(spelling, {}),
+            "terminal_driver_query": terminal_queries.get(spelling),
         }
         for spelling, groups in sorted(options.items())
     }
     single = {spelling for spelling in options if historical.get(spelling)}
     joint = interactions.keys()
     measured = single | joint
+    terminal = options.keys() & terminal_queries.keys()
+    accounted_for = measured | terminal
     by_group: dict[str, set[str]] = defaultdict(set)
     for spelling, groups in options.items():
         for group in groups:
@@ -127,12 +133,16 @@ def account_for_options(
             "interaction_spellings": len(joint),
             "spellings_with_evidence": len(measured),
             "spellings_without_evidence": len(rows) - len(measured),
+            "terminal_driver_queries": len(terminal),
+            "unresolved_spellings": len(rows) - len(accounted_for),
         },
         "help_groups": {
             group: {
                 "advertised_spellings": len(spellings),
                 "spellings_with_evidence": len(spellings & measured),
                 "spellings_without_evidence": len(spellings - measured),
+                "terminal_driver_queries": len(spellings & terminal),
+                "unresolved_spellings": len(spellings - accounted_for),
             }
             for group, spellings in sorted(by_group.items())
         },
@@ -149,6 +159,9 @@ def run_inventory(
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
+    terminal_queries = measure_driver_queries(
+        work / "driver-queries", driver, inventory["options"]
+    )
     historical = _historical_observations(archive, compiler, target)
     campaign_summary = {}
     references = {}
@@ -173,7 +186,9 @@ def run_inventory(
         "compiler": compiler,
         "target": target,
         "interaction_campaigns": campaign_summary,
-        **account_for_options(inventory["options"], historical, references),
+        **account_for_options(
+            inventory["options"], historical, references, terminal_queries
+        ),
     }
 
 
