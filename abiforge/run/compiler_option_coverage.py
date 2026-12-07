@@ -32,6 +32,7 @@ from abiforge.run.compiler_dwarf_type_units import replay as replay_dwarf_type_u
 from abiforge.run.compiler_include_search import replay as replay_include_search
 from abiforge.run.compiler_intermediate_files import replay as replay_intermediate_files
 from abiforge.run.compiler_lifetime import replay as replay_lifetime
+from abiforge.run.compiler_line_markers import replay as replay_line_markers
 from abiforge.run.compiler_location_views import replay as replay_location_views
 from abiforge.run.compiler_long_double import replay as replay_long_double
 from abiforge.run.compiler_lto import replay as replay_lto
@@ -106,6 +107,9 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         "-gno-strict-dwarf": "-gstrict-dwarf",
         "-gno-describe-dies": "-gdescribe-dies",
         "-gno-variable-location-views": "-gvariable-location-views",
+        "-gno-statement-frontiers": "-gstatement-frontiers",
+        "-gno-inline-points": "-ginline-points",
+        "-gno-internal-reset-location-views": "-ginternal-reset-location-views",
     }
     if flag in dwarf_inverse and dwarf_inverse[flag] in options:
         return dwarf_inverse[flag]
@@ -266,6 +270,7 @@ def run_inventory(
     struct_debug: bool = False,
     debug_retention: bool = False,
     location_views: bool = False,
+    line_markers: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -335,6 +340,8 @@ def run_inventory(
         campaigns["gcc-debug-retention"] = replay_debug_retention
     if location_views:
         campaigns["gcc-location-views"] = replay_location_views
+    if line_markers:
+        campaigns["gcc-line-markers"] = replay_line_markers
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -518,6 +525,11 @@ def main() -> None:
         action="store_true",
         help="include GCC variable tracking, assignment tracking and DWARF location views",
     )
+    parser.add_argument(
+        "--line-markers",
+        action="store_true",
+        help="include GCC statement frontiers, inline points and location-view resets",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -553,6 +565,7 @@ def main() -> None:
             struct_debug=args.struct_debug,
             debug_retention=args.debug_retention,
             location_views=args.location_views,
+            line_markers=args.line_markers,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

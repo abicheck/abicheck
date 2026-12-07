@@ -1302,6 +1302,44 @@ python -m abiforge.run.compiler_location_views /tmp/location-views-compact.json 
 python -m abiforge.run.compiler_location_views /tmp/location-views-artifacts.json --artifacts
 ```
 
+### GCC statement frontiers and inline entries
+
+The 1,500-profile reference crosses `-O0` and `-O2`, DWARF 4 and 5,
+three location-view settings, and the ordered policies for
+`-gstatement-frontiers`, `-ginline-points`, and
+`-ginternal-reset-location-views`. Location views use the default or one
+of the two explicit settings. Each of the three ordered families
+covers the default, both spellings, and both pair orders. All profiles
+use debug level `-g2`.
+
+The runner checks requested settings with GCC, then reads ELF line
+tables, inline entry attributes, and location-view pairs. In 300
+profiles, GCC warns that inline points need statement frontiers.
+In 300 profiles it warns that an internal reset needs location views.
+The two warnings occur together in 64 profiles. All 1,500 profiles
+compile successfully. At `-O2` with views enabled, requesting internal
+reset reduces the fixture's location-view pairs from six to three.
+The eliminated pairs each had two zero view numbers.
+
+The frozen client observes the field swap and abicheck reports both
+changed offsets in every profile. A public comparison of the same
+layout across reset settings gives `NO_CHANGE`. With statement
+frontiers disabled, the public comparison detects the reordered
+layout and returns `BREAKING`.
+
+One hundred thirty-two independently rebuilt profiles preserve
+compiler settings, warning text, exact object and linked ELF bytes,
+and client and checker outcomes. Twenty-six independently rebuilt
+profiles preserve the artifacts and outcomes when compiler settings
+and warnings are outside the comparison. Both schedules are checked
+against all 1,500 profiles.
+
+```sh
+python -m abiforge.run.compiler_line_markers /tmp/line-markers-full.json
+python -m abiforge.run.compiler_line_markers /tmp/line-markers-compact.json --compact
+python -m abiforge.run.compiler_line_markers /tmp/line-markers-artifacts.json --artifacts
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -1371,8 +1409,10 @@ with fixture evidence, 18 terminal queries and 1,491 unresolved spellings.
 Adding `--debug-retention` reports 383 spellings with fixture evidence,
 18 terminal queries and 1,488 unresolved spellings. Adding `--location-views`
 reports 385 spellings with fixture evidence, 18 terminal queries, and
-1,486 unresolved spellings. Each measurement applies to its fixture
-and concrete flag values.
+1,486 unresolved spellings. Adding `--line-markers` reports 388 spellings
+with fixture evidence, 18 terminal queries, and 1,483 unresolved
+spellings. Each measurement applies to its fixture and concrete flag
+values.
 
 ### Frozen source clients on Linux
 
