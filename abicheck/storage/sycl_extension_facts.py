@@ -17,6 +17,7 @@ __all__ = [
     "ELF_SYCL_IMAGES",
     "ELF_SYCL_KERNEL_ARGUMENTS",
     "ELF_SYCL_KERNEL_REQUIREMENTS",
+    "ELF_SYCL_KERNEL_SPEC_DEFAULTS",
     "apply_sycl_elf_facts",
     "merge_device_exports",
     "split_device_exports",
@@ -156,6 +157,37 @@ ELF_SYCL_KERNEL_ARGUMENTS = ExtensionFact(
 )
 
 
+def _kernel_spec_defaults_codec(value: Any) -> list[dict[str, dict[str, str]] | None]:
+    def valid(row: Any) -> bool:
+        return row is None or (
+            isinstance(row, dict)
+            and all(
+                isinstance(kernel, str)
+                and isinstance(defaults, dict)
+                and all(
+                    isinstance(name, str) and isinstance(data, str)
+                    for name, data in defaults.items()
+                )
+                for kernel, defaults in row.items()
+            )
+        )
+
+    if not isinstance(value, list) or not all(valid(row) for row in value):
+        raise ValueError("invalid kernel-scoped SYCL specialization defaults")
+    return value
+
+
+ELF_SYCL_KERNEL_SPEC_DEFAULTS = ExtensionFact(
+    name="abicheck.elf_sycl_kernel_spec_defaults",
+    section="binary",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="kernel-scoped specialization defaults not resolved",
+    owner="ADR-062",
+    encode=_kernel_spec_defaults_codec,
+    decode=_kernel_spec_defaults_codec,
+)
+
+
 def _split_image_field(
     rows: list[dict[str, Any]], field: str
 ) -> tuple[list[dict[str, Any]], list[Any] | None]:
@@ -207,11 +239,17 @@ def sync_sycl_elf_facts(
         if bare is not None
         else (None, None)
     )
+    bare, defaults = (
+        _split_image_field(bare, "kernel_spec_defaults")
+        if bare is not None
+        else (None, None)
+    )
     for fact, value in (
         *image_facts,
         (ELF_SYCL_KERNEL_REQUIREMENTS, bare),
         (ELF_SYCL_DEVICE_EXPORTS, exports),
         (ELF_SYCL_KERNEL_ARGUMENTS, arguments),
+        (ELF_SYCL_KERNEL_SPEC_DEFAULTS, defaults),
     ):
         if value is None:
             drop(fact)
@@ -231,17 +269,24 @@ def apply_sycl_elf_facts(elf: Any, read: Callable[[ExtensionFact[Any]], Any]) ->
             raise SnapshotError(f"snapshot's {description} is unreadable")
     kernels, exports = read(ELF_SYCL_KERNEL_REQUIREMENTS), read(ELF_SYCL_DEVICE_EXPORTS)
     arguments = read(ELF_SYCL_KERNEL_ARGUMENTS)
-    for fact in (kernels, exports, arguments):
+    defaults = read(ELF_SYCL_KERNEL_SPEC_DEFAULTS)
+    for fact in (kernels, exports, arguments, defaults):
         if fact.status not in (FactStatus.PRESENT, FactStatus.NOT_COLLECTED):
             raise SnapshotError("snapshot's SYCL kernel requirements are unreadable")
     if kernels.status is FactStatus.PRESENT:
         present = exports.status is FactStatus.PRESENT
         rows = merge_device_exports(kernels.value, exports.value if present else None)
-        elf.sycl_kernel_requirements = _merge_image_field(
+        rows = _merge_image_field(
             rows,
             arguments.value if arguments.status is FactStatus.PRESENT else None,
             "kernel_arguments",
             "kernel argument records",
+        )
+        elf.sycl_kernel_requirements = _merge_image_field(
+            rows,
+            defaults.value if defaults.status is FactStatus.PRESENT else None,
+            "kernel_spec_defaults",
+            "kernel specialization defaults",
         )
 
 
@@ -272,6 +317,7 @@ ELF_SYCL_FACTS = (
     ELF_SYCL_IMAGES,
     ELF_SYCL_KERNEL_ARGUMENTS,
     ELF_SYCL_KERNEL_REQUIREMENTS,
+    ELF_SYCL_KERNEL_SPEC_DEFAULTS,
 )
 
 

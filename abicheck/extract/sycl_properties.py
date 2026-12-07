@@ -17,6 +17,7 @@ read (``R_X86_64_RELATIVE`` or its packed RELR form).
 from __future__ import annotations
 
 import struct
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -28,6 +29,7 @@ from .elf_bulk_entries import relocations_of
 from .sycl_image_payload import MAX_IMAGE_BYTES, ZSTD_MAGIC, decompress_sycl_payload
 from .sycl_opencl_cpu_arguments import is_opencl_cpu_header, read_opencl_cpu_arguments
 from .sycl_spirv_arguments import read_kernel_arguments
+from .sycl_spirv_specialization import read_specialization_uses
 from .sycl_zebin_arguments import is_zebin_header, read_zebin_arguments
 
 __all__ = ["read_sycl_kernel_requirements"]
@@ -166,23 +168,43 @@ def _first_id(image: _Image, kind: int, value: int | None, size: int) -> int | N
 
 def _defaults(
     blob: bytes | None, order: list[tuple[int | None, str, int | None]]
-) -> dict[str, str | None]:
+) -> tuple[dict[str, str | None], dict[int, tuple[str, str]]]:
     """Each constant's default bytes (hex) from the ``all`` blob, which holds
     the constants' values one after another in element-id order."""
     out: dict[str, str | None] = {name: None for _i, name, _s in order}
     if blob is None or any(i is None or s is None for i, _n, s in order):
-        return out
+        return out, {}
     at = 0
     seen: set[str] = set()
-    for _id, name, size in sorted(order, key=lambda e: e[0] or 0):
-        assert size is not None
+    by_id: dict[int, tuple[str, str]] = {}
+    for spec_id, name, size in sorted(order, key=lambda e: e[0] or 0):
+        assert size is not None and spec_id is not None
         if at + size > len(blob):
-            return {name: None for _i, name, _s in order}
+            return {name: None for _i, name, _s in order}, {}
         # Distinct translation units can have the same local symbol spelling.
-        out[name] = None if name in seen else blob[at : at + size].hex()
+        value = blob[at : at + size].hex()
+        out[name] = None if name in seen else value
+        by_id[spec_id] = name, value
         seen.add(name)
         at += size
-    return out
+    return out, by_id if len(by_id) == len(order) else {}
+
+
+def _duplicate_scalar_defaults(
+    order: list[tuple[int | None, str, int | None]],
+    by_id: dict[int, tuple[str, str]],
+    scalar_ids: set[int],
+) -> dict[int, tuple[str, str]]:
+    counts = Counter(name for _, name, _ in order)
+    scalars = {
+        spec_id: pair for spec_id, pair in by_id.items() if spec_id in scalar_ids
+    }
+    scalar_counts = Counter(name for name, _ in scalars.values())
+    return {
+        spec_id: pair
+        for spec_id, pair in scalars.items()
+        if counts[pair[0]] > 1 and counts[pair[0]] == scalar_counts[pair[0]]
+    }
 
 
 def _properties(image: _Image, begin: int, end: int) -> list[tuple[str, Any]]:
@@ -257,14 +279,18 @@ def _entry_tables(
     return tables
 
 
-def _image_arguments(
-    image: _Image, descriptor: _DeviceImage, kernels: set[str] | None
-) -> dict[str, Any] | None:
+def _read_image_evidence(
+    image: _Image,
+    descriptor: _DeviceImage,
+    kernels: set[str] | None,
+    row: dict[str, Any],
+    scalar_defaults: dict[int, tuple[str, str]],
+) -> None:
     if descriptor.target_at is None:
-        return None
+        return
     target = image.cstr(descriptor.target_at, limit=128)
     if not target or target == "unknown":
-        return None
+        return
     begin, end = descriptor.binary
     header = image.read(begin, min(20, end - begin)) or b""
     compressed = header.startswith(ZSTD_MAGIC)
@@ -285,19 +311,37 @@ def _image_arguments(
     if is_zebin_header(decoded_header) or (
         target == "spir64_gen" and not decoded_header.startswith(_SPIRV_MAGICS)
     ):
-        return _zebin_image_arguments(target, payload, kernels)
-    if target == _OPENCL_CPU_TARGET and not decoded_header.startswith(_SPIRV_MAGICS):
-        return {
+        row["kernel_arguments"] = _zebin_image_arguments(target, payload, kernels)
+    elif target == _OPENCL_CPU_TARGET and not decoded_header.startswith(_SPIRV_MAGICS):
+        row["kernel_arguments"] = {
             "target": target,
             "format": "opencl-cpu-aot",
             "arguments": _registered_arguments(
                 payload, kernels, read_opencl_cpu_arguments
             ),
         }
-    return {
-        "target": target,
-        "arguments": _registered_arguments(payload, kernels, read_kernel_arguments),
-    }
+    else:
+        row["kernel_arguments"] = {
+            "target": target,
+            "arguments": _registered_arguments(payload, kernels, read_kernel_arguments),
+        }
+        if payload and kernels and scalar_defaults:
+            if defaults := _kernel_defaults(payload, kernels, scalar_defaults):
+                row["kernel_spec_defaults"] = defaults
+
+
+def _kernel_defaults(
+    payload: bytes, kernels: set[str], scalar_defaults: dict[int, tuple[str, str]]
+) -> dict[str, dict[str, str]]:
+    uses = read_specialization_uses(payload, set(scalar_defaults)) or {}
+    out: dict[str, dict[str, str]] = {}
+    for kernel in sorted(kernels):
+        values = [scalar_defaults[spec_id] for spec_id in uses.get(kernel) or ()]
+        counts = Counter(name for name, _ in values)
+        unique = {name: value for name, value in values if counts[name] == 1}
+        if unique:
+            out[kernel] = unique
+    return out
 
 
 def _registered_arguments(
@@ -390,6 +434,7 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
     for group in groups:
         row: dict[str, Any] = {"kernels": []}
         order: list[tuple[int | None, str, int | None]] = []
+        scalar_ids: set[int] = set()
         blob: bytes | None = None
         exports_read = True
         spec_constants_read = True
@@ -429,12 +474,18 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
                     sizes[name_key] = (
                         sized if sizes.get(name_key, sized) == sized else None
                     )
-                    order.append((_first_id(image, kind, value, size), name_key, sized))
+                    spec_id = _first_id(image, kind, value, size)
+                    if spec_id is not None and size == 20:  # header and one element
+                        scalar_ids.add(spec_id)
+                    order.append((spec_id, name_key, sized))
                 elif name == _SPEC_DEFAULTS and prop == "all" and value and size > 8:
                     data = image.read(value, size) if kind == _TYPE_BYTES else None
                     blob = data[8:] if data else None
+        scalar_defaults = {}
         if order:
-            row["spec_defaults"] = _defaults(blob, order)
+            row["spec_defaults"], by_id = _defaults(blob, order)
+            if spec_constants_read and scalar_ids:
+                scalar_defaults = _duplicate_scalar_defaults(order, by_id, scalar_ids)
         _finish_work_group(row)
         # Set on a read image: [] is "exports nothing" (a static build, or
         # every SYCL_EXTERNAL gone), absent is "not read" (a failed read).
@@ -459,7 +510,7 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
             row["registered_kernel_count"] = [len(kernel_names)]
         else:
             row["kernels"].sort()
-        if table is not None and (args := _image_arguments(image, table, kernel_names)):
-            row["kernel_arguments"] = args
+        if table is not None:
+            _read_image_evidence(image, table, kernel_names, row, scalar_defaults)
         rows.append(row)
     return rows

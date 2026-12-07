@@ -8,6 +8,7 @@ requirements. Legacy snapshots can carry only the kernel names and requirements.
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import Any
 
 from ..diff_helpers import make_change
@@ -358,12 +359,15 @@ def _default_change(
     )
 
 
+_DefaultImages = dict[tuple[str, ...] | None, list[dict[str, Any]]]
+
+
 def _image_defaults(
     rows: list[dict[str, Any]],
     unresolved: set[tuple[str, str]],
-) -> dict[tuple[str, str], dict[tuple[str, ...] | None, str | None]]:
+) -> dict[tuple[str, str], _DefaultImages]:
     """Group same-target defaults by the image's complete registration set."""
-    out: dict[tuple[str, str], dict[tuple[str, ...] | None, str | None]] = {}
+    out: dict[tuple[str, str], _DefaultImages] = {}
     unread_targets: set[str | None] = set()
     for row in rows:
         target = _launch_target(row)
@@ -380,13 +384,44 @@ def _image_defaults(
             and all(len(name) != 512 for name in names)
             else None
         )
-        for name, value in values.items():
+        for name in values:
             if (name, target) in unresolved:
                 defaults = out.setdefault((name, target), {})
-                defaults[scope] = value if defaults.get(scope, value) == value else None
+                defaults.setdefault(scope, []).append(row)
     if None in unread_targets:
         return {}
     return {key: values for key, values in out.items() if key[1] not in unread_targets}
+
+
+def _agreed_default(rows: list[dict[str, Any]], name: str) -> str | None:
+    values: set[str | None] = {row["spec_defaults"][name] for row in rows}
+    return values.pop() if len(values) == 1 else None
+
+
+def _kernel_scoped_defaults(images: _DefaultImages, name: str) -> dict[str, str]:
+    occurrences = Counter(
+        kernel
+        for kernels, rows in images.items()
+        for kernel in kernels or ()
+        for _row in rows
+    )
+    defaults: dict[str, str] = {}
+    for kernels, rows in images.items():
+        if (
+            kernels is None
+            or len(rows) != 1
+            or rows[0]["spec_defaults"][name] is not None
+        ):
+            continue
+        values = rows[0].get("kernel_spec_defaults", {})
+        for kernel in kernels:
+            if (
+                occurrences[kernel] == 1
+                and _nameable(kernel)
+                and (value := values.get(kernel, {}).get(name)) is not None
+            ):
+                defaults[kernel] = value
+    return defaults
 
 
 def _compare_image_defaults(
@@ -406,7 +441,19 @@ def _compare_image_defaults(
             if not any(_nameable(kernel) for kernel in kernels):
                 continue
             scope = f"{', '.join(kernels)} on {target}"
-            if change := _default_change(name, left[kernels], right[kernels], scope):
+            if change := _default_change(
+                name,
+                _agreed_default(left[kernels], name),
+                _agreed_default(right[kernels], name),
+                scope,
+            ):
+                changes.append(change)
+        old_kernels = _kernel_scoped_defaults(left, name)
+        new_kernels = _kernel_scoped_defaults(right, name)
+        for kernel in sorted(old_kernels.keys() & new_kernels.keys()):
+            if change := _default_change(
+                name, old_kernels[kernel], new_kernels[kernel], f"{kernel} on {target}"
+            ):
                 changes.append(change)
     return changes
 

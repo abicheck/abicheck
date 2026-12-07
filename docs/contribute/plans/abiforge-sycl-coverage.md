@@ -143,7 +143,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Data access and storage | L2 `multi_ptr` address spaces, buffer accessor mode, and local accessor rank. L0 direct launch checks for local-accessor captures | Address-space conversions and decoration, host allocation, buffer requirements, additional accessor modes and targets, image and sampler types, shared host memory and synchronization |
 | Unified shared memory | L2 compile witness for withdrawal of an event dependency. OpenCL CPU clients query the allocation kind and owning device after a default-argument change | Allocation capabilities, device-only allocation contracts, and memory lifetime across queue and context boundaries |
 | Parallelism, command groups, and handler | L2 compile witness for reduction identity. L0 launch witnesses for work-group size and rank and named kernel lookup | Range and item types and dimension changes, reducer types and initialization, command dependencies, hierarchical kernels, and handler overloads |
-| Specialization constants | L0 DPC++ snapshots for changed size, default changes scoped to a target or registered image, and removal from a named kernel's input bundle. OpenCL CPU clients observe the default at launch and can set a constant through the bundle | Additional types and constant identities within a single image or across alternate images with the same registered kernels |
+| Specialization constants | L0 DPC++ snapshots for changed size, default changes scoped to target, image, or kernel, and removal from a named kernel's input bundle. OpenCL CPU clients observe the default at launch and can set a constant through the bundle | Composite constants, unresolved SPIR-V uses, and alternate images with the same registered kernels |
 | Host tasks | L2 and frozen-client witnesses for removal of an `interop_handle` callback parameter. The host task follows a device event and queries its native OpenCL queue | Dependency changes, backend changes, and accessor requirements |
 | Kernel bundles | L0 execution witnesses for `kernel_id` lookup and direct launch with scalar and record arguments | Bundle state transitions, queries and compatibility, join/build/link, fixed-function kernels, and device-image queries |
 | Defining kernels and device copyability | L0 named and unnamed kernel identity, scalar and by-value argument widths in SPIR-V and native CPU/GPU metadata | Named function objects, explicit device-copyable specializations, additional accessor and aggregate captures, and argument categories with incomplete metadata |
@@ -181,13 +181,13 @@ consistent value.
 Two separately compiled translation units use same-named local constants
 in different `spir64` images. The old client observes 1 and 7. The updated
 library produces 5 and 7. The live and stored findings identify only the
-registered image whose default changed. When separate constants share a
-spelling within one image, the reader leaves that default unknown.
-With DPC++ device code splitting disabled, the same two kernels share one
-SPIR-V module. Its entry points use separate `SpecId` values. Reversing the
-translation-unit link order swaps those IDs and produces the same 5 and 7
-client results as the original replacement. The checker still needs to
-associate each specialization ID with its kernel in that common image.
+registered image whose default changed. Disabling device code splitting
+puts the same kernels in one SPIR-V module. The checker follows supported
+scalar specialization uses from the entry points and reports the changed
+default for one kernel. Reversing the translation-unit link order swaps the
+module-local IDs and keeps both the kernel-scoped finding and client results.
+Indirect calls, composite constants, and ambiguous uses can leave the
+kernel-scoped default unknown.
 
 The packaging cases compare real linked libraries from DPC++. Compression
 changes the packaging of `spir64` and preserves the client result. Removing

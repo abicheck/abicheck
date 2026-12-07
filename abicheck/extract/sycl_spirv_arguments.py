@@ -9,6 +9,7 @@ An unhandled argument type leaves that kernel's signature unknown.
 from __future__ import annotations
 
 import struct
+from collections.abc import Iterator
 
 MAX_SPIRV_IMAGE_BYTES = 64 << 20
 _MAGIC = {b"\x03\x02\x23\x07": "<", b"\x07\x23\x02\x03": ">"}
@@ -155,15 +156,16 @@ class _Module:
         return None
 
 
-def read_kernel_arguments(data: bytes) -> dict[str, list[str] | None] | None:
-    """Return kernel argument shapes, or None for an unreadable/other image."""
+def _spirv_order(data: bytes) -> str | None:
     order = _MAGIC.get(data[:4])
     if order is None or len(data) % 4 or not 20 <= len(data) <= MAX_SPIRV_IMAGE_BYTES:
         return None
     version, _, bound, schema = struct.unpack_from(order + "4I", data, 4)
-    if version >> 16 != 1 or not bound or schema:
-        return None
-    module = _Module()
+    return order if version >> 16 == 1 and bound and not schema else None
+
+
+def _instructions(data: bytes, order: str) -> Iterator[tuple[int, int, int]]:
+    """Yield the opcode and the byte bounds of its operands."""
     at = 20
     word = struct.Struct(order + "I")
     while at < len(data):
@@ -171,38 +173,61 @@ def read_kernel_arguments(data: bytes) -> dict[str, list[str] | None] | None:
         words, op = opcode >> 16, opcode & 0xFFFF
         end = at + words * 4
         if not words or end > len(data):
-            return None
-        if op == _ENTRY_POINT and words >= 4:
-            model, function = struct.unpack_from(order + "II", data, at + 4)
-            if model == 6:  # Kernel
-                # SPIR-V strings are words in module byte order, then bytes
-                # in increasing significance within each word.
-                name_bytes = data[at + 12 : end]
-                if order == ">":
-                    name_bytes = b"".join(
-                        name_bytes[i : i + 4][::-1]
-                        for i in range(0, len(name_bytes), 4)
-                    )
-                name, nul, _interface = name_bytes.partition(b"\0")
-                if not nul or not name or any(not 32 <= c < 127 for c in name):
-                    return None
-                module.entry(name.decode("ascii"), function)
-        elif op in (_GROUP_DECORATE, _GROUP_MEMBER_DECORATE):
-            # Indirect decorations could carry layout or by-value attributes.
-            return None
-        elif op in _TYPES or op in (
-            _MEMORY_MODEL,
-            _CONSTANT,
-            _FUNCTION,
-            _PARAMETER,
-            _FUNCTION_END,
-            _DECORATE,
-            _MEMBER_DECORATE,
-        ):
-            module.instruction(
-                op, struct.unpack_from(f"{order}{words - 1}I", data, at + 4)
-            )
+            raise ValueError("invalid SPIR-V instruction length")
+        yield op, at + 4, end
         at = end
+
+
+def _spirv_string(data: bytes, order: str) -> str:
+    # SPIR-V strings are words in module byte order, then bytes in increasing
+    # significance within each word.
+    if order == ">":
+        data = b"".join(data[i : i + 4][::-1] for i in range(0, len(data), 4))
+    name, nul, _rest = data.partition(b"\0")
+    if not nul or not name or any(not 32 <= c < 127 for c in name):
+        raise ValueError("invalid SPIR-V string")
+    return name.decode("ascii")
+
+
+def _kernel_entry(
+    data: bytes, order: str, start: int, end: int
+) -> tuple[str, int] | None:
+    if end - start < 12:
+        raise ValueError("invalid SPIR-V entry point")
+    model, function = struct.unpack_from(order + "II", data, start)
+    if model != 6:  # Kernel
+        return None
+    return _spirv_string(data[start + 8 : end], order), function
+
+
+def read_kernel_arguments(data: bytes) -> dict[str, list[str] | None] | None:
+    """Return kernel argument shapes, or None for an unreadable/other image."""
+    order = _spirv_order(data)
+    if order is None:
+        return None
+    module = _Module()
+    try:
+        for op, start, end in _instructions(data, order):
+            if op == _ENTRY_POINT:
+                if entry := _kernel_entry(data, order, start, end):
+                    module.entry(*entry)
+            elif op in (_GROUP_DECORATE, _GROUP_MEMBER_DECORATE):
+                # Indirect decorations could carry layout or by-value attributes.
+                return None
+            elif op in _TYPES or op in (
+                _MEMORY_MODEL,
+                _CONSTANT,
+                _FUNCTION,
+                _PARAMETER,
+                _FUNCTION_END,
+                _DECORATE,
+                _MEMBER_DECORATE,
+            ):
+                module.instruction(
+                    op, struct.unpack_from(f"{order}{(end - start) // 4}I", data, start)
+                )
+    except ValueError:
+        return None
     if not module.address_bits:
         return None
     return {

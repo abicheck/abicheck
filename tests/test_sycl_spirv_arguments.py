@@ -8,6 +8,7 @@ import pytest
 
 from abicheck.compare.sycl_kernels import compare_sycl_kernels
 from abicheck.extract.sycl_spirv_arguments import read_kernel_arguments
+from abicheck.extract.sycl_spirv_specialization import read_specialization_uses
 from abicheck.model.elf_facts import ElfMetadata
 from abicheck.model.snapshot import AbiSnapshot
 from abicheck.serialization import load_snapshot, save_snapshot
@@ -119,3 +120,98 @@ def test_stored_kernel_argument_abi_remains_comparable(tmp_path):
         (c.kind.value, c.symbol, c.field_name, c.old_value, c.new_value)
         for c in compare_sycl_kernels(old, new)
     ] == [(KIND, KERNEL, "spir64", "(i32)", "(i64)")]
+
+
+def _specialization_module(*, order="<", swap=False, unresolved=False) -> bytes:
+    def inst(op, *operands):
+        return (((len(operands) + 1) << 16) | op, *operands)
+
+    first, second = (1, 0) if swap else (0, 1)
+    words = (
+        0x07230203,
+        0x00010000,
+        0,
+        30,
+        0,
+        *inst(14, 2, 2),
+        *inst(15, 6, 10, ord("K")),
+        *inst(15, 6, 20, ord("J")),
+        *inst(71, 5, 1, first),
+        *inst(71, 6, 1, second),
+        *inst(19, 1),
+        *inst(21, 2, 32, 0),
+        *inst(32, 3, 5, 2),
+        *inst(33, 4, 1, 3),
+        *inst(50, 2, 5, 1),
+        *inst(50, 2, 6, 7),
+        *inst(54, 1, 10, 0, 4),
+        *inst(55, 3, 11),
+        *inst(248, 12),
+        *inst(57, 1, 13, 24, 11),
+        *inst(253),
+        *inst(56),
+        *inst(54, 1, 20, 0, 4),
+        *inst(55, 3, 21),
+        *inst(248, 22),
+        *inst(62, 21, 6),
+        *(inst(128, 2, 23, 5, 6) if unresolved else ()),  # OpIAdd uses both IDs
+        *inst(253),
+        *inst(56),
+        *inst(54, 1, 24, 0, 4),
+        *inst(55, 3, 25),
+        *inst(248, 26),
+        *inst(62, 25, 5),
+        *inst(253),
+        *inst(56),
+    )
+    return struct.pack(f"{order}{len(words)}I", *words)
+
+
+@pytest.mark.parametrize("order", ["<", ">"])
+@pytest.mark.parametrize("swap", [False, True])
+def test_scalar_specialization_uses_follow_the_entry_and_its_calls(order, swap):
+    assert read_specialization_uses(
+        _specialization_module(order=order, swap=swap), {0, 1}
+    ) == {
+        "K": {int(swap)},
+        "J": {int(not swap)},
+    }
+
+
+def test_unhandled_specialization_operand_and_missing_decorations_stay_unknown():
+    data = _specialization_module(unresolved=True)
+    assert read_specialization_uses(data, {0, 1}) == {"K": {0}, "J": None}
+    assert read_specialization_uses(data, {0, 2}) is None
+    assert read_specialization_uses(data[:-3], {0, 1}) is None
+
+
+def test_stored_kernel_defaults_require_matching_unambiguous_evidence(tmp_path):
+    def saved(side, value=None, *, duplicate=False):
+        binary = AbiSnapshot(library="lib.so", version=side)
+        row = {
+            **_row({KERNEL: []}),
+            "registered_kernel_count": [1],
+            "spec_constant_count": [2],
+            "spec_defaults": {"s": None},
+        }
+        if value is not None:
+            row["kernel_spec_defaults"] = {KERNEL: {"s": value}}
+        binary.elf = _metadata(row, row) if duplicate else _metadata(row)
+        path = tmp_path / f"{side}.json"
+        save_snapshot(binary, path)
+        evidence = load_snapshot(path).elf
+        assert evidence is not None
+        return evidence
+
+    old = saved("old", "01000000")
+    new = saved("new", "05000000")
+    assert [
+        (c.kind.value, c.field_name, c.new_value)
+        for c in compare_sycl_kernels(old, new)
+    ] == [
+        ("sycl_spec_constant_default_changed", f"{KERNEL} on spir64", "0x05000000"),
+    ]
+    assert compare_sycl_kernels(old, saved("missing")) == []
+    assert (
+        compare_sycl_kernels(old, saved("duplicate", "05000000", duplicate=True)) == []
+    )

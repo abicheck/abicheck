@@ -1080,6 +1080,16 @@ def _cpu_aot_edit(edit: SyclEdit, widths: tuple[int, int] | None) -> SyclEdit:
 
 EDITS = (
     *_BASE_EDITS,
+    replace(
+        next(
+            edit
+            for edit in _BASE_EDITS
+            if edit.name == "same_target_local_spec_constant_default_changed"
+        ),
+        name="same_image_local_spec_constant_default_changed",
+        why="two same-named local constants share one image and only one kernel's default changes",
+        flags=("-fsycl-targets=spir64", "-fsycl-device-code-split=off"),
+    ),
     *(
         _cpu_aot_edit(edit, _CPU_AOT_WIDTHS[edit.name])
         for edit in _BASE_EDITS

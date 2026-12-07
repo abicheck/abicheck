@@ -96,7 +96,7 @@ def test_first_id(data, expected):
     ],
 )
 def test_defaults_split_in_id_order(blob, order, expected):
-    assert sp._defaults(blob, order) == expected
+    assert sp._defaults(blob, order)[0] == expected
 
 
 def _prop(name_at: int, kind: int, size: int) -> bytes:

@@ -662,6 +662,15 @@ launch requirements for kernels present in multiple images. Conflicting
 requirements from alternate images for the same target leave that target
 undecided.
 
+The optional binary extension `abicheck.elf_sycl_kernel_spec_defaults`
+records scalar specialization defaults that the extractor can associate with
+registered SPIR-V entry points. Its array follows the kernel-requirement
+image order. An image object maps each resolved kernel name to constant
+names and their default bytes in hex. A null array element marks an image
+without kernel-scoped evidence. The checker uses these records when distinct
+constants share a local spelling in one image. Older snapshots can be
+compared with the target and image evidence they carry.
+
 ### SYCL/DPC++ frontend context (schema v17, header-AST parses only)
 
 | Key | Type | Default | Meaning |
