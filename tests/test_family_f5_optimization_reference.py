@@ -15,11 +15,10 @@
 
 """Harness H5: every optimization produces the reference answer (family F5).
 
-Plan: ``docs/contribute/plans/defect-family-harnesses.md`` § H5. Historical
-members of the family: #1336 (shared spelling caches under the release pool),
-#1361 (gc census in workers), #1340/#1357 (projection-cache sidecar), #1331
-(optimization wired to one of several equivalent paths), #1306 (warm cache
-re-acquiring per member), #1245, #1371, #1359.
+Plan: ``docs/contribute/plans/defect-family-harnesses.md`` § H5. Family
+members: #1336 (release-pool spelling caches), #1361 (gc census in workers),
+#1340/#1357 (projection sidecar), #1331 (one of several equivalent paths),
+#1306 (warm cache per member), #1245, #1371, #1359.
 
 Each *cell* runs the real ``compare`` CLI twice -- optimized and reference
 -- and requires the canonical JSON report (:func:`canonical_report`, which
@@ -30,9 +29,8 @@ call through each bypassed site, the thread cell records every pool grant,
 the disk-cache cell counts hits/misses/stores.
 
 Reference mode is the production ``ABICHECK_REFERENCE_MODE=1`` switch
-(design-hardening plan, Phase 4): every cache goes through
-``abicheck.model.execution_cache``, which bypasses and counts in reference
-mode, and every pool runs inline.
+(design-hardening plan, Phase 4): every cache goes through ``execution_cache``,
+which bypasses and counts in reference mode, and every pool runs inline.
 """
 
 from __future__ import annotations
@@ -140,6 +138,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.extract.headers.clang.abi_target::memoized::_default_triple": "UNCOVERED: clang's default -print-target-triple, memoized on (executable, content digest); no cell varies the clang binary within one process. The rule it feeds is pinned by tests/test_clang_binary_abi_target.py, which re-probes a Windows-default clang through the real CLI",
     "abicheck.extract.headers.toolchain::memoized::_executable_sha256": H,
     "abicheck.extract.headers.toolchain::memoized::_probe_default_language_standard": H,
+    "abicheck.extract.headers.castxml.probe::memoized::_castxml_help": H,
     "abicheck.extract.headers.toolchain::memoized::_tool_target_triple": H,
     "abicheck.extract.headers.toolchain::memoized::_tool_version_output": H,
     "abicheck.elf_symbol_filter::memoized::is_abi_relevant_elf_symbol": B,
@@ -204,6 +203,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.surface_graph::scoped_cache::_GRAPHS": "UNCOVERED: shared only under --pattern-verdicts plus --surface-metrics; tests/test_surface_graph_sharing.py states its contract",
     "abicheck.storage.snapshot_digest_cache::scoped_cache::_SCOPE": D,
     "abicheck.extract.cache_input_digest::scoped_cache::_TREE_MEMO": H,
+    "abicheck.extract.quoted_include_expansion::scoped_cache::_RESOLVED": H,
     "abicheck.extract.unparseable_header_memo::scoped_cache::_SCOPE": "UNCOVERED: request-scoped unparseable-header search shared by sibling parses; reference parity (the excluded set equals a fresh search) is held by tests/test_unparseable_header_memo.py with a mocked frontend",
     "abicheck.model.graph_identity::shared_scoped_cache::_NORMALIZE_MEMO": "UNCOVERED: opened only while loading a stored L5 source graph; no cell carries one",
     "abicheck.compare.surface_reconcile::instance_memo::PAIR_MEMO": R,

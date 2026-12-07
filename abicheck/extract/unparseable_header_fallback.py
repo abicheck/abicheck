@@ -44,6 +44,7 @@ re-raises the original failure unchanged.
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import os
 import re
@@ -378,7 +379,7 @@ def _confirm_in_context(
                 + [s]
                 for s in pending
             ]
-            passed = list(pool.map(probe, groups))
+            passed = list(pool.map(*_in_request_context(probe, groups)))
             wave = [s for s, good in zip(pending, passed, strict=True) if good]
             if not wave:
                 break
@@ -393,6 +394,21 @@ def _stopped_at_fatal(exc: SnapshotError) -> bool:
     limit), so headers after it were never checked."""
     text = exc.attribution_stderr or exc.stderr or str(exc)
     return "fatal error:" in text or "too many errors emitted" in text
+
+
+def _in_request_context(
+    fn: Callable[[list[Path]], T], groups: list[list[Path]]
+) -> tuple[
+    Callable[[tuple[contextvars.Context, list[Path]]], T],
+    list[tuple[contextvars.Context, list[Path]]],
+]:
+    """``pool.map`` arguments running *fn* per group in a copy of this
+    thread's context, taken here: a pool's workers do not inherit it, so the
+    request's scoped memos (resolved include paths, dialect scans) were
+    rebuilt by every probe. One copy per group, since a context cannot be
+    entered by two threads at once."""
+    items = [(contextvars.copy_context(), group) for group in groups]
+    return (lambda item: item[0].run(fn, item[1])), items
 
 
 def _probe_jobs() -> int:
@@ -435,7 +451,7 @@ def _probe_remaining(
     probe = carry_cancel_token(run)
     with BudgetedExecutor(_probe_jobs()) as pool:
         while groups:
-            outcomes = list(pool.map(probe, groups))
+            outcomes = list(pool.map(*_in_request_context(probe, groups)))
             nxt: list[list[Path]] = []
             for group, exc in zip(groups, outcomes, strict=True):
                 if exc is None or not is_header_specific(exc):

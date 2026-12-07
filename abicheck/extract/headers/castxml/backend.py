@@ -228,8 +228,9 @@ def castxml_dump(
     """Run CastXML on *headers* and return its parsed XML root.
 
     *_probe_only* answers only "does this header set parse": the same
-    castxml command and output validation, but no cache read or write, no
-    shared acquisition, and none of the clang joins. The unparseable-header
+    castxml command and failure checks, but no cache read or write, no
+    shared acquisition, none of the clang joins, and an empty root (the XML
+    is never parsed). The unparseable-header
     search discards a probe's root, and on oneDAL its ~600 probes spent most
     of their time in those joins.
 
@@ -292,7 +293,9 @@ def castxml_dump(
             castxml_templates=bool(_template_capability),
         )
 
-    key = _make_key()
+    # A probe reads and writes no cache entry, so it builds no key: the key
+    # hashes every include root, once per probe.
+    key = "" if _probe_only else _make_key()
 
     def _with_vectors(root: Element, parsed_cpp: bool) -> Element:
         joined = join_vector_spellings(
@@ -380,8 +383,8 @@ def castxml_dump(
         return root
 
     check_deadline()
-    entry = store.path(key)
-    gate = None if _probe_only else cache_dep_manifest.entry_gate(entry)
+    entry = None if _probe_only else store.path(key)
+    gate = None if entry is None else cache_dep_manifest.entry_gate(entry)
     if _probe_only:
         _cached_root = None
     elif gate is not None:
@@ -425,6 +428,7 @@ def castxml_dump(
                 castxml_bin=castxml_bin,
                 run=run,
                 dep_args=parse_deps.args,
+                outcome_only=_probe_only,
             )
         except SnapshotError as primary:
             if not _castxml_cpp_retry_allowed(
@@ -453,6 +457,7 @@ def castxml_dump(
                     castxml_bin=castxml_bin,
                     run=run,
                     dep_args=parse_deps.args,
+                    outcome_only=_probe_only,
                 )
                 final_force_cpp = True
             except SnapshotError as retry_exc:
@@ -467,7 +472,7 @@ def castxml_dump(
                     retry_exc
                 )
                 raise primary from None
-        if _probe_only:
+        if entry is None:  # a probe
             check_deadline()
             return root
         manifest = parse_deps.manifest(
@@ -523,8 +528,16 @@ def _run_castxml_attempt(
     castxml_bin: str = "castxml",
     run: CastxmlRunner = run_castxml,
     dep_args: Callable[[], list[str]] = list,
+    outcome_only: bool = False,
 ) -> Element:
     """Run one castxml invocation in a fixed language mode and parse its output.
+
+    *outcome_only* (an unparseable-header probe) keeps the failure checks but
+    neither parses the XML nor replays the preprocessor for calling
+    conventions: a probe discards its root, and those two steps were most of
+    a cold oneDAL probe's Python time. A probe that exits 0 with unreadable
+    XML would only fail with a non-header-specific error, which the search
+    ignores anyway.
 
     Writes the aggregate ``#include`` header (``.h`` for C, ``.hpp`` for C++),
     builds and runs the castxml command, and validates the result. Raises
@@ -578,6 +591,13 @@ def _run_castxml_attempt(
                 f"is valid and can be compiled with gcc/g++. The castxml process "
                 f"(and any child processes) has been terminated.{stderr_snippet}"
             ) from exc
+        if (
+            outcome_only
+            and result.returncode == 0
+            and out_xml.exists()
+            and out_xml.stat().st_size > 0
+        ):
+            return Element("CastXML")
         root = _validate_castxml_output(
             result, out_xml, headers, force_cpp, castxml_bin=castxml_bin
         )

@@ -17,10 +17,11 @@ from xml.etree.ElementTree import Element, tostring
 
 import pytest
 
+from abicheck.errors import SnapshotError
 from abicheck.extract import cache_dep_manifest
 from abicheck.extract.cache_dep_manifest import DepManifest
 from abicheck.extract.headers.ast_config import _cache_key
-from abicheck.extract.headers.castxml import backend as _cx
+from abicheck.extract.headers.castxml import backend as _cx, probe as _probe_mod
 from abicheck.extract.headers.castxml.backend import castxml_dump as _castxml_dump
 from abicheck.storage.tu_parse_store import TuParseStore
 
@@ -94,7 +95,7 @@ class TestProbeOnly:
     """A probe answers only "does this parse": it neither reads nor writes
     the cache, yet runs castxml and returns the same tree a full dump would."""
 
-    def test_a_probe_skips_the_cache_both_ways_and_parses_the_same_tree(
+    def test_a_probe_skips_the_cache_both_ways_and_returns_no_tree(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         header = tmp_path / "api.hpp"
@@ -105,9 +106,9 @@ class TestProbeOnly:
         walks: list[str] = []
         real_walk = cache_dep_manifest.project_root_trees
 
-        def counting(roots):
+        def counting(roots, **kw):
             walks.extend(str(r) for r in roots)
-            return real_walk(roots)
+            return real_walk(roots, **kw)
 
         monkeypatch.setattr(cache_dep_manifest, "project_root_trees", counting)
 
@@ -121,12 +122,76 @@ class TestProbeOnly:
         full = _cx.castxml_dump([header], [], lang="c", run=_fake_castxml(runs))
         assert runs == [1, 1]
         assert str(header) in walks, "the full parse still takes its witness"
-        assert _signature(probed) == _signature(full)
+        assert len(probed) == 0, "a probe's root is discarded, so never parsed"
+        assert len(full) > 0
 
         _cx.castxml_dump(
             [header], [], lang="c", run=_fake_castxml(runs), _probe_only=True
         )
         assert runs == [1, 1, 1], "a probe must not answer from the cache"
+
+    def test_a_probe_builds_no_cache_key(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        header = tmp_path / "api.hpp"
+        header.write_text("int api();\n", encoding="utf-8")
+        _use_store(monkeypatch, TuParseStore(tmp_path / "store"))
+        real_key = _cx._cache_key
+        keys: list[int] = []
+
+        def counting_key(*a, **kw):
+            keys.append(1)
+            return real_key(*a, **kw)
+
+        monkeypatch.setattr(_cx, "_cache_key", counting_key)
+        runs: list[int] = []
+        _cx.castxml_dump(
+            [header], [], lang="c", run=_fake_castxml(runs), _probe_only=True
+        )
+        assert (runs, keys) == ([1], []), "a probe hashes no include root"
+        _cx.castxml_dump([header], [], lang="c", run=_fake_castxml(runs))
+        assert runs == [1, 1]
+        assert len(keys) >= 1, "a full parse still keys its entry"
+
+    @pytest.mark.parametrize(
+        ("returncode", "writes", "raises"),
+        [(0, True, False), (1, True, True), (0, False, True)],
+    )
+    def test_a_probe_runs_only_the_parse_and_keeps_its_failure_checks(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        returncode: int,
+        writes: bool,
+        raises: bool,
+    ) -> None:
+        header = tmp_path / "api.hpp"
+        header.write_text("int api();\n", encoding="utf-8")
+        _use_store(monkeypatch, TuParseStore(tmp_path / "store"))
+        monkeypatch.setattr(
+            _probe_mod,
+            "parse_castxml_xml",
+            lambda *_: pytest.fail("a probe never parses castxml's XML"),
+        )
+        calls: list[list[str]] = []
+
+        def run(cmd, **kwargs):
+            calls.append([str(c) for c in cmd])
+            for part in cmd:
+                if writes and str(part).endswith(".xml"):
+                    Path(part).write_text(_CASTXML_DOC, encoding="utf-8")
+            return subprocess.CompletedProcess(
+                args=cmd, returncode=returncode, stdout="", stderr="error: x"
+            )
+
+        if raises:
+            with pytest.raises(SnapshotError):
+                _cx.castxml_dump([header], [], lang="c++", run=run, _probe_only=True)
+        else:
+            _cx.castxml_dump([header], [], lang="c++", run=run, _probe_only=True)
+        parses = [c for c in calls if any(x.endswith(".xml") for x in c)]
+        assert len(parses) == 1, "one parse, no preprocessor replay"
+        assert all("-E" not in c for c in calls), "no calling-convention replay"
 
 
 class TestCacheKeySensitivity:
