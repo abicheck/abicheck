@@ -32,6 +32,7 @@ from __future__ import annotations
 import dataclasses
 import re
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -272,6 +273,13 @@ def _catalog_headers() -> list[Path]:
 @pytest.mark.slow
 @pytest.mark.integration
 @pytest.mark.skipif(not (_HAVE_CASTXML or _HAVE_CLANG), reason="needs castxml or clang")
+# The sweep re-parses every catalog header 30 times; the macOS and Windows
+# integration jobs run unsharded and it pushed macOS past its 55-minute
+# budget. The binding rules are platform-independent Python, and the
+# synthetic corpus above still runs on every OS's own toolchain.
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="full-catalog sweep runs on the sharded Linux lane"
+)
 @pytest.mark.parametrize(
     "header", _catalog_headers(), ids=lambda p: f"{p.parent.name}/{p.name}"
 )
