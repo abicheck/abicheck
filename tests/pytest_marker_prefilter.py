@@ -29,8 +29,8 @@ those that can hold a ``slow`` test, and the ``-m`` expression still decides
 which tests in them run.
 
 An alias can hide the marker name (``heavy = pytest.mark.slow`` imported
-elsewhere as ``heavy``). ``tests/test_marker_prefilter.py`` compares the
-prefiltered slow and repository-scan lanes against whole-tree collection.
+elsewhere as ``heavy``). ``tests/test_marker_prefilter.py`` checks from a
+whole-tree collection that each marker-scoped lane keeps its marked modules.
 
 Filtering happens in ``pytest_ignore_collect`` during ordinary ``tests/``
 collection rather than by passing a file list on the command line: an

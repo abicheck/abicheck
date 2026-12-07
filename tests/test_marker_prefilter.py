@@ -15,13 +15,14 @@
 
 """``--collect-mentioning`` (tests/pytest_marker_prefilter.py) drops no test.
 
-The slow and repository-scan lanes avoid importing modules that never
-mention their marker. Compare both prefiltered collections with one full
-collection so an alias that hides a marker name fails this check.
+Marker-scoped lanes avoid importing modules that never mention the
+requested marker. A whole-tree collection checks that indirect marker
+assignments still leave every marked module visible to the prefilter.
 """
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -58,24 +59,70 @@ def _collected(args: list[str], *, cwd: Path) -> set[str]:
 
 
 @pytest.mark.repo_scan
-def test_prefilters_preserve_the_slow_and_repo_scan_lanes() -> None:
+def test_collection_prefilters_keep_every_marked_module() -> None:
     from scripts.verify import STEPS
 
-    repo_scan = next(step.cmd for step in STEPS if step.name == "repo-scan-tests")
-    repo_marks = repo_scan[repo_scan.index("-m") + 1]
-    full = _collected(["tests/", "-m", f"slow or ({repo_marks})"], cwd=ROOT)
-    slow = _collected(["tests/", "-m", "slow", "--collect-mentioning=slow"], cwd=ROOT)
-    scans = _collected(
-        ["tests/", "-m", repo_marks, "--collect-mentioning=repo_scan"], cwd=ROOT
-    )
-    # Vacuity guard: the lane really selects something.
-    assert len(full) > 100, len(full)
-    assert slow.isdisjoint(scans)
-    prefiltered = slow | scans
-    assert prefiltered == full, {
-        "dropped": sorted(full - prefiltered),
-        "added": sorted(prefiltered - full),
+    markers = {
+        arg.partition("=")[2]
+        for step in STEPS
+        for arg in step.cmd
+        if arg.startswith("--collect-mentioning=")
     }
+    collector = """
+import json
+import sys
+import pytest
+
+markers = json.loads(sys.argv[1])
+
+class MarkerFiles:
+    def pytest_collection_finish(self, session):
+        files = {
+            (mark.name, str(item.path))
+            for item in session.items
+            for mark in item.iter_markers()
+            if mark.name in markers
+        }
+        print("marked-files=" + json.dumps(sorted(files)))
+
+raise SystemExit(pytest.main(sys.argv[2:], plugins=[MarkerFiles()]))
+"""
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            collector,
+            json.dumps(sorted(markers)),
+            "tests/",
+            "--collect-only",
+            "-q",
+            "-p",
+            "no:randomly",
+            "-p",
+            "no:cacheprovider",
+            "-m",
+            " or ".join(sorted(markers)),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stdout[-3000:] + proc.stderr[-3000:]
+    marker_files = json.loads(
+        next(
+            line.removeprefix("marked-files=")
+            for line in proc.stdout.splitlines()
+            if line.startswith("marked-files=")
+        )
+    )
+    assert {marker for marker, _ in marker_files} == markers
+    omitted = [
+        (marker, Path(path).relative_to(ROOT))
+        for marker, path in marker_files
+        if should_ignore(Path(path), marker)
+    ]
+    assert not omitted, omitted
 
 
 def test_only_test_modules_that_never_mention_the_text_are_skipped(

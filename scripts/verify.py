@@ -598,6 +598,7 @@ STEPS: tuple[Step, ...] = (
             # installed; selecting it here too ran it twice wherever the tool
             # is present (tests/test_surface_scope_parity.py on Linux).
             "integration and not libabigail and not abicc and not msvc and not edit_corpus_nightly and not edit_corpus_weekly",
+            "--collect-mentioning=integration",
             "--tb=short",
             "--durations=30",
             "--ignore=tests/test_abi_examples.py",
@@ -646,7 +647,14 @@ STEPS: tuple[Step, ...] = (
         # in the old 3-file list). ABICHECK_MIN_EXECUTED='5' matches the floor
         # ci.yml's libabigail-parity job uses for the same marker-scoped run.
         "libabigail-parity",
-        _py("pytest", "tests/", "-m", "libabigail", "--tb=short"),
+        _py(
+            "pytest",
+            "tests/",
+            "-m",
+            "libabigail",
+            "--collect-mentioning=libabigail",
+            "--tb=short",
+        ),
         frozenset({FULL}),
         env={"ABICHECK_MIN_EXECUTED": "5"},
         precondition=_need_bins("abidiff"),
@@ -658,7 +666,14 @@ STEPS: tuple[Step, ...] = (
         # (tests/test_abicc_parity.py); ABICHECK_MIN_EXECUTED='10' matches
         # ci.yml's abicc-parity job floor.
         "abicc-parity",
-        _py("pytest", "tests/", "-m", "abicc", "--tb=short"),
+        _py(
+            "pytest",
+            "tests/",
+            "-m",
+            "abicc",
+            "--collect-mentioning=abicc",
+            "--tb=short",
+        ),
         frozenset({FULL}),
         env={"ABICHECK_MIN_EXECUTED": "10"},
         precondition=_need_bins("abi-compliance-checker", "abi-compliance-checker.pl"),
@@ -700,6 +715,8 @@ STEPS: tuple[Step, ...] = (
             # prefiltered selection equals the full one.
             "--collect-mentioning=slow",
             "--tb=short",
+            "--durations=25",
+            "--durations-min=1",
             "-n",
             "auto",
             "--dist",
@@ -720,6 +737,8 @@ STEPS: tuple[Step, ...] = (
             "-m",
             "slow",
             "--tb=short",
+            "--durations=25",
+            "--durations-min=1",
             "-q",
             "-r",
             "fE",

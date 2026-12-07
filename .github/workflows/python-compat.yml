@@ -209,6 +209,7 @@ jobs:
             -m "not integration and not libabigail and not abicc and not slow and not repo_scan" \
             --collect-partition=${{ matrix.shard }}/3 --shard-weights=tests/shard_weights.json \
             -o timeout_method=thread -o faulthandler_timeout=540 \
+            --durations=25 --durations-min=1 \
             --junitxml="$RUNNER_TEMP/pytest-junit.xml" \
             2>&1 | tee "$RUNNER_TEMP/pytest.log"
       - name: Upload test log and JUnit
@@ -275,6 +276,7 @@ jobs:
             -m "not integration and not libabigail and not abicc and not slow and not repo_scan" \
             --collect-partition=${{ matrix.shard }}/3 --shard-weights=tests/shard_weights.json \
             -o timeout_method=thread -o faulthandler_timeout=540 \
+            --durations=25 --durations-min=1 \
             --junitxml="$RUNNER_TEMP/pytest-junit.xml" \
             2>&1 | tee "$RUNNER_TEMP/pytest.log"
       - name: Upload test log and JUnit
