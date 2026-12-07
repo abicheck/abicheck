@@ -1,11 +1,13 @@
 """SYCL edits built by the real DPC++ compiler, judged and executed.
 
-``python -m abiforge.run.sycl_dpcpp OUT [--select NAME,...]``
+``python -m abiforge.run.sycl_dpcpp OUT [--select NAME,...] [--toolchain NAME]``
 
 The ``operators/sycl.py`` corpus cells model what DPC++ emits (offload
 images, property sets, runtime siblings) with a plain C compiler. This runner
 builds the same edits as SYCL source with ``icpx -fsycl``, so the compiler's
-own output is the input. For each edit it:
+own output is the input. Each edit runs once per selected DPC++-family
+toolchain (``run/sycl_toolchains.py``) and is recorded as a ``sycl``-tier
+coverage cell. For each edit it:
 
 1. builds the old and the new library (``libsy.so`` with ``api.h``);
 2. asks the checker (``checkers.protocol``) for the verdict and kinds and
@@ -29,13 +31,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ICPX = "icpx"
+from abiforge.run.sycl_toolchains import ICPX, SyclToolchain, record, selected
+
 DEPS = "-fsycl-allow-device-image-dependencies"
 
 _HEADER = """#pragma once
@@ -346,9 +348,9 @@ EDITS: tuple[SyclEdit, ...] = (
 EDIT_BY_NAME = {e.name: e for e in EDITS}
 
 
-def available() -> str | None:
+def available(toolchain: SyclToolchain = ICPX) -> str | None:
     """Why this runner cannot build here, or None."""
-    return None if shutil.which(ICPX) else "icpx (DPC++) is not on PATH"
+    return toolchain.available()
 
 
 def _compile(cmd: list[str], cwd: Path) -> None:
@@ -357,22 +359,27 @@ def _compile(cmd: list[str], cwd: Path) -> None:
         raise RuntimeError(f"{' '.join(cmd)} failed:\n{done.stderr[-3000:]}")
 
 
-def build(directory: Path, fields: dict[str, str], flags: tuple[str, ...]) -> Path:
+def build(
+    directory: Path,
+    fields: dict[str, str],
+    flags: tuple[str, ...],
+    toolchain: SyclToolchain = ICPX,
+) -> Path:
     """One side: ``api.h`` and ``libsy.so`` in *directory*."""
     directory.mkdir(parents=True)
     merged = {**BASE, **fields}
     (directory / "api.h").write_text(_HEADER.format(**merged))
     (directory / "lib.cpp").write_text(_LIB.format(**merged))
     _compile(
-        [ICPX, "-fsycl", "-fPIC", "-shared", *flags, "lib.cpp", "-o", "libsy.so"],
+        toolchain.command("-fPIC", "-shared", *flags, "lib.cpp", "-o", "libsy.so"),
         directory,
     )
     return directory / "libsy.so"
 
 
-def _run(exe: Path, lib: Path) -> str:
+def _run(exe: Path, lib: Path, toolchain: SyclToolchain = ICPX) -> str:
     """Run *exe* with *lib*'s directory first, then the compiler's libsycl."""
-    runtime = Path(shutil.which(ICPX) or ICPX).resolve().parent.parent / "lib"
+    runtime = toolchain.runtime_libdir()
     paths = [str(lib), str(runtime), os.environ.get("LD_LIBRARY_PATH", "")]
     env = {**os.environ, "LD_LIBRARY_PATH": ":".join(p for p in paths if p)}
     env.setdefault("ONEAPI_DEVICE_SELECTOR", "opencl:cpu")
@@ -382,7 +389,9 @@ def _run(exe: Path, lib: Path) -> str:
     return "runs" if done.returncode == 0 and done.stdout.startswith("ok") else "fails"
 
 
-def run_consumer(old: Path, new: Path, flags: tuple[str, ...]) -> str:
+def run_consumer(
+    old: Path, new: Path, flags: tuple[str, ...], toolchain: SyclToolchain = ICPX
+) -> str:
     """Build the consumer against *old* and run it with *new*: runs/fails.
 
     The consumer must first run with *old*: otherwise (no usable device, a
@@ -399,12 +408,12 @@ def run_consumer(old: Path, new: Path, flags: tuple[str, ...]) -> str:
     )
     exe = old / "consumer"
     _compile(
-        [ICPX, "-fsycl", *flags, str(src), f"-L{old}", "-lsy", "-o", str(exe)],
+        toolchain.command(*flags, str(src), f"-L{old}", "-lsy", "-o", str(exe)),
         old,
     )
-    if _run(exe, old) != "runs":
+    if _run(exe, old, toolchain) != "runs":
         return "baseline-fails"
-    return _run(exe, new)
+    return _run(exe, new, toolchain)
 
 
 @dataclass
@@ -420,14 +429,20 @@ class Outcome:
         return not self.problems
 
 
-def judge(edit: SyclEdit, root: Path, *, execute: bool = True) -> Outcome:
+def judge(
+    edit: SyclEdit,
+    root: Path,
+    *,
+    execute: bool = True,
+    toolchain: SyclToolchain = ICPX,
+) -> Outcome:
     """Build *edit*, ask the checker, and run the consumer when declared."""
     root = root.resolve()
     from abiforge.checkers.abicheck import CHECKER, snapshot
 
     sides = {}
     for side, fields in (("old", edit.old), ("new", edit.new)):
-        so = build(root / side, fields, edit.flags)
+        so = build(root / side, fields, edit.flags, toolchain)
         headers = [so.parent / "api.h"] if edit.headers else []
         sides[side] = snapshot(
             so,
@@ -454,9 +469,17 @@ def judge(edit: SyclEdit, root: Path, *, execute: bool = True) -> Outcome:
         problems.append(f"verdict {result.verdict} above {edit.verdict_max}")
     ran = None
     if execute and edit.consumer is not None:
-        ran = run_consumer(root / "old", root / "new", edit.flags)
+        ran = run_consumer(root / "old", root / "new", edit.flags, toolchain)
         if ran != edit.consumer:
             problems.append(f"consumer {ran}, expected {edit.consumer}")
+    record(
+        toolchain,
+        edit.name,
+        expected=edit.expected | edit.also,
+        kinds=kinds,
+        verdict=result.verdict,
+        passed=not problems,
+    )
     return Outcome(edit.name, result.verdict, kinds, ran, problems)
 
 
@@ -465,13 +488,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("out", type=Path)
     parser.add_argument("--select", default="", help="comma-separated edit names")
     parser.add_argument("--no-execute", action="store_true")
+    parser.add_argument("--toolchain", default="icpx", help="a DPC++-family toolchain")
     args = parser.parse_args(argv)
-    if reason := available():
+    toolchain = next((t for t in selected("dpcpp") if t.name == args.toolchain), None)
+    if toolchain is None:
+        print(f"{args.toolchain} is not a selected DPC++ toolchain", file=sys.stderr)
+        return 64
+    if reason := available(toolchain):
         print(reason, file=sys.stderr)
         return 2
     names = [n for n in args.select.split(",") if n] or [e.name for e in EDITS]
     outcomes = [
-        judge(EDIT_BY_NAME[n], args.out / n, execute=not args.no_execute) for n in names
+        judge(
+            EDIT_BY_NAME[n],
+            args.out / n,
+            execute=not args.no_execute,
+            toolchain=toolchain,
+        )
+        for n in names
     ]
     (args.out / "summary.json").write_text(
         json.dumps([o.__dict__ for o in outcomes], indent=1) + "\n"

@@ -62,3 +62,10 @@
   AdaptiveCpp container, is left undecided instead of "exports nothing";
   images are paired by their kernels, so a reordered link reports no export
   removal.
+- abiforge: the real-compiler SYCL runners have a toolchain axis
+  (`abiforge/run/sycl_toolchains.py`: icpx for DPC++, acpp for AdaptiveCpp,
+  selected by `ABICHECK_SYCL_TOOLCHAIN`), their tests a registered `sycl`
+  pytest marker, and each judged edit is recorded as a `sycl`-tier coverage
+  cell: `verified_floor["sycl"]` in `abiforge/coverage_ledger.json` now lists
+  the ten kinds real builds verify, and CI's sycl job
+  (`scripts/run_sycl_lane.py`) fails when one of them is no longer verified.

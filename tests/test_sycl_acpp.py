@@ -1,7 +1,7 @@
 """AdaptiveCpp's device code container (HCF) and findings on real ``acpp`` builds.
 
 The parser is checked on a hand-written container; the integration tests
-build libraries with ``acpp --acpp-targets=generic`` (skipped without
+build libraries with ``acpp --acpp-targets=generic`` through ``abiforge/run/sycl_acpp.py`` (skipped without
 ``acpp``; CI's ``sycl-dpcpp`` job installs it with
 ``scripts/install_adaptivecpp.sh``).
 """
@@ -15,6 +15,12 @@ from pathlib import Path
 import pytest
 
 from abicheck.extract.sycl_hcf import parse_hcf, read_hcf
+from abiforge.run.sycl_acpp import (
+    EDIT_BY_NAME as ACPP_EDIT_BY_NAME,
+    EDITS as ACPP_EDITS,
+    judge,
+)
+from abiforge.run.sycl_toolchains import record, selected
 
 _HCF = """object-id=1
 generator=hipSYCL SSCP
@@ -82,17 +88,8 @@ def _snap(tmp: Path, name: str, extra: str, more: str = ""):
     return dump(d / "liba.so", [])
 
 
-def _sycl_kinds(old, new):
-    from abicheck.checker import compare
-
-    return {
-        c.kind.value
-        for c in compare(old, new).changes
-        if c.kind.value.startswith("sycl_")
-    }
-
-
 @pytest.mark.integration
+@pytest.mark.sycl
 @_acpp
 def test_acpp_image_and_exports_are_read(tmp_path):
     snap = _snap(tmp_path, "lib", _EXPORT)
@@ -103,27 +100,15 @@ def test_acpp_image_and_exports_are_read(tmp_path):
 
 
 @pytest.mark.integration
-@_acpp
-@pytest.mark.parametrize(
-    ("old", "new", "expected"),
-    [
-        ({"extra": _EXPORT}, {"extra": ""}, {"sycl_device_export_removed"}),
-        ({"extra": _EXPORT}, {"extra": _EXPORT}, set()),
-        # A kernel AdaptiveCpp names after its lambda is never consumer-visible.
-        (
-            {
-                "extra": "",
-                "more": "void g(sycl::queue &q, float *p) { q.single_task([=]{ p[1] = 2; }).wait(); }",
-            },
-            {"extra": ""},
-            set(),
-        ),
-    ],
-)
-def test_acpp_edit_yields_its_sycl_finding(tmp_path, old, new, expected):
-    a = _snap(tmp_path, "old", **old)
-    b = _snap(tmp_path, "new", **new)
-    assert _sycl_kinds(a, b) == expected
+@pytest.mark.sycl
+@pytest.mark.parametrize("toolchain", selected("acpp"), ids=lambda t: t.name)
+@pytest.mark.parametrize("name", [e.name for e in ACPP_EDITS])
+def test_acpp_edit_yields_its_sycl_finding(tmp_path, toolchain, name):
+    edit = ACPP_EDIT_BY_NAME[name]
+    if reason := toolchain.available():
+        record(toolchain, name, expected=edit.expected, unavailable=reason)
+        pytest.skip(reason)
+    assert judge(edit, tmp_path, toolchain) == []
 
 
 class _Section(dict):

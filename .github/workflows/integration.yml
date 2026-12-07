@@ -49,6 +49,8 @@ on:
       # The sycl-dpcpp job's toolchain installers.
       - 'scripts/install_dpcpp.sh'
       - 'scripts/install_adaptivecpp.sh'
+      # The sycl job's lane runner (tests + sycl coverage floor).
+      - 'scripts/run_sycl_lane.py'
   workflow_dispatch:
 
 concurrency:

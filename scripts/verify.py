@@ -639,20 +639,11 @@ STEPS: tuple[Step, ...] = (
     ),
     Step(
         "sycl",
-        _py(
-            "pytest",
-            "tests/test_sycl_icpx.py",
-            "tests/test_sycl_acpp.py",
-            "-m",
-            "integration",
-            "-n",
-            "auto",
-            "--tb=short",
-        ),
+        _pyscript("scripts/run_sycl_lane.py", "-n", "auto", "--tb=short"),
         frozenset({FULL}),
         env_defaults={"ABICHECK_MIN_EXECUTED": "20"},
         precondition=_need_all_bins("icpx", "acpp"),
-        description="Real-compiler SYCL lane (DPC++ icpx, AdaptiveCpp acpp)",
+        description="Real-compiler SYCL lane (icpx, acpp) + sycl coverage floor",
     ),
     Step(
         # Marker-scoped over all of tests/ (not a hardcoded file list): matches

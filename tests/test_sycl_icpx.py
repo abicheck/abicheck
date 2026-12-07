@@ -14,25 +14,31 @@ import shutil
 import pytest
 
 from abiforge.run.sycl_dpcpp import EDIT_BY_NAME, EDITS, judge
+from abiforge.run.sycl_toolchains import record, selected
 
-pytestmark = [
-    pytest.mark.integration,
-    pytest.mark.skipif(shutil.which("icpx") is None, reason="needs icpx (DPC++)"),
-]
+_icpx = pytest.mark.skipif(shutil.which("icpx") is None, reason="needs icpx (DPC++)")
+pytestmark = [pytest.mark.integration, pytest.mark.sycl]
 
 
+@pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
 @pytest.mark.parametrize("name", [e.name for e in EDITS])
-def test_edit_is_judged_and_executed_as_declared(tmp_path, name):
-    outcome = judge(EDIT_BY_NAME[name], tmp_path)
+def test_edit_is_judged_and_executed_as_declared(tmp_path, toolchain, name):
+    edit = EDIT_BY_NAME[name]
+    if reason := toolchain.available():
+        record(toolchain, name, expected=edit.expected | edit.also, unavailable=reason)
+        pytest.skip(reason)
+    outcome = judge(edit, tmp_path, toolchain=toolchain)
     assert outcome.problems == []
 
 
+@_icpx
 def test_execution_oracle_sees_a_device_link_failure(tmp_path):
     """The oracle is not vacuous: the export removal really fails at run time."""
     outcome = judge(EDIT_BY_NAME["device_export_removed"], tmp_path)
     assert outcome.consumer == "fails"
 
 
+@_icpx
 def test_new_driver_object_targets_are_read(tmp_path):
     """``--offload-new-driver -c`` leaves an OffloadBinary in the object; its
     triples name the targets, so a removed target is a finding, not unknown."""
