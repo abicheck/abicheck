@@ -78,6 +78,7 @@ from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_que
 from abiforge.run.compiler_driver_stages import replay as replay_driver_stages
 from abiforge.run.compiler_dwarf_indexes import replay as replay_dwarf_indexes
 from abiforge.run.compiler_dwarf_type_units import replay as replay_dwarf_type_units
+from abiforge.run.compiler_fp_contraction import replay as replay_fp_contraction
 from abiforge.run.compiler_fp_evaluation import replay as replay_fp_evaluation
 from abiforge.run.compiler_fp_startup import replay as replay_fp_startup
 from abiforge.run.compiler_include_search import replay as replay_include_search
@@ -392,6 +393,7 @@ def run_inventory(
     branch_hardening: bool = False,
     fp_evaluation: bool = False,
     fp_startup: bool = False,
+    fp_contraction: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -500,6 +502,8 @@ def run_inventory(
         campaigns["gcc-x86-fp-evaluation"] = replay_fp_evaluation
     if fp_startup:
         campaigns["gcc-x86-fp-startup"] = replay_fp_startup
+    if fp_contraction:
+        campaigns["gcc-x86-fp-contraction"] = replay_fp_contraction
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -773,6 +777,11 @@ def main() -> None:
         action="store_true",
         help="include GCC x86-64 floating startup objects and rounding state",
     )
+    parser.add_argument(
+        "--fp-contraction",
+        action="store_true",
+        help="include GCC x86-64 scalar floating contraction and FMA3",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -826,6 +835,7 @@ def main() -> None:
             branch_hardening=args.branch_hardening,
             fp_evaluation=args.fp_evaluation,
             fp_startup=args.fp_startup,
+            fp_contraction=args.fp_contraction,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

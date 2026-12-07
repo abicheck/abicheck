@@ -1141,6 +1141,45 @@ python -m abiforge.run.compiler_fp_startup /tmp/fp-startup-artifacts.json --arti
 python -m abiforge.run.compiler_fp_startup /tmp/fp-startup-runtime.json --runtime
 ```
 
+### GCC x86-64 floating contraction and FMA3
+
+The 896-profile GCC 14.2.0 reference crosses strict and GNU C11,
+eight optimization levels, AVX and FMA3 selectors, and all three
+`-ffp-contract=` values. It checks both orders for every pair of
+distinct ISA selectors at `-O0`, `-O2` and `-Ofast`. It also
+checks both orders for every pair of contraction values at all
+eight levels with baseline, AVX-only and FMA3 targets.
+
+GCC reports `fast` as the default contraction policy in both
+dialects. At `-O2 -mfma` the strict C11 object keeps both
+multiply-add witnesses separate while GNU C11 fuses both. Explicit
+`on` fuses within an expression even at `-O0`. Explicit `fast`
+fuses across the statement boundary at `-O2`, and the volatile
+intermediate preserves two operations throughout the domain.
+The ordered pair `-mfma -mno-avx` disables FMA3, and reversing
+that pair restores it.
+
+A frozen client distinguishes zero from the exact fused result
+`-0x1p-54`. The explicit `fma` witness returns the fused result
+with either a hardware instruction or the versioned `libm` import.
+The runner checks instructions, the dependency and exact ELF bytes.
+The public checker reports the removal of the `libm` dependency as
+compatible for the equal layout and still reports both field offset
+changes for the reordered layout.
+
+The minimum schedules preserve 110 joint observations including
+compiler settings, 21 observations including exact ELF, and three
+frozen-client and checker outcomes. Each independently built schedule
+reproduces all 896 reference rows in its projection. The native
+client requires a host with AVX and FMA3.
+
+```sh
+python -m abiforge.run.compiler_fp_contraction /tmp/fp-contraction-full.json
+python -m abiforge.run.compiler_fp_contraction /tmp/fp-contraction-compact.json --compact
+python -m abiforge.run.compiler_fp_contraction /tmp/fp-contraction-artifacts.json --artifacts
+python -m abiforge.run.compiler_fp_contraction /tmp/fp-contraction-runtime.json --runtime
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -2111,8 +2150,9 @@ and 1,426 unresolved spellings. Adding `--fp-evaluation` reports
 451 spellings with fixture evidence, 18 terminal queries, and 1,420
 unresolved spellings. Adding `--fp-startup` reports 457 spellings with
 fixture evidence, 18 terminal queries, and 1,414 unresolved spellings.
-Each measurement applies to its fixture and
-concrete flag values.
+Adding `--fp-contraction` reports 463 spellings with fixture evidence,
+18 terminal queries, and 1,408 unresolved spellings.
+Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 
