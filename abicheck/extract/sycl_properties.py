@@ -346,7 +346,8 @@ def _entry_names(image: _Image, begin: int | None, end: int | None) -> set[str] 
 
 def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
     """One row per device image: its kernels, launch requirements, device
-    globals and specialization constants (name -> byte size).
+    globals and specialization constants (name -> byte size). Registration
+    links an explicit specialization-constant count to a device image.
 
     ``None`` when the object is not read (not x86-64 ELF64) or holds no
     property sets; a row's requirement is absent when the image has none.
@@ -388,6 +389,7 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
         order: list[tuple[int | None, str, int | None]] = []
         blob: bytes | None = None
         exports_read = True
+        spec_constants_read = True
         kernel_names: set[str] | None = None
         for _slot, name, begin, end in group:
             props = _properties(image, begin, end)
@@ -395,6 +397,8 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
             if name == _EXPORTED and not complete:
                 # Bad bounds or an unreadable entry: the list is not known.
                 exports_read = False
+            if name == _SPEC and not complete:
+                spec_constants_read = False
             if name == _KERNEL_NAMES:
                 if complete:
                     kernel_names = {prop for prop, _ in props}
@@ -440,6 +444,10 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
         else:
             row.pop("exported_symbols", None)
         table = tables.get((group[0][0], group[-1][0] + _SET_SIZE))
+        if not spec_constants_read:
+            row["spec_constant_count"] = None
+        elif table is not None:
+            row["spec_constant_count"] = [len(row.get("spec_constants", ()))]
         if kernel_names is None and table is not None:
             names = _entry_names(image, *table.entries)
             if names is not None and exports_read:

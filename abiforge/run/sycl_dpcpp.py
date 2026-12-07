@@ -92,6 +92,48 @@ _ND_2D = {
 _SPEC = {"kh": ", kernel_handler kh"}
 _SC = "constexpr specialization_id<{}> sy_sc{{{}}};"
 _GET = "p[it] = kh.get_specialization_constant<sy_sc>();"
+_SPEC_REMOVED_KIND = "sycl_spec_constant_removed"
+_BUNDLE_CONSTANT = {
+    "api": "inline constexpr sycl::specialization_id<int> sy_sc{7};",
+    "extra": _EXPORT + "\nclass sy_kern;",
+}
+_BUNDLE_CONSTANT_USED = {**_BUNDLE_CONSTANT, **_SPEC, "body": _GET}
+_BUNDLE_CONSTANT_UNUSED = {**_BUNDLE_CONSTANT, "body": "p[it] = 7;"}
+_BUNDLE_CONSTANT_OTHER_KERNEL = """class sy_reduce;
+void reduce(queue &q, float *p) {
+  q.single_task<sy_reduce>([=](kernel_handler kh) {
+    p[0] = kh.get_specialization_constant<sy_sc>();
+  }).wait_and_throw();
+}
+"""
+_BUNDLE_CONSTANT_ABSENT = "specialization constant absent in input kernel bundle"
+_BUNDLE_CONSTANT_CHECK = """
+    auto kernels = sycl::get_kernel_ids();
+    auto found = std::find_if(kernels.begin(), kernels.end(), [](const sycl::kernel_id &id) {
+      return std::string_view(id.get_name()) == "_ZTS7sy_kern";
+    });
+    if (found == kernels.end()) return 2;
+    auto input = sycl::get_kernel_bundle<sycl::bundle_state::input>(
+        q.get_context(), {q.get_device()}, {*found});
+    if (!input.has_specialization_constant<sy_sc>()) {
+      std::puts("specialization constant absent in input kernel bundle");
+      return 3;
+    }
+    input.set_specialization_constant<sy_sc>(29);
+    if (input.get_specialization_constant<sy_sc>() != 29) return 4;
+    auto executable = sycl::build(input);
+    auto kernel = executable.get_kernel(*found);
+    q.submit([&](sycl::handler &h) {
+      h.set_arg(0, p);
+      h.parallel_for(sycl::range<1>(64), kernel);
+    }).wait_and_throw();
+    if (p[0] != 29) return 5;
+"""
+_BUNDLE_CONSTANT_FLAGS = (
+    "-fsycl-targets=spir64",
+    "-fsycl-device-code-split=per_kernel",
+)
+
 _DG = (
     "namespace sycl_ext = sycl::ext::oneapi::experimental;\n"
     "sycl_ext::device_global<{}> sy_dg;"
@@ -249,10 +291,12 @@ class SyclEdit:
     consumer_error: str = ""
     requires_ocloc: bool = False
     requires_opencl_aot: bool = False
-    #: Per kind, exact kernel, image target, and old/new values.
+    #: Per kind, exact symbol, image or kernel scope, and old/new values.
     image_changes: dict[str, frozenset[tuple[str, str, str, str]]] = field(
         default_factory=dict
     )
+    #: Build the replacement with these flags when the edit changes packaging.
+    new_flags: tuple[str, ...] | None = None
 
     def unavailable(self, toolchain: SyclToolchain) -> str | None:
         if reason := toolchain.available():
@@ -482,6 +526,50 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         consumer="runs",  # the host entry point is unchanged
     ),
     SyclEdit(
+        "spirv_image_compressed",
+        {},
+        {},
+        "the same registered SPIR-V image runs after compression",
+        frozenset({"sycl_image_packaging_changed"}),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        flags=("--offload-new-driver", "-fsycl-targets=spir64"),
+        new_flags=(
+            "--offload-new-driver",
+            "-fsycl-targets=spir64",
+            "--offload-compress",
+        ),
+        consumer="runs",
+        consumer_check="if (p[0] != 3.0f) return 3;",
+        image_changes={
+            "sycl_image_packaging_changed": frozenset(
+                {
+                    (
+                        "sycl::images",
+                        "",
+                        "spir64 (SPIR-V, spir64)",
+                        "spir64 (Zstd+SPIR-V, spir64)",
+                    ),
+                }
+            ),
+        },
+    ),
+    SyclEdit(
+        "cpu_aot_image_removed",
+        {},
+        {},
+        "the CPU AOT target is removed while the old client still runs through JIT",
+        frozenset({"sycl_image_target_removed"}),
+        flags=("--offload-new-driver", f"-fsycl-targets=spir64,{_CPU_AOT_TARGET}"),
+        new_flags=("--offload-new-driver", "-fsycl-targets=spir64"),
+        requires_opencl_aot=True,
+        consumer="runs",
+        consumer_check="if (p[0] != 3.0f) return 3;",
+        image_changes={
+            "sycl_image_target_removed": frozenset({(_CPU_AOT_TARGET, "", "", "")}),
+        },
+    ),
+    SyclEdit(
         "spec_constant_resized",
         {**_SPEC, "globals": _SC.format("int", 1), "body": _GET},
         {**_SPEC, "globals": _SC.format("long", 1), "body": _GET},
@@ -496,6 +584,36 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         "kernels compute differently for every consumer that never sets it",
         frozenset({"sycl_spec_constant_default_changed"}),
         verdict_min="COMPATIBLE_WITH_RISK",
+    ),
+    SyclEdit(
+        "spec_constant_removed",
+        _BUNDLE_CONSTANT_USED,
+        _BUNDLE_CONSTANT_UNUSED,
+        "the old input bundle no longer contains the specialization constant",
+        frozenset({_SPEC_REMOVED_KIND}),
+        verdict_min="COMPATIBLE_WITH_RISK",
+        flags=_BUNDLE_CONSTANT_FLAGS,
+        consumer="fails",
+        consumer_check=_BUNDLE_CONSTANT_CHECK,
+        consumer_error=_BUNDLE_CONSTANT_ABSENT,
+        image_changes={_SPEC_REMOVED_KIND: frozenset({("_Z5sy_sc", "", "", "")})},
+    ),
+    SyclEdit(
+        "kernel_spec_constant_removed",
+        {**_BUNDLE_CONSTANT_USED, "reduce": _BUNDLE_CONSTANT_OTHER_KERNEL},
+        {**_BUNDLE_CONSTANT_UNUSED, "reduce": _BUNDLE_CONSTANT_OTHER_KERNEL},
+        "a bundle for one named kernel loses a constant retained by another image",
+        frozenset({_SPEC_REMOVED_KIND}),
+        verdict_min="COMPATIBLE_WITH_RISK",
+        flags=_BUNDLE_CONSTANT_FLAGS,
+        consumer="fails",
+        consumer_check=_BUNDLE_CONSTANT_CHECK,
+        consumer_error=_BUNDLE_CONSTANT_ABSENT,
+        image_changes={
+            _SPEC_REMOVED_KIND: frozenset(
+                {("_Z5sy_sc", "_ZTS7sy_kern on spir64", "", "")}
+            ),
+        },
     ),
     SyclEdit(
         "device_global_resized",
@@ -739,8 +857,12 @@ def judge(
     from abiforge.checkers.abicheck import CHECKER, round_trip_snapshot, snapshot
 
     sides = {}
-    for side, fields in (("old", edit.old), ("new", edit.new)):
-        so = build(root / side, fields, edit.flags, toolchain)
+    new_flags = edit.flags if edit.new_flags is None else edit.new_flags
+    for side, fields, flags in (
+        ("old", edit.old, edit.flags),
+        ("new", edit.new, new_flags),
+    ):
+        so = build(root / side, fields, flags, toolchain)
         headers = [so.parent / "api.h"] if edit.headers else []
         sides[side] = snapshot(
             so,

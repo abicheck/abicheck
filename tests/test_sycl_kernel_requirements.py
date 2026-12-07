@@ -106,6 +106,26 @@ def test_reader_recovers_the_layout(tmp_path, props, changed):
 
 
 @needs_cc
+def test_unreadable_specialization_inventory_cannot_prove_removal(tmp_path):
+    old = _rows(tmp_path, "old", spec={"s": 4})
+    source = tmp_path / "truncated.c"
+    library = tmp_path / "libtruncated.so"
+    source.write_text(
+        sycl_property_sets(spec={"s": 4}).replace(
+            '"SYCL/specialization constants", sy_spec, sy_spec + 1',
+            '"SYCL/specialization constants", sy_spec + 1, sy_spec',
+        )
+    )
+    subprocess.run(
+        ["cc", "-shared", "-fPIC", str(source), "-o", str(library)], check=True
+    )
+    with library.open("rb") as stream:
+        new = read_sycl_kernel_requirements(ELFFile(stream))
+    assert new and new[0]["spec_constant_count"] is None
+    assert _changes(old, new) == []
+
+
+@needs_cc
 @pytest.mark.integration
 @pytest.mark.parametrize(("old_dim", "new_dim"), [(1, 2), (2, 3), (3, 1)])
 def test_runtime_launch_rank_changes_with_the_same_padded_sizes(
@@ -370,6 +390,7 @@ EXPORT_GONE = "sycl_device_export_removed"
             [SPEC_GONE],
         ),
         ({"spec_constants": {"s": 4}}, {"spec_constants": {"s": 4, "t": 4}}, []),
+        ({"spec_constants": {"s": 4}}, {"spec_constant_count": None}, []),
         (
             {"spec_defaults": {"s": "01000000"}},
             {"spec_defaults": {"s": "05000000"}},
@@ -405,6 +426,44 @@ def test_inventory_change_iff_reported(old, new, expected):
     old_row = {"kernels": [K], **old}
     new_row = {"kernels": [K], **new}
     assert _kinds([old_row], [new_row]) == expected
+
+
+@pytest.mark.parametrize(
+    ("new_evidence", "missing"),
+    [
+        ({"spec_constant_count": [0]}, True),
+        ({"spec_constant_count": None}, False),
+        ({}, False),
+        ({"spec_constant_count": [0], "registered_kernel_count": None}, False),
+    ],
+)
+@pytest.mark.parametrize(
+    ("other_kernel", "other_target"), [("_ZTS1J", "spir64"), (K, "spir")]
+)
+def test_specialization_removal_from_one_kernel_bundle(
+    new_evidence, missing, other_kernel, other_target
+):
+    target = "spir64"
+    kernel_image = {
+        "kernels": [K],
+        "registered_kernel_count": [1],
+        "kernel_arguments": {"target": target, "arguments": {K: []}},
+    }
+    old = {**kernel_image, "spec_constant_count": [1], "spec_constants": {"s": 4}}
+    new = {**kernel_image, **new_evidence}
+    other = {
+        "kernels": [other_kernel],
+        "registered_kernel_count": [1],
+        "spec_constant_count": [1],
+        "spec_constants": {"s": 4},
+        "kernel_arguments": {"target": other_target, "arguments": {other_kernel: []}},
+    }
+    changes = _changes([old, other], [new, other])
+    assert [(c.kind.value, c.symbol, c.field_name) for c in changes] == (
+        [(SPEC_GONE, "s", f"{K} on {target}")] if missing else []
+    )
+    # A second image for the same kernel keeps the constant available.
+    assert _changes([old, other], [old, new, other]) == []
 
 
 @pytest.mark.parametrize(

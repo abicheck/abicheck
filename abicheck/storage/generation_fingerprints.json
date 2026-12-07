@@ -268,7 +268,7 @@
       "abicheck/extract/sycl_images.py": "aea791654208e593b692a8f46687042c60307867cce97f94a0ed76681708b52e",
       "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
       "abicheck/extract/sycl_opencl_cpu_arguments.py": "020927af85a33679a2309e2ca85ec6aa645b0ce2d7f7d9d9592bea3d59a504fa",
-      "abicheck/extract/sycl_properties.py": "f8a2a451dcf5a621ef25698c2438d98969743babb6c882eceb62b780b1d661fe",
+      "abicheck/extract/sycl_properties.py": "45ffd515f001f1c2bc4ab438b638af8454ad1e6dbb8849d797fa7a5b9f4fb96e",
       "abicheck/extract/sycl_runtime_versions.py": "b8e83a8d25f33d53cefdbd88d73900f565009c2ff70b5b00f71b0d3e926bc99d",
       "abicheck/extract/sycl_spirv_arguments.py": "3d28222c4042071c974f7cb131ab9bc6942953f733241e4f5233298563388e32",
       "abicheck/extract/sycl_zebin_arguments.py": "fd50298e5f2f36724f7279d4b665f153bffee6fbe7441f0bfb69617b54058b9a",
@@ -299,9 +299,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "c8f691ec3dea8eb8924aab546ee35add28b4e7e49b40d76689e3033cdadad6e3",
+    "fingerprint": "5b19935c8d97b62548980c899ccfce014380c7339132abb8e886f869f4aec938",
     "generation": 137,
-    "reason": "Cover SYCL image and kernel evidence plus native AdaptiveCpp header AST acquisition"
+    "reason": "Cover SYCL image and kernel evidence, specialization-constant inventories, and native AdaptiveCpp header AST acquisition"
   },
   "resolver": {
     "files": {

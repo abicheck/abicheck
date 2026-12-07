@@ -202,6 +202,7 @@ def compare_sycl_kernels(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
             _compare_launch_requirements(kernel, before[kernel], after[kernel])
         )
     changes.extend(_compare_sizes(old_props, new_props))
+    changes.extend(_compare_kernel_spec_removals(before, after, new_props))
     changes.extend(_compare_defaults(old_props, new_props))
     changes.extend(_compare_arguments(old_props, new_props))
     return changes
@@ -339,6 +340,59 @@ def _sizes(rows: list[dict[str, Any]], key: str) -> dict[str, int | None]:
     return out
 
 
+def _spec_constants_by_target(
+    rows: list[dict[str, Any]],
+) -> dict[str, set[str] | None]:
+    """Constants reachable through a named kernel's input images per target."""
+    out: dict[str, set[str] | None] = {}
+    for row in rows:
+        target = _launch_target(row)
+        if target is None:
+            return {}
+        if row["kernel_arguments"].get("format", "spirv") != "spirv":
+            continue
+        if (
+            row.get("spec_constant_count") is None
+            or row.get("registered_kernel_count") is None
+        ):
+            out[target] = None
+        elif (known := out.setdefault(target, set())) is not None:
+            known.update(row.get("spec_constants") or ())
+    return out
+
+
+def _compare_kernel_spec_removals(
+    before: dict[str, list[dict[str, Any]]],
+    after: dict[str, list[dict[str, Any]]],
+    new_props: list[dict[str, Any]],
+) -> list[Change]:
+    """Report a loss from a kernel bundle even if another bundle keeps the constant."""
+    surviving = _sizes(new_props, "spec_constants").keys()
+    if not surviving:
+        return []
+    changes = []
+    for kernel in sorted(before.keys() & after.keys()):
+        if not _nameable(kernel):
+            continue
+        old = _spec_constants_by_target(before[kernel])
+        new = _spec_constants_by_target(after[kernel])
+        for target in sorted(old.keys() & new.keys()):
+            left, right = old[target], new[target]
+            if left is None or right is None:
+                continue
+            for name in sorted((left - right) & surviving):
+                scope = f"{kernel} on {target}"
+                changes.append(
+                    make_change(
+                        ChangeKind.SYCL_SPEC_CONSTANT_REMOVED,
+                        symbol=name,
+                        field_name=scope,
+                        description=f"SYCL specialization constant {name} removed from kernel {scope}.",
+                    )
+                )
+    return changes
+
+
 def _removed_kernels(
     old: ElfMetadata,
     new: ElfMetadata,
@@ -386,6 +440,9 @@ def _compare_sizes(
         make_change(ChangeKind.SYCL_DEVICE_EXPORT_REMOVED, symbol=s)
         for s in _lost_exports(old, new)
     ]
+    spec_inventory_read = all(
+        row.get("spec_constant_count", ()) is not None for row in new
+    )
     for key, resized, removed in (
         ("device_globals", ChangeKind.SYCL_DEVICE_GLOBAL_SIZE_CHANGED, None),
         (
@@ -397,7 +454,7 @@ def _compare_sizes(
         before, after = _sizes(old, key), _sizes(new, key)
         for name in sorted(before):
             if name not in after:
-                if removed is not None:
+                if removed is not None and spec_inventory_read:
                     changes.append(make_change(removed, symbol=name))
                 continue
             o, n = before[name], after[name]

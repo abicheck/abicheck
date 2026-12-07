@@ -18,13 +18,15 @@ edits, acpp for the AdaptiveCpp edits of `run/sycl_acpp.py`;
 `ABICHECK_SYCL_TOOLCHAIN` selects), the tests carry the registered `sycl`
 marker, and every judged edit is a `sycl`-tier coverage cell, so
 `verified_floor["sycl"]` holds the kinds real builds verified and
-`scripts/run_sycl_lane.py` fails CI when one drops.
+`scripts/run_sycl_lane.py` fails CI when one drops. The floor covers 12 of
+the 22 SYCL-specific kinds, plus generic C++ and source findings exercised
+by SYCL clients.
 
 ## Where coverage stands
 
 | Kind | Generator | Ledger |
 |---|---|---|
-| `SYCL_IMAGE_TARGET_REMOVED`, `SYCL_IMAGE_PACKAGING_CHANGED`, `SYCL_IMAGE_COVERAGE_UNKNOWN` | `operators/sycl.py` on `c_elf` (`elf.sycl`: SPIR-V images in offload-bundle sections) | covered |
+| `SYCL_IMAGE_TARGET_REMOVED`, `SYCL_IMAGE_PACKAGING_CHANGED`, `SYCL_IMAGE_COVERAGE_UNKNOWN` | `operators/sycl.py` on `c_elf` (`elf.sycl`). DPC++ also verifies target removal and compression on linked shared libraries | covered |
 | `SYCL_PLUGIN_ADDED`, `SYCL_PLUGIN_REMOVED`, `SYCL_PI_ENTRYPOINT_ADDED`, `SYCL_PI_ENTRYPOINT_REMOVED`, `SYCL_PI_VERSION_CHANGED`, `SYCL_PLUGIN_SEARCH_PATH_CHANGED`, `SYCL_IMPLEMENTATION_CHANGED` | `operators/sycl.py` on the gated `c_sycl_rt` seed (`build.siblings`: `libsycl.so`/`libacpp-rt.so` and `libpi_*.so` built beside the library, a `sycl/` directory) | covered |
 | `SYCL_RUNTIME_VERSION_CHANGED`, `SYCL_BACKEND_DRIVER_REQ_CHANGED` | `operators/sycl.py` on `c_sycl_rt`: the runtime's versioned file (`libsycl.so.9.0.0`) and the driver SONAME the plugin `dlopen`s (`libOpenCL.so.1`), read by `abicheck/extract/sycl_runtime_versions.py` | covered |
 | `SYCL_KERNEL_ASPECT_REQUIRED`, `SYCL_KERNEL_LAUNCH_SIZE_REQUIRED`, `SYCL_KERNEL_REMOVED`, `SYCL_DEVICE_GLOBAL_SIZE_CHANGED`, `SYCL_SPEC_CONSTANT_SIZE_CHANGED`, `SYCL_SPEC_CONSTANT_REMOVED`, `SYCL_SPEC_CONSTANT_DEFAULT_CHANGED`, `SYCL_DEVICE_EXPORT_REMOVED` | `operators/sycl.py` on `c_elf` (`elf.sycl_props`: DPC++ property sets) | covered |
@@ -141,7 +143,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Data access and storage | L2 `multi_ptr` changes of parameter and return address space. The parameter witness uses a real local accessor | Address-space conversions and decoration, host allocation, buffer requirements, accessor modes and targets, image and sampler types, shared host memory and synchronization |
 | Unified shared memory | L2 compile witness for withdrawal of an event dependency | Allocation kinds, allocation capabilities, pointer queries, and memory lifetime across queue and context boundaries |
 | Parallelism, command groups, and handler | L2 compile witness for reduction identity. L0 launch witnesses for work-group size and rank and named kernel lookup | Range and item types and dimension changes, reducer types and initialization, command dependencies, hierarchical kernels, and handler overloads |
-| Specialization constants | L0 DPC++ snapshots for changed size and default and synthetic removal evidence | Real removal and set/get behavior in kernel bundles, additional types and specialization-specific identity checks |
+| Specialization constants | L0 DPC++ snapshots for changed size and default and removals, including removal from one named kernel's input bundle. The old client sets the constant and launches the original kernel on OpenCL CPU | Additional types, default value changes scoped to a target, and specialization-specific identity checks |
 | Host tasks | Pending | Host task and `interop_handle` signature, dependency, and backend changes |
 | Kernel bundles | L0 execution witnesses for `kernel_id` lookup and direct launch with scalar and record arguments | Bundle state transitions, queries and compatibility, join/build/link, fixed-function kernels, and device-image queries |
 | Defining kernels and device copyability | L0 named and unnamed kernel identity, scalar and by-value argument widths in SPIR-V and native CPU/GPU metadata | Named function objects, explicit device-copyable specializations, additional accessor and aggregate captures, and argument categories with incomplete metadata |
@@ -158,6 +160,19 @@ containers, Intel native AOT payloads, AdaptiveCpp HCF, PI/UR adapters, and
 The ledger and the real-compiler lane cover the specific edits above.
 Additional accelerator backends, non-x86 hosts, and unverified feature
 and compiler combinations remain open.
+
+The specialization-constant campaign builds DPC++ images with one kernel
+per image. The old client sets a value through an input bundle and observes
+it in the kernel output. Both removal edits break that client. In one edit
+another kernel still has the constant, so the finding identifies the losing
+kernel and its SPIR-V target. The comparison checks the same findings after
+snapshot reload and requires readable property evidence to decide a scoped
+removal.
+
+The packaging cases compare real linked libraries from DPC++. Compression
+changes the packaging of `spir64` and preserves the client result. Removing
+`spir64_x86_64` yields a target removal and the old client still runs through
+the retained `spir64` JIT image on OpenCL CPU.
 
 The Intel GPU AOT edit builds PVC and BMG images with `ocloc`. Widening a
 named kernel's scalar capture from 32 to 64 bits gives one finding for each

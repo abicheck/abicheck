@@ -2,8 +2,8 @@
   "_comment": "Real-fixture backing per ChangeKind: catalog expected_kinds and the edit corpus verified_floor. A kind listed under `backed` may not lose every source (tests/test_changekind_real_coverage.py). Regenerate with `python scripts/changekind_real_coverage.py --write-fixture-ledger`.",
   "summary": {
     "total_kinds": 455,
-    "backed": 320,
-    "unbacked": 135
+    "backed": 323,
+    "unbacked": 132
   },
   "backed": {
     "abi_equivalent_type_changed": [
@@ -963,6 +963,12 @@
     "sycl_device_global_size_changed": [
       "edit_corpus:sycl"
     ],
+    "sycl_image_packaging_changed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_image_target_removed": [
+      "edit_corpus:sycl"
+    ],
     "sycl_kernel_argument_abi_changed": [
       "edit_corpus:sycl"
     ],
@@ -980,6 +986,9 @@
       "edit_corpus:sycl"
     ],
     "sycl_spec_constant_default_changed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_spec_constant_removed": [
       "edit_corpus:sycl"
     ],
     "sycl_spec_constant_size_changed": [
@@ -1097,11 +1106,13 @@
     ],
     "template_param_type_changed": [
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "template_return_type_changed": [
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "text_relocation_introduced": [
       "edit_corpus:nightly",
@@ -1559,8 +1570,6 @@
     "suppression_would_hide_public_break",
     "sycl_backend_driver_req_changed",
     "sycl_image_coverage_unknown",
-    "sycl_image_packaging_changed",
-    "sycl_image_target_removed",
     "sycl_implementation_changed",
     "sycl_pi_entrypoint_added",
     "sycl_pi_entrypoint_removed",
@@ -1569,7 +1578,6 @@
     "sycl_plugin_removed",
     "sycl_plugin_search_path_changed",
     "sycl_runtime_version_changed",
-    "sycl_spec_constant_removed",
     "symbol_elf_visibility_changed",
     "toolchain_version_changed",
     "unresolved_export_ratio_increased",
