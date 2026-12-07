@@ -796,5 +796,10 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     134: GenerationSpellingChange("Re-dump for SYCL exports and runtime facts."),
     135: GenerationSpellingChange("Re-dump for indexed SYCL images."),
     136: GenerationSpellingChange("Re-dump for DPC++ selection and header layouts."),
-    137: GenerationSpellingChange("Re-dump clang inline facts across redeclarations."),
+    137: GenerationSpellingChange(
+        "Re-dump clang inline facts across redeclarations.",
+        # An older clang/hybrid header document loads with its inline
+        # family stale (stale_families_of_generation) and re-encodes so.
+        migrates_facts=True,
+    ),
 }
