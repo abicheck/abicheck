@@ -43,6 +43,12 @@ SPIR-V images with several payloads in one ELF section, using the supplied
 entry-point names as ground truth. It checks removals, unchanged images and
 truncated image coverage through the public comparison command.
 
+Run `python -m abiforge.run.header_coverage OUT --dpcpp /path/to/icpx`
+to measure and compare a record under ordinary Clang and both DPC++
+frontend contexts. The generated edit changes only the device declaration.
+The campaign checks the serialized sizes and alignments, the findings for
+the device edit, and unchanged comparisons in each context.
+
 ## The space: standards and constructs
 
 Reference documents: Khronos SYCL 2020 (current revision), the Itanium C++
@@ -60,7 +66,7 @@ edit there; **none** marks a catalog gap (no kind exists).
 | Cross-module device code | `SYCL_EXTERNAL` functions | export removed; device signature change | `SYCL_DEVICE_EXPORT_REMOVED` (`SYCL/exported symbols`); a signature change exports another mangled name, so it is the same finding plus the host `func_params_changed` (`run/sycl_dpcpp.py` `device_export_signature_changed`) |
 | Device globals | `device_global<T>` | type change (size) | `SYCL_DEVICE_GLOBAL_SIZE_CHANGED`; removal: host `var_removed` |
 | Specialization constants | `specialization_id<T>` | type (size) change, removal, default change | `SYCL_SPEC_CONSTANT_SIZE_CHANGED`, `SYCL_SPEC_CONSTANT_REMOVED`, `SYCL_SPEC_CONSTANT_DEFAULT_CHANGED` |
-| Kernel arguments | lambda captures, device-copyable structs | layout change of a captured type | generic layout kinds (host side only) |
+| Kernel arguments | lambda captures, device-copyable structs | layout change of a captured type | generic layout kinds for probeable records in the selected host or device header context |
 | Device images | `-fsycl-targets` (spir64, spir64_gen AOT, nvptx64, amdgcn) | target removed, packaging changed | `SYCL_IMAGE_TARGET_REMOVED`, `SYCL_IMAGE_PACKAGING_CHANGED`, `SYCL_IMAGE_COVERAGE_UNKNOWN` |
 | Kernel identity | kernel names (`-fsycl-unnamed-lambda`), `kernel_id`, `kernel_bundle` | kernel removed or renamed | `SYCL_KERNEL_REMOVED` |
 | Kernel requirements | `[[sycl::device_has]]`/aspects, `reqd_work_group_size`, `reqd_sub_group_size`, kernel properties | requirement added | `SYCL_KERNEL_ASPECT_REQUIRED`, `SYCL_KERNEL_LAUNCH_SIZE_REQUIRED` |

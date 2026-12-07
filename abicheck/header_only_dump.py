@@ -87,11 +87,11 @@ def build_header_only_snapshot(
 
     The returned snapshot always has ``platform=None`` (no ELF/PE/Mach-O
     metadata), ``from_headers=True``, and ``header_only=True`` -- see
-    ``AbiSnapshot.header_only``'s own docstring and
-    ``policy.header_only_capabilities`` for what that tier structurally
-    cannot carry.
+    ``AbiSnapshot.header_only``'s own docstring. Direct Clang header inputs
+    also get compiler-measured layout where a record can be instantiated.
     """
     from .extract.header_ast_backend import header_ast_parser
+    from .extract.headers.clang.layout_tool import attach_clang_layout
     from .extract.headers.compile_provenance import _ast_compile_provenance
     from .extract.headers.manifest import resolve_header_ast_result
     from .workflows.snapshot_factory import new_snapshot
@@ -119,7 +119,7 @@ def build_header_only_snapshot(
         lang=lang if lang_explicit else None,
         # No binary observed anywhere: every mangled spelling this parse
         # produces is the frontend's own guess, never a linker-confirmed
-        # export (see policy.header_only_capabilities).
+        # export.
         exported_dynamic=set(),
         exported_static=set(),
         public_headers=public_headers,
@@ -132,7 +132,7 @@ def build_header_only_snapshot(
         no_binary_evidence=True,
     )
 
-    return new_snapshot(
+    snap = new_snapshot(
         library=library_hint.name if library_hint is not None else "headers",
         version=version,
         functions=list(ast_result.functions),
@@ -165,4 +165,15 @@ def build_header_only_snapshot(
             ast_toolchain=ast_result.ast_toolchain,
             lang=lang,
         ),
+    )
+    # A manifest owns multiple independent translation-unit contexts. An
+    # aggregate layout probe can only preserve the direct header list's context.
+    if dump_manifest is not None:
+        return snap
+    return attach_clang_layout(
+        snap,
+        headers,
+        extra_includes,
+        lang=lang if lang_explicit else None,
+        compile=compile,
     )

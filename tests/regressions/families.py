@@ -70,6 +70,7 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_l2_observations.py",
                 "tests/test_public_header_identifiers.py",
                 "tests/test_abiforge_sycl_campaigns.py",
+                "tests/test_oneapi_header_coverage.py",
             ),
         ),
         Family(

@@ -1,13 +1,12 @@
-"""The ELF and PE readers of abicheck's own export and return facts.
+"""Readers for abicheck's binary and stored snapshot facts.
 
-Used by the oneDAL audits, which compare the checker's readers against
-binutils. Not used by the judgement path, so these sit beside the adapter
-(``checkers/abicheck.py``) rather than in ``run/binfacts.py``, which must not
-import abicheck.
+Used by the oneDAL audits to compare the checker's readers against binutils.
+The header campaign uses the same adapter boundary to verify stored layouts.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
 
 
@@ -46,3 +45,17 @@ def record_return_exports(path: Path, exports: set[str], record_name: str) -> se
         and f.return_type_identities_fact.is_present
         and record_name in (f.return_type_identities_fact.value or ())
     }
+
+
+def snapshot_record_layouts(
+    path: Path, names: Iterable[str]
+) -> tuple[str | None, dict[str, tuple[int | None, int | None]]]:
+    """Read the selected frontend context and named layouts from a snapshot."""
+    from abicheck.serialization import load_snapshot
+
+    snapshot = load_snapshot(path)
+    layouts = {}
+    for name in names:
+        if (record := snapshot.type_by_name(name)) is not None:
+            layouts[name] = (record.size_bits, record.alignment_bits)
+    return snapshot.frontend_context_kind, layouts
