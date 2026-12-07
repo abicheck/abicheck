@@ -686,6 +686,44 @@ python -m abiforge.run.compiler_x86_addressing /tmp/x86-addressing-compact.json 
 python -m abiforge.run.compiler_x86_addressing /tmp/x86-addressing-artifacts.json --artifacts
 ```
 
+### GCC x86 code models and large data
+
+The 1,456-profile GCC 14.2.0 reference crosses the default code model,
+each advertised `-mcmodel=` value and both orders of every distinct pair
+with eight PIC and PIE profiles. Those profiles include the default, each
+of `-fpic`, `-fPIC`, `-fpie`, `-fPIE`, and `-fno-pic`, and both orders
+of `-fPIC` and `-fno-pic`. The 1,040 LP64 profiles include the default
+data threshold, 31, 32, and both orders of the two explicit levels.
+The 208 i386 and 208 x32 profiles use the default threshold.
+
+Two 32-byte data objects distinguish section assignment at the threshold.
+In the medium model, threshold 31 places the initialized and zero-filled
+objects in `.ldata` and `.lbss`. Threshold 32 leaves them in `.data` and
+`.bss`. Without PIC, GNU ld accepts the former with `DT_TEXTREL` and
+rejects the latter's `R_X86_64_32S` reference. The large PIC model uses
+`R_X86_64_GOT64` for data and `R_X86_64_PLTOFF64` for the external call.
+
+The compiler rejects 690 profiles and GNU ld rejects 140 more. Of the 626
+linked profiles, 104 carry `DT_TEXTREL`. AbiCheck detects both reordered
+fields in every linked profile. Its public workflow reports `NO_CHANGE`
+for the same layout across the medium threshold boundary and `BREAKING`
+for the layout change in both large PIC and medium non-PIC providers.
+The frozen LP64 client confirms the swap in all 550 linked LP64 profiles.
+The 76 i386 and x32 client launches return `ENOEXEC` in the measured
+environment.
+
+Seventy-nine independently rebuilt profiles preserve compiler settings
+and macros, exact ELF, section and relocation details, diagnostics, client
+outcomes, and checker findings. Twenty-nine suffice for the artifacts and
+outcomes alone. Both schedules match every reference row and every
+representative has a distinct observation within its projection.
+
+```sh
+python -m abiforge.run.compiler_code_models /tmp/code-models-full.json
+python -m abiforge.run.compiler_code_models /tmp/code-models-compact.json --compact
+python -m abiforge.run.compiler_code_models /tmp/code-models-artifacts.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -1636,8 +1674,9 @@ with fixture evidence, 18 terminal queries, and 1,465 unresolved spellings.
 Adding `--multilib` reports 409 spellings with fixture evidence, 18 terminal
 queries, and 1,462 unresolved spellings. Adding `--x86-addressing` reports
 411 spellings with fixture evidence, 18 terminal queries, and 1,460
-unresolved spellings. Each measurement applies to its fixture and
-concrete flag values.
+unresolved spellings. Adding `--code-models` reports 413 spellings with
+fixture evidence, 18 terminal queries, and 1,458 unresolved spellings.
+Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 
