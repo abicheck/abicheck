@@ -8,10 +8,12 @@ import pytest
 
 from abiforge.run.pointer_valued_member_fields import CallbackLookup, Variation, replay
 from tests._callable_alias_reports import require_modern_clang
+from tests._integration_platform import LINUX_ONLY
 from tests._pointer_member_field_cases import REPLAYS
 
+pytestmark = [pytest.mark.integration, LINUX_ONLY]
 
-@pytest.mark.integration
+
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize(("variation", "indirection", "lookup"), REPLAYS)
 def test_pointer_valued_member_field_schedule(

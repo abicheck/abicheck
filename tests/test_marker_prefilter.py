@@ -26,8 +26,10 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+import pytest_marker_prefilter
 from pytest_marker_prefilter import should_ignore
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -144,6 +146,30 @@ def test_only_test_modules_that_never_mention_the_text_are_skipped(
     # No text means no filtering at all.
     assert not any(should_ignore(tmp_path / name, None) for name in files)
     assert not should_ignore(tmp_path, "slow")
+
+
+@pytest.mark.parametrize("platform", ("linux", "darwin", "win32"))
+def test_integration_prefilter_respects_module_platform_marks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, platform: str
+) -> None:
+    monkeypatch.setattr(
+        pytest_marker_prefilter, "sys", SimpleNamespace(platform=platform)
+    )
+    imports = "import pytest\nfrom tests._integration_platform import LINUX_ONLY\n"
+    linux_only = tmp_path / "test_linux.py"
+    linux_only.write_text(
+        imports + "pytestmark = [pytest.mark.integration, LINUX_ONLY]\n"
+    )
+    mixed = tmp_path / "test_mixed.py"
+    mixed.write_text(
+        imports
+        + "pytestmark = [pytest.mark.integration]\n"
+        + "@LINUX_ONLY\ndef test_elf(): pass\n"
+        + "def test_native(): pass\n"
+    )
+    assert should_ignore(linux_only, "integration") == (platform != "linux")
+    assert not should_ignore(mixed, "integration")
+    assert not should_ignore(linux_only, None)
 
 
 def test_the_comparison_catches_a_marker_alias_that_hides_the_word(

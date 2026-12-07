@@ -40,6 +40,8 @@ failed to import that way, dropping five slow tests).
 
 from __future__ import annotations
 
+import ast
+import sys
 from pathlib import Path
 
 OPTION = "--collect-mentioning"
@@ -65,6 +67,46 @@ def should_ignore(path: Path, text: str | None) -> bool:
     if not text or path.suffix != ".py" or not path.name.startswith("test_"):
         return False
     try:
-        return text not in path.read_text(encoding="utf-8", errors="replace")
+        source = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return False
+    if text not in source:
+        return True
+    return (
+        text == "integration"
+        and not sys.platform.startswith("linux")
+        and _module_marks_linux_only(source)
+    )
+
+
+def _module_marks_linux_only(source: str) -> bool:
+    """Only a module-wide, explicit platform mark can suppress collection."""
+    if "from tests._integration_platform import LINUX_ONLY" not in source:
+        return False
+    try:
+        nodes = ast.parse(source).body
+    except SyntaxError:
+        return False
+    if not any(
+        isinstance(node, ast.ImportFrom)
+        and node.module == "tests._integration_platform"
+        and any(
+            name.name == "LINUX_ONLY" and name.asname is None for name in node.names
+        )
+        for node in nodes
+    ):
+        return False
+    assignments = [
+        node.value
+        for node in nodes
+        if isinstance(node, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "pytestmark" for t in node.targets)
+    ]
+    return (
+        len(assignments) == 1
+        and isinstance(assignments[0], ast.List | ast.Tuple)
+        and any(
+            isinstance(mark, ast.Name) and mark.id == "LINUX_ONLY"
+            for mark in assignments[0].elts
+        )
+    )

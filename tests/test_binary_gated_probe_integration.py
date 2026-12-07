@@ -30,7 +30,6 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -44,13 +43,14 @@ from abicheck.policy.binary_gated_contract import (
     OUT_OF_AXIS,
 )
 from tests._abicheck_subprocess import abicheck_command
+from tests._integration_platform import LINUX_ONLY
 
 pytestmark = [
     pytest.mark.integration,
     # REACHED_BINARY_ONLY records what an ELF + DWARF binary-only run produces.
     # On macOS the DWARF stays in the object files unless dsymutil runs, so a
     # binary-only Mach-O run reaches a different set; the table is ELF-specific.
-    pytest.mark.skipif(sys.platform != "linux", reason="ELF + DWARF probe table"),
+    LINUX_ONLY,
 ]
 
 _REPO = Path(__file__).resolve().parent.parent

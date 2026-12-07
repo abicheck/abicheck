@@ -323,7 +323,11 @@ def test_integration_workflow_steps_fail_on_a_skip() -> None:
     step there passes --require-complete; demo-libz (formerly ci.yml's e2e
     job) runs on the Linux leg and has no inline copy left anywhere."""
     workflow = _yaml_fast.safe_load(_read(".github/workflows/integration.yml"))
-    runs = [st.get("run", "") for st in workflow["jobs"]["integration"]["steps"]]
+    runs = [
+        step.get("run", "")
+        for job_name in ("integration", "integration-native")
+        for step in workflow["jobs"][job_name]["steps"]
+    ]
     verify_runs = [r for r in runs if "scripts/verify.py" in r]
     assert any("--only demo-libz" in r for r in verify_runs), verify_runs
     assert verify_runs and all("--require-complete" in r for r in verify_runs), (

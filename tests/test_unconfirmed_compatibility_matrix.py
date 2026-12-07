@@ -31,21 +31,20 @@ import itertools
 import json
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
 
+from tests._integration_platform import LINUX_ONLY
 from tests.oracles.absence import CLEAN_CLAIM_PHRASES, COMPATIBILITY_CLAIMS
 
 pytestmark = [
     pytest.mark.integration,
+    LINUX_ONLY,
     pytest.mark.skipif(
-        not sys.platform.startswith("linux")
-        or shutil.which("gcc") is None
-        or shutil.which("strip") is None,
-        reason="builds ELF libraries with gcc and strip on Linux",
+        shutil.which("gcc") is None or shutil.which("strip") is None,
+        reason="builds ELF libraries with gcc and strip",
     ),
 ]
 
