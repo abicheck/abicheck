@@ -730,6 +730,7 @@ contain 351 grammar heads and 1,889 advertised option spellings.
 | [GCC x86-64 TLS models and late loading](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#x86-64-tls-models-and-late-loading) | 425 → 10 ordered command profiles | Preserve TLS relocations and addressing, exact ELF and executable links, concurrent client isolation, late-load behavior and checker findings. |
 | [GCC external C++ TLS initialization](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#external-c-tls-initialization) | 50 → 4 ordered command profiles | Preserve frozen weak imports, first-read and provider-controlled values, exact artifacts and directional checker findings. |
 | [GCC C++ allocation and deallocation overloads](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#c-allocation-and-deallocation-overloads) | 555 → 30 with macros, 555 → 4 for ABI | Preserve exact provider images, versioned allocator imports, runtime overload arguments and attributed checker findings. |
+| [GCC C++ allocation warnings and promotion](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#c-allocation-warnings-and-promotion) | 1,106 → 30 for exact diagnostics, 1,106 → 19 for diagnostic subjects and severity | Preserve compiler acceptance, exact accepted objects and libraries, selected operator routes and checker results. |
 | Frozen array reads across C17 and C++17 | 288 → 144 executions | Preserve all header comparisons for signedness. |
 
 These domains overlap. Report each denominator separately. Evaluate future

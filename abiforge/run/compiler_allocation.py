@@ -33,7 +33,7 @@ _MACROS = {
     "__STDCPP_DEFAULT_NEW_ALIGNMENT__",
     "__cpp_sized_deallocation",
 }
-_PROVIDER = """\
+ALLOCATION_PROVIDER = """\
 struct alignas(ITEM_ALIGNMENT) Item { int value; };
 extern "C" void* create() { return new Item{43}; }
 extern "C" int consume(void* address) {
@@ -43,7 +43,7 @@ extern "C" int consume(void* address) {
     return value;
 }
 """.replace("ITEM_ALIGNMENT", str(ALIGNMENT))
-_CLIENT = """\
+ALLOCATOR_SHIM = """\
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -86,6 +86,10 @@ void operator delete(void* ptr, std::size_t size, std::align_val_t align) noexce
         std::abort();
     release(ptr, 4);
 }
+""".replace("ITEM_ALIGNMENT", str(ALIGNMENT))
+_CLIENT = (
+    ALLOCATOR_SHIM
+    + """\
 int main() {
     allocation_calls = deallocation_calls = 0;
     auto* item = create();
@@ -95,6 +99,7 @@ int main() {
     return allocation * 10 + deallocation;
 }
 """.replace("ITEM_ALIGNMENT", str(ALIGNMENT))
+)
 
 
 def _compiler_macros(cc: str, work: Path, profile: Profile) -> dict[str, str]:
@@ -164,7 +169,7 @@ def _build(work: Path, cc: str, profile: Profile) -> tuple[Path, dict[str, Any]]
             library,
         ],
         work,
-        _PROVIDER,
+        ALLOCATION_PROVIDER,
     )
     if proc.stdout or proc.stderr:
         raise ValueError(

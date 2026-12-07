@@ -926,6 +926,42 @@ python -m abiforge.run.compiler_allocation /tmp/allocation-compact.json --compac
 python -m abiforge.run.compiler_allocation /tmp/allocation-abi.json --abi
 ```
 
+### C++ allocation warnings and promotion
+
+The aligned-new grid crosses three allocation settings with 122 warning
+orders. Those orders cover the default, eleven single selectors and each
+ordered pair of distinct selectors. They include the bare and negative
+`-Waligned-new` forms, the `none`, `global` and `all` levels, and global and
+option-specific warning promotion. The fixture allocates one over-aligned
+type through global new and another through a class-specific allocator.
+The `all` level reaches the class-specific site. GCC accepts the specific
+promotion spelling `-Werror=aligned-new=all` and rejects the bare
+`-Werror=aligned-new` and an empty level.
+
+The sized-deallocation grid crosses four sets of provider delete
+definitions, five enablement orders and 37 warning orders. It covers a
+provider defining neither overload, only either overload, or both, and
+checks which missing signature GCC reports. The fixture links with
+`-Bsymbolic-functions` so its own delete definitions provide a measurable
+alternative to the frozen client's interposed operators. The client checks
+ordinary, aligned and provider-local routes as applicable.
+
+The reference contains 366 aligned-new and 740 sized-deallocation builds.
+There are 830 quiet builds, 110 warning builds and 166 rejected builds
+with no provider object. Each accepted build preserves the ELF bytes and
+checker verdict of a warning-free control with the same code settings.
+Thirty independently rebuilt profiles preserve the complete diagnostic
+text and all build, client and checker observations. Nineteen preserve
+diagnostic subjects and severity together with those build, client and
+checker observations. The exact schedule also preserves the alignment
+hint and GCC's promotion trailer.
+
+```sh
+python -m abiforge.run.compiler_allocation_diagnostics /tmp/allocation-warnings-full.json
+python -m abiforge.run.compiler_allocation_diagnostics /tmp/allocation-warnings-compact.json --compact
+python -m abiforge.run.compiler_allocation_diagnostics /tmp/allocation-warnings-summary.json --summary
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -978,8 +1014,10 @@ fixture evidence, 18 terminal queries and 1,528 unresolved spellings. Adding
 queries and 1,524 unresolved spellings. Adding `--tls` and `--tls-init` reports
 351 spellings with fixture evidence, 18 terminal queries and 1,520 unresolved
 spellings. Adding `--allocation` reports 354 spellings with fixture evidence,
-18 terminal queries and 1,517 unresolved spellings. Each measurement applies
-to its fixture and concrete flag values.
+18 terminal queries and 1,517 unresolved spellings. Adding `--allocation-diagnostics`
+reports 357 spellings with fixture evidence, 18 terminal queries and 1,514
+unresolved spellings. Each measurement applies to its fixture and concrete flag
+values.
 
 ### Frozen source clients on Linux
 
