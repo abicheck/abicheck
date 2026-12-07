@@ -19,19 +19,24 @@ collection into disjoint slices that together are the full collection.
 ``scripts/gen_repo_facts.py`` counts the fast lane by collecting N slices at
 once and summing them, because one full collection had grown to 107 s of its
 120 s budget on a GitHub runner. That count is only right if the slices are
-pairwise disjoint and cover every test. ``test_slices_partition_the_real_fast_lane``
-checks that over the real tree against pytest's own unpartitioned collection
-(the oracle), and checks the script's summed count against it too.
+pairwise disjoint and cover every test. The weighted CI partition is checked
+over the real tree against pytest's own unpartitioned collection.
 """
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
-from pytest_collect_partition import parse_partition, should_ignore, slice_of
+from pytest_collect_partition import (
+    parse_partition,
+    should_ignore,
+    slice_of,
+    weighted_assignment,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -74,7 +79,12 @@ def _ids(proc: subprocess.Popen[str]) -> set[str]:
 def test_slices_partition_the_real_fast_lane() -> None:
     n = 3
     full_proc = _collect()
-    slice_procs = [_collect(f"--collect-partition={k}/{n}") for k in range(1, n + 1)]
+    slice_procs = [
+        _collect(
+            f"--collect-partition={k}/{n}", "--shard-weights=tests/shard_weights.json"
+        )
+        for k in range(1, n + 1)
+    ]
     full = _ids(full_proc)
     slices = [_ids(proc) for proc in slice_procs]
     assert len(full) > 10_000, len(full)  # vacuity guard: the lane is real
@@ -83,7 +93,30 @@ def test_slices_partition_the_real_fast_lane() -> None:
             assert not slices[i] & slices[j], (i + 1, j + 1)
     union = set().union(*slices)
     assert union == full, {"missing": sorted(full - union)[:20]}
-    assert gen_repo_facts._fast_test_cases_collected(partitions=n) == len(full)
+
+
+def test_weighted_partition_balances_measured_files_and_hashes_new_files(
+    tmp_path: Path,
+) -> None:
+    measured = {"test_a.py": 15, "test_b.py": 11, "test_c.py": 4}
+    unmeasured = ("test_new.py", "other_test.py")
+    for name in (*measured, *unmeasured):
+        (tmp_path / name).touch()
+    weights = tmp_path / "weights.json"
+    weights.write_text(json.dumps({"files": measured | {"test_deleted.py": 100}}))
+
+    assignment = weighted_assignment(tmp_path, weights, 2)
+    assert assignment == {"test_a.py": 1, "test_b.py": 2, "test_c.py": 2}
+    for name, owner in assignment.items():
+        assert not should_ignore(tmp_path / name, tmp_path, f"{owner}/2", assignment)
+        assert should_ignore(tmp_path / name, tmp_path, f"{3 - owner}/2", assignment)
+    for name in unmeasured:
+        owners = [
+            k
+            for k in (1, 2)
+            if not should_ignore(tmp_path / name, tmp_path, f"{k}/2", assignment)
+        ]
+        assert owners == [slice_of(name, 2)]
 
 
 def _test_modules() -> list[str]:

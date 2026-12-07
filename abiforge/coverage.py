@@ -62,8 +62,8 @@ from abiforge.model import space as space_model
 from abiforge.model.config import Config
 from abiforge.model.expect import PASSING_CLASSES, ExecTruth, Expectation
 from abiforge.model.space import (
+    CoverageSpace,
     cell_points,
-    coverage as space_coverage,
     point_from_id,
 )
 
@@ -436,6 +436,7 @@ def report(
     scope_set = in_scope()
     declared = set(declared_kinds())
     tiers = _by_tier(records)
+    space = CoverageSpace()
     out_tiers: dict[str, object] = {}
     for name, t in tiers.items():
         verified_in = t.verified & scope_set
@@ -454,7 +455,7 @@ def report(
             # Derived kinds (owed by the verdict, not the edit): cells that
             # produced them. Not coverage.
             "derived_verified_cells": dict(sorted(t.derived.items())),
-            "space": space_coverage(point_from_id(p) for p in t.points),
+            "space": space.coverage(point_from_id(p) for p in t.points),
         }
     all_points = {p for t in tiers.values() for p in t.points}
     out: dict[str, object] = {
@@ -469,7 +470,7 @@ def report(
         },
         "uncovered_in_scope": sorted(scope_set - declared),
         "tiers": out_tiers,
-        "space": space_coverage(point_from_id(p) for p in all_points),
+        "space": space.coverage(point_from_id(p) for p in all_points),
     }
     if ledger is not None and check_tiers:
         out["floor_problems"] = {

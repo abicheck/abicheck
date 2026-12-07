@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import ast
 import json
+from collections import Counter
+from collections.abc import Iterable
 from dataclasses import replace
 from itertools import product
 from pathlib import Path
@@ -227,8 +229,17 @@ SPLIT = {
 ALL_SPLIT_CLASSES = set().union(*SPLIT.values())
 
 
-def _space_edits(construct: str, points) -> set[str]:  # type: ignore[no-untyped-def]
-    return {p.edit for p in points if p.construct == construct}
+def _space_edits(points: Iterable[Point]) -> dict[str, Counter[str]]:
+    counts: dict[str, Counter[str]] = {construct: Counter() for construct in SPLIT}
+    for point in points:
+        if point.construct in counts:
+            counts[point.construct][point.edit] += 1
+    return counts
+
+
+@pytest.fixture(scope="module")
+def feasible_edits() -> dict[str, Counter[str]]:
+    return _space_edits(space.feasible_points())
 
 
 # --- the model is independent of the generator --------------------------------
@@ -255,23 +266,25 @@ def test_the_model_module_imports_nothing_from_the_generator() -> None:
     assert not {m for m in imported if m.startswith("tests")}, imported
 
 
-@pytest.mark.parametrize("construct", sorted(SPLIT))
-def test_every_model_class_enters_the_denominator(construct: str) -> None:
-    assert _space_edits(construct, space.all_points()) == SPLIT[construct]
-    assert _space_edits(construct, space.feasible_points()) == SPLIT[construct]
+def test_every_model_class_enters_the_denominator(
+    feasible_edits: dict[str, Counter[str]],
+) -> None:
+    all_edits = _space_edits(space.all_points())
     rows = coverage((), top=0)["per_axis"]["edit"]  # type: ignore[index]
-    for cls in SPLIT[construct]:
-        assert rows[cls]["feasible"] > 0, cls
+    for construct, classes in SPLIT.items():
+        assert set(all_edits[construct]) == set(feasible_edits[construct]) == classes
+        for cls in classes:
+            assert rows[cls]["feasible"] > 0, (construct, cls)
 
 
 @pytest.mark.parametrize("construct", sorted(SPLIT))
 def test_a_class_with_no_operator_is_not_dropped_from_the_denominator(
-    construct: str, monkeypatch: pytest.MonkeyPatch
+    construct: str,
+    feasible_edits: dict[str, Counter[str]],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Remove every operator mapping for the construct: the denominator must
     not shrink, and every one of its classes must turn into a reported gap."""
-    before = _space_edits(construct, space.feasible_points())
-    n_before = sum(1 for p in space.feasible_points() if p.construct == construct)
     stripped = tuple(
         replace(
             op,
@@ -282,9 +295,9 @@ def test_a_class_with_no_operator_is_not_dropped_from_the_denominator(
         for op in OPERATORS
     )
     monkeypatch.setattr(operators, "OPERATORS", stripped)
-    after = space.feasible_points()
-    assert _space_edits(construct, after) == before == SPLIT[construct]
-    assert sum(1 for p in after if p.construct == construct) == n_before
+    after = _space_edits(space.feasible_points())[construct]
+    assert after == feasible_edits[construct]
+    assert set(after) == SPLIT[construct]
     gaps = {g for g in space.edit_classes_without_operator() if g.startswith(construct)}
     assert gaps == {f"{construct}/{c}" for c in SPLIT[construct]}
     rep = coverage((), top=0)

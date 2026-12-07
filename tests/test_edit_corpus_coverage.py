@@ -12,6 +12,7 @@ from __future__ import annotations
 import itertools
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -519,6 +520,42 @@ def test_report_counts_per_tier(tmp_path: Path) -> None:
     assert "| `pe_coff` | no | 6 |" in text  # the excluded buckets, with counts
     assert "Produced but not expected" in text and "| pr | `FUNC_ADDED` | 1 |" in text
     assert "| pr | 1 / 2 | 1 | 1 |" in text and "| weekly | 1 / 1 | 0 | 0 |" in text
+
+
+def test_full_report_enumerates_the_feasible_space_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shared_edit = "declaration_text_only"
+    struct = space.Point(
+        "struct", "c", "c17", "baseline", "gcc", "gcc", "binary", shared_edit
+    )
+    function = replace(struct, construct="function")
+    infeasible = replace(function, construct="concept")
+    enumerations = 0
+
+    def points():
+        nonlocal enumerations
+        enumerations += 1
+        return iter((function, infeasible, struct))
+
+    monkeypatch.setattr(space, "all_points", points)
+    report = cov.report(
+        [
+            _rec(points=(struct.id, infeasible.id)),
+            _rec("weekly", points=(function.id, struct.id)),
+        ]
+    )
+    combined = report["space"]
+    pr = report["tiers"]["pr"]["space"]  # type: ignore[index]
+    weekly = report["tiers"]["weekly"]["space"]  # type: ignore[index]
+    assert (pr["total"], pr["feasible"], pr["covered"]) == (3, 2, 1)
+    assert pr["per_axis"]["edit"][shared_edit] == {"covered": 1, "feasible": 2}
+    assert pr["edit_classes"]["function"][shared_edit]["covered"] == 0
+    assert pr["edit_classes"]["struct"][shared_edit]["covered"] == 1
+    assert pr["top_uncovered"] == [function.id]
+    assert weekly["top_uncovered"] == []
+    assert combined["covered_but_infeasible"] == [infeasible.id]  # type: ignore[index]
+    assert enumerations == 1
 
 
 def test_cli_reports_and_gates_the_floor(

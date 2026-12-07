@@ -123,13 +123,16 @@ _PIECES = (
 )
 
 
-@pytest.mark.parametrize("parts", list(itertools.product(_PIECES, repeat=4)))
-def test_pointer_return_scan_matches_reference_regex(parts: tuple[str, ...]) -> None:
+@pytest.mark.parametrize("prefix", list(itertools.product(_PIECES, repeat=2)))
+def test_pointer_return_scan_matches_reference_regex(prefix: tuple[str, ...]) -> None:
     """Exhaustive small-domain equivalence with a balanced reference grammar
     (the retired regex backtracked exponentially, flagged by CodeQL)."""
-    text = "".join(parts)
-    ref = _OLD_POINTER_RETURN.search(text)
-    assert _pointer_return_declarator_start(text) == (ref.start() if ref else None)
+    for suffix in itertools.product(_PIECES, repeat=2):
+        text = "".join((*prefix, *suffix))
+        ref = _OLD_POINTER_RETURN.search(text)
+        assert _pointer_return_declarator_start(text) == (
+            ref.start() if ref else None
+        ), text
 
 
 def test_pointer_return_scan_is_linear_on_repeated_attributes() -> None:

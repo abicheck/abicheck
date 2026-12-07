@@ -44,7 +44,6 @@ from __future__ import annotations
 
 import json
 import shutil
-import sys
 from pathlib import Path
 
 import pytest
@@ -54,13 +53,11 @@ import tests.test_example_autodiscovery as corpus
 from abicheck.cli import main
 from abicheck.model.change_catalog.assembled import REGISTRY
 from abicheck.model.change_catalog.dimensions import ContractSubject
+from tests._integration_platform import LINUX_ONLY
 
 pytestmark = [
     pytest.mark.integration,
-    pytest.mark.skipif(
-        not sys.platform.startswith("linux"),
-        reason="offender list observed on Linux ELF (gcc 13, castxml 0.7)",
-    ),
+    LINUX_ONLY,
 ]
 
 _DECLARATION_KINDS = REGISTRY.contract_subject_kinds(ContractSubject.DECLARATION)

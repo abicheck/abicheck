@@ -44,8 +44,10 @@ order) is not in the denominator at all.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
+from heapq import nsmallest
 from typing import TYPE_CHECKING
 
 from abiforge.model import edit_model as _model
@@ -729,61 +731,81 @@ def seed_flags_conflict(
 # --- the report -------------------------------------------------------------
 
 
-def coverage(covered: Iterable[Point], top: int = 20) -> dict[str, object]:
-    """Covered against feasible points: overall, per axis value, and the gaps.
+def _counts(
+    points: Iterable[Point],
+) -> tuple[dict[str, Counter[str]], Counter[tuple[str, str]]]:
+    by_axis = {axis: Counter[str]() for axis in AXES}
+    by_edit: Counter[tuple[str, str]] = Counter()
+    for point in points:
+        for axis, counts in by_axis.items():
+            counts[point.axis(axis)] += 1
+        by_edit[point.construct, point.edit] += 1
+    return by_axis, by_edit
 
-    ``top_uncovered`` ranks feasible uncovered points by how neglected their
-    axis values are (lowest summed per-value coverage first), so the list
-    points at the thinnest regions rather than at an arbitrary corner.
-    """
-    feasible = feasible_points()
-    got = set(covered)
-    impossible = sorted(p.id for p in got - feasible)
-    got &= feasible
-    per_axis: dict[str, dict[str, dict[str, int]]] = {}
-    for axis in AXES:
-        rows: dict[str, dict[str, int]] = {}
-        for p in feasible:
-            row = rows.setdefault(p.axis(axis), {"covered": 0, "feasible": 0})
-            row["feasible"] += 1
-            row["covered"] += p in got
-        per_axis[axis] = dict(sorted(rows.items()))
 
-    def ratio(axis: str, value: str) -> float:
-        row = per_axis[axis][value]
-        return row["covered"] / row["feasible"]
+class CoverageSpace:
+    """A report's shared denominator under the current feasibility rules."""
 
-    def per_axis_edit(con: str, cls: str) -> dict[str, int]:
-        pts = [p for p in feasible if p.construct == con and p.edit == cls]
-        return {"covered": sum(p in got for p in pts), "feasible": len(pts)}
+    def __init__(self) -> None:
+        self._total = 0
+        self._feasible: set[Point] = set()
+        for point in all_points():
+            self._total += 1
+            if infeasible(point) is None:
+                self._feasible.add(point)
+        self._by_axis, self._by_edit = _counts(self._feasible)
 
-    gaps = sorted(
-        feasible - got,
-        key=lambda p: (sum(ratio(a, p.axis(a)) for a in AXES), p),
-    )
-    return {
-        "feasible": len(feasible),
-        "covered": len(got),
-        "total": sum(1 for _ in all_points()),
-        "per_axis": per_axis,
-        "top_uncovered": [p.id for p in gaps[:top]],
-        # A covered point the model calls infeasible: the model is wrong.
-        "covered_but_infeasible": impossible,
-        # Per split construct, each model edit class: its generating operators
-        # and covered / feasible points. A class with no operator is still in
-        # the denominator, and listed in ``edit_classes_without_operator``.
-        "edit_classes": {
-            con: {
-                cls: {
-                    "operators": ops,
-                    **per_axis_edit(con, cls),
-                }
-                for cls, ops in classes.items()
+    def coverage(self, covered: Iterable[Point], top: int = 20) -> dict[str, object]:
+        """Count covered points and rank the least covered regions first."""
+        got = set(covered)
+        impossible = sorted(p.id for p in got - self._feasible)
+        got &= self._feasible
+        axes, edits = _counts(got)
+        ratios = {
+            axis: {
+                value: axes[axis][value] / count for value, count in feasible.items()
             }
-            for con, classes in edit_class_report().items()
-        },
-        "edit_classes_without_operator": list(edit_classes_without_operator()),
-    }
+            for axis, feasible in self._by_axis.items()
+        }
+
+        def rank(p: Point) -> tuple[float, Point]:
+            return sum(ratios[a][p.axis(a)] for a in AXES), p
+
+        gaps = self._feasible.difference(got) if top else ()
+        ranked = (
+            nsmallest(top, gaps, key=rank) if top >= 0 else sorted(gaps, key=rank)[:top]
+        )
+        return {
+            "feasible": len(self._feasible),
+            "covered": len(got),
+            "total": self._total,
+            "per_axis": {
+                axis: {
+                    value: {"covered": axes[axis][value], "feasible": count}
+                    for value, count in sorted(feasible.items())
+                }
+                for axis, feasible in self._by_axis.items()
+            },
+            "top_uncovered": [p.id for p in ranked],
+            "covered_but_infeasible": impossible,
+            "edit_classes": {
+                con: {
+                    cls: {
+                        "operators": ops,
+                        "covered": edits[con, cls],
+                        "feasible": self._by_edit[con, cls],
+                    }
+                    for cls, ops in classes.items()
+                }
+                for con, classes in edit_class_report().items()
+            },
+            "edit_classes_without_operator": list(edit_classes_without_operator()),
+        }
+
+
+def coverage(covered: Iterable[Point], top: int = 20) -> dict[str, object]:
+    """Covered against the current feasible space."""
+    return CoverageSpace().coverage(covered, top)
 
 
 def point_from_id(ident: str) -> Point:

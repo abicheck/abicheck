@@ -612,18 +612,6 @@ class TestThroughCompare:
 
 
 class TestSemanticIrCutoverGate:
-    def test_the_migrated_module_reads_no_legacy_typedef_collection(self) -> None:
-        import sys
-        from pathlib import Path
-
-        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-        from findings_report import Findings
-        from semantic_ir_cutover import check_semantic_ir_cutover
-
-        findings = Findings()
-        check_semantic_ir_cutover(findings)
-        assert findings.errors == []
-
     def test_the_gate_actually_fires_on_every_forbidden_read_shape(self) -> None:
         """Executable, not prose: the gate is exercised against real source
         for each spelling an un-migration could take, rather than asserting

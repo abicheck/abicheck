@@ -68,40 +68,6 @@ ROOT = Path(__file__).resolve().parent.parent
 _MODULE_RUNNER = Path(__file__).resolve().with_name("run_isolated_module.py")
 
 
-# Diagnostic instrumentation (round 20, Part B): a CI-only-reproducible
-# failure mode showed `lint-and-types`' `ruff check`/`mypy` steps reporting
-# "failed" with ZERO diagnostic output in the CI log -- no error lines at
-# all, just an instant nonzero exit. GitHub Actions runners capture step
-# output through a redirected, non-tty pipe rather than a pty; Python's
-# default stdout buffering is fully-buffered (not line-buffered) for a
-# pipe, so an unflushed buffer at process exit can genuinely lose real
-# output. Reconfiguring this script's own stdout to line-buffer, on top of
-# streaming each step's output from run_step() below (verify_stream.py),
-# closes that whole class of "silently lost diagnostic output" regardless
-# of whether it was this specific mystery's root cause -- never silently
-# losing a failing check's own error text is a durable improvement on its
-# own.
-def _enable_line_buffered_output() -> None:
-    """Reconfigure this process's own stdout/stderr to line-buffer.
-
-    Called from the ``if __name__ == "__main__":`` entry point (and
-    :func:`main`, for a caller that invokes it directly), never at module
-    import time (CodeRabbit review, "Move stream reconfiguration out of
-    module import scope", fresh evidence): reconfiguring
-    ``sys.stdout``/``sys.stderr`` is a process-wide side effect that leaks
-    into whatever imports this module -- a test importing
-    ``scripts.verify`` to exercise its step catalog, or another script
-    importing it as a library, would otherwise have ITS OWN stdout/stderr
-    silently reconfigured as a side effect of the import alone, violating
-    this repo's own script import-side-effect rule. See the comment this
-    function's body carries forward for why line-buffering matters at all.
-    """
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(line_buffering=True)
-    if hasattr(sys.stderr, "reconfigure"):
-        sys.stderr.reconfigure(line_buffering=True)
-
-
 def _isolated_module_command(*mod_args: str) -> tuple[str, ...]:
     return (sys.executable, "-I", str(_MODULE_RUNNER), *mod_args)
 
@@ -123,7 +89,10 @@ from verify_preconditions import (  # noqa: E402 -- sibling leaf, see that modul
     _need_platform_and_bins,
     _origin_main_available,
 )
-from verify_stream import run_streaming  # noqa: E402 -- sibling leaf, see that module
+from verify_stream import (  # noqa: E402 -- sibling leaf
+    enable_line_buffered_output,
+    run_streaming,
+)
 
 
 def _py(*mod_args: str) -> tuple[str, ...]:
@@ -335,6 +304,7 @@ STEPS: tuple[Step, ...] = (
             "--tb=short",
             "-m",
             "repo_scan and not integration and not libabigail and not abicc and not slow",
+            "--collect-mentioning=repo_scan",
             "-n",
             "auto",
             "--dist",
@@ -598,6 +568,7 @@ STEPS: tuple[Step, ...] = (
             # installed; selecting it here too ran it twice wherever the tool
             # is present (tests/test_surface_scope_parity.py on Linux).
             "integration and not libabigail and not abicc and not msvc and not edit_corpus_nightly and not edit_corpus_weekly",
+            "--collect-mentioning=integration",
             "--tb=short",
             "--durations=30",
             "--ignore=tests/test_abi_examples.py",
@@ -654,7 +625,14 @@ STEPS: tuple[Step, ...] = (
         # in the old 3-file list). ABICHECK_MIN_EXECUTED='5' matches the floor
         # ci.yml's libabigail-parity job uses for the same marker-scoped run.
         "libabigail-parity",
-        _py("pytest", "tests/", "-m", "libabigail", "--tb=short"),
+        _py(
+            "pytest",
+            "tests/",
+            "-m",
+            "libabigail",
+            "--collect-mentioning=libabigail",
+            "--tb=short",
+        ),
         frozenset({FULL}),
         env={"ABICHECK_MIN_EXECUTED": "5"},
         precondition=_need_bins("abidiff"),
@@ -666,7 +644,14 @@ STEPS: tuple[Step, ...] = (
         # (tests/test_abicc_parity.py); ABICHECK_MIN_EXECUTED='10' matches
         # ci.yml's abicc-parity job floor.
         "abicc-parity",
-        _py("pytest", "tests/", "-m", "abicc", "--tb=short"),
+        _py(
+            "pytest",
+            "tests/",
+            "-m",
+            "abicc",
+            "--collect-mentioning=abicc",
+            "--tb=short",
+        ),
         frozenset({FULL}),
         env={"ABICHECK_MIN_EXECUTED": "10"},
         precondition=_need_bins("abi-compliance-checker", "abi-compliance-checker.pl"),
@@ -708,6 +693,8 @@ STEPS: tuple[Step, ...] = (
             # prefiltered selection equals the full one.
             "--collect-mentioning=slow",
             "--tb=short",
+            "--durations=25",
+            "--durations-min=1",
             "-n",
             "auto",
             "--dist",
@@ -728,6 +715,8 @@ STEPS: tuple[Step, ...] = (
             "-m",
             "slow",
             "--tb=short",
+            "--durations=25",
+            "--durations-min=1",
             "-q",
             "-r",
             "fE",
@@ -933,7 +922,7 @@ def run_step(step: Step, junit_dir: str | None = None) -> dict[str, object]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    _enable_line_buffered_output()
+    enable_line_buffered_output()
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

@@ -78,28 +78,28 @@ def _surface(value: str) -> SourceAbiSurface:
     )
 
 
-_CASES = [
-    (old, new, style, names)
-    for old, new in itertools.product(_default_lists(_ARITY), repeat=2)
-    for style in ("clang", "castxml")
-    # castxml keys by name: the new side may rename or unname its parameters.
-    for names in (
-        (_ABC,) if style == "clang" else (_ABC, ("x", "y", "z"), ("", "", ""))
-    )
+_DEFAULT_LISTS = _default_lists(_ARITY)
+# CastXML keys by name: the new side may rename or unname its parameters.
+_SPELLINGS = [
+    ("clang", _ABC),
+    ("castxml", _ABC),
+    ("castxml", ("x", "y", "z")),
+    ("castxml", ("", "", "")),
 ]
 
 
-@pytest.mark.parametrize(("old", "new", "style", "new_names"), _CASES)
+@pytest.mark.parametrize("old", _DEFAULT_LISTS)
+@pytest.mark.parametrize(("style", "new_names"), _SPELLINGS)
 def test_replay_default_argument_kinds_follow_the_language_rule(
     old: tuple[str | None, ...],
-    new: tuple[str | None, ...],
     style: str,
     new_names: tuple[str, ...],
 ) -> None:
-    changes = diff_source_abi(
-        _surface(_spell(old, style, _ABC)), _surface(_spell(new, style, new_names))
-    )
-    assert {c.kind for c in changes} == _oracle(old, new)
+    for new in _DEFAULT_LISTS:
+        changes = diff_source_abi(
+            _surface(_spell(old, style, _ABC)), _surface(_spell(new, style, new_names))
+        )
+        assert {c.kind for c in changes} == _oracle(old, new), new
 
 
 def test_the_two_kinds_carry_the_meaning_of_the_edit() -> None:
@@ -109,7 +109,10 @@ def test_the_two_kinds_carry_the_meaning_of_the_edit() -> None:
 
 def test_the_domain_covers_add_change_remove_and_rename() -> None:
     """Vacuity guard: each outcome of the oracle occurs in the domain."""
-    seen = {frozenset(_oracle(o, n)) for o, n, _, _ in _CASES}
+    seen = {
+        frozenset(_oracle(old, new))
+        for old, new in itertools.product(_DEFAULT_LISTS, repeat=2)
+    }
     assert frozenset() in seen
     assert frozenset({K.DEFAULT_ARGUMENT_CHANGED}) in seen
     assert frozenset({K.PARAM_DEFAULT_VALUE_REMOVED}) in seen

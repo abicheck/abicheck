@@ -30,7 +30,6 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -44,13 +43,14 @@ from abicheck.policy.binary_gated_contract import (
     OUT_OF_AXIS,
 )
 from tests._abicheck_subprocess import abicheck_command
+from tests._integration_platform import LINUX_ONLY
 
 pytestmark = [
     pytest.mark.integration,
     # REACHED_BINARY_ONLY records what an ELF + DWARF binary-only run produces.
     # On macOS the DWARF stays in the object files unless dsymutil runs, so a
     # binary-only Mach-O run reaches a different set; the table is ELF-specific.
-    pytest.mark.skipif(sys.platform != "linux", reason="ELF + DWARF probe table"),
+    LINUX_ONLY,
 ]
 
 _REPO = Path(__file__).resolve().parent.parent
@@ -547,25 +547,21 @@ class Outcome:
     with_headers: list[dict]
 
 
-@pytest.fixture(scope="module")
-def outcomes(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Outcome]:
+def _probe_outcome(kind: str, root: Path) -> Outcome:
     if shutil.which("g++") is None or shutil.which("castxml") is None:
         pytest.skip("g++ and castxml are required")
-    root = tmp_path_factory.mktemp("binary_gated_probe")
-    results: dict[str, Outcome] = {}
-    for kind, probe in PROBES.items():
-        old, new, old_h, new_h = _materialize(kind, probe, root)
-        results[kind] = Outcome(
-            binary_only=_compare(old, new, root / kind / "b.json", None),
-            with_headers=_compare(
-                old,
-                new,
-                root / kind / "h.json",
-                (old_h, new_h),
-                _rich_args(probe, old, new),
-            ),
-        )
-    return results
+    probe = PROBES[kind]
+    old, new, old_h, new_h = _materialize(kind, probe, root)
+    return Outcome(
+        binary_only=_compare(old, new, root / kind / "b.json", None),
+        with_headers=_compare(
+            old,
+            new,
+            root / kind / "h.json",
+            (old_h, new_h),
+            _rich_args(probe, old, new),
+        ),
+    )
 
 
 def _of_kind(changes: list[dict], kind: str) -> list[dict]:
@@ -601,16 +597,11 @@ def test_unprobed_ratchet_is_shrink_only() -> None:
 
 
 @pytest.mark.parametrize("kind", sorted(PROBES))
-def test_binary_only_api_breaks_are_binary_gated(
-    kind: str, outcomes: dict[str, Outcome]
-) -> None:
-    """(a) a binary-only run produces no API_BREAK kind the gate does not cover."""
+def test_binary_only_api_breaks_are_binary_gated(kind: str, tmp_path: Path) -> None:
+    """Each probe owns its two compares, shared by all gate assertions."""
+    outcome = _probe_outcome(kind, tmp_path)
     leaked = sorted(
-        {
-            c["kind"]
-            for c in outcomes[kind].binary_only
-            if c["kind"] in _API_BREAK_VALUES
-        }
+        {c["kind"] for c in outcome.binary_only if c["kind"] in _API_BREAK_VALUES}
         - _BINARY_GATED_VALUES
         - {k.value for k in OUT_OF_AXIS}
     )
@@ -619,23 +610,24 @@ def test_binary_only_api_breaks_are_binary_gated(
     )
     kept = [
         c["kind"]
-        for c in outcomes[kind].binary_only
+        for c in outcome.binary_only
         if c.get("compatibility_decision") == "API_BREAK"
     ]
     assert kept == [], f"{kind}: binary-only run kept API_BREAK for {kept}"
+    if kind in _BINARY_GATED_VALUES:
+        _assert_binary_gated(kind, outcome)
+    if kind in _HEADER_GATED_VALUES:
+        _assert_header_gated(kind, outcome)
 
 
-@pytest.mark.parametrize("kind", sorted(k for k in PROBES if k in _BINARY_GATED_VALUES))
-def test_binary_gated_kind_demoted_then_restored(
-    kind: str, outcomes: dict[str, Outcome]
-) -> None:
+def _assert_binary_gated(kind: str, outcome: Outcome) -> None:
     """(b) produced binary-only -> COMPATIBLE_WITH_RISK; with headers -> API_BREAK.
 
     Whether the fixture reaches the kind binary-only is pinned by
     :data:`REACHED_BINARY_ONLY`, so a detector that gains or loses binary
     reach shows up here instead of passing silently.
     """
-    produced = _of_kind(outcomes[kind].binary_only, kind)
+    produced = _of_kind(outcome.binary_only, kind)
     assert bool(produced) == (kind in REACHED_BINARY_ONLY), (
         f"{kind}: binary-only reach changed; update REACHED_BINARY_ONLY "
         f"(and the known-gaps record) after checking the gate still holds"
@@ -645,22 +637,19 @@ def test_binary_gated_kind_demoted_then_restored(
             "COMPATIBLE_WITH_RISK"
         }
         assert {c["modulation_rule"] for c in produced} == {"binary_gated_api_break"}
-    with_headers = _of_kind(outcomes[kind].with_headers, kind)
+    with_headers = _of_kind(outcome.with_headers, kind)
     assert with_headers, f"{kind}: fixture is not a trigger even with headers"
     assert {c["compatibility_decision"] for c in with_headers} == {"API_BREAK"}
 
 
-@pytest.mark.parametrize("kind", sorted(k for k in PROBES if k in _HEADER_GATED_VALUES))
-def test_header_gated_kind_absent_binary_only(
-    kind: str, outcomes: dict[str, Outcome]
-) -> None:
+def _assert_header_gated(kind: str, outcome: Outcome) -> None:
     """A HEADER_OR_SOURCE_GATED kind is not produced binary-only; the fixture is a real trigger."""
-    assert _of_kind(outcomes[kind].binary_only, kind) == []
+    assert _of_kind(outcome.binary_only, kind) == []
     if PROBES[kind].header_reaches:
         surviving, decision = _SURVIVING_KIND.get(kind, (kind, "API_BREAK"))
         if surviving != kind:
-            assert _of_kind(outcomes[kind].with_headers, kind) == []
+            assert _of_kind(outcome.with_headers, kind) == []
         assert {
             c["compatibility_decision"]
-            for c in _of_kind(outcomes[kind].with_headers, surviving)
+            for c in _of_kind(outcome.with_headers, surviving)
         } == {decision}

@@ -196,6 +196,7 @@ _TOOLS = ("abidiff", "abi-dumper", "abi-compliance-checker", "gcc", "readelf")
 
 
 @pytest.mark.integration
+@pytest.mark.abicc
 @pytest.mark.skipif(
     any(shutil.which(t) is None for t in _TOOLS),
     reason="needs abidiff, abi-dumper, ABICC, gcc",

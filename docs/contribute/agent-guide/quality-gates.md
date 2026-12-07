@@ -390,7 +390,7 @@ Several mechanisms guard test quality so coverage can't be "filled" without veri
   for absent.
 
 - **Test redundancy report** — `scripts/test_redundancy.py` (report only, not a gate;
-  `.github/workflows/test-redundancy.yml`, manual). Reads the per-test coverage contexts
+  `.github/workflows/test-unique-coverage.yml`, manual). Reads the per-test coverage contexts
   (`pytest --cov-context=test`) and classifies each test case and function as `unique`,
   `coverage-redundant` (every line it covers is also covered by another test; `subsumed_by`
   names each test that covers all of its lines by itself, and "covered by several tests
@@ -405,21 +405,16 @@ Several mechanisms guard test quality so coverage can't be "filled" without veri
 
 ## Line-coverage floor
 
-The `pr` profile's `unit-pr` step (`scripts/verify.py`) enforces a **95%**
-line+branch coverage floor (`--cov-fail-under=80`) — the `fast` profile does
-not, since it's the everyday inner loop and deliberately skips coverage
-instrumentation. This floor applies **only on the canonical Linux/Python-3.13
-unit-test lane** in `.github/workflows/ci.yml` — that's where the full unit
-suite runs under coverage. In CI that lane runs as three concurrent
-`pytest --shard=K/3` jobs (`tests/pytest_shards.py`: whole files, balanced by
-test count) that only collect coverage data; `unit-tests-coverage` combines
-them and enforces the floor once. Locally, `verify.py`'s `unit-pr` step runs
-the same selection unsharded, in one process.
-`python-compat.yml` runs the same full fast suite, uncovered and required (no `continue-on-error`), on
-3.11 (the `requires-python` floor), 3.15 and free-threaded 3.15t on every PR:
-interpreter behavior changes (3.15's `json` serializing a `str` subclass via
-`str()`, 3.15t threads inheriting the parent context) break tests no smoke
-subset selects. 3.12/3.14 keep the wheel-install smoke lane.
+The `pr` profile's `unit-pr` step enforces an **80% line and branch coverage
+floor**. CI collects the same selection on Linux with Python 3.14 in three
+`--collect-partition=K/3` jobs. Recorded durations balance whole test files
+before collection. `unit-tests-coverage` combines the data and enforces the
+floor once. The local `unit-pr` step runs the selection unsharded.
+
+`python-compat.yml` runs the full unit selection without coverage on 3.15 and
+free-threaded 3.15. The wheel-install smoke matrix covers 3.11, 3.12, 3.14,
+and 3.15.
+
 macOS/Windows skip the Linux-only ELF/DWARF parsing tests, which structurally lowers
 their coverage (~93% on macOS), so those lanes run the same tests without the
 fail-under gate — and, since a CI audit found the reports had no reader, without

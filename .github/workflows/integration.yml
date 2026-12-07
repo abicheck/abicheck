@@ -64,7 +64,7 @@ permissions:
 
 jobs:
   integration:
-    name: integration (${{ matrix.os }}${{ matrix.shard && format(', shard {0}/4', matrix.shard) || '' }})
+    name: integration (${{ matrix.os }}, shard ${{ matrix.shard }}/4)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 55
     permissions:
@@ -72,29 +72,10 @@ jobs:
       id-token: write  # Codecov OIDC upload (Linux)
     strategy:
       fail-fast: false
-      # The Linux leg runs as three shards. Its integration step alone measured
-      # 35-38 min of this 40-min budget on main (the job ran 39:29 at #1918,
-      # 38:40 at #1920) before the catalog backend-parity harness added ~95 s
-      # and the leg started being cancelled mid-tail (42012488845, at #1925).
-      # `--shard=K/N` splits the integration tests by whole file, balanced on
-      # their own measured seconds (tests/shard_weights_integration.json; the
-      # unit lane's weights know nothing of integration cost), so each shard
-      # takes about half and the budget has room again. The shards partition
-      # the selection: nothing is dropped and nothing runs twice
-      # (tests/test_pytest_shards.py). The tool-lane tail (libabigail, ABICC,
-      # libz demo) runs on the last shard only, and every shard uploads coverage
-      # under the one Codecov `integration` flag, which merges them.
-      # Two shards stopped fitting by 2026-11 (#2131/#2143/#2146 era): run
-      # 44591446435 measured 90 and 127 worker-minutes of tests per shard
-      # (35:45 wall for shard 2's step, plus its ~2.5-min tool tail), so shard
-      # 2 hit the 40-min cancel on main (44592009546, 44555163422,
-      # 44477956683). A third shard, with weights refreshed from that run's
-      # durations, puts each shard back near 24 min.
-      # Three stopped fitting by 2026-12: run 47512119557 measured 473
-      # worker-minutes (the recorded weights summed to 325), and shard 1 hit
-      # the 47-min step timeout at 94%, as on main (47466023837's sibling at
-      # 06:23). A fourth shard, with weights refreshed from the job logs of
-      # 47466023837, puts each shard near 30 min.
+      # Linux uses four shards, balanced by measured integration durations.
+      # Assign files before collection so each worker only imports its own
+      # shard. The fourth shard also runs the independent parity and demo
+      # steps. Codecov merges every shard under its integration flag.
       matrix:
         include:
           - os: ubuntu-24.04
@@ -105,8 +86,6 @@ jobs:
             shard: 3
           - os: ubuntu-24.04
             shard: 4
-          - os: macos-latest
-          - os: windows-latest
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
@@ -131,9 +110,9 @@ jobs:
         # `collect2: ld returned 1` without it).
         uses: ./.github/actions/install-system-deps
         with:
-          packages: gcc g++ cmake clang clang-19 lld llvm abi-compliance-checker zlib1g-dev curl ca-certificates gcc-multilib g++-multilib libc6-dev-i386 libc6-x32 libx32gcc-13-dev libx32stdc++-13-dev gcc-14-multilib g++-14-multilib lib32gcc-14-dev libx32gcc-14-dev libx32stdc++-14-dev libc++-dev libc++abi-dev
+          packages: gcc g++ cmake clang clang-19 lld llvm zlib1g-dev curl ca-certificates gcc-multilib g++-multilib libc6-dev-i386 libc6-x32 libx32gcc-13-dev libx32stdc++-13-dev gcc-14-multilib g++-14-multilib lib32gcc-14-dev libx32gcc-14-dev libx32stdc++-14-dev libc++-dev libc++abi-dev ${{ matrix.shard == 4 && 'abi-compliance-checker abi-dumper' || '' }}
       - name: Install abidiff (Linux)
-        if: runner.os == 'Linux'
+        if: matrix.shard == 4
         # Spelled `abigail-tools` on some releases, `libabigail-tools` on
         # others -- its own either/or step because the package list above
         # cannot express an alternative. If neither lands, the
@@ -142,29 +121,12 @@ jobs:
       - name: Set up pinned CastXML (Linux)
         if: runner.os == 'Linux'
         uses: ./.github/actions/setup-castxml
-      - name: Install system deps (macOS)
-        if: runner.os == 'macOS'
-        run: brew install cmake
-      - name: Set up MSVC developer environment (cl.exe on PATH)
-        # Example cases that build through CMake run CMake's compiler sanity
-        # check against cl.exe, which needs vcvarsall's environment; the msvc
-        # step below needs the same.
-        if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756  # v1
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: '3.14'
           cache: 'pip'
       - name: Install package
         run: pip install -e ".[dev]"
-      - name: Verify default CastXML dependency (macOS/Windows)
-        if: runner.os != 'Linux'
-        shell: bash
-        run: |
-          case "$(castxml --version 2>&1)" in
-            "castxml version 0.8.0"*) ;;
-            *) echo "::error::unexpected castxml version"; castxml --version 2>&1; exit 1 ;;
-          esac
       - name: Build the native GCC header plugin (Linux)
         if: runner.os == 'Linux'
         # The edit corpus dumps its headers lane with castxml, clang and the
@@ -202,7 +164,7 @@ jobs:
           ABICHECK_EDIT_CORPUS_SAMPLE: ${{ github.event_name == 'pull_request' }}
           # Linux's ELF integration count is known (~900), so it gets a real
           # floor; the step's own default is the host-agnostic '1'. Each shard
-          # runs about half, still far above it.
+          # runs enough tests to set a higher floor.
           ABICHECK_MIN_EXECUTED: '20'
           # Recorded per test so the shard weights can be refreshed from the
           # artifact below (tests/pytest_shards.py's docstring).
@@ -210,14 +172,14 @@ jobs:
           # The edit corpus's PR tier writes one coverage record per cell
           # (abiforge/coverage.py); the next step reports them.
           ABICHECK_EDIT_CORPUS_COVERAGE_DIR: edit-corpus-coverage
-          PYTEST_ADDOPTS: -n auto --dist worksteal --shard=${{ matrix.shard }}/4 --shard-weights=tests/shard_weights_integration.json --cov=abicheck --cov-report=xml:coverage-integration.xml -v -o faulthandler_timeout=420
+          PYTEST_ADDOPTS: -n auto --dist worksteal --collect-partition=${{ matrix.shard }}/4 --shard-weights=tests/shard_weights_integration.json --cov=abicheck --cov-report=xml:coverage-integration.xml -v -o faulthandler_timeout=420
           SHARD: ${{ matrix.shard }}
         run: |
           # The shard marker is written here, once the test command has
           # returned (passed or failed), and never by a later step: a step the
           # timeout kills also reports `failure`, so a follow-up step could not
           # tell an interrupted shard from a finished one. The floor job judges
-          # a run only when all three markers exist.
+          # a run only when all four markers exist.
           # The tests run niced: with every core busy compiling, the runner
           # agent can miss its heartbeat, and GitHub then drops the runner --
           # the job is cancelled past both timeouts and its log is lost
@@ -240,11 +202,19 @@ jobs:
             done ) &
           monitor=$!
           rc=0
-          nice -n 10 setsid --wait python scripts/verify.py --profile full --only integration --require-complete || rc=$?
+          nice -n 10 setsid --wait python scripts/verify.py --profile full --only integration --require-complete --junit-dir . || rc=$?
           kill "$monitor" 2>/dev/null || true
           mkdir -p edit-corpus-coverage
           : > "edit-corpus-coverage/shard-${SHARD}.done"
           exit "$rc"
+      - name: Upload edit corpus coverage records
+        if: (success() || failure()) && runner.os == 'Linux'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: edit-corpus-coverage-shard${{ matrix.shard }}
+          path: edit-corpus-coverage
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Edit corpus coverage (Linux)
         # ChangeKinds this shard's corpus cells verified and the language space
         # they ran, in the step summary. Reported only: the `pr` verified floor
@@ -261,56 +231,15 @@ jobs:
               --title "Edit corpus PR-tier coverage (shard ${SHARD}/4)" \
               --summary "$GITHUB_STEP_SUMMARY"
           fi
-      - name: Upload edit corpus coverage records
-        if: (success() || failure()) && runner.os == 'Linux'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
-        with:
-          name: edit-corpus-coverage-shard${{ matrix.shard }}
-          path: edit-corpus-coverage
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Upload integration-durations artifact
+      - name: Upload integration durations and test results
         if: ${{ always() && runner.os == 'Linux' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: integration-durations-shard${{ matrix.shard }}
-          path: integration-durations-shard${{ matrix.shard }}.json
+          path: |
+            integration-durations-shard${{ matrix.shard }}.json
+            test-results-integration.xml
           if-no-files-found: ignore
-      - name: Integration tests (macOS/Windows)
-        if: (success() || failure()) && runner.os != 'Linux'
-        env:
-          # Only PRs use the representative default-corpus matrix.
-          ABICHECK_EDIT_CORPUS_SAMPLE: ${{ github.event_name == 'pull_request' }}
-          ABICHECK_DURATIONS_JSON: integration-durations-platform.json
-          # The Mach-O/PE subset counts are not pinned, so the step default
-          # "> 0" floor catches a missing toolchain without platform guesswork.
-          # `-v` names each test as it finishes: verify.py streams it, so a
-          # stalled or cancelled leg still shows which tests were running.
-          #
-          # Windows: 8 workers on the 4-vCPU runner. Its tests mostly wait on
-          # castxml/compiler subprocesses (Windows process start is the cost),
-          # not on the CPU.
-          PYTEST_ADDOPTS: -n ${{ runner.os == 'Windows' && '8' || 'auto' }} --dist worksteal -v
-        run: python scripts/verify.py --profile full --only integration --require-complete
-      - name: Upload platform integration durations
-        if: always() && runner.os != 'Linux'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
-        with:
-          name: integration-durations-${{ runner.os }}
-          path: integration-durations-platform.json
-          if-no-files-found: ignore
-      - name: Native PE/Mach-O compare workflows
-        # Formerly the `cross-platform-e2e` job. Apple clang -> .dylib,
-        # MinGW gcc -> .dll, then `abicheck compare` on them.
-        if: (success() || failure()) && runner.os != 'Linux'
-        run: python scripts/verify.py --profile full --only native-compare --require-complete
-      - name: MSVC + PDB end-to-end
-        # Formerly the `windows-msvc` job, and still informational: the
-        # pure-Python PDB parser is maturing on real MSVC output, so a failure
-        # here is reported without failing the leg.
-        if: (success() || failure()) && runner.os == 'Windows'
-        continue-on-error: true
-        run: python scripts/verify.py --profile full --only msvc --require-complete
       - name: libabigail parity
         # Marker-scoped, and the step sets its own ABICHECK_MIN_EXECUTED.
         # This tail (libabigail, ABICC, libz demo) runs on one Linux shard (the last).
@@ -336,6 +265,79 @@ jobs:
           flags: integration
           fail_ci_if_error: false
 
+  integration-native:
+    name: integration (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - name: Install system deps (macOS)
+        if: runner.os == 'macOS'
+        run: brew install cmake
+      - name: Set up MSVC developer environment (cl.exe on PATH)
+        # Example cases that build through CMake run CMake's compiler sanity
+        # check against cl.exe, which needs vcvarsall's environment; the msvc
+        # step below needs the same.
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756  # v1
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: '3.14'
+          cache: 'pip'
+      - name: Install package
+        run: pip install -e ".[dev]"
+      - name: Verify default CastXML dependency (macOS/Windows)
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          case "$(castxml --version 2>&1)" in
+            "castxml version 0.8.0"*) ;;
+            *) echo "::error::unexpected castxml version"; castxml --version 2>&1; exit 1 ;;
+          esac
+      - name: Integration tests (macOS/Windows)
+        if: (success() || failure()) && runner.os != 'Linux'
+        env:
+          # Only PRs use the representative default-corpus matrix.
+          ABICHECK_EDIT_CORPUS_SAMPLE: ${{ github.event_name == 'pull_request' }}
+          ABICHECK_DURATIONS_JSON: integration-durations-platform.json
+          # The Mach-O/PE subset counts are not pinned, so the step default
+          # "> 0" floor catches a missing toolchain without platform guesswork.
+          # `-v` names each test as it finishes: verify.py streams it, so a
+          # stalled or cancelled leg still shows which tests were running.
+          #
+          # Windows: 8 workers on the 4-vCPU runner. Its tests mostly wait on
+          # castxml/compiler subprocesses (Windows process start is the cost),
+          # not on the CPU.
+          PYTEST_ADDOPTS: -n ${{ runner.os == 'Windows' && '8' || 'auto' }} --dist worksteal -v
+        run: python scripts/verify.py --profile full --only integration --require-complete --junit-dir .
+      - name: Upload platform integration durations and test results
+        if: always() && runner.os != 'Linux'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: integration-durations-${{ runner.os }}
+          path: |
+            integration-durations-platform.json
+            test-results-integration.xml
+          if-no-files-found: ignore
+      - name: Native PE/Mach-O compare workflows
+        # Formerly the `cross-platform-e2e` job. Apple clang -> .dylib,
+        # MinGW gcc -> .dll, then `abicheck compare` on them.
+        if: (success() || failure()) && runner.os != 'Linux'
+        run: python scripts/verify.py --profile full --only native-compare --require-complete
+      - name: MSVC + PDB end-to-end
+        # Formerly the `windows-msvc` job, and still informational: the
+        # pure-Python PDB parser is maturing on real MSVC output, so a failure
+        # here is reported without failing the leg.
+        if: (success() || failure()) && runner.os == 'Windows'
+        continue-on-error: true
+        run: python scripts/verify.py --profile full --only msvc --require-complete
+
   edit-corpus-coverage:
     # The PR tier's verified ChangeKind floor (abiforge/coverage_ledger.json),
     # held over all Linux shards' corpus records merged. Judged only when all
@@ -343,8 +345,8 @@ jobs:
     # so a cancelled run is never judged; no records at all fail the job.
     name: edit corpus coverage floor
     needs: integration
-    # A cancelled non-Linux leg can coexist with three complete Linux receipts.
-    # The shard markers below determine whether the corpus is complete.
+    # Only the Linux job publishes corpus receipts. Native integration checks
+    # have their own result and can finish independently of this gate.
     if: always() && !cancelled() && needs.integration.result != 'skipped'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -370,17 +372,20 @@ jobs:
         run: |
           set -euo pipefail
           # needs.integration.result reads `failure` when one matrix leg failed
-          # and another was cancelled; judge only a run whose three Linux shards
+          # and another was cancelled; judge only a run whose four Linux shards
           # all finished their integration step.
-          # (No artifact at all leaves no directory: find fails, count is 0.)
-          # $(( )) strips the leading blanks BSD `wc -l` pads its count with.
-          done_shards=$(( $({ find edit-corpus-coverage -name 'shard-*.done' 2>/dev/null || true; } | wc -l) ))
+          done_shards=0
+          for shard in 1 2 3 4; do
+            if [ -f "edit-corpus-coverage/edit-corpus-coverage-shard$shard/shard-$shard.done" ]; then
+              done_shards=$((done_shards + 1))
+            fi
+          done
           if [ "$done_shards" -lt 4 ]; then
             echo "::notice::only ${done_shards} of 4 Linux shards finished (cancelled run); the PR-tier floor is not judged"
             exit 0
           fi
           # A shard whose test files hold no corpus cells uploads no records; the
-          # pair of shards must still have recorded the PR tier somewhere.
+          # full run must still have recorded the PR tier somewhere.
           if [ -z "$(find edit-corpus-coverage -name '*.json' -print -quit 2>/dev/null)" ]; then
             echo "::error::no Linux shard uploaded edit corpus coverage records"
             exit 1

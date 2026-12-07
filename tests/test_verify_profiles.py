@@ -59,7 +59,7 @@ def _step(name: str) -> Any:
 def test_importing_verify_does_not_reconfigure_stdout_or_stderr() -> None:
     """Finding 5 (CodeRabbit review, fresh evidence): reconfiguring
     stdout/stderr for line-buffering must be a `main()`-time action (via
-    `_enable_line_buffered_output`), never a module-import-time side
+    `enable_line_buffered_output`), never a module-import-time side
     effect -- otherwise a test or another script merely importing
     `scripts.verify` (exactly what this test file's own module-loading
     block above does) would have ITS OWN stdout/stderr silently
@@ -323,7 +323,11 @@ def test_integration_workflow_steps_fail_on_a_skip() -> None:
     step there passes --require-complete; demo-libz (formerly ci.yml's e2e
     job) runs on the Linux leg and has no inline copy left anywhere."""
     workflow = _yaml_fast.safe_load(_read(".github/workflows/integration.yml"))
-    runs = [st.get("run", "") for st in workflow["jobs"]["integration"]["steps"]]
+    runs = [
+        step.get("run", "")
+        for job_name in ("integration", "integration-native")
+        for step in workflow["jobs"][job_name]["steps"]
+    ]
     verify_runs = [r for r in runs if "scripts/verify.py" in r]
     assert any("--only demo-libz" in r for r in verify_runs), verify_runs
     assert verify_runs and all("--require-complete" in r for r in verify_runs), (
@@ -546,7 +550,7 @@ def test_ci_canonical_unit_lane_matches_verify_pr_profile() -> None:
 
 
 def test_ci_shards_cover_the_whole_canonical_selection() -> None:
-    """Every shard index 1..N is a matrix leg, each leg passes `--shard=K/N`
+    """Every shard index 1..N is a matrix leg, each leg passes `--collect-partition=K/N`
     with the same N, and the fan-in job checks it received N data files --
     a missing leg must not quietly shrink the measured selection."""
     pytest.importorskip("yaml")
@@ -556,7 +560,7 @@ def test_ci_shards_cover_the_whole_canonical_selection() -> None:
     total = len(shards)
     assert sorted(shards) == list(range(1, total + 1))
     run = " ".join(str(step.get("run", "")) for step in job["steps"])
-    assert f"--shard=${{{{ matrix.shard }}}}/{total}" in run
+    assert f"--collect-partition=${{{{ matrix.shard }}}}/{total}" in run
     fan_in = " ".join(
         str(step.get("run", ""))
         for step in workflow["jobs"]["unit-tests-coverage"]["steps"]
@@ -1111,7 +1115,9 @@ def test_integration_linux_leg_is_sharded_without_dropping_a_lane() -> None:
     assert all("shard" not in e for e in entries if not e["os"].startswith("ubuntu"))
     steps = {st.get("name"): st for st in job["steps"]}
     addopts = steps["Integration tests (Linux, with coverage)"]["env"]["PYTEST_ADDOPTS"]
-    assert f"--shard=${{{{ matrix.shard }}}}/{len(linux)}" in addopts, addopts
+    assert f"--collect-partition=${{{{ matrix.shard }}}}/{len(linux)}" in addopts, (
+        addopts
+    )
     weights = re.search(r"--shard-weights=(\S+)", addopts)
     assert weights and (ROOT / weights.group(1)).is_file(), addopts
     for name, lane in (

@@ -362,13 +362,19 @@ def measure_budgets(
                     key = f"repeats:{budgeted_name(row.function)}"
                     figures[key] = max(figures[key], row.wasted)
                 old, new = build(n, f"{tag}_spawn_{mode}_{workload}_{n}_")
-                spawns = count_subprocess_spawns(lambda: compare(old, new, **kwargs))
-                figures["subprocess_spawns"] = max(figures["subprocess_spawns"], spawns)
-                old, new = build(n, f"{tag}_decl_{mode}_{workload}_{n}_")
                 decls = _declaration_count(old, new)
-                for name, calls in _profile_named_calls(
-                    lambda: compare(old, new, **kwargs), PER_DECL_FUNCTIONS
-                ).items():
+                counts: dict[str, int] = {}
+
+                def profile_compare() -> None:
+                    counts.update(
+                        _profile_named_calls(
+                            lambda: compare(old, new, **kwargs), PER_DECL_FUNCTIONS
+                        )
+                    )
+
+                spawns = count_subprocess_spawns(profile_compare)
+                figures["subprocess_spawns"] = max(figures["subprocess_spawns"], spawns)
+                for name, calls in counts.items():
                     key = f"per_decl_x10:{name}"
                     figures[key] = max(figures[key], -(-calls * 10 // decls))
         out[mode] = figures
