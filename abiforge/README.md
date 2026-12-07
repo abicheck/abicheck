@@ -760,6 +760,48 @@ python -m abiforge.run.compiler_stack_options /tmp/stack-options-compact.json --
 python -m abiforge.run.compiler_stack_options /tmp/stack-options-artifacts.json --artifacts
 ```
 
+### GCC x86-64 call frames and bridge helpers
+
+The 1,113-profile GCC 14.2.0 reference covers six x86-64 C11 option
+families. Its 729-profile grid uses the default and both spellings of
+outgoing argument accumulation, push arguments, MS-to-SysV save and restore
+helpers, stack argument probes, general frame-pointer omission, and
+leaf-only frame-pointer omission. Each family also runs in both conflicting
+orders across all explicit selections of the other five families, adding
+384 profiles.
+
+Disassembly distinguishes six pushes for the two calls with nine arguments
+from six writes into outgoing stack slots. With `-fno-omit-frame-pointer`
+and `-momit-leaf-frame-pointer`, the caller retains its frame pointer and
+the leaf omits it. The MS-to-SysV bridge saves registers inline by default.
+With `-mcall-ms2sysv-xlogues`, the object references save and restore
+helpers that GNU ld resolves from libgcc. The frozen client verifies
+the complete contents of XMM6 and XMM15 and the RDI and RSI markers
+across the bridge. It also verifies the nine-argument calls, the leaf,
+and the large stack frame.
+
+All 1,113 profiles compile. The 435 profiles with stack argument probing
+leave `___chkstk_ms` unresolved under the Linux x86-64 link, which requires
+definitions for every symbol. In 177 of those profiles GCC warns when
+accumulation was explicitly disabled and then enables it. The other 678
+profiles link and run. The client sees the record swap in every linked
+profile and AbiCheck reports both moved fields. Public comparisons of the
+same layout return `NO_CHANGE` across outgoing argument policies and
+across inline and libgcc bridge saves. Changing the layout with bridge
+helpers enabled returns `BREAKING`.
+
+Forty-eight independently rebuilt profiles preserve the GCC settings and
+warnings, exact ELF, frame and helper evidence, link outcomes, client
+results and checker findings. Twenty-two suffice for the artifacts and
+outcomes alone. Both schedules match every reference row and every
+representative has a distinct observation within its projection.
+
+```sh
+python -m abiforge.run.compiler_call_frames /tmp/call-frames-full.json
+python -m abiforge.run.compiler_call_frames /tmp/call-frames-compact.json --compact
+python -m abiforge.run.compiler_call_frames /tmp/call-frames-artifacts.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -1713,8 +1755,10 @@ queries, and 1,462 unresolved spellings. Adding `--x86-addressing` reports
 unresolved spellings. Adding `--code-models` reports 413 spellings with
 fixture evidence, 18 terminal queries, and 1,458 unresolved spellings.
 Adding `--stack-options` reports 418 spellings with fixture evidence, 18
-terminal queries, and 1,453 unresolved spellings. Each measurement applies
-to its fixture and concrete flag values.
+terminal queries, and 1,453 unresolved spellings. Adding `--call-frames`
+reports 423 spellings with fixture evidence, 18 terminal queries, and
+1,448 unresolved spellings. Each measurement applies to its fixture and
+concrete flag values.
 
 ### Frozen source clients on Linux
 

@@ -24,6 +24,7 @@ from abiforge.run.compiler_allocation_diagnostics import (
 from abiforge.run.compiler_assembler_locations import (
     replay as replay_assembler_locations,
 )
+from abiforge.run.compiler_call_frames import replay as replay_call_frames
 from abiforge.run.compiler_code_models import replay as replay_code_models
 from abiforge.run.compiler_cxx_dialects import replay as replay_cxx_dialects
 from abiforge.run.compiler_cxx_features import replay_grammar, replay_permissive
@@ -307,6 +308,7 @@ def run_inventory(
     x86_addressing: bool = False,
     code_models: bool = False,
     stack_options: bool = False,
+    call_frames: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -396,6 +398,8 @@ def run_inventory(
         campaigns["gcc-x86-code-models"] = replay_code_models
     if stack_options:
         campaigns["gcc-x86-stack-options"] = replay_stack_options
+    if call_frames:
+        campaigns["gcc-x86-call-frames"] = replay_call_frames
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -624,6 +628,11 @@ def main() -> None:
         action="store_true",
         help="include GCC x86-64 red zone, stack realignment and alignment boundaries",
     )
+    parser.add_argument(
+        "--call-frames",
+        action="store_true",
+        help="include GCC x86-64 argument placement, frame pointers and call helpers",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -668,6 +677,7 @@ def main() -> None:
             x86_addressing=args.x86_addressing,
             code_models=args.code_models,
             stack_options=args.stack_options,
+            call_frames=args.call_frames,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

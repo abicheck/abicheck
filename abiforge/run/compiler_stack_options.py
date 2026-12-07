@@ -158,17 +158,23 @@ def _observe_settings(work: Path, cc: str, profile: Profile) -> dict[str, str]:
     return settings
 
 
-def _frame_operations(path: Path, profile: Profile) -> dict[str, dict[str, Any]]:
+def disassembled_functions(path: Path, names: tuple[str, ...]) -> dict[str, list[str]]:
     dump = run(["objdump", "-d", "--no-show-raw-insn", path], path.parent)
-    bodies: dict[str, list[str]] = {name: [] for name in _PROBES}
+    bodies: dict[str, list[str]] = {name: [] for name in names}
     current: list[str] | None = None
     for line in dump.stdout.splitlines():
         if label := _LABEL.fullmatch(line):
             current = bodies.get(label[1])
         elif current is not None and (instruction := _INSTRUCTION.match(line)):
             current.append(instruction[1].strip())
+    if dump.stderr or not all(bodies.values()):
+        raise ValueError(f"{path}: incomplete disassembly for {names}")
+    return bodies
+
+
+def _frame_operations(path: Path, profile: Profile) -> dict[str, dict[str, Any]]:
     frames = {}
-    for name, body in bodies.items():
+    for name, body in disassembled_functions(path, _PROBES).items():
         allocations = [
             int(op[1], 16) for line in body if (op := _ALLOCATION.match(line))
         ]
@@ -178,7 +184,7 @@ def _frame_operations(path: Path, profile: Profile) -> dict[str, dict[str, Any]]
             if (op := _ALIGNMENT.match(line))
         ]
         below_rsp = sum(bool(_BELOW_RSP.search(line)) for line in body)
-        if not body or dump.stderr or (not profile.red_zone_enabled and below_rsp):
+        if not profile.red_zone_enabled and below_rsp:
             raise ValueError(f"{path}: unexpected stack instructions in {name}")
         frames[name] = {
             "stack_allocations": allocations,
