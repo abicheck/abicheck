@@ -16,13 +16,13 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 ## Headline
 
 - Total kinds: **453**
-- Kinds with at least one real source: **242**
+- Kinds with at least one real source: **247**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **312**
-- Kinds per source: catalog 159, field_shapes 9, integration 142
+- Kinds per source: catalog 159, field_shapes 9, integration 150
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
-| L0 | 140 | 63 |
+| L0 | 140 | 58 |
 | L1 | 67 | 7 |
 | L2 | 85 | 36 |
 | L3 | 16 | 5 |
@@ -36,9 +36,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 |---|---|---|
 | `consumer_required_symbol_removed` | BREAKING | L0 |
 | `elf_abi_flags_changed` | BREAKING | L0 |
-| `elf_class_changed` | BREAKING | L0 |
 | `elf_endianness_changed` | BREAKING | L0 |
-| `elf_machine_changed` | BREAKING | L0 |
 | `kabi_symbol_removed` | BREAKING | L0 |
 | `macho_cpu_type_changed` | BREAKING | L0 |
 | `macho_filetype_changed` | BREAKING | L0 |
@@ -54,6 +52,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `struct_field_type_changed` | BREAKING | L1 |
 | `time64_abi_changed` | BREAKING | L1 |
 | `virtual_base_offset_changed` | BREAKING | L1 |
+| `anon_field_changed` | BREAKING | unmapped |
+| `bundle_library_removed` | BREAKING | unmapped |
 
 ## Tier L0
 
@@ -74,17 +74,17 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `bundle_provider_changed` | RISK | 1 | 0 | 1 |
 | `bundle_soname_skew` | BREAKING | 1 | 0 | 3 |
 | `bundle_unresolved_intra_dependency` | RISK | 0 | 0 | 1 |
-| `cet_protection_improved` | COMPATIBLE | 0 | 0 | 0 |
+| `cet_protection_improved` | COMPATIBLE | 0 | 0 | 2 |
 | `cet_protection_weakened` | RISK | 1 | 0 | 0 |
 | `consumer_required_symbol_removed` | BREAKING | 0 | 0 | 0 |
 | `dt_relr_introduced` | RISK | 0 | 0 | 0 |
 | `dt_relr_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `dynamic_loading_flags_changed` | RISK | 0 | 0 | 0 |
 | `elf_abi_flags_changed` | BREAKING | 0 | 0 | 0 |
-| `elf_class_changed` | BREAKING | 0 | 0 | 0 |
+| `elf_class_changed` | BREAKING | 0 | 0 | 1 |
 | `elf_endianness_changed` | BREAKING | 0 | 0 | 0 |
-| `elf_init_fini_changed` | RISK | 0 | 0 | 0 |
-| `elf_machine_changed` | BREAKING | 0 | 0 | 0 |
+| `elf_init_fini_changed` | RISK | 0 | 0 | 1 |
+| `elf_machine_changed` | BREAKING | 0 | 0 | 1 |
 | `elf_osabi_changed` | RISK | 0 | 0 | 0 |
 | `executable_stack_removed` | COMPATIBLE | 2 | 0 | 0 |
 | `exported_object_alignment_reduced` | RISK | 0 | 0 | 6 |
@@ -100,7 +100,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `glibcxx_dual_abi_flip_detected` | COMPATIBLE | 1 | 0 | 0 |
 | `hash_style_removed` | RISK | 0 | 0 | 0 |
 | `ifunc_introduced` | COMPATIBLE | 1 | 0 | 1 |
-| `imported_symbol_added` | RISK | 0 | 0 | 0 |
+| `imported_symbol_added` | RISK | 0 | 0 | 1 |
 | `imported_symbol_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `imported_symbol_unprovided` | BREAKING | 0 | 0 | 1 |
 | `inline_namespace_moved` | BREAKING | 1 | 0 | 1 |
@@ -118,7 +118,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `macho_reexport_changed` | RISK | 0 | 0 | 0 |
 | `macos_deployment_target_raised` | RISK | 0 | 0 | 0 |
 | `musllinux_glibc_dependency_detected` | BREAKING | 0 | 0 | 0 |
-| `needed_added` | COMPATIBLE | 1 | 0 | 0 |
+| `needed_added` | COMPATIBLE | 1 | 0 | 2 |
 | `needed_order_changed` | RISK | 0 | 0 | 0 |
 | `needed_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `numpy_abi_major_incompatible` | BREAKING | 0 | 0 | 1 |
@@ -143,7 +143,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `rpath_type_changed` | RISK | 0 | 0 | 0 |
 | `rtti_inheritance_changed` | BREAKING | 0 | 0 | 2 |
 | `runpath_changed` | COMPATIBLE | 2 | 0 | 0 |
-| `runtime_floor_raised` | RISK | 1 | 0 | 0 |
+| `runtime_floor_raised` | RISK | 1 | 0 | 3 |
 | `runtime_symbol_provider_changed` | RISK | 0 | 0 | 0 |
 | `runtime_weak_resolution_changed` | RISK | 0 | 0 | 0 |
 | `sanitizer_runtime_required` | BREAKING | 0 | 0 | 5 |
@@ -174,7 +174,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `symbol_version_defined_added` | COMPATIBLE | 1 | 0 | 0 |
 | `symbol_version_defined_removed` | BREAKING | 0 | 0 | 0 |
 | `symbol_version_node_removed` | BREAKING | 3 | 0 | 0 |
-| `symbol_version_required_added` | RISK | 1 | 0 | 0 |
+| `symbol_version_required_added` | RISK | 1 | 0 | 1 |
 | `symbolic_binding_mode_changed` | RISK | 0 | 0 | 0 |
 | `tag_type_renamed` | API_BREAK | 1 | 0 | 0 |
 | `target_isa_changed` | RISK | 0 | 0 | 1 |
@@ -254,7 +254,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_became_opaque` | BREAKING | 1 | 0 | 0 |
 | `type_field_added` | BREAKING | 2 | 0 | 0 |
 | `type_field_added_compatible` | COMPATIBLE | 1 | 0 | 1 |
-| `type_field_offset_changed` | BREAKING | 6 | 0 | 4 |
+| `type_field_offset_changed` | BREAKING | 6 | 0 | 22 |
 | `type_field_type_changed` | BREAKING | 3 | 0 | 5 |
 | `type_kind_changed` | BREAKING | 1 | 0 | 0 |
 | `type_removed` | API_BREAK | 5 | 1 | 3 |
