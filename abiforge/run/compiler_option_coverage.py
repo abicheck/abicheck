@@ -36,6 +36,8 @@ from abiforge.run.compiler_pic_pie import replay as replay_pic_pie
 from abiforge.run.compiler_plt_binding import replay as replay_plt_binding
 from abiforge.run.compiler_sections import replay as replay_sections
 from abiforge.run.compiler_sysroot_options import replay as replay_sysroots
+from abiforge.run.compiler_tls import replay as replay_tls
+from abiforge.run.compiler_tls_init import replay as replay_tls_init
 from abiforge.run.gcc_abi_version_values import replay as replay_abi_values
 from abiforge.run.inline_storage_options import replay as replay_inline_storage
 from abiforge.run.machine_abi_options import replay as replay_machine_abi
@@ -221,6 +223,8 @@ def run_inventory(
     lto: bool = False,
     lto_parameters: bool = False,
     lto_diagnostics: bool = False,
+    tls: bool = False,
+    tls_init: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -264,6 +268,10 @@ def run_inventory(
         campaigns["gcc-lto-parameters"] = replay_lto_parameters
     if lto_diagnostics:
         campaigns["gcc-lto-diagnostics"] = replay_lto_diagnostics
+    if tls:
+        campaigns["gcc-tls"] = replay_tls
+    if tls_init:
+        campaigns["gcc-tls-init"] = replay_tls_init
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -382,6 +390,16 @@ def main() -> None:
         action="store_true",
         help="include GCC LTO phase reports and ordered type mismatch diagnostics",
     )
+    parser.add_argument(
+        "--tls",
+        action="store_true",
+        help="include GCC x86-64 thread-local storage models and loader behavior",
+    )
+    parser.add_argument(
+        "--tls-init",
+        action="store_true",
+        help="include the GCC C++ external TLS initialization switch",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -404,6 +422,8 @@ def main() -> None:
             lto=args.lto,
             lto_parameters=args.lto_parameters,
             lto_diagnostics=args.lto_diagnostics,
+            tls=args.tls,
+            tls_init=args.tls_init,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

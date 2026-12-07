@@ -829,6 +829,66 @@ python -m abiforge.run.compiler_lto_diagnostics /tmp/lto-diagnostics-full.json
 python -m abiforge.run.compiler_lto_diagnostics /tmp/lto-diagnostics-compact.json --compact
 ```
 
+### x86-64 TLS models and late loading
+
+The GCC reference crosses the default and all single and ordered-pair
+selections for four `-ftls-model=` values, two `-mtls-dialect=` values
+and the two forms of `-mtls-direct-seg-refs`. Each of the 425 profiles
+builds one threaded fixture and a second fixture with a 32 KiB TLS
+segment. The runner reads TLS relocations from ELF, including descriptor
+relocations for the module, and inspects FS addressing in the late-load
+object.
+
+The direct executable link succeeds for every profile. The frozen client
+checks addresses and initialized and updated values across three threads.
+For each fixture, 325 profiles produce a shared library and 100 local-exec
+profiles encounter the linker rejection for `R_X86_64_TPOFF32`. The frozen
+client also succeeds for the 325 libraries loaded at startup. The late
+glibc loader admits the 225 dynamic-model profiles and rejects the 100
+initial-exec profiles because the static TLS block cannot accommodate the
+fixture. AbiForge verifies the `DF_STATIC_TLS` change and the loader result
+on the same ELF. The GNU2 profiles also exercise the removal of the
+`__tls_get_addr` import and its dependency.
+
+Ten independently rebuilt profiles reproduce the complete joint
+observation, including both objects, the direct executable, both ELF
+libraries or linker rejections, the client outcomes and the checker
+findings.
+
+```sh
+python -m abiforge.run.compiler_tls /tmp/tls-full.json
+python -m abiforge.run.compiler_tls /tmp/tls-compact.json --compact
+```
+
+### External C++ TLS initialization
+
+The reference crosses a constant-initialized and a dynamically initialized
+provider with five orders of `-fextern-tls-init` and
+`-fno-extern-tls-init` on each build side. The 50 profiles check the
+default, each switch, and both orders for the provider and the client.
+Each client is linked once against the dynamic provider and executed
+against the replacement.
+
+ELF inspection shows the TLS symbol moving from `.tdata` to `.tbss`.
+The checker attributes the added initialization function. The frozen client with the default
+switch imports `_ZTH7cpp_tls` weakly and reads 83 before calling the
+provider's function. With `-fno-extern-tls-init` effective on the client,
+the import is absent and the first read of dynamic TLS in this fixture is
+zero. The subsequent provider call sees 83. The constant-initialized
+replacement gives 83 on the first read under either client setting.
+The binary checker identifies the removed initialization export in the
+dynamic-to-constant direction, while the frozen client's weak import
+allows that replacement to execute in this fixture.
+
+Four independently rebuilt profiles reproduce the exact providers,
+client objects and executables, weak imports, client outcomes and
+directional checker findings.
+
+```sh
+python -m abiforge.run.compiler_tls_init /tmp/tls-init-full.json
+python -m abiforge.run.compiler_tls_init /tmp/tls-init-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -878,8 +938,9 @@ reports 341 spellings with fixture evidence, 18 terminal queries and 1,530
 unresolved spellings. Adding `--lto-parameters` reports 343 spellings with
 fixture evidence, 18 terminal queries and 1,528 unresolved spellings. Adding
 `--lto-diagnostics` reports 347 spellings with fixture evidence, 18 terminal
-queries and 1,524 unresolved spellings. Each measurement applies to its
-fixture and concrete flag values.
+queries and 1,524 unresolved spellings. Adding `--tls` and `--tls-init` reports
+351 spellings with fixture evidence, 18 terminal queries and 1,520 unresolved
+spellings. Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 
