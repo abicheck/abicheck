@@ -23,7 +23,10 @@ from abicheck.storage.snapshot_codec import decode_snapshot, snapshot_to_dict
 _INLINE_KINDS = {ChangeKind.FUNC_BECAME_INLINE, ChangeKind.FUNC_LOST_INLINE}
 
 
-def _snap(producer: str, *, inline: bool, version: str = "1") -> AbiSnapshot:
+def _snap(
+    producer: str, *, inline: bool, version: str = "1", source: str = "clang"
+) -> AbiSnapshot:
+    """*source*: for a hybrid snapshot, the backend the function came from."""
     return AbiSnapshot(
         library="libh.so.1",
         version=version,
@@ -39,6 +42,9 @@ def _snap(producer: str, *, inline: bool, version: str = "1") -> AbiSnapshot:
         ],
         from_headers=True,
         ast_producer=producer,
+        fact_provenance=(
+            {"func:_Z6helperv:visibility": source} if producer == "hybrid" else {}
+        ),
     )
 
 
@@ -51,24 +57,36 @@ def _inline_findings(old: AbiSnapshot, new: AbiSnapshot) -> set[ChangeKind]:
     return {c.kind for c in compare(old, new).changes} & _INLINE_KINDS
 
 
-_PRODUCERS = ("clang", "hybrid", "castxml")
+#: (producer, the hybrid function's source backend): the artifact lives in
+#: clang's fold, so only a clang-produced inline fact is untrustworthy.
+_SOURCES = (
+    ("clang", "clang"),
+    ("hybrid", "clang"),
+    ("hybrid", "castxml"),
+    ("castxml", "castxml"),
+)
 _GENERATIONS = (0, 120, 136, 137, 138)
 
 
 @pytest.mark.parametrize(
-    ("producer", "generation", "stored_is_old"),
-    list(itertools.product(_PRODUCERS, _GENERATIONS, (True, False))),
+    ("producer", "source", "generation", "stored_is_old"),
+    [
+        (p, s, g, o)
+        for (p, s), g, o in itertools.product(_SOURCES, _GENERATIONS, (True, False))
+    ],
 )
 def test_stored_generation_decides_whether_inline_is_trusted(
-    producer: str, generation: int, stored_is_old: bool
+    producer: str, source: str, generation: int, stored_is_old: bool
 ) -> None:
     # The stored side carries the pre-137 artifact (non-inline); the fresh
     # dump records the same declaration as inline.
-    stored = _stored(_snap(producer, inline=False), generation)
-    fresh = _snap(producer, inline=True, version="2")
+    stored = _stored(_snap(producer, inline=False, source=source), generation)
+    fresh = _snap(producer, inline=True, version="2", source=source)
     old, new = (stored, fresh) if stored_is_old else (fresh, stored)
-    stale = producer in ("clang", "hybrid") and generation < 137
-    assert ("inline" in stored.stale_fact_families) is stale
+    stale = source == "clang" and generation < 137
+    # A clang snapshot's whole family is stale; a hybrid one keeps the family
+    # and declines only its clang-produced declarations.
+    assert ("inline" in stored.stale_fact_families) is (stale and producer == "clang")
     findings = _inline_findings(old, new)
     if stale:
         assert findings == set()
@@ -80,7 +98,7 @@ def test_stored_generation_decides_whether_inline_is_trusted(
         }
 
 
-@pytest.mark.parametrize("producer", _PRODUCERS)
+@pytest.mark.parametrize("producer", ("clang", "hybrid", "castxml"))
 def test_a_fresh_dump_is_never_stale(producer: str) -> None:
     assert _snap(producer, inline=True).stale_fact_families == frozenset()
 
