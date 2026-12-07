@@ -205,6 +205,38 @@ def _missing_system_include(
     )
 
 
+_STANDARD_INCLUDE = re.compile(r"^\s*#\s*include\s*<([^>]+)>", re.MULTILINE)
+
+
+def _host_cannot_parse_its_standard_headers(
+    backend: HeaderAstBackend, header: Path, scratch: Path
+) -> bool:
+    """Whether *backend* fails on the C++ standard headers *header* includes,
+    parsed alone.
+
+    Asked of the host, not read from the diagnostic: a Windows clang over
+    MinGW's libstdc++ fails inside ``<memory>`` itself, with no missing file
+    to name. When the standard headers alone parse, the case's own failure
+    is a real one.
+    """
+    standard = sorted(
+        {
+            name
+            for name in _STANDARD_INCLUDE.findall(header.read_text(encoding="utf-8"))
+            if name in _CXX_STANDARD_HEADERS and not (header.parent / name).exists()
+        }
+    )
+    if not standard:
+        return False
+    probe = scratch / "standard_headers_only.hpp"
+    probe.write_text("".join(f"#include <{name}>\n" for name in standard))
+    try:
+        _parse(backend, probe, "c++", ExportTable())
+    except SnapshotError:
+        return True
+    return False
+
+
 def _backends() -> list[HeaderAstBackend]:
     found: list[HeaderAstBackend] = []
     if _HAVE_CASTXML:
@@ -243,7 +275,9 @@ def _catalog_headers() -> list[Path]:
 @pytest.mark.parametrize(
     "header", _catalog_headers(), ids=lambda p: f"{p.parent.name}/{p.name}"
 )
-def test_catalog_headers_bind_equivalently(header: Path, isolated_cache: None) -> None:
+def test_catalog_headers_bind_equivalently(
+    header: Path, tmp_path: Path, isolated_cache: None
+) -> None:
     # A header a backend cannot parse on this host (e.g. a C++ standard
     # library header clang cannot find on Windows) has no export-bound parse
     # to compare against; equivalence is checked on every backend that parses.
@@ -252,10 +286,13 @@ def test_catalog_headers_bind_equivalently(header: Path, isolated_cache: None) -
         try:
             _parse(backend, header, None, ExportTable())
         except SnapshotError as exc:
-            # Only clang missing a system include is a host limitation (no
-            # C++ standard library on Windows); any other parse failure is a
-            # regression this test must report.
-            if not _missing_system_include(backend, header, exc):
+            # Only a host that cannot compile the C++ standard library is a
+            # limitation (clang finding none, or failing inside MinGW's);
+            # any other parse failure is a regression this test must report.
+            if not (
+                _missing_system_include(backend, header, exc)
+                or _host_cannot_parse_its_standard_headers(backend, header, tmp_path)
+            ):
                 raise
             continue
         _assert_equivalent(backend, header, None)
@@ -318,3 +355,64 @@ def test_a_mixed_failure_is_not_a_host_limit(tmp_path: Path, stderr: str) -> Non
     clang = SimpleNamespace(name="clang")
     error = SnapshotError(stderr)
     assert not _missing_system_include(clang, tmp_path / "v1.h", error)  # type: ignore[arg-type]
+
+
+class _ProbeBackend:
+    """A backend whose parse fails for the headers named in *failing*."""
+
+    name = "clang"
+
+    def __init__(self, failing: bool) -> None:
+        self.failing = failing
+        self.parsed: list[str] = []
+
+    def parse(self, request: HeaderParseRequest) -> object:
+        text = request.headers[0].read_text(encoding="utf-8")
+        self.parsed.append(text)
+        if self.failing:
+            raise SnapshotError("c++config.h: error: use of undeclared identifier")
+        return object()
+
+
+@pytest.mark.parametrize(
+    ("includes", "ships", "host_fails", "probed", "skips"),
+    [
+        # The standard headers alone fail: the host cannot judge the case.
+        (["memory"], [], True, "#include <memory>\n", True),
+        (
+            ["vector", "memory"],
+            [],
+            True,
+            "#include <memory>\n#include <vector>\n",
+            True,
+        ),
+        # They parse alone: the case's own failure is real.
+        (["memory"], [], False, "#include <memory>\n", False),
+        # No standard header, or one the case ships itself: nothing to blame.
+        (["v1_internal.h"], [], True, None, False),
+        (["vector"], ["vector"], True, None, False),
+        ([], [], True, None, False),
+    ],
+)
+def test_a_host_limit_is_the_standard_headers_failing_alone(
+    tmp_path: Path,
+    includes: list[str],
+    ships: list[str],
+    host_fails: bool,
+    probed: str | None,
+    skips: bool,
+) -> None:
+    case = tmp_path / "case"
+    case.mkdir()
+    for name in ships:
+        (case / name).write_text("")
+    header = case / "v1.h"
+    header.write_text(
+        "".join(f"#include <{name}>\n" for name in includes) + "struct S { int a; };\n"
+    )
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    backend = _ProbeBackend(host_fails)
+    got = _host_cannot_parse_its_standard_headers(backend, header, scratch)  # type: ignore[arg-type]
+    assert got is skips
+    assert backend.parsed == ([] if probed is None else [probed])
