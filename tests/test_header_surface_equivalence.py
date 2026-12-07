@@ -1,0 +1,199 @@
+# Copyright 2026 Nikolay Petrov
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""ADR-097 D4: ``bind(observe(X, class(E)), E)`` equals today's export-bound
+parse of ``X`` with exports ``E``, field by field.
+
+The oracle is the backend's own parser built with ``E`` (what a member dump
+uses today), read through ``_parse_header_ast_legacy``. The surface is
+observed from that same parse, so the parse class matches by construction.
+Each header is checked under several export tables derived from what it
+declares: none, all guessed spellings, every other one, the bare names (the
+extern-"C" override trigger), and a header-only dump.
+
+The integration tier runs a hand-written corpus on both backends. The slow
+tier runs every catalog case's headers (``catalog/cases/*/v1.h``, ``v2.h``).
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import shutil
+from pathlib import Path
+
+import pytest
+from _clang_ast_cache_isolation import _isolate_ast_cache, _reset_ast_memo
+
+from abicheck.extract.header_ast_fields import (
+    HeaderAstFields,
+    _parse_header_ast_legacy,
+)
+from abicheck.extract.header_surface import bind, observe
+from abicheck.extract.headers.backend_protocol import (
+    HeaderAstBackend,
+    HeaderParseRequest,
+)
+from abicheck.extract.headers.castxml.backend import CastxmlBackend
+from abicheck.extract.headers.clang.backend import ClangBackend
+from abicheck.model.header_surface_inputs import ExportTable
+
+_HAVE_CASTXML = shutil.which("castxml") is not None
+_HAVE_CLANG = shutil.which("clang") is not None or shutil.which("clang++") is not None
+
+_REPO = Path(__file__).resolve().parents[1]
+
+_CORPUS: dict[str, tuple[str, str]] = {
+    "cxx.h": (
+        "c++",
+        """#pragma once
+namespace lib {
+struct Point { int x; int y; };
+class Widget {
+ public:
+  Widget();
+  virtual ~Widget();
+  virtual int area() const;
+  bool operator==(const Widget&) const = default;
+  static int count;
+ private:
+  int w;
+};
+int add(int a, int b);
+inline int twice(int a) { return 2 * a; }
+extern int counter;
+template <class T> T ident(T v) { return v; }
+}
+extern "C" int c_entry(int);
+extern "C" int c_global;
+""",
+    ),
+    "plain.h": (
+        "c",
+        """#pragma once
+struct Node { struct Node *next; int value; };
+enum Mode { MODE_A, MODE_B = 4 };
+typedef int (*callback_t)(int);
+int run(struct Node *head, callback_t cb);
+extern const int version;
+static inline int local_helper(void) { return 0; }
+""",
+    ),
+    # A C header parsed as C++: unmangled exports select the extern-"C"
+    # spelling of a declaration with no linkage specification.
+    "c_as_cxx.h": (
+        "c++",
+        """#pragma once
+struct Pod { int a; double b; };
+int pod_fn(struct Pod *p);
+extern int pod_count;
+""",
+    ),
+}
+
+
+def _export_tables(fields: HeaderAstFields) -> dict[str, ExportTable]:
+    mangled = sorted(
+        {d.mangled for d in (*fields.functions, *fields.variables) if d.mangled}
+    )
+    bare = sorted({d.name for d in (*fields.functions, *fields.variables)})
+    return {
+        "none": ExportTable(),
+        "all": ExportTable.of(mangled, ()),
+        "alternate": ExportTable.of(mangled[::2], mangled[1::2][:1]),
+        "bare": ExportTable.of(bare, ()),
+        "header_only": ExportTable(no_binary_evidence=True),
+    }
+
+
+def _parse(
+    backend: HeaderAstBackend, header: Path, lang: str | None, exports: ExportTable
+) -> object:
+    return backend.parse(
+        HeaderParseRequest(
+            headers=[header],
+            extra_includes=[header.parent],
+            lang=lang,
+            exported_dynamic=set(exports.dynamic),
+            exported_static=set(exports.static),
+            public_header_paths=[str(header)],
+            no_binary_evidence=exports.no_binary_evidence,
+        )
+    )
+
+
+def _differences(left: HeaderAstFields, right: HeaderAstFields) -> list[str]:
+    return [
+        f.name
+        for f in dataclasses.fields(HeaderAstFields)
+        if f.name != "semantic_ir" and getattr(left, f.name) != getattr(right, f.name)
+    ]
+
+
+def _assert_equivalent(
+    backend: HeaderAstBackend, header: Path, lang: str | None
+) -> None:
+    neutral = observe(
+        _parse(backend, header, lang, ExportTable()), producer=backend.name
+    )
+    for label, exports in _export_tables(neutral.fields).items():
+        parser = _parse(backend, header, lang, exports)
+        oracle = _parse_header_ast_legacy(parser, backend.name)  # type: ignore[arg-type]
+        bound = bind(observe(parser, producer=backend.name), exports)
+        assert _differences(bound, oracle) == [], (
+            f"{backend.name} {header.name} exports={label}"
+        )
+
+
+def _backends() -> list[HeaderAstBackend]:
+    found: list[HeaderAstBackend] = []
+    if _HAVE_CASTXML:
+        found.append(CastxmlBackend())
+    if _HAVE_CLANG:
+        found.append(ClangBackend())
+    return found
+
+
+@pytest.fixture
+def isolated_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _isolate_ast_cache(monkeypatch, tmp_path)
+    _reset_ast_memo()
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not (_HAVE_CASTXML or _HAVE_CLANG), reason="needs castxml or clang")
+@pytest.mark.parametrize("name", sorted(_CORPUS))
+def test_bind_of_observe_equals_export_bound_parse(
+    name: str, tmp_path: Path, isolated_cache: None
+) -> None:
+    lang, text = _CORPUS[name]
+    header = tmp_path / name
+    header.write_text(text, encoding="utf-8")
+    for backend in _backends():
+        _assert_equivalent(backend, header, lang)
+
+
+def _catalog_headers() -> list[Path]:
+    return sorted((_REPO / "catalog" / "cases").glob("*/v[12].h"))
+
+
+@pytest.mark.slow
+@pytest.mark.integration
+@pytest.mark.skipif(not (_HAVE_CASTXML or _HAVE_CLANG), reason="needs castxml or clang")
+@pytest.mark.parametrize(
+    "header", _catalog_headers(), ids=lambda p: f"{p.parent.name}/{p.name}"
+)
+def test_catalog_headers_bind_equivalently(header: Path, isolated_cache: None) -> None:
+    for backend in _backends():
+        _assert_equivalent(backend, header, None)

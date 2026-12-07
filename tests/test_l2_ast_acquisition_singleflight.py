@@ -24,9 +24,11 @@ from abicheck.deadline import DeadlineExceeded, deadline_scope
 from abicheck.errors import SnapshotError
 from abicheck.extract import cache_dep_manifest
 from abicheck.extract.header_ast_fields import parse_header_ast_fields
+from abicheck.extract.header_surface import HeaderRebinding
 from abicheck.extract.headers.castxml import backend as castxml_backend
 from abicheck.extract.headers.clang import backend as clang_backend
 from abicheck.model import Function, Visibility
+from abicheck.model.header_surface_inputs import NO_EXPORTS
 from abicheck.model.identity import entity_id_for_function
 from abicheck.storage import header_ast_cache as dumper_cache
 from abicheck.storage.header_ast_cache import (
@@ -207,7 +209,9 @@ def test_normalized_header_evidence_is_shared_after_per_binary_parsing() -> None
             self._exported_dynamic = exports
             self._exported_static = set(exports)
             self._neutral = neutral
-            self._abicheck_neutral_factory = lambda: Parser(set(), neutral=True)
+            self._abicheck_rebinding = HeaderRebinding(
+                NO_EXPORTS, lambda _e: Parser(set(), neutral=True), self
+            )
 
         def parse_functions(self) -> list[Function]:
             nonlocal calls
@@ -227,11 +231,7 @@ def test_normalized_header_evidence_is_shared_after_per_binary_parsing() -> None
         def parse_variables(self) -> list[object]:
             return []
 
-        def parse_types(self) -> list[object]:
-            return []
-
-        def parse_enums(self) -> list[object]:
-            return []
+        parse_types = parse_enums = parse_variables
 
         def parse_typedefs(self) -> dict[str, str]:
             return {}

@@ -398,7 +398,10 @@ def parse_header_ast_fields(
                 getattr(parser, "_is_cxx", None),
             )
         )
-        neutral_factory = getattr(parser, "_abicheck_neutral_factory", None)
+        # ADR-097 step 1: the backend's rebinding seam re-reads the same AST
+        # with no exports (``extract/header_surface.py``).
+        rebinding = getattr(parser, "_abicheck_rebinding", None)
+        neutral_factory = None if rebinding is None else rebinding.neutral
 
         def _normalize_context() -> SemanticIR:
             if neutral_factory is None:

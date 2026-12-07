@@ -37,8 +37,10 @@ from abicheck.extract.header_ast_fields import (
     AST_SCOPE_ATTRIBUTES,
     parse_header_ast_fields,
 )
+from abicheck.extract.header_surface import HeaderRebinding
 from abicheck.extract.headers.castxml.dumper import _CastxmlParser
 from abicheck.model.entities import RecordType
+from abicheck.model.header_surface_inputs import ExportTable
 from abicheck.model.identity import entity_id_for_type
 from abicheck.storage.header_ast_cache import ast_acquisition_scope
 
@@ -126,7 +128,7 @@ class _Stub:
         self._names = names
         for key, value in attrs.items():
             setattr(self, key, value)
-        self._abicheck_neutral_factory = lambda: self
+        self._abicheck_rebinding = HeaderRebinding(ExportTable(), lambda _e: self, self)
 
     def parse_functions(self):
         return []

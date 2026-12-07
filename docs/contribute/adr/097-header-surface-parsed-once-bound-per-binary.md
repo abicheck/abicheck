@@ -1,8 +1,11 @@
 # ADR-097: The Header Surface Is Parsed Once and Bound to Each Binary
 
 **Date:** 2026-12-07
-**Status:** Proposed — not implemented. Design and migration plan only; no
-behaviour change until accepted.
+**Status:** Accepted (2026-12-07) — migration in progress. Step 1 is
+implemented: `ParseClass`/`ExportTable` (`model/header_surface_inputs.py`),
+`observe()`/`bind()` as an identity seam (`extract/header_surface.py`) and
+the D4 equivalence harness (`tests/test_header_surface_equivalence.py`).
+Steps 2–7 are open.
 Builds on ADR-061 (responsibility packages), ADR-063 (one model, any
 cardinality) and ADR-067 (record before disposing).
 

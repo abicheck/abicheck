@@ -1,0 +1,152 @@
+# Copyright 2026 Nikolay Petrov
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""``observe()`` / ``bind()``: the header surface and its per-binary binding
+(ADR-097 D1).
+
+``observe()`` records what a header set declares under one compile
+configuration and parse class, with no export table. ``bind()`` decides,
+for one binary, which of those declarations it exports and under which
+spelling.
+
+Migration step 1 (ADR-097 "Migration"): ``bind()`` is still an identity
+over today's parse. The surface wraps the neutral parse, and binding re-runs
+the export-bound legacy parser on the same AST. Later steps move each
+export-dependent decision out of the parsers and into named rules here,
+under the equivalence harness in ``tests/test_header_surface_equivalence.py``.
+
+A backend opts in by attaching a :class:`HeaderRebinding` to its parser as
+``_abicheck_rebinding``: the export table the parser was built with and a
+factory that builds the same parser, over the same AST, for another table.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from ..model.header_surface_inputs import (
+    NO_EXPORTS,
+    CxxAbiTarget,
+    ExportTable,
+    HeaderLanguage,
+    ParseClass,
+)
+from .header_ast_fields import HeaderAstFields, _parse_header_ast_legacy
+
+REBINDING_ATTRIBUTE = "_abicheck_rebinding"
+
+
+@dataclass(frozen=True, eq=False)
+class HeaderRebinding:
+    """How a parser re-reads its own AST under another export table.
+
+    ``factory`` builds the parser over the same AST for *exports*.
+    ``template`` is the parser this rebinding is attached to: the state a
+    backend stamped onto it after construction (probe results, toolchain
+    metadata, recorded limitations) does not depend on exports, so a
+    rebuilt parser carries it over: every attribute the constructor does not
+    set, plus the ``carried`` ones it sets and the backend then replaces.
+    """
+
+    exports: ExportTable
+    factory: Callable[[ExportTable], Any]
+    template: Any
+    #: Attributes the constructor initializes and the backend overwrites
+    #: afterwards with export-independent probe results.
+    carried: tuple[str, ...] = ()
+
+    def rebind(self, exports: ExportTable) -> Any:
+        parser = self.factory(exports)
+        own = vars(parser)
+        for name, value in vars(self.template).items():
+            if name == REBINDING_ATTRIBUTE:
+                continue
+            if name not in own or name in self.carried:
+                setattr(parser, name, value)
+        return parser
+
+    def neutral(self) -> Any:
+        return self.rebind(NO_EXPORTS)
+
+
+@dataclass(frozen=True, eq=False)
+class HeaderSurface:
+    """What one header set declares, before any binary is consulted.
+
+    ``fields`` is the neutral observation. ``_rebinding`` is the step-1
+    seam that ``bind()`` re-parses through; it disappears once every
+    binding rule lives in ``bind()`` (ADR-097 step 7).
+    """
+
+    producer: str
+    parse_class: ParseClass
+    fields: HeaderAstFields
+    _rebinding: HeaderRebinding
+
+
+def attach_rebinding(parser: object, rebinding: HeaderRebinding) -> None:
+    # Spelled literally: the parser-interface test finds stamped attributes
+    # by their string name.
+    setattr(parser, "_abicheck_rebinding", rebinding)
+
+
+def rebinding_of(parser: object) -> HeaderRebinding | None:
+    rebinding = getattr(parser, REBINDING_ATTRIBUTE, None)
+    return rebinding if isinstance(rebinding, HeaderRebinding) else None
+
+
+def parse_class_of(parser: object, producer: str, exports: ExportTable) -> ParseClass:
+    """The parse class the parser was built under.
+
+    Step 1 records it from the parser. The language is the mode the parse
+    ran in (castxml always parses C++); the ABI follows
+    ``clang/abi_target.py``: the full export table, and none when Itanium and
+    MSVC names coexist (ADR-097 D2).
+    """
+    from .headers.clang.abi_target import exported_cxx_abi
+
+    is_cxx = getattr(parser, "_is_cxx", producer == "castxml")
+    abi = exported_cxx_abi(exports.dynamic | exports.static)
+    return ParseClass(
+        HeaderLanguage.CXX if is_cxx else HeaderLanguage.C,
+        CxxAbiTarget(abi) if abi else CxxAbiTarget.NONE,
+    )
+
+
+def observe(parser: object, *, producer: str) -> HeaderSurface:
+    """The header surface behind *parser*'s AST, parsed with no exports."""
+    rebinding = rebinding_of(parser)
+    if rebinding is None:
+        raise TypeError(
+            f"{type(parser).__name__} has no {REBINDING_ATTRIBUTE}; "
+            "its backend does not support observe()/bind()"
+        )
+    return HeaderSurface(
+        producer=producer,
+        parse_class=parse_class_of(parser, producer, rebinding.exports),
+        fields=_parse_header_ast_legacy(rebinding.neutral(), producer),
+        _rebinding=rebinding,
+    )
+
+
+def bind(surface: HeaderSurface, exports: ExportTable) -> HeaderAstFields:
+    """*surface* as the binary with *exports* sees it (step 1: identity)."""
+    if exports == NO_EXPORTS:
+        return surface.fields
+    return _parse_header_ast_legacy(
+        surface._rebinding.rebind(exports), surface.producer
+    )
