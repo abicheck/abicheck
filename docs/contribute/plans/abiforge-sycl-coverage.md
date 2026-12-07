@@ -118,11 +118,10 @@ to CPU AOT after snapshot reload. A macro defined globally and through the
 wrapper also checks that replay honors the recorded option order.
 
 The Khronos SYCL CTS at `9cdbac28` passed the `kernel`, `kernel_args`,
-`is_device_copyable`, `address_space`, and `atomic_fence` categories on
-DPC++ 2026.2 with OpenCL CPU and extended type coverage enabled. The
-`multi_ptr` access-member and accessor-constructor CTS cases also passed
-with 1,224 assertions across six cases. The CTS checks toolchain behavior.
-AbiForge checks compatibility across edits.
+`is_device_copyable`, `address_space`, `atomic_fence`, and `multi_ptr`
+categories on DPC++ 2026.2 with OpenCL CPU and extended type coverage
+configured. The CTS checks toolchain behavior. AbiForge checks compatibility
+across edits.
 
 ### SYCL 2020 coverage matrix
 
@@ -322,3 +321,15 @@ the DPC++ reader fills, so `sycl_device_export_removed` and the image kinds
 apply unchanged. AdaptiveCpp names every kernel after its lambda (a
 `single_task<K>` name type is not used), so its kernels never count as
 consumer-visible. `tests/test_sycl_acpp.py` builds real libraries with acpp.
+
+The L2 campaign also compiles the two `multi_ptr` clients with AdaptiveCpp.
+The checker runs the wrapper on a C++ translation unit and validates the
+same signatures under the wrapper's SDK and generic target macros. The L4
+replay case selects `compile.compiler: acpp` and obtains `--acpp-targets=generic`
+from the compile database. It compares saved snapshots for an inline body
+and public macro edit. The test sets a different default target so omitting
+the recorded flag cannot silently select the right frontend. Automatic
+wrapper selection and non-generic AdaptiveCpp targets remain open.
+The `address_space` CTS category at `9cdbac28` also passed with
+AdaptiveCpp's generic target on CPU. The runtime skipped the FP16 case
+because that device lacks half precision.

@@ -8,18 +8,28 @@ build libraries with ``acpp --acpp-targets=generic`` through ``abiforge/run/sycl
 
 from __future__ import annotations
 
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from abicheck.extract.compiler_driver import (
+    is_clang_family_binary,
+    is_dpcpp_family_binary,
+)
+from abicheck.extract.headers.clang.layout_tool import run_layout_tool
 from abicheck.extract.sycl_hcf import parse_hcf, read_hcf
 from abiforge.run.sycl_acpp import (
     EDIT_BY_NAME as ACPP_EDIT_BY_NAME,
     EDITS as ACPP_EDITS,
+    SOURCE_EDIT,
+    SOURCE_FINDINGS,
     judge,
+    judge_source_replay,
 )
+from abiforge.run.sycl_headers import ACPP_HEADER_EDITS, judge_header
 from abiforge.run.sycl_toolchains import record, selected
 
 _HCF = """object-id=1
@@ -46,6 +56,12 @@ byte-size=8
 }._Z18__acpp_sscp_kernelIZ1fE3$_0EvRKT_
 }.kernels
 """
+
+
+@pytest.mark.parametrize("driver", ["acpp", "syclcc", "syclcc-clang"])
+def test_adaptivecpp_driver_uses_single_document_clang_parser(driver):
+    assert is_clang_family_binary(driver)
+    assert not is_dpcpp_family_binary(driver)
 
 
 def test_parse_hcf_reads_the_tree():
@@ -109,6 +125,56 @@ def test_acpp_edit_yields_its_sycl_finding(tmp_path, toolchain, name):
         record(toolchain, name, expected=edit.expected, unavailable=reason)
         pytest.skip(reason)
     assert judge(edit, tmp_path, toolchain) == []
+
+
+@pytest.mark.integration
+@pytest.mark.sycl
+@pytest.mark.parametrize("toolchain", selected("acpp"), ids=lambda t: t.name)
+@pytest.mark.parametrize("edit", ACPP_HEADER_EDITS, ids=lambda edit: edit.name)
+def test_acpp_header_edits(tmp_path, toolchain, edit):
+    if reason := toolchain.available():
+        record(toolchain, edit.name, expected=edit.expected, unavailable=reason)
+        pytest.skip(reason)
+    assert judge_header(edit, tmp_path, toolchain) == []
+
+
+@pytest.mark.integration
+@pytest.mark.sycl
+@pytest.mark.parametrize("toolchain", selected("acpp"), ids=lambda t: t.name)
+def test_acpp_replays_generic_compile_database(tmp_path, monkeypatch, toolchain):
+    if reason := toolchain.available():
+        record(toolchain, SOURCE_EDIT, expected=SOURCE_FINDINGS, unavailable=reason)
+        pytest.skip(reason)
+    # Select a different default so omitted command-line targets cannot pass.
+    monkeypatch.setenv("ACPP_TARGETS", "omp.library-only")
+    assert judge_source_replay(tmp_path, toolchain) == []
+
+
+@pytest.mark.integration
+@pytest.mark.sycl
+@pytest.mark.parametrize("toolchain", selected("acpp"), ids=lambda t: t.name)
+def test_acpp_record_layout_uses_generic_frontend(tmp_path, toolchain):
+    if reason := toolchain.available():
+        pytest.skip(reason)
+    header = tmp_path / "layout.hpp"
+    header.write_text(
+        "#ifdef __ACPP_ENABLE_LLVM_SSCP_TARGET__\n"
+        "struct GenericRecord { char tag; int words[3]; };\n"
+        "#endif\n"
+    )
+    layouts = run_layout_tool(
+        str(tmp_path / "unused-layout-tool"),
+        [header],
+        [],
+        lang="c++",
+        gcc_path=toolchain.cxx,
+        gcc_options=shlex.join(toolchain.flags),
+        probe_names=["GenericRecord"],
+    )
+    assert layouts is not None
+    (layout,) = layouts
+    assert layout["size_bits"] == 128
+    assert layout["alignment_bits"] == 32
 
 
 class _Section(dict):

@@ -29,7 +29,7 @@
       "abicheck/extract/castxml_compiler_emulation.py": "bd35af10452fa116f392005789a4008e8e14a26c02d692236686c1780404f3bb",
       "abicheck/extract/castxml_header_compat.py": "8d754cf6c1f15ad1b219c2bdccfa32171d34c364728c5c1a9b34d7ab79d48cf6",
       "abicheck/extract/compile_header_inputs.py": "38655d35c5309694ebf12be60e5e4fcd3fa5c8ea7eb8a73a9b4ab2fcf46338b9",
-      "abicheck/extract/compiler_driver.py": "fd1aab0b3aefd3583f11cd68a5043917fabd5611c00fdf20c384a8471536a877",
+      "abicheck/extract/compiler_driver.py": "065c594eb3bfe2d5ff066138ee4892b577012af2042f516861ef540a0cc6193d",
       "abicheck/extract/consumer_imports.py": "d39028d59a0b985e61e53ae4b152422285cff0778da5fb39adeb9361478c1781",
       "abicheck/extract/cpp20_header_prep.py": "bfc43b5382a9e60e83a022979b25e91dce311813b06b592ede31e099889228fe",
       "abicheck/extract/cxx_digit_separator.py": "04956886d39b50304096a99c11b434fa7f3edd648efb3a3be3cb8b6d12480bfd",
@@ -148,7 +148,7 @@
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "f695f5bb01048fa924a1b67acbbcc29630c871607f1a3b4329ec781133f296f8",
       "abicheck/extract/headers/clang/attributes.py": "4f35afe72ef319265695d3e199e10c9ef0076db4a5238161b33a076fd3a599fe",
-      "abicheck/extract/headers/clang/backend.py": "41cb2a7c9c11eb52967f1dcd78452d0ac263ab20e2b20c8e2a6cbc8e6b2474b3",
+      "abicheck/extract/headers/clang/backend.py": "25d1076fe0c940d06b4b6b9d139b06757647490df066405b5157a8553adfae8f",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/callable_alias.py": "6a3d43398ec3e21e31ea658e29d37ddbb75bee44c33a553a3fb7c3589df351ca",
       "abicheck/extract/headers/clang/callable_alias_types.py": "3703b6b253695de7e8fccfd6ea2c0b5090459b4b5ac8f835c785adc8b60943c2",
@@ -171,7 +171,7 @@
       "abicheck/extract/headers/clang/lambda_aliases.py": "cf5e277c87f013e70324553cc79efd5f386f281762981c703f8a742333a427d5",
       "abicheck/extract/headers/clang/lambda_pack_folds.py": "0adf081158baa2d296fb7a8b29fc1ac55ff6e2e58be0456661cddcbd9373ddd8",
       "abicheck/extract/headers/clang/layout_probe.py": "affb47b70b80cdb049cf9e03b911c3cdb15fd7910fb2d68d2950570404c526f4",
-      "abicheck/extract/headers/clang/layout_tool.py": "fd9519ae67fdbf7b6bfdfd93e939cf3c5c83165d969ab58e02631f701af9f266",
+      "abicheck/extract/headers/clang/layout_tool.py": "129b74381b63806dfe0ff2e5784cad069bf54804fefe8d453a2a5069e08794d5",
       "abicheck/extract/headers/clang/lexical_declarations.py": "ade0d0a448963f1bb7e9333c848df5f48ae86830e6fc34ea47bd3bfc8ec2f6fc",
       "abicheck/extract/headers/clang/literal_constant_probe.py": "ce1cc47d93ee0b2806e08162882418d353e30b8f74840844ca678839eecb34ec",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
@@ -226,7 +226,7 @@
       "abicheck/extract/headers/scope_segments.py": "d413edec257eb1334c829263770b66dc2eda3d263c765f699eac9f7e3ace9e65",
       "abicheck/extract/headers/source_identifiers.py": "4f897638d051d17965250cbcdecfb6de2a37adfab10ca397cbf02a8de5190df6",
       "abicheck/extract/headers/std_reexports.py": "fc9a3aa7123707b327837a06ee3e6ba461f007b734b0a745446ad9e26ac3aac4",
-      "abicheck/extract/headers/sysinc.py": "dc49cdc90e7bbb731bc502e9bcc3ab5825707a775ddedddbe4dcb89efb301915",
+      "abicheck/extract/headers/sysinc.py": "d960478911ab9d37612d2707dc537962080e6e4de22b7e52ef7134dfd76bc63c",
       "abicheck/extract/headers/template_default_scan.py": "ce339dc8dbb5ad58c29e0b09dbbaa2fb6aed40af50bd015b28849cbf7c02b7d2",
       "abicheck/extract/headers/toolchain.py": "9dfc6f0e091a65d53b62a37c59a68394331f7901b469a30253ae6c0be37ebe3a",
       "abicheck/extract/headers/using_enum.py": "9513d59d00cb288a4c980e3e522d145bab2594f47fff8cddaa425dcb2103d6eb",
@@ -299,9 +299,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "b3378413d5524ecfcb9823ee37bd2a114e4d63c8fe17f10c882c409d13de4207",
+    "fingerprint": "c8f691ec3dea8eb8924aab546ee35add28b4e7e49b40d76689e3033cdadad6e3",
     "generation": 137,
-    "reason": "Record DPC++ image evidence and preserve target-specific frontend options when reading build inputs."
+    "reason": "Cover SYCL image and kernel evidence plus native AdaptiveCpp header AST acquisition"
   },
   "resolver": {
     "files": {
@@ -329,7 +329,7 @@
   },
   "source": {
     "files": {
-      "abicheck/buildsource/abi_flags.py": "62b85443e1e3539a61c5f984996ca0b1dace14ac2fcb8d036a9733e9d2e25b52",
+      "abicheck/buildsource/abi_flags.py": "38b81f4c5d5fb0121f3f7194006277b70a761aa789d0b64434f6e7a845ec2cb1",
       "abicheck/buildsource/call_graph.py": "17239a230a134e2d95f2ab572dfffecb539e9a43e32826060568f7531c94c836",
       "abicheck/buildsource/clang_ast_run.py": "36e945771f14f2d6909061e8d1b2c7669576facb2a441ab3dfbb9264d66e2b9a",
       "abicheck/buildsource/include_graph.py": "66e0153b7bb6887ed532818ee1f8789667551179f40de9a35a34bcfbe415cd99",
@@ -383,8 +383,8 @@
       "abicheck/buildsource/type_graph_index.py": "20142a0ef7bcae6c923406c6ee41b933f20e1d1dda851ec5704d8d2d4119ae7c",
       "abicheck/buildsource/type_graph_names.py": "d83a0fefa597486729650361e65d211fbac0d02dc20a4db059ad637e730da342"
     },
-    "fingerprint": "b902c485eab8fddadf708d8eb3ffff470116d40dac5996bed66fc9f926bf83b5",
+    "fingerprint": "aad41932b839558f85ad9049762ce951994fdf66c69fbfafdd6e861abfbff83b",
     "generation": 23,
-    "reason": "Replay DPC++ host and per-target device source evidence, including scoped macro operations from the compile database."
+    "reason": "Preserve DPC++ target-specific replay and carry AdaptiveCpp backend selection through build evidence"
   }
 }

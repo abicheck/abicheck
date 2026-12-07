@@ -14,6 +14,7 @@ Each judged edit is a ``sycl``-tier coverage cell (``run/sycl_toolchains.py``).
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -116,6 +117,107 @@ def judge(edit: AcppEdit, root: Path, toolchain: SyclToolchain = ACPP) -> list[s
         edit.name,
         expected=edit.expected,
         kinds=kinds,
+        verdict=result.verdict,
+        passed=not problems,
+    )
+    return problems
+
+
+SOURCE_EDIT = "generic_source_replay"
+_SOURCE_SYMBOLS = {
+    "inline_body_changed": "default_width",
+    "public_macro_value_changed": "ACPP_PUBLIC_WIDTH",
+}
+SOURCE_FINDINGS = frozenset(_SOURCE_SYMBOLS)
+
+
+def judge_source_replay(root: Path, toolchain: SyclToolchain) -> list[str]:
+    """Check a macro and inline body under the compile database's generic target."""
+    from abiforge.checkers.abicheck import CHECKER, round_trip_snapshot, snapshot
+
+    sides = []
+    problems = []
+    for side, value in (("old", 3), ("new", 7)):
+        directory = root.resolve() / side
+        directory.mkdir()
+        header = directory / "api.hpp"
+        header.write_text(
+            "#ifndef __ACPP_ENABLE_LLVM_SSCP_TARGET__\n"
+            "#error AdaptiveCpp generic frontend context is required\n"
+            "#endif\n"
+            f"#define ACPP_PUBLIC_WIDTH {value}\n"
+            f"inline int default_width() {{ return {value}; }}\n"
+            'extern "C" int anchor();\n'
+        )
+        source = directory / "provider.cpp"
+        source.write_text('#include "api.hpp"\nextern "C" int anchor() { return 1; }\n')
+        library = directory / "libsy.so"
+        built = subprocess.run(
+            toolchain.command(
+                "-std=c++17", "-fPIC", "-shared", str(source), "-o", str(library)
+            ),
+            cwd=directory,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=120,
+        )
+        if built.returncode:
+            return [f"{side} provider failed to build: {built.stderr[-2000:]}"]
+        database = directory / "compile_commands.json"
+        database.write_text(
+            json.dumps(
+                [
+                    {
+                        "directory": str(directory),
+                        "file": str(source),
+                        "arguments": toolchain.command(
+                            "-std=c++17",
+                            "-c",
+                            str(source),
+                            "-o",
+                            str(directory / "provider.o"),
+                        ),
+                    }
+                ]
+            )
+        )
+        live = snapshot(
+            library,
+            [header],
+            version=side,
+            is_cxx=True,
+            backend="clang",
+            gcc_options=None,
+            compiler=toolchain.cxx,
+            build_info=database,
+            sources=directory,
+        )
+        saved = round_trip_snapshot(live, directory / "snapshot.json")
+        sides.append(saved)
+        context = saved.build_source
+        build = context.build_evidence if context else None
+        source_abi = context.source_abi if context else None
+        if build is None or not any(
+            "--acpp-targets=generic" in unit.abi_relevant_flags
+            for unit in build.compile_units
+        ):
+            problems.append(f"{side} snapshot omitted the AdaptiveCpp target")
+        if source_abi is None or source_abi.coverage.get("compile_units_parsed") != 1:
+            problems.append(f"{side} snapshot did not replay the provider source")
+
+    result = CHECKER.judge(*sides)
+    observed = {(finding.kind.lower(), finding.symbol) for finding in result.findings}
+    expected = set(_SOURCE_SYMBOLS.items())
+    if result.verdict != "API_BREAK" or observed != expected:
+        problems.append(
+            f"stored comparison: {result.verdict} {observed} != API_BREAK {expected}"
+        )
+    record(
+        toolchain,
+        SOURCE_EDIT,
+        expected=SOURCE_FINDINGS,
+        kinds=result.kinds,
         verdict=result.verdict,
         passed=not problems,
     )

@@ -65,6 +65,7 @@ from ....model.header_lang_mode import recorded_lang_mode
 from ....name_classification import strip_anonymous_type_location
 from ... import cache_dep_manifest
 from ...compiler_driver import (
+    is_adaptivecpp_driver,
     is_cl_style_driver_name,
     is_dpcpp_family_binary,
     resolve_clang_bin,
@@ -225,7 +226,8 @@ def run_layout_tool(
     )
     if frontend_context == "device" and sycl_context is None:
         return None
-    if binary is None or sycl_context is not None:
+    # The standalone layout tool invokes Clang without AdaptiveCpp's driver setup.
+    if binary is None or sycl_context is not None or is_adaptivecpp_driver(clang_bin):
         if not probe_names:
             return None
         return run_builtin_layout_dump(

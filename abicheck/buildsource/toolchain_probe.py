@@ -385,8 +385,8 @@ def _extract_version_token(text: str) -> str | None:
 
 #: Intel's oneAPI DPC++/C++ compiler is a clang-based driver under a
 #: different name (``icx``/``icpx``, and its older ``dpcpp``/``dpcpp-cl``
-#: aliases) -- the same alias set :mod:`abicheck.dumper_clang`'s
-#: ``_CLANG_FAMILY_ALIAS_NAMES`` already models for AST-parsing purposes.
+#: aliases), matching the names ``extract.compiler_driver.is_intel_sycl_driver``
+#: recognizes for AST parsing.
 #: Checked via the resolved path's *stem* (not the substring-matched
 #: ``name`` used for plain Clang below), since none of these names contain
 #: "clang" and an exact-name check needs the extension stripped first

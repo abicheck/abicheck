@@ -146,6 +146,10 @@ ABI_RELEVANT_FLAG_PREFIXES: tuple[str, ...] = (
     "-fsycl",
     "-fno-sycl",
     "-sycl-std=",
+    # AdaptiveCpp backend selection controls the SDK macros seen by its AST.
+    "--acpp-targets=",
+    "--opensycl-targets=",
+    "--hipsycl-targets=",
 )
 
 

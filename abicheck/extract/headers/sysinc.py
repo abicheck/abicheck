@@ -283,11 +283,9 @@ def _resolve_probe_compiler(
 
     Prefers an explicit GNU ``--compiler`` (a clang-family binary there is
     useless for discovering the host libstdc++, so it is skipped — this
-    includes the non-"clang"-spelled aliases in
-    :data:`abicheck.dumper_clang._CLANG_FAMILY_ALIAS_NAMES`, e.g.
-    ``icx``/``icpx``/``dpcpp``/``dpcpp-cl``, not just names containing
-    "clang"), then the cross ``--compiler-prefix`` driver, then ``g++``/``gcc`` on
-    PATH. Returns the first that resolves, or ``None`` when no GNU compiler is
+    includes Intel DPC++ and AdaptiveCpp driver names), then the cross
+    ``--compiler-prefix`` driver, then ``g++``/``gcc`` on PATH. Returns the first
+    that resolves, or ``None`` when no GNU compiler is
     available (then clang falls back to its own detection).
     """
     cpp = compiler in ("c++", "g++", "clang++")

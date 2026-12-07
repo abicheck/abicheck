@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import shlex
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from abiforge.run.sycl_toolchains import SyclToolchain, record
@@ -272,6 +272,40 @@ void copy(sycl::queue &q, int *dst, const int *src, const sycl::event &done) {
 """,
         (),
     ),
+)
+
+
+_ACPP_HEADER_CONTEXT = """#if !defined(__ACPP__) || !defined(__ACPP_ENABLE_LLVM_SSCP_TARGET__)
+#error AdaptiveCpp generic frontend context is required
+#endif
+"""
+
+
+def _acpp_multi_ptr_header(header: str, before: int, after: int) -> str:
+    # AdaptiveCpp uses a different namespace, enum base type, and address-space values.
+    return _ACPP_HEADER_CONTEXT + (
+        header.replace(
+            "namespace sycl { inline namespace _V1",
+            "namespace hipsycl { namespace sycl",
+        )
+        .replace("enum class decorated : int", "enum class decorated : char")
+        .replace("sycl::", "hipsycl::sycl::")
+        .replace(f"address_space>({before})", f"address_space>({after})")
+    )
+
+
+_ACPP_MULTI_PTR_SPACES = {
+    "multi_ptr_address_space_changed": (3, 1),  # local_space
+    "multi_ptr_return_space_changed": (4, 4),  # generic_space
+}
+ACPP_HEADER_EDITS = tuple(
+    replace(
+        edit,
+        old=_acpp_multi_ptr_header(edit.old, 1, 0),  # global_space
+        new=_acpp_multi_ptr_header(edit.new, *_ACPP_MULTI_PTR_SPACES[edit.name]),
+    )
+    for edit in HEADER_EDITS
+    if edit.name in _ACPP_MULTI_PTR_SPACES
 )
 
 

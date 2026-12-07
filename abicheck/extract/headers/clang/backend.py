@@ -62,6 +62,7 @@ from ...builtin_abi import probe_builtin_abi
 from ...cache_input_digest import compiler_search_dirs
 from ...compiler_driver import (
     clang_bin_is_explicitly_configured as _clang_bin_is_explicitly_configured,
+    is_adaptivecpp_driver,
     is_cl_style_driver_name,
     is_default_clang_bin,
     resolve_clang_bin,
@@ -418,7 +419,12 @@ def clang_header_dump(
         _read_probes(root, headers, force_cpp, force_cpp20, system_includes, manifest)
         return root, resolved_kind, force_cpp
 
-    agg_ext = ".hpp" if force_cpp else ".h"
+    if is_adaptivecpp_driver(clang_bin):
+        # The wrapper classifies the action by source suffix even with -x c++.
+        # A header suffix bypasses its SYCL macro, SDK and plugin setup.
+        agg_ext = ".cpp" if force_cpp else ".c"
+    else:
+        agg_ext = ".hpp" if force_cpp else ".h"
     with tempfile.NamedTemporaryFile(suffix=agg_ext, mode="w", delete=False) as agg:
         agg_path = Path(agg.name)
     active_headers = list(headers)
