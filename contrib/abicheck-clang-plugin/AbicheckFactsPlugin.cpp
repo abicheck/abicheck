@@ -78,6 +78,7 @@
 #include "llvm/Support/raw_ostream.h"
 
 #include <algorithm>
+#include <regex>
 #include <cctype>
 #include <chrono>
 #include <cstdio>
@@ -722,11 +723,68 @@ std::string canonical(const Value &node,
   return joinSortedObject(kv);
 }
 
+// Port of clang_fingerprint_norm.py::template_pattern: a *TemplateDecl without
+// the instantiations and specializations clang nests after its pattern. The
+// first declaration that is not a template parameter is the pattern; later
+// declarations are dropped, other children (a requires-clause) are kept.
+Value templatePattern(const Value &node) {
+  const Object *o = node.getAsObject();
+  const Array *inner = o ? o->getArray("inner") : nullptr;
+  if (!inner)
+    return node;
+  Array kept;
+  bool seenPattern = false;
+  for (const Value &child : *inner) {
+    llvm::StringRef kind;
+    if (const Object *co = child.getAsObject())
+      if (auto k = co->getString("kind"))
+        kind = *k;
+    if (kind.ends_with("Decl") && !kind.ends_with("ParmDecl")) {
+      if (seenPattern)
+        continue;
+      seenPattern = true;
+    }
+    kept.push_back(child);
+  }
+  Object out = *o;
+  out["inner"] = std::move(kept);
+  return Value(std::move(out));
+}
+
+// Port of clang_fingerprint_norm.py::_closure_ordinals: each closure or
+// unnamed-type location in the canonical text becomes its ordinal, so a body
+// hash does not move when lines above it shift.
+std::string closureOrdinals(const std::string &text) {
+  static const std::regex closureAt(
+      R"re(\((lambda|(?:unnamed|anonymous) [a-z]+):([^\s():"]+):(\d+):(\d+)\))re");
+  std::map<std::string, size_t> seen;
+  std::string out;
+  auto last = text.cbegin();
+  for (std::sregex_iterator it(text.cbegin(), text.cend(), closureAt), end;
+       it != end; ++it) {
+    const std::smatch &m = *it;
+    std::string key = m[1].str() + '\0' + m[2].str() + '\0' + m[3].str() +
+                      '\0' + m[4].str();
+    size_t n = seen.emplace(key, seen.size()).first->second;
+    out.append(last, m[0].first);
+    out += "(" + m[1].str() + ":" + m[2].str() + "#" + std::to_string(n) + ")";
+    last = m[0].second;
+  }
+  out.append(last, text.cend());
+  return out;
+}
+
 std::string subtreeHash(const Value &node, llvm::ArrayRef<std::string> paramIds) {
   const bool p = prof().enabled;
   uint64_t t0 = p ? nowNs() : 0;
-  auto amap = alphaRenameMap(node, paramIds);
-  std::string c = canonical(node, amap);
+  const Object *o = node.getAsObject();
+  std::optional<Value> pattern;
+  if (o)
+    if (auto kind = o->getString("kind"); kind && kind->ends_with("TemplateDecl"))
+      pattern = templatePattern(node);
+  const Value &hashed = pattern ? *pattern : node;
+  auto amap = alphaRenameMap(hashed, paramIds);
+  std::string c = closureOrdinals(canonical(hashed, amap));
   if (p) {
     prof().canonNs += nowNs() - t0;
     prof().canonCalls++;
