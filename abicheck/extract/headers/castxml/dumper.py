@@ -194,14 +194,6 @@ class _CastxmlParser:
         return self._ctx.preprocessor_hidden
 
     @property
-    def _exported_dynamic(self) -> set[str]:
-        return self._ctx.exported_dynamic
-
-    @property
-    def _exported_static(self) -> set[str]:
-        return self._ctx.exported_static
-
-    @property
     def _have_public_set(self) -> bool:
         return self._ctx.have_public_set
 

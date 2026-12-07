@@ -1,7 +1,7 @@
 # ADR-097: The Header Surface Is Parsed Once and Bound to Each Binary
 
 **Date:** 2026-12-07
-**Status:** Accepted (2026-12-07) — migration in progress. Step 1 is
+**Status:** Accepted (2026-12-07). Step 1 is
 implemented: `ParseClass`/`ExportTable` (`model/header_surface_inputs.py`),
 `observe()`/`bind()` as an identity seam (`extract/header_surface.py`) and
 the D4 equivalence harness (`tests/test_header_surface_equivalence.py`).
@@ -18,19 +18,20 @@ in-request observation key includes it. CastXML's supplementary Clang
 passes receive the resolved language and target options. Step 5 is
 implemented for CastXML. Member dumps and the release public-surface pass
 share the observation cache and apply their own export tables. Step 6
-routes Clang through the same observation and binding path. Step 7 is open.
+routes Clang through the same observation and binding path. Step 7 removes
+the parser factory from the surface. The surface now contains only header
+facts and per-declaration binding inputs.
 Builds on ADR-061 (responsibility packages), ADR-063 (one model, any
 cardinality) and ADR-067 (record before disposing).
 
 ## Context
 
-A release dump parses the same header set once for the release public
-surface and again for every member library. Each member reruns the castxml
+Before this migration, a release dump parsed the same header set once for
+the release public surface and again for every member library. Each member reran the castxml
 XML-to-model parse (`parse_header_ast_fields` → `_parse_header_ast_legacy`)
-over the identical AST, because the parsers consult that member's export
-table while they build declarations. Only the normalized `SemanticIR` is
-shared today, through a second "neutral" parse with empty export sets
-(`_abicheck_neutral_factory`).
+over the identical AST, because the parsers consulted that member's export
+table while they built declarations. A separate neutral parse produced the
+shared `SemanticIR`.
 
 **Measured (2026-12-06, oneDAL 2026.3.0, cold, 4 members).** Castxml itself
 runs twice in total, both times in the release-surface pass; members reuse

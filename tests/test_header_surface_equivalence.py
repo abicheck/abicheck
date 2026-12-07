@@ -17,7 +17,7 @@
 parse of ``X`` with exports ``E``, field by field.
 
 The oracle is the backend's own parser built with ``E`` (what a member dump
-uses today), read through ``_parse_header_ast_legacy``. The surface is
+uses today), read through ``read_header_ast``. The surface is
 observed from that same parse, so the parse class matches by construction.
 Each header is checked under several export tables derived from what it
 declares: none, all guessed spellings, every other one, the bare names (the
@@ -34,16 +34,18 @@ import json
 import re
 import shutil
 import sys
+from copy import copy
 from pathlib import Path
 
 import pytest
 from _clang_ast_cache_isolation import _isolate_ast_cache, _reset_ast_memo
 
+from abicheck.dumper_clang import _ClangAstParser
 from abicheck.errors import SnapshotError
 from abicheck.extract.header_ast_fields import (
     HeaderAstFields,
     _normalize_header_ast_fields,
-    _parse_header_ast_legacy,
+    read_header_ast,
 )
 from abicheck.extract.header_parse_class import parse_class_of
 from abicheck.extract.header_surface import bind, observe, rebind_fields
@@ -52,6 +54,7 @@ from abicheck.extract.headers.backend_protocol import (
     HeaderParseRequest,
 )
 from abicheck.extract.headers.castxml.backend import CastxmlBackend
+from abicheck.extract.headers.castxml.dumper import _CastxmlParser
 from abicheck.extract.headers.clang.backend import ClangBackend
 from abicheck.model.header_surface_inputs import (
     CxxAbiTarget,
@@ -151,6 +154,30 @@ def _parse(
     )
 
 
+def _reference_parse(
+    parser: object, exports: ExportTable, producer: str
+) -> HeaderAstFields:
+    """Rebuild the former parser-time binding over the frontend's same AST."""
+    if isinstance(parser, _CastxmlParser):
+        oracle = copy(parser)
+        oracle._ctx = copy(parser._ctx)
+        oracle._ctx.exports = exports
+        oracle._ctx.cxx_only_files = None
+        oracle._ctx.export_lookups = {}
+        oracle._ctx.spelling_choices = {}
+        oracle._ctx.function_dependencies = {}
+    elif isinstance(parser, _ClangAstParser):
+        oracle = copy(parser)
+        oracle._exports = exports
+        oracle.export_lookups = {}
+    else:
+        raise TypeError(type(parser).__name__)
+    fields = read_header_ast(oracle, producer)
+    return dataclasses.replace(
+        fields, semantic_ir=_normalize_header_ast_fields(fields, producer=producer)
+    )
+
+
 def _differences(left: HeaderAstFields, right: HeaderAstFields) -> list[str]:
     return [
         f.name
@@ -180,11 +207,7 @@ def _assert_equivalent(
     neutral = observe(parse(ExportTable()), producer=backend.name)
     for label, exports in _export_tables(neutral.fields).items():
         parser = parse(exports)
-        oracle = _parse_header_ast_legacy(parser, backend.name)  # type: ignore[arg-type]
-        oracle = dataclasses.replace(
-            oracle,
-            semantic_ir=_normalize_header_ast_fields(oracle, producer=backend.name),
-        )
+        oracle = _reference_parse(parser, exports, backend.name)
         surface = observe(parser, producer=backend.name)
         bound = bind(surface, exports)
         assert _differences(bound, oracle) == [], (
@@ -394,14 +417,14 @@ def test_castxml_warm_observation_rebinds_across_requests(
     backend = CastxmlBackend()
     exports_a = ExportTable.of({"api"}, ())
     exports_b = ExportTable.of((), {"_Z3apii"})
-    original = header_surface._parse_header_ast_legacy
+    original = header_surface.read_header_ast
     calls = []
 
     def counted(*args, **kwargs):
         calls.append(1)
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(header_surface, "_parse_header_ast_legacy", counted)
+    monkeypatch.setattr(header_surface, "read_header_ast", counted)
     with ast_acquisition_scope():
         a = observe(_parse(backend, header, "c++", exports_a), producer=backend.name)
 

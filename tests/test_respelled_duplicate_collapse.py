@@ -22,7 +22,7 @@ import pytest
 from abicheck.extract.header_ast_fields import (
     HeaderAstFields,
     _normalize_header_ast_fields,
-    _parse_header_ast_legacy,
+    read_header_ast,
 )
 from abicheck.extract.header_surface import observe, rebind_fields
 from abicheck.extract.headers.backend_protocol import HeaderParseRequest
@@ -66,7 +66,7 @@ def _parse(api: Path, sysinc: Path, exports: ExportTable) -> object:
 
 
 def _oracle(api: Path, sysinc: Path, exports: ExportTable) -> HeaderAstFields:
-    fields = _parse_header_ast_legacy(_parse(api, sysinc, exports), "castxml")  # type: ignore[arg-type]
+    fields = read_header_ast(_parse(api, sysinc, exports), "castxml")  # type: ignore[arg-type]
     return dataclasses.replace(
         fields, semantic_ir=_normalize_header_ast_fields(fields, producer="castxml")
     )

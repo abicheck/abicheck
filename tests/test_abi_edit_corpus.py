@@ -19,8 +19,10 @@ import dataclasses
 import os
 import shutil
 import sys
+from contextlib import nullcontext
 from functools import cache
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -357,6 +359,28 @@ def _skip_wrong_width(seed, config) -> None:
             pytest.skip(width)
 
 
+def _verify_header_binding(parser, *, producer):
+    from test_header_surface_equivalence import _differences, _reference_parse
+
+    from abicheck.extract.header_surface import (
+        observation_source,
+        parse_header_ast_fields,
+    )
+    from abicheck.storage.header_ast_cache import ast_acquisition_active
+
+    result = parse_header_ast_fields(parser, producer=producer)
+    source = observation_source(parser)
+    if source is not None:
+        reference = _reference_parse(parser, source.exports, producer)
+        differences = _differences(result, reference)
+        if ast_acquisition_active():
+            # Release/compare acquisition uses one canonical header IR across
+            # members. The per-binary IR is covered by the standalone replay.
+            differences = [field for field in differences if field != "semantic_ir"]
+        assert differences == []
+    return result
+
+
 def _assert_edit_ground_truth(
     op, seed, compiler, backend, baseline_cache: BaselineCache, corpus_root: Path
 ) -> None:
@@ -386,7 +410,17 @@ def _assert_edit_ground_truth(
             )
         )
         raise
-    outcome = run_operator(op, seed, config, baseline_cache, corpus_root)
+    replay = (
+        patch(
+            "abicheck.extract.headers.manifest.parse_header_ast_fields",
+            _verify_header_binding,
+        )
+        if backend in {"castxml", "clang"}
+        and os.getenv("ABICHECK_EDIT_CORPUS_SAMPLE") == "true"
+        else nullcontext()
+    )
+    with replay:
+        outcome = run_operator(op, seed, config, baseline_cache, corpus_root)
     known = known_mismatch(op.name, seed.name, config)
     write_record(
         make_record(

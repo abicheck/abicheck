@@ -283,6 +283,8 @@ class _ClangAstParser:
         target_triple: str | None = None,
         no_binary_evidence: bool = False,
         is_cxx: bool = True,
+        *,
+        prune_dependency_decls: bool = False,
     ) -> None:
         self._root = root
         # May be unavailable for synthetic/unit ASTs or an unprobeable
@@ -303,11 +305,9 @@ class _ClangAstParser:
         # unconditional gate broke self-comparison of unchanged plain-C
         # headers, reporting a spurious FUNC_LANGUAGE_LINKAGE_CHANGED).
         self._is_cxx = is_cxx
-        self._exported_dynamic = exported_dynamic
-        self._exported_static = exported_static
         # Workstream F S1 ("Header-only comparison"): see
         # `extract.headers.clang.context.visibility`'s own docstring.
-        self._no_binary_evidence = no_binary_evidence
+        self._prune_dependency_decls = no_binary_evidence or prune_dependency_decls
         self._exports = ExportTable.of(
             exported_dynamic, exported_static, no_binary_evidence
         )
@@ -749,7 +749,7 @@ class _ClangAstParser:
         predicate = self._dependency_predicate
         return (
             predicate is not None
-            and self._no_binary_evidence
+            and self._prune_dependency_decls
             and bool(name)
             and (kind in _FUNCTION_NODE_KINDS or kind == "VarDecl")
             and predicate(file)
@@ -816,13 +816,9 @@ class _ClangAstParser:
         See ``extract.headers.clang.context.visibility`` (the canonical
         implementation this delegates to) for the full contract.
         """
-        return _clang_context.visibility(
-            self._exported_dynamic,
-            self._exported_static,
-            mangled,
-            name,
-            no_binary_evidence=self._no_binary_evidence,
-        )
+        return bind_export(
+            _clang_context.export_lookup(mangled, name), self._exports
+        ).visibility
 
     @staticmethod
     def _symbol_candidates(mangled: str) -> tuple[str, ...]:
