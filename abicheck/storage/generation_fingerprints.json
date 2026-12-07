@@ -42,7 +42,7 @@
       "abicheck/extract/dependency_header_roots.py": "1eaf11025d92166b6c05dfbc73e52eb859225dc33200905fbf179f2fb61b789a",
       "abicheck/extract/detached_debug.py": "c20829397d3ac53e2e1dd3f4bc23a92098daadc566c745458aac94a7f6ce0c3a",
       "abicheck/extract/digest_memo.py": "babd25889fb4ac54b8defd27ea009fc2e125085c5692f5a4d864aec5491fbee9",
-      "abicheck/extract/dpcpp_jobs.py": "3deef974a9a8b58220f06b1b37fa4e089da1a36cd2a2556cc8c253044ebc16d1",
+      "abicheck/extract/dpcpp_jobs.py": "957271f6cf25de91fa28df35e39e591f8bee16769438545c380e8b0619abed84",
       "abicheck/extract/dump_manifest_roots.py": "b616e45b7eafdd2dd4c69c1031f9a5c8b54973633aa3e9057edc60525ea0d15a",
       "abicheck/extract/dwarf_abi_fact.py": "b169fadd8bb32ee4e67f9c70d46e5392215f648fac55d0c782aeabe51bc58495",
       "abicheck/extract/dwarf_decl_file.py": "a585b6e38dc879b04db4b3d70a8b7131774a8b735df1068e6baafcaac934af42",
@@ -168,7 +168,7 @@
       "abicheck/extract/headers/clang/integer_literal_value.py": "182acfb8c638ca34708ceea2e2c7c45f3019a03c573d93e299c9ee4eec612729",
       "abicheck/extract/headers/clang/lambda_aliases.py": "cf5e277c87f013e70324553cc79efd5f386f281762981c703f8a742333a427d5",
       "abicheck/extract/headers/clang/lambda_pack_folds.py": "0adf081158baa2d296fb7a8b29fc1ac55ff6e2e58be0456661cddcbd9373ddd8",
-      "abicheck/extract/headers/clang/layout_probe.py": "4c96358c792e2419fd0ebf023934dea1ee1bf7ed357dfbe95b16d949ff276dd1",
+      "abicheck/extract/headers/clang/layout_probe.py": "c3bfc44d185a7a18bdb3364cba481d0c67a10dbed9a52c22da6b00559bb9ab11",
       "abicheck/extract/headers/clang/layout_tool.py": "fd9519ae67fdbf7b6bfdfd93e939cf3c5c83165d969ab58e02631f701af9f266",
       "abicheck/extract/headers/clang/lexical_declarations.py": "ade0d0a448963f1bb7e9333c848df5f48ae86830e6fc34ea47bd3bfc8ec2f6fc",
       "abicheck/extract/headers/clang/literal_constant_probe.py": "ce1cc47d93ee0b2806e08162882418d353e30b8f74840844ca678839eecb34ec",
@@ -293,7 +293,7 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "986cff04dcd4f3d7231719b893b09063a6ef58f71c9ad01f912d63b59634cdd4",
+    "fingerprint": "992f9690903a5d06b94afd6e9136315f44449bc28748678f37d58ba934f3ba5f",
     "generation": 136,
     "reason": "Select DPC++ frontend jobs and collect direct header layouts"
   },

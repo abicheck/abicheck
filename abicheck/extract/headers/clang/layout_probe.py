@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from ....deadline import PROBE_HANG_TIMEOUT_S, run_bounded
+from ....errors import AstContextAmbiguousError
 from ...dpcpp_jobs import run_sycl_prerequisites, sycl_context_replay_jobs
 from ..ast_config import _build_clang_header_command
 from .record_layout_dump import parse_record_layout_dump, probe_source
@@ -93,7 +94,7 @@ def run_builtin_layout_dump(
                 result = run_bounded(
                     cmd, capture_output=True, text=True, timeout=PROBE_HANG_TIMEOUT_S
                 )
-        except (subprocess.SubprocessError, OSError) as exc:
+        except (subprocess.SubprocessError, OSError, AstContextAmbiguousError) as exc:
             log.debug("clang record-layout dump failed: %s", exc)
             return None
         records = parse_record_layout_dump(result.stdout or "")

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.errors import AstContextAmbiguousError
 from abicheck.extract import dpcpp_jobs
 from abiforge.run.header_coverage import Profile, check_profile
 
@@ -68,15 +69,30 @@ def test_bundled_dpcpp_replays_only_the_selected_pass(
     assert selected_device[-2:] == ["-", device[-1]]
 
 
-def test_unrecognized_or_ambiguous_dpcpp_plan_is_not_replayed(
+def test_unrecognized_dpcpp_plan_is_not_replayed(bundled_jobs, monkeypatch, tmp_path):
+    device, host, bundler = bundled_jobs
+    plan = [device, host, [*bundler, "-input=other.ii"]]
+    monkeypatch.setattr(dpcpp_jobs, "_driver_jobs", lambda cmd: plan)
+    assert dpcpp_jobs.sycl_context_replay_jobs(["dpcpp"], tmp_path, "device") is None
+
+
+def test_multiple_dpcpp_targets_allow_host_but_require_an_explicit_device(
     bundled_jobs, monkeypatch, tmp_path
 ):
     device, host, bundler = bundled_jobs
-    for plan in ([device, host, [*bundler, "-input=other.ii"]], [device, device, host]):
-        monkeypatch.setattr(dpcpp_jobs, "_driver_jobs", lambda cmd: plan)
-        assert (
-            dpcpp_jobs.sycl_context_replay_jobs(["dpcpp"], tmp_path, "device") is None
-        )
+    second_device = [*device[:-2], str(tmp_path / "second.ii"), device[-1]]
+    plan = [device, second_device, host, [*bundler, f"-input={second_device[-2]}"]]
+    monkeypatch.setattr(dpcpp_jobs, "_driver_jobs", lambda cmd: plan)
+    replay = dpcpp_jobs.sycl_context_replay_jobs(["dpcpp"], tmp_path, "host")
+    assert replay is not None
+    first, second, selected_host = replay
+    assert all(
+        "-fsycl-is-device" in job and "-ast-dump=json" not in job
+        for job in (first, second)
+    )
+    assert "-ast-dump=json" in selected_host and "-fsycl-is-host" in selected_host
+    with pytest.raises(AstContextAmbiguousError, match="-fsycl-targets"):
+        dpcpp_jobs.sycl_context_replay_jobs(["dpcpp"], tmp_path, "device")
 
 
 @pytest.mark.integration

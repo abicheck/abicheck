@@ -26,6 +26,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from ..errors import AstContextAmbiguousError
 from ..model.execution_cache import memoized
 
 __all__ = [
@@ -237,22 +238,31 @@ def _select_replay(
 ) -> tuple[list[str], ...] | None:
     frontends = _frontend_jobs(jobs)
     bundled = frontends is not jobs
-    split = _split_device_host(frontends)
-    if split is None:
-        if (
-            len(frontends) == 1
-            and "-cc1" in frontends[0]
-            and f"-fsycl-is-{context}" in frontends[0]
-            and frontend_flag in frontends[0]
-        ):
-            return (_bundled_frontend(frontends[0]) if bundled else frontends[0],)
+    devices = [job for job in frontends if "-cc1" in job and "-fsycl-is-device" in job]
+    hosts = [job for job in frontends if "-cc1" in job and "-fsycl-is-host" in job]
+    if len(devices) + len(hosts) != len(frontends) or any(
+        "-fsycl-is-host" in job for job in devices
+    ):
         return None
-    device, host = split
-    if bundled and any(frontend_flag not in job for job in (device, host)):
+    matches = devices if context == "device" else hosts
+    if len(matches) > 1:
+        raise AstContextAmbiguousError(
+            f"DPC++ planned {len(matches)} {context} frontend jobs for this header dump. "
+            "Select one device with the compiler's -fsycl-targets option."
+        )
+    if not matches:
+        return None
+    selected = matches[0]
+    prerequisites = devices if context == "host" else []
+    # The legacy host-only helper also handles plans without an AST flag.
+    if frontend_flag not in selected and (
+        bundled or context == "device" or not prerequisites
+    ):
         return None
     integration_paths = {
         tok.split("=", 1)[1]
-        for tok in device
+        for job in (*prerequisites, selected)
+        for tok in job
         if tok.startswith(("-fsycl-int-header=", "-fsycl-int-footer="))
     }
     relocated_paths = {
@@ -274,12 +284,11 @@ def _select_replay(
             relocate_token(tok) for tok in (_bundled_frontend(job) if bundled else job)
         ]
 
-    if context == "device":
-        if frontend_flag not in device:
-            return None
-        return (relocate(device),)
-    prerequisite = [t for t in relocate(device) if t != frontend_flag]
-    return prerequisite, relocate(host)
+    producers = tuple(
+        [token for token in relocate(job) if token != frontend_flag]
+        for job in prerequisites
+    )
+    return (*producers, relocate(selected))
 
 
 def _bundled_frontend(job: list[str]) -> list[str]:
