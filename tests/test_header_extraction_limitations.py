@@ -57,7 +57,6 @@ _JOIN_INPUTS: dict[str, Any] = {
     "nostdinc": False,
     "lang": None,
     "extra_hash_dirs": (),
-    "exported_symbols": frozenset(),
 }
 
 
