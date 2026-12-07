@@ -796,5 +796,4 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     132: GenerationSpellingChange("Re-dump for SYCL AOT and kernel requirements."),
     133: GenerationSpellingChange("Re-dump CastXML specializations with clang names."),
     134: GenerationSpellingChange("Re-dump for SYCL exports and runtime facts."),
-    135: GenerationSpellingChange("Re-dump for clang enum underlying types in release surfaces."),
 }
