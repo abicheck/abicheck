@@ -66,6 +66,7 @@ from abicheck.extract.elf_symbol_fastpath import (
     STB_WEAK,
     STV_HIDDEN,
     STV_INTERNAL,
+    iter_local_object_spans,
     iter_symbol_fields,
 )
 
@@ -143,6 +144,27 @@ def _entry(
         "st_other": Container(visibility=vis, local=0),
         "st_shndx": shndx,
     }
+
+
+@pytest.mark.parametrize(("elfclass", "little_endian"), _VARIANTS, ids=_VARIANT_IDS)
+def test_local_sized_object_spans_match_pyelftools(elfclass, little_endian):
+    entries = [
+        _entry(name=1, bind="STB_LOCAL", sym_type="STT_OBJECT", value=0x1020, size=27),
+        _entry(name=7, bind="STB_LOCAL", sym_type="STT_OBJECT", size=0),
+        _entry(name=12, bind="STB_LOCAL", sym_type="STT_FUNC"),
+        _entry(name=12, bind="STB_GLOBAL", sym_type="STT_OBJECT"),
+    ]
+    elf, section = _table(elfclass, little_endian, entries, offset=19)
+    expected = [
+        (e.st_name, e.st_shndx, e.st_value, e.st_size)
+        for symbol in section.iter_symbols()
+        if (e := symbol.entry).st_info.bind == "STB_LOCAL"
+        and e.st_info.type == "STT_OBJECT"
+        and e.st_size
+    ]
+    spans = iter_local_object_spans(section, elf)
+    assert spans is not None
+    assert list(spans) == expected == [(1, 3, 0x1020, 27)]
 
 
 def _oracle(section):

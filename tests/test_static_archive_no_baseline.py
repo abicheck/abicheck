@@ -106,6 +106,16 @@ def test_archive_without_index_is_no_evidence_not_an_empty_set(tmp_path: Path) -
         ([("a.o", _member("f", ident=b"\xcf\xfa\xed\xfe" + b"\0" * 16))], False),
         # A non-object member (LLVM bitcode magic).
         ([("a.o", _member("f", ident=b"BC\xc0\xde" + b"\0" * 16))], False),
+        # An ELF shared object contributes no relocatable archive definitions.
+        (
+            [
+                (
+                    "a.so",
+                    _member("f", ident=_elf_ident()[:16] + struct.pack("<HH", 3, 62)),
+                )
+            ],
+            False,
+        ),
         # Two ELF members for different machines.
         ([("a.o", _member("f")), ("b.o", _member("g", ident=_elf_ident(183)))], False),
         # A thin archive keeps member bodies outside the file.

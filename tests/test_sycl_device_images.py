@@ -1,11 +1,15 @@
 """Embedded SPIR-V packaging and target coverage through ELF and snapshot IO."""
 
 import struct
+import sys
 
 import pytest
+import zstandard
+from elftools.elf.elffile import ELFFile
 
 from abicheck.checker import compare
 from abicheck.elf_metadata import parse_elf_metadata
+from abicheck.extract.sycl_images import read_sycl_images
 from abicheck.model import AbiSnapshot
 from abicheck.serialization import load_snapshot, save_snapshot
 from tests._elf_sections import write_elf_sections
@@ -27,6 +31,73 @@ def image(address):
         address,
         2,
     )
+
+
+def _kernel_entry(name, order="<"):
+    literal = name + b"\0" * (-len(name) % 4)
+    if order == ">":
+        literal = b"".join(literal[i : i + 4][::-1] for i in range(0, len(literal), 4))
+    return (
+        struct.pack(f"{order}3I", ((3 + len(literal) // 4) << 16) | 15, 6, 1) + literal
+    )
+
+
+def _indexed_sections(payload, spans):
+    names = bytearray(b"\0")
+    symbols = bytearray(24)  # Mandatory null Elf64_Sym.
+    for index, (offset, size) in enumerate(spans):
+        symbols += struct.pack("<IBBHQQ", len(names), 1, 0, 1, offset, size)
+        names += f".sycl_offloading.{index}.data\0".encode()
+    return [(LEGACY, 1, payload), (".symtab", 2, symbols), (".strtab", 3, names)]
+
+
+@pytest.mark.parametrize("compressed", [False, True])
+def test_indexed_elf_recovers_names_and_rejects_unreadable_payloads(
+    tmp_path, compressed
+):
+    little = image(2) + _kernel_entry(b"first\0")
+    big_header = struct.pack(">10I", *struct.unpack("<10I", image(1)))
+    big = big_header + _kernel_entry(b"second\0", ">")
+    if compressed:
+        little = zstandard.ZstdCompressor().compress(little)
+    padding = b"\0" * 5
+    payload = little + padding + big
+    spans = [(0, len(little)), (len(little) + len(padding), len(big))]
+    path = write_elf_sections(tmp_path / "valid", _indexed_sections(payload, spans))
+    metadata = parse_elf_metadata(path)
+    assert metadata.sycl_entry_points == {"kernels": ["first", "second"]}
+    assert [(row["target"], row["format"]) for row in metadata.sycl_images] == [
+        ("spir64", "Zstd+SPIR-V" if compressed else "SPIR-V"),
+        ("spir", "SPIR-V"),
+    ]
+
+    # A local symbol index no longer accounts for the whole package.
+    bad = write_elf_sections(
+        tmp_path / "trailing", _indexed_sections(payload + b"x", spans)
+    )
+    assert parse_elf_metadata(bad).sycl_entry_points == {"kernels": None}
+    with bad.open("rb") as stream:
+        assert read_sycl_images(ELFFile(stream)) == [
+            {"section": LEGACY, "target": "", "format": "unknown"},
+        ]
+
+
+@pytest.mark.parametrize(
+    ("payload", "fmt"),
+    [
+        (b"\x28\xb5\x2f\xfd" + b"\0" * 20, "unknown"),
+        (image(2) + struct.pack("<3I", (3 << 16) | 15, 6, 1), "SPIR-V"),
+        (image(2) + _kernel_entry(b"xxxx"), "SPIR-V"),
+        (image(2) + _kernel_entry(b"\xff\0"), "SPIR-V"),
+    ],
+)
+def test_indexed_elf_does_not_treat_unreadable_kernel_as_absent(tmp_path, payload, fmt):
+    path = write_elf_sections(
+        tmp_path / "lib", _indexed_sections(payload, [(0, len(payload))])
+    )
+    metadata = parse_elf_metadata(path)
+    assert metadata.sycl_entry_points == {"kernels": None}
+    assert [row["format"] for row in metadata.sycl_images] == [fmt]
 
 
 @pytest.mark.parametrize(
@@ -278,8 +349,8 @@ def _indexed_library(tmp_path, name, payloads):
 
     from abiforge.run.sycl_images import build_indexed_images
 
-    if shutil.which("cc") is None:
-        pytest.skip("requires a host C compiler")
+    if not sys.platform.startswith("linux") or shutil.which("cc") is None:
+        pytest.skip("requires a native ELF C compiler")
     dst = tmp_path / ("lib" + name + ".so")
     build_indexed_images(dst, payloads)
     snapshot = AbiSnapshot(library="libdevice.so", version=name)
