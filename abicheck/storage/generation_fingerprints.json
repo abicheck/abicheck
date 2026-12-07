@@ -92,7 +92,7 @@
       "abicheck/extract/header_export_binding.py": "2a0059ee601dea4d1489028fdb438c5cceef5dff9f4e21b497740061e2d7a6fc",
       "abicheck/extract/header_order_witness.py": "40a29ffe7ed3751f9bb8e3bbce7f49011569b9d1d0d99947641d9ba178982966",
       "abicheck/extract/header_scan_memo.py": "56f79b5316354b938b08a5f29779c3aaf40481892d947784ec2adb48ab5e83fb",
-      "abicheck/extract/header_surface.py": "634d1f3328a4885f230e6c7d4c597b71b1fa3d98df60841f7c3689dbf25514ad",
+      "abicheck/extract/header_surface.py": "a22cecf4af9288e3ce7bca1dee0ab436f0a5164e6bfba69d13e82388eb9cb8f1",
       "abicheck/extract/header_text.py": "b43a88d7bf1d2e601bb908c78f04cb07e552f9c59f03b678ecc85788b3d146e4",
       "abicheck/extract/headers/__init__.py": "70af0d3a16882783444077004b7a434a295505579fbbca219ce103f72074ad03",
       "abicheck/extract/headers/ast_config.py": "b395ba02ac0231081022293493b9979f4436c42cca284535f7148b2580dbcd7c",
@@ -290,9 +290,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "fc7af04865a133d2686b31477e3839e09e678be56a1cf8ce5f31dce47869332a",
+    "fingerprint": "21fc774abc338ae6226fd357a0764e7f237138cdfaed0b12fa56e5ea647985a1",
     "generation": 133,
-    "reason": "ADR-097 step 1: drop unused ExportTable.is_empty"
+    "reason": "ADR-097 step 1: observe/bind normalize their IR; parse class reads the recorded language"
   },
   "resolver": {
     "files": {

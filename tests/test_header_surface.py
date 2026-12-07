@@ -39,6 +39,7 @@ from abicheck.model.header_surface_inputs import (
     ExportTable,
     HeaderLanguage,
 )
+from abicheck.model.identity import entity_id_for_function
 
 
 class _Parser:
@@ -52,7 +53,15 @@ class _Parser:
 
     def parse_functions(self) -> list[Function]:
         names = sorted(self._exports.dynamic | self._exports.static)
-        return [Function(name=n, mangled=n, return_type=self.probe) for n in names]
+        return [
+            Function(
+                name=n,
+                mangled=n,
+                return_type=self.probe,
+                entity_id=entity_id_for_function((), n, mangled_name=n),
+            )
+            for n in names
+        ]
 
     def parse_variables(self) -> list[object]:
         return []
@@ -104,6 +113,8 @@ def test_bind_equals_the_parse_built_with_those_exports(exports: ExportTable) ->
     surface = observe(_attached(ExportTable.of(["x"], [])), producer="castxml")
     bound = bind(surface, exports)
     assert bound.functions == tuple(_Parser(exports).parse_functions())
+    # The bound fields carry their own normalized IR, not the empty placeholder.
+    assert bool(bound.semantic_ir.occurrences) == bool(bound.functions)
 
 
 def test_rebinding_carries_state_stamped_after_construction() -> None:
@@ -156,6 +167,24 @@ def test_parse_class_abi_comes_from_the_full_export_table(
     half = len(names) // 2
     exports = ExportTable.of(names[:half], names[half:])
     assert parse_class_of(object(), "castxml", exports).cxx_abi is expected
+
+
+@pytest.mark.parametrize(
+    ("recorded", "language"),
+    [("c", HeaderLanguage.C), ("c++", HeaderLanguage.CXX)],
+)
+@pytest.mark.parametrize("is_cxx", [None, True, False])
+def test_parse_class_language_prefers_the_recorded_mode(
+    recorded: str, language: HeaderLanguage, is_cxx: bool | None
+) -> None:
+    # castxml parses C headers in C mode and records it; it has no _is_cxx.
+    parser = _Parser(NO_EXPORTS)
+    if is_cxx is None:
+        del parser._is_cxx
+    else:
+        parser._is_cxx = is_cxx
+    parser._abicheck_ast_toolchain = {"resolved_lang_mode": recorded}  # type: ignore[attr-defined]
+    assert parse_class_of(parser, "castxml", NO_EXPORTS).language is language
 
 
 @pytest.mark.parametrize(

@@ -35,7 +35,7 @@ factory that builds the same parser, over the same AST, for another table.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ..model.header_surface_inputs import (
@@ -45,7 +45,11 @@ from ..model.header_surface_inputs import (
     HeaderLanguage,
     ParseClass,
 )
-from .header_ast_fields import HeaderAstFields, _parse_header_ast_legacy
+from .header_ast_fields import (
+    HeaderAstFields,
+    _normalize_header_ast_fields,
+    _parse_header_ast_legacy,
+)
 
 REBINDING_ATTRIBUTE = "_abicheck_rebinding"
 
@@ -113,18 +117,23 @@ def parse_class_of(parser: object, producer: str, exports: ExportTable) -> Parse
     """The parse class the parser was built under.
 
     Step 1 records it from the parser. The language is the mode the parse
-    ran in (castxml always parses C++); the ABI follows
-    ``clang/abi_target.py``: the full export table, and none when Itanium and
-    MSVC names coexist (ADR-097 D2).
+    resolved (``ast_toolchain["resolved_lang_mode"]``, stamped by both
+    backends), else the clang parser's own flag; castxml without a record
+    parses C++. The ABI follows ``clang/abi_target.py``: the full export
+    table, and none when Itanium and MSVC names coexist (ADR-097 D2).
     """
+    from ..model.header_lang_mode import recorded_lang_mode
     from .headers.clang.abi_target import exported_cxx_abi
 
-    is_cxx = getattr(parser, "_is_cxx", producer == "castxml")
+    recorded = recorded_lang_mode(getattr(parser, "_abicheck_ast_toolchain", None))
+    if recorded in (HeaderLanguage.C, HeaderLanguage.CXX):
+        language = HeaderLanguage(recorded)
+    elif getattr(parser, "_is_cxx", producer == "castxml"):
+        language = HeaderLanguage.CXX
+    else:
+        language = HeaderLanguage.C
     abi = exported_cxx_abi(exports.dynamic | exports.static)
-    return ParseClass(
-        HeaderLanguage.CXX if is_cxx else HeaderLanguage.C,
-        CxxAbiTarget(abi) if abi else CxxAbiTarget.NONE,
-    )
+    return ParseClass(language, CxxAbiTarget(abi) if abi else CxxAbiTarget.NONE)
 
 
 def observe(parser: object, *, producer: str) -> HeaderSurface:
@@ -138,7 +147,7 @@ def observe(parser: object, *, producer: str) -> HeaderSurface:
     return HeaderSurface(
         producer=producer,
         parse_class=parse_class_of(parser, producer, rebinding.exports),
-        fields=_parse_header_ast_legacy(rebinding.neutral(), producer),
+        fields=_normalized(rebinding.neutral(), producer),
         _rebinding=rebinding,
     )
 
@@ -147,6 +156,13 @@ def bind(surface: HeaderSurface, exports: ExportTable) -> HeaderAstFields:
     """*surface* as the binary with *exports* sees it (step 1: identity)."""
     if exports == NO_EXPORTS:
         return surface.fields
-    return _parse_header_ast_legacy(
-        surface._rebinding.rebind(exports), surface.producer
+    return _normalized(surface._rebinding.rebind(exports), surface.producer)
+
+
+def _normalized(parser: Any, producer: str) -> HeaderAstFields:
+    """The parse with its own ``SemanticIR``: the legacy intermediate's
+    placeholder never leaves ``extract/``."""
+    fields = _parse_header_ast_legacy(parser, producer)
+    return replace(
+        fields, semantic_ir=_normalize_header_ast_fields(fields, producer=producer)
     )

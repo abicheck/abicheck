@@ -38,6 +38,7 @@ from _clang_ast_cache_isolation import _isolate_ast_cache, _reset_ast_memo
 
 from abicheck.extract.header_ast_fields import (
     HeaderAstFields,
+    _normalize_header_ast_fields,
     _parse_header_ast_legacy,
 )
 from abicheck.extract.header_surface import bind, observe
@@ -150,6 +151,10 @@ def _assert_equivalent(
     for label, exports in _export_tables(neutral.fields).items():
         parser = _parse(backend, header, lang, exports)
         oracle = _parse_header_ast_legacy(parser, backend.name)  # type: ignore[arg-type]
+        oracle = dataclasses.replace(
+            oracle,
+            semantic_ir=_normalize_header_ast_fields(oracle, producer=backend.name),
+        )
         bound = bind(observe(parser, producer=backend.name), exports)
         assert _differences(bound, oracle) == [], (
             f"{backend.name} {header.name} exports={label}"
