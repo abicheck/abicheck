@@ -31,8 +31,11 @@ The amendment admits such an export when two facts hold:
   not matched and stays unresolved. Neither the template nor any enclosing
   scope may be an internal namespace (``detail``/``impl``/``internal``).
 * **Every template argument is public.** Each type the argument list names,
-  read from the demangled symbol so substitutions resolve to their qualified
-  identity and a non-type argument's type is seen (``(api::Hidden)7``), is a
+  read structurally from the mangled name
+  (:mod:`abicheck.model.itanium_template_arguments`,
+  :mod:`abicheck.model.msvc_template_name`) so substitutions resolve to their
+  qualified identity and a non-type argument's type is seen
+  (``(api::Hidden)7``), never through the host's optional demangler, is a
   public type of this surface by its qualified spelling. A builtin or a
   ``std::`` type passes; a bare leaf of another public type proves nothing.
 
@@ -53,15 +56,14 @@ from typing import TYPE_CHECKING
 
 from ..compare.export_names import default_export_names
 from ..compare.internal_namespaces import is_internal_type
-from ..demangle import demangle
 from ..model.cxx_artifact_symbols import cxx_class_artifact_kind
 from ..model.export_entity_name import (
     EntityName,
     entity_name_components,
     public_template_scopes,
 )
+from ..model.itanium_template_arguments import itanium_template_argument_lists
 from ..model.msvc_template_name import MsvcTemplateEntity, msvc_template_entity
-from ..model.qualified_name_split import skip_template_arguments
 from ..model.template_default_table import split_template_default_key
 from ..model.vocabulary import ScopeOrigin
 
@@ -124,7 +126,7 @@ def _matched_template(
 
 
 _IDENT = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
-# Words of a demangled argument list that name no user type.
+# Words of an argument spelling that name no user type.
 _NOT_A_TYPE = frozenset(
     "const volatile unsigned signed char short int long float double bool void "
     "wchar_t char8_t char16_t char32_t __int128 __float128 true false nullptr "
@@ -132,65 +134,14 @@ _NOT_A_TYPE = frozenset(
 )
 
 
-def _entity_text(text: str) -> str | None:
-    """The qualified entity name of demangled *text*: the run before its
-    top-level parameter list, after any return type (``None`` when the
-    spelling cannot be split structurally, e.g. an operator)."""
-    depth = 0
-    i = 0
-    start = 0
-    while i < len(text):
-        ch = text[i]
-        if depth == 0 and text.startswith("operator", i):
-            # an operator token's own punctuation (``operator<``,
-            # ``operator()``) is not structure: skip to its parameter list
-            i += len("operator")
-            if text.startswith("()", i):
-                i += 2
-            while i < len(text) and text[i] != "(":
-                i += 1
-            break
-        if ch == "<" and depth == 0:
-            end = skip_template_arguments(text, i)
-            if end <= i:
-                return None
-            i = end
-            continue
-        if ch == "(":
-            if depth == 0:
-                break
-            depth += 1
-        elif ch == ")":
-            depth -= 1
-        elif ch == " " and depth == 0:
-            start = i + 1
-        i += 1
-    entity = text[start:i]
-    return entity or None
-
-
 def _argument_lists(symbol: str) -> list[str] | None:
-    """Every template argument list of the instantiated entity in *symbol*,
-    read from its demangled name (never from its return type)."""
-    text = demangle(symbol)
-    entity = _entity_text(text) if text else None
-    if entity is None:
+    """Every template argument list of the instantiated entity in *symbol*
+    (never its return type), read structurally so the answer does not
+    depend on which demangler the host has."""
+    lists = itanium_template_argument_lists(symbol)
+    if lists is None:
         return None
-    lists: list[str] = []
-    cut = entity.find("operator")
-    if cut != -1:
-        entity = entity[:cut]
-    i = 0
-    while i < len(entity):
-        if entity[i] == "<":
-            end = skip_template_arguments(entity, i)
-            if end <= i + 1:
-                return None
-            lists.append(entity[i + 1 : end - 1])
-            i = end
-        else:
-            i += 1
-    return lists
+    return [", ".join(args) for args in lists]
 
 
 def _arguments_are_public(arguments: str, public_types: frozenset[str]) -> bool:
@@ -218,7 +169,6 @@ def public_template_instantiation(
     if symbol.startswith("__Z"):
         # Mach-O prefixes every C-level name with ``_``
         symbol = symbol[1:]
-    original = symbol
     if symbol.startswith("_ZZ"):
         symbol = "_Z" + symbol[3:]
     parsed = entity_name_components(symbol)
@@ -234,7 +184,7 @@ def public_template_instantiation(
     scope = "::".join(c for c in parsed.components[: pos + 1] if not c.startswith("{"))
     if is_internal_type(scope):
         return None
-    lists = _argument_lists(original)
+    lists = _argument_lists(symbol)
     if not lists or not all(_arguments_are_public(a, public_types) for a in lists):
         return None
     return scope

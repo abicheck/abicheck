@@ -7,6 +7,7 @@
 - The vtable, typeinfo, typeinfo name, VTT and thunks of an admitted public template instantiation are now in contract, so removing `Box<W>`'s vtable is BREAKING under `--contract public`. The instantiation's member functions no longer draw a contradictory `exported_not_public`: export accounting now reads the contract's admitted set.
 - The admission also reads PE and Mach-O exports. An MSVC-decorated instantiation such as `??$sum@H@mylib@@YAHHH@Z` (`mylib::sum<int>`) and a Mach-O `__Z…` export are admitted as their ELF twin is, so the three formats no longer differ by an `exported_not_public`. MSVC forms with pointer, reference, non-type or back-referenced arguments stay unresolved.
 - With the GCC header backend (`compile.frontend: gcc`), a record or enum declared at global scope in a public header is now a public-surface seed, as with castxml and clang. The backend left its qualified name unconfirmed, so a removed vtable, typeinfo or structor of `Box<W>` (a public template over the global `W`) was excluded as non-public under `--contract public`.
+- Template arguments are now read from the mangled name itself, not through the host's optional demangler, so admission no longer varies by host. Clang's C++20 constrained-parameter encoding (`_ZN5mylib3sumITkNS_7AddableEiEE…`), which GNU c++filt 2.42 cannot read, left a Mach-O (clang) export unadmitted while its g++ ELF twin was admitted.
 
 ### Added
 

@@ -198,8 +198,6 @@ HEURISTICS: dict[str, str] = {
     "abicheck.compare.overload_set_key::_declarator::affix.endswith:')'": "spelling",
     "abicheck.compare.overload_set_key::_operator_without_arguments::affix.endswith:'>'": "spelling",
     "abicheck.compare.overload_set_key::_operator_without_arguments::affix.startswith:' '": "spelling",
-    "abicheck.policy.public_template_instantiations::_entity_text::affix.startswith:'()'": "spelling",
-    "abicheck.policy.public_template_instantiations::_entity_text::affix.startswith:'operator'": "spelling",
     "abicheck.compare.instantiation_replacement::<module>::re:'S[0-9A-Z]*_'": "grammar",
     "abicheck.compare.instantiation_replacement::<module>::re:'[a-z]|D[a-z]'": "grammar",
     "abicheck.compare.instantiation_replacement::_name_key::affix.startswith:'_Z'": "grammar",
