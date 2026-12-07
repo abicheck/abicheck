@@ -24,7 +24,9 @@ from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection, RelrRelocationSection
 
 from .elf_bulk_entries import relocations_of
-from .sycl_spirv_arguments import MAX_SPIRV_IMAGE_BYTES, read_kernel_arguments
+from .sycl_image_payload import MAX_IMAGE_BYTES, ZSTD_MAGIC, decompress_sycl_payload
+from .sycl_spirv_arguments import read_kernel_arguments
+from .sycl_zebin_arguments import is_zebin_header, read_zebin_arguments
 
 __all__ = ["read_sycl_kernel_requirements"]
 
@@ -55,6 +57,7 @@ _SCALAR = ("reqd_sub_group_size", _WG_DIM)
 # DPC++ sycl/source/detail/compiler.hpp, ELF64 layout.
 _IMAGE_VERSION_AND_KIND = b"\x03\x00\x04"
 _NEW_ENTRY_HEADER = struct.pack("<QHHI", 0, 1, 8, 0)
+_SPIRV_MAGICS = (b"\x03\x02\x23\x07", b"\x07\x23\x02\x03")
 
 
 class _Image:
@@ -256,17 +259,46 @@ def _image_arguments(
     target = image.cstr(descriptor.target_at, limit=128)
     if not target or target == "unknown":
         return None
+    begin, end = descriptor.binary
+    header = image.read(begin, min(20, end - begin)) or b""
+    compressed = header.startswith(ZSTD_MAGIC)
+    recognized = (
+        compressed or is_zebin_header(header) or header.startswith(_SPIRV_MAGICS)
+    )
+    payload = (
+        image.read(begin, end - begin)
+        if recognized and end - begin <= MAX_IMAGE_BYTES
+        else None
+    )
+    if compressed and payload is not None:
+        payload = decompress_sycl_payload(payload)
+    decoded_header = (payload or header)[:20]
+    if is_zebin_header(decoded_header) or (
+        target == "spir64_gen" and not decoded_header.startswith(_SPIRV_MAGICS)
+    ):
+        return _zebin_image_arguments(target, payload, kernels)
     if kernels is not None and not kernels:
         return {"target": target, "arguments": {}}
-    begin, end = descriptor.binary
     arguments: dict[str, list[str] | None] | None = None
-    if kernels and end - begin <= MAX_SPIRV_IMAGE_BYTES:
-        if image.read(begin, 4) in (b"\x03\x02\x23\x07", b"\x07\x23\x02\x03"):
-            payload = image.read(begin, end - begin)
-            parsed = read_kernel_arguments(payload) if payload is not None else None
-            if parsed is not None:
-                arguments = {name: parsed.get(name) for name in kernels}
+    if kernels and payload is not None:
+        parsed = read_kernel_arguments(payload)
+        if parsed is not None:
+            arguments = {name: parsed.get(name) for name in kernels}
     return {"target": target, "arguments": arguments}
+
+
+def _zebin_image_arguments(
+    target: str, payload: bytes | None, kernels: set[str] | None
+) -> dict[str, Any]:
+    result: dict[str, Any] = {"target": target, "format": "zebin", "arguments": None}
+    if payload is None:
+        return result
+    product, parsed = read_zebin_arguments(payload)
+    if product:
+        result["target"] = f"{target}@{product}"
+        if kernels is not None and parsed is not None:
+            result["arguments"] = {name: parsed.get(name) for name in kernels}
+    return result
 
 
 def _entry_names(image: _Image, begin: int | None, end: int | None) -> set[str] | None:

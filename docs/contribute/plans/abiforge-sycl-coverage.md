@@ -28,7 +28,7 @@ marker, and every judged edit is a `sycl`-tier coverage cell, so
 | `SYCL_PLUGIN_ADDED`, `SYCL_PLUGIN_REMOVED`, `SYCL_PI_ENTRYPOINT_ADDED`, `SYCL_PI_ENTRYPOINT_REMOVED`, `SYCL_PI_VERSION_CHANGED`, `SYCL_PLUGIN_SEARCH_PATH_CHANGED`, `SYCL_IMPLEMENTATION_CHANGED` | `operators/sycl.py` on the gated `c_sycl_rt` seed (`build.siblings`: `libsycl.so`/`libacpp-rt.so` and `libpi_*.so` built beside the library, a `sycl/` directory) | covered |
 | `SYCL_RUNTIME_VERSION_CHANGED`, `SYCL_BACKEND_DRIVER_REQ_CHANGED` | `operators/sycl.py` on `c_sycl_rt`: the runtime's versioned file (`libsycl.so.9.0.0`) and the driver SONAME the plugin `dlopen`s (`libOpenCL.so.1`), read by `abicheck/extract/sycl_runtime_versions.py` | covered |
 | `SYCL_KERNEL_ASPECT_REQUIRED`, `SYCL_KERNEL_LAUNCH_SIZE_REQUIRED`, `SYCL_KERNEL_REMOVED`, `SYCL_DEVICE_GLOBAL_SIZE_CHANGED`, `SYCL_SPEC_CONSTANT_SIZE_CHANGED`, `SYCL_SPEC_CONSTANT_REMOVED`, `SYCL_SPEC_CONSTANT_DEFAULT_CHANGED`, `SYCL_DEVICE_EXPORT_REMOVED` | `operators/sycl.py` on `c_elf` (`elf.sycl_props`: DPC++ property sets) | covered |
-| `SYCL_KERNEL_ARGUMENT_ABI_CHANGED` | `run/sycl_dpcpp.py` builds a named kernel and executes an old direct-launch client on OpenCL CPU | covered |
+| `SYCL_KERNEL_ARGUMENT_ABI_CHANGED` | `run/sycl_dpcpp.py` executes an old direct-launch client on OpenCL CPU and verifies native PVC and BMG argument widths in DPC++ AOT builds | covered |
 | `SYCL_OVERLOAD_SET_REMOVED` | `operators/sycl.py` on the gated `cxx_sycl` seed (each entry point has a host and a `sycl::queue&` overload; the queue type is only declared, so g++ and clang build it); `run/onedal_sycl.py` checks the same on oneDAL with icpx | covered |
 
 The siblings are plain C shared objects: they model the runtime inventory a
@@ -67,7 +67,7 @@ edit there; **none** marks a catalog gap (no kind exists).
 | Cross-module device code | `SYCL_EXTERNAL` functions | export removed; device signature change | `SYCL_DEVICE_EXPORT_REMOVED` (`SYCL/exported symbols`); a signature change exports another mangled name, so it is the same finding plus the host `func_params_changed` (`run/sycl_dpcpp.py` `device_export_signature_changed`) |
 | Device globals | `device_global<T>` | type change (size) | `SYCL_DEVICE_GLOBAL_SIZE_CHANGED`; removal: host `var_removed` |
 | Specialization constants | `specialization_id<T>` | type (size) change, removal, default change | `SYCL_SPEC_CONSTANT_SIZE_CHANGED`, `SYCL_SPEC_CONSTANT_REMOVED`, `SYCL_SPEC_CONSTANT_DEFAULT_CHANGED` |
-| Kernel arguments | named kernels, scalar captures, by-value device-copyable structs | changed argument representation at a named device entry point | `SYCL_KERNEL_ARGUMENT_ABI_CHANGED` for DPC++ OpenCL SPIR-V images on x86-64 ELF and generic L2 layout kinds for records in the selected header context |
+| Kernel arguments | named kernels, scalar captures, by-value device-copyable structs | changed argument representation at a named device entry point | `SYCL_KERNEL_ARGUMENT_ABI_CHANGED` for DPC++ OpenCL SPIR-V and native Intel GPU Zebin images on x86-64 ELF. The selected header context can also yield generic L2 layout findings. |
 | Device images | `-fsycl-targets` (spir64, spir64_gen AOT, nvptx64, amdgcn) | target removed, packaging changed | `SYCL_IMAGE_TARGET_REMOVED`, `SYCL_IMAGE_PACKAGING_CHANGED`, `SYCL_IMAGE_COVERAGE_UNKNOWN` |
 | Kernel identity | kernel names (`-fsycl-unnamed-lambda`), `kernel_id`, `kernel_bundle` | kernel removed or renamed | `SYCL_KERNEL_REMOVED`, including kernels with no arguments from DPC++ registration |
 | Kernel requirements | `[[sycl::device_has]]`/aspects, `reqd_work_group_size`, `reqd_sub_group_size`, kernel properties | requirement added, required work-group dimensions changed | `SYCL_KERNEL_ASPECT_REQUIRED`, `SYCL_KERNEL_LAUNCH_SIZE_REQUIRED` |
@@ -111,16 +111,22 @@ and the checker evidence level recorded.
 
 | Area | Remaining coverage |
 |---|---|
-| Kernel compilation | L4 replay with device frontend forwarding and additional accelerator targets, device argument layout in other image formats, further device-copyable compositions, and additional kernel attributes and launch properties |
+| Kernel compilation | L4 replay with device frontend forwarding and additional accelerator targets, argument layouts in CPU AOT and other device formats, additional Zebin argument categories, and further kernel attributes and launch properties |
 | Device memory and synchronization | Address spaces, `multi_ptr`, atomic order and scope, barriers and fences, local and image accessors, and USM capability variants |
 | Host and command-group APIs | Device selection, queue properties, asynchronous error handlers, host tasks, and dependency-graph changes beyond event-dependent USM copies |
 | Device library and templates | Built-ins, vector and `marray` operations, additional group and subgroup algorithms, and kernel bundle transitions |
 | Runtime and build configurations | Wider AdaptiveCpp coverage, accelerator backends, per-target requirement pairing, non-x86 hosts, and the remaining compiler option combinations below |
 
-A GPU AOT build for PVC and BMG records argument sizes and offsets in each
-native image's `.ze_info` section. Changing a named kernel's scalar capture
-from 32 to 64 bits changes the corresponding argument size in both images.
-This provides a binary fixture for the next argument-layout coverage case.
+The Intel GPU AOT edit builds PVC and BMG images with `ocloc`. Widening a
+named kernel's scalar capture from 32 to 64 bits gives one finding for each
+product IP version. A body-only control preserves the input widths. The
+compressed variant runs under the new offload driver. These checks use
+compiled native images and the existing comparison pipeline.
+
+The same scalar-width edit built for `spir64_x86_64` fails the old
+direct-launch consumer with `INVALID_KERNEL_ARGUMENT_SIZE` on OpenCL CPU.
+The native image stores the changed argument width in `.ocl.meta`, and
+the checker currently has no argument finding for that format.
 
 ## Steps
 

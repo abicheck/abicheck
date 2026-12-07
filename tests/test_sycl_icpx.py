@@ -35,7 +35,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.sycl]
 @pytest.mark.parametrize("name", [e.name for e in EDITS])
 def test_edit_is_judged_and_executed_as_declared(tmp_path, toolchain, name):
     edit = EDIT_BY_NAME[name]
-    if reason := toolchain.available():
+    if reason := edit.unavailable(toolchain):
         record(toolchain, name, expected=edit.expected | edit.also, unavailable=reason)
         pytest.skip(reason)
     outcome = judge(edit, tmp_path, toolchain=toolchain)
@@ -91,6 +91,25 @@ def test_registers_zero_argument_kernels_across_packaging(tmp_path, variant, fla
         assert elf.get_section_by_name(section) is not None
         if variant == "packed_relocations":
             assert elf.get_section_by_name(".symtab") is None
+
+
+@_icpx
+def test_gpu_aot_kernel_arguments_in_compressed_images(tmp_path):
+    edit = EDIT_BY_NAME["gpu_aot_kernel_scalar_width_changed"]
+    if reason := edit.unavailable(ICPX):
+        record(
+            ICPX,
+            "gpu_aot_compressed_kernel_scalar_width_changed",
+            expected=edit.expected,
+            unavailable=reason,
+        )
+        pytest.skip(reason)
+    compressed = replace(
+        edit,
+        name="gpu_aot_compressed_kernel_scalar_width_changed",
+        flags=(*edit.flags, "--offload-new-driver", "--offload-compress"),
+    )
+    assert judge(compressed, tmp_path).problems == []
 
 
 @_icpx

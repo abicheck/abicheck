@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -151,6 +152,7 @@ _LAUNCH_REDUCE = """
 """
 _ARGUMENT_KIND = "sycl_kernel_argument_abi_changed"
 _INVALID_ARGUMENT_SIZE = "INVALID_KERNEL_ARGUMENT_SIZE"
+_GPU_AOT_FLAGS = ("-fsycl-targets=intel_gpu_pvc,intel_gpu_bmg",)
 
 
 def _captured_argument(
@@ -196,6 +198,16 @@ class SyclEdit:
     consumer_check: str = ""
     #: A diagnostic emitted by the runtime if the edit breaks this consumer.
     consumer_error: str = ""
+    requires_ocloc: bool = False
+    #: Exact kernel, image target, and old/new shapes for argument ABI findings.
+    argument_changes: frozenset[tuple[str, str, str, str]] | None = None
+
+    def unavailable(self, toolchain: SyclToolchain) -> str | None:
+        if reason := toolchain.available():
+            return reason
+        if self.requires_ocloc and shutil.which("ocloc") is None:
+            return "needs ocloc for Intel GPU AOT"
+        return None
 
 
 _ORDER = ("COMPATIBLE", "COMPATIBLE_WITH_RISK", "API_BREAK", "BREAKING")
@@ -337,6 +349,37 @@ EDITS: tuple[SyclEdit, ...] = (
         verdict_max="COMPATIBLE_WITH_RISK",
         consumer="runs",
         consumer_check=_LAUNCH_REDUCE.format(setup="int argument = 9;", value=9),
+    ),
+    SyclEdit(
+        "gpu_aot_kernel_scalar_width_changed",
+        {"reduce": _captured_argument("int")},
+        {"reduce": _captured_argument("long")},
+        "the native kernels keep their names while their explicit scalar arguments widen",
+        frozenset({_ARGUMENT_KIND}),
+        verdict_min="COMPATIBLE_WITH_RISK",
+        flags=_GPU_AOT_FLAGS,
+        requires_ocloc=True,
+        argument_changes=frozenset(
+            (
+                "_ZTS9sy_reduce",
+                target,
+                "(pointer<global>:8B, byval:4B)",
+                "(pointer<global>:8B, byval:8B)",
+            )
+            for target in ("spir64_gen@12.60.7", "spir64_gen@20.1.0")
+        ),
+    ),
+    SyclEdit(
+        "gpu_aot_kernel_body_changed_argument_abi_stable",
+        {"reduce": _captured_argument("int")},
+        {"reduce": _captured_argument("int", initial=11)},
+        "a changed native kernel body keeps the explicit argument ABI",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE_WITH_RISK",
+        flags=_GPU_AOT_FLAGS,
+        requires_ocloc=True,
+        argument_changes=frozenset(),
     ),
     SyclEdit(
         "kernel_removed",
@@ -586,6 +629,21 @@ def judge(
         problems.append(f"SYCL kinds {sorted(sycl)} != {sorted(edit.expected)}")
     if missing := edit.also - set(kinds):
         problems.append(f"missing {sorted(missing)}")
+    if edit.argument_changes is not None:
+        changes = {
+            (
+                finding.symbol,
+                finding.field_name or "",
+                finding.old_value or "",
+                finding.new_value or "",
+            )
+            for finding in result.findings
+            if finding.kind.lower() == _ARGUMENT_KIND
+        }
+        if changes != edit.argument_changes:
+            problems.append(
+                f"argument findings {sorted(changes)} != {sorted(edit.argument_changes)}"
+            )
     if "exported_object_alignment_reduced" in kinds:
         problems.append("runtime-header placement noise")
     rank = _ORDER.index(result.verdict) if result.verdict in _ORDER else -1
@@ -631,15 +689,22 @@ def main(argv: list[str] | None = None) -> int:
         print(reason, file=sys.stderr)
         return 2
     names = [n for n in args.select.split(",") if n] or [e.name for e in EDITS]
-    outcomes = [
-        judge(
-            EDIT_BY_NAME[n],
-            args.out / n,
-            execute=not args.no_execute,
-            toolchain=toolchain,
+    outcomes = []
+    for name in names:
+        edit = EDIT_BY_NAME[name]
+        if reason := edit.unavailable(toolchain):
+            record(
+                toolchain, name, expected=edit.expected | edit.also, unavailable=reason
+            )
+            print(f"SKIP {name}: {reason}")
+            continue
+        outcomes.append(
+            judge(
+                edit, args.out / name, execute=not args.no_execute, toolchain=toolchain
+            )
         )
-        for n in names
-    ]
+    if not outcomes:
+        return 2
     (args.out / "summary.json").write_text(
         json.dumps([o.__dict__ for o in outcomes], indent=1) + "\n"
     )

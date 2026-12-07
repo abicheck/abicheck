@@ -644,6 +644,15 @@ terminator-checked names. Launch requirements stay in the host
 device inventories can report a removed entry point even when host
 properties omit it.
 
+The optional binary extension `abicheck.elf_sycl_kernel_arguments` holds
+per-registered-image argument shapes keyed by kernel name. An absent
+`format` denotes the existing SPIR-V encoding. A native Intel GPU row
+uses `format: "zebin"` and appends the IntelGT product IP version to its
+registered target, for example `spir64_gen@12.60.7`. The layout captures
+explicit argument positions and input widths. A null layout marks unknown
+evidence. Indexed image inventories also use the product IP version to
+identify native images that share a section or DPC++ target.
+
 ### SYCL/DPC++ frontend context (schema v17, header-AST parses only)
 
 | Key | Type | Default | Meaning |

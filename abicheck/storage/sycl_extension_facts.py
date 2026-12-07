@@ -119,6 +119,8 @@ def _kernel_arguments_codec(value: Any) -> list[dict[str, Any] | None]:
             return True
         if not isinstance(row, dict) or not isinstance(row.get("target"), str):
             return False
+        if "format" in row and not isinstance(row["format"], str):
+            return False
         arguments = row.get("arguments")
         return "arguments" in row and (
             arguments is None

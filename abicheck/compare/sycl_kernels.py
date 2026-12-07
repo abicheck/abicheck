@@ -173,21 +173,31 @@ def compare_sycl_kernels(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
 
 def _argument_shapes(
     rows: list[dict[str, Any]],
-) -> dict[tuple[str, str], list[str] | None]:
-    shapes: dict[tuple[str, str], list[str] | None] = {}
+) -> dict[tuple[str, str, str], list[str] | None]:
+    shapes: dict[tuple[str, str, str], list[str] | None] = {}
     unknown_targets = set()
     for row in rows:
         if (image := row.get("kernel_arguments")) is None:
             continue
         target, arguments = image["target"], image["arguments"]
+        encoding = image.get("format", "spirv")
+        if encoding not in ("spirv", "zebin"):
+            continue
         if arguments is None:
-            unknown_targets.add(target)
+            unknown_targets.add((encoding, target))
             continue
         for kernel, signature in arguments.items():
-            key = (target, kernel)
+            key = (target, kernel, encoding)
             # Conflicting alternate images cannot be matched by target alone.
             shapes[key] = signature if shapes.get(key, signature) == signature else None
-    return {key: val for key, val in shapes.items() if key[0] not in unknown_targets}
+    # A native image whose product note could not be read might be an
+    # alternate image for any product under the same DPC++ target.
+    return {
+        (target, kernel, encoding): shape
+        for (target, kernel, encoding), shape in shapes.items()
+        if (encoding, target) not in unknown_targets
+        and (encoding, target.partition("@")[0]) not in unknown_targets
+    }
 
 
 def _compare_arguments(
@@ -196,7 +206,7 @@ def _compare_arguments(
     before, after = _argument_shapes(old), _argument_shapes(new)
     changes = []
     for key in sorted(before.keys() & after.keys()):
-        target, kernel = key
+        target, kernel, _encoding = key
         left, right = before[key], after[key]
         if (
             left is not None
