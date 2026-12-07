@@ -59,7 +59,7 @@ def _step(name: str) -> Any:
 def test_importing_verify_does_not_reconfigure_stdout_or_stderr() -> None:
     """Finding 5 (CodeRabbit review, fresh evidence): reconfiguring
     stdout/stderr for line-buffering must be a `main()`-time action (via
-    `_enable_line_buffered_output`), never a module-import-time side
+    `enable_line_buffered_output`), never a module-import-time side
     effect -- otherwise a test or another script merely importing
     `scripts.verify` (exactly what this test file's own module-loading
     block above does) would have ITS OWN stdout/stderr silently

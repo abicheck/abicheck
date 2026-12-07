@@ -68,40 +68,6 @@ ROOT = Path(__file__).resolve().parent.parent
 _MODULE_RUNNER = Path(__file__).resolve().with_name("run_isolated_module.py")
 
 
-# Diagnostic instrumentation (round 20, Part B): a CI-only-reproducible
-# failure mode showed `lint-and-types`' `ruff check`/`mypy` steps reporting
-# "failed" with ZERO diagnostic output in the CI log -- no error lines at
-# all, just an instant nonzero exit. GitHub Actions runners capture step
-# output through a redirected, non-tty pipe rather than a pty; Python's
-# default stdout buffering is fully-buffered (not line-buffered) for a
-# pipe, so an unflushed buffer at process exit can genuinely lose real
-# output. Reconfiguring this script's own stdout to line-buffer, on top of
-# streaming each step's output from run_step() below (verify_stream.py),
-# closes that whole class of "silently lost diagnostic output" regardless
-# of whether it was this specific mystery's root cause -- never silently
-# losing a failing check's own error text is a durable improvement on its
-# own.
-def _enable_line_buffered_output() -> None:
-    """Reconfigure this process's own stdout/stderr to line-buffer.
-
-    Called from the ``if __name__ == "__main__":`` entry point (and
-    :func:`main`, for a caller that invokes it directly), never at module
-    import time (CodeRabbit review, "Move stream reconfiguration out of
-    module import scope", fresh evidence): reconfiguring
-    ``sys.stdout``/``sys.stderr`` is a process-wide side effect that leaks
-    into whatever imports this module -- a test importing
-    ``scripts.verify`` to exercise its step catalog, or another script
-    importing it as a library, would otherwise have ITS OWN stdout/stderr
-    silently reconfigured as a side effect of the import alone, violating
-    this repo's own script import-side-effect rule. See the comment this
-    function's body carries forward for why line-buffering matters at all.
-    """
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(line_buffering=True)
-    if hasattr(sys.stderr, "reconfigure"):
-        sys.stderr.reconfigure(line_buffering=True)
-
-
 def _isolated_module_command(*mod_args: str) -> tuple[str, ...]:
     return (sys.executable, "-I", str(_MODULE_RUNNER), *mod_args)
 
@@ -122,7 +88,10 @@ from verify_preconditions import (  # noqa: E402 -- sibling leaf, see that modul
     _need_platform_and_bins,
     _origin_main_available,
 )
-from verify_stream import run_streaming  # noqa: E402 -- sibling leaf, see that module
+from verify_stream import (  # noqa: E402 -- sibling leaf
+    enable_line_buffered_output,
+    run_streaming,
+)
 
 
 def _py(*mod_args: str) -> tuple[str, ...]:
@@ -943,7 +912,7 @@ def run_step(step: Step, junit_dir: str | None = None) -> dict[str, object]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    _enable_line_buffered_output()
+    enable_line_buffered_output()
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
