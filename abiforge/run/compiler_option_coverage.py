@@ -28,6 +28,10 @@ from abiforge.model.compiler_canary_guards import (
 )
 from abiforge.model.compiler_cet import UNSUPPORTED_NEGATIVE as NO_CF_PROTECTION
 from abiforge.model.compiler_code_models import CODE_MODELS
+from abiforge.model.compiler_fp_evaluation import (
+    MATH as FP_MATH,
+    MATH_VALUES as FP_MATH_VALUES,
+)
 from abiforge.model.compiler_inventory import option_inventory
 from abiforge.model.compiler_page_probes import (
     GUARD,
@@ -71,6 +75,7 @@ from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_que
 from abiforge.run.compiler_driver_stages import replay as replay_driver_stages
 from abiforge.run.compiler_dwarf_indexes import replay as replay_dwarf_indexes
 from abiforge.run.compiler_dwarf_type_units import replay as replay_dwarf_type_units
+from abiforge.run.compiler_fp_evaluation import replay as replay_fp_evaluation
 from abiforge.run.compiler_include_search import replay as replay_include_search
 from abiforge.run.compiler_intermediate_files import replay as replay_intermediate_files
 from abiforge.run.compiler_lifetime import replay as replay_lifetime
@@ -217,6 +222,8 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         prefix in (HARDENED_INDIRECT, HARDENED_RETURN)
         and value not in BRANCH_HARDENING_KINDS
     ):
+        return None
+    if prefix == FP_MATH and value not in FP_MATH_VALUES:
         return None
     matches = []
     for spelling in options:
@@ -375,6 +382,7 @@ def run_inventory(
     stack_segments: bool = False,
     cet: bool = False,
     branch_hardening: bool = False,
+    fp_evaluation: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -479,6 +487,8 @@ def run_inventory(
         campaigns["gcc-x86-cet-lto"] = partial(replay_cet, lto=True)
     if branch_hardening:
         campaigns["gcc-x86-branch-hardening"] = replay_branch_hardening
+    if fp_evaluation:
+        campaigns["gcc-x86-fp-evaluation"] = replay_fp_evaluation
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -742,6 +752,11 @@ def main() -> None:
         action="store_true",
         help="include GCC x86-64 hardening modes for indirect calls and returns",
     )
+    parser.add_argument(
+        "--fp-evaluation",
+        action="store_true",
+        help="include GCC x86-64 floating evaluation and x87 return checks",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -793,6 +808,7 @@ def main() -> None:
             stack_segments=args.stack_segments,
             cet=args.cet,
             branch_hardening=args.branch_hardening,
+            fp_evaluation=args.fp_evaluation,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

@@ -1063,6 +1063,45 @@ python -m abiforge.run.compiler_branch_hardening /tmp/branch-hardening-compact.j
 python -m abiforge.run.compiler_branch_hardening /tmp/branch-hardening-artifacts.json --artifacts
 ```
 
+### GCC x86-64 floating evaluation and x87 returns
+
+The 1,140-profile GCC 14.2.0 C11 reference covers all seven
+advertised `-mfpmath` values and the three excess-precision styles.
+It crosses these with float-store, 80387 and hardware/software
+selectors and checks ordered overrides. Additional cases exercise
+the x87 return toggle independently of arithmetic selection.
+
+Compiler settings and macros record the effective arithmetic mode.
+Disassembly distinguishes the x87 and SSE arithmetic sequences, and
+ELF relocations identify software arithmetic. For the same double
+inputs the x87 standard-precision client observes 1 for the expression
+and 0 after assignment. With fast precision it observes 1 for both.
+Adding float-store to that fast profile yields 0 for both. The paired
+layout fixture reports both changed field offsets, while the public
+CLI reports `NO_CHANGE` for an equal layout using x87 evaluation.
+
+GCC refuses 25 narrow profiles because x87 evaluation is incompatible
+with `-fexcess-precision=16`. GNU ld refuses 94 other profiles
+under strict linking for undefined software arithmetic helpers. The
+frozen narrow client runs in all 1,021 linked profiles. In a separate
+fixture, the long-double client verifies 5.75 in 527 profiles. The
+remaining extended profiles record compiler refusal for incompatible
+precision or for the x87 return required by this ABI. The separate
+fixtures preserve the narrow results whenever only the extended
+return is refused.
+
+The 96-profile schedule preserves the queried settings and macros
+with the full artifact and outcome observations. The 20-profile
+schedule preserves exact ELF, diagnostic outcomes, frozen-client
+results and checker findings. Both independently built schedules
+reproduce every reference row in their respective projections.
+
+```sh
+python -m abiforge.run.compiler_fp_evaluation /tmp/fp-evaluation-full.json
+python -m abiforge.run.compiler_fp_evaluation /tmp/fp-evaluation-compact.json --compact
+python -m abiforge.run.compiler_fp_evaluation /tmp/fp-evaluation-artifacts.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -2029,8 +2068,10 @@ terminal queries, and 1,434 unresolved spellings. Adding `--cet`
 reports 441 spellings with fixture evidence, 18 terminal queries,
 and 1,430 unresolved spellings. Adding `--branch-hardening`
 reports 445 spellings with fixture evidence, 18 terminal queries,
-and 1,426 unresolved spellings. Each measurement applies to its
-fixture and concrete flag values.
+and 1,426 unresolved spellings. Adding `--fp-evaluation` reports
+451 spellings with fixture evidence, 18 terminal queries, and 1,420
+unresolved spellings. Each measurement applies to its fixture and
+concrete flag values.
 
 ### Frozen source clients on Linux
 
