@@ -725,6 +725,40 @@ python -m abiforge.run.compiler_sections /tmp/sections-full.json
 python -m abiforge.run.compiler_sections /tmp/sections-compact.json --compact
 ```
 
+### Link-time optimization and the GCC linker plugin
+
+The GCC 14.2 reference crosses five compile-time orders each for `-flto` /
+`-fno-lto` and `-ffat-lto-objects` / `-fno-fat-lto-objects`, including the
+default, each switch alone and both orders. The same five-order domain
+applies to `-fuse-linker-plugin` / `-fno-use-linker-plugin` at link time.
+The link LTO domain contains the default, the four single selectors
+`-flto`, `-fno-lto`, `-flto=1` and `-flto=2`, and all twelve ordered pairs
+of distinct selectors.
+
+The runner reads the native text, LTO sections and embedded fat-object
+options of both input objects. At link time it observes the `collect2`
+plugin argument, the `lto-wrapper` resolution file, and the requested
+whole-program-analysis and local transformation passes. With
+`-fno-lto -flto=2`, GCC keeps LTO disabled. With `-fno-lto -flto`, the plain
+enable reactivates it. Without the plugin, slim objects fail the required
+export check. Fat objects still permit optimization through `collect2`
+when LTO is enabled.
+
+The full 2,125-profile run produces 1,395 native providers, 330 providers
+optimized through the plugin, 88 optimized through `collect2`, and 312
+expected thin-object link rejections. The accepted runs produce three
+exact ELF images. The optimized images omit the hidden helper symbol,
+and all accepted replacements preserve the frozen client's exit of 44 and
+the binary-only AbiForge checker's `NO_CHANGE` result. Thirteen independently
+rebuilt representatives preserve the exact object bytes, link routing,
+diagnostics, providers, client results and checker results. The numeric
+option evidence covers link requests of one and two workers in this fixture.
+
+```sh
+python -m abiforge.run.compiler_lto /tmp/lto-full.json
+python -m abiforge.run.compiler_lto /tmp/lto-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -769,8 +803,9 @@ Adding `--plt-binding` reports 332 spellings with fixture evidence,
 18 terminal queries and 1,539 unresolved spellings. Adding `--data-storage`
 reports 335 spellings with fixture evidence, 18 terminal queries and 1,536
 unresolved spellings. Adding `--sections` reports 337 spellings with fixture
-evidence, 18 terminal queries and 1,534 unresolved spellings. Each measurement
-applies to its fixture and concrete flag values.
+evidence, 18 terminal queries and 1,534 unresolved spellings. Adding `--lto`
+reports 341 spellings with fixture evidence, 18 terminal queries and 1,530
+unresolved spellings. Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 
