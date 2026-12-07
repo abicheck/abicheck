@@ -714,6 +714,7 @@ contain 351 grammar heads and 1,889 advertised option spellings.
 | [GCC Make rule generation](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#make-rule-generation) | 260 → 49 ordered command profiles | Preserve target quoting, generated prerequisites, phony rules, GNU Make exits and linked ABI results. |
 | [GCC intermediate files and assembler transport](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#intermediate-files-and-assembler-transport) | 325 → 25 ordered command profiles | Preserve executed stages, assembly transport, retained outputs and resumed ABI results. |
 | [GCC macro definitions and forced headers](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#macro-definitions-and-forced-headers) | 652 → 24 ordered command profiles | Preserve preprocessed tokens, diagnostics, stripped providers, an unchanged client and attributed checker findings. |
+| [GCC header search and dependency classification](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#header-search-and-dependency-classification) | 326 → 10 ordered command profiles | Preserve header selection, system dependency classification, provider bytes and attributed ABI results across three source contexts. |
 | Frozen array reads across C17 and C++17 | 288 → 144 executions | Preserve all header comparisons for signedness. |
 
 These domains overlap. Report each denominator separately. Evaluate future

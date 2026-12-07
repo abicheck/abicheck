@@ -461,6 +461,34 @@ python -m abiforge.run.compiler_macro_options /tmp/macros-full.json
 python -m abiforge.run.compiler_macro_options /tmp/macros-compact.json --compact
 ```
 
+### Header search and dependency classification
+
+The reference checks all 326 ordered subsets of `-Inormal`, `-Isystem`,
+`-isystem system`, `-iquote quote` and `-idirafter after`. Each input
+appears at most once. Each order builds three sources with the same
+header basename. One uses angle brackets, one uses quotes without a
+local header, and one uses quotes with a local header.
+
+Quoted includes search the source directory and `-iquote` before the
+shared chain. Among the supplied directories, the shared chain searches
+`-I`, `-isystem` and `-idirafter` in that order. GCC searches a directory
+listed under both `-I` and `-isystem` as a system directory. The runner
+reads the selected path from GCC's `-H` trace and compares depfiles from
+`-MD` and `-MMD`. The same header and ELF bytes can yield different
+prerequisites when GCC classifies the directory differently.
+
+The 10 compact profiles reproduce the complete 326-profile observations.
+The reference checks 978 source and argument combinations, each in both
+dependency modes. Its 975 successful pairs produce byte-identical
+providers. The frozen client returns the selected header's value and
+the checker attributes the added ELF export to that header. The three
+remaining pairs reject the missing include.
+
+```sh
+python -m abiforge.run.compiler_include_search /tmp/include-full.json
+python -m abiforge.run.compiler_include_search /tmp/include-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -490,7 +518,9 @@ spellings. Adding `--prefix-maps` reports 270 spellings with fixture evidence,
 `--intermediate-files` reports 277 spellings with fixture evidence,
 18 terminal queries and 1,594 unresolved spellings. Adding `--macros` reports
 281 spellings with fixture evidence, 18 terminal queries and 1,590 unresolved
-spellings. Each measurement applies to its fixture and concrete flag values.
+spellings. Adding `--include-search` reports 285 spellings with fixture
+evidence, 18 terminal queries and 1,586 unresolved spellings. Each measurement
+applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

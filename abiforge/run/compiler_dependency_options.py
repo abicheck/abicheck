@@ -50,6 +50,12 @@ def _artifact(path: Path) -> tuple[str, ...]:
             return (str(ELFFile(stream)["e_type"]),)
         if not magic:
             return ("empty",)
+    target, *prerequisites = read_dependency_rule(path)
+    return ("depfile", target, *prerequisites)
+
+
+def read_dependency_rule(path: Path) -> tuple[str, ...]:
+    """Read a simple compiler depfile with one unescaped target."""
     lines = path.read_text().replace("\\\n", " ").splitlines()
     if len(lines) != 1:
         raise ValueError(f"{path}: expected one dependency rule")
@@ -57,7 +63,7 @@ def _artifact(path: Path) -> tuple[str, ...]:
     target, colon, prerequisites = lines[0].partition(":")
     if not (target and colon and prerequisites):
         raise ValueError(f"{path}: expected a make dependency rule, got {lines[0]!r}")
-    return ("depfile", target, *prerequisites.split())
+    return (target, *prerequisites.split())
 
 
 def _observe(
@@ -122,7 +128,8 @@ def _observe(
     return {"exit": result.returncode, "artifacts": artifacts}
 
 
-def _client_result(client: Path, library_directory: Path) -> int:
+def client_result(client: Path, library_directory: Path) -> int:
+    """Execute the frozen dependency client against the selected provider."""
     result = run(
         ["env", "-i", "LC_ALL=C", f"LD_LIBRARY_PATH={library_directory}", client],
         library_directory,
@@ -142,7 +149,7 @@ def freeze_client(work: Path, cc: str) -> tuple[Path, AbiSnapshot, int]:
     )
     client = work / "client"
     run([cc, "-x", "c++", "-", "-x", "none", old, "-o", client], work, _CLIENT)
-    original_value = _client_result(client, baseline)
+    original_value = client_result(client, baseline)
     if original_value != 17:
         raise ValueError(
             f"the frozen client's original provider returned {original_value}"
@@ -154,7 +161,7 @@ def linked_observation(
     client: Path, previous: AbiSnapshot, library_directory: Path
 ) -> dict[str, str | int]:
     """Run the frozen client against a dependency fixture's linked provider."""
-    value = _client_result(client, library_directory)
+    value = client_result(client, library_directory)
     result = CHECKER.judge(
         previous, binary_snapshot(library_directory / PRIMARY, "new")
     )

@@ -18,6 +18,7 @@ from abiforge.run.compiler_dependency_options import replay as replay_dependenci
 from abiforge.run.compiler_dependency_rules import replay as replay_dependency_rules
 from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_queries
 from abiforge.run.compiler_driver_stages import replay as replay_driver_stages
+from abiforge.run.compiler_include_search import replay as replay_include_search
 from abiforge.run.compiler_intermediate_files import replay as replay_intermediate_files
 from abiforge.run.compiler_macro_options import replay as replay_macros
 from abiforge.run.compiler_option_interactions import (
@@ -53,8 +54,13 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
     """Resolve an executed option to a compatible help spelling, when known."""
     if flag in options:
         return flag
-    if "-MF" in options and flag.startswith("-MF") and len(flag) > 3:
-        return "-MF"
+    for spelling in ("-MF", "-I"):
+        if (
+            spelling in options
+            and flag.startswith(spelling)
+            and len(flag) > len(spelling)
+        ):
+            return spelling
     for pattern, spelling in _ATTACHED_MACRO_SPELLINGS:
         if spelling in options and pattern.fullmatch(flag):
             return spelling
@@ -184,6 +190,7 @@ def run_inventory(
     dependency_rules: bool = False,
     intermediate_files: bool = False,
     macros: bool = False,
+    include_search: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -202,6 +209,8 @@ def run_inventory(
         campaigns["gcc-intermediate-files"] = replay_intermediate_files
     if macros:
         campaigns["gcc-preprocessor-macros"] = replay_macros
+    if include_search:
+        campaigns["gcc-include-search"] = replay_include_search
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -260,6 +269,11 @@ def main() -> None:
         action="store_true",
         help="include GCC macro definition, forced headers and redefinition diagnostics",
     )
+    parser.add_argument(
+        "--include-search",
+        action="store_true",
+        help="include GCC header search precedence and system dependency filtering",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -270,6 +284,7 @@ def main() -> None:
             dependency_rules=args.dependency_rules,
             intermediate_files=args.intermediate_files,
             macros=args.macros,
+            include_search=args.include_search,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
