@@ -567,6 +567,17 @@ def test_pairwise_is_reproducible_from_its_seed() -> None:
     assert pairwise(factors, 3) != pairwise(factors, 4)
 
 
+def test_pairwise_retains_seeded_anchor_order() -> None:
+    factors = {"a": [1, 2], "b": ["x", "y"], "c": [False, True]}
+    assert pairwise(factors, seed=7, candidates=3) == [
+        {"a": 1, "b": "x", "c": True},
+        {"a": 1, "b": "y", "c": False},
+        {"a": 2, "b": "y", "c": False},
+        {"a": 2, "b": "x", "c": False},
+        {"a": 2, "b": "y", "c": True},
+    ]
+
+
 def test_shrink_steps_move_one_axis_towards_the_default() -> None:
     c = _cfg(
         flags=Flags(opt="O2", short_enums=True, pack=1),
@@ -719,8 +730,9 @@ def test_pr_tier_guards_every_axis() -> None:
     )
     # Four stripped {B,H} guards (C and C++, gcc and clang: the primary
     # configuration is an axis value of its own) sit on top of the 20, and
-    # one guard for the c_sycl_rt seed (every seed has one, above).
-    assert len(_PR) - extra - len(KIND_REACH_PR) <= 25
+    # one guard each for the c_sycl_rt and cxx_sycl seeds (every seed has
+    # one, above).
+    assert len(_PR) - extra - len(KIND_REACH_PR) <= 26
     assert len(KIND_REACH_PR) <= 8
     assert {op for op, _, _, _ in BUILD_DATA_PR} == {
         op.name for op in BUILD_DATA_OPERATORS

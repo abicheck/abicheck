@@ -110,11 +110,12 @@ def test_identical_copies_collapse_to_one(kind: ChangeKind) -> None:
 
 
 @pytest.mark.parametrize("kind", list(ChangeKind), ids=lambda k: k.value)
-@pytest.mark.parametrize("field", list(_DISTINGUISHING_PAIRS))
-def test_distinguishing_field_keeps_both_findings(kind: ChangeKind, field: str) -> None:
-    a, b = _DISTINGUISHING_PAIRS[field]
-    group = [_finding(kind, **a), _finding(kind, **b)]
-    assert len(_dedup_exact(group)) == (2 if _expected_distinct(kind, field) else 1)
+def test_distinguishing_field_keeps_both_findings(kind: ChangeKind) -> None:
+    for field, (a, b) in _DISTINGUISHING_PAIRS.items():
+        group = [_finding(kind, **a), _finding(kind, **b)]
+        assert len(_dedup_exact(group)) == (
+            2 if _expected_distinct(kind, field) else 1
+        ), field
 
 
 @pytest.mark.parametrize(

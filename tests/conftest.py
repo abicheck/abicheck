@@ -16,7 +16,10 @@ from typing import Any
 import pytest
 
 from abicheck.workflows.dump.cache import store as dump_cache_store
+from tests import pytest_collect_partition as partition
 from tests._abicheck_subprocess import pin_repo_on_path
+
+_COLLECTION_ASSIGNMENT = pytest.StashKey[dict[str, int]]()
 
 # Every subprocess of this session imports the checkout under test, not an
 # installed abicheck (F7; see tests/_abicheck_subprocess.py).
@@ -573,25 +576,26 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--shard-weights",
         default=None,
         metavar="PATH",
-        help="Per-file seconds that balance --shard (default tests/shard_weights.json, the unit lane's; the integration lane passes its own).",
+        help="Per-file seconds to balance --shard or --collect-partition.",
     )
     from tests._abiforge_pytest import add_pytest_options as add_corpus_options
-    from tests.pytest_collect_partition import add_option as add_partition_option
     from tests.pytest_marker_prefilter import add_option
 
     add_option(parser)
-    add_partition_option(parser)
+    partition.add_option(parser)
     add_corpus_options(parser)
 
 
 def pytest_ignore_collect(collection_path: Path, config: pytest.Config) -> bool | None:
-    from tests import pytest_collect_partition as partition
     from tests.pytest_marker_prefilter import OPTION, should_ignore
 
-    if should_ignore(collection_path, config.getoption(OPTION)) or (
-        partition.should_ignore(
-            collection_path, config.rootpath, config.getoption(partition.OPTION)
-        )
+    if should_ignore(
+        collection_path, config.getoption(OPTION)
+    ) or partition.should_ignore(
+        collection_path,
+        config.rootpath,
+        config.getoption(partition.OPTION),
+        config.stash.get(_COLLECTION_ASSIGNMENT, None),
     ):
         return True
     # None, not False: leave every other plugin's ignore decision intact.
@@ -750,6 +754,20 @@ def _make_git_hermetic() -> None:
 
 def pytest_configure(config: pytest.Config) -> None:
     from tests._abiforge_pytest import apply_pytest_options
+
+    if spec := config.getoption(partition.OPTION):
+        if config.getoption("--shard"):
+            raise pytest.UsageError(
+                f"{partition.OPTION} and --shard cannot be combined"
+            )
+        try:
+            _, total = partition.parse_partition(spec)
+        except ValueError as exc:
+            raise pytest.UsageError(str(exc)) from exc
+        if weights := config.getoption("--shard-weights"):
+            config.stash[_COLLECTION_ASSIGNMENT] = partition.weighted_assignment(
+                config.rootpath, Path(weights), total
+            )
 
     _keep_mutmut_stats_out_of_child_processes()
     _make_git_hermetic()

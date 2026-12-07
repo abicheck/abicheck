@@ -194,13 +194,11 @@ def _run_validate(env_extra: dict[str, str]) -> subprocess.CompletedProcess[str]
 class TestReleaseOperandGetsTheSinglePairCompileContext:
     """Every compile-context input, on every release-style operand shape,
     must produce exactly the ``compile:`` block the single-pair shape
-    produces for the same input -- 7 x 4 measured pairs, with the
-    single-pair run as the oracle."""
+    produces for the same input, with one single-pair oracle per input."""
 
     @pytest.mark.parametrize("var,value", _COMPILE_CONTEXT_INPUTS)
-    @pytest.mark.parametrize("shape", _RELEASE_OPERAND_SHAPES)
     def test_matches_the_single_pair_compile_sets(
-        self, tmp_path: Path, shape: str, var: str, value: str
+        self, tmp_path: Path, var: str, value: str
     ) -> None:
         """The release fan-out forwards the same `--set compile.*` arguments the
         single-pair run does (ADR-091 D4: one resolution, the CLI's own)."""
@@ -213,10 +211,13 @@ class TestReleaseOperandGetsTheSinglePairCompileContext:
             "for this case to mean anything"
         )
 
-        release_dir = tmp_path / "release"
-        release_dir.mkdir()
-        _compare_result({var: value, **_operand_env(shape, release_dir)}, release_dir)
-        assert _compile_block(release_dir) == single_block
+        for shape in _RELEASE_OPERAND_SHAPES:
+            release_dir = tmp_path / shape
+            release_dir.mkdir()
+            _compare_result(
+                {var: value, **_operand_env(shape, release_dir)}, release_dir
+            )
+            assert _compile_block(release_dir) == single_block, (shape, var, value)
 
     @pytest.mark.parametrize("var,value", _COMPILE_CONTEXT_INPUTS)
     def test_validate_inputs_agrees_with_run_sh(

@@ -44,9 +44,12 @@ import re
 from typing import Any
 
 import _yaml_fast
+import pytest
 import yaml
 from _gha_expressions import condition_holds, runner_os_for
 from _workflow_files import WORKFLOW_DIR, read_repo_text, workflow_paths
+
+pytestmark = pytest.mark.repo_scan
 
 #: `--cov-report=xml` writes `coverage.xml`; `--cov-report=xml:NAME` writes NAME.
 _COV_REPORT = re.compile(r"--cov-report=xml(?::([\w.\-]+))?")
@@ -358,8 +361,8 @@ class TestMatrixExpansionFollowsGitHub:
         other = _matrix_combinations(doc["jobs"]["unit-tests-other-os"])
         assert [(c["os"], c["python-version"], c["shard-arg"]) for c in other] == [
             ("windows-latest", "3.14", ""),
-            ("macos-latest", "3.14", "--shard=1/2"),
-            ("macos-latest", "3.14", "--shard=2/2"),
+            ("macos-latest", "3.14", "--collect-partition=1/2"),
+            ("macos-latest", "3.14", "--collect-partition=2/2"),
         ]
 
 

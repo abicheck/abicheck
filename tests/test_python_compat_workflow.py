@@ -75,7 +75,7 @@ def test_free_threading_job_runs_a_free_threaded_interpreter_on_path() -> None:
     full_step = next(
         s
         for s in _COMPAT["jobs"]["free-threading"]["steps"]
-        if "--shard" in str(s.get("run", ""))
+        if "--collect-partition" in str(s.get("run", ""))
     )
     assert full_step.get("env", {}).get("PYTHON_GIL") == "0"
 
@@ -85,7 +85,7 @@ def test_every_shard_runs(name: str) -> None:
     job = _COMPAT["jobs"][name]
     shards = job["strategy"]["matrix"]["shard"]
     text = _run_text(job)
-    m = re.search(r"--shard=\$\{\{ matrix\.shard \}\}/(\d+)", text)
+    m = re.search(r"--collect-partition=\$\{\{ matrix\.shard \}\}/(\d+)", text)
     assert m, text
     assert sorted(shards) == list(range(1, int(m.group(1)) + 1))
 
@@ -98,7 +98,9 @@ def test_selection_matches_the_canonical_lane(name: str) -> None:
 
 
 def _suite_step(job: dict[str, Any]) -> dict[str, Any]:
-    return next(s for s in job["steps"] if "--shard" in str(s.get("run", "")))
+    return next(
+        s for s in job["steps"] if "--collect-partition" in str(s.get("run", ""))
+    )
 
 
 def _active_suite_command(run: str) -> list[str]:

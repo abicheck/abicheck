@@ -16,6 +16,10 @@ re-verification status line (2026-10-09, `456989f`). Do not re-open an
 entry from here without reproducing it on current `main`; record a new
 gap on the main page instead.
 
+### Two SYCL kinds had a detector but no extractor (closed 2026-12-06)
+
+`sycl_runtime_version_changed` and `sycl_backend_driver_req_changed` were compared but never extracted. `abicheck/extract/sycl_runtime_versions.py` now reads the runtime version from its versioned file (`libsycl.so.9.0.0`, `libacpp-rt.so.<…>`) and each plugin's driver requirement from the driver SONAME it `dlopen`s (`libze_loader.so.1`, `libOpenCL.so.1`, `libcuda.so.1`, `libamdhip64.so.N`). Checked on a real DPC++ 2026.2 tree. Regression: `tests/test_sycl_metadata.py::test_runtime_and_driver_changes_are_reported`.
+
 ### Overload sets of two class-template specializations are compared as one (closed 2026-12-06)
 
 `diff_templates.detect_overload_set_rerouted` grouped functions by a stem that dropped every template argument list, so `C<int>::f` and `C<long>::f` shared one overload set and opposite re-routings cancelled out. The key is now `compare/overload_set_key.overload_set_key`: it keeps the enclosing scopes' template arguments, spelled canonically (`model/specialization_spelling.py`, so `C<long>` and `C<long int>` meet), and drops only the function's own. Regression tests: `tests/test_template_stem_real_mangling.py::test_two_specializations_swapping_overloads_each_reroute`, `tests/test_overload_set_key.py`.

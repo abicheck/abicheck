@@ -40,6 +40,7 @@ from __future__ import annotations
 import itertools
 import os
 import random
+from bisect import bisect_left
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
@@ -311,6 +312,8 @@ _PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
     # c_sycl_rt: the SYCL runtime directory beside the library, from the
     # binary inventory alone.
     ("sycl_plugin_removed", "c_sycl_rt", "gcc", {"evidence": "binary"}),
+    # cxx_sycl: a queue-overload family withdrawn, from the public headers.
+    ("sycl_queue_overloads_withdrawn", "cxx_sycl", "clang", {}),
     ("union_member_retyped", "c_elf", "gcc", {"evidence": "dwarf"}),
     ("bases_reordered", "cxx_more", "gcc", {}),
     # c_elf_alt / cxx_alt: a reverse link edit from symbols alone, an
@@ -564,35 +567,33 @@ def pairwise(
     """A greedy seeded covering array: every pair of factor values in some row."""
     rng = random.Random(seed)
     names = list(factors)
+    axes = tuple(itertools.combinations(names, 2))
     uncovered = {
-        (a, va, b, vb)
-        for a, b in itertools.combinations(names, 2)
-        for va in factors[a]
-        for vb in factors[b]
+        (a, va, b, vb) for a, b in axes for va in factors[a] for vb in factors[b]
     }
+    # Give each pair a fixed rank in the seeded selection order. Removing
+    # covered ranks preserves the order without sorting again for every row.
+    ranked = sorted(uncovered, key=repr)
+    ranks = {pair: i for i, pair in enumerate(ranked)}
+    active = list(range(len(ranked)))
     rows: list[dict[str, object]] = []
-    while uncovered:
+    while active:
         # Anchor each row on one uncovered pair so every row makes progress.
-        a, va, b, vb = (
-            min(uncovered, key=repr)
-            if not rows
-            else rng.choice(sorted(uncovered, key=repr))
-        )
+        a, va, b, vb = ranked[rng.choice(active) if rows else active[0]]
         best, best_gain = None, -1
         for _ in range(candidates):
             row = {n: rng.choice(factors[n]) for n in names}
             row[a], row[b] = va, vb
-            gain = sum(
-                (x, row[x], y, row[y]) in uncovered
-                for x, y in itertools.combinations(names, 2)
-            )
+            gain = sum((x, row[x], y, row[y]) in uncovered for x, y in axes)
             if gain > best_gain:
                 best, best_gain = row, gain
         assert best is not None
         rows.append(best)
-        uncovered -= {
-            (x, best[x], y, best[y]) for x, y in itertools.combinations(names, 2)
-        }
+        for x, y in axes:
+            pair = (x, best[x], y, best[y])
+            if pair in uncovered:
+                uncovered.remove(pair)
+                active.pop(bisect_left(active, ranks[pair]))
     return rows
 
 

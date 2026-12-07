@@ -43,6 +43,28 @@ _ASPECTS = {
 }
 
 
+# A kernel a consumer can name: ``get_kernel_id<Name>()`` needs a type the
+# consumer can spell. A local type (``_ZTSZ…``: a lambda or class declared in
+# a function, the unnamed-lambda kernels ``-fsycl-unnamed-lambda`` names after
+# their enclosing function, and a named kernel declared inside a function
+# body) and the runtime's own ``sycl::_V1::detail``
+# wrappers around one cannot be spelled outside the library, so their
+# disappearance — a rename whenever the enclosing function's signature
+# changes — loses nothing a consumer reached.
+_UNNAMEABLE = (
+    # AdaptiveCpp names every kernel after its lambda, never a name type.
+    "_Z18__acpp_sscp_kernel",
+    "_ZTSZ",
+    "_ZTSN4sycl3_V16detail",
+    "_ZN4sycl3_V16detail",
+    "_ZNK4sycl3_V16detail",
+)
+
+
+def _nameable(kernel: str) -> bool:
+    return not kernel.startswith(_UNNAMEABLE)
+
+
 def _names(aspects: set[int]) -> str:
     return ", ".join(_ASPECTS.get(a, str(a)) for a in sorted(aspects)) or "none"
 
@@ -162,7 +184,13 @@ def _compare_inventory(
         k for r in new for k in r.get("kernels", [])
     }
     changes += [
-        make_change(ChangeKind.SYCL_KERNEL_REMOVED, symbol=k) for k in sorted(gone)
+        make_change(ChangeKind.SYCL_KERNEL_REMOVED, symbol=k)
+        for k in sorted(gone)
+        if _nameable(k)
+    ]
+    changes += [
+        make_change(ChangeKind.SYCL_DEVICE_EXPORT_REMOVED, symbol=s)
+        for s in _lost_exports(old, new)
     ]
     for key, resized, removed in (
         ("device_globals", ChangeKind.SYCL_DEVICE_GLOBAL_SIZE_CHANGED, None),
@@ -184,3 +212,37 @@ def _compare_inventory(
                     make_change(resized, symbol=name, old=str(o), new=str(n))
                 )
     return changes
+
+
+def _lost_exports(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> list[str]:
+    """``SYCL_EXTERNAL`` functions a device image no longer exports.
+
+    Another image's device code that calls one fails to link when the runtime
+    builds the program. The image is the unit of linking and the runtime picks
+    only images the device can run, so a function kept by another target's
+    image does not cover the image that lost it: with the same number of
+    images on both sides (the offload wrapper emits them in target order),
+    image *i* is compared with image *i* when each pair names the same kernels
+    (the image's identity: a reordered link, AdaptiveCpp's one container per
+    translation unit, swaps whole images, never their kernels). Otherwise the
+    images cannot be paired, and only a function no image exports any more is
+    lost. Nothing is decided unless every new image carries an export list (an
+    empty one means it exports nothing); a snapshot from a reader without
+    the exports fact carries none.
+    """
+
+    def names(rows: list[dict[str, Any]]) -> list[set[str]]:
+        return [set(r.get("exported_symbols") or ()) for r in rows]
+
+    if not new or not all("exported_symbols" in r for r in new):
+        return []
+    before, after = names(old), names(new)
+    paired = len(old) == len(new) and all(
+        sorted(o.get("kernels") or ()) == sorted(n.get("kernels") or ())
+        for o, n in zip(old, new)
+    )
+    if paired:
+        lost = set().union(*(o - n for o, n in zip(before, after)))
+    else:
+        lost = set().union(*before) - set().union(*after)
+    return sorted(lost)

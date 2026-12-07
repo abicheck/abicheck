@@ -10,23 +10,19 @@ which is how ``tests/test_anon_type_location_properties.py`` failed when run on
 its own while passing inside the full suite, where something had already
 imported ``model``.
 
-The oracle is a fresh interpreter per module, never this process (whose
-``sys.modules`` already holds everything). The population is every
-abicheck module the ``model`` package imports from *outside* itself -- the
-only modules that can close a cycle through ``model/__init__`` -- derived from
-the tree's own import statements rather than listed by hand, plus every
-module under ``model`` itself.
+The full cold-import test starts a fresh interpreter for each module.
+This guard checks that its discovery includes every model module and
+every in-repo module those files import from outside the model package.
 """
 
 from __future__ import annotations
 
 import ast
-import subprocess
-import sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+
+from tests.test_cold_import import _abicheck_modules
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = ROOT / "abicheck" / "model"
@@ -78,31 +74,12 @@ def _population() -> list[str]:
     return sorted(model_modules | _external_imports_of_model())
 
 
-def _first_import_failure(module: str) -> str | None:
-    proc = subprocess.run(
-        [sys.executable, "-c", f"import {module}"],
-        capture_output=True,
-        text=True,
-        cwd=ROOT,
-        check=False,
-    )
-    if proc.returncode == 0:
-        return None
-    tail = proc.stderr.strip().splitlines()[-1:] or ["<no stderr>"]
-    return f"{module}: {tail[0]}"
-
-
-def test_population_includes_the_known_cycle_participant() -> None:
+@pytest.mark.repo_scan
+def test_cold_import_sweep_covers_the_model_and_its_imports() -> None:
     # Vacuity guard: the derived population must contain the module whose
     # cycle this test was written for, or the sweep below proves nothing.
     population = _population()
     assert "abicheck.name_classification" in population
     assert "abicheck.model.execution_cache" in population
     assert len(population) > 20
-
-
-@pytest.mark.repo_scan
-def test_every_model_reachable_module_imports_first_in_a_fresh_interpreter() -> None:
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        failures = [f for f in pool.map(_first_import_failure, _population()) if f]
-    assert failures == [], "\n".join(failures)
+    assert set(population) <= set(_abicheck_modules())

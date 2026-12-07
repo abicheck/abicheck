@@ -207,8 +207,9 @@ jobs:
           timeout --signal=ABRT --kill-after=60 30m \
           "$PY" -m pytest tests/ -q --tb=short -r fE -n auto --dist worksteal \
             -m "not integration and not libabigail and not abicc and not slow and not repo_scan" \
-            --shard=${{ matrix.shard }}/3 \
+            --collect-partition=${{ matrix.shard }}/3 --shard-weights=tests/shard_weights.json \
             -o timeout_method=thread -o faulthandler_timeout=540 \
+            --durations=25 --durations-min=1 \
             --junitxml="$RUNNER_TEMP/pytest-junit.xml" \
             2>&1 | tee "$RUNNER_TEMP/pytest.log"
       - name: Upload test log and JUnit
@@ -273,8 +274,9 @@ jobs:
           timeout --signal=ABRT --kill-after=60 30m \
           pytest tests/ -q --tb=short -r fE -n auto --dist worksteal \
             -m "not integration and not libabigail and not abicc and not slow and not repo_scan" \
-            --shard=${{ matrix.shard }}/3 \
+            --collect-partition=${{ matrix.shard }}/3 --shard-weights=tests/shard_weights.json \
             -o timeout_method=thread -o faulthandler_timeout=540 \
+            --durations=25 --durations-min=1 \
             --junitxml="$RUNNER_TEMP/pytest-junit.xml" \
             2>&1 | tee "$RUNNER_TEMP/pytest.log"
       - name: Upload test log and JUnit

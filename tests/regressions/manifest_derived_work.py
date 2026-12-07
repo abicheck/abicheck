@@ -28,6 +28,7 @@ DERIVED_WORK_BUG_CLASSES: tuple[BugClass, ...] = (
         seed_tests=(
             "tests/test_surface_metrics_fan_in_index.py",
             "tests/test_snapshot_digest_recomputation.py",
+            "tests/test_edit_corpus_coverage.py",
             # The same class in the clang header backend: three pure,
             # AST-derived template-parameter indexes rebuilt once per
             # constructed parser rather than once per distinct AST, so a

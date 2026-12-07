@@ -23,6 +23,12 @@ path hashes to slice K, so N processes on N cores share the work, and their
 counts sum to the full count: every ``test_*.py`` module lands in exactly one
 slice, and nothing else is a test module.
 
+With ``--shard-weights=PATH``, balance files with recorded durations before
+collection. Unrecorded files still belong to their hash slice. Unlike
+``--shard``, each worker imports and parametrizes only its own CI job's
+files. Weights affect balance only: a missing or stale entry cannot omit a
+new test or make two shards run it.
+
 Like ``--collect-mentioning`` (tests/pytest_marker_prefilter.py), the filter
 runs in ``pytest_ignore_collect`` during ordinary ``tests/`` collection, never
 as a file list on the command line, which imports some modules differently.
@@ -33,7 +39,10 @@ requires the same node ids.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Mapping
 from pathlib import Path
+
+from tests.pytest_shards import assign_files, load_weights
 
 OPTION = "--collect-partition"
 
@@ -44,9 +53,8 @@ def add_option(parser) -> None:
         default=None,
         metavar="K/N",
         help=(
-            "Collect only test modules in slice K of N (1-based, by path hash); "
-            "the N slices are disjoint and cover every module. See "
-            "tests/pytest_collect_partition.py."
+            "Collect only test modules in slice K of N (1-based, by path hash "
+            "or balanced by --shard-weights). See tests/pytest_collect_partition.py."
         ),
     )
 
@@ -69,15 +77,33 @@ def slice_of(relative: str, n: int) -> int:
     return int.from_bytes(digest[:8], "big") % n + 1
 
 
-def should_ignore(path: Path, root: Path, spec: str | None) -> bool:
+def weighted_assignment(root: Path, weights_path: Path, total: int) -> dict[str, int]:
+    """Assign the measured files still present in this checkout."""
+    weights = {
+        path: weight
+        for path, weight in load_weights(weights_path).items()
+        if (root / path).is_file()
+    }
+    return assign_files(weights, total)
+
+
+def should_ignore(
+    path: Path,
+    root: Path,
+    spec: str | None,
+    assignment: Mapping[str, int] | None = None,
+) -> bool:
     """True when *path* is a test module outside the requested slice.
 
     Directories, conftests and helper modules are always collected."""
-    if not spec or path.suffix != ".py" or not path.name.startswith("test_"):
+    if not spec or path.suffix != ".py":
+        return False
+    if not (path.name.startswith("test_") or path.name.endswith("_test.py")):
         return False
     k, n = parse_partition(spec)
     try:
-        relative = path.resolve().relative_to(root.resolve()).as_posix()
+        relative = path.relative_to(root).as_posix()
     except ValueError:
         relative = path.as_posix()
-    return slice_of(relative, n) != k
+    owner = assignment.get(relative) if assignment is not None else None
+    return (owner if owner is not None else slice_of(relative, n)) != k

@@ -1,4 +1,4 @@
-"""Run one ``scripts/verify.py`` step's command, echoing its output live.
+"""Stream live diagnostics for ``scripts/verify.py`` and its child processes.
 
 ``verify.py`` used to run a step with ``subprocess.run(capture_output=True)``
 and print the captured text once the child exited. A step that never exits
@@ -27,6 +27,17 @@ from typing import IO
 #: The encoding ``text=True`` decodes a pipe with; a child writing to a pipe
 #: uses the same one, so non-ASCII output survives on every host.
 _PIPE_ENCODING = locale.getpreferredencoding(False)
+
+
+def enable_line_buffered_output() -> None:
+    """Flush the orchestrator's own lines promptly when CI redirects output.
+
+    Call from the CLI entry point so imports leave the caller's streams alone.
+    """
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(line_buffering=True)
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(line_buffering=True)
 
 
 def _emit(text: str, sink: IO[str], kept: list[str]) -> None:

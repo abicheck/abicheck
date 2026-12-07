@@ -170,6 +170,7 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
     ("SYCL_SPEC_CONSTANT_SIZE_CHANGED", "sycl_spec_constant_size_changed", None),
     ("SYCL_SPEC_CONSTANT_REMOVED", "sycl_spec_constant_removed", None),
     ("SYCL_SPEC_CONSTANT_DEFAULT_CHANGED", "sycl_spec_constant_default_changed", None),
+    ("SYCL_DEVICE_EXPORT_REMOVED", "sycl_device_export_removed", None),
     ("SYCL_PLUGIN_SEARCH_PATH_CHANGED", "sycl_plugin_search_path_changed", None),
     ("SYCL_RUNTIME_VERSION_CHANGED", "sycl_runtime_version_changed", None),
     ("SYCL_BACKEND_DRIVER_REQ_CHANGED", "sycl_backend_driver_req_changed", None),

@@ -26,11 +26,9 @@ Sections:
 * lines covered by exactly one test (the suite's single points of
   protection: deleting that test drops the line out of coverage).
 
-Exits 0 always: a missing or unreadable input is reported, not raised, so
-the weekly CI report never fails its job. ``--json PATH`` writes the
-per-test rows; ``--durations PATH`` reads a pytest ``--junitxml`` report
-(one ``<testcase time="...">`` per test, setup+call+teardown summed by
-pytest itself).
+Missing or unreadable input prints a diagnostic and exits 0. ``--json PATH`` writes the
+per-test rows. Repeat ``--durations PATH`` to read pytest ``--junitxml``
+reports from multiple shards.
 """
 
 from __future__ import annotations
@@ -220,7 +218,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--durations",
         type=pathlib.Path,
-        help="pytest --junitxml report: adds the slowest zero-unique tests section.",
+        action="append",
+        default=[],
+        help="pytest --junitxml report (repeatable): adds runtime rankings.",
     )
     parser.add_argument("--json", type=pathlib.Path, help="Write per-test rows.")
     parser.add_argument("--top", type=int, default=30)
@@ -239,11 +239,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     seconds: dict[str, float] | None = None
-    if args.durations:
+    junit: collections.Counter[str] = collections.Counter()
+    for path in args.durations:
         try:
-            seconds = timings_for(rows, junit_durations(args.durations))
+            junit.update(junit_durations(path))
         except (OSError, ET.ParseError) as exc:
-            print(f"cannot read durations {args.durations}: {exc}")
+            print(f"cannot read durations {path}: {exc}")
+    if junit:
+        seconds = timings_for(rows, junit)
 
     root = pathlib.Path(__file__).resolve().parent.parent
     print(summary(rows, single, root, args.top, seconds))

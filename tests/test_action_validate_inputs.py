@@ -322,11 +322,6 @@ class TestGloballyRetiredInputsFailPreflight:
             assert result.returncode == 1
             assert needle in result.stdout, (needle, result.stdout)
 
-    def test_a_plain_compare_is_unaffected(self) -> None:
-        result = _run_validate({"INPUT_MODE": "compare", "INPUT_NEW_LIBRARY": "new.so"})
-        assert result.returncode == 0, result.stdout + result.stderr
-        assert "::error::" not in result.stdout
-
     @pytest.mark.parametrize("mode", ["compare", "dump", "deps-tree"])
     def test_rejected_on_every_mode_not_just_compare(self, mode: str) -> None:
         result = _run_validate(

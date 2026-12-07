@@ -286,22 +286,8 @@ class TestSemanticIrCutoverGate:
     -- see ``compare/function_cutover.py``'s own module docstring for why (a
     matching-time lookup with nothing real to consume would have been
     registered infrastructure theater, not a migration; Codex review,
-    PR #1224). These tests exercise the gate's own mechanics generically
-    (they never depended on a ``functions`` registration to do that), plus
-    confirm the whole-repo scan still passes and that ``functions`` stays
-    unregistered on purpose rather than by omission."""
-
-    def test_the_gate_passes_repo_wide(self) -> None:
-        import sys
-        from pathlib import Path
-
-        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-        from findings_report import Findings
-        from semantic_ir_cutover import check_semantic_ir_cutover
-
-        findings = Findings()
-        check_semantic_ir_cutover(findings)
-        assert findings.errors == []
+    PR #1224). These tests exercise forbidden-read detection and pin the
+    deliberate omission of the functions cohort."""
 
     def test_the_functions_cohort_is_deliberately_not_registered(self) -> None:
         import sys

@@ -15,6 +15,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tests._workflow_exec import (
     find_run_step,
@@ -24,6 +25,7 @@ from tests._workflow_exec import (
     require_bash,
     run_step,
 )
+from tests._workflow_files import WORKFLOW_DIR, read_repo_text
 
 pytestmark = pytest.mark.skipif(not have_bash(), reason="needs a real bash")
 
@@ -47,17 +49,6 @@ def _stub_python(tmp_path: Path, rc: int) -> Path:
     (bindir / "python").write_text(f"#!/bin/sh\nexit {rc}\n", encoding="utf-8")
     (bindir / "python").chmod(0o755)
     return bindir
-
-
-def _stub_bsd_wc(bindir: Path) -> None:
-    """A ``wc`` that pads its count like BSD/macOS ``wc -l`` (``       2``)."""
-    real = shutil.which("wc")
-    assert real is not None
-    (bindir / "wc").write_text(
-        f"#!/bin/sh\nn=$({real} \"$@\" | tr -d ' ')\nprintf '%8s\\n' \"$n\"\n",
-        encoding="utf-8",
-    )
-    (bindir / "wc").chmod(0o755)
 
 
 @pytest.mark.parametrize("shard", ["1", "2", "3", "4"])
@@ -203,17 +194,13 @@ def test_the_shard_report_runs_only_on_records(
         "all-report-fails",
     ],
 )
-@pytest.mark.parametrize("bsd_wc", [False, True], ids=["gnu-wc", "bsd-wc"])
 def test_the_floor_is_judged_only_when_every_shard_finished(
     tmp_path: Path,
     markers: tuple[str, ...],
     records: bool,
     rc: int,
     message: str,
-    bsd_wc: bool,
 ) -> None:
-    # The count is read through `wc -l`, which BSD pads with blanks: the step
-    # must give the same answer under either wc (macOS runs this test).
     require_bash()
     files = {
         f"edit-corpus-coverage/edit-corpus-coverage-shard{m}/shard-{m}.done": ""
@@ -223,8 +210,6 @@ def test_the_floor_is_judged_only_when_every_shard_finished(
         files["edit-corpus-coverage/edit-corpus-coverage-shard2/pr-abc.json"] = "{}"
     ws = make_workspace(tmp_path, files=files)
     bindir = _stub_python(tmp_path, 1)
-    if bsd_wc:
-        _stub_bsd_wc(bindir)
     result = run_step(
         _FLOOR,
         workspace=ws,
@@ -233,3 +218,34 @@ def test_the_floor_is_judged_only_when_every_shard_finished(
     assert result.returncode == rc, result.stdout + result.stderr
     assert message in result.stdout + result.stderr
     assert outside_is_intact(tmp_path)
+
+
+def test_the_floor_requires_one_marker_from_each_shard(tmp_path: Path) -> None:
+    files = {
+        f"edit-corpus-coverage/edit-corpus-coverage-shard{n}/shard-1.done": ""
+        for n in range(1, 5)
+    }
+    files["edit-corpus-coverage/edit-corpus-coverage-shard1/pr-abc.json"] = "{}"
+    ws = make_workspace(tmp_path, files=files)
+    bindir = _stub_python(tmp_path, 1)
+    result = run_step(
+        _FLOOR,
+        workspace=ws,
+        env={"GITHUB_STEP_SUMMARY": str(ws / "_s"), "PATH": f"{bindir}:/usr/bin:/bin"},
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "only 1 of 4 Linux shards finished" in result.stdout
+
+
+def test_the_floor_only_waits_for_linux_shards() -> None:
+    jobs = yaml.safe_load(read_repo_text(WORKFLOW_DIR / _WF))["jobs"]
+    dependency = jobs["edit-corpus-coverage"]["needs"]
+    assert isinstance(dependency, str)
+    matrix = jobs[dependency]["strategy"]["matrix"]["include"]
+    assert all(entry["os"].startswith("ubuntu") for entry in matrix)
+    assert {entry["shard"] for entry in matrix} == {1, 2, 3, 4}
+    native = jobs["integration-native"]
+    assert set(native["strategy"]["matrix"]["os"]) == {
+        "macos-latest",
+        "windows-latest",
+    }

@@ -94,6 +94,7 @@ tests/test_bundle_stored_pair_compare.py
 tests/test_bundle_unresolved_imports.py
 tests/test_bundle_variants_capture.py
 tests/test_call_axis_shadow.py
+tests/test_callable_aliases.py
 tests/test_canonical_finding_id.py
 tests/test_castxml_array_migration.py
 tests/test_castxml_array_order_migration.py
@@ -107,6 +108,8 @@ tests/test_change_catalog_dimensions.py
 tests/test_change_entity_id_carrier.py
 tests/test_changekind_completeness.py
 tests/test_changekind_coverage.py
+tests/test_changekind_decision_catalog.py
+tests/test_changekind_decision_conformance.py
 tests/test_check_removed_function_contract.py
 tests/test_checker.py
 tests/test_checker_comparability_gate.py
@@ -337,6 +340,7 @@ tests/test_exit_decision_monotonicity.py
 tests/test_exit_precedence_matrix.py
 tests/test_explicit_ctor.py
 tests/test_export_existence_reconciliation.py
+tests/test_export_loss_binding_unit.py
 tests/test_export_loss_dedup_soname_count.py
 tests/test_export_reconciliation_and_obligations.py
 tests/test_export_table_read_absence.py
@@ -372,6 +376,7 @@ tests/test_frozen_namespace_single_matcher.py
 tests/test_func_became_inline_export_evidence.py
 tests/test_func_deleted.py
 tests/test_func_lost_inline_static.py
+tests/test_function_constexpr.py
 tests/test_function_cutover.py
 tests/test_function_final_specifier.py
 tests/test_function_presence_differential.py
@@ -423,6 +428,7 @@ tests/test_kabi_examples.py
 tests/test_kde_compat_detectors.py
 tests/test_l0_export_delta.py
 tests/test_l0_fold_every_route.py
+tests/test_l2_observations.py
 tests/test_l5_producer_coverage.py
 tests/test_lambda_closure_function_demotion.py
 tests/test_lambda_closure_type_classification.py
@@ -514,6 +520,7 @@ tests/test_public_header_identifiers.py
 tests/test_public_not_exported_linkage.py
 tests/test_public_rendering_boundary.py
 tests/test_public_surface_qualified_typedefs.py
+tests/test_pure_virtual_peers.py
 tests/test_python_api.py
 tests/test_python_api_examples.py
 tests/test_python_ext.py
@@ -648,6 +655,7 @@ tests/test_surface_metrics_drift.py
 tests/test_surface_metrics_fan_in_index.py
 tests/test_surface_reconciliation_properties.py
 tests/test_surface_rollup_disposition.py
+tests/test_sycl_device_images.py
 tests/test_symbol_binding_field.py
 tests/test_symbol_identity_index.py
 tests/test_symbol_origin.py
