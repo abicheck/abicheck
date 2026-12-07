@@ -1,17 +1,22 @@
 """Keep unmeasured spellings visible when accounting for compiler observations."""
 
+import json
+import os
 import platform
+import sys
 from collections import Counter
 from shutil import which
 
 import pytest
 
 from abiforge.model.compiler_inventory import option_inventory
+from abiforge.run import compiler_option_coverage
 from abiforge.run.compiler_driver_queries import measure_driver_queries
 from abiforge.run.compiler_option_coverage import (
     account_for_options,
     advertised_spelling,
 )
+from abiforge.run.single_factors import run
 
 _OPTIONS = {
     "-fabi-version=": ["common"],
@@ -393,34 +398,50 @@ def test_report_counts_overlap_and_preserves_evidence_gaps():
 
 
 @pytest.mark.integration
-def test_gcc_inventory_accounts_for_c_and_cxx_help_groups():
+def test_gcc_inventory_accounts_for_c_and_cxx_help_groups(tmp_path, monkeypatch):
     cc = which("g++")
-    if platform.system() != "Linux" or cc is None:
-        pytest.skip("requires Linux GCC")
+    if (platform.system(), platform.machine()) != ("Linux", "x86_64") or cc is None:
+        pytest.skip("requires Linux x86-64 GCC")
     archive = option_inventory(cc)
     if "clang" in archive["compiler"].lower():
         pytest.skip("requires GCC rather than a Clang driver alias")
 
-    live = option_inventory(cc, include_c=True)
+    direct_help = run(
+        [cc, "-Q", "--help=c", "-x", "c", "-c", os.devnull, "-o", os.devnull], None
+    )
+    c_spellings = {
+        line.split()[0]
+        for line in direct_help.stdout.splitlines()
+        if line.lstrip().startswith("-")
+    }
+    output = tmp_path / "inventory.json"
+    monkeypatch.setattr(compiler_option_coverage, "_CAMPAIGNS", {})
+    monkeypatch.setattr(
+        sys, "argv", ["compiler_option_coverage", str(output), "--cc", cc]
+    )
+    compiler_option_coverage.main()
+    live = json.loads(output.read_text())
+    options = {name: row["help_groups"] for name, row in live["options"].items()}
     assert (archive["compiler"], archive["target"]) == (
         live["compiler"],
         live["target"],
     )
-    assert live["options"].keys() >= archive["options"].keys()
+    assert options.keys() == archive["options"].keys() | c_spellings
+    assert {name for name, groups in options.items() if "c" in groups} == c_spellings
+    assert live["counts"]["advertised_spellings"] == len(options)
+    assert live["help_groups"]["c"]["advertised_spellings"] == len(c_spellings)
     assert {
         spelling: [group for group in groups if group != "c"]
-        for spelling, groups in live["options"].items()
+        for spelling, groups in options.items()
         if spelling in archive["options"]
     } == archive["options"]
-    assert "c" in live["options"]["-std=c11"]
-    assert "c++" in live["options"]["-std=c++17"]
+    assert "c" in options["-std=c11"]
+    assert "c++" in options["-std=c++17"]
     scalar_order = "-fsso-struct=[big-endian|little-endian|native]"
-    assert live["options"][scalar_order] == ["c"]
-    assert (
-        advertised_spelling("-fsso-struct=big-endian", live["options"]) == scalar_order
-    )
-    assert advertised_spelling("-fsso-struct=middle-endian", live["options"]) is None
-    assert advertised_spelling("-std=c11", live["options"]) == "-std=c11"
+    assert options[scalar_order] == ["c"]
+    assert advertised_spelling("-fsso-struct=big-endian", options) == scalar_order
+    assert advertised_spelling("-fsso-struct=middle-endian", options) is None
+    assert advertised_spelling("-std=c11", options) == "-std=c11"
 
 
 @pytest.mark.integration
