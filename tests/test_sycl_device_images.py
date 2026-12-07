@@ -100,6 +100,39 @@ def test_indexed_elf_does_not_treat_unreadable_kernel_as_absent(tmp_path, payloa
     assert [row["format"] for row in metadata.sycl_images] == [fmt]
 
 
+@pytest.mark.parametrize("compress_split", [False, True])
+def test_indexed_image_partitioning_keeps_the_same_packaging(tmp_path, compress_split):
+    first = _kernel_entry(b"first\0")
+    second = _kernel_entry(b"second\0")
+
+    def capture(version, images):
+        spans = []
+        offset = 0
+        for payload in images:
+            spans.append((offset, len(payload)))
+            offset += len(payload)
+        path = write_elf_sections(
+            tmp_path / version, _indexed_sections(b"".join(images), spans)
+        )
+        snapshot = AbiSnapshot(library="libdevice.so", version=version)
+        snapshot.elf = parse_elf_metadata(path)
+        return snapshot
+
+    original = capture("old", [image(2) + first + second])
+    split = [image(2) + first, image(2) + second]
+    if compress_split:
+        split = [zstandard.ZstdCompressor().compress(module) for module in split]
+    changed = capture("new", split)
+
+    assert [len(snap.elf.sycl_images) for snap in (original, changed)] == [1, 2]
+    assert original.elf.sycl_entry_points == changed.elf.sycl_entry_points
+    assert [
+        c.kind.value
+        for c in compare(original, changed).changes
+        if c.kind.value.startswith("sycl_")
+    ] == (["sycl_image_packaging_changed"] if compress_split else [])
+
+
 @pytest.mark.parametrize(
     ("before", "after", "expected"),
     [

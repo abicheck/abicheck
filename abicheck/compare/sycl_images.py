@@ -31,13 +31,15 @@ def compare_sycl_images(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
     )
 
     def layout(rows: list[dict[str, str]]) -> str:
-        items = [
-            f"{row['target']} ({row['format'] if indexed else _LEGACY_FORMAT.get(row['format'], row['format'])}, {row['section']})"
-            for row in rows
-        ]
-        # Older dumps counted sections. Project the new rows to that same
-        # granularity before calling packaging changed.
-        return ", ".join(sorted(items if indexed else set(items)))
+        # DPC++ can repartition its kernels within the same section and format
+        # when their source or launch requirements change.
+        items: set[str] = set()
+        for row in rows:
+            fmt = row["format"]
+            if not indexed:
+                fmt = _LEGACY_FORMAT.get(fmt, fmt)
+            items.add(f"{row['target']} ({fmt}, {row['section']})")
+        return ", ".join(sorted(items))
 
     removed = {r["target"] for r in before} - {r["target"] for r in after}
     if removed and not after:
@@ -50,13 +52,14 @@ def compare_sycl_images(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
             make_change(ChangeKind.SYCL_IMAGE_TARGET_REMOVED, symbol=t)
             for t in sorted(removed)
         ]
-    if layout(before) != layout(after):
+    old_layout, new_layout = layout(before), layout(after)
+    if old_layout != new_layout:
         return [
             make_change(
                 ChangeKind.SYCL_IMAGE_PACKAGING_CHANGED,
                 symbol="sycl::images",
-                old=layout(before),
-                new=layout(after),
+                old=old_layout,
+                new=new_layout,
             )
         ]
     return []
