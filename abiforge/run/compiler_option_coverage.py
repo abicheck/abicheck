@@ -16,6 +16,7 @@ from typing import Any
 from abiforge.model.compiler_inventory import option_inventory
 from abiforge.run.compiler_cxx_dialects import replay as replay_cxx_dialects
 from abiforge.run.compiler_cxx_features import replay_grammar, replay_permissive
+from abiforge.run.compiler_data_storage import replay as replay_data_storage
 from abiforge.run.compiler_dependency_options import replay as replay_dependencies
 from abiforge.run.compiler_dependency_rules import replay as replay_dependency_rules
 from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_queries
@@ -62,6 +63,8 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         return flag
     if "-Wl,<options>" in options and flag.startswith("-Wl,") and len(flag) > 4:
         return "-Wl,<options>"
+    if "-x" in options and re.fullmatch(r"-x [A-Za-z0-9+_-]+", flag):
+        return "-x"
     for spelling in ("-MF", "-I"):
         if (
             spelling in options
@@ -205,6 +208,7 @@ def run_inventory(
     long_double: bool = False,
     pic_pie: bool = False,
     plt_binding: bool = False,
+    data_storage: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -238,6 +242,8 @@ def run_inventory(
         campaigns["gcc-x86-pic-pie"] = replay_pic_pie
     if plt_binding:
         campaigns["gcc-x86-plt-binding"] = replay_plt_binding
+    if data_storage:
+        campaigns["gcc-data-storage"] = replay_data_storage
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -331,6 +337,11 @@ def main() -> None:
         action="store_true",
         help="include native x86-64 GCC call relocation and linker binding checks",
     )
+    parser.add_argument(
+        "--data-storage",
+        action="store_true",
+        help="include GCC C and C++ tentative definitions and zero-initialized storage",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -348,6 +359,7 @@ def main() -> None:
             long_double=args.long_double,
             pic_pie=args.pic_pie,
             plt_binding=args.plt_binding,
+            data_storage=args.data_storage,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

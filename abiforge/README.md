@@ -660,6 +660,43 @@ python -m abiforge.run.compiler_plt_binding /tmp/plt-binding-full.json
 python -m abiforge.run.compiler_plt_binding /tmp/plt-binding-compact.json --compact
 ```
 
+### C and C++ global data storage
+
+The reference crosses four ordered selections of `-x c` and `-x c++`
+(each alone and both orders) with five sequences each for
+`-fcommon` / `-fno-common` and
+`-fzero-initialized-in-bss` / `-fno-zero-initialized-in-bss`.
+Each switch pair includes the default, each switch alone and both orders.
+The compiler's predefined macros identify the selected language independently
+of the object files.
+
+Each of the 100 command profiles links a primary tentative definition against
+three second translation units. The second definition is tentative, explicitly
+zero-initialized or initialized to 41. GCC produced 60 successful links for
+C with `-fcommon` in effect and 240 duplicate-definition rejections for the
+other profiles. The runner verifies exact object and provider hashes and
+reads symbol sections and widths directly from ELF. In the successful cases,
+a tentative symbol begins in `SHN_COMMON` and the final definition lands in
+`.bss` or `.data`. The zero-placement switch moves explicit zero initializers
+between `SHT_NOBITS` and `SHT_PROGBITS`. The initialized control stays in
+`.data`.
+
+The frozen client reads all three exported objects and checks the same total
+through the library's function. The reference validates the binary-only
+checker's attributed alignment findings against the linked symbol addresses.
+Some placements lower the inferred address alignment even though every
+observed symbol keeps its declared `int` width. In a CLI control for the
+tentative merge, the symbols-only report records an inferred alignment of 8
+→ 4 and gives `UNCONFIRMED`. Supplying the shared public header gives
+`NO_CHANGE`. Six independent profiles
+preserve the full observations, including each link outcome, client exit and
+checker finding.
+
+```sh
+python -m abiforge.run.compiler_data_storage /tmp/data-storage-full.json
+python -m abiforge.run.compiler_data_storage /tmp/data-storage-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -701,8 +738,10 @@ unresolved spellings. Adding `--pic-pie` reports 330 spellings with fixture
 evidence, 18 terminal queries and 1,541 unresolved spellings. The help
 inventory keeps the measured `-no-pie` spelling in the unadvertised list.
 Adding `--plt-binding` reports 332 spellings with fixture evidence,
-18 terminal queries and 1,539 unresolved spellings. Each measurement applies
-to its fixture and concrete flag values.
+18 terminal queries and 1,539 unresolved spellings. Adding `--data-storage`
+reports 335 spellings with fixture evidence, 18 terminal queries and 1,536
+unresolved spellings. Each measurement applies to its fixture and concrete flag
+values.
 
 ### Frozen source clients on Linux
 
