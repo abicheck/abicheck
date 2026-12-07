@@ -273,7 +273,7 @@
       "abicheck/extract/sycl_properties.py": "76a275f99e52542a217d9715bcb6c42801c53c1dc9459946a6fec475dd6c8269",
       "abicheck/extract/sycl_runtime_versions.py": "b8e83a8d25f33d53cefdbd88d73900f565009c2ff70b5b00f71b0d3e926bc99d",
       "abicheck/extract/sycl_spirv_arguments.py": "656ecc93fb5dbc2ad672a21ea27e03f7e8e9bc86b34bc457e8459251f16e1839",
-      "abicheck/extract/sycl_spirv_specialization.py": "62c3e91e89423ffe07367ecc9f73c1ef5b278c10252e140d78c8107b1af32b8b",
+      "abicheck/extract/sycl_spirv_specialization.py": "3331e684bcc1905b96992fe438e7d469bd17ad50dfdb38a189185e1f14211c95",
       "abicheck/extract/sycl_zebin_arguments.py": "fd50298e5f2f36724f7279d4b665f153bffee6fbe7441f0bfb69617b54058b9a",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
@@ -302,9 +302,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "8c8eb47ef8486d561c933e5754d7582b3b180167334c4abeb39cfbadcb8122dd",
+    "fingerprint": "45be7bfc1882fdc6796a38f7f74d85ac151353c2f77689adcccb23feea08f5c9",
     "generation": 138,
-    "reason": "Record SYCL kernel arguments, requirements and specialization facts and AdaptiveCpp header replay on top of the upstream Clang header migration"
+    "reason": "Follow SYCL specialization selections, arithmetic and bitwise operands and record kernel facts on top of the upstream header migration"
   },
   "resolver": {
     "files": {

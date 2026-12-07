@@ -420,11 +420,19 @@ def _target_specialization_default(generic_default: int) -> dict[str, str]:
     }
 
 
-def _local_specialization_default(value: int) -> dict[str, str]:
+def _local_specialization_default(
+    value: int, *, runtime_sum: bool = False
+) -> dict[str, str]:
+    reduce = _LOCAL_DEFAULT_REDUCE
+    if runtime_sum:
+        reduce = reduce.replace(
+            "h.get_specialization_constant<local_default>();",
+            "h.get_specialization_constant<local_default>() + static_cast<int>(p[2]);",
+        )
     return {
         "api": "void sibling_default(sycl::queue &, float *);",
         "globals": _LOCAL_DEFAULT.format(value),
-        "reduce": _LOCAL_DEFAULT_REDUCE,
+        "reduce": reduce,
     }
 
 
@@ -1537,18 +1545,43 @@ void sibling_default(sycl::queue &q, float *p) {
     return selected, unused, dynamic
 
 
-EDITS = (
-    *_BASE_EDITS,
-    replace(
-        next(
-            edit
-            for edit in _BASE_EDITS
-            if edit.name == "same_target_local_spec_constant_default_changed"
-        ),
+def _same_image_local_specialization_edits() -> tuple[SyclEdit, SyclEdit]:
+    separate = next(
+        edit
+        for edit in _BASE_EDITS
+        if edit.name == "same_target_local_spec_constant_default_changed"
+    )
+    direct = replace(
+        separate,
         name="same_image_local_spec_constant_default_changed",
         why="two same-named local constants share one image and only one kernel's default changes",
         flags=("-fsycl-targets=spir64", "-fsycl-device-code-split=off"),
-    ),
+    )
+    arithmetic = replace(
+        direct,
+        name="same_image_spec_constant_arithmetic_default_changed",
+        old=_local_specialization_default(1, runtime_sum=True),
+        new=_local_specialization_default(5, runtime_sum=True),
+        why="the first kernel adds a runtime input to its specialization default",
+        consumer_error="arithmetic used the replacement specialization default",
+        consumer_check="""
+    sibling_default(q, p);
+    if (p[1] != 7.0f) return 2;
+    p[2] = 10.0f;
+    reduce(q, p);
+    if (p[0] == 15.0f) {
+      std::puts("arithmetic used the replacement specialization default");
+      return 3;
+    }
+    if (p[0] != 11.0f) return 4;
+""",
+    )
+    return direct, arithmetic
+
+
+EDITS = (
+    *_BASE_EDITS,
+    *_same_image_local_specialization_edits(),
     _composite_specialization_edit(padded=False),
     _composite_specialization_edit(padded=True),
     _composite_specialization_edit(padded=False, debug=True),

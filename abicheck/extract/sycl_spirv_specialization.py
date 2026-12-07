@@ -34,6 +34,10 @@ _ALIAS_DECLARATIONS = {5911, 5912, 5913}  # Intel alias domain, scope, and scope
 _SCALAR_CONVERSIONS = frozenset(range(109, 117)) | {
     124
 }  # ConvertFToU..QuantizeToF16, Bitcast
+_NUMERIC_UNARY = {126, 127, 200}  # SNegate, FNegate, Not
+_NUMERIC_BINARY = frozenset(range(128, 142)) | frozenset(
+    range(194, 200)
+)  # IAdd..FMod, ShiftRightLogical..BitwiseAnd
 # Debug, module declarations, and literal decorations do not use a value.
 _METADATA = {
     0,
@@ -191,8 +195,10 @@ def _specialization_results(
 def _value_operands(op: int, args: tuple[int, ...]) -> tuple[int, ...]:
     if op == _STORE:
         return args[1:2]
-    if op == _COPY_OBJECT or op in _SCALAR_CONVERSIONS:
+    if op == _COPY_OBJECT or op in _SCALAR_CONVERSIONS or op in _NUMERIC_UNARY:
         return args[2:3]
+    if op in _NUMERIC_BINARY:
+        return args[2:4]
     if op == _RETURN_VALUE:
         return args[:1]
     if op == _CALL:

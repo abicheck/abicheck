@@ -221,6 +221,12 @@ It also follows module-scope `OpSpecConstantOp CompositeExtract` through
 nested composites. OpenCL 2.2 images assembled from this form validate
 with SPIR-V Tools and let the frozen client observe the selected change.
 
+Core arithmetic and bitwise opcodes can refer directly to specialization
+constants. The DPC++ arithmetic case adds a runtime input of 10 to the
+default and observes 11 with the old library and 15 with the replacement.
+Both the live and saved-snapshot findings identify the first kernel and
+its changed default. A same-named constant in the sibling stays at 7.
+
 The packaging cases compare real linked libraries from DPC++. Compression
 changes the packaging of `spir64` and preserves the client result. Removing
 `spir64_x86_64` yields a target removal and the old client still runs through

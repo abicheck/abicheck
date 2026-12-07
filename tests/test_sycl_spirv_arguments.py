@@ -131,7 +131,7 @@ def _specialization_module(
     *,
     order="<",
     swap=False,
-    unresolved=False,
+    operation=(),
     composite=False,
     ext_set="",
     ext_op=12,
@@ -152,7 +152,7 @@ def _specialization_module(
         0x07230203,
         0x00010000,
         0,
-        36,
+        38,
         0,
         *(inst(11, 30, *import_words) if ext_set else ()),
         *inst(14, 2, 2),
@@ -162,10 +162,12 @@ def _specialization_module(
         *inst(71, 6, 1, second),
         *inst(19, 1),
         *inst(21, 2, 32, 0),
+        *inst(20, 36),  # OpTypeBool
         *inst(32, 3, 5, 2),
         *inst(33, 4, 1, 3),
         *(inst(30, 7, 2, 2) + inst(30, 8, 7) if composite else ()),
         *(inst(32, 29, 5, 8) + inst(33, 9, 1, 29) if whole else ()),
+        *inst(41, 36, 37),  # OpConstantTrue
         *inst(50, 2, 5, 1),
         *inst(50, 2, 6, 7),
         *(inst(51, 7, 27, 5, 6) + inst(51, 8, 28, 27) if composite else ()),
@@ -182,7 +184,7 @@ def _specialization_module(
         *(inst(5911, 32) + inst(5912, 33, 32) + inst(5913, 34, 33) if ext_set else ()),
         *(inst(ext_op, 2, 31, 30, 1, 5) if ext_set else ()),
         *inst(62, 21, 6),
-        *(inst(128, 2, 23, 5, 6) if unresolved else ()),  # OpIAdd uses both IDs
+        *(inst(operation[0], 2, 23, *operation[1:]) if operation else ()),
         *inst(253),
         *inst(56),
         *inst(54, 1, 24, 0, signature),
@@ -211,8 +213,14 @@ def test_scalar_specialization_uses_follow_the_entry_and_its_calls(order, swap):
     }
 
 
+@pytest.mark.parametrize("operation", [(126, 5), (128, 5, 6), (199, 6, 5), (200, 5)])
+def test_numeric_operands_scope_specialization_uses(operation):
+    data = _specialization_module(operation=operation)
+    assert read_specialization_uses(data, {0, 1}) == {"K": {0}, "J": {0, 1}}
+
+
 def test_unhandled_specialization_operand_and_missing_decorations_stay_unknown():
-    data = _specialization_module(unresolved=True)
+    data = _specialization_module(operation=(169, 37, 5, 6))  # OpSelect
     assert read_specialization_uses(data, {0, 1}) == {"K": {0}, "J": None}
     assert read_specialization_uses(data, {0, 2}) is None
     assert read_specialization_uses(data[:-3], {0, 1}) is None
