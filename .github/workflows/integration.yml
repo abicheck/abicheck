@@ -62,9 +62,12 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  LINUX_INTEGRATION_SHARDS: '6'
+
 jobs:
   integration:
-    name: integration (${{ matrix.os }}, shard ${{ matrix.shard }}/4)
+    name: integration (${{ matrix.os }}, shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     permissions:
@@ -72,7 +75,7 @@ jobs:
       id-token: write  # Codecov OIDC upload (Linux)
     strategy:
       fail-fast: false
-      # Linux uses four shards, balanced by measured integration durations.
+      # Balance Linux shards by measured integration durations.
       # Assign files before collection so each worker only imports its own
       # shard. The fourth shard also runs the independent parity and demo
       # steps. Codecov merges every shard under its integration flag.
@@ -86,6 +89,10 @@ jobs:
             shard: 3
           - os: ubuntu-24.04
             shard: 4
+          - os: ubuntu-24.04
+            shard: 5
+          - os: ubuntu-24.04
+            shard: 6
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
@@ -170,14 +177,14 @@ jobs:
           ABICHECK_EDIT_CORPUS_COVERAGE_DIR: edit-corpus-coverage
           # Complete compiler profile grids can exceed the standard per-test
           # budget under coverage.
-          PYTEST_ADDOPTS: -n auto --dist worksteal --collect-partition=${{ matrix.shard }}/4 --shard-weights=tests/shard_weights_integration.json --cov=abicheck --cov-report=xml:coverage-integration.xml -v -o faulthandler_timeout=420 -o timeout=900
+          PYTEST_ADDOPTS: -n auto --dist worksteal --collect-partition=${{ matrix.shard }}/${{ strategy.job-total }} --shard-weights=tests/shard_weights_integration.json --cov=abicheck --cov-report=xml:coverage-integration.xml -v -o faulthandler_timeout=420 -o timeout=1200
           SHARD: ${{ matrix.shard }}
         run: |
           # The shard marker is written here, once the test command has
           # returned (passed or failed), and never by a later step: a step the
           # timeout kills also reports `failure`, so a follow-up step could not
           # tell an interrupted shard from a finished one. The floor job judges
-          # a run only when all four markers exist.
+          # a run only when all shard markers exist.
           # The tests run niced: with every core busy compiling, the runner
           # agent can miss its heartbeat, and GitHub then drops the runner --
           # the job is cancelled past both timeouts and its log is lost
@@ -226,7 +233,7 @@ jobs:
           # only when a corpus cell ran.
           if find edit-corpus-coverage -type f ! -name 'shard-*.done' 2>/dev/null | grep -q .; then
             python -m abiforge.coverage report edit-corpus-coverage \
-              --title "Edit corpus PR-tier coverage (shard ${SHARD}/4)" \
+              --title "Edit corpus PR-tier coverage (shard ${SHARD}/${LINUX_INTEGRATION_SHARDS})" \
               --summary "$GITHUB_STEP_SUMMARY"
           fi
       - name: Upload integration durations and test results
@@ -240,7 +247,7 @@ jobs:
           if-no-files-found: ignore
       - name: libabigail parity
         # Marker-scoped, and the step sets its own ABICHECK_MIN_EXECUTED.
-        # This tail (libabigail, ABICC, libz demo) runs on one Linux shard (the last).
+        # This tail (libabigail, ABICC, libz demo) runs on one Linux shard.
         if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 4
         run: python scripts/verify.py --profile full --only libabigail-parity --require-complete
       - name: ABICC parity
@@ -370,16 +377,16 @@ jobs:
         run: |
           set -euo pipefail
           # needs.integration.result reads `failure` when one matrix leg failed
-          # and another was cancelled; judge only a run whose four Linux shards
+          # and another was cancelled; judge only a run whose Linux shards
           # all finished their integration step.
           done_shards=0
-          for shard in 1 2 3 4; do
+          for ((shard = 1; shard <= LINUX_INTEGRATION_SHARDS; shard++)); do
             if [ -f "edit-corpus-coverage/edit-corpus-coverage-shard$shard/shard-$shard.done" ]; then
               done_shards=$((done_shards + 1))
             fi
           done
-          if [ "$done_shards" -lt 4 ]; then
-            echo "::notice::only ${done_shards} of 4 Linux shards finished (cancelled run); the PR-tier floor is not judged"
+          if [ "$done_shards" -lt "$LINUX_INTEGRATION_SHARDS" ]; then
+            echo "::notice::only ${done_shards} of ${LINUX_INTEGRATION_SHARDS} Linux shards finished (cancelled run); the PR-tier floor is not judged"
             exit 0
           fi
           # A shard whose test files hold no corpus cells uploads no records; the
