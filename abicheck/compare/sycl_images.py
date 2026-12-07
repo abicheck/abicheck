@@ -6,6 +6,8 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.elf_facts import ElfMetadata
 
+_LEGACY_FORMAT = {"Zstd+ELF": "ELF", "Zstd+SPIR-V": "SPIR-V"}
+
 
 def compare_sycl_images(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
     before, after = old.sycl_images, new.sycl_images
@@ -30,7 +32,7 @@ def compare_sycl_images(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
 
     def layout(rows: list[dict[str, str]]) -> str:
         items = [
-            f"{row['target']} ({row['format'] if indexed else row['format'].removeprefix('Zstd+')}, {row['section']})"
+            f"{row['target']} ({row['format'] if indexed else _LEGACY_FORMAT.get(row['format'], row['format'])}, {row['section']})"
             for row in rows
         ]
         # Older dumps counted sections. Project the new rows to that same
