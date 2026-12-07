@@ -20,7 +20,11 @@ a pure mapping of the CLI exit code in ``action/run.sh``: exit 4 fails the
 step when fail-on-breaking is true, exit 2 when fail-on-api-break is true.
 The step outcome, exit code and gate annotations are pinned across
 
-    fail-on-breaking x fail-on-api-break x CLI result x severity-preset
+    fail-on-breaking x fail-on-api-break x CLI result
+
+Preset forwarding is checked in the same runs, with every three-factor
+projection of the four-factor matrix represented. Set
+``ABICHECK_ACTION_GATE_FULL_MATRIX=1`` to run the full four-factor product.
 
 Each cell runs the real ``run.sh`` against a stub ``abicheck`` that exits
 with the CLI result of that cell and writes the matching JSON report. The
@@ -33,6 +37,8 @@ verdict disagreeing with the exit code does not move the gate.
 from __future__ import annotations
 
 import json
+import os
+from itertools import combinations
 from pathlib import Path
 
 import pytest
@@ -126,13 +132,36 @@ def _run_cell(
     return outputs, argv
 
 
-CELLS = [
+FULL_CELLS = [
     (cli, fob, foa, preset)
     for cli in CLI_RESULTS
     for fob in (True, False)
     for foa in (True, False)
     for preset in (None, "default")
 ]
+
+# The preset only affects command assembly. Alternating it across the gate
+# truth table keeps every gate row and covers every three-factor interaction.
+SPARSE_CELLS = [
+    (cli, fob, foa, "default" if fob ^ foa ^ (index % 2 == 1) else None)
+    for index, cli in enumerate(CLI_RESULTS)
+    for fob in (True, False)
+    for foa in (True, False)
+]
+CELLS = (
+    FULL_CELLS
+    if os.environ.get("ABICHECK_ACTION_GATE_FULL_MATRIX") == "1"
+    else SPARSE_CELLS
+)
+
+
+def test_sparse_gate_matrix_keeps_every_three_factor_interaction() -> None:
+    assert len(SPARSE_CELLS) == len(EXPECTED_PASS)
+    assert set(SPARSE_CELLS) <= set(FULL_CELLS)
+    for columns in combinations(range(4), 3):
+        expected = {tuple(row[i] for i in columns) for row in FULL_CELLS}
+        covered = {tuple(row[i] for i in columns) for row in SPARSE_CELLS}
+        assert covered == expected, (columns, expected - covered)
 
 
 @pytest.mark.parametrize(("cli", "fob", "foa", "preset"), CELLS)

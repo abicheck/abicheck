@@ -567,6 +567,17 @@ def test_pairwise_is_reproducible_from_its_seed() -> None:
     assert pairwise(factors, 3) != pairwise(factors, 4)
 
 
+def test_pairwise_retains_seeded_anchor_order() -> None:
+    factors = {"a": [1, 2], "b": ["x", "y"], "c": [False, True]}
+    assert pairwise(factors, seed=7, candidates=3) == [
+        {"a": 1, "b": "x", "c": True},
+        {"a": 1, "b": "y", "c": False},
+        {"a": 2, "b": "y", "c": False},
+        {"a": 2, "b": "x", "c": False},
+        {"a": 2, "b": "y", "c": True},
+    ]
+
+
 def test_shrink_steps_move_one_axis_towards_the_default() -> None:
     c = _cfg(
         flags=Flags(opt="O2", short_enums=True, pack=1),
