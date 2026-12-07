@@ -35,6 +35,31 @@ inline auto copy_after(Queue &q, int *dst, const int *src, const Event &done) {
 }
 """
 
+_MARRAY = """#include <cstddef>
+namespace sycl { inline namespace _V1 {
+template <class T, std::size_t N> class marray;
+}}
+template <class T>
+inline sycl::marray<T, WIDTH> broadcast_array(T value) {
+    return sycl::marray<T, WIDTH>(value);
+}
+"""
+
+_VEC = """namespace sycl { inline namespace _V1 {
+template <class T, int N> class vec;
+}}
+template <class T>
+inline T first_lane(sycl::vec<T, WIDTH> value) {
+    return value[0];
+}
+"""
+
+_STREAM = """template <class Stream, class Handler>
+inline Stream make_kernel_stream(Handler &h, unsigned total, unsigned per_item) {
+    return Stream(total, per_item, h);
+}
+"""
+
 # Use the DPC++ enum values with forward declarations so this fixture's
 # public AST stays small. The client instantiates it with the SDK's types.
 _MULTI_PTR_DECL = """namespace sycl { inline namespace _V1 {
@@ -272,6 +297,61 @@ void copy(sycl::queue &q, int *dst, const int *src, const sycl::event &done) {
 """,
         (),
     ),
+    SyclHeaderEdit(
+        "marray_return_extent_changed",
+        "broadcast_array",
+        _MARRAY.replace("WIDTH", "4"),
+        _MARRAY.replace("WIDTH", "8"),
+        """
+#include <type_traits>
+void use_array(sycl::queue &q, int *out) {
+    q.single_task([=] {
+        auto value = broadcast_array(7);
+        static_assert(std::is_same_v<decltype(value), sycl::marray<int, 4>>,
+                      "broadcast_array return extent changed");
+        *out = value[0];
+    });
+}
+""",
+        ("func_return_changed", "template_return_type_changed"),
+        ("sycl::marray<int, 4>", "sycl::marray<int, 8>"),
+    ),
+    SyclHeaderEdit(
+        "vec_parameter_width_changed",
+        "first_lane",
+        _VEC.replace("WIDTH", "4"),
+        _VEC.replace("WIDTH", "8"),
+        """
+void use_vec(sycl::queue &q, int *out) {
+    q.single_task([=] {
+        *out = first_lane(sycl::vec<int, 4>(7));
+    });
+}
+""",
+        (_PARAMS, _TEMPLATE_PARAM),
+        ("sycl::vec<int, 4>", "sycl::vec<int, 8>"),
+    ),
+    SyclHeaderEdit(
+        "stream_work_item_buffer_parameter_withdrawn",
+        "make_kernel_stream",
+        _STREAM,
+        _STREAM.replace(", unsigned per_item", "").replace(
+            "total, per_item", "total, 64"
+        ),
+        """
+void report(sycl::queue &q) {
+    q.submit([](sycl::handler &h) {
+        auto output = make_kernel_stream<sycl::stream>(h, 1024, 32);
+        h.single_task([=] { output << 7; });
+    });
+}
+""",
+        (_PARAMS,),
+        (
+            "make_kernel_stream<sycl::stream>(h, 1024, 32)",
+            "make_kernel_stream<sycl::stream>(h, 1024)",
+        ),
+    ),
 )
 
 
@@ -281,15 +361,20 @@ _ACPP_HEADER_CONTEXT = """#if !defined(__ACPP__) || !defined(__ACPP_ENABLE_LLVM_
 """
 
 
-def _acpp_multi_ptr_header(header: str, before: int, after: int) -> str:
-    # AdaptiveCpp uses a different namespace, enum base type, and address-space values.
+def _acpp_header(header: str) -> str:
     return _ACPP_HEADER_CONTEXT + (
         header.replace(
             "namespace sycl { inline namespace _V1",
             "namespace hipsycl { namespace sycl",
-        )
+        ).replace("sycl::", "hipsycl::sycl::")
+    )
+
+
+def _acpp_multi_ptr_header(header: str, before: int, after: int) -> str:
+    # AdaptiveCpp uses a different enum base type and address-space values.
+    return (
+        _acpp_header(header)
         .replace("enum class decorated : int", "enum class decorated : char")
-        .replace("sycl::", "hipsycl::sycl::")
         .replace(f"address_space>({before})", f"address_space>({after})")
     )
 
@@ -298,6 +383,22 @@ _ACPP_MULTI_PTR_SPACES = {
     "multi_ptr_address_space_changed": (3, 1),  # local_space
     "multi_ptr_return_space_changed": (4, 4),  # generic_space
 }
+# The AdaptiveCpp vec implementation has a defaulted storage parameter. Spell
+# out the storage so the declaration can stand alongside the installed SDK.
+_ACPP_VEC = _acpp_header("""namespace sycl { inline namespace _V1 {
+namespace detail { template <class T, int N> class vec_storage; }
+template <class T, int N, class Storage> class vec;
+}}
+template <class T>
+inline T first_lane(sycl::vec<T, WIDTH, sycl::detail::vec_storage<T, WIDTH>> value) {
+    return value[0];
+}
+""")
+_ACPP_DATA_TYPES = {
+    "marray_return_extent_changed": _acpp_header(_MARRAY),
+    "vec_parameter_width_changed": _ACPP_VEC,
+}
+
 ACPP_HEADER_EDITS = tuple(
     replace(
         edit,
@@ -306,6 +407,14 @@ ACPP_HEADER_EDITS = tuple(
     )
     for edit in HEADER_EDITS
     if edit.name in _ACPP_MULTI_PTR_SPACES
+) + tuple(
+    replace(
+        edit,
+        old=_ACPP_DATA_TYPES[edit.name].replace("WIDTH", "4"),
+        new=_ACPP_DATA_TYPES[edit.name].replace("WIDTH", "8"),
+    )
+    for edit in HEADER_EDITS
+    if edit.name in _ACPP_DATA_TYPES
 )
 
 
