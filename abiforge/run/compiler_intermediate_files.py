@@ -62,6 +62,20 @@ def _artifact(path: Path, source: str) -> str:
     return kind
 
 
+def _assembler_source(
+    command: list[str], assembly_output: str | None, files: dict[str, str], line: str
+) -> str:
+    if assembly_output == "-" and command.index("-o") == len(command) - 2:
+        return "pipe"
+    if (
+        assembly_output is not None
+        and assembly_output != "-"
+        and command[-1] == assembly_output
+    ):
+        return "retained-file" if assembly_output in files else "temporary-file"
+    raise ValueError(f"assembler does not consume GCC's output: {line}")
+
+
 def _trace(stderr: str, files: dict[str, str]) -> tuple[list[str], str, bool]:
     """Read real GCC -v stage commands and identify how assembly reaches as."""
     stages = []
@@ -88,17 +102,24 @@ def _trace(stderr: str, files: dict[str, str]) -> tuple[list[str], str, bool]:
                     raise ValueError(f"inconsistent GCC pipe trace: {line}")
         elif executable == "as":
             stages.append("assemble")
-            if assembly_output == "-" and command.index("-o") == len(command) - 2:
-                assembler_input = "pipe"
-            elif assembly_output != "-" and command[-1] == assembly_output:
-                assembler_input = (
-                    "retained-file" if assembly_output in files else "temporary-file"
-                )
-            else:
-                raise ValueError(f"assembler does not consume GCC's output: {line}")
+            assembler_input = _assembler_source(command, assembly_output, files, line)
         else:
             stages.append("link")
     return stages, assembler_input, pch_preprocessing
+
+
+def _expected_trace(profile: Profile, *, rejected: bool) -> tuple[list[str], str, bool]:
+    stage = profile.stage
+    piped_failure = rejected and profile.assembler_input == "pipe"
+    assembler = profile.assembler_input if not rejected or piped_failure else "none"
+    stages = ["preprocess"] if profile.retention or stage == "preprocessed" else []
+    if stage != "preprocessed":
+        stages.append("syntax" if stage == "none" else "compile")
+    if assembler != "none":
+        stages.append("assemble")
+    if stage == "ET_DYN" and not rejected:
+        stages.append("link")
+    return stages, assembler, bool(profile.retention)
 
 
 def _observe(
@@ -122,20 +143,8 @@ def _observe(
         for p in sorted(directory.rglob("*"))
         if p.is_file() and p.relative_to(directory).as_posix() != _INPUT
     }
-    stage = profile.stage
-    rejected = malformed and stage != "preprocessed"
+    rejected = malformed and profile.stage != "preprocessed"
     expected_files = _expected_files(profile, rejected=rejected)
-    piped_failure = rejected and profile.assembler_input == "pipe"
-    assembler = profile.assembler_input if not rejected or piped_failure else "none"
-    expected_stages = (
-        ["preprocess"] if profile.retention or stage == "preprocessed" else []
-    )
-    if stage != "preprocessed":
-        expected_stages.append("syntax" if stage == "none" else "compile")
-    if assembler != "none":
-        expected_stages.append("assemble")
-    if stage == "ET_DYN" and not rejected:
-        expected_stages.append("link")
     trace = _trace(result.stderr, files)
     warning = (
         "warning:" in result.stderr
@@ -145,7 +154,7 @@ def _observe(
         result.returncode != int(rejected)
         or ("error:" in result.stderr) != rejected
         or files != expected_files
-        or trace != (expected_stages, assembler, bool(profile.retention))
+        or trace != _expected_trace(profile, rejected=rejected)
         or warning != profile.pipe_warning
     ):
         raise ValueError(

@@ -118,6 +118,68 @@ def _query(work: Path, cc: str, profile: Profile) -> dict[str, str]:
     return actual
 
 
+def _die_evidence(info_dump: str) -> tuple[dict[str, int], dict[str, int], list[str]]:
+    # Match the actual DIE reference of each public index entry.
+    die_offsets = {}
+    fields = {}
+    descriptions: list[str] = []
+    for offset, tag, body in _DIE.findall(info_dump):
+        name = re.search(
+            rf"DW_AT_name\s*:[^\n]*\b({_RECORD}|{_FUNCTION}|left_sentinel|right_sentinel)\s*$",
+            body,
+            re.MULTILINE,
+        )
+        if name is None:
+            if tag == "DW_TAG_member" and "DW_AT_name" not in body:
+                descriptions.extend(
+                    re.findall(
+                        r"DW_AT_description\s*:[^\n]*\b(D\.\d+)\s*$", body, re.MULTILINE
+                    )
+                )
+            continue
+        symbol = name[1]
+        if (tag, symbol) in {
+            ("DW_TAG_structure_type", _RECORD),
+            ("DW_TAG_subprogram", _FUNCTION),
+        }:
+            die_offsets[symbol] = int(offset, 16)
+        if tag == "DW_TAG_member":
+            location = re.search(
+                r"DW_AT_data_member_location\s*:\s*(?:(\d+)\s*$|[^\n]*DW_OP_plus_uconst:\s*(\d+)\))",
+                body,
+                re.MULTILINE,
+            )
+            if location is not None:
+                fields[symbol] = int(location[1] or location[2])
+    return die_offsets, fields, descriptions
+
+
+def _index_entries(
+    path: Path, dump: str, profile: Profile, die_offsets: dict[str, int]
+) -> dict[str, tuple[int, str]]:
+    indexed = _INDEX_ENTRY.findall(dump)
+    entries = {name: (int(offset, 16), kind) for offset, kind, name in indexed}
+    expected_entries = (
+        {
+            name: (
+                offset,
+                ("g,type" if name == _RECORD else "g,function")
+                if profile.index_kind == "gnu"
+                else "",
+            )
+            for name, offset in die_offsets.items()
+        }
+        if profile.index_kind
+        else {}
+    )
+    if entries != expected_entries or len(indexed) != len(expected_entries):
+        raise ValueError(
+            f"{path}: indexed entries {entries} differ from their DIE references"
+        )
+
+    return entries
+
+
 def _inspect(path: Path, profile: Profile, *, swapped: bool) -> dict[str, Any]:
     with path.open("rb") as stream:
         elf = ELFFile(stream)
@@ -158,38 +220,7 @@ def _inspect(path: Path, profile: Profile, *, swapped: bool) -> dict[str, Any]:
     if versions != [str(profile.version)]:
         raise ValueError(f"{path}: unexpected compilation unit versions {versions}")
 
-    # Match the actual DIE reference of each public index entry.
-    die_offsets = {}
-    fields = {}
-    descriptions: list[str] = []
-    for offset, tag, body in _DIE.findall(info_dump):
-        name = re.search(
-            rf"DW_AT_name\s*:[^\n]*\b({_RECORD}|{_FUNCTION}|left_sentinel|right_sentinel)\s*$",
-            body,
-            re.MULTILINE,
-        )
-        if name is None:
-            if tag == "DW_TAG_member" and "DW_AT_name" not in body:
-                descriptions.extend(
-                    re.findall(
-                        r"DW_AT_description\s*:[^\n]*\b(D\.\d+)\s*$", body, re.MULTILINE
-                    )
-                )
-            continue
-        symbol = name[1]
-        if (tag, symbol) in {
-            ("DW_TAG_structure_type", _RECORD),
-            ("DW_TAG_subprogram", _FUNCTION),
-        }:
-            die_offsets[symbol] = int(offset, 16)
-        if tag == "DW_TAG_member":
-            location = re.search(
-                r"DW_AT_data_member_location\s*:\s*(?:(\d+)\s*$|[^\n]*DW_OP_plus_uconst:\s*(\d+)\))",
-                body,
-                re.MULTILINE,
-            )
-            if location is not None:
-                fields[symbol] = int(location[1] or location[2])
+    die_offsets, fields, descriptions = _die_evidence(info_dump)
     expected_fields = {
         "left_sentinel": 4 if swapped else 0,
         "right_sentinel": 0 if swapped else 4,
@@ -199,26 +230,7 @@ def _inspect(path: Path, profile: Profile, *, swapped: bool) -> dict[str, Any]:
             f"{path}: unexpected field offsets {fields} or public DIEs {die_offsets}"
         )
 
-    indexed = _INDEX_ENTRY.findall(dump)
-    entries = {name: (int(offset, 16), kind) for offset, kind, name in indexed}
-    expected_entries = (
-        {
-            name: (
-                offset,
-                ("g,type" if name == _RECORD else "g,function")
-                if profile.index_kind == "gnu"
-                else "",
-            )
-            for name, offset in die_offsets.items()
-        }
-        if profile.index_kind
-        else {}
-    )
-    if entries != expected_entries or len(indexed) != len(expected_entries):
-        raise ValueError(
-            f"{path}: indexed entries {entries} differ from their DIE references"
-        )
-
+    entries = _index_entries(path, dump, profile, die_offsets)
     marker = set(
         re.findall(
             r"macro\s*:\s*DEBUG_INDEX_WITNESS_VALUE\s+(\d+)\s*$", dump, re.MULTILINE

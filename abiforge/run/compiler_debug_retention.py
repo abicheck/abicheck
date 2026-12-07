@@ -126,19 +126,33 @@ def _defined_symbols(path: Path) -> set[str]:
         return {s.name for s in symbols.iter_symbols() if s["st_shndx"] != "SHN_UNDEF"}
 
 
-def _inspect(path: Path, profile: Profile, *, swapped: bool) -> dict[str, Any]:
-    report = run(["readelf", "--debug-dump=info", "-wN", path], path.parent)
-    versions = re.findall(r"^\s+Version:\s+(\d+)\s*$", report.stdout, re.MULTILINE)
-    if report.stderr or versions != [str(profile.version)]:
-        raise ValueError(
-            f"{path}: unexpected readelf output versions {versions}: {report.stderr}"
-        )
+def _variable_representation(attributes: str) -> str | None:
+    if "DW_AT_location" in attributes:
+        return "location"
+    if re.search(r"DW_AT_const_value[ \t]*:[ \t]*37[ \t]*$", attributes, re.MULTILINE):
+        return "constant:37"
+    return None
+
+
+def _record_field_offset(
+    path: Path, fields: dict[str, int], name: str, attributes: str
+) -> None:
+    if name in {"left", "right", "first", "second"}:
+        location = _OFFSET.search(attributes)
+        if location is None:
+            raise ValueError(f"{path}: member {name} lacks its offset")
+        fields[name] = int(location[1])
+
+
+def _retained_dies(
+    path: Path, dump: str
+) -> tuple[dict[str, list[dict[str, Any]]], dict[str, str], set[str]]:
     records: dict[str, list[dict[str, Any]]] = {}
     variables: dict[str, str] = {}
     functions: set[str] = set()
     parent: dict[str, Any] | None = None
     parent_depth = -1
-    for depth_text, offset, tag, attributes in _DIE.findall(report.stdout):
+    for depth_text, offset, tag, attributes in _DIE.findall(dump):
         depth = int(depth_text)
         if depth <= parent_depth:
             parent = None
@@ -156,39 +170,53 @@ def _inspect(path: Path, profile: Profile, *, swapped: bool) -> dict[str, Any]:
         elif (
             tag == "DW_TAG_member" and parent is not None and depth == parent_depth + 1
         ):
-            if name in {"left", "right", "first", "second"}:
-                location = _OFFSET.search(attributes)
-                if location is None:
-                    raise ValueError(f"{path}: member {name} lacks its offset")
-                parent["fields"][name] = int(location[1])
+            _record_field_offset(path, parent["fields"], name, attributes)
         elif tag == "DW_TAG_variable" and name == "dormant_number":
-            if "DW_AT_location" in attributes:
-                variables[name] = "location"
-            elif re.search(
-                r"DW_AT_const_value[ \t]*:[ \t]*37[ \t]*$", attributes, re.MULTILINE
-            ):
-                variables[name] = "constant:37"
+            if representation := _variable_representation(attributes):
+                variables[name] = representation
         elif tag == "DW_TAG_subprogram" and name == "unused_function":
             functions.add(name)
 
+    return records, variables, functions
+
+
+def _complete_fields(records: list[dict[str, Any]]) -> list[dict[str, int]]:
+    return [record["fields"] for record in records if not record["declaration"]]
+
+
+def _verify_record_layouts(
+    path: Path,
+    profile: Profile,
+    records: dict[str, list[dict[str, Any]]],
+    *,
+    swapped: bool,
+) -> None:
     expected_records = {_CLASS, _UNUSED} if profile.retain_types else {_CLASS}
     if records.keys() != expected_records:
         raise ValueError(
             f"{path}: unexpected class and unused-type DIEs {records.keys()}"
         )
-    complete = [
-        record["fields"] for record in records[_CLASS] if not record["declaration"]
-    ]
+    complete = _complete_fields(records[_CLASS])
     expected_members = {"left": 12 if swapped else 8, "right": 8 if swapped else 12}
     if complete != ([expected_members] if profile.emit_class else []):
         raise ValueError(f"{path}: unexpected complete class layout {complete}")
     if any(record["fields"] for record in records[_CLASS] if record["declaration"]):
         raise ValueError(f"{path}: a class declaration contains member offsets")
-    if profile.retain_types and (
-        [record["fields"] for record in records[_UNUSED] if not record["declaration"]]
-        != [{"first": 0, "second": 4}]
-    ):
+    if profile.retain_types and _complete_fields(records[_UNUSED]) != [
+        {"first": 0, "second": 4}
+    ]:
         raise ValueError(f"{path}: unused record structure is incomplete")
+
+
+def _inspect(path: Path, profile: Profile, *, swapped: bool) -> dict[str, Any]:
+    report = run(["readelf", "--debug-dump=info", "-wN", path], path.parent)
+    versions = re.findall(r"^\s+Version:\s+(\d+)\s*$", report.stdout, re.MULTILINE)
+    if report.stderr or versions != [str(profile.version)]:
+        raise ValueError(
+            f"{path}: unexpected readelf output versions {versions}: {report.stderr}"
+        )
+    records, variables, functions = _retained_dies(path, report.stdout)
+    _verify_record_layouts(path, profile, records, swapped=swapped)
     unoptimized = profile.optimization == "-O0"
     expected_variable = "location" if unoptimized else "constant:37"
     if variables != {"dormant_number": expected_variable} or (

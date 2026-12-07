@@ -81,70 +81,35 @@ def _verify_make(
     return result
 
 
-def _observe(
-    directory: Path, cc: str, make: str, profile: Profile, *, missing: bool
-) -> dict[str, Any]:
-    (directory / "system").mkdir(parents=True)
-    (directory / "provider.cpp").write_text(_SOURCE)
-    (directory / "local.hpp").write_text("#define LOCAL 6\n")
-    (directory / _SYSTEM).write_text("#define SYSTEM 30\n")
-    if not missing:
-        (directory / _GENERATED).write_text("#define GENERATED 7\n")
-    proc = run(
-        [
-            cc,
-            *LINK_FLAGS,
-            "-isystem",
-            "system",
-            *_argv(profile),
-            "provider.cpp",
-            "-o",
-            PRIMARY,
-        ],
-        directory,
-        check=False,
-    )
-    primary, depfile = directory / PRIMARY, directory / _DEPFILE
-    generated = "-MG" in profile.decorations
-    rejected = profile.rejected or (missing and not generated)
-    if proc.returncode != int(rejected):
+def _rejection_error(profile: Profile, stderr: str) -> str:
+    if profile.rejected:
+        if "may only be used with" not in stderr or "-MG" not in stderr:
+            raise ValueError(f"{profile.name}: expected rejection of -MG: {stderr}")
+        return "invalid-generation-mode"
+    if "fatal error: generated.hpp: No such file or directory" not in stderr:
         raise ValueError(
-            f"{profile.name}, missing={missing}: unexpected GCC exit {proc.returncode}: {proc.stderr}"
+            f"{profile.name}: expected a missing generated header: {stderr}"
         )
-    if rejected:
-        if profile.rejected:
-            error = "invalid-generation-mode"
-            if "may only be used with" not in proc.stderr or "-MG" not in proc.stderr:
-                raise ValueError(
-                    f"{profile.name}: expected rejection of -MG: {proc.stderr}"
-                )
-        else:
-            error = "missing-header"
-            if (
-                "fatal error: generated.hpp: No such file or directory"
-                not in proc.stderr
-            ):
-                raise ValueError(
-                    f"{profile.name}: expected a missing generated header: {proc.stderr}"
-                )
-        if primary.exists() or depfile.exists():
-            raise ValueError(
-                f"{profile.name}: rejected compilation produced an artifact"
-            )
-        return {"exit": proc.returncode, "error": error, "primary": "none"}
+    return "missing-header"
 
+
+def _primary_artifact(profile: Profile, primary: Path) -> str:
     if profile.links:
         with primary.open("rb") as stream:
             artifact = str(ELFFile(stream)["e_type"])
         if artifact != "ET_DYN":
             raise ValueError(f"{profile.name}: expected shared ELF, got {artifact}")
-    else:
-        if primary.read_bytes():
-            raise ValueError(
-                f"{profile.name}: dependency-only mode wrote unexpected primary output"
-            )
-        artifact = "empty"
+        return artifact
+    if primary.read_bytes():
+        raise ValueError(
+            f"{profile.name}: dependency-only mode wrote unexpected primary output"
+        )
+    return "empty"
 
+
+def _dependency_rule(
+    profile: Profile, depfile: Path
+) -> tuple[list[str], str, list[str], list[str]]:
     expected_targets = ([TARGET] if "-MT" in profile.decorations else []) + (
         [QUOTED_TARGET] if "-MQ" in profile.decorations else []
     )
@@ -172,6 +137,47 @@ def _observe(
         raise ValueError(
             f"{profile.name}: expected phony rules {expected_phony}, got {phony}"
         )
+    return targets, header, dependencies, phony
+
+
+def _observe(
+    directory: Path, cc: str, make: str, profile: Profile, *, missing: bool
+) -> dict[str, Any]:
+    (directory / "system").mkdir(parents=True)
+    (directory / "provider.cpp").write_text(_SOURCE)
+    (directory / "local.hpp").write_text("#define LOCAL 6\n")
+    (directory / _SYSTEM).write_text("#define SYSTEM 30\n")
+    if not missing:
+        (directory / _GENERATED).write_text("#define GENERATED 7\n")
+    proc = run(
+        [
+            cc,
+            *LINK_FLAGS,
+            "-isystem",
+            "system",
+            *_argv(profile),
+            "provider.cpp",
+            "-o",
+            PRIMARY,
+        ],
+        directory,
+        check=False,
+    )
+    primary, depfile = directory / PRIMARY, directory / _DEPFILE
+    rejected = profile.rejected or (missing and "-MG" not in profile.decorations)
+    if proc.returncode != int(rejected):
+        raise ValueError(
+            f"{profile.name}, missing={missing}: unexpected GCC exit {proc.returncode}: {proc.stderr}"
+        )
+    if rejected:
+        error = _rejection_error(profile, proc.stderr)
+        if primary.exists() or depfile.exists():
+            raise ValueError(
+                f"{profile.name}: rejected compilation produced an artifact"
+            )
+        return {"exit": proc.returncode, "error": error, "primary": "none"}
+    artifact = _primary_artifact(profile, primary)
+    targets, header, dependencies, phony = _dependency_rule(profile, depfile)
     return {
         "exit": proc.returncode,
         "primary": artifact,
@@ -182,7 +188,7 @@ def _observe(
             directory,
             make,
             targets,
-            missing_prerequisite=missing and not phony_requested,
+            missing_prerequisite=missing and "-MP" not in profile.decorations,
         ),
     }
 

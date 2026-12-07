@@ -169,28 +169,141 @@ _CAMPAIGNS: dict[str, Callable[[Path, str], dict[str, Any]]] = {
 }
 
 
-def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | None:
-    """Resolve an executed option to a compatible help spelling, when known."""
-    if flag in options:
-        return flag
-    if "-Wl,<options>" in options and flag.startswith("-Wl,") and len(flag) > 4:
-        return "-Wl,<options>"
-    if "-x" in options and re.fullmatch(r"-x [A-Za-z0-9+_-]+", flag):
-        return "-x"
-    if "-Xlinker" in options and re.fullmatch(
-        r"-Xlinker --undefined=[A-Za-z_][A-Za-z0-9_]*", flag
-    ):
-        return "-Xlinker"
-    for spelling in ("-MF", "-I"):
-        if (
-            spelling in options
-            and flag.startswith(spelling)
-            and len(flag) > len(spelling)
-        ):
+def _attached_spelling(flag: str, options: Mapping[str, list[str]]) -> str | None:
+    patterns = (
+        (r"-Wl,.+", "-Wl,<options>"),
+        (r"-x [A-Za-z0-9+_-]+", "-x"),
+        (r"-Xlinker --undefined=[A-Za-z_][A-Za-z0-9_]*", "-Xlinker"),
+        (r"-MF.+", "-MF"),
+        (r"-I.+", "-I"),
+    )
+    for expression, spelling in patterns:
+        if spelling in options and re.fullmatch(expression, flag, re.DOTALL):
             return spelling
     for pattern, spelling in _ATTACHED_MACRO_SPELLINGS:
         if spelling in options and pattern.fullmatch(flag):
             return spelling
+    return None
+
+
+_DWARF_INVERSE = {
+    "-gno-strict-dwarf": "-gstrict-dwarf",
+    "-gno-describe-dies": "-gdescribe-dies",
+    "-gno-variable-location-views": "-gvariable-location-views",
+    "-gno-statement-frontiers": "-gstatement-frontiers",
+    "-gno-inline-points": "-ginline-points",
+    "-gno-internal-reset-location-views": "-ginternal-reset-location-views",
+    "-gno-as-loc-support": "-gas-loc-support",
+    "-gno-as-locview-support": "-gas-locview-support",
+    "-gno-toggle": "-gtoggle",
+    "-gno-column-info": "-gcolumn-info",
+    "-gno-record-gcc-switches": "-grecord-gcc-switches",
+    "-gno-split-dwarf": "-gsplit-dwarf",
+    "-gno-z": "-gz",
+}
+
+
+def _implicit_spelling(flag: str, options: Mapping[str, list[str]]) -> str | None:
+    if flag == FORMAT_OVERFLOW and FORMAT_OVERFLOW + "<0,2>" in options:
+        return FORMAT_OVERFLOW + "<0,2>"
+    inverse = _DWARF_INVERSE.get(flag)
+    if inverse in options:
+        return inverse
+    levels = (
+        (r"-g[0-3]", "-g"),
+        (r"-gdwarf-[2-5]", "-gdwarf-"),
+        (r"-gctf[0-3]", "-gctf"),
+        (r"-ggdb[0-3]", "-ggdb"),
+        (r"-O[0-9]+", "-O<number>"),
+    )
+    return next(
+        (
+            spelling
+            for pattern, spelling in levels
+            if spelling in options and re.fullmatch(pattern, flag)
+        ),
+        None,
+    )
+
+
+def _target_value_matches(name: str, flag: str, value: str) -> bool:
+    if name == "-maddress-mode":
+        return flag in ADDRESS_OPTIONS
+    if name == "-mcmodel":
+        return value in CODE_MODELS
+    if name in ("-mlarge-data-threshold", INCOMING[:-1], PREFERRED[:-1]):
+        return re.fullmatch(r"[0-9]+", value) is not None
+    if name + "=" in (HARDENED_INDIRECT, HARDENED_RETURN):
+        return value in BRANCH_HARDENING_KINDS
+    if name + "=" == FP_MATH:
+        return value in FP_MATH_VALUES
+    return True
+
+
+def _stack_value_matches(prefix: str, value: str) -> bool:
+    bounded = {
+        INTERVAL: (2, INTERVAL_VALUES),
+        GUARD: (2, GUARD_VALUES),
+        THRESHOLD: (5, VALID_THRESHOLDS),
+    }
+    if prefix in bounded:
+        digits, allowed = bounded[prefix]
+        return (
+            bool(re.fullmatch(rf"[0-9]{{1,{digits}}}", value)) and int(value) in allowed
+        )
+    choices = {
+        CANARY_GUARD: CANARY_GUARD_VALUES,
+        CANARY_GUARD_REGISTER: CANARY_GUARD_REGISTERS,
+        STACK_LIMIT_REGISTER: STACK_LIMIT_REGISTERS,
+    }
+    if prefix in choices:
+        return value in choices[prefix]
+    if prefix == CANARY_GUARD_OFFSET:
+        return offset_value(value) is not None
+    return True
+
+
+def _help_value_matches(spelling: str, prefix: str, value: str) -> bool:
+    if not spelling.startswith(prefix):
+        return False
+    domain = spelling[len(prefix) :]
+    if not domain or (domain.startswith("<") and domain.endswith(">")):
+        return True
+    return (
+        domain.startswith("[")
+        and domain.endswith("]")
+        and value in domain[1:-1].split("|")
+    )
+
+
+def _valued_spelling(flag: str, options: Mapping[str, list[str]]) -> str | None:
+    name, equals, value = (
+        flag.rpartition("=") if flag.startswith("--param=") else flag.partition("=")
+    )
+    if not (equals and value):
+        return None
+    prefix = name + equals
+    if not _target_value_matches(name, flag, value) or not _stack_value_matches(
+        prefix, value
+    ):
+        return None
+    levels = _INTEGER_LEVELS.get(name)
+    if levels is not None and not integer_level_matches(value, levels):
+        return None
+    if name in ARRAY_SIZE_OPTIONS and not warning_size_matches(value):
+        return None
+    matches = [
+        spelling for spelling in options if _help_value_matches(spelling, prefix, value)
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | None:
+    """Resolve an executed option to a compatible help spelling, when known."""
+    if flag in options:
+        return flag
+    if attached := _attached_spelling(flag, options):
+        return attached
     if flag in (
         *REJECTED_NEGATIVES,
         *UNSUPPORTED_PRECISION_NEGATIVES,
@@ -198,104 +311,16 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
     ):
         return None
     if flag.startswith(("-fno-", "-mno-", "-Wno-")):
-        positive = flag[:2] + flag[5:]
-        name, equals, _ = positive.partition("=")
+        flag = flag[:2] + flag[5:]
+        name, equals, _ = flag.partition("=")
         if equals and name in _INTEGER_LEVELS:
             return None
-        if not equals and positive in ARRAY_SIZE_OPTIONS:
-            spelling = f"{positive}=<number>"
+        if not equals and flag in ARRAY_SIZE_OPTIONS:
+            spelling = f"{flag}=<number>"
             return spelling if spelling in options else None
-        flag = positive
         if flag in options:
             return flag
-    if flag == FORMAT_OVERFLOW and FORMAT_OVERFLOW + "<0,2>" in options:
-        return FORMAT_OVERFLOW + "<0,2>"
-    dwarf_inverse = {
-        "-gno-strict-dwarf": "-gstrict-dwarf",
-        "-gno-describe-dies": "-gdescribe-dies",
-        "-gno-variable-location-views": "-gvariable-location-views",
-        "-gno-statement-frontiers": "-gstatement-frontiers",
-        "-gno-inline-points": "-ginline-points",
-        "-gno-internal-reset-location-views": "-ginternal-reset-location-views",
-        "-gno-as-loc-support": "-gas-loc-support",
-        "-gno-as-locview-support": "-gas-locview-support",
-        "-gno-toggle": "-gtoggle",
-        "-gno-column-info": "-gcolumn-info",
-    }
-    if flag in dwarf_inverse and dwarf_inverse[flag] in options:
-        return dwarf_inverse[flag]
-    if "-g" in options and re.fullmatch(r"-g[0-3]", flag):
-        return "-g"
-    if "-gdwarf-" in options and re.fullmatch(r"-gdwarf-[2-5]", flag):
-        return "-gdwarf-"
-    if "-gctf" in options and re.fullmatch(r"-gctf[0-3]", flag):
-        return "-gctf"
-    if "-ggdb" in options and re.fullmatch(r"-ggdb[0-3]", flag):
-        return "-ggdb"
-    if "-grecord-gcc-switches" in options and flag == "-gno-record-gcc-switches":
-        return "-grecord-gcc-switches"
-    if "-gsplit-dwarf" in options and flag == "-gno-split-dwarf":
-        return "-gsplit-dwarf"
-    if "-gz" in options and flag == "-gno-z":
-        return "-gz"
-    if "-O<number>" in options and re.fullmatch(r"-O[0-9]+", flag):
-        return "-O<number>"
-    name, equals, value = (
-        flag.rpartition("=") if flag.startswith("--param=") else flag.partition("=")
-    )
-    if not (equals and value):
-        return None
-    if name == "-maddress-mode" and flag not in ADDRESS_OPTIONS:
-        return None
-    if name == "-mcmodel" and value not in CODE_MODELS:
-        return None
-    if name == "-mlarge-data-threshold" and not re.fullmatch(r"[0-9]+", value):
-        return None
-    prefix = name + equals
-    if prefix in (INCOMING, PREFERRED) and not re.fullmatch(r"[0-9]+", value):
-        return None
-    if prefix in (INTERVAL, GUARD):
-        allowed = INTERVAL_VALUES if prefix == INTERVAL else GUARD_VALUES
-        if not re.fullmatch(r"[0-9]{1,2}", value) or int(value) not in allowed:
-            return None
-    if prefix == THRESHOLD and (
-        not re.fullmatch(r"[0-9]{1,5}", value) or int(value) not in VALID_THRESHOLDS
-    ):
-        return None
-    if prefix == CANARY_GUARD and value not in CANARY_GUARD_VALUES:
-        return None
-    if prefix == CANARY_GUARD_REGISTER and value not in CANARY_GUARD_REGISTERS:
-        return None
-    if prefix == CANARY_GUARD_OFFSET and offset_value(value) is None:
-        return None
-    if prefix == STACK_LIMIT_REGISTER and value not in STACK_LIMIT_REGISTERS:
-        return None
-    if (
-        prefix in (HARDENED_INDIRECT, HARDENED_RETURN)
-        and value not in BRANCH_HARDENING_KINDS
-    ):
-        return None
-    if prefix == FP_MATH and value not in FP_MATH_VALUES:
-        return None
-    levels = _INTEGER_LEVELS.get(name)
-    if levels is not None and not integer_level_matches(value, levels):
-        return None
-    if name in ARRAY_SIZE_OPTIONS and not warning_size_matches(value):
-        return None
-    matches = []
-    for spelling in options:
-        if not spelling.startswith(prefix):
-            continue
-        domain = spelling[len(prefix) :]
-        if not domain or (domain.startswith("<") and domain.endswith(">")):
-            matches.append(spelling)
-        elif (
-            domain.startswith("[")
-            and domain.endswith("]")
-            and value in domain[1:-1].split("|")
-        ):
-            matches.append(spelling)
-    return matches[0] if len(matches) == 1 else None
+    return _implicit_spelling(flag, options) or _valued_spelling(flag, options)
 
 
 def _historical_observations(
@@ -460,127 +485,81 @@ def run_inventory(
     campaign_summary = {}
     references = {}
     campaigns = _CAMPAIGNS.copy()
-    if abi_values:
-        campaigns["gcc-abi-version-values"] = replay_abi_values
-    if dependency_rules:
-        campaigns["gcc-dependency-rules"] = replay_dependency_rules
-    if intermediate_files:
-        campaigns["gcc-intermediate-files"] = replay_intermediate_files
-    if macros:
-        campaigns["gcc-preprocessor-macros"] = replay_macros
-    if include_search:
-        campaigns["gcc-include-search"] = replay_include_search
-    if sysroots:
-        campaigns["gcc-sysroot-routing"] = replay_sysroots
-    if c_dialects:
-        campaigns["gcc-c-dialects"] = replay_c_dialects
-    if cxx_dialects:
-        campaigns["gcc-cxx-dialects"] = replay_cxx_dialects
-    if cxx_features:
-        campaigns["gcc-cxx-feature-overrides"] = replay_grammar
-        campaigns["gcc-cxx-permissive-conversion"] = replay_permissive
-    if long_double:
-        campaigns["gcc-x86-long-double"] = replay_long_double
-    if pic_pie:
-        campaigns["gcc-x86-pic-pie"] = replay_pic_pie
-    if plt_binding:
-        campaigns["gcc-x86-plt-binding"] = replay_plt_binding
-    if data_storage:
-        campaigns["gcc-data-storage"] = replay_data_storage
-    if sections:
-        campaigns["gcc-sections-and-gc"] = replay_sections
-    if lto:
-        campaigns["gcc-lto"] = replay_lto
-    if lto_parameters:
-        campaigns["gcc-lto-parameters"] = replay_lto_parameters
-    if lto_diagnostics:
-        campaigns["gcc-lto-diagnostics"] = replay_lto_diagnostics
-    if tls:
-        campaigns["gcc-tls"] = replay_tls
-    if tls_init:
-        campaigns["gcc-tls-init"] = replay_tls_init
-    if allocation:
-        campaigns["gcc-allocation"] = replay_allocation
-    if allocation_diagnostics:
-        campaigns["gcc-allocation-diagnostics"] = replay_allocation_diagnostics
-    if lifetime:
-        campaigns["gcc-lifetime"] = replay_lifetime
-    if merge_constants:
-        campaigns["gcc-merge-constants"] = replay_merge_constants
-    if dwarf_type_units:
-        campaigns["gcc-dwarf-type-units"] = replay_dwarf_type_units
-    if split_dwarf:
-        campaigns["gcc-split-dwarf"] = replay_split_dwarf
-    if debug_levels:
-        campaigns["gcc-debug-levels"] = replay_debug_levels
-    if dwarf_indexes:
-        campaigns["gcc-dwarf-indexes"] = replay_dwarf_indexes
-    if struct_debug:
-        campaigns["gcc-struct-debug"] = replay_struct_debug
-    if debug_retention:
-        campaigns["gcc-debug-retention"] = replay_debug_retention
-    if location_views:
-        campaigns["gcc-location-views"] = replay_location_views
-    if line_markers:
-        campaigns["gcc-line-markers"] = replay_line_markers
-    if assembler_locations:
-        campaigns["gcc-assembler-locations"] = replay_assembler_locations
-    if debug_formats:
-        campaigns["gcc-debug-formats"] = replay_debug_formats
-    if debug_controls:
-        campaigns["gcc-debug-controls"] = replay_debug_controls
-    if legacy_debug_formats:
-        campaigns["gcc-legacy-debug-formats"] = partial(
-            replay_debug_controls, legacy=True
-        )
-    if multilib:
-        campaigns["gcc-x86-multilib"] = replay_multilib
-    if x86_addressing:
-        campaigns["gcc-x86-addressing"] = replay_x86_addressing
-    if code_models:
-        campaigns["gcc-x86-code-models"] = replay_code_models
-    if stack_options:
-        campaigns["gcc-x86-stack-options"] = replay_stack_options
-    if call_frames:
-        campaigns["gcc-x86-call-frames"] = replay_call_frames
-    if page_probes:
-        campaigns["gcc-x86-page-probes"] = replay_page_probes
-    if stack_canaries:
-        campaigns["gcc-x86-stack-canaries"] = replay_stack_canaries
-    if canary_guards:
-        campaigns["gcc-x86-canary-guards"] = replay_canary_guards
-    if stack_segments:
-        campaigns["gcc-x86-stack-segments"] = replay_stack_segments
-    if cet:
-        campaigns["gcc-x86-cet-native"] = replay_cet
-        campaigns["gcc-x86-cet-lto"] = partial(replay_cet, lto=True)
-    if branch_hardening:
-        campaigns["gcc-x86-branch-hardening"] = replay_branch_hardening
-    if fp_evaluation:
-        campaigns["gcc-x86-fp-evaluation"] = replay_fp_evaluation
-    if fp_startup:
-        campaigns["gcc-x86-fp-startup"] = replay_fp_startup
-    if fp_contraction:
-        campaigns["gcc-x86-fp-contraction"] = replay_fp_contraction
-    if numeric_warnings:
-        campaigns["gcc-numeric-warnings"] = replay_numeric_warnings
-    if format_warnings:
-        campaigns["gcc-format-warnings"] = replay_format_warnings
-    if switch_warnings:
-        campaigns["gcc-switch-warnings"] = replay_switch_warnings
-    if array_warnings:
-        campaigns["gcc-array-warnings"] = replay_array_warnings
-    if flexible_arrays:
-        campaigns["gcc-flexible-arrays"] = replay_flexible_arrays
-    if packing:
-        campaigns["gcc-packing"] = replay_packing
-    if enum_widths:
-        campaigns["gcc-enum-widths"] = replay_enum_widths
-    if prefix_maps:
-        campaigns["gcc-prefix-maps"] = replay_prefix_maps
-        campaigns["gcc-canonical-prefix-maps"] = partial(
-            replay_prefix_maps, canonical=True
-        )
+    optional = (
+        (abi_values, "gcc-abi-version-values", replay_abi_values),
+        (dependency_rules, "gcc-dependency-rules", replay_dependency_rules),
+        (intermediate_files, "gcc-intermediate-files", replay_intermediate_files),
+        (macros, "gcc-preprocessor-macros", replay_macros),
+        (include_search, "gcc-include-search", replay_include_search),
+        (sysroots, "gcc-sysroot-routing", replay_sysroots),
+        (c_dialects, "gcc-c-dialects", replay_c_dialects),
+        (cxx_dialects, "gcc-cxx-dialects", replay_cxx_dialects),
+        (cxx_features, "gcc-cxx-feature-overrides", replay_grammar),
+        (cxx_features, "gcc-cxx-permissive-conversion", replay_permissive),
+        (long_double, "gcc-x86-long-double", replay_long_double),
+        (pic_pie, "gcc-x86-pic-pie", replay_pic_pie),
+        (plt_binding, "gcc-x86-plt-binding", replay_plt_binding),
+        (data_storage, "gcc-data-storage", replay_data_storage),
+        (sections, "gcc-sections-and-gc", replay_sections),
+        (lto, "gcc-lto", replay_lto),
+        (lto_parameters, "gcc-lto-parameters", replay_lto_parameters),
+        (lto_diagnostics, "gcc-lto-diagnostics", replay_lto_diagnostics),
+        (tls, "gcc-tls", replay_tls),
+        (tls_init, "gcc-tls-init", replay_tls_init),
+        (allocation, "gcc-allocation", replay_allocation),
+        (
+            allocation_diagnostics,
+            "gcc-allocation-diagnostics",
+            replay_allocation_diagnostics,
+        ),
+        (lifetime, "gcc-lifetime", replay_lifetime),
+        (merge_constants, "gcc-merge-constants", replay_merge_constants),
+        (dwarf_type_units, "gcc-dwarf-type-units", replay_dwarf_type_units),
+        (split_dwarf, "gcc-split-dwarf", replay_split_dwarf),
+        (debug_levels, "gcc-debug-levels", replay_debug_levels),
+        (dwarf_indexes, "gcc-dwarf-indexes", replay_dwarf_indexes),
+        (struct_debug, "gcc-struct-debug", replay_struct_debug),
+        (debug_retention, "gcc-debug-retention", replay_debug_retention),
+        (location_views, "gcc-location-views", replay_location_views),
+        (line_markers, "gcc-line-markers", replay_line_markers),
+        (assembler_locations, "gcc-assembler-locations", replay_assembler_locations),
+        (debug_formats, "gcc-debug-formats", replay_debug_formats),
+        (debug_controls, "gcc-debug-controls", replay_debug_controls),
+        (
+            legacy_debug_formats,
+            "gcc-legacy-debug-formats",
+            partial(replay_debug_controls, legacy=True),
+        ),
+        (multilib, "gcc-x86-multilib", replay_multilib),
+        (x86_addressing, "gcc-x86-addressing", replay_x86_addressing),
+        (code_models, "gcc-x86-code-models", replay_code_models),
+        (stack_options, "gcc-x86-stack-options", replay_stack_options),
+        (call_frames, "gcc-x86-call-frames", replay_call_frames),
+        (page_probes, "gcc-x86-page-probes", replay_page_probes),
+        (stack_canaries, "gcc-x86-stack-canaries", replay_stack_canaries),
+        (canary_guards, "gcc-x86-canary-guards", replay_canary_guards),
+        (stack_segments, "gcc-x86-stack-segments", replay_stack_segments),
+        (cet, "gcc-x86-cet-native", replay_cet),
+        (cet, "gcc-x86-cet-lto", partial(replay_cet, lto=True)),
+        (branch_hardening, "gcc-x86-branch-hardening", replay_branch_hardening),
+        (fp_evaluation, "gcc-x86-fp-evaluation", replay_fp_evaluation),
+        (fp_startup, "gcc-x86-fp-startup", replay_fp_startup),
+        (fp_contraction, "gcc-x86-fp-contraction", replay_fp_contraction),
+        (numeric_warnings, "gcc-numeric-warnings", replay_numeric_warnings),
+        (format_warnings, "gcc-format-warnings", replay_format_warnings),
+        (switch_warnings, "gcc-switch-warnings", replay_switch_warnings),
+        (array_warnings, "gcc-array-warnings", replay_array_warnings),
+        (flexible_arrays, "gcc-flexible-arrays", replay_flexible_arrays),
+        (packing, "gcc-packing", replay_packing),
+        (enum_widths, "gcc-enum-widths", replay_enum_widths),
+        (prefix_maps, "gcc-prefix-maps", replay_prefix_maps),
+        (
+            prefix_maps,
+            "gcc-canonical-prefix-maps",
+            partial(replay_prefix_maps, canonical=True),
+        ),
+    )
+    campaigns.update((name, replay) for enabled, name, replay in optional if enabled)
     for name, replay in campaigns.items():
         receipt = replay(work / name, driver)
         rows = receipt["rows"]

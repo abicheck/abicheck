@@ -228,56 +228,67 @@ def _symbols(path: Path, *, defined: bool) -> set[str]:
     return {line.split()[0] for line in proc.stdout.splitlines() if line}
 
 
-def _stack_evidence(path: Path, profile: Profile, *, linked: bool) -> dict[str, Any]:
-    with path.open("rb") as stream:
-        notes = {
-            section.name for section in ELFFile(stream).iter_sections()
-        } & _SPLIT_NOTES
-    expected_notes = _SPLIT_NOTES if profile.split and not linked else set()
-    if notes != expected_notes:
-        raise ValueError(f"{path}: unexpected split-stack notes {notes}")
-    bodies = disassembled_functions(path, _FUNCTIONS)
-    frames = {}
-    expected_limit_frames = (
-        {"frame_static", "frame_dynamic", "fixed_convention"}
-        if profile.check_mode == "generic"
-        else {"frame_dynamic"}
+def _limit_instructions(
+    path: Path,
+    profile: Profile,
+    name: str,
+    body: list[str],
+    *,
+    expects_limit_frame: bool,
+) -> tuple[int, list[str]]:
+    traps = sum(line == "ud2" for line in body)
+    subtraction = [
+        match[1] for line in body if (match := re.match(r"sub\s+%(r1[45]),%", line))
+    ]
+    expects_limit = bool(profile.limit) and expects_limit_frame
+    if traps != int(expects_limit) or (
+        profile.limit in ("r14", "r15")
+        and subtraction != ([profile.limit] if expects_limit else [])
+    ):
+        raise ValueError(
+            f"{path}: unexpected stack-limit instructions for {name}: {body}"
+        )
+    return traps, subtraction
+
+
+def _frame_evidence(
+    path: Path,
+    profile: Profile,
+    name: str,
+    body: list[str],
+    *,
+    expects_limit_frame: bool,
+) -> dict[str, Any]:
+    guards = sum("%fs:0x70," in line for line in body)
+    traps, subtraction = _limit_instructions(
+        path, profile, name, body, expects_limit_frame=expects_limit_frame
     )
-    for name, body in bodies.items():
-        guards = sum("%fs:0x70," in line for line in body)
-        traps = sum(line == "ud2" for line in body)
-        subtraction = [
-            match[1] for line in body if (match := re.match(r"sub\s+%(r1[45]),%", line))
-        ]
-        expects_limit = bool(profile.limit) and name in expected_limit_frames
-        if traps != int(expects_limit) or (
-            profile.limit in ("r14", "r15")
-            and subtraction != ([profile.limit] if expects_limit else [])
-        ):
-            raise ValueError(
-                f"{path}: unexpected stack-limit instructions for {name}: {body}"
-            )
-        if (not profile.split and guards) or (
-            profile.split and name != "fixed_convention" and not guards
-        ):
-            raise ValueError(
-                f"{path}: unexpected split-stack guard checks for {name}: {body}"
-            )
-        frames[name] = {
-            "segment_guard_checks": guards,
-            "limit_traps": traps,
-            "limit_register_subtractions": subtraction,
-            "split_helper_calls": [
-                match[1]
-                for line in body
-                if (
-                    match := re.fullmatch(
-                        r"call\s+[0-9a-f]+ <(__morestack(?:_allocate_stack_space)?)>",
-                        line,
-                    )
+    if (not profile.split and guards) or (
+        profile.split and name != "fixed_convention" and not guards
+    ):
+        raise ValueError(
+            f"{path}: unexpected split-stack guard checks for {name}: {body}"
+        )
+    return {
+        "segment_guard_checks": guards,
+        "limit_traps": traps,
+        "limit_register_subtractions": subtraction,
+        "split_helper_calls": [
+            match[1]
+            for line in body
+            if (
+                match := re.fullmatch(
+                    r"call\s+[0-9a-f]+ <(__morestack(?:_allocate_stack_space)?)>",
+                    line,
                 )
-            ],
-        }
+            )
+        ],
+    }
+
+
+def _stack_relocations(
+    path: Path, profile: Profile, *, linked: bool
+) -> tuple[list[tuple[str, str]], set[str]]:
     relocations = run(["readelf", "-rW", path], path.parent)
     if relocations.stderr:
         raise ValueError(
@@ -308,11 +319,58 @@ def _stack_evidence(path: Path, profile: Profile, *, linked: bool) -> dict[str, 
         undefined = _symbols(path, defined=False) - {"_GLOBAL_OFFSET_TABLE_"}
         if undefined != expected:
             raise ValueError(f"{path}: unexpected object imports {undefined}")
+    return relevant, resolution
+
+
+def _stack_evidence(path: Path, profile: Profile, *, linked: bool) -> dict[str, Any]:
+    with path.open("rb") as stream:
+        notes = {
+            section.name for section in ELFFile(stream).iter_sections()
+        } & _SPLIT_NOTES
+    expected_notes = _SPLIT_NOTES if profile.split and not linked else set()
+    if notes != expected_notes:
+        raise ValueError(f"{path}: unexpected split-stack notes {notes}")
+    bodies = disassembled_functions(path, _FUNCTIONS)
+    frames = {}
+    expected_limit_frames = (
+        {"frame_static", "frame_dynamic", "fixed_convention"}
+        if profile.check_mode == "generic"
+        else {"frame_dynamic"}
+    )
+    for name, body in bodies.items():
+        frames[name] = _frame_evidence(
+            path, profile, name, body, expects_limit_frame=name in expected_limit_frames
+        )
+    relevant, resolution = _stack_relocations(path, profile, linked=linked)
     return {
         "split_notes": sorted(notes),
         "frames": frames,
         "helper_and_limit_relocations": relevant,
         "resolved_split_helpers": sorted(resolution),
+    }
+
+
+def _strict_link_evidence(
+    work: Path, cc: str, obj: Path, library: Path, dependency: str | None
+) -> dict[str, Any]:
+    linked = _link_provider(work, cc, obj, library, ("-lgcc", "-lgcc_s"))
+    messages = link_diagnostic_lines(linked.stderr)
+    undefined = [symbol for line in messages for symbol in _UNDEFINED.findall(line)]
+    if dependency:
+        valid = (
+            linked.returncode == 1
+            and not library.exists()
+            and set(undefined) == {dependency}
+            and messages[-1] == "collect2: error: ld returned 1 exit status"
+        )
+    else:
+        valid = not linked.returncode and library.exists() and not messages
+    if linked.stdout or not valid:
+        raise ValueError(f"{obj}: unexpected strict link outcome {linked}")
+    return {
+        "exit": linked.returncode,
+        "undefined_limits": undefined,
+        "diagnostics": messages,
     }
 
 
@@ -354,26 +412,8 @@ def _build(
         **inspect_provider(obj, mode, "ET_REL", language="c", swapped=swapped),
         **_stack_evidence(obj, profile, linked=False),
     }
-    linked = _link_provider(work, cc, obj, library, ("-lgcc", "-lgcc_s"))
-    messages = link_diagnostic_lines(linked.stderr)
-    undefined = [symbol for line in messages for symbol in _UNDEFINED.findall(line)]
     dependency = profile.link_dependency
-    if dependency:
-        valid = (
-            linked.returncode == 1
-            and not library.exists()
-            and set(undefined) == {dependency}
-            and messages[-1] == "collect2: error: ld returned 1 exit status"
-        )
-    else:
-        valid = not linked.returncode and library.exists() and not messages
-    if linked.stdout or not valid:
-        raise ValueError(f"{obj}: unexpected strict link outcome {linked}")
-    result["link"] = {
-        "exit": linked.returncode,
-        "undefined_limits": undefined,
-        "diagnostics": messages,
-    }
+    result["link"] = _strict_link_evidence(work, cc, obj, library, dependency)
     if dependency:
         return None, result
     exports = dynamic_symbols(library, "--defined-only")
