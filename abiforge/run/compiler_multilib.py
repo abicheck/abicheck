@@ -27,9 +27,9 @@ from abiforge.run.compiler_option_interactions import (
 )
 from abiforge.run.single_factors import run
 
-_LIBRARY = "libmultilib_fixture.so"
+LIBRARY = "libmultilib_fixture.so"
 _RECORD = "ModePacket"
-_SYMBOL = "mode_score"
+SYMBOL = "mode_score"
 _HEADER = """\
 struct ModePacket {
 #ifdef REORDER_FIELDS
@@ -85,7 +85,7 @@ def _source_flags(language: str) -> tuple[str, str, str]:
     return "-x", language, "-std=c11" if language == "c" else "-std=c++17"
 
 
-def _tool_args(trace: str, program: str) -> list[str]:
+def tool_args(trace: str, program: str) -> list[str]:
     invocations = []
     for line in trace.splitlines():
         if line.startswith((" ", "\t")) and (words := shlex.split(line)):
@@ -96,14 +96,14 @@ def _tool_args(trace: str, program: str) -> list[str]:
     return invocations[0]
 
 
-def _shared_flags(flags: tuple[str, ...]) -> tuple[str, ...]:
+def shared_flags(flags: tuple[str, ...]) -> tuple[str, ...]:
     return (
         *flags,
         "-fuse-ld=bfd",
         "-nostdlib",
         "-shared",
         "-Wl,--build-id=none",
-        f"-Wl,-soname,{_LIBRARY}",
+        f"-Wl,-soname,{LIBRARY}",
     )
 
 
@@ -128,14 +128,14 @@ def _observe_compiler(work: Path, cc: str, profile: Profile) -> dict[str, Any]:
     )
     actual = {name: macros.get(name) for name in expected}
     source_trace = run([*command, "-###", "-c", "provider.c", "-o", "/dev/null"], work)
-    assembler_argv = _tool_args(source_trace.stderr, "as")
+    assembler_argv = tool_args(source_trace.stderr, "as")
     assembler_modes = [
         flag for flag in assembler_argv if flag in {"--32", "--64", "--x32"}
     ]
     link_trace = run(
         [
             cc,
-            *_shared_flags(profile.link_flags),
+            *shared_flags(profile.link_flags),
             "-###",
             "provider.o",
             "-o",
@@ -143,7 +143,7 @@ def _observe_compiler(work: Path, cc: str, profile: Profile) -> dict[str, Any]:
         ],
         work,
     )
-    linker_argv = _tool_args(link_trace.stderr, "collect2")
+    linker_argv = tool_args(link_trace.stderr, "collect2")
     emulations = [
         following
         for option, following in zip(linker_argv, linker_argv[1:])
@@ -172,10 +172,9 @@ def _require_elf(path: Path, elf: ELFFile, mode: Mode, kind: str) -> None:
         raise ValueError(f"{path}: unexpected ELF identity {observed}")
 
 
-def _inspect_provider(
-    path: Path, profile: Profile, kind: str, *, swapped: bool
+def inspect_provider(
+    path: Path, mode: Mode, kind: str, *, language: str, swapped: bool
 ) -> dict[str, Any]:
-    mode = MODES[profile.compile_mode]
     with path.open("rb") as stream:
         elf = ELFFile(stream)
         _require_elf(path, elf, mode, kind)
@@ -184,7 +183,7 @@ def _inspect_provider(
             raise ValueError(f"{path}: unexpected DWARF address size")
         unit = units[0]
         producer = unit.get_top_DIE().attributes["DW_AT_producer"].value.decode()
-        dialect = "GNU C11 " if profile.language == "c" else "GNU C++17 "
+        dialect = "GNU C11 " if language == "c" else "GNU C++17 "
         records = [
             die
             for die in unit.iter_DIEs()
@@ -218,7 +217,7 @@ def _inspect_provider(
     }
 
 
-def _link_diagnostics(source: Mode, target: Mode) -> list[str]:
+def link_diagnostics(source: Mode, target: Mode) -> list[str]:
     if source == target:
         return []
     expected = [
@@ -236,6 +235,10 @@ def _link_diagnostics(source: Mode, target: Mode) -> list[str]:
         )
     )
     return expected
+
+
+def link_diagnostic_lines(stderr: str) -> list[str]:
+    return _BFD_PREFIX.sub("", stderr).splitlines()
 
 
 def _build_provider(
@@ -265,15 +268,18 @@ def _build_provider(
         raise ValueError(
             f"{profile.name}: unexpected compilation output: {result.stderr}"
         )
-    object_observation = _inspect_provider(obj, profile, "ET_REL", swapped=swapped)
-    library = directory / _LIBRARY
+    mode = MODES[profile.compile_mode]
+    object_observation = inspect_provider(
+        obj, mode, "ET_REL", language=profile.language, swapped=swapped
+    )
+    library = directory / LIBRARY
     result = run(
-        [cc, *_shared_flags(profile.link_flags), obj.name, "-o", library.name],
+        [cc, *shared_flags(profile.link_flags), obj.name, "-o", library.name],
         directory,
         check=False,
     )
-    diagnostics = _BFD_PREFIX.sub("", result.stderr).splitlines()
-    expected = _link_diagnostics(MODES[profile.compile_mode], MODES[profile.link_mode])
+    diagnostics = link_diagnostic_lines(result.stderr)
+    expected = link_diagnostics(mode, MODES[profile.link_mode])
     if (
         result.stdout
         or diagnostics != expected
@@ -286,16 +292,18 @@ def _build_provider(
     link = {"exit": result.returncode, "diagnostics": diagnostics}
     if not profile.link_accepted:
         return None, {"object": object_observation, "link": link, "library": None}
-    if dynamic_symbols(library, "--defined-only").keys() != {_SYMBOL}:
+    if dynamic_symbols(library, "--defined-only").keys() != {SYMBOL}:
         raise ValueError(f"{library}: expected a single scoring export")
     return library, {
         "object": object_observation,
         "link": link,
-        "library": _inspect_provider(library, profile, "ET_DYN", swapped=swapped),
+        "library": inspect_provider(
+            library, mode, "ET_DYN", language=profile.language, swapped=swapped
+        ),
     }
 
 
-def _execute(path: Path, directory: Path, expected: int) -> dict[str, Any]:
+def execute_client(path: Path, directory: Path, expected: int) -> dict[str, Any]:
     try:
         result = subprocess.run(
             [path],
@@ -315,7 +323,7 @@ def _execute(path: Path, directory: Path, expected: int) -> dict[str, Any]:
     return {"status": "executed", "exit": result.returncode}
 
 
-def _freeze_clients(work: Path, cc: str) -> tuple[dict[str, Path], dict[str, Any]]:
+def freeze_clients(work: Path, cc: str) -> tuple[dict[str, Path], dict[str, Any]]:
     clients, controls = {}, {}
     for flag, mode in MODES.items():
         directory = work / "clients" / flag
@@ -361,14 +369,14 @@ def _freeze_clients(work: Path, cc: str) -> tuple[dict[str, Path], dict[str, Any
             dynamic = elf.get_section_by_name(".dynamic")
             if not isinstance(dynamic, DynamicSection) or [
                 getattr(tag, "needed", None) for tag in dynamic.iter_tags("DT_NEEDED")
-            ] != [_LIBRARY]:
+            ] != [LIBRARY]:
                 raise ValueError(
                     f"{client}: expected only the frozen provider dependency"
                 )
-        if dynamic_symbols(client, "--undefined-only").keys() != {_SYMBOL}:
+        if dynamic_symbols(client, "--undefined-only").keys() != {SYMBOL}:
             raise ValueError(f"{client}: expected only the original accessor import")
-        kernel = _execute(probe, directory, 19)
-        runtime = _execute(client, directory, 24)
+        kernel = execute_client(probe, directory, 19)
+        runtime = execute_client(client, directory, 24)
         interpreter_present = Path(interpreter).is_file()
         executable = kernel["status"] == "executed" and interpreter_present
         if (
@@ -390,7 +398,7 @@ def _freeze_clients(work: Path, cc: str) -> tuple[dict[str, Path], dict[str, Any
     return clients, controls
 
 
-def _check_layout(old: Path, new: Path) -> dict[str, Any]:
+def check_layout(old: Path, new: Path) -> dict[str, Any]:
     checked = CHECKER.judge(binary_snapshot(old, "old"), binary_snapshot(new, "new"))
     findings = sorted((f.kind, f.symbol, f.impact or "") for f in checked.findings)
     expected = [
@@ -427,8 +435,8 @@ def _observe(
     }
     if old is not None and new is not None:
         client = clients[profile.compile_mode]
-        original = _execute(client, old.parent, 24)
-        swapped = _execute(client, new.parent, 34)
+        original = execute_client(client, old.parent, 24)
+        swapped = execute_client(client, new.parent, 34)
         baseline = controls[profile.compile_mode]["baseline"]
         expected = (
             {"status": "executed", "exit": 34}
@@ -440,7 +448,7 @@ def _observe(
                 f"{profile.name}: client did not reproduce the runtime control"
             )
         observation["client"] = {"original": original, "swapped": swapped}
-        observation["checker"] = _check_layout(old, new)
+        observation["checker"] = check_layout(old, new)
     return {
         "flags": profile.flags,
         "stage_flags": {"compile": profile.compile_flags, "link": profile.link_flags},
@@ -451,7 +459,7 @@ def _observe(
 def _public_checks(work: Path, cover: dict[Profile, Profile]) -> dict[str, Any]:
     def library(flag: str, side: str) -> Path:
         profile = cover[Profile("c", (flag,), (flag,))]
-        return work / "profiles" / profile.name / side / _LIBRARY
+        return work / "profiles" / profile.name / side / LIBRARY
 
     return public_controls(
         work,
@@ -470,14 +478,18 @@ def _public_checks(work: Path, cover: dict[Profile, Profile]) -> dict[str, Any]:
     )
 
 
-def replay(work: Path, cc: str = "g++", *, compact: bool = False) -> dict[str, Any]:
-    cc, compiler, target = native_gcc(cc)
-    work = work.resolve()
+def prepare_fixture(work: Path) -> None:
     work.mkdir(parents=True, exist_ok=True)
     (work / "packet.h").write_text(_HEADER)
     (work / "provider.c").write_text(_PROVIDER)
     (work / "client.c").write_text(_CLIENT)
-    clients, controls = _freeze_clients(work, cc)
+
+
+def replay(work: Path, cc: str = "g++", *, compact: bool = False) -> dict[str, Any]:
+    cc, compiler, target = native_gcc(cc)
+    work = work.resolve()
+    prepare_fixture(work)
+    clients, controls = freeze_clients(work, cc)
     cover = minimum_cover()
     representatives = dict.fromkeys(cover.values())
     rows = {

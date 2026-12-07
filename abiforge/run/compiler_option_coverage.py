@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from abiforge.model.compiler_inventory import option_inventory
+from abiforge.model.compiler_x86_addressing import ADDRESS_OPTIONS
 from abiforge.run.compiler_allocation import replay as replay_allocation
 from abiforge.run.compiler_allocation_diagnostics import (
     replay as replay_allocation_diagnostics,
@@ -58,6 +59,7 @@ from abiforge.run.compiler_struct_debug import replay as replay_struct_debug
 from abiforge.run.compiler_sysroot_options import replay as replay_sysroots
 from abiforge.run.compiler_tls import replay as replay_tls
 from abiforge.run.compiler_tls_init import replay as replay_tls_init
+from abiforge.run.compiler_x86_addressing import replay as replay_x86_addressing
 from abiforge.run.gcc_abi_version_values import replay as replay_abi_values
 from abiforge.run.inline_storage_options import replay as replay_inline_storage
 from abiforge.run.machine_abi_options import replay as replay_machine_abi
@@ -141,6 +143,8 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         return "-O<number>"
     name, equals, value = flag.partition("=")
     if not (equals and value):
+        return None
+    if name == "-maddress-mode" and flag not in ADDRESS_OPTIONS:
         return None
     prefix = name + equals
     matches = []
@@ -290,6 +294,7 @@ def run_inventory(
     debug_controls: bool = False,
     legacy_debug_formats: bool = False,
     multilib: bool = False,
+    x86_addressing: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -373,6 +378,8 @@ def run_inventory(
         )
     if multilib:
         campaigns["gcc-x86-multilib"] = replay_multilib
+    if x86_addressing:
+        campaigns["gcc-x86-addressing"] = replay_x86_addressing
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -586,6 +593,11 @@ def main() -> None:
         action="store_true",
         help="include ordered GCC x86 multilib compilation and link modes",
     )
+    parser.add_argument(
+        "--x86-addressing",
+        action="store_true",
+        help="include GCC x86 code width and ordered address-size modes",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -627,6 +639,7 @@ def main() -> None:
             debug_controls=args.debug_controls,
             legacy_debug_formats=args.legacy_debug_formats,
             multilib=args.multilib,
+            x86_addressing=args.x86_addressing,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

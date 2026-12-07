@@ -645,6 +645,47 @@ python -m abiforge.run.compiler_multilib /tmp/multilib-full.json
 python -m abiforge.run.compiler_multilib /tmp/multilib-compact.json --compact
 ```
 
+### GCC x86 code width and address modes
+
+The 1,108-profile GCC 14.2.0 reference pairs 277 C11 compiler orders with
+four link selectors. Compiler orders choose zero, one, or two distinct
+machine selectors from `-m16`, `-m32`, `-m64`, and `-mx32` and zero,
+one, or two distinct values of `-maddress-mode=`. The reference covers
+every ordering within each family and every interleaving of those orders.
+The linker receives one of the four machine selectors.
+
+GCC rejects 392 profiles at the compiler for an address mode unsupported
+by the selected machine mode. GNU ld rejects 465 more profiles for
+incompatible ELF inputs. The remaining 251 link both provider layouts.
+`-m16` and `-m32` both produce ELF32 i386 objects and select the same
+linker emulation. For this fixture, `-m16` emits `.code16gcc` and a
+`R_386_GOT32` table relocation. The `-m32` version emits
+`R_386_GOT32X`. In x32, short and long addressing use 32-bit and 64-bit
+registers respectively to load the table address. GNU readelf and objdump
+confirm the corresponding `R_X86_64_GOTPCRELX` and
+`R_X86_64_REX_GOTPCRELX` relocations and instruction bytes.
+
+AbiCheck reports both field offsets in every linked layout change.
+Public comparisons of the unchanged layout return `NO_CHANGE` across
+i386 code widths and across the x32 address modes. The frozen LP64 client
+observes the changed layout in all 39 LP64 profiles, with exit values 29
+and 43. The i386 and x32 launches return `ENOEXEC` in the measured
+environment. Execution of the 72 `-m16` providers requires a 16-bit
+code segment and is outside the GNU/Linux client experiment.
+
+Twenty-four independently rebuilt profiles preserve GCC settings,
+planned tool routes, exact assembly and ELF, stage-specific rejections,
+client outcomes, and checker findings. Seventeen suffice for artifacts
+and outcomes with the driver settings and planned routes omitted.
+Both projections match all reference rows and have distinct observations
+for every representative.
+
+```sh
+python -m abiforge.run.compiler_x86_addressing /tmp/x86-addressing-full.json
+python -m abiforge.run.compiler_x86_addressing /tmp/x86-addressing-compact.json --compact
+python -m abiforge.run.compiler_x86_addressing /tmp/x86-addressing-artifacts.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -1593,8 +1634,10 @@ queries, and 1,478 unresolved spellings. Adding `--debug-controls` reports
 unresolved spellings. Adding `--legacy-debug-formats` reports 406 spellings
 with fixture evidence, 18 terminal queries, and 1,465 unresolved spellings.
 Adding `--multilib` reports 409 spellings with fixture evidence, 18 terminal
-queries, and 1,462 unresolved spellings. Each measurement applies to its
-fixture and concrete flag values.
+queries, and 1,462 unresolved spellings. Adding `--x86-addressing` reports
+411 spellings with fixture evidence, 18 terminal queries, and 1,460
+unresolved spellings. Each measurement applies to its fixture and
+concrete flag values.
 
 ### Frozen source clients on Linux
 
