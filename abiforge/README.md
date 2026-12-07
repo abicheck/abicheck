@@ -607,6 +607,44 @@ python -m abiforge.run.compiler_long_double /tmp/long-double-full.json
 python -m abiforge.run.compiler_long_double /tmp/long-double-compact.json --compact
 ```
 
+### GCC x86 multilib modes
+
+The 512-profile reference covers C11 and C++17 with GCC 14.2.0 on GNU/Linux
+x86-64. The compiler and linker independently receive zero to three distinct
+selectors from `-m32`, `-m64`, and `-mx32`, in every order. Each stage has
+16 possible orders. GCC's predefined macros and driver traces establish the
+selected data model, assembler mode and GNU BFD linker emulation.
+
+| Selected mode | ELF class | ELF machine | Size of the fixture record |
+|---|---|---|---:|
+| `-m32` | ELF32 | `EM_386` | 20 bytes |
+| `-m64` | ELF64 | `EM_X86_64` | 32 bytes |
+| `-mx32` | ELF32 | `EM_X86_64` | 24 bytes |
+
+All 512 profiles produce relocatable objects. GNU ld rejects the 340 profiles
+whose compile and link modes disagree. The other 172 link both the original
+and reordered libraries. AbiCheck reports both changed field offsets in those
+172 profiles. Public comparisons of the original layout across modes also
+report the machine change between i386 and x32 and the ELF class change
+between LP64 and x32.
+
+The runner links one frozen client per mode with a single provider dependency
+and no C runtime. An independent static executable probes each mode's kernel
+support, and the runner records the dynamic interpreter's presence separately.
+In the measured environment the `-m64` clients exit 24 with the original
+provider and 34 with the reordered provider in all 72 matching profiles.
+The `-m32` and `-mx32` probes and client launches return `ENOEXEC`.
+
+Eighteen independently rebuilt profiles reproduce all 512 reference
+observations, including tool selection, exact objects and libraries, linker
+diagnostics, client outcomes, and checker findings. Each combination of
+language, compile mode and link mode has a distinct observation.
+
+```sh
+python -m abiforge.run.compiler_multilib /tmp/multilib-full.json
+python -m abiforge.run.compiler_multilib /tmp/multilib-compact.json --compact
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -1554,7 +1592,9 @@ queries, and 1,478 unresolved spellings. Adding `--debug-controls` reports
 396 spellings with fixture evidence, 18 terminal queries, and 1,475
 unresolved spellings. Adding `--legacy-debug-formats` reports 406 spellings
 with fixture evidence, 18 terminal queries, and 1,465 unresolved spellings.
-Each measurement applies to its fixture and concrete flag values.
+Adding `--multilib` reports 409 spellings with fixture evidence, 18 terminal
+queries, and 1,462 unresolved spellings. Each measurement applies to its
+fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

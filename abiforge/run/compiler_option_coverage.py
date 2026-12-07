@@ -45,6 +45,7 @@ from abiforge.run.compiler_lto_diagnostics import replay as replay_lto_diagnosti
 from abiforge.run.compiler_lto_parameters import replay as replay_lto_parameters
 from abiforge.run.compiler_macro_options import replay as replay_macros
 from abiforge.run.compiler_merge_constants import replay as replay_merge_constants
+from abiforge.run.compiler_multilib import replay as replay_multilib
 from abiforge.run.compiler_option_interactions import (
     native_gcc,
     replay as replay_aliases,
@@ -288,6 +289,7 @@ def run_inventory(
     debug_formats: bool = False,
     debug_controls: bool = False,
     legacy_debug_formats: bool = False,
+    multilib: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -369,6 +371,8 @@ def run_inventory(
         campaigns["gcc-legacy-debug-formats"] = partial(
             replay_debug_controls, legacy=True
         )
+    if multilib:
+        campaigns["gcc-x86-multilib"] = replay_multilib
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -577,6 +581,11 @@ def main() -> None:
         action="store_true",
         help="include GCC legacy COFF, STABS, XCOFF and VMS format outcomes",
     )
+    parser.add_argument(
+        "--multilib",
+        action="store_true",
+        help="include ordered GCC x86 multilib compilation and link modes",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -617,6 +626,7 @@ def main() -> None:
             debug_formats=args.debug_formats,
             debug_controls=args.debug_controls,
             legacy_debug_formats=args.legacy_debug_formats,
+            multilib=args.multilib,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
