@@ -19,6 +19,7 @@ from abiforge.model.compiler_location_views import (
 )
 from abiforge.run.compiler_location_fixture import (
     LIBRARY,
+    VIEW_FORMAT_WARNING,
     build_provider,
     compare_layout,
     freeze_client,
@@ -29,11 +30,6 @@ from abiforge.run.compiler_location_fixture import (
 from abiforge.run.compiler_option_interactions import native_gcc
 from abiforge.run.compiler_pic_pie import run_exit_client
 from abiforge.run.single_factors import run
-
-_WARNING = (
-    "cc1plus: warning: without '-gdwarf-5', '-gvariable-location-views=incompat5' "
-    "is equivalent to '-gvariable-location-views'"
-)
 
 
 def _inspect(path: Path, profile: Profile, *, swapped: bool) -> dict[str, Any]:
@@ -94,7 +90,7 @@ def _build(
         directory,
         cc,
         profile.flags,
-        [_WARNING] if profile.warns_on_views else [],
+        [VIEW_FORMAT_WARNING] if profile.warns_on_views else [],
         swapped=swapped,
     )
     return (

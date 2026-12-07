@@ -18,6 +18,9 @@ from abiforge.run.compiler_allocation import replay as replay_allocation
 from abiforge.run.compiler_allocation_diagnostics import (
     replay as replay_allocation_diagnostics,
 )
+from abiforge.run.compiler_assembler_locations import (
+    replay as replay_assembler_locations,
+)
 from abiforge.run.compiler_cxx_dialects import replay as replay_cxx_dialects
 from abiforge.run.compiler_cxx_features import replay_grammar, replay_permissive
 from abiforge.run.compiler_data_storage import replay as replay_data_storage
@@ -110,6 +113,8 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         "-gno-statement-frontiers": "-gstatement-frontiers",
         "-gno-inline-points": "-ginline-points",
         "-gno-internal-reset-location-views": "-ginternal-reset-location-views",
+        "-gno-as-loc-support": "-gas-loc-support",
+        "-gno-as-locview-support": "-gas-locview-support",
     }
     if flag in dwarf_inverse and dwarf_inverse[flag] in options:
         return dwarf_inverse[flag]
@@ -271,6 +276,7 @@ def run_inventory(
     debug_retention: bool = False,
     location_views: bool = False,
     line_markers: bool = False,
+    assembler_locations: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -342,6 +348,8 @@ def run_inventory(
         campaigns["gcc-location-views"] = replay_location_views
     if line_markers:
         campaigns["gcc-line-markers"] = replay_line_markers
+    if assembler_locations:
+        campaigns["gcc-assembler-locations"] = replay_assembler_locations
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -530,6 +538,11 @@ def main() -> None:
         action="store_true",
         help="include GCC statement frontiers, inline points and location-view resets",
     )
+    parser.add_argument(
+        "--assembler-locations",
+        action="store_true",
+        help="include GCC assembler directives, location-view support and assembly rejections",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -566,6 +579,7 @@ def main() -> None:
             debug_retention=args.debug_retention,
             location_views=args.location_views,
             line_markers=args.line_markers,
+            assembler_locations=args.assembler_locations,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

@@ -1340,6 +1340,41 @@ python -m abiforge.run.compiler_line_markers /tmp/line-markers-compact.json --co
 python -m abiforge.run.compiler_line_markers /tmp/line-markers-artifacts.json --artifacts
 ```
 
+### GCC assembler line directives and location views
+
+The 1,000-profile reference crosses `-O0` and `-O2`, DWARF 4 and 5, and
+ordered policies for `-gas-loc-support`, `-gas-locview-support`, and
+`-gvariable-location-views`. Each family covers its default, each spelling,
+and both orders for each pair. The view family includes `incompat5`.
+
+The runner queries GCC, retains its assembly, and checks the `.loc`
+directives and symbolic view references. It assembles the retained source
+with the same options as the normal source-to-object build. The two paths
+produce identical object bytes or matching assembler diagnostics. GNU readelf
+checks the line-table version and the location-view encoding in each accepted
+object and library. GCC emits assembly for every profile. GNU assembler
+rejects 72 profiles with undefined `.LVU` operands. These cases explicitly
+request views with optimization enabled, disable assembler line directives,
+and leave assembler view support enabled. The DWARF 4 `incompat5` fallback
+warns in 150 profiles, including 18 rejected by the assembler.
+
+In the 928 linked profiles the frozen client observes reordered fields and
+abicheck reports both changed offsets. When only the line-table producer
+changes the public comparison returns `NO_CHANGE`. It returns `BREAKING`
+when a provider with compiler-generated line tables changes its layout.
+
+Independently rebuilt sets of 92 profiles preserve the compiler settings,
+front-end warnings, exact assembly and ELF, assembler outcomes and diagnostics,
+and client and checker results for all 1,000 reference profiles. The projection
+that omits the settings and front-end warnings needs 21 profiles. Every
+representative in each projection has a distinct observation.
+
+```sh
+python -m abiforge.run.compiler_assembler_locations /tmp/assembler-locations-full.json
+python -m abiforge.run.compiler_assembler_locations /tmp/assembler-locations-compact.json --compact
+python -m abiforge.run.compiler_assembler_locations /tmp/assembler-locations-artifacts.json --artifacts
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -1411,8 +1446,9 @@ Adding `--debug-retention` reports 383 spellings with fixture evidence,
 reports 385 spellings with fixture evidence, 18 terminal queries, and
 1,486 unresolved spellings. Adding `--line-markers` reports 388 spellings
 with fixture evidence, 18 terminal queries, and 1,483 unresolved
-spellings. Each measurement applies to its fixture and concrete flag
-values.
+spellings. Adding `--assembler-locations` reports 390 spellings with fixture
+evidence, 18 terminal queries, and 1,481 unresolved spellings. Each measurement
+applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

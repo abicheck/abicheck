@@ -61,6 +61,8 @@ _OPTIONS = {
         ("-gno-statement-frontiers", "-gstatement-frontiers"),
         ("-gno-inline-points", "-ginline-points"),
         ("-gno-internal-reset-location-views", "-ginternal-reset-location-views"),
+        ("-gno-as-loc-support", "-gas-loc-support"),
+        ("-gno-as-locview-support", "-gas-locview-support"),
         ("-gvariable-location-views=incompat5", "-gvariable-location-views=incompat5"),
         (
             "-femit-struct-debug-detailed=none,dir:ord:any",
@@ -86,6 +88,8 @@ def test_reports_only_compatible_advertised_spellings(flag, spelling):
         "-gstatement-frontiers": ["common"],
         "-ginline-points": ["common"],
         "-ginternal-reset-location-views": ["common"],
+        "-gas-loc-support": ["common"],
+        "-gas-locview-support": ["common"],
         "-gvariable-location-views=incompat5": ["common"],
         "-femit-struct-debug-detailed=<spec-list>": ["c++"],
         "-g": ["common"],

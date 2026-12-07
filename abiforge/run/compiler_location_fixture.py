@@ -13,6 +13,10 @@ from abiforge.run.compiler_pic_pie import run_exit_client
 from abiforge.run.single_factors import run
 
 LIBRARY = "liblocation_views_fixture.so"
+VIEW_FORMAT_WARNING = (
+    "cc1plus: warning: without '-gdwarf-5', '-gvariable-location-views=incompat5' "
+    "is equivalent to '-gvariable-location-views'"
+)
 _RECORD = "LocationPacket"
 _FUNCTION = "track_values"
 _VARIABLES = {"running", "outcome", "adjusted"}
@@ -144,6 +148,20 @@ def read_dies(
     return info.stdout, offsets, locations
 
 
+def provider_compile_flags(
+    work: Path, flags: tuple[str, ...], *, swapped: bool
+) -> list[str]:
+    return [
+        "-std=c++17",
+        "-g2",
+        "-gno-record-gcc-switches",
+        f"-fdebug-prefix-map={work}=/abiforge/location-views",
+        *flags,
+        "-fPIC",
+        *(["-DREORDER_FIELDS"] if swapped else []),
+    ]
+
+
 def build_provider(
     work: Path,
     directory: Path,
@@ -158,13 +176,7 @@ def build_provider(
     compiled = run(
         [
             cc,
-            "-std=c++17",
-            "-g2",
-            "-gno-record-gcc-switches",
-            f"-fdebug-prefix-map={work}=/abiforge/location-views",
-            *flags,
-            "-fPIC",
-            *(["-DREORDER_FIELDS"] if swapped else []),
+            *provider_compile_flags(work, flags, swapped=swapped),
             "-c",
             "provider.cpp",
             "-o",
@@ -175,7 +187,11 @@ def build_provider(
     diagnostics = compiled.stderr.splitlines()
     if compiled.stdout or diagnostics != expected_diagnostics:
         raise ValueError(f"{flags}: unexpected compiler diagnostics {compiled}")
-    library = directory / LIBRARY
+    return obj, link_provider(work, obj, cc), diagnostics
+
+
+def link_provider(work: Path, obj: Path, cc: str) -> Path:
+    library = obj.with_name(LIBRARY)
     linked = run(
         [
             cc,
@@ -194,7 +210,7 @@ def build_provider(
         or dynamic_symbols(library, "--defined-only").keys() != {_FUNCTION}
     ):
         raise ValueError(f"{library}: unexpected link diagnostics or exported symbols")
-    return obj, library, diagnostics
+    return library
 
 
 def freeze_client(work: Path, cc: str) -> tuple[Path, int]:
