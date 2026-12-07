@@ -184,6 +184,7 @@ _CXX_STANDARD_HEADERS = frozenset(
 )
 
 _MISSING_INCLUDE = re.compile(r"fatal error: '([^']+)' file not found")
+_ERROR_LINE = re.compile(r"^.*\b(?:fatal )?error: .*$", re.MULTILINE)
 
 
 def _missing_system_include(
@@ -192,10 +193,15 @@ def _missing_system_include(
     """Whether *exc* is clang missing a C++ standard library header."""
     if backend.name != "clang":
         return False
-    missing = _MISSING_INCLUDE.findall(str(exc))
-    return bool(missing) and all(
-        name in _CXX_STANDARD_HEADERS and not (header.parent / name).exists()
-        for name in missing
+    # Every error diagnostic must be a missing standard header: a mixed
+    # failure (an #error, a syntax error) is a real failure, not a host limit.
+    errors = _ERROR_LINE.findall(str(exc))
+    missing = [_MISSING_INCLUDE.search(line) for line in errors]
+    return bool(errors) and all(
+        m is not None
+        and m.group(1) in _CXX_STANDARD_HEADERS
+        and not (header.parent / m.group(1)).exists()
+        for m in missing
     )
 
 
@@ -294,4 +300,21 @@ def test_a_standard_header_name_the_case_ships_is_not_a_host_limit(
     (tmp_path / "vector").write_text("")
     error = SnapshotError("fatal error: 'vector' file not found")
     clang = SimpleNamespace(name="clang")
+    assert not _missing_system_include(clang, tmp_path / "v1.h", error)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "stderr",
+    [
+        "x.h:1:2: error: #error project_configuration_missing\n"
+        "x.h:2:10: fatal error: 'vector' file not found",
+        "x.h:3:1: error: unknown type name 'foo'\n"
+        "x.h:2:10: fatal error: 'vector' file not found",
+    ],
+)
+def test_a_mixed_failure_is_not_a_host_limit(tmp_path: Path, stderr: str) -> None:
+    from types import SimpleNamespace
+
+    clang = SimpleNamespace(name="clang")
+    error = SnapshotError(stderr)
     assert not _missing_system_include(clang, tmp_path / "v1.h", error)  # type: ignore[arg-type]
