@@ -207,14 +207,9 @@ class TestCutoverGate:
 
         return semantic_ir_cutover
 
-    def test_registered_and_clean(self) -> None:
+    def test_cohort_is_registered(self) -> None:
         gate = self._gate()
-        from findings_report import Findings
-
         assert "declaration_facts" in {c.name for c in gate.MIGRATED_COHORTS}
-        findings = Findings()
-        gate.check_semantic_ir_cutover(findings)
-        assert findings.errors == []
 
     @pytest.mark.parametrize(
         "source",

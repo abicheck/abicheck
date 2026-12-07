@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _committed_yaml() -> list[Path]:
-    """Every committed ``*.yml``/``*.yaml`` (git's index, not a tree walk).
+    """Every tracked YAML document present in the working tree.
 
     Skips unless this tree *is* the checkout's root: a copy nested inside
     another repository (mutmut's ``mutants/`` workspace) is untracked there,
@@ -53,7 +53,8 @@ def _committed_yaml() -> list[Path]:
         pytest.skip("not a git checkout")
     if toplevel.resolve() != ROOT.resolve():
         pytest.skip("tests are not at the root of their git checkout")
-    return [ROOT / name for name in sorted(filter(None, listed.split("\0")))]
+    paths = [ROOT / name for name in sorted(filter(None, listed.split("\0")))]
+    return [path for path in paths if path.is_file()]
 
 
 @pytest.mark.repo_scan

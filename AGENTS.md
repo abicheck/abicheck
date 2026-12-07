@@ -30,12 +30,13 @@ for native header scanning (no compiled Python extension). Product direction:
 [`vision.md`](vision.md); this file owns
 development procedure.
 
-**Python versions:** `requires-python = ">=3.11"` is the supported minimum;
-**3.13** is the canonical development/CI version (full suite, 80% coverage
-floor, `ai-readiness` job). Develop against 3.13. 3.11, 3.15 and 3.15t also
-run the full fast suite on every PR; 3.12/3.14 a smoke lane
-(`.github/workflows/python-compat.yml`). Use `enum.StrEnum`, never a
-`(str, Enum)` mixin: 3.15's `json` writes the latter as `"Cls.NAME"`.
+**Python versions:** 3.11+ is supported. Develop against 3.14, the canonical
+CI interpreter for the full unit suite and 80% coverage floor. Python 3.15 and
+free-threaded 3.15 run the full unit selection without coverage. The wheel
+smoke matrix covers 3.11, 3.12, 3.14 and 3.15
+(`.github/workflows/python-compat.yml`). Use `enum.StrEnum` for string enums
+because Python 3.15's JSON encoder serializes a `(str, Enum)` mixin as
+`"Cls.NAME"`.
 
 ## Product decisions and change routing
 
@@ -139,9 +140,8 @@ contract and temporary no-growth inventory live in `architecture/`; run
 # Install (do this first if pytest/ruff/mypy are missing)
 pip install -e ".[dev]"            # add ,docs,dist for full pr-profile parity
 
-# Fast unit tests — the everyday loop. ~50,000 tests, ~12 min at 4-way
-# parallelism: give it a real timeout, or run only the test files for the
-# modules you touched first (`pytest tests/test_<module>*.py -q`).
+# Fast unit tests. Start with the files for the modules you touched
+# (`pytest tests/test_<module>*.py -q`). Allow time for the full suite.
 pytest tests/ -m "not integration and not libabigail and not abicc and not slow and not golden" -q
 
 ruff check abicheck/ tests/ abiforge/   # lint (CI-enforced)

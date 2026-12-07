@@ -546,7 +546,7 @@ def test_ci_canonical_unit_lane_matches_verify_pr_profile() -> None:
 
 
 def test_ci_shards_cover_the_whole_canonical_selection() -> None:
-    """Every shard index 1..N is a matrix leg, each leg passes `--shard=K/N`
+    """Every shard index 1..N is a matrix leg, each leg passes `--collect-partition=K/N`
     with the same N, and the fan-in job checks it received N data files --
     a missing leg must not quietly shrink the measured selection."""
     pytest.importorskip("yaml")
@@ -556,7 +556,7 @@ def test_ci_shards_cover_the_whole_canonical_selection() -> None:
     total = len(shards)
     assert sorted(shards) == list(range(1, total + 1))
     run = " ".join(str(step.get("run", "")) for step in job["steps"])
-    assert f"--shard=${{{{ matrix.shard }}}}/{total}" in run
+    assert f"--collect-partition=${{{{ matrix.shard }}}}/{total}" in run
     fan_in = " ".join(
         str(step.get("run", ""))
         for step in workflow["jobs"]["unit-tests-coverage"]["steps"]
@@ -1110,7 +1110,9 @@ def test_integration_linux_leg_is_sharded_without_dropping_a_lane() -> None:
     assert all("shard" not in e for e in entries if not e["os"].startswith("ubuntu"))
     steps = {st.get("name"): st for st in job["steps"]}
     addopts = steps["Integration tests (Linux, with coverage)"]["env"]["PYTEST_ADDOPTS"]
-    assert f"--shard=${{{{ matrix.shard }}}}/{len(linux)}" in addopts, addopts
+    assert f"--collect-partition=${{{{ matrix.shard }}}}/{len(linux)}" in addopts, (
+        addopts
+    )
     weights = re.search(r"--shard-weights=(\S+)", addopts)
     assert weights and (ROOT / weights.group(1)).is_file(), addopts
     for name, lane in (

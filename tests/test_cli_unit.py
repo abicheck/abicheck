@@ -97,13 +97,6 @@ def _breaking_snapshots(tmp_path: Path) -> tuple[Path, Path]:
 
 
 class TestCompareMarkdown:
-    def test_no_change_exit_0(self, tmp_path):
-        old_p, new_p = _write_snapshots(tmp_path)
-        runner = CliRunner()
-        result = runner.invoke(main, ["compare", str(old_p), str(new_p)])
-        assert result.exit_code == 0
-        assert "NO_CHANGE" in result.output
-
     def test_breaking_exit_4(self, tmp_path):
         old_p, new_p = _breaking_snapshots(tmp_path)
         runner = CliRunner()

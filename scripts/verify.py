@@ -334,6 +334,7 @@ STEPS: tuple[Step, ...] = (
             "--tb=short",
             "-m",
             "repo_scan and not integration and not libabigail and not abicc and not slow",
+            "--collect-mentioning=repo_scan",
             "-n",
             "auto",
             "--dist",

@@ -67,29 +67,10 @@ jobs:
       id-token: write  # Codecov OIDC upload (Linux)
     strategy:
       fail-fast: false
-      # The Linux leg runs as three shards. Its integration step alone measured
-      # 35-38 min of this 40-min budget on main (the job ran 39:29 at #1918,
-      # 38:40 at #1920) before the catalog backend-parity harness added ~95 s
-      # and the leg started being cancelled mid-tail (42012488845, at #1925).
-      # `--shard=K/N` splits the integration tests by whole file, balanced on
-      # their own measured seconds (tests/shard_weights_integration.json; the
-      # unit lane's weights know nothing of integration cost), so each shard
-      # takes about half and the budget has room again. The shards partition
-      # the selection: nothing is dropped and nothing runs twice
-      # (tests/test_pytest_shards.py). The tool-lane tail (libabigail, ABICC,
-      # libz demo) runs on the last shard only, and every shard uploads coverage
-      # under the one Codecov `integration` flag, which merges them.
-      # Two shards stopped fitting by 2026-11 (#2131/#2143/#2146 era): run
-      # 44591446435 measured 90 and 127 worker-minutes of tests per shard
-      # (35:45 wall for shard 2's step, plus its ~2.5-min tool tail), so shard
-      # 2 hit the 40-min cancel on main (44592009546, 44555163422,
-      # 44477956683). A third shard, with weights refreshed from that run's
-      # durations, puts each shard back near 24 min.
-      # Three stopped fitting by 2026-12: run 47512119557 measured 473
-      # worker-minutes (the recorded weights summed to 325), and shard 1 hit
-      # the 47-min step timeout at 94%, as on main (47466023837's sibling at
-      # 06:23). A fourth shard, with weights refreshed from the job logs of
-      # 47466023837, puts each shard near 30 min.
+      # Linux uses four shards, balanced by measured integration durations.
+      # Assign files before collection so each worker only imports its own
+      # shard. The fourth shard also runs the independent parity and demo
+      # steps. Codecov merges every shard under its integration flag.
       matrix:
         include:
           - os: ubuntu-24.04
@@ -197,7 +178,7 @@ jobs:
           ABICHECK_EDIT_CORPUS_SAMPLE: ${{ github.event_name == 'pull_request' }}
           # Linux's ELF integration count is known (~900), so it gets a real
           # floor; the step's own default is the host-agnostic '1'. Each shard
-          # runs about half, still far above it.
+          # runs enough tests to set a higher floor.
           ABICHECK_MIN_EXECUTED: '20'
           # Recorded per test so the shard weights can be refreshed from the
           # artifact below (tests/pytest_shards.py's docstring).
@@ -205,14 +186,14 @@ jobs:
           # The edit corpus's PR tier writes one coverage record per cell
           # (abiforge/coverage.py); the next step reports them.
           ABICHECK_EDIT_CORPUS_COVERAGE_DIR: edit-corpus-coverage
-          PYTEST_ADDOPTS: -n auto --dist worksteal --shard=${{ matrix.shard }}/4 --shard-weights=tests/shard_weights_integration.json --cov=abicheck --cov-report=xml:coverage-integration.xml -v -o faulthandler_timeout=420
+          PYTEST_ADDOPTS: -n auto --dist worksteal --collect-partition=${{ matrix.shard }}/4 --shard-weights=tests/shard_weights_integration.json --cov=abicheck --cov-report=xml:coverage-integration.xml -v -o faulthandler_timeout=420
           SHARD: ${{ matrix.shard }}
         run: |
           # The shard marker is written here, once the test command has
           # returned (passed or failed), and never by a later step: a step the
           # timeout kills also reports `failure`, so a follow-up step could not
           # tell an interrupted shard from a finished one. The floor job judges
-          # a run only when all three markers exist.
+          # a run only when all four markers exist.
           # The tests run niced: with every core busy compiling, the runner
           # agent can miss its heartbeat, and GitHub then drops the runner --
           # the job is cancelled past both timeouts and its log is lost
@@ -338,7 +319,7 @@ jobs:
     # so a cancelled run is never judged; no records at all fail the job.
     name: edit corpus coverage floor
     needs: integration
-    # A cancelled non-Linux leg can coexist with three complete Linux receipts.
+    # A cancelled non-Linux leg can coexist with four complete Linux receipts.
     # The shard markers below determine whether the corpus is complete.
     if: always() && !cancelled() && needs.integration.result != 'skipped'
     runs-on: ubuntu-24.04
@@ -365,7 +346,7 @@ jobs:
         run: |
           set -euo pipefail
           # needs.integration.result reads `failure` when one matrix leg failed
-          # and another was cancelled; judge only a run whose three Linux shards
+          # and another was cancelled; judge only a run whose four Linux shards
           # all finished their integration step.
           # (No artifact at all leaves no directory: find fails, count is 0.)
           # $(( )) strips the leading blanks BSD `wc -l` pads its count with.
@@ -375,7 +356,7 @@ jobs:
             exit 0
           fi
           # A shard whose test files hold no corpus cells uploads no records; the
-          # pair of shards must still have recorded the PR tier somewhere.
+          # full run must still have recorded the PR tier somewhere.
           if [ -z "$(find edit-corpus-coverage -name '*.json' -print -quit 2>/dev/null)" ]; then
             echo "::error::no Linux shard uploaded edit corpus coverage records"
             exit 1

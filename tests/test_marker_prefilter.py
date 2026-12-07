@@ -15,14 +15,9 @@
 
 """``--collect-mentioning`` (tests/pytest_marker_prefilter.py) drops no test.
 
-The ``slow`` lane passes ``-m slow --collect-mentioning=slow`` so pytest does
-not import the tens of thousands of test modules that cannot hold a ``slow``
-test. That is a speed-up only if the selection is *unchanged*, and the one
-way to know is to collect it both ways: ``test_prefilter_selects_exactly_*``
-does, over the real tree, so an alias that hides the word (``heavy =
-pytest.mark.slow``) fails here instead of silently dropping tests from CI.
-The other tests pin the hook's own contract and prove the comparison catches
-exactly that hole.
+The slow and repository-scan lanes avoid importing modules that never
+mention their marker. Compare both prefiltered collections with one full
+collection so an alias that hides a marker name fails this check.
 """
 
 from __future__ import annotations
@@ -63,12 +58,24 @@ def _collected(args: list[str], *, cwd: Path) -> set[str]:
 
 
 @pytest.mark.repo_scan
-def test_prefilter_selects_exactly_the_slow_tests_full_collection_does() -> None:
-    full = _collected(["tests/", "-m", "slow"], cwd=ROOT)
-    pre = _collected(["tests/", "-m", "slow", "--collect-mentioning=slow"], cwd=ROOT)
+def test_prefilters_preserve_the_slow_and_repo_scan_lanes() -> None:
+    from scripts.verify import STEPS
+
+    repo_scan = next(step.cmd for step in STEPS if step.name == "repo-scan-tests")
+    repo_marks = repo_scan[repo_scan.index("-m") + 1]
+    full = _collected(["tests/", "-m", f"slow or ({repo_marks})"], cwd=ROOT)
+    slow = _collected(["tests/", "-m", "slow", "--collect-mentioning=slow"], cwd=ROOT)
+    scans = _collected(
+        ["tests/", "-m", repo_marks, "--collect-mentioning=repo_scan"], cwd=ROOT
+    )
     # Vacuity guard: the lane really selects something.
     assert len(full) > 100, len(full)
-    assert pre == full, {"dropped": sorted(full - pre), "added": sorted(pre - full)}
+    assert slow.isdisjoint(scans)
+    prefiltered = slow | scans
+    assert prefiltered == full, {
+        "dropped": sorted(full - prefiltered),
+        "added": sorted(prefiltered - full),
+    }
 
 
 def test_only_test_modules_that_never_mention_the_text_are_skipped(

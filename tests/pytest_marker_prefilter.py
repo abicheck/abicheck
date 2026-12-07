@@ -28,11 +28,9 @@ imported under a name containing it -- so the files kept are a superset of
 those that can hold a ``slow`` test, and the ``-m`` expression still decides
 which tests in them run.
 
-The one hole is an alias whose own name hides the word (``heavy =
-pytest.mark.slow`` imported elsewhere as ``heavy``). That is why the claim is
-not left to this argument: ``tests/test_marker_prefilter.py`` collects the
-whole tree with and without the prefilter and requires the same ``-m slow``
-node ids, so a hole fails the build instead of silently dropping tests.
+An alias can hide the marker name (``heavy = pytest.mark.slow`` imported
+elsewhere as ``heavy``). ``tests/test_marker_prefilter.py`` compares the
+prefiltered slow and repository-scan lanes against whole-tree collection.
 
 Filtering happens in ``pytest_ignore_collect`` during ordinary ``tests/``
 collection rather than by passing a file list on the command line: an

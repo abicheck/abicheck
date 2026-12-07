@@ -524,11 +524,9 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
         known_gaps=(
             KnownGap(
                 description=(
-                    "The sweep covers `model` and every module it imports "
-                    "from outside itself, not all ~800 modules; the static "
-                    "`import-cycle-growth` gate does not model the implicit "
-                    "edge to a parent package's `__init__`, so it cannot "
-                    "see this class."
+                    "The static `import-cycle-growth` gate omits the implicit "
+                    "edge to the parent package's `__init__`. The whole-package "
+                    "cold-import sweep exercises that edge at runtime."
                 ),
                 reference="PR #1453",
             ),
