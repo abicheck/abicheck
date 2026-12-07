@@ -1103,7 +1103,8 @@
       "catalog:case227_nested_namespace_template_default_changed",
       "catalog:case228_nontype_template_param_default_changed",
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "template_param_type_changed": [
       "edit_corpus:nightly",

@@ -86,6 +86,16 @@ inline unsigned local_extent(sycl::local_accessor<T, RANK> values) {
 }
 """
 
+_DEVICE_INFO = """namespace sycl { inline namespace _V1 {
+template <int D> class range;
+namespace info::device { template <int D> struct max_work_item_sizes; }
+}}
+template <int Rank = DEFAULT_RANK, class Device>
+inline sycl::range<Rank> device_local_limits(const Device &device) {
+    return device.template get_info<sycl::info::device::max_work_item_sizes<Rank>>();
+}
+"""
+
 # Use the DPC++ enum values with forward declarations so this fixture's
 # public AST stays small. The client instantiates it with the SDK's types.
 _MULTI_PTR_DECL = """namespace sycl { inline namespace _V1 {
@@ -415,6 +425,23 @@ void extent(sycl::queue &q, unsigned *out) {
             "sycl::local_accessor<int, 2> values(sycl::range<2>(1, 2), h)",
         ),
     ),
+    SyclHeaderEdit(
+        "device_query_default_rank_changed",
+        "device_local_limits",
+        _DEVICE_INFO.replace("DEFAULT_RANK", "1"),
+        _DEVICE_INFO.replace("DEFAULT_RANK", "2"),
+        """
+#include <type_traits>
+std::size_t local_limit(const sycl::device &device) {
+    auto limits = device_local_limits(device);
+    static_assert(std::is_same_v<decltype(limits), sycl::range<1>>,
+                  "device_local_limits return rank changed");
+    return limits[0];
+}
+""",
+        ("template_param_default_changed",),
+        ("sycl::range<1>", "sycl::range<2>"),
+    ),
 )
 
 
@@ -474,7 +501,7 @@ inline T first_buffer_element(sycl::accessor<T, 1, static_cast<sycl::access_mode
     return values[0];
 }
 """)
-_ACPP_ACCESSORS = {
+_ACPP_DEVICE_INTERFACES = {
     "buffer_accessor_mode_changed": (
         _ACPP_BUFFER_ACCESSOR.replace("ACCESS_MODE", "0"),  # read
         _ACPP_BUFFER_ACCESSOR.replace("ACCESS_MODE", "2"),  # read_write
@@ -482,6 +509,10 @@ _ACPP_ACCESSORS = {
     "local_accessor_rank_changed": (
         _acpp_header(_LOCAL_ACCESSOR).replace("RANK", "1"),
         _acpp_header(_LOCAL_ACCESSOR).replace("RANK", "2"),
+    ),
+    "device_query_default_rank_changed": (
+        _acpp_header(_DEVICE_INFO).replace("DEFAULT_RANK", "1"),
+        _acpp_header(_DEVICE_INFO).replace("DEFAULT_RANK", "2"),
     ),
 }
 
@@ -506,10 +537,12 @@ ACPP_HEADER_EDITS = (
     )
     + tuple(
         replace(
-            edit, old=_ACPP_ACCESSORS[edit.name][0], new=_ACPP_ACCESSORS[edit.name][1]
+            edit,
+            old=_ACPP_DEVICE_INTERFACES[edit.name][0],
+            new=_ACPP_DEVICE_INTERFACES[edit.name][1],
         )
         for edit in HEADER_EDITS
-        if edit.name in _ACPP_ACCESSORS
+        if edit.name in _ACPP_DEVICE_INTERFACES
     )
 )
 
@@ -590,6 +623,7 @@ def judge_header(
         finding.kind.lower()
         for finding in result.findings
         if finding.symbol == edit.subject
+        or finding.symbol.startswith(f"{edit.subject}(")
     }
     verdict = "API_BREAK" if expected else "NO_CHANGE"
     if actual != expected or result.verdict != verdict:

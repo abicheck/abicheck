@@ -164,6 +164,22 @@ _USM_ALLOCATION_CHECK = """
     sycl::free(sample, q);
     if (kind != sycl::usm::alloc::EXPECTED_KIND || device != q.get_device()) return 3;
 """
+_QUEUE_PROFILING_CHECK = """
+    auto queue = make_profile_queue(q);
+    if (queue.has_property<sycl::property::queue::enable_profiling>() != EXPECTED_PROFILING)
+      return 2;
+    auto event = queue.single_task([=] { p[0] = 23; });
+    event.wait_and_throw();
+    if (p[0] != 23 || event.get_info<sycl::info::event::command_execution_status>()
+                      != sycl::info::event_command_status::complete) return 3;
+    try {
+      auto start = event.get_profiling_info<sycl::info::event_profiling::command_start>();
+      auto end = event.get_profiling_info<sycl::info::event_profiling::command_end>();
+      if (!EXPECTED_PROFILING || end < start) return 4;
+    } catch (const sycl::exception &e) {
+      if (EXPECTED_PROFILING || e.code() != sycl::make_error_code(sycl::errc::invalid)) return 5;
+    }
+"""
 
 _DG = (
     "namespace sycl_ext = sycl::ext::oneapi::experimental;\n"
@@ -457,6 +473,20 @@ def _usm_default_allocation(kind: int) -> dict[str, str]:
         + """
 float *allocate_samples(queue &q, sycl::usm::alloc kind) {
   return sycl::malloc<float>(1, q, kind);
+}
+""",
+    }
+
+
+def _queue_profiling_default(enabled: str) -> dict[str, str]:
+    return {
+        "api": f"sycl::queue make_profile_queue(const sycl::queue &parent, bool enabled = {enabled});",
+        "extra": _EXPORT
+        + """
+queue make_profile_queue(const queue &parent, bool enabled) {
+  property_list properties;
+  if (enabled) properties = property_list{property::queue::enable_profiling{}};
+  return queue(parent.get_context(), parent.get_device(), properties);
 }
 """,
     }
@@ -909,6 +939,22 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         consumer="runs",
         consumer_check=_USM_ALLOCATION_CHECK.replace("EXPECTED_KIND", "shared"),
         rebuilt_consumer_check=_USM_ALLOCATION_CHECK.replace("EXPECTED_KIND", "host"),
+    ),
+    SyclEdit(
+        "queue_profiling_default_changed",
+        _queue_profiling_default("true"),
+        _queue_profiling_default("false"),
+        "the new default disables profiling on queues created by rebuilt callers",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        headers=True,
+        also=frozenset({"param_default_value_changed"}),
+        consumer="runs",
+        consumer_check=_QUEUE_PROFILING_CHECK.replace("EXPECTED_PROFILING", "true"),
+        rebuilt_consumer_check=_QUEUE_PROFILING_CHECK.replace(
+            "EXPECTED_PROFILING", "false"
+        ),
     ),
     SyclEdit(
         "local_accessor_capture_rank_changed",
