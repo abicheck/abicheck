@@ -44,7 +44,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .castxml_array_migration import (
     migrate_castxml_array_counts,
@@ -66,7 +66,12 @@ from .reader_compatibility import (
 )
 from .storage_versions import StorageVersions
 
+if TYPE_CHECKING:
+    from ..model import AbiSnapshot
+
 __all__ = [
+    "demote_stale_declaration_facts",
+    "stale_families_of_generation",
     "FACT_GENERATIONS_KEY",
     "decode_fact_generations",
     "decode_spellings_generation",
@@ -101,6 +106,50 @@ def without_snapshot_generation_notices(notices: tuple[str, ...]) -> tuple[str, 
     return tuple(
         n for n in notices if not n.startswith(_SNAPSHOT_GENERATION_NOTICE_PREFIX)
     )
+
+
+#: Generation 137: before it, clang's redeclaration fold set ``is_inline``
+#: without ``is_inline_fact``, so a stored clang header snapshot recorded a
+#: function declared once and later defined ``inline`` as non-inline;
+#: compared with a fresh dump it would report a spurious
+#: FUNC_BECAME_INLINE/FUNC_LOST_INLINE. A hybrid snapshot keeps castxml's
+#: value for every function castxml saw, so only its clang-only functions
+#: carry the artifact.
+_INLINE_FOLD_FIXED = 137
+
+
+def stale_families_of_generation(
+    snap: AbiSnapshot, fact_generations: FactGenerations | None
+) -> frozenset[str]:
+    """The fact families *snap*'s extractor generation is known to have
+    written wrong throughout (none for a snapshot this build extracted)."""
+    if fact_generations is None or not snap.from_headers:
+        return frozenset()
+    if fact_generations[0] < _INLINE_FOLD_FIXED and snap.ast_producer == "clang":
+        return frozenset({"inline"})
+    return frozenset()
+
+
+def demote_stale_declaration_facts(
+    snap: AbiSnapshot, fact_generations: FactGenerations | None
+) -> None:
+    """Mark the per-declaration facts *snap*'s generation wrote wrong as not
+    collected, where only some declarations carry the artifact: a hybrid
+    snapshot's clang-only functions before generation 137."""
+    if (
+        fact_generations is None
+        or not snap.from_headers
+        or snap.ast_producer != "hybrid"
+        or fact_generations[0] >= _INLINE_FOLD_FIXED
+    ):
+        return
+    from ..fact_provenance import func_fact_key
+    from ..model import Fact
+
+    provenance = snap.fact_provenance
+    for fn in snap.declarations.functions:
+        if provenance.get(func_fact_key(fn.mangled, "visibility")) == "clang":
+            fn.is_inline_fact = Fact.not_collected()
 
 
 def extractor_generation_of(fact_generations: FactGenerations | None) -> int:

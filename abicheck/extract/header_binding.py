@@ -31,7 +31,12 @@ from typing import Any
 
 from ..model import Visibility
 from ..model.export_index import ExportMatch, match_export
-from ..model.header_surface_inputs import ExportLookup, ExportTable
+from ..model.header_surface_inputs import (
+    CxxFileEvidence,
+    ExportLookup,
+    ExportTable,
+    SpellingLookup,
+)
 from .surface_fact_producers import header_ast_surface_facts
 
 
@@ -86,4 +91,29 @@ def bind_export(lookup: ExportLookup, exports: ExportTable) -> BoundExport:
         resolved,
         match,
         resolved is Visibility.PUBLIC and match is ExportMatch.ABSENT,
+    )
+
+
+def exported_cxx_files(
+    evidence: CxxFileEvidence, exports: ExportTable
+) -> frozenset[str]:
+    """The provably C++ files under *exports*: the header evidence, plus every
+    file one of whose guessed C++ manglings the binary exports."""
+    exported = exports.dynamic | exports.static
+    return evidence.header_cxx | {
+        file for file, guesses in evidence.guesses if not guesses.isdisjoint(exported)
+    }
+
+
+def bind_spelling(
+    lookup: SpellingLookup, exports: ExportTable, cxx_files: frozenset[str]
+) -> bool:
+    """Whether the declaration's linker spelling is its bare name (an
+    extern-"C" override of castxml's guess)."""
+    return (
+        lookup.candidate
+        and lookup.guessed not in exports.dynamic
+        and lookup.guessed not in exports.static
+        and (lookup.bare_name in exports.dynamic or lookup.bare_name in exports.static)
+        and (lookup.exempt_from_cxx_files or lookup.file not in cxx_files)
     )

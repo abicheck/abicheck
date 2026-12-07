@@ -67,7 +67,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ....model import Function
+from ....model import Fact, Function
 from ....model.identity import Anonymous, Record, ScopePath
 from .ast_inner import ast_inner
 
@@ -247,5 +247,9 @@ def fold_inline_across_redeclarations(funcs: list[Function]) -> list[Function]:
     }
     for f in funcs:
         if not f.is_inline and f.mangled in inline_symbols:
+            # Both halves of the legacy/Fact pair: a post-construction
+            # assignment skips __post_init__'s bridge, and the Fact is what
+            # a snapshot stores and what ``replace()`` keeps (model/fact.py).
             f.is_inline = True
+            f.is_inline_fact = Fact.present(True)
     return funcs

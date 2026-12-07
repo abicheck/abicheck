@@ -168,48 +168,96 @@ def _normalized(parser: Any, producer: str) -> HeaderAstFields:
     )
 
 
-def rebind_annotations(
+def rebind_fields(
     fields: HeaderAstFields, exports: ExportTable, producer: str
 ) -> HeaderAstFields:
-    """*fields* with every recorded declaration's export-dependent annotation
-    (ADR-097 "A": ``visibility``, the export and contract facts) re-decided
-    for *exports* by the shared rule, without touching the AST.
+    """*fields* re-bound to *exports* without touching the AST (ADR-097 D1).
 
-    Spellings (ADR-097 "B") are not re-decided here: a declaration whose
-    linker spelling depends on the export table still needs the re-parse
-    ``bind()`` does until migration step 3.
+    Two rules, in order:
+
+    - "B", spelling: each recorded extern-"C" choice is made for *exports*
+      (``bind_spelling``) and the declaration takes that outcome's
+      spelling-dependent fields;
+    - "A", annotation: each recorded export lookup, with its linker spelling
+      as just chosen, re-decides ``visibility`` and the export and contract
+      facts (``bind_export``).
     """
-    from .header_binding import bind_export
+    from .header_binding import bind_export, bind_spelling, exported_cxx_files
+
+    cxx_files = (
+        exported_cxx_files(fields.cxx_file_evidence, exports)
+        if fields.cxx_file_evidence is not None
+        else frozenset()
+    )
 
     def rebound(
-        declarations: tuple[Any, ...], lookups: tuple[Any, ...]
+        declarations: tuple[Any, ...],
+        lookups: tuple[Any, ...],
+        choices: tuple[Any, ...],
     ) -> tuple[Any, ...]:
         out = []
-        for declaration, lookup in zip(declarations, lookups, strict=False):
-            if lookup is None:
-                out.append(declaration)
-                continue
-            bound = bind_export(lookup, exports)
-            # The producer that recorded the facts: castxml's restored
-            # deleted comparisons are clang-produced.
-            recorded = getattr(declaration.binary_exported_fact, "producer", None)
-            facts = bound.surface_facts(recorded or producer)
-            out.append(
-                replace(
+        for index, declaration in enumerate(declarations):
+            choice = choices[index] if index < len(choices) else None
+            lookup = lookups[index] if index < len(lookups) else None
+            if choice is not None:
+                spelling = choice.pick(bind_spelling(choice.lookup, exports, cxx_files))
+                declaration = spelling.apply(declaration)
+                if lookup is not None:
+                    lookup = replace(lookup, linker_spelling=spelling.mangled)
+            if lookup is not None:
+                bound = bind_export(lookup, exports)
+                # The producer that recorded the facts: castxml's restored
+                # deleted comparisons are clang-produced.
+                recorded = getattr(declaration.binary_exported_fact, "producer", None)
+                facts = bound.surface_facts(recorded or producer)
+                declaration = replace(
                     declaration,
                     visibility=bound.visibility,
                     in_public_contract_fact=facts["in_public_contract_fact"],
                     binary_exported_fact=facts["binary_exported_fact"],
                 )
-            )
-        out.extend(declarations[len(out) :])
+            out.append(declaration)
         return tuple(out)
 
     out = replace(
         fields,
-        functions=rebound(fields.functions, fields.function_export_lookups),
-        variables=rebound(fields.variables, fields.variable_export_lookups),
+        functions=rebound(
+            fields.functions,
+            fields.function_export_lookups,
+            fields.function_spelling_choices,
+        ),
+        variables=rebound(
+            fields.variables,
+            fields.variable_export_lookups,
+            fields.variable_spelling_choices,
+        ),
     )
+    out = _collapse_respelled_duplicates(out)
     return replace(
         out, semantic_ir=_normalize_header_ast_fields(out, producer=producer)
+    )
+
+
+def _collapse_respelled_duplicates(fields: HeaderAstFields) -> HeaderAstFields:
+    """The parse's benign-duplicate collapse, repeated under the chosen
+    spellings: two dependency overloads that both took one bare spelling are
+    one entity, as the export-bound parse records them."""
+    from .headers.castxml.duplicate_declarations import benign_duplicate_drops
+
+    dependencies = fields.function_dependencies
+    if not dependencies:
+        return fields
+    drop = benign_duplicate_drops(fields.functions, lambda i: bool(dependencies[i]))
+    if not drop:
+        return fields
+
+    def kept(values: tuple[Any, ...]) -> tuple[Any, ...]:
+        return tuple(v for i, v in enumerate(values) if i not in drop)
+
+    return replace(
+        fields,
+        functions=kept(fields.functions),
+        function_export_lookups=kept(fields.function_export_lookups),
+        function_spelling_choices=kept(fields.function_spelling_choices),
+        function_dependencies=kept(dependencies),
     )
