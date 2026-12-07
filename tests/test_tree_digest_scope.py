@@ -102,7 +102,7 @@ def test_an_overlapping_request_never_reads_another_requests_digest(tree):
 
 
 @pytest.mark.skipif(not hasattr(os, "symlink"), reason="needs symlinks")
-def test_a_dotdot_through_a_symlink_is_not_the_lexical_parent(tmp_path, tree):
+def test_a_dotdot_through_a_symlink_follows_filesystem_resolution(tmp_path, tree):
     other = tmp_path / "other"
     (other / "child").mkdir(parents=True)
     (other / "x.h").write_text("other tree")
@@ -111,10 +111,17 @@ def test_a_dotdot_through_a_symlink_is_not_the_lexical_parent(tmp_path, tree):
     except OSError:
         pytest.skip("cannot create a symlink here")
     through_link = os.path.join(str(tree), "link", "..")
-    expected = (cid.tree_digest(tree), cid.tree_digest(through_link))
-    assert expected[0] != expected[1]
+    here, there = cid.tree_digest(tree), cid.tree_digest(other)
+    assert here != there
+    # Windows can resolve ".." before following the link. Compare with the
+    # directory the host actually opens, outside and inside the memo scope.
+    expected = here if os.path.samefile(tree, through_link) else there
+    assert cid.tree_digest(through_link) == expected
     with cid.tree_digest_scope():
-        assert (cid.tree_digest(tree), cid.tree_digest(through_link)) == expected
+        assert (cid.tree_digest(tree), cid.tree_digest(through_link)) == (
+            here,
+            expected,
+        )
 
 
 def test_each_digest_kind_keeps_its_own_unscoped_answer_inside_the_scope(tree):

@@ -125,6 +125,9 @@ def test_an_edit_while_the_dependency_is_digested_is_refused(
         out = real(path)
         if Path(path) in edited:  # lands after the read, before the check
             Path(path).write_text("edited during the digest\n")
+            # A write can share the original timestamp on a coarse clock.
+            changed = started + 10_000_000_000
+            os.utime(path, ns=(changed, changed))
         return out
 
     monkeypatch.setattr(m, "file_digest", digest_then_edit)
