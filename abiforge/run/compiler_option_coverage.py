@@ -1,0 +1,176 @@
+"""Account for every advertised spelling in the live native GCC inventory."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import tempfile
+from collections import defaultdict
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from abiforge.model.compiler_inventory import option_inventory
+from abiforge.run.compiler_option_interactions import (
+    native_gcc,
+    replay as replay_aliases,
+)
+from abiforge.run.rtti_exception_options import replay as replay_rtti
+
+_HISTORICAL = (
+    Path(__file__).resolve().parents[2] / "research/standard-space/single-factors"
+)
+_CAMPAIGNS = {"gcc-vector-aliases": replay_aliases, "gcc-rtti-exceptions": replay_rtti}
+
+
+def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | None:
+    """Resolve an executed option to a compatible help spelling, when known."""
+    if flag in options:
+        return flag
+    if flag.startswith("-fno-") and (positive := "-f" + flag[5:]) in options:
+        return positive
+    if "-O<number>" in options and re.fullmatch(r"-O[0-9]+", flag):
+        return "-O<number>"
+    name, equals, value = flag.partition("=")
+    if not (equals and value):
+        return None
+    prefix = name + equals
+    matches = []
+    for spelling in options:
+        if not spelling.startswith(prefix):
+            continue
+        domain = spelling[len(prefix) :]
+        if not domain or (domain.startswith("<") and domain.endswith(">")):
+            matches.append(spelling)
+        elif (
+            domain.startswith("[")
+            and domain.endswith("]")
+            and value in domain[1:-1].split("|")
+        ):
+            matches.append(spelling)
+    return matches[0] if len(matches) == 1 else None
+
+
+def _historical_observations(
+    directory: Path, compiler: str, target: str
+) -> dict[str, list[str]]:
+    with (directory / "profiles.csv").open(newline="") as stream:
+        targets = {
+            row["target"]
+            for row in csv.DictReader(stream)
+            if row["compiler"] == compiler
+        }
+    # options.csv groups trials by compiler banner. A unique matching archive
+    # target is required before applying these historical observations.
+    if targets != {target}:
+        return {}
+    with (directory / "options.csv").open(newline="") as stream:
+        return {
+            row["advertised_spelling"]: row["observed_variants"].split("|")
+            for row in csv.DictReader(stream)
+            if row["compiler"] == compiler and row["observed_variants"]
+        }
+
+
+def account_for_options(
+    options: Mapping[str, list[str]],
+    historical: Mapping[str, list[str]],
+    references: Mapping[str, Mapping[str, tuple[str, ...]]],
+) -> dict[str, Any]:
+    """Attach evidence from measured profiles and retain the entire denominator."""
+    interactions: dict[str, dict[str, dict[str, list[str]]]] = defaultdict(dict)
+    unadvertised: dict[str, dict[str, list[str]]] = {}
+    for campaign, profiles in references.items():
+        for profile, flags in profiles.items():
+            for flag in flags:
+                spelling = advertised_spelling(flag, options)
+                if spelling is None:
+                    unadvertised.setdefault(campaign, {}).setdefault(flag, []).append(
+                        profile
+                    )
+                    continue
+                interactions[spelling].setdefault(campaign, {}).setdefault(
+                    flag, []
+                ).append(profile)
+
+    rows = {
+        spelling: {
+            "help_groups": groups,
+            "archived_single_factor_variants": historical.get(spelling, []),
+            "interaction_profiles": interactions.get(spelling, {}),
+        }
+        for spelling, groups in sorted(options.items())
+    }
+    single = {spelling for spelling in options if historical.get(spelling)}
+    joint = interactions.keys()
+    measured = single | joint
+    by_group: dict[str, set[str]] = defaultdict(set)
+    for spelling, groups in options.items():
+        for group in groups:
+            by_group[group].add(spelling)
+    return {
+        "counts": {
+            "advertised_spellings": len(rows),
+            "archived_single_factor_spellings": len(single),
+            "interaction_spellings": len(joint),
+            "spellings_with_evidence": len(measured),
+            "spellings_without_evidence": len(rows) - len(measured),
+        },
+        "help_groups": {
+            group: {
+                "advertised_spellings": len(spellings),
+                "spellings_with_evidence": len(spellings & measured),
+                "spellings_without_evidence": len(spellings - measured),
+            }
+            for group, spellings in sorted(by_group.items())
+        },
+        "options": rows,
+        "unadvertised_interaction_flags": unadvertised,
+        "archived_spellings_missing_from_live_help": sorted(
+            historical.keys() - options.keys()
+        ),
+    }
+
+
+def run_inventory(work: Path, cc: str, archive: Path = _HISTORICAL) -> dict[str, Any]:
+    driver, compiler, target = native_gcc(cc)
+    inventory = option_inventory(driver)
+    historical = _historical_observations(archive, compiler, target)
+    campaign_summary = {}
+    references = {}
+    for name, replay in _CAMPAIGNS.items():
+        receipt = replay(work / name, driver)
+        rows = receipt["rows"]
+        if (receipt["compiler"], receipt["target"], receipt["mode"]) != (
+            compiler,
+            target,
+            "reference",
+        ):
+            raise ValueError(f"{name}: expected a full run on {compiler} ({target})")
+        references[name] = {profile: row["flags"] for profile, row in rows.items()}
+        campaign_summary[name] = {
+            "reference_builds": len(rows),
+            **receipt["certificate"],
+        }
+    return {
+        "compiler": compiler,
+        "target": target,
+        "interaction_campaigns": campaign_summary,
+        **account_for_options(inventory["options"], historical, references),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--cc", default="g++")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        receipt = run_inventory(Path(tmp), args.cc)
+    args.output.write_text(json.dumps(receipt, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

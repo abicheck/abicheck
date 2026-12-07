@@ -171,6 +171,52 @@ build and execute the two baseline controls. Re-run the full reference after
 changing the compiler, fixture, or observation. The integration test compares
 independently built full and compact runs using the certified mapping.
 
+### RTTI and exception handling
+
+For one explicitly exported polymorphic class, the GCC campaign crosses
+RTTI, exception handling, default/hidden visibility and `-O0/-O2`. The
+frozen host catches a throw from the provider. A separately linked plugin
+imports `typeid(Item)` from that same provider. The ELF oracle reads the
+relocation and on-disk value at the vtable's RTTI pointer slot.
+
+| RTTI | Exceptions | Frozen typeinfo import | Vtable RTTI pointer | Frozen host |
+|---|---|---|---|---|
+| on | on | binds | points to `_ZTI4Item` | catches `Item` |
+| on | off | binds | points to `_ZTI4Item` | call returns |
+| off | on | binds | null | catches `Item` |
+| off | off | missing `_ZTI4Item` | null | call returns |
+
+GCC 14.2.0 reproduced all four outcomes across the 16 reference builds.
+Four builds are necessary and sufficient for the joint observation. Each
+build exhibits one outcome, and an independently rebuilt representative
+reproduces its class's exports, pointer, client result and stripped-checker
+findings. The checker reports the simultaneous loss of `_ZTI4Item` and
+`_ZTS4Item` as breaking. With exceptions still enabled it reports
+`NO_CHANGE` for `-fno-rtti`, while the ELF oracle records a null RTTI pointer.
+
+```sh
+python -m abiforge.run.rtti_exception_options /tmp/rtti-full.json
+python -m abiforge.run.rtti_exception_options /tmp/rtti-compact.json --compact
+```
+
+### Advertised-option inventory
+
+```sh
+python -m abiforge.run.compiler_option_coverage /tmp/gcc-option-coverage.json
+```
+
+The inventory counts every spelling advertised by the selected native GCC.
+It attaches archived single-factor trials for the matching compiler banner
+and target, then runs both interaction references. Each interaction entry
+links a concrete option value to the replacement profiles that used it.
+Help groups can overlap. The report counts each spelling once in its totals.
+
+For GCC 14.2.0 on `x86_64-linux-gnu`, 249 of 1,889 spellings carry evidence
+in this report. The archived single-factor trials account for 246 spellings
+and the interactions add three: `-fabi-version=`, `-fabi-compat-version=`
+and `-fvisibility=`. The remaining 1,640 stay visible by spelling and help
+group. Each evidence entry describes the measured fixture and flag values.
+
 ### Frozen source clients on Linux
 
 The 28 cases in `model/client_contracts.py` cover 14 C17 and 14 C++17

@@ -78,13 +78,13 @@ def _build(directory: Path, cc: str, profile: Profile, release_id: int) -> Path:
     return library
 
 
-def _dynamic_symbols(path: Path, selection: str) -> dict[str, list[str]]:
+def dynamic_symbols(path: Path, selection: str) -> dict[str, list[str]]:
     lines = run(["nm", "-D", selection, "--format=posix", path], path.parent).stdout
     return {name: fields for name, *fields in map(str.split, lines.splitlines())}
 
 
 def _check_exports(library: Path, profile: Profile) -> tuple[list[str], bool]:
-    entries = _dynamic_symbols(library, "--defined-only")
+    entries = dynamic_symbols(library, "--defined-only")
     expected = {*profile.vector_exports(), "release_id"}
     if entries.keys() != expected or any(
         fields[0] != "T" for fields in entries.values()
@@ -121,7 +121,7 @@ def _freeze_client(cc: str, baseline: Profile, library: Path) -> Path:
         library.parent,
         _CLIENT,
     )
-    imports = _dynamic_symbols(client, "--undefined-only")
+    imports = dynamic_symbols(client, "--undefined-only")
     if set(imports) & set(VECTOR_SYMBOLS.values()) != {VECTOR_SYMBOLS[baseline.abi]}:
         raise ValueError(
             f"{baseline.name}: unexpected frozen client imports {sorted(imports)}"
@@ -167,7 +167,7 @@ def _run_client(
     }
 
 
-def _binary_snapshot(library: Path, version: str) -> AbiSnapshot:
+def binary_snapshot(library: Path, version: str) -> AbiSnapshot:
     return snapshot(
         library, [], version=version, is_cxx=True, backend="castxml", gcc_options=None
     )
@@ -200,9 +200,8 @@ def _checker_result(
     return {"verdict": judgement.verdict, "findings": findings}
 
 
-def replay(work: Path, cc: str = "g++", *, compact: bool = False) -> dict[str, Any]:
-    """Compile each scheduled replacement and validate the declared export model."""
-    work = work.resolve()
+def native_gcc(cc: str) -> tuple[str, str, str]:
+    """Resolve the native GCC driver and record its target and version."""
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         raise ValueError("this campaign requires native Linux x86-64")
     if not (compiler := which(cc)):
@@ -217,6 +216,13 @@ def replay(work: Path, cc: str = "g++", *, compact: bool = False) -> dict[str, A
         raise ValueError(
             f"this campaign requires native Linux x86-64 GNU GCC, got {version} ({target})"
         )
+    return cc, version, target
+
+
+def replay(work: Path, cc: str = "g++", *, compact: bool = False) -> dict[str, Any]:
+    """Compile each scheduled replacement and validate the declared export model."""
+    work = work.resolve()
+    cc, version, target = native_gcc(cc)
 
     cover = minimum_cover()
     baselines = {}
@@ -232,14 +238,14 @@ def replay(work: Path, cc: str = "g++", *, compact: bool = False) -> dict[str, A
                 client, library, symbol, binds=True, release_id=_OLD_ID
             ),
         }
-        baselines[symbol] = (client, _binary_snapshot(library, "old"))
+        baselines[symbol] = (client, binary_snapshot(library, "old"))
 
     rows = {}
     for profile in REPRESENTATIVES if compact else PROFILES:
         directory = work / profile.name
         library = _build(directory, cc, profile, _NEW_ID)
         exports, strong_alias = _check_exports(library, profile)
-        after = _binary_snapshot(library, "new")
+        after = binary_snapshot(library, "new")
         clients = {}
         for symbol, (client, before) in baselines.items():
             binds = symbol in profile.vector_exports()

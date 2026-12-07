@@ -3,15 +3,23 @@
 import os
 import re
 import subprocess
+from typing import TypedDict
 
 
-def option_inventory(compiler):
-    def help_text(*args):
+class OptionInventory(TypedDict):
+    compiler: str
+    target: str
+    options: dict[str, list[str]]
+
+
+def option_inventory(compiler: str) -> OptionInventory:
+    def help_text(*args: str) -> str:
         return subprocess.check_output(
             [compiler, *args], text=True, env={**os.environ, "LC_ALL": "C"}
         )
 
     version = help_text("--version").splitlines()[0]
+    groups: dict[str, tuple[str, ...]]
     if "clang" in version.lower():
         groups = {"driver": ("--help-hidden",)}
     else:
@@ -26,7 +34,7 @@ def option_inventory(compiler):
             "undocumented",
         ):
             groups[group] = ("-Q", "--help=" + group)
-    entries = {}
+    entries: dict[str, list[str]] = {}
     for group, args in groups.items():
         for line in help_text(*args).splitlines():
             match = re.match(r"^\s+(-[^\s]+)", line)
@@ -34,12 +42,14 @@ def option_inventory(compiler):
                 entries.setdefault(match[1], []).append(group)
     if not entries:
         raise ValueError(f"{compiler} returned no option spellings")
-    return dict(
-        compiler=version, target=help_text("-dumpmachine").strip(), options=entries
-    )
+    return {
+        "compiler": version,
+        "target": help_text("-dumpmachine").strip(),
+        "options": entries,
+    }
 
 
-def optimizer_toggles(compiler, std):
+def optimizer_toggles(compiler: str, std: str) -> dict[str, list[str]]:
     """Change one boolean option away from its GCC-reported baseline."""
     lines = subprocess.check_output(
         [
@@ -58,7 +68,7 @@ def optimizer_toggles(compiler, std):
         text=True,
         env={**os.environ, "LC_ALL": "C"},
     ).splitlines()
-    trials = {}
+    trials: dict[str, list[str]] = {}
     for line in lines:
         match = re.fullmatch(r"\s*(-f[\w-]+)\s+\[(enabled|disabled)\]\s*", line)
         if match:
