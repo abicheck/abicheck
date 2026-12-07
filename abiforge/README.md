@@ -1223,6 +1223,43 @@ python -m abiforge.run.compiler_numeric_warnings /tmp/numeric-warnings-compact.j
 python -m abiforge.run.compiler_numeric_warnings /tmp/numeric-warnings-artifacts.json --artifacts
 ```
 
+### GCC format warnings and bounded formatting
+
+The 2,144-profile GCC 14.2.0 reference covers C11 and C++17. It
+checks group levels, individual format warnings and promotions,
+both orders of selected parent and member options, both attribute
+suggestion spellings, and the full 0–2 level ranges for overflow
+and truncation. The range-warning profiles also run at `-O0`.
+
+With `-Wformat=0`, explicitly promoting `-Wformat-security`
+produces a command-level error. With `-Wformat=2`, disabling this
+particular warning leaves the nonliteral diagnostic active.
+The level-1 overflow and truncation switches diagnose known
+excess output. Level 2 also diagnoses a value whose formatted
+length can exceed the bound. The receipt preserves GCC's JSON
+diagnostics, including notes and source ranges.
+
+The diagnostic translation unit is compile-only. For each successful
+profile the runner records its object bytes and builds two separate
+providers with a bounded `snprintf` call. A frozen client verifies
+the formatted value and both layout results. AbiCheck reports
+`NO_CHANGE` for the equal-layout control and `BREAKING`
+with both changed offsets for the reordered provider.
+
+GCC refuses 602 profiles, and the other 1,542 produce the diagnostic
+object and both providers. The minimum schedule preserving diagnostics,
+exact ELF and outcomes has 204 profiles. Five profiles suffice for
+compilation outcomes, exact ELF and client and checker results.
+The full run records one representative per distinct observation.
+The compact commands rebuild those representatives independently and
+check them against the complete reference.
+
+```sh
+python -m abiforge.run.compiler_format_warnings /tmp/format-warnings-full.json
+python -m abiforge.run.compiler_format_warnings /tmp/format-warnings-compact.json --reference /tmp/format-warnings-full.json
+python -m abiforge.run.compiler_format_warnings /tmp/format-warnings-artifacts.json --reference /tmp/format-warnings-full.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -2197,6 +2234,8 @@ Adding `--fp-contraction` reports 463 spellings with fixture evidence,
 18 terminal queries, and 1,408 unresolved spellings.
 Adding `--numeric-warnings` reports 475 spellings with fixture evidence,
 18 terminal queries, and 1,396 unresolved spellings.
+Adding `--format-warnings` reports 491 spellings with fixture evidence,
+18 terminal queries, and 1,380 unresolved spellings.
 Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux

@@ -45,18 +45,6 @@ def _level_warning(level: int) -> str:
     return f"-W{STRICT}={level}"
 
 
-def strict_level_value(value: str) -> int | None:
-    notation = "d"
-    if value.lower().startswith(("0b", "0x")):
-        notation, value = value[1].lower(), value[2:]
-    if not value:
-        return None
-    digits = value.lstrip("0") or "0"
-    return next(
-        (level for level in STRICT_LEVELS if format(level, notation) == digits), None
-    )
-
-
 @dataclass(frozen=True)
 class Profile:
     language: str = "c"

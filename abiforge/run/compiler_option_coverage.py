@@ -28,6 +28,11 @@ from abiforge.model.compiler_canary_guards import (
 )
 from abiforge.model.compiler_cet import UNSUPPORTED_NEGATIVE as NO_CF_PROTECTION
 from abiforge.model.compiler_code_models import CODE_MODELS
+from abiforge.model.compiler_format_warnings import (
+    LEVEL_OPTIONS as FORMAT_LEVEL_OPTIONS,
+    LEVELS as FORMAT_WARNING_LEVELS,
+    OVERFLOW as FORMAT_OVERFLOW,
+)
 from abiforge.model.compiler_fp_evaluation import (
     MATH as FP_MATH,
     MATH_VALUES as FP_MATH_VALUES,
@@ -35,8 +40,8 @@ from abiforge.model.compiler_fp_evaluation import (
 from abiforge.model.compiler_fp_startup import (
     UNSUPPORTED_NEGATIVES as UNSUPPORTED_PRECISION_NEGATIVES,
 )
-from abiforge.model.compiler_inventory import option_inventory
-from abiforge.model.compiler_numeric_warnings import strict_level_value
+from abiforge.model.compiler_inventory import option_inventory, warning_level_matches
+from abiforge.model.compiler_numeric_warnings import STRICT_LEVELS
 from abiforge.model.compiler_page_probes import (
     GUARD,
     GUARD_VALUES,
@@ -79,6 +84,7 @@ from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_que
 from abiforge.run.compiler_driver_stages import replay as replay_driver_stages
 from abiforge.run.compiler_dwarf_indexes import replay as replay_dwarf_indexes
 from abiforge.run.compiler_dwarf_type_units import replay as replay_dwarf_type_units
+from abiforge.run.compiler_format_warnings import replay as replay_format_warnings
 from abiforge.run.compiler_fp_contraction import replay as replay_fp_contraction
 from abiforge.run.compiler_fp_evaluation import replay as replay_fp_evaluation
 from abiforge.run.compiler_fp_startup import replay as replay_fp_startup
@@ -126,6 +132,10 @@ _ATTACHED_MACRO_SPELLINGS = (
     (re.compile(r"-D[A-Za-z_][A-Za-z_0-9]*(?:=.*)?"), "-D<macro>[=<val>]"),
     (re.compile(r"-U[A-Za-z_][A-Za-z_0-9]*"), "-U<macro>"),
 )
+_WARNING_LEVELS = {
+    "-Wstrict-overflow": STRICT_LEVELS,
+    **dict.fromkeys(FORMAT_LEVEL_OPTIONS, FORMAT_WARNING_LEVELS),
+}
 _CAMPAIGNS: dict[str, Callable[[Path, str], dict[str, Any]]] = {
     "gcc-vector-aliases": replay_aliases,
     "gcc-rtti-exceptions": replay_rtti,
@@ -166,9 +176,15 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
     ):
         return None
     if flag.startswith(("-fno-", "-mno-", "-Wno-")):
-        flag = flag[:2] + flag[5:]
+        positive = flag[:2] + flag[5:]
+        name, equals, _ = positive.partition("=")
+        if equals and name in _WARNING_LEVELS:
+            return None
+        flag = positive
         if flag in options:
             return flag
+    if flag == FORMAT_OVERFLOW and FORMAT_OVERFLOW + "<0,2>" in options:
+        return FORMAT_OVERFLOW + "<0,2>"
     dwarf_inverse = {
         "-gno-strict-dwarf": "-gstrict-dwarf",
         "-gno-describe-dies": "-gdescribe-dies",
@@ -236,7 +252,8 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         return None
     if prefix == FP_MATH and value not in FP_MATH_VALUES:
         return None
-    if prefix == "-Wstrict-overflow=" and strict_level_value(value) is None:
+    levels = _WARNING_LEVELS.get(name)
+    if levels is not None and not warning_level_matches(value, levels):
         return None
     matches = []
     for spelling in options:
@@ -399,6 +416,7 @@ def run_inventory(
     fp_startup: bool = False,
     fp_contraction: bool = False,
     numeric_warnings: bool = False,
+    format_warnings: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -511,6 +529,8 @@ def run_inventory(
         campaigns["gcc-x86-fp-contraction"] = replay_fp_contraction
     if numeric_warnings:
         campaigns["gcc-numeric-warnings"] = replay_numeric_warnings
+    if format_warnings:
+        campaigns["gcc-format-warnings"] = replay_format_warnings
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -794,6 +814,11 @@ def main() -> None:
         action="store_true",
         help="include GCC numeric warning precedence and signed overflow policies",
     )
+    parser.add_argument(
+        "--format-warnings",
+        action="store_true",
+        help="include GCC format levels, separate diagnostic controls and bounded-format client checks",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -849,6 +874,7 @@ def main() -> None:
             fp_startup=args.fp_startup,
             fp_contraction=args.fp_contraction,
             numeric_warnings=args.numeric_warnings,
+            format_warnings=args.format_warnings,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
