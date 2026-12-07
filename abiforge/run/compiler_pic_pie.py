@@ -10,9 +10,9 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from elftools.elf.descriptions import describe_reloc_type
 from elftools.elf.dynamic import DynamicSection
 from elftools.elf.elffile import ELFFile
-from elftools.elf.enums import ENUM_RELOC_TYPE_x64
 from elftools.elf.relocation import RelocationSection
 from elftools.elf.sections import SymbolTableSection
 
@@ -43,13 +43,11 @@ __attribute__((visibility("hidden"))) int main() { return dep_probe(); }
 """
 _OVERRIDE = 'extern "C" { int external = 79; }\n'
 _DF_1_PIE = 0x08000000
-_RELOCATIONS = {
-    ENUM_RELOC_TYPE_x64[r]: r
-    for r in ("R_X86_64_PC32", "R_X86_64_REX_GOTPCRELX", "R_X86_64_GLOB_DAT")
-}
+_R_X86_64_GOTPCRELX = 41
 
 
-def _reference_relocations(elf: ELFFile) -> list[str]:
+def symbol_relocations(elf: ELFFile, symbol: str) -> list[str]:
+    """Read relocation names whose symbol table entries match the fixture symbol."""
     references = []
     for section in elf.iter_sections():
         if not isinstance(section, RelocationSection):
@@ -58,9 +56,14 @@ def _reference_relocations(elf: ELFFile) -> list[str]:
         if not isinstance(table, SymbolTableSection):
             raise ValueError(f"{section.name}: relocation section lacks a symbol table")
         for reloc in section.iter_relocations():
-            if table.get_symbol(reloc["r_info_sym"]).name == _DATA:
+            if table.get_symbol(reloc["r_info_sym"]).name == symbol:
                 rtype = reloc["r_info_type"]
-                references.append(_RELOCATIONS.get(rtype, str(rtype)))
+                # pyelftools releases that recognize the REX form can still
+                # lack the plain GOTPCRELX entry.
+                if elf.get_machine_arch() == "x64" and rtype == _R_X86_64_GOTPCRELX:
+                    references.append("R_X86_64_GOTPCRELX")
+                else:
+                    references.append(describe_reloc_type(rtype, elf))
     return references
 
 
@@ -98,7 +101,7 @@ def _object(
         elf = ELFFile(stream)
         if elf["e_type"] != "ET_REL":
             raise ValueError(f"{obj}: expected a relocatable ELF")
-        references = _reference_relocations(elf)
+        references = symbol_relocations(elf, _DATA)
     expected = [
         "R_X86_64_REX_GOTPCRELX" if codegen(flags).uses_got else "R_X86_64_PC32"
     ]
@@ -109,11 +112,21 @@ def _object(
     return obj, references
 
 
-def _run(client: Path, directory: Path, value: int) -> int:
+def run_exit_client(
+    client: Path,
+    directory: Path,
+    value: int,
+    *,
+    dependency_directories: tuple[Path, ...] = (),
+) -> int:
+    """Verify the exit-value fixture with a clean loader environment."""
     proc = subprocess.run(
         [client],
         cwd=directory,
-        env={"LC_ALL": "C", "LD_LIBRARY_PATH": str(directory)},
+        env={
+            "LC_ALL": "C",
+            "LD_LIBRARY_PATH": ":".join(map(str, (directory, *dependency_directories))),
+        },
         capture_output=True,
         text=True,
         check=False,
@@ -155,8 +168,8 @@ def _frozen_clients(
         if "dep_probe" not in dynamic_symbols(client, "--undefined-only"):
             raise ValueError(f"{client}: expected the original provider import")
     controls = {
-        "plain": _run(plain, baseline, 17),
-        "override": _run(override, baseline, 79),
+        "plain": run_exit_client(plain, baseline, 17),
+        "override": run_exit_client(override, baseline, 79),
     }
     return plain, override, binary_snapshot(library, "old"), controls
 
@@ -173,7 +186,7 @@ def _elf(path: Path, mode: str) -> dict[str, Any]:
             raise ValueError(f"{path}: expected ELF dynamic tags")
         flags = [tag["d_val"] for tag in dynamic.iter_tags("DT_FLAGS_1")]
         pie_flag = any(flag & _DF_1_PIE for flag in flags)
-        relocations = _reference_relocations(elf)
+        relocations = symbol_relocations(elf, _DATA)
     expected = (
         "ET_EXEC" if mode == "-no-pie" else "ET_DYN",
         mode != "-shared",
@@ -243,12 +256,12 @@ def _link(
             )
         observed.update(
             exports=["dep_probe", _DATA],
-            plain_client=_run(plain, directory, 43),
-            override_client=_run(override, directory, 79),
+            plain_client=run_exit_client(plain, directory, 43),
+            override_client=run_exit_client(override, directory, 79),
             checker_verdict=verdict.verdict,
         )
     else:
-        observed["executable_exit"] = _run(output, directory, 43)
+        observed["executable_exit"] = run_exit_client(output, directory, 43)
     return observed
 
 

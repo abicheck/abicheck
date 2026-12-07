@@ -633,6 +633,33 @@ python -m abiforge.run.compiler_pic_pie /tmp/pic-pie-full.json
 python -m abiforge.run.compiler_pic_pie /tmp/pic-pie-compact.json --compact
 ```
 
+### x86-64 PLT calls and binding policy
+
+The 325-profile reference crosses five ordered subsets of `-fplt` and
+`-fno-plt` with 65 ordered subsets of four linker argument forms.
+The forms pass `-z now` and `-z lazy` through either `-Wl` or
+`-Xlinker`. Each forwarding form appears at most once per command.
+The last selector at each stage governs its own result.
+
+The compiler changes the external function's object relocation between
+`R_X86_64_PLT32` and `R_X86_64_GOTPCRELX`. GNU ld then emits
+`R_X86_64_JUMP_SLOT` or `R_X86_64_GLOB_DAT`, respectively. Its binding
+selector controls the ELF bind-now tags in both cases. The runner also
+records the dependency's identity and the GNU RELRO segment. The
+dependency is present when the frozen client runs.
+
+All 325 linked libraries run the original client successfully. With
+`-z relro` fixed, the checker reports `RELRO_WEAKENED` when comparing
+an eager-binding baseline to a lazy-binding replacement. A separate
+lazy-binding baseline produces no findings against either mode.
+Four independently rebuilt profiles preserve the object, ELF, client
+and checker observations of the full matrix.
+
+```sh
+python -m abiforge.run.compiler_plt_binding /tmp/plt-binding-full.json
+python -m abiforge.run.compiler_plt_binding /tmp/plt-binding-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -673,7 +700,9 @@ reports 325 spellings with fixture evidence, 18 terminal queries and 1,546
 unresolved spellings. Adding `--pic-pie` reports 330 spellings with fixture
 evidence, 18 terminal queries and 1,541 unresolved spellings. The help
 inventory keeps the measured `-no-pie` spelling in the unadvertised list.
-Each measurement applies to its fixture and concrete flag values.
+Adding `--plt-binding` reports 332 spellings with fixture evidence,
+18 terminal queries and 1,539 unresolved spellings. Each measurement applies
+to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

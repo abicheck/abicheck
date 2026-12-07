@@ -29,6 +29,7 @@ from abiforge.run.compiler_option_interactions import (
     replay as replay_aliases,
 )
 from abiforge.run.compiler_pic_pie import replay as replay_pic_pie
+from abiforge.run.compiler_plt_binding import replay as replay_plt_binding
 from abiforge.run.compiler_sysroot_options import replay as replay_sysroots
 from abiforge.run.gcc_abi_version_values import replay as replay_abi_values
 from abiforge.run.inline_storage_options import replay as replay_inline_storage
@@ -59,6 +60,8 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
     """Resolve an executed option to a compatible help spelling, when known."""
     if flag in options:
         return flag
+    if "-Wl,<options>" in options and flag.startswith("-Wl,") and len(flag) > 4:
+        return "-Wl,<options>"
     for spelling in ("-MF", "-I"):
         if (
             spelling in options
@@ -201,6 +204,7 @@ def run_inventory(
     cxx_features: bool = False,
     long_double: bool = False,
     pic_pie: bool = False,
+    plt_binding: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -232,6 +236,8 @@ def run_inventory(
         campaigns["gcc-x86-long-double"] = replay_long_double
     if pic_pie:
         campaigns["gcc-x86-pic-pie"] = replay_pic_pie
+    if plt_binding:
+        campaigns["gcc-x86-plt-binding"] = replay_plt_binding
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -320,6 +326,11 @@ def main() -> None:
         action="store_true",
         help="include native x86-64 GCC PIC/PIE code generation and dynamic link modes",
     )
+    parser.add_argument(
+        "--plt-binding",
+        action="store_true",
+        help="include native x86-64 GCC call relocation and linker binding checks",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -336,6 +347,7 @@ def main() -> None:
             cxx_features=args.cxx_features,
             long_double=args.long_double,
             pic_pie=args.pic_pie,
+            plt_binding=args.plt_binding,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

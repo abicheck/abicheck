@@ -721,6 +721,7 @@ contain 351 grammar heads and 1,889 advertised option spellings.
 | [GCC permissive conversion and promotion](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#explicit-c-features-and-conversion-diagnostics) | 100 → 3 ordered command profiles | Preserve ordinary errors, promoted errors, and warnings with linked ABI evidence. |
 | [GCC x86-64 long-double formats](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#x86-64-long-double-formats) | 326 → 4 ordered command profiles | Preserve format macros, the target rejection, DWARF layout, argument and result locations, frozen client checks and checker findings. |
 | [GCC x86-64 PIC and PIE](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#x86-64-pic-and-pie) | 592 → 15 joint command profiles | Preserve macros, actual data relocations, linker rejection, output type and execution, and frozen shared clients with checker results. |
+| [GCC x86-64 PLT calls and binding policy](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#x86-64-plt-calls-and-binding-policy) | 325 → 4 joint command profiles | Preserve object and linked relocations, actual binding tags, resolved client calls and checker findings from both binding baselines. |
 | Frozen array reads across C17 and C++17 | 288 → 144 executions | Preserve all header comparisons for signedness. |
 
 These domains overlap. Report each denominator separately. Evaluate future
