@@ -146,7 +146,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Specialization constants | L0 DPC++ snapshots for size changes of same-named constants scoped to the affected kernel, scalar, aggregate, and selected-member default changes, and removal from a named kernel's input bundle. OpenCL CPU clients observe defaults for packed and padded aggregates, select vector components, and set a constant through the bundle | Indirect or unresolved SPIR-V uses, dynamically indexed composite members, and alternate images with the same registered kernels |
 | Host tasks | L2 and frozen-client witnesses for removal of an `interop_handle` callback parameter. The host task follows a device event and queries its native OpenCL queue | Dependency changes, backend changes, and accessor requirements |
 | Kernel bundles | L0 execution witnesses for `kernel_id` lookup and direct launch with scalar and record arguments. Frozen clients query input and executable states, join, compile, and link an input bundle, select device images, and observe when a named kernel becomes incompatible with their device | Other state and compatibility combinations, fixed-function kernels, and executable launch from a selected device-image bundle |
-| Defining kernels and device copyability | L0 named and unnamed kernel identity, scalar and by-value argument widths in SPIR-V and native CPU/GPU metadata | Named function objects, explicit device-copyable specializations, additional accessor and aggregate captures, and argument categories with incomplete metadata |
+| Defining kernels and device copyability | L0 named and unnamed kernel identity, including an implicitly named function object, and scalar and by-value argument widths in SPIR-V and native CPU/GPU metadata. DPC++ and AdaptiveCpp compile witnesses for withdrawal of a public `is_device_copyable` opt-in | Additional function-object captures, device-copyability rules for standard library types, and argument categories with incomplete metadata |
 | Error handling | L2 and frozen-client witnesses for changing an asynchronous handler from an `exception_list` callback to a single-exception callback. The old handler observes `errc::runtime` at event synchronization | Additional error codes and categories, synchronous exceptions, and delivery at other synchronization points |
 | Data types and stream | L2 compile witnesses for `marray` return extent, `vec` parameter width, a `half` return type, and explicit vector swizzle selection on DPC++ and AdaptiveCpp, and for withdrawal of a stream work-item buffer parameter on DPC++ | Additional `half` arithmetic and swizzle operations, more aggregate types, stream behavior and capabilities, and host/device availability |
 | Synchronization and atomics | L2 compile witnesses for `atomic_ref` default order and scope changes | Barrier and fence semantics, explicit atomic orders and scopes, `atomic_ref` value types and address spaces, device events, and deprecated atomics |
@@ -239,6 +239,15 @@ The replacement library removes the named kernel. The checker reports the
 removal and the frozen client loses access to its native program. Khronos
 CTS `opencl_interop` at `9cdbac28` passes all four cases on DPC++ 2026.2
 with OpenCL CPU.
+
+The function-object case uses its C++ type as the implicit kernel name.
+Checker identifies the wider scalar member under that name, and OpenCL
+rejects the old client's argument. The device-copyability case changes a
+public `is_device_copyable` specialization from `std::true_type` to
+`std::false_type`. DPC++ and AdaptiveCpp reject the old nontrivial capture
+and accept a client that captures its scalar member. Khronos CTS at
+`9cdbac28` passes the selected named-kernel and work-group hint cases and
+both `is_device_copyable` cases on DPC++ 2026.2 with OpenCL CPU.
 
 The host-task callback case runs the old client on OpenCL CPU. Its callback
 checks the predecessor's output, queries the native queue with an

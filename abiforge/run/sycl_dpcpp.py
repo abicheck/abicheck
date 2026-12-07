@@ -485,6 +485,20 @@ def _captured_argument(
     )
 
 
+def _functor_argument(value_type: str) -> dict[str, str]:
+    return {
+        "reduce": f"""struct sy_reduce {{
+  float *out;
+  {value_type} value;
+  void operator()() const {{ out[0] = static_cast<float>(value); }}
+}};
+void reduce(queue &q, float *p) {{
+  q.single_task(sy_reduce{{p, 7}}).wait_and_throw();
+}}
+"""
+    }
+
+
 def _local_accessor_capture(rank: int) -> dict[str, str]:
     shape, element = ("2", "local") if rank == 1 else ("1, 2", "local[0]")
     return {
@@ -808,6 +822,23 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         consumer="fails",
         consumer_check=_LAUNCH_REDUCE.format(setup="int argument = 9;", value=9),
         consumer_error=_INVALID_ARGUMENT_SIZE,
+    ),
+    SyclEdit(
+        "implicit_functor_kernel_scalar_width_changed",
+        _functor_argument("int"),
+        _functor_argument("long"),
+        "the function object's type still names the kernel as its scalar member grows",
+        frozenset({_ARGUMENT_KIND}),
+        verdict_min="COMPATIBLE_WITH_RISK",
+        flags=("-fsycl-targets=spir64",),
+        consumer="fails",
+        consumer_check=_LAUNCH_REDUCE.format(setup="int argument = 9;", value=9),
+        consumer_error=_INVALID_ARGUMENT_SIZE,
+        image_changes={
+            _ARGUMENT_KIND: frozenset(
+                {("_ZTS9sy_reduce", "spir64", "(ptr64[5], i32)", "(ptr64[5], i64)")}
+            )
+        },
     ),
     SyclEdit(
         "kernel_byval_layout_changed",

@@ -60,6 +60,19 @@ inline RESULT quantize_sample(float value) {
 }
 """
 
+_DEVICE_COPYABLE = """#include <type_traits>
+struct DevicePayload {
+    int value;
+    ~DevicePayload() {}
+    operator int() const { return value; }
+};
+namespace sycl { inline namespace _V1 {
+template <typename T> struct is_device_copyable;
+template <> struct is_device_copyable<::DevicePayload> : std::TRAIT_type {};
+}}
+using CaptureTrait = sycl::is_device_copyable<DevicePayload>;
+"""
+
 _STREAM = """template <class Stream, class Handler>
 inline Stream make_kernel_stream(Handler &h, unsigned total, unsigned per_item) {
     return Stream(total, per_item, h);
@@ -183,6 +196,7 @@ class SyclHeaderEdit:
     expected: tuple[str, ...]
     client_edit: tuple[str, str] | None = None
     device_only: bool = False
+    expected_verdict: str | None = None
 
 
 HEADER_EDITS = (
@@ -419,6 +433,26 @@ void test_swizzle(sycl::queue &q, int *out) {
         ("sycl::vec<int, 4>(1, 2, 3, 4), YX{}", "sycl::vec<int, 4>(1, 2, 3, 4)"),
     ),
     SyclHeaderEdit(
+        "device_copyable_opt_in_withdrawn",
+        "is_device_copyable<DevicePayload>",
+        _DEVICE_COPYABLE.replace("TRAIT", "true"),
+        _DEVICE_COPYABLE.replace("TRAIT", "false"),
+        """
+template <typename T>
+void launch(sycl::queue &q, T value, int *out) {
+    static_assert(sycl::is_device_copyable_v<T>,
+                  "is_device_copyable<DevicePayload> opt-in withdrawn");
+    q.single_task([=] { *out = static_cast<int>(value); }).wait_and_throw();
+}
+void use_capture(sycl::queue &q, int *out) {
+    launch(q, DevicePayload{7}, out);
+}
+""",
+        ("type_base_changed",),
+        ("launch(q, DevicePayload{7}, out)", "launch(q, 7, out)"),
+        expected_verdict="BREAKING",
+    ),
+    SyclHeaderEdit(
         "stream_work_item_buffer_parameter_withdrawn",
         "make_kernel_stream",
         _STREAM,
@@ -553,6 +587,10 @@ inline T first_buffer_element(sycl::accessor<T, 1, static_cast<sycl::access_mode
 }
 """)
 _ACPP_DEVICE_INTERFACES = {
+    "device_copyable_opt_in_withdrawn": (
+        _acpp_header(_DEVICE_COPYABLE).replace("TRAIT", "true"),
+        _acpp_header(_DEVICE_COPYABLE).replace("TRAIT", "false"),
+    ),
     "buffer_accessor_mode_changed": (
         _ACPP_BUFFER_ACCESSOR.replace("ACCESS_MODE", "0"),  # read
         _ACPP_BUFFER_ACCESSOR.replace("ACCESS_MODE", "2"),  # read_write
@@ -682,7 +720,7 @@ def judge_header(
         if finding.symbol == edit.subject
         or finding.symbol.startswith(f"{edit.subject}(")
     }
-    verdict = "API_BREAK" if expected else "NO_CHANGE"
+    verdict = edit.expected_verdict or ("API_BREAK" if expected else "NO_CHANGE")
     if actual != expected or result.verdict != verdict:
         problems.append(
             f"{edit.subject}: {result.verdict} {sorted(actual)} "
