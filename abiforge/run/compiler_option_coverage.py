@@ -42,6 +42,7 @@ from abiforge.run.compiler_option_interactions import (
 from abiforge.run.compiler_pic_pie import replay as replay_pic_pie
 from abiforge.run.compiler_plt_binding import replay as replay_plt_binding
 from abiforge.run.compiler_sections import replay as replay_sections
+from abiforge.run.compiler_split_dwarf import replay as replay_split_dwarf
 from abiforge.run.compiler_sysroot_options import replay as replay_sysroots
 from abiforge.run.compiler_tls import replay as replay_tls
 from abiforge.run.compiler_tls_init import replay as replay_tls_init
@@ -100,6 +101,10 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         return "-gdwarf-"
     if "-grecord-gcc-switches" in options and flag == "-gno-record-gcc-switches":
         return "-grecord-gcc-switches"
+    if "-gsplit-dwarf" in options and flag == "-gno-split-dwarf":
+        return "-gsplit-dwarf"
+    if "-gz" in options and flag == "-gno-z":
+        return "-gz"
     if "-O<number>" in options and re.fullmatch(r"-O[0-9]+", flag):
         return "-O<number>"
     name, equals, value = flag.partition("=")
@@ -241,6 +246,7 @@ def run_inventory(
     lifetime: bool = False,
     merge_constants: bool = False,
     dwarf_type_units: bool = False,
+    split_dwarf: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -298,6 +304,8 @@ def run_inventory(
         campaigns["gcc-merge-constants"] = replay_merge_constants
     if dwarf_type_units:
         campaigns["gcc-dwarf-type-units"] = replay_dwarf_type_units
+    if split_dwarf:
+        campaigns["gcc-split-dwarf"] = replay_split_dwarf
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -451,6 +459,11 @@ def main() -> None:
         action="store_true",
         help="include GCC type-unit packaging, debug string merging, and producer recording",
     )
+    parser.add_argument(
+        "--split-dwarf",
+        action="store_true",
+        help="include GCC split debug info and assembler and linker compression choices",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -480,6 +493,7 @@ def main() -> None:
             lifetime=args.lifetime,
             merge_constants=args.merge_constants,
             dwarf_type_units=args.dwarf_type_units,
+            split_dwarf=args.split_dwarf,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

@@ -45,11 +45,21 @@ _OPTIONS = {
         ("-gdwarf-15", None),
         ("-gno-record-gcc-switches", "-grecord-gcc-switches"),
         ("-gno-record-compiler-options", None),
+        ("-gno-split-dwarf", "-gsplit-dwarf"),
+        ("-gno-z", "-gz"),
+        ("-gz=zstd", "-gz=<format>"),
         ("-fno-exceptions", None),
     ],
 )
 def test_reports_only_compatible_advertised_spellings(flag, spelling):
-    options = {**_OPTIONS, "-gdwarf-": ["common"], "-grecord-gcc-switches": ["common"]}
+    options = {
+        **_OPTIONS,
+        "-gdwarf-": ["common"],
+        "-grecord-gcc-switches": ["common"],
+        "-gsplit-dwarf": ["common"],
+        "-gz": ["common"],
+        "-gz=<format>": ["common"],
+    }
     assert advertised_spelling(flag, options) == spelling
 
 

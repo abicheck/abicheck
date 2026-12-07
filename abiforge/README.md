@@ -1061,6 +1061,45 @@ python -m abiforge.run.compiler_dwarf_type_units /tmp/dwarf-compact.json --compa
 python -m abiforge.run.compiler_dwarf_type_units /tmp/dwarf-layout.json --layout
 ```
 
+### GCC split DWARF and debug compression
+
+The reference crosses DWARF 4 and 5, five split-DWARF orders, and 37
+compression orders. The compression orders cover the default, each single
+spelling, and both orders of every distinct pair. The six spellings are
+`-gz`, `-gno-z`, and the four values of `-gz=` accepted by GCC 14.2.
+Each profile compiles a two-translation-unit provider and a replacement
+with two equal-sized fields swapped. The fixed debug level is `-g2`.
+
+GCC's `-###` output records the DWO extraction steps and the compression
+arguments forwarded to the assembler and linker. In the GCC 14.2 and
+GNU binutils 2.44 run, `-gz=zlib-gnu` is accepted without a corresponding
+forwarded argument. Giving both `-gz=zlib` and `-gz=none` forwards zlib
+first and then disables compression in either input order.
+
+The runner reads ELF compression headers, checks the linked skeleton IDs
+against their named sidecars, and verifies the field offsets from the
+full debug information. It runs the frozen client with the original,
+replacement, and split replacement without sidecars. GNU readelf verifies
+which sidecars can be loaded. For the 260 profiles that produce plain
+or zlib-compressed debug sections, abicheck detects the offset changes
+in all 156 inline-debug profiles. It returns `NO_CHANGE` in all 104
+split profiles, both with and without the replacement sidecars.
+For the 110 Zstandard profiles, abicheck refuses the comparison with an
+unsupported ELF compression type. Independently decompressing copies
+restores the corresponding inline or split result.
+
+Twenty-eight independently rebuilt profiles preserve the compiler routes,
+exact objects, linked ELF and sidecars, and client and checker outcomes.
+Twelve independently rebuilt profiles preserve those artifacts and outcomes
+when the driver routing itself is outside the comparison. Both schedules
+are checked against all 370 reference profiles.
+
+```sh
+python -m abiforge.run.compiler_split_dwarf /tmp/split-full.json
+python -m abiforge.run.compiler_split_dwarf /tmp/split-compact.json --compact
+python -m abiforge.run.compiler_split_dwarf /tmp/split-artifacts.json --artifacts
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -1120,8 +1159,9 @@ evidence, 18 terminal queries and 1,512 unresolved spellings. Adding
 `--merge-constants` reports 361 spellings with fixture evidence, 18 terminal
 queries and 1,510 unresolved spellings. Adding `--dwarf-type-units` reports
 365 spellings with fixture evidence, 18 terminal queries and 1,506
-unresolved spellings. Each measurement applies to its
-fixture and concrete flag values.
+unresolved spellings. Adding `--split-dwarf` reports 368 spellings with
+fixture evidence, 18 terminal queries and 1,503 unresolved spellings.
+Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

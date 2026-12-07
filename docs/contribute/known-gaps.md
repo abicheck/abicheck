@@ -420,6 +420,20 @@ and exception-handler behavior with identical export names.
 `false-clean` — The directory form resolves PDB/DWP/dSYM artifacts, but no dump path consumes them, so the debug evidence is dropped. [Full write-up](known-gaps/a-resolved-pdbdwpdsym-artifact-reaches-no-dump-path.md)
 <!-- no-canary: needs PDB (MSVC) or dSYM (Apple) artifacts; the DWP half needs split-DWARF packaging not in CI -->
 
+#### GCC split DWARF sidecars leave offset changes undetected
+
+**Status (2026-12-07): OPEN.** On Linux x86-64, the DWARF-only comparison returns `NO_CHANGE` for a field-offset change with matching GCC `.dwo` sidecars available. GNU readelf follows both sidecar links and the frozen client reads the reordered fields. Inline DWARF reports both offsets.
+
+`false-clean` — The linked skeletons omit layout DIEs. [Full write-up](known-gaps/gcc-split-dwarf-sidecars-leave-offset-changes-undetected.md)
+<!-- canary: tests/test_compiler_split_dwarf.py::test_rebuild_split_dwarf_schedules_against_all_ordered_profiles -->
+
+#### GCC Zstandard-compressed DWARF fails acquisition
+
+**Status (2026-12-07): OPEN.** GCC and GNU binutils produce valid ELF sections with `ELFCOMPRESS_ZSTD`. The DWARF-only comparison fails acquisition with `Unknown compression type: 0x2`. GNU objcopy decompresses the sections and the inline layouts become comparable.
+
+`coverage` — The binary workflow cannot read the compressed layout evidence in place. [Full write-up](known-gaps/gcc-zstandard-compressed-dwarf-fails-acquisition.md)
+<!-- canary: tests/test_compiler_split_dwarf.py::test_rebuild_split_dwarf_schedules_against_all_ordered_profiles -->
+
 #### A failed header parse on PE or Mach-O falls back to export-table mode and can exit 0 (2026-11-01)
 
 **Status (recorded 2026-11-01): OPEN.** `workflows/dump/header_scoped.py` catches any header-parse failure of a PE or Mach-O binary, warns `Falling back to export-table mode -- --header/--include were ignored`, and returns an export-table snapshot. The run then reads `requested_depth: binary` (implicit) and `header_context_status: not_evaluated`, and can exit 0, where the same failure on ELF fails the run. Found by the macOS lane of `tests/test_sided_include_labelled_composition.py`, whose negative control pins the current behaviour on darwin.
