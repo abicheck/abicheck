@@ -1265,6 +1265,43 @@ python -m abiforge.run.compiler_debug_retention /tmp/debug-retention-compact.jso
 python -m abiforge.run.compiler_debug_retention /tmp/debug-retention-artifacts.json --artifacts
 ```
 
+### GCC variable tracking and DWARF location views
+
+The 1,000-profile reference crosses `-O0` and `-O2`, DWARF 4 and 5,
+and the ordered policies for variable tracking, assignment tracking,
+and location views. For both tracking families it covers the default,
+each spelling, and both orders of the pair. The view family adds
+`-gvariable-location-views=incompat5` and covers both orders of
+every distinct pair among the three spellings.
+
+GCC's option query reports the requested settings. The ELF inspector
+checks the structure's field offsets alongside the local-variable
+DIEs, location lists, separate or inline view pairs, and entry-view
+attributes. DWARF 4 warns and falls back to separate view pairs when
+the final view selection is `incompat5`. This occurs in 150 profiles.
+DWARF 5 supports the inline representation, which GNU readelf decodes
+as view entries inside the location lists. At `-O2`, entry-view
+attributes can remain even when GCC emits no variable location list.
+
+Every profile builds an initial provider and a replacement with
+two same-sized fields swapped. The frozen client observes the swap
+in each profile, and abicheck reports both changed offsets. The
+public comparison returns `NO_CHANGE` for an unchanged layout across
+the two view encodings and `BREAKING` for the swapped inline-view
+pair.
+
+Fifty-eight independently rebuilt profiles preserve the recorded
+compiler settings and warnings, exact object and linked ELF bytes,
+and client and checker outcomes. Twenty-six preserve the artifacts
+and outcomes when settings and warning text are outside the
+comparison. Both schedules are checked against the full reference.
+
+```sh
+python -m abiforge.run.compiler_location_views /tmp/location-views-full.json
+python -m abiforge.run.compiler_location_views /tmp/location-views-compact.json --compact
+python -m abiforge.run.compiler_location_views /tmp/location-views-artifacts.json --artifacts
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -1332,8 +1369,10 @@ reports 377 spellings with fixture evidence, 18 terminal queries and
 1,494 unresolved spellings. Adding `--struct-debug` reports 380 spellings
 with fixture evidence, 18 terminal queries and 1,491 unresolved spellings.
 Adding `--debug-retention` reports 383 spellings with fixture evidence,
-18 terminal queries and 1,488 unresolved spellings. Each measurement
-applies to its fixture and concrete flag values.
+18 terminal queries and 1,488 unresolved spellings. Adding `--location-views`
+reports 385 spellings with fixture evidence, 18 terminal queries, and
+1,486 unresolved spellings. Each measurement applies to its fixture
+and concrete flag values.
 
 ### Frozen source clients on Linux
 

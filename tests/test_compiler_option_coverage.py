@@ -57,6 +57,8 @@ _OPTIONS = {
         ("-fno-eliminate-unused-debug-types", "-feliminate-unused-debug-types"),
         ("-fno-eliminate-unused-debug-symbols", "-feliminate-unused-debug-symbols"),
         ("-fno-emit-class-debug-always", "-femit-class-debug-always"),
+        ("-gno-variable-location-views", "-gvariable-location-views"),
+        ("-gvariable-location-views=incompat5", "-gvariable-location-views=incompat5"),
         (
             "-femit-struct-debug-detailed=none,dir:ord:any",
             "-femit-struct-debug-detailed=<spec-list>",
@@ -77,6 +79,8 @@ def test_reports_only_compatible_advertised_spellings(flag, spelling):
         "-feliminate-unused-debug-types": ["common"],
         "-feliminate-unused-debug-symbols": ["common"],
         "-femit-class-debug-always": ["common"],
+        "-gvariable-location-views": ["common"],
+        "-gvariable-location-views=incompat5": ["common"],
         "-femit-struct-debug-detailed=<spec-list>": ["c++"],
         "-g": ["common"],
         "-gz=<format>": ["common"],

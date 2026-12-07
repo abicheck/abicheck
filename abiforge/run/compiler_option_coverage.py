@@ -32,6 +32,7 @@ from abiforge.run.compiler_dwarf_type_units import replay as replay_dwarf_type_u
 from abiforge.run.compiler_include_search import replay as replay_include_search
 from abiforge.run.compiler_intermediate_files import replay as replay_intermediate_files
 from abiforge.run.compiler_lifetime import replay as replay_lifetime
+from abiforge.run.compiler_location_views import replay as replay_location_views
 from abiforge.run.compiler_long_double import replay as replay_long_double
 from abiforge.run.compiler_lto import replay as replay_lto
 from abiforge.run.compiler_lto_diagnostics import replay as replay_lto_diagnostics
@@ -104,6 +105,7 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
     dwarf_inverse = {
         "-gno-strict-dwarf": "-gstrict-dwarf",
         "-gno-describe-dies": "-gdescribe-dies",
+        "-gno-variable-location-views": "-gvariable-location-views",
     }
     if flag in dwarf_inverse and dwarf_inverse[flag] in options:
         return dwarf_inverse[flag]
@@ -263,6 +265,7 @@ def run_inventory(
     dwarf_indexes: bool = False,
     struct_debug: bool = False,
     debug_retention: bool = False,
+    location_views: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -330,6 +333,8 @@ def run_inventory(
         campaigns["gcc-struct-debug"] = replay_struct_debug
     if debug_retention:
         campaigns["gcc-debug-retention"] = replay_debug_retention
+    if location_views:
+        campaigns["gcc-location-views"] = replay_location_views
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -508,6 +513,11 @@ def main() -> None:
         action="store_true",
         help="include GCC unused-type, unused-symbol, and polymorphic class debug options",
     )
+    parser.add_argument(
+        "--location-views",
+        action="store_true",
+        help="include GCC variable tracking, assignment tracking and DWARF location views",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -542,6 +552,7 @@ def main() -> None:
             dwarf_indexes=args.dwarf_indexes,
             struct_debug=args.struct_debug,
             debug_retention=args.debug_retention,
+            location_views=args.location_views,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
