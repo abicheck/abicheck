@@ -795,5 +795,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     135: GenerationSpellingChange("Re-dump for indexed SYCL images."),
     136: GenerationSpellingChange("Re-dump for DPC++ selection and header layouts."),
     137: GenerationSpellingChange("Re-dump clang inline.", migrates_facts=True),
-    138: GenerationSpellingChange("Re-dump for CastXML call traits (ADR-097)."),
+    138: GenerationSpellingChange("Re-dump for CastXML header call traits."),
 }
