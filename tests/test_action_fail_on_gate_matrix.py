@@ -136,44 +136,24 @@ CELLS = [
 
 
 @pytest.mark.parametrize(("cli", "fob", "foa", "preset"), CELLS)
-def test_step_outcome_and_exit_code(
+def test_step_outcome_exit_code_annotations_and_preset(
     tmp_path: Path, cli: str, fob: bool, foa: bool, preset: str | None
 ) -> None:
-    outputs, _ = _run_cell(
+    outputs, argv = _run_cell(
         tmp_path, fail_on_breaking=fob, fail_on_api_break=foa, cli=cli, preset=preset
     )
     passed = outputs["_exit"] == 0
     assert passed == EXPECTED_PASS[(cli, fob, foa)], outputs["_stdout"][-400:]
     assert outputs["verdict"] == CLI_RESULTS[cli][1]
     assert outputs["exit-code"] == str(CLI_RESULTS[cli][0])
-
-
-@pytest.mark.parametrize(("cli", "fob", "foa", "preset"), CELLS)
-def test_gate_annotation_names_the_failing_gate(
-    tmp_path: Path, cli: str, fob: bool, foa: bool, preset: str | None
-) -> None:
-    outputs, _ = _run_cell(
-        tmp_path, fail_on_breaking=fob, fail_on_api_break=foa, cli=cli, preset=preset
-    )
     stdout = outputs["_stdout"]
     abi_error = "::error::ABI break detected" in stdout
     api_error = "::error::API break detected" in stdout
     assert abi_error == (cli == "abi_break" and fob)
     assert api_error == (cli == "api_break" and foa)
-
-
-@pytest.mark.parametrize(("cli", "fob", "foa", "preset"), CELLS)
-def test_the_preset_is_forwarded_and_does_not_change_the_gate(
-    tmp_path: Path, cli: str, fob: bool, foa: bool, preset: str | None
-) -> None:
-    outputs, argv = _run_cell(
-        tmp_path, fail_on_breaking=fob, fail_on_api_break=foa, cli=cli, preset=preset
-    )
     assert ("--severity-preset default" in argv.replace("\n", " ")) == (
         preset == "default"
     )
-    passed = outputs["_exit"] == 0
-    assert passed == EXPECTED_PASS[(cli, fob, foa)]
 
 
 #: (CLI exit code, report verdict) pairs where the report disagrees with the

@@ -107,19 +107,14 @@ def test_prefilter_findings_equal_the_unfiltered_path(seed, monkeypatch):
     optimized = _findings(old, new, monkeypatch, reference=False)
     reference = _findings(old, new, monkeypatch, reference=True)
     assert optimized == reference
+    if seed == 3:
+        # This generated case contains both edits. Check the reference
+        # results already obtained by the comparison for non-vacuity.
+        kinds = {k for k, *_ in reference}
+        assert {"glibcxx_dual_abi_flip_detected", "abi_tag_changed"} <= kinds
 
 
-@pytest.mark.platform_independent_matrix
-def test_generated_sets_exercise_both_detectors(monkeypatch):
-    """Engagement: the equality above must not be vacuous. Across the seeds the
-    generated sets produce both a dual-ABI flip finding and an ABI-tag finding,
-    and a no-cxx11 set (which the prefilter skips) produces neither."""
-    kinds: set[str] = set()
-    for seed in _SEEDS:
-        old, new = _generated_pair(seed)
-        kinds.update(k for k, *_ in _findings(old, new, monkeypatch, reference=True))
-    assert "glibcxx_dual_abi_flip_detected" in kinds
-    assert "abi_tag_changed" in kinds
+def test_without_cxx11_churn_neither_detector_reports_a_finding(monkeypatch):
     plain = _snap([_fn("p", "_Z1pv")])
     plain_new = _snap([_fn("p", "_Z1pv"), _fn("q", "_Z1qv")])
     skipped = {k for k, *_ in _findings(plain, plain_new, monkeypatch, reference=False)}

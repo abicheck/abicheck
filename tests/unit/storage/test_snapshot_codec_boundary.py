@@ -27,6 +27,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
+
 from abicheck.storage import snapshot_codec
 
 _REPO = Path(__file__).resolve().parents[3]
@@ -113,21 +115,17 @@ def _offenders() -> dict[str, list[str]]:
     return out
 
 
-def test_no_caller_imports_a_slice_outside_the_allowlist() -> None:
+@pytest.mark.repo_scan
+def test_caller_imports_match_the_slice_allowlist() -> None:
     offenders = _offenders()
     unexpected = {
         f: n for f, n in offenders.items() if f not in _ALLOWED_DIRECT_IMPORTS
     }
-    assert unexpected == {}, (
-        "Import through abicheck.storage.snapshot_codec instead of a slice: "
-        f"{unexpected}"
-    )
-
-
-def test_every_allowlisted_file_still_needs_its_exemption() -> None:
-    offenders = _offenders()
     stale = sorted(f for f in _ALLOWED_DIRECT_IMPORTS if f not in offenders)
-    assert stale == [], f"Allowlisted files that no longer import a slice: {stale}"
+    assert (unexpected, stale) == ({}, []), (
+        f"Unexpected direct slice imports: {unexpected}\n"
+        f"Allowlisted files that no longer import a slice: {stale}"
+    )
 
 
 def test_allowlist_is_pinned_and_every_entry_has_a_reason() -> None:

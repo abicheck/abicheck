@@ -118,6 +118,7 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_member_pointer_reference_aliases.py",
                 "tests/test_member_pointer_qualifier_aliases.py",
                 "tests/test_pointer_valued_member_fields.py",
+                "tests/test_pointer_valued_member_field_schedule.py",
                 "tests/test_pe_header_export_join.py",
                 "tests/test_dedup_exact_identity_key.py",
                 "tests/test_checkout_stable_hashing.py",
