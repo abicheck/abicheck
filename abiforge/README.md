@@ -1301,6 +1301,48 @@ python -m abiforge.run.compiler_switch_warnings /tmp/switch-warnings-compact.jso
 python -m abiforge.run.compiler_switch_warnings /tmp/switch-warnings-artifacts.json --reference /tmp/switch-warnings-full.json --artifacts
 ```
 
+### GCC array warnings and allocation thresholds
+
+The 2,668-profile GCC 14.2.0 reference covers C11 and C++17.
+It checks direct and intermediate array bounds, array parameter
+declarations, array and pointer `sizeof` warnings, and stack
+allocation thresholds. It replays ordered enablement, severity,
+and threshold selectors. The threshold profiles run at both
+`-O0` and `-O2`. For the Fortran-only `-Warray-temporaries`
+option, the receipt records the C and C++ applicability messages.
+
+In the compile-only fixture, `-Warray-bounds=1` diagnoses a
+direct out-of-range subscript. Level 2 also diagnoses an
+out-of-range intermediate pointer. For a VLA bounded at
+120 bytes, GCC emits a size warning with threshold 119 at
+`-O2`. At threshold 120 the warning for that VLA disappears.
+The driver reports 1,000 bytes for `1kB` and 1,024 for
+`1KB` and `1KiB`. A 1,010-byte allocation distinguishes
+those spellings in the diagnostics.
+
+`-Wno-alloca-larger-than` and `-Wno-vla-larger-than` disable
+their respective thresholds. Appending `=127` to either
+spelling sets a threshold of 127 bytes. The reference checks
+these forms on their own and after an earlier threshold.
+
+GCC refuses 973 profiles and emits objects in the other
+1,695. Those profiles also compile and link two separate
+providers. A frozen client exercises a bounded VLA and its
+out-of-range guards. The checker reports `NO_CHANGE` for an
+equal layout with different warnings and `BREAKING` with both
+changed offsets for the reordered layout. A 254-profile
+schedule preserves diagnostics, exact ELF and outcomes.
+Five profiles suffice to preserve compilation outcomes, exact
+ELF, client results and checker findings. Both schedules
+rebuild one representative per distinct observation from the
+complete certificate.
+
+```sh
+python -m abiforge.run.compiler_array_warnings /tmp/array-warnings-full.json
+python -m abiforge.run.compiler_array_warnings /tmp/array-warnings-compact.json --reference /tmp/array-warnings-full.json
+python -m abiforge.run.compiler_array_warnings /tmp/array-warnings-artifacts.json --reference /tmp/array-warnings-full.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -2279,6 +2321,8 @@ Adding `--format-warnings` reports 491 spellings with fixture evidence,
 18 terminal queries, and 1,380 unresolved spellings.
 Adding `--switch-warnings` reports 502 spellings with fixture evidence,
 18 terminal queries, and 1,369 unresolved spellings.
+Adding `--array-warnings` reports 520 spellings with fixture evidence,
+18 terminal queries, and 1,351 unresolved spellings.
 Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux

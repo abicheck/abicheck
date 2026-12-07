@@ -5,13 +5,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import re
 import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
 
-from abiforge.model.compiler_multilib import MODES
 from abiforge.model.compiler_switch_warnings import (
     FALLTHROUGH,
     FALLTHROUGH_LEVELS,
@@ -20,15 +18,16 @@ from abiforge.model.compiler_switch_warnings import (
 )
 from abiforge.run.compiler_location_fixture import public_controls
 from abiforge.run.compiler_multilib import (
-    LIBRARY,
     SYMBOL,
     check_layout,
-    inspect_provider,
     prepare_fixture,
-    shared_flags,
 )
 from abiforge.run.compiler_observation_schedules import measure_schedule
 from abiforge.run.compiler_option_interactions import dynamic_symbols, native_gcc
+from abiforge.run.compiler_warning_fixtures import (
+    compile_warning_source,
+    link_warning_provider,
+)
 from abiforge.run.single_factors import run
 
 _DISPATCH = """\
@@ -194,9 +193,6 @@ int main(void) {
 }
 """
 )
-_DRIVER_LINE = re.compile(
-    r"cc1plus: (?:(?:warning|error): .+|(?:all|some) warnings being treated as errors)"
-)
 _EXPORTS = {SYMBOL, "dispatch_score"}
 _QUIET = ("-Wno-switch-bool", "-Wno-switch-outside-range", "-Wno-switch-unreachable")
 
@@ -204,72 +200,15 @@ _QUIET = ("-Wno-switch-bool", "-Wno-switch-outside-range", "-Wno-switch-unreacha
 def _compile(
     work: Path, cc: str, profile: Profile, obj: Path, *, swapped: bool
 ) -> dict[str, Any]:
-    proc = run(
-        [
-            cc,
-            "-m64",
-            "-x",
-            profile.language,
-            *profile.flags,
-            "-fdiagnostics-format=json",
-            "-fPIC",
-            "-gdwarf-5",
-            "-gno-record-gcc-switches",
-            f"-fdebug-prefix-map={work}=/abiforge/switch-warnings",
-            *(("-DREORDER_FIELDS",) if swapped else ()),
-            "-c",
-            "provider.c",
-            "-o",
-            obj,
-        ],
+    return compile_warning_source(
         work,
-        check=False,
+        cc,
+        profile,
+        obj,
+        fixture="switch-warnings",
+        source="provider.c",
+        swapped=swapped,
     )
-    driver: list[str] = []
-    lines = proc.stderr.splitlines()
-    while lines and _DRIVER_LINE.fullmatch(lines[0]):
-        driver.append(lines.pop(0))
-    diagnostics: list[dict[str, Any]] = json.loads("\n".join(lines))
-    errors = any(row["kind"] == "error" for row in diagnostics) or any(
-        line.startswith("cc1plus: error:") for line in driver
-    )
-    if (
-        proc.stdout
-        or proc.returncode != int(errors)
-        or obj.is_file() != (proc.returncode == 0)
-        or any(row["kind"] not in ("error", "warning", "note") for row in diagnostics)
-    ):
-        raise ValueError(f"{profile.name}: unexpected switch compilation {proc}")
-    return {
-        "compile_exit": proc.returncode,
-        "driver_diagnostics": driver,
-        "diagnostics": diagnostics,
-    }
-
-
-def _link(
-    cc: str, profile: Profile, obj: Path, *, swapped: bool
-) -> tuple[Path, dict[str, Any]]:
-    lib = obj.with_name(LIBRARY)
-    linked = run(
-        [cc, *shared_flags(("-m64",)), "-Wl,-z,defs", obj, "-o", lib],
-        obj.parent,
-    )
-    imports = dynamic_symbols(lib, "--undefined-only")
-    exports = dynamic_symbols(lib, "--defined-only")
-    if linked.stdout or linked.stderr or imports or set(exports) != _EXPORTS:
-        raise ValueError(
-            f"{profile.name}: unexpected switch provider {linked}, {imports}, {exports}"
-        )
-    mode = MODES["-m64"]
-    return lib, {
-        "object": inspect_provider(
-            obj, mode, "ET_REL", language=profile.language, swapped=swapped
-        ),
-        "library": inspect_provider(
-            lib, mode, "ET_DYN", language=profile.language, swapped=swapped
-        ),
-    }
 
 
 def _client(client: Path, library: Path, expected_layout: int) -> list[int]:
@@ -300,7 +239,7 @@ def _compile_and_link(
     row = _compile(work, cc, profile, obj, swapped=swapped)
     if row["compile_exit"]:
         raise ValueError(f"{profile.name}: control refused compilation {row}")
-    lib, _ = _link(cc, profile, obj, swapped=swapped)
+    lib, _ = link_warning_provider(cc, profile, obj, _EXPORTS, swapped=swapped)
     return lib
 
 
@@ -329,8 +268,8 @@ def _observe(
         "checker": None,
     }
     if original["compile_exit"] == 0:
-        old, before = _link(cc, profile, left, swapped=False)
-        new, after = _link(cc, profile, right, swapped=True)
+        old, before = link_warning_provider(cc, profile, left, _EXPORTS, swapped=False)
+        new, after = link_warning_provider(cc, profile, right, _EXPORTS, swapped=True)
         key = (before["library"]["sha256"], after["library"]["sha256"])
         if key not in comparisons:
             comparisons[key] = check_layout(old, new)

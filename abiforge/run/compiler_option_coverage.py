@@ -13,6 +13,12 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+from abiforge.model.compiler_array_warnings import (
+    LEVEL_OPTIONS as ARRAY_LEVEL_OPTIONS,
+    LEVELS as ARRAY_WARNING_LEVELS,
+    SIZE_OPTIONS as ARRAY_SIZE_OPTIONS,
+    warning_size_matches,
+)
 from abiforge.model.compiler_branch_hardening import (
     INDIRECT as HARDENED_INDIRECT,
     KINDS as BRANCH_HARDENING_KINDS,
@@ -64,6 +70,7 @@ from abiforge.run.compiler_allocation import replay as replay_allocation
 from abiforge.run.compiler_allocation_diagnostics import (
     replay as replay_allocation_diagnostics,
 )
+from abiforge.run.compiler_array_warnings import replay as replay_array_warnings
 from abiforge.run.compiler_assembler_locations import (
     replay as replay_assembler_locations,
 )
@@ -138,6 +145,7 @@ _WARNING_LEVELS = {
     "-Wstrict-overflow": STRICT_LEVELS,
     FALLTHROUGH: FALLTHROUGH_LEVELS,
     **dict.fromkeys(FORMAT_LEVEL_OPTIONS, FORMAT_WARNING_LEVELS),
+    **dict.fromkeys(ARRAY_LEVEL_OPTIONS, ARRAY_WARNING_LEVELS),
 }
 _CAMPAIGNS: dict[str, Callable[[Path, str], dict[str, Any]]] = {
     "gcc-vector-aliases": replay_aliases,
@@ -183,6 +191,9 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         name, equals, _ = positive.partition("=")
         if equals and name in _WARNING_LEVELS:
             return None
+        if not equals and positive in ARRAY_SIZE_OPTIONS:
+            spelling = f"{positive}=<number>"
+            return spelling if spelling in options else None
         flag = positive
         if flag in options:
             return flag
@@ -257,6 +268,8 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         return None
     levels = _WARNING_LEVELS.get(name)
     if levels is not None and not warning_level_matches(value, levels):
+        return None
+    if name in ARRAY_SIZE_OPTIONS and not warning_size_matches(value):
         return None
     matches = []
     for spelling in options:
@@ -421,6 +434,7 @@ def run_inventory(
     numeric_warnings: bool = False,
     format_warnings: bool = False,
     switch_warnings: bool = False,
+    array_warnings: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -537,6 +551,8 @@ def run_inventory(
         campaigns["gcc-format-warnings"] = replay_format_warnings
     if switch_warnings:
         campaigns["gcc-switch-warnings"] = replay_switch_warnings
+    if array_warnings:
+        campaigns["gcc-array-warnings"] = replay_array_warnings
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -830,6 +846,11 @@ def main() -> None:
         action="store_true",
         help="include GCC switch warnings, fallthrough levels and frozen dispatch results",
     )
+    parser.add_argument(
+        "--array-warnings",
+        action="store_true",
+        help="include GCC array bounds, VLA and stack allocation warning thresholds",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -887,6 +908,7 @@ def main() -> None:
             numeric_warnings=args.numeric_warnings,
             format_warnings=args.format_warnings,
             switch_warnings=args.switch_warnings,
+            array_warnings=args.array_warnings,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
