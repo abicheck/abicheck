@@ -81,6 +81,7 @@ from .._compiler_options import (
 )
 from ..compile_context import CompileContext
 from ..errors import HeaderCompileContextAmbiguousError
+from ..extract.dpcpp_forwarding import dpcpp_frontend_macros, unscoped_frontend_argv
 from ..header_utils import forced_include_operands, iter_directory_headers
 from ..model.execution_cache import memoized
 from .adapters.adapter_shared import (
@@ -616,18 +617,8 @@ class _EffectiveContextSignature:
     ``discussion_r3787772663``) — genuinely conditional on ``pin``, unlike
     the structured-field exclusion above.
 
-    This tuple compares ``cu.abi_relevant_flags`` entries verbatim as
-    strings, never through :func:`~abicheck.buildsource.source_extractors.
-    _argv.split_operand_survivor` — which is exactly why
-    ``adapters.base.extract_abi_relevant_flags`` must itself encode two
-    argv shapes that mean the same thing identically (P2 review,
-    "Canonicalize equivalent cc1 survivor spellings", fresh evidence): a
-    ``-target-abi``/``-target-cpu``/``-target-feature``/
-    ``-target-linker-version`` survivor captured bare (direct ``-cc1``) vs.
-    ``-Xclang``-wrapped (an ordinary driver invocation) used to encode as
-    two visually different strings for the same value, which made this
-    signature spuriously disagree between two otherwise-identical compile
-    units — see that function's own docstring for the full history.
+    Compare normalized cc1 survivors and the ordered DPC++ macro replay
+    together with the other ABI-relevant flags.
 
     ``forced_includes`` (plan PR 3B / PR D) compares exactly the tokens
     :func:`_forced_include_flags` would *render*, not the raw argv spellings —
@@ -657,24 +648,27 @@ class _EffectiveContextSignature:
         cls, cu: CompileUnit, pin: _ExplicitPin | None = None
     ) -> _EffectiveContextSignature:
         pin = pin or _ExplicitPin()
+        frontend = dpcpp_frontend_macros(cu.argv)
+        masked_defines = pin.defines | frontend.names
         return cls(
             language=cu.language,
             standard="" if pin.standard else cu.standard,
             target_triple="" if pin.target_triple else cu.target_triple,
             sysroot="" if pin.sysroot else (cu.sysroot or ""),
             defines=tuple(
-                sorted((k, v) for k, v in cu.defines.items() if k not in pin.defines)
+                sorted((k, v) for k, v in cu.defines.items() if k not in masked_defines)
             ),
-            undefines=tuple(sorted(u for u in cu.undefines if u not in pin.undefines)),
+            undefines=tuple(sorted(set(cu.undefines) - pin.undefines - frontend.names)),
             include_paths=tuple(cu.include_paths),
             system_include_paths=tuple(cu.system_include_paths),
-            abi_relevant_flags=tuple(
-                _mask_pinned_abi_flags(
-                    cu.abi_relevant_flags,
+            abi_relevant_flags=(
+                *_mask_pinned_abi_flags(
+                    frontend.unscoped_flags(cu.abi_relevant_flags),
                     pin,
                     cu_standard=cu.standard,
                     msvc=_is_msvc_command(cu.argv),
-                )
+                ),
+                *frontend.argv,
             ),
             gcc_path="" if pin.gcc_path else (_derived_gcc_path(cu) or ""),
             forced_includes=tuple(_forced_include_flags(cu)),
@@ -916,7 +910,7 @@ def _forced_include_search_dirs(cu: CompileUnit) -> list[Path]:
     """
     from ..header_utils import build_context_include_dirs_ordered
 
-    argv = list(cu.argv)
+    argv = unscoped_frontend_argv(cu.argv)
     structured: dict[str, list[str]] = {
         "-I": list(cu.include_paths),
         "-isystem": list(cu.system_include_paths),
@@ -1058,7 +1052,7 @@ def _forced_include_flags(
     search_dirs = _forced_include_search_dirs(cu)
     flags: list[str] = []
     for option, operand in forced_include_operands(
-        cu.argv, msvc=_is_msvc_command(cu.argv)
+        unscoped_frontend_argv(cu.argv), msvc=_is_msvc_command(cu.argv)
     ):
         if option in _UNRENDERABLE_FORCED_INCLUDE_OPTS:
             continue
@@ -1207,9 +1201,11 @@ def _context_flags(
         flags.append(
             f"--sysroot={_resolve_cu_relative_path(cu.sysroot, cu.directory).as_posix()}"
         )
-    for macro, value in sorted(cu.defines.items()):
+    frontend = dpcpp_frontend_macros(cu.argv)
+    for macro in sorted(cu.defines.keys() - frontend.names):
+        value = cu.defines[macro]
         flags.append(f"-D{macro}={value}" if value else f"-D{macro}")
-    for macro in sorted(cu.undefines):
+    for macro in sorted(set(cu.undefines) - frontend.names):
         flags.append(f"-U{macro}")
     for inc in cu.include_paths:
         flags.extend(["-I", _resolve_cu_relative_path(inc, cu.directory).as_posix()])
@@ -1217,7 +1213,7 @@ def _context_flags(
         flags.extend(
             ["-isystem", _resolve_cu_relative_path(inc, cu.directory).as_posix()]
         )
-    for f in cu.abi_relevant_flags:
+    for f in frontend.unscoped_flags(cu.abi_relevant_flags):
         if (
             f.startswith("@")
             or not replays_into_parse(f)
@@ -1225,6 +1221,7 @@ def _context_flags(
         ):
             continue
         flags.extend(_split_operand_survivor(f))
+    flags.extend(frontend.argv)
     # Last, so a forced header resolves through the include search this
     # function just rendered above it. Order within the group is the build's
     # own: forced includes are cumulative, never last-one-wins, so none of

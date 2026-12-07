@@ -38,6 +38,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import PurePosixPath
 
+from ...extract.dpcpp_forwarding import unscoped_frontend_argv
+
 
 class CompileAction(StrEnum):
     """What the driver does with a source: the last of ``-E``/``-S``/``-c`` wins.
@@ -165,6 +167,7 @@ def _scan(tail: list[str]) -> tuple[str | None, list[tuple[str, str]], set[str]]
     ``-x`` is the only option whose value changes how later positionals are
     read, so it is tracked here; every other option only consumes its operand.
     """
+    tail = unscoped_frontend_argv(tail)
     output: str | None = None
     forced = ""
     positionals: list[tuple[str, str]] = []

@@ -9,6 +9,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from ..extract.compiler_driver import is_intel_sycl_driver, needs_sycl_host_only
+from ..extract.dpcpp_forwarding import dpcpp_frontend_macros
 from .source_extractors.clang import ClangSourceExtractor
 from .source_extractors.compile_invocation import replayed_tokens_for
 
@@ -21,7 +22,7 @@ if TYPE_CHECKING:
     from .source_replay import SourceAbiCache
 
 _SPIR_TARGETS = frozenset({"spir64", "spir64_x86_64", "spir64_gen"})
-_FORWARDED_FRONTEND_OPTIONS = ("-Xsycl-target-frontend", "-Xarch_", "--offload-arch")
+_FORWARDED_FRONTEND_OPTIONS = ("-Xarch_", "--offload-arch")
 
 
 def collect_sycl_device_replay(
@@ -57,7 +58,7 @@ def collect_sycl_device_replay(
         device_unit = replace(
             unit, abi_relevant_flags=[*unit.abi_relevant_flags, "-fsycl-device-only"]
         )
-        forwarded = any(
+        unsupported_forwarding = dpcpp_frontend_macros(unit.argv).unsupported or any(
             arg.startswith(_FORWARDED_FRONTEND_OPTIONS) for arg in unit.argv
         )
         for target in dict.fromkeys(
@@ -68,7 +69,7 @@ def collect_sycl_device_replay(
                 target.startswith("intel_gpu_") and target.isidentifier()
             ):
                 unavailable[target] = "unsupported target"
-            elif forwarded:
+            elif unsupported_forwarding:
                 unavailable[target] = "unsupported forwarding to device frontend"
             else:
                 device_units[target].append(device_unit)

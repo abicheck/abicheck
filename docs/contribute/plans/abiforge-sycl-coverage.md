@@ -96,6 +96,13 @@ The Intel GPU case builds a library for PVC and BMG with the offline
 `ocloc` compiler. It changes the PVC header branch and checks that the
 checker attributes both findings to PVC even though BMG shares the triple.
 
+The forwarded CPU macro case uses `-Xsycl-target-frontend` in the compile
+database. DPC++ checks that the CPU AOT frontend sees its own macro and
+that host and generic SPIR-V still see their original preprocessor contexts.
+AbiForge verifies that both the macro and inline body changes are attributed
+to CPU AOT after snapshot reload. A macro defined globally and through the
+wrapper also checks that replay honors the recorded option order.
+
 The Khronos SYCL CTS at `9cdbac28` passed the `kernel`, `kernel_args`,
 `is_device_copyable`, `address_space`, and `atomic_fence` categories on
 DPC++ 2026.2 with OpenCL CPU and extended type coverage enabled. The CTS
@@ -111,7 +118,7 @@ and the checker evidence level recorded.
 
 | Area | Remaining coverage |
 |---|---|
-| Kernel compilation | L4 replay with device frontend forwarding and additional accelerator targets, unsupported CPU AOT and Zebin argument categories, additional native device formats, and further kernel attributes and launch properties |
+| Kernel compilation | L4 replay with frontend forwarding beyond joined macro options and on additional accelerator targets, unsupported CPU AOT and Zebin argument categories, additional native device formats, and further kernel attributes and launch properties |
 | Device memory and synchronization | Address spaces, `multi_ptr`, atomic order and scope, barriers and fences, local and image accessors, and USM capability variants |
 | Host and command-group APIs | Device selection, queue properties, asynchronous error handlers, host tasks, and dependency-graph changes beyond event-dependent USM copies |
 | Device library and templates | Built-ins, vector and `marray` operations, additional group and subgroup algorithms, and kernel bundle transitions |

@@ -25,6 +25,7 @@ from __future__ import annotations
 import hashlib
 from typing import Protocol, runtime_checkable
 
+from ...extract.dpcpp_forwarding import unscoped_frontend_argv
 from ...header_utils import is_msvc_driver_stem
 from ..abi_flags import (
     _XCLANG_WRAPPED_ABI_FLAG_MARKER,
@@ -795,11 +796,9 @@ def extract_abi_relevant_flags(argv: list[str]) -> list[str]:
     this fix eliminates by making both capture forms encode identically. A
     genuine difference in *value* (``aapcs`` vs. ``aapcs16``) still produces
     two distinct encodings either way, since the value remains part of the
-    canonical token regardless of which capture form was seen. The
-    ``-Xclang``-wrapped branch is still checked before the bare two-token
-    branch below, which would otherwise consume the second ``-Xclang``
-    token as the operand and silently drop the real value one token later.
+    canonical token regardless of which capture form was seen.
     """
+    argv = unscoped_frontend_argv(argv)
     out: list[str] = []
     i = 0
     while i < len(argv):

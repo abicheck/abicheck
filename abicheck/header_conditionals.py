@@ -51,9 +51,7 @@ self-contained headers (no preceding include) stay reconcilable. A **forced
 include** (``-include`` / ``-imacros`` on the command line or in a compile-DB
 entry) is preprocessed before the header and is treated the same way — all
 scanned fields become ``ambiguous`` (see :func:`collect_build_context`). A
-leading ``#pragma once`` before a classic ``#ifndef``/``#define`` wrapper is
-neutral and does not defeat include-guard recognition. Pure-stdlib and
-side-effect-free.
+leading ``#pragma once`` also permits classic include-guard recognition.
 """
 
 from __future__ import annotations
@@ -70,6 +68,7 @@ from .buildsource.pattern_facts_lexer import (
     blank_comments,
     include_guard_macro,
 )
+from .extract.dpcpp_forwarding import unscoped_frontend_argv
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -97,7 +96,7 @@ def _iter_define_tokens(flags: Iterable[str]) -> Iterator[tuple[str, str]]:
     Codex review, PR #624). ``op`` is ``"D"`` or ``"U"``; *raw_body* is the
     un-stripped operand text (e.g. ``"FOO=1"`` for ``-DFOO=1``).
     """
-    tokens = list(flags)
+    tokens = unscoped_frontend_argv(list(flags))
     i = 0
     while i < len(tokens):
         tok = tokens[i]

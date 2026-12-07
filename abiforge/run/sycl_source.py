@@ -27,6 +27,7 @@ class ReplayEdit:
     aot: int = 12
     pvc: int = 18
     requires_ocloc: bool = False
+    forwarded_cpu_macros: bool = False
 
     def unavailable(self) -> str | None:
         if self.requires_ocloc and shutil.which("ocloc") is None:
@@ -74,6 +75,14 @@ SOURCE_REPLAY_EDITS = (
         flags=("--offload-new-driver", "-fsycl-targets=spir64,spir64_x86_64"),
     ),
     ReplayEdit(
+        "forwarded_cpu_macros_source_replay",
+        host=2,
+        device=6,
+        aot=15,
+        flags=("--offload-new-driver", "-fsycl-targets=spir64,spir64_x86_64"),
+        forwarded_cpu_macros=True,
+    ),
+    ReplayEdit(
         "multi_target_host_and_generic_source_replay",
         host=3,
         device=9,
@@ -91,6 +100,7 @@ SOURCE_REPLAY_EDITS = (
 
 _HEADER = """#pragma once
 extern "C" int campaign_anchor();
+{forwarded_checks}
 #if defined(__SYCL_DEVICE_ONLY__) && defined(__SYCL_TARGET_INTEL_GPU_PVC__)
 #define SYCL_CLIENT_FACTOR {pvc}
 inline constexpr int client_value() {{ return {pvc}; }}
@@ -101,8 +111,8 @@ inline constexpr int client_value() {{ return 24; }}
 #if {multi} && defined(__SYCL_ALL_DEVICES_HAVE_cpu__)
 #error Multi-target replay lost the generic target
 #endif
-#define SYCL_CLIENT_FACTOR {aot}
-inline constexpr int client_value() {{ return {aot}; }}
+{cpu_macros}
+inline constexpr int client_value() {{ return SYCL_CLIENT_FACTOR; }}
 #elif defined(__SYCL_DEVICE_ONLY__)
 #define SYCL_CLIENT_FACTOR {device}
 inline constexpr int client_value() {{ return {device}; }}
@@ -130,6 +140,42 @@ static_assert(SYCL_CLIENT_FACTOR == {host});
 static_assert(client_value() == {host});
 #endif
 """
+
+
+_FORWARDED_CHECKS = """
+#if ABIFORGE_MACRO_ORDER != 2
+#error macro actions did not keep their original ordering
+#endif
+#if !defined(__SYCL_DEVICE_ONLY__) || !defined(__SYCL_TARGET_INTEL_X86_64__)
+#ifdef ABIFORGE_AOT_FACTOR
+#error CPU AOT macro reached an unselected frontend
+#endif
+#endif
+"""
+_FORWARDED_CPU_MACROS = """
+#if ABIFORGE_AOT_FACTOR == 12
+#define SYCL_CLIENT_FACTOR 12
+#elif ABIFORGE_AOT_FACTOR == 15
+#define SYCL_CLIENT_FACTOR 15
+#else
+#error expected the forwarded CPU AOT macro
+#endif
+"""
+
+
+def _forwarded_macros(value: int) -> tuple[str, ...]:
+    cpu_only = "-Xsycl-target-frontend=spir64_x86_64"
+    return (
+        cpu_only,
+        "-DABIFORGE_MACRO_ORDER=1",
+        "-DABIFORGE_MACRO_ORDER=2",
+        cpu_only,
+        "-DABIFORGE_AOT_FACTOR=1",
+        cpu_only,
+        "-UABIFORGE_AOT_FACTOR",
+        cpu_only,
+        f"-DABIFORGE_AOT_FACTOR={value}",
+    )
 
 
 def judge_source_replay(
@@ -160,7 +206,16 @@ def judge_source_replay(
         src.mkdir(parents=True)
         header = src / "public.hpp"
         header.write_text(
-            _HEADER.format(device=device, host=host, aot=aot, pvc=pvc, multi=multi)
+            _HEADER.format(
+                device=device,
+                host=host,
+                pvc=pvc,
+                multi=multi,
+                forwarded_checks=_FORWARDED_CHECKS if edit.forwarded_cpu_macros else "",
+                cpu_macros=_FORWARDED_CPU_MACROS
+                if edit.forwarded_cpu_macros
+                else f"#define SYCL_CLIENT_FACTOR {aot}",
+            )
         )
         (src / "provider.cpp").write_text(
             '#include "public.hpp"\nextern "C" int campaign_anchor() { return 1; }\n'
@@ -168,15 +223,21 @@ def judge_source_replay(
         (src / "client.cpp").write_text(
             _CLIENT.format(device=device, host=host, aot=aot, pvc=pvc)
         )
-        _compile(toolchain.command(*edit.flags, "-fsyntax-only", "client.cpp"), src)
+        build_flags = (
+            (*edit.flags, *_forwarded_macros(aot))
+            if edit.forwarded_cpu_macros
+            else edit.flags
+        )
+        _compile(toolchain.command(*build_flags, "-fsyntax-only", "client.cpp"), src)
         obj = src / "provider.o"
         compiler = toolchain.command(
-            *edit.flags, "-fPIC", "-c", "provider.cpp", "-o", obj.name
+            *build_flags, "-fPIC", "-c", "provider.cpp", "-o", obj.name
         )
         _compile(compiler, src)
         library = directory / "libprovider.so"
         _compile(
-            toolchain.command(*edit.flags, "-shared", str(obj), "-o", str(library)), src
+            toolchain.command(*build_flags, "-shared", str(obj), "-o", str(library)),
+            src,
         )
         build_info = directory / "compile_commands.json"
         build_info.write_text(

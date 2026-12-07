@@ -41,6 +41,7 @@ from pathlib import Path
 
 from ._compiler_options import split_command_line
 from .errors import ValidationError
+from .extract.dpcpp_forwarding import unscoped_frontend_argv
 
 _logger = logging.getLogger(__name__)
 
@@ -1061,12 +1062,8 @@ def _consume_std_extra(arg: str, ctx: BuildContext) -> bool:
 
 
 def _extract_flags(arguments: list[str], directory: Path) -> BuildContext:
-    """Extract ABI-relevant flags from a compiler argument list.
-
-    Parses -D, -U, -I, -isystem, -std=, --target=, --sysroot=, and
-    other ABI-affecting flags.  Paths are resolved relative to the
-    entry's working directory.
-    """
+    """Extract unscoped compile flags and resolve paths from the entry's directory."""
+    arguments = unscoped_frontend_argv(arguments)
     ctx = BuildContext()
     i = 0
     while i < len(arguments):
