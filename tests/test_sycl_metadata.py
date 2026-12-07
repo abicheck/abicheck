@@ -584,3 +584,42 @@ def test_driver_sonames_are_read_as_whole_strings(tmp_path: Path, blob, driver) 
     so = tmp_path / "libpi_x.so"
     so.write_bytes(b"\x7fELF" + blob + b"pad")
     assert plugin_driver_requirement(so) == driver
+
+
+@pytest.mark.parametrize("make", ["missing", "file"])
+def test_unreadable_runtime_dir_has_no_version(tmp_path: Path, make: str) -> None:
+    """A library directory that cannot be listed yields no version, not an error."""
+    from abicheck.extract.sycl_runtime_versions import runtime_version
+
+    target = tmp_path / "lib"
+    if make == "file":
+        target.write_text("")
+    assert runtime_version(target) == ""
+
+
+@pytest.mark.parametrize("make", ["missing", "empty", "dir"])
+def test_unreadable_plugin_has_no_driver_requirement(tmp_path: Path, make: str) -> None:
+    """A plugin that cannot be mapped (absent, empty, a directory) names no driver."""
+    from abicheck.extract.sycl_runtime_versions import plugin_driver_requirement
+
+    p = tmp_path / "libpi.so"
+    if make == "empty":
+        p.write_bytes(b"")
+    elif make == "dir":
+        p.mkdir()
+    assert plugin_driver_requirement(p) is None
+
+
+@pytest.mark.parametrize(
+    ("elfclass", "little", "machine"),
+    [(32, True, "EM_X86_64"), (64, False, "EM_X86_64"), (64, True, "EM_AARCH64")],
+)
+def test_kernel_requirements_are_unread_outside_x86_64_elf64(
+    elfclass: int, little: bool, machine: str
+) -> None:
+    """Only x86-64 ELF64 property sets are decoded; other objects stay unread."""
+    from abicheck.extract.sycl_properties import read_sycl_kernel_requirements
+
+    elf = MagicMock(elfclass=elfclass, little_endian=little)
+    elf.__getitem__.side_effect = lambda k: machine
+    assert read_sycl_kernel_requirements(elf) is None
