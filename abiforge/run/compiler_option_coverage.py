@@ -36,6 +36,7 @@ from abiforge.model.compiler_fp_startup import (
     UNSUPPORTED_NEGATIVES as UNSUPPORTED_PRECISION_NEGATIVES,
 )
 from abiforge.model.compiler_inventory import option_inventory
+from abiforge.model.compiler_numeric_warnings import strict_level_value
 from abiforge.model.compiler_page_probes import (
     GUARD,
     GUARD_VALUES,
@@ -93,6 +94,7 @@ from abiforge.run.compiler_lto_parameters import replay as replay_lto_parameters
 from abiforge.run.compiler_macro_options import replay as replay_macros
 from abiforge.run.compiler_merge_constants import replay as replay_merge_constants
 from abiforge.run.compiler_multilib import replay as replay_multilib
+from abiforge.run.compiler_numeric_warnings import replay as replay_numeric_warnings
 from abiforge.run.compiler_option_interactions import (
     native_gcc,
     replay as replay_aliases,
@@ -233,6 +235,8 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
     ):
         return None
     if prefix == FP_MATH and value not in FP_MATH_VALUES:
+        return None
+    if prefix == "-Wstrict-overflow=" and strict_level_value(value) is None:
         return None
     matches = []
     for spelling in options:
@@ -394,6 +398,7 @@ def run_inventory(
     fp_evaluation: bool = False,
     fp_startup: bool = False,
     fp_contraction: bool = False,
+    numeric_warnings: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -504,6 +509,8 @@ def run_inventory(
         campaigns["gcc-x86-fp-startup"] = replay_fp_startup
     if fp_contraction:
         campaigns["gcc-x86-fp-contraction"] = replay_fp_contraction
+    if numeric_warnings:
+        campaigns["gcc-numeric-warnings"] = replay_numeric_warnings
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -782,6 +789,11 @@ def main() -> None:
         action="store_true",
         help="include GCC x86-64 scalar floating contraction and FMA3",
     )
+    parser.add_argument(
+        "--numeric-warnings",
+        action="store_true",
+        help="include GCC numeric warning precedence and signed overflow policies",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -836,6 +848,7 @@ def main() -> None:
             fp_evaluation=args.fp_evaluation,
             fp_startup=args.fp_startup,
             fp_contraction=args.fp_contraction,
+            numeric_warnings=args.numeric_warnings,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

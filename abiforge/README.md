@@ -1180,6 +1180,49 @@ python -m abiforge.run.compiler_fp_contraction /tmp/fp-contraction-artifacts.jso
 python -m abiforge.run.compiler_fp_contraction /tmp/fp-contraction-runtime.json --runtime
 ```
 
+### GCC numeric warnings and signed overflow
+
+The 2,488-profile GCC 14.2.0 reference measures ordered numeric
+warnings in C11 and C++17 at `-O0` and `-O2`. It covers implicit
+narrowing and conversion, double promotion, floating equality, sign
+conversion, arithmetic conversion, and constant and strict signed
+overflow. The domain includes warning and error toggles, the two
+orders of parent and member conversion switches, all six
+`-Wstrict-overflow=` levels, and signed wrapping and trapping
+policies.
+
+`-Werror=conversion` can promote an implied warning in C while
+leaving the same conversion unchecked in C++. A prior explicit
+`-Wfloat-conversion` keeps that warning at warning severity when
+the parent is promoted. A prior `-Wno-error=float-conversion`
+alone is overridden by promotion of the parent in this fixture.
+Levels four and five emit signed overflow warnings even at `-O0`.
+The runner records GCC's diagnostic kind, warning option, source
+function and multiplicity. It checks that all 660 rejected profiles
+emit no object.
+
+The 1,828 accepted profiles produce paired providers and run the
+same frozen numeric client against both layouts. Trapping builds
+import the signed arithmetic helpers. A separate client invocation
+checks the signed boundary for wrapping and trapping builds.
+The wrapping build returns zero from the comparison, and the
+trapping build invokes the abort handler. AbiCheck reports
+`NO_CHANGE` when only warnings are changed for the equal layout
+and `BREAKING` with two offset changes for the reordered layout.
+
+The 92-profile schedule preserves diagnostics, exact ELF, client
+results and checker findings. The 13-profile schedule preserves
+compilation outcomes, exact ELF and the same client and checker
+observations. Each independently built schedule reproduces its
+projection of the complete reference, and its representatives have
+pairwise distinct observations.
+
+```sh
+python -m abiforge.run.compiler_numeric_warnings /tmp/numeric-warnings-full.json
+python -m abiforge.run.compiler_numeric_warnings /tmp/numeric-warnings-compact.json --compact
+python -m abiforge.run.compiler_numeric_warnings /tmp/numeric-warnings-artifacts.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -2152,6 +2195,8 @@ unresolved spellings. Adding `--fp-startup` reports 457 spellings with
 fixture evidence, 18 terminal queries, and 1,414 unresolved spellings.
 Adding `--fp-contraction` reports 463 spellings with fixture evidence,
 18 terminal queries, and 1,408 unresolved spellings.
+Adding `--numeric-warnings` reports 475 spellings with fixture evidence,
+18 terminal queries, and 1,396 unresolved spellings.
 Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
