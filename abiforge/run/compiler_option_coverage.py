@@ -22,6 +22,7 @@ from abiforge.run.compiler_cxx_dialects import replay as replay_cxx_dialects
 from abiforge.run.compiler_cxx_features import replay_grammar, replay_permissive
 from abiforge.run.compiler_data_storage import replay as replay_data_storage
 from abiforge.run.compiler_debug_levels import replay as replay_debug_levels
+from abiforge.run.compiler_debug_retention import replay as replay_debug_retention
 from abiforge.run.compiler_dependency_options import replay as replay_dependencies
 from abiforge.run.compiler_dependency_rules import replay as replay_dependency_rules
 from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_queries
@@ -261,6 +262,7 @@ def run_inventory(
     debug_levels: bool = False,
     dwarf_indexes: bool = False,
     struct_debug: bool = False,
+    debug_retention: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -326,6 +328,8 @@ def run_inventory(
         campaigns["gcc-dwarf-indexes"] = replay_dwarf_indexes
     if struct_debug:
         campaigns["gcc-struct-debug"] = replay_struct_debug
+    if debug_retention:
+        campaigns["gcc-debug-retention"] = replay_debug_retention
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -499,6 +503,11 @@ def main() -> None:
         action="store_true",
         help="include GCC aggregate debug policies and ordered detailed overrides",
     )
+    parser.add_argument(
+        "--debug-retention",
+        action="store_true",
+        help="include GCC unused-type, unused-symbol, and polymorphic class debug options",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -532,6 +541,7 @@ def main() -> None:
             debug_levels=args.debug_levels,
             dwarf_indexes=args.dwarf_indexes,
             struct_debug=args.struct_debug,
+            debug_retention=args.debug_retention,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

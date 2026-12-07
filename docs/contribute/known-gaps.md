@@ -448,6 +448,13 @@ and exception-handler behavior with identical export names.
 `false-clean` — A declaration DIE supplies the record name without member layout. [Full write-up](known-gaps/gcc-aggregate-debug-filtering-hides-field-offset-changes.md)
 <!-- canary: tests/test_compiler_struct_debug.py::test_rebuild_struct_debug_schedule_against_complete_domain -->
 
+#### A client-owned key function can hide a polymorphic layout change
+
+**Status (2026-12-07): OPEN.** With ordinary GCC debug emission, a provider whose polymorphic class key function is defined in the client can contain only a class declaration. The binary-only CLI returns `NO_CHANGE` on reordered members that the frozen client observes.
+
+`false-clean` — Forcing the provider to emit the class definition exposes the changed offsets. [Full write-up](known-gaps/client-owned-key-function-hides-polymorphic-layout-change.md)
+<!-- canary: tests/test_compiler_debug_retention.py::test_rebuild_debug_retention_schedules_and_class_diagnostics -->
+
 #### A failed header parse on PE or Mach-O falls back to export-table mode and can exit 0 (2026-11-01)
 
 **Status (recorded 2026-11-01): OPEN.** `workflows/dump/header_scoped.py` catches any header-parse failure of a PE or Mach-O binary, warns `Falling back to export-table mode -- --header/--include were ignored`, and returns an export-table snapshot. The run then reads `requested_depth: binary` (implicit) and `header_context_status: not_evaluated`, and can exit 0, where the same failure on ELF fails the run. Found by the macOS lane of `tests/test_sided_include_labelled_composition.py`, whose negative control pins the current behaviour on darwin.

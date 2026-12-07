@@ -1223,6 +1223,48 @@ python -m abiforge.run.compiler_struct_debug /tmp/struct-debug-full.json
 python -m abiforge.run.compiler_struct_debug /tmp/struct-debug-compact.json --compact
 ```
 
+### GCC unused and polymorphic class debug retention
+
+The 500-profile reference crosses `-O0` and `-O2`, DWARF 4 and 5, and
+five ordered profiles for each of `-feliminate-unused-debug-types`,
+`-feliminate-unused-debug-symbols`, and `-femit-class-debug-always`.
+Each option family covers its default, both spellings, and both
+orders of the pair.
+
+The provider has an unused record, a dormant variable, and an unused
+local function. A frozen client owns a polymorphic class's key
+function and vtable. Each provider reads that class through the same
+exported accessor. The replacement swaps two same-sized fields.
+The runner reads GCC's effective settings, verifies the in-file ELF
+symbols and DWARF DIEs, and confirms that only the client defines the
+vtable. It distinguishes storage for the dormant variable at `-O0`
+from a DWARF constant after its storage is optimized away at `-O2`.
+
+Disabling unused-type elimination retains the unused record's member
+offsets. Forcing class debug emission supplies the polymorphic class
+layout in the provider. Toggling unused-symbol elimination changes
+GCC's query result. The two settings produce identical objects and
+linked ELF for each fixed combination of the other measured choices.
+
+The frozen client observes the swap in all profiles. Abicheck detects
+both changed offsets in 200 profiles with the class definition and
+returns `NO_CHANGE` in 300 profiles with only a declaration. The public
+CLI reproduces those two outcomes. Its unchanged-layout control
+reports `COMPATIBLE_WITH_RISK` when the provider loses the full class
+definition.
+
+Thirty-two independently rebuilt profiles preserve compiler settings,
+exact objects and linked ELF, and client and checker outcomes. Sixteen
+preserve the artifacts and outcomes when the compiler settings are
+outside the comparison. Both schedules are checked against all 500
+reference profiles.
+
+```sh
+python -m abiforge.run.compiler_debug_retention /tmp/debug-retention-full.json
+python -m abiforge.run.compiler_debug_retention /tmp/debug-retention-compact.json --compact
+python -m abiforge.run.compiler_debug_retention /tmp/debug-retention-artifacts.json --artifacts
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -1289,7 +1331,9 @@ Adding `--debug-levels` reports 372 spellings with fixture evidence,
 reports 377 spellings with fixture evidence, 18 terminal queries and
 1,494 unresolved spellings. Adding `--struct-debug` reports 380 spellings
 with fixture evidence, 18 terminal queries and 1,491 unresolved spellings.
-Each measurement applies to its fixture and concrete flag values.
+Adding `--debug-retention` reports 383 spellings with fixture evidence,
+18 terminal queries and 1,488 unresolved spellings. Each measurement
+applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 
