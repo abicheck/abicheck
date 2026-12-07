@@ -238,3 +238,40 @@ def test_catalog_headers_bind_equivalently(header: Path, isolated_cache: None) -
         compared.append(backend.name)
     if not compared:
         pytest.skip(f"no backend parses {header.parent.name}/{header.name} here")
+
+
+@pytest.mark.parametrize(
+    ("backend", "missing", "skips"),
+    [
+        ("clang", "vector", True),
+        ("clang", "type_traits", True),
+        ("clang", "v1_internal.h", False),
+        ("clang", "detail/impl", False),
+        ("clang", "/abs/vector", False),
+        ("castxml", "vector", False),
+    ],
+)
+def test_only_clang_missing_a_standard_header_is_a_host_limit(
+    tmp_path: Path, backend: str, missing: str, skips: bool
+) -> None:
+    from types import SimpleNamespace
+
+    header = tmp_path / "v1.h"
+    error = SnapshotError(f"x.h:1:10: fatal error: '{missing}' file not found")
+    got = _missing_system_include(
+        SimpleNamespace(name=backend),  # type: ignore[arg-type]
+        header,
+        error,
+    )
+    assert got is skips
+
+
+def test_a_standard_header_name_the_case_ships_is_not_a_host_limit(
+    tmp_path: Path,
+) -> None:
+    from types import SimpleNamespace
+
+    (tmp_path / "config").write_text("")
+    error = SnapshotError("fatal error: 'config' file not found")
+    clang = SimpleNamespace(name="clang")
+    assert not _missing_system_include(clang, tmp_path / "v1.h", error)  # type: ignore[arg-type]
