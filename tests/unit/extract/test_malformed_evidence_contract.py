@@ -43,6 +43,7 @@ from abicheck.extract.headers.clang.functions import parse_functions
 from abicheck.extract.headers.clang.records import parse_types
 from abicheck.extract.headers.clang.templates import build_specialization_index
 from abicheck.extract.packages import _zip_entry_names, detect_extractor
+from abicheck.model.header_surface_inputs import NO_EXPORTS
 
 MALFORMED_INNER: list[Any] = [
     pytest.param({"kind": "ParmVarDecl"}, id="dict"),
@@ -77,8 +78,7 @@ def _call_records(node: dict[str, Any]) -> object:
 def _call_functions(node: dict[str, Any]) -> object:
     return parse_functions(
         [_decl(node)],
-        exported_dynamic=set(),
-        exported_static=set(),
+        exports=NO_EXPORTS,
         virtual_mangled_names=frozenset(),
         target_triple=None,
         default_value=lambda _n: None,

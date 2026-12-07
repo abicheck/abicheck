@@ -42,6 +42,7 @@ import pytest
 from abicheck.dumper_clang import _ClangAstParser
 from abicheck.extract.headers.clang.constraints import FunctionConstraintIndex
 from abicheck.extract.headers.clang.locations import materialize_locations
+from abicheck.model.header_surface_inputs import ExportTable
 
 _CONCEPTS = """
 namespace a { template <class T> concept C = sizeof(T) > 1; }
@@ -188,8 +189,7 @@ def _identity_by_chain(
 
         functions = fmod.parse_functions(
             parser._functions,
-            exported_dynamic=set(),
-            exported_static=set(),
+            exports=ExportTable(),
             virtual_mangled_names=frozenset(),
             target_triple=None,
             default_value=lambda _p: None,

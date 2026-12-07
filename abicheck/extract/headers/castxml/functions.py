@@ -37,11 +37,11 @@ from __future__ import annotations
 import re
 from xml.etree.ElementTree import Element
 
-from ....model import AccessLevel, Fact, Function, Param, Visibility
-from ....model.export_index import ExportMatch
+from ....model import AccessLevel, Fact, Function, Param
+from ....model.header_surface_inputs import ExportLookup
 from ....model.identity import entity_id_for_function
 from ....model.source_contract_evidence import CASTXML_CONVERSION_SPECIFIER
-from ...surface_fact_producers import header_ast_surface_facts
+from ...header_binding import bind_export
 from ..member_kind import castxml_member_kind
 from .abi_fundamental import castxml_type_abi_fact
 from .callback_noexcept import callback_parameter_evidence
@@ -61,11 +61,9 @@ from .location import (
     decl_is_system_dependency,
     deprecation_marker as _deprecation_marker,
     enclosing_class_qualified_name,
-    export_match,
     is_builtin_element,
     qualified_name,
     source_line_has_explicit,
-    visibility,
 )
 from .names import (
     SYNTHETIC_CTOR_KEY_PREFIX,
@@ -128,66 +126,6 @@ def build_hidden_friend_ids(ctx: CastxmlParserContext) -> dict[str, str]:
                 owner_by_id[fid] = owner_name
                 owner_is_public_by_id[fid] = is_public
     return owner_by_id
-
-
-def ctor_or_dtor_visibility(
-    ctx: CastxmlParserContext,
-    raw_mangled: str,
-    name: str,
-    access: AccessLevel,
-    is_deleted: bool,
-    is_artificial: bool,
-) -> Visibility:
-    """Visibility for a Constructor or Destructor element, with a
-    source-access fallback.
-
-    ``visibility()`` is an ELF-symbol-table lookup: it needs a real
-    mangled name to check. When castxml omits the mangled name for a
-    user-declared, overloaded constructor (a documented castxml gap —
-    see :func:`function_mangled_name`'s synthesis comment), the ELF
-    lookup can never match *any* overload of that constructor — the
-    class's bare name never appears as its own exported symbol (Itanium
-    mangling always applies to constructors), so every such overload
-    would silently classify HIDDEN regardless of whether it is genuinely
-    callable from outside the library. That hid both a removed public
-    constructor overload (case78: FUNC_REMOVED never fired for
-    ``task_arena(attach_mode_t)``) and an added one (case111: FUNC_ADDED
-    never fired for the new ``std::function<int()>`` overload) behind
-    ``public_functions()``'s PUBLIC/ELF_ONLY filter.
-
-    castxml ALSO omits the mangled name for every ``<Destructor>``
-    (never just user-declared/overloaded ones — a class has at most one
-    destructor, so there's no overload-collision risk the way there is
-    for constructors), so the exact same problem applies there: a
-    removed or added virtual destructor would silently classify HIDDEN
-    (Phase 2 castxml↔clang parity gate, PR #582 — discovered by
-    comparing real castxml/clang dumps of a multiple/virtual-inheritance
-    hierarchy: clang correctly reports a base's virtual destructor as
-    PUBLIC while castxml reported it HIDDEN).
-
-    Falls back to the real ELF lookup first (it stays authoritative
-    whenever it can actually resolve something); only when that lookup
-    has no mangled name to work with does a public, non-deleted,
-    **user-declared** (``is_artificial`` false) constructor/destructor
-    default to PUBLIC — the same "declared public in a public header,
-    without contrary evidence" principle already used for source-graph
-    public-surface classification
-    (:data:`abicheck.model.source_graph_query.PUBLIC_VISIBILITIES`).
-    Compiler-generated implicit constructors/destructors (marked
-    ``artificial="1"``) are excluded: they have no source declaration of
-    their own to compare across versions, so promoting them would treat
-    every trivial aggregate's synthesized ctor/dtor as a churny "added"/
-    "removed" API surface instead of staying silent like the clang
-    header backend already does for them.
-    """
-    resolved = visibility(ctx, raw_mangled, name)
-    if raw_mangled:
-        return resolved  # a real name was checked — trust a negative too
-    if resolved is not Visibility.HIDDEN:
-        return resolved  # matched via the bare name (e.g. C linkage)
-    if access == AccessLevel.PUBLIC and not is_deleted and not is_artificial:
-        return Visibility.PUBLIC
-    return Visibility.HIDDEN
 
 
 def _decl_scope(ctx: CastxmlParserContext, el: Element) -> str:
@@ -596,53 +534,30 @@ def parse_function_element(
     )
     access = access_level(el)
     is_deleted = el.get("deleted") == "1"
-    visibility_ = (
-        ctor_or_dtor_visibility(
-            ctx, raw_mangled, name, access, is_deleted, el.get("artificial") == "1"
-        )
-        if el.tag in ("Constructor", "Destructor")
-        else visibility(ctx, raw_mangled, name)
+    # ADR-097: the export-dependent annotation is one shared rule over what
+    # the header says (``extract/header_binding.py``). castxml omits the
+    # mangled name of every destructor and of some overloaded constructors;
+    # such a member cannot be looked up, and a user-declared public one is
+    # public on header evidence: a user-declared (not ``artificial``), public,
+    # non-deleted one, without contrary evidence. Before this fallback, a
+    # removed or added constructor overload (case78, case111) and a virtual
+    # destructor (castxml/clang parity gate, #582) read HIDDEN and vanished
+    # from the public surface. Compiler-generated members stay hidden: they
+    # have no declaration of their own to compare.
+    unnamed_special = el.tag in ("Constructor", "Destructor") and not raw_mangled
+    lookup = ExportLookup(
+        candidates=(raw_mangled,) if raw_mangled else (),
+        bare_name=name,
+        linker_spelling=mangled,
+        public_without_export=unnamed_special
+        and access == AccessLevel.PUBLIC
+        and not is_deleted
+        and el.get("artificial") != "1",
+        looked_up=not unnamed_special,
     )
-    # The export half of that answer, kept as its own fact (see
-    # ``model/surface_facts.py``): ``None`` when nothing was looked up --
-    # a header-only dump has no export table at all, and the ctor/dtor
-    # fallback above promotes to PUBLIC precisely when castxml gave it no
-    # mangled name to look up. "Not looked up" must stay distinguishable
-    # from "looked up and absent", which is what let a lost export read
-    # as a lost declaration.
-    exported_: ExportMatch | None
-    judged_public_ = False
-    if ctx.no_binary_evidence or (
-        el.tag in ("Constructor", "Destructor") and not raw_mangled
-    ):
-        exported_ = None
-    else:
-        # Derived from the **raw lookup**, never from `visibility_`. For an
-        # ordinary function the two agree, but `ctor_or_dtor_visibility` can
-        # promote to PUBLIC on access-level grounds while the lookup found no
-        # symbol -- reading the resolved value there would record an export
-        # that does not exist, the same mistake the DWARF `DW_AT_deleted`
-        # path made (Codex review) in the opposite direction.
-        #
-        # A `.symtab`-only symbol counts as export evidence, matching what
-        # the legacy `Visibility` bridge derives for `ELF_ONLY` and what
-        # `_EXPORTED_VISIBILITIES` meant before the split. The two must
-        # agree, or the same static-only symbol reads as exported from a
-        # pre-v46 snapshot and unexported from a fresh one -- exactly the
-        # vintage-dependent divergence this split exists to remove
-        # (CodeRabbit review).
-        #
-        # Tiered (ADR-063, 2026-09-24 note): the same first-match order as
-        # `visibility()`, so "not ABSENT" is exactly its PUBLIC/ELF_ONLY, but
-        # a `.symtab`-only or bare-name hit is recorded as its own PARTIAL
-        # state instead of the dynamic-export match the `exports` join makes.
-        exported_ = export_match(ctx, raw_mangled, name, mangled)
-        # The promotion itself is a *contract* judgement, so record it as
-        # one rather than leaving (b) unknown beside a confirmed-absent (c)
-        # -- which is what made `in_public_surface` answer False.
-        judged_public_ = (
-            visibility_ is Visibility.PUBLIC and exported_ is ExportMatch.ABSENT
-        )
+    bound = bind_export(lookup, ctx.exports)
+    ctx.last_export_lookup = lookup
+    visibility_ = bound.visibility
 
     # Hoisted so the identity constructor is handed the identical values
     # the model object records, rather than a second, independently
@@ -671,9 +586,7 @@ def parse_function_element(
         return_by_value_fact=castxml_return_by_value_fact(ctx, ret_id),
         params=params,
         visibility=visibility_,
-        **header_ast_surface_facts(
-            exported=exported_, judged_public=judged_public_, producer="castxml"
-        ),
+        **bound.surface_facts("castxml"),
         is_virtual=is_virtual,
         is_noexcept=bool(noexcept),
         is_noexcept_fact=(
@@ -780,9 +693,12 @@ def parse_functions(ctx: CastxmlParserContext) -> list[Function]:
     parsed: list[tuple[Element, Function]] = []
     hidden_friend_owner_by_id = build_hidden_friend_ids(ctx)
     for el in ctx.function_els:
+        ctx.last_export_lookup = None
         func = parse_function_element(ctx, el, hidden_friend_owner_by_id)
         if func is not None:
             parsed.append((el, func))
+            if ctx.last_export_lookup is not None:
+                ctx.export_lookups[id(func)] = ctx.last_export_lookup
     # System headers declare some entities twice under one key (glibc's cv
     # overloads, libstdc++'s copy ctor + same-signature converting template);
     # keep one record instead of handing the index a duplicate.

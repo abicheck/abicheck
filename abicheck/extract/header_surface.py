@@ -166,3 +166,50 @@ def _normalized(parser: Any, producer: str) -> HeaderAstFields:
     return replace(
         fields, semantic_ir=_normalize_header_ast_fields(fields, producer=producer)
     )
+
+
+def rebind_annotations(
+    fields: HeaderAstFields, exports: ExportTable, producer: str
+) -> HeaderAstFields:
+    """*fields* with every recorded declaration's export-dependent annotation
+    (ADR-097 "A": ``visibility``, the export and contract facts) re-decided
+    for *exports* by the shared rule, without touching the AST.
+
+    Spellings (ADR-097 "B") are not re-decided here: a declaration whose
+    linker spelling depends on the export table still needs the re-parse
+    ``bind()`` does until migration step 3.
+    """
+    from .header_binding import bind_export
+
+    def rebound(
+        declarations: tuple[Any, ...], lookups: tuple[Any, ...]
+    ) -> tuple[Any, ...]:
+        out = []
+        for declaration, lookup in zip(declarations, lookups, strict=False):
+            if lookup is None:
+                out.append(declaration)
+                continue
+            bound = bind_export(lookup, exports)
+            # The producer that recorded the facts: castxml's restored
+            # deleted comparisons are clang-produced.
+            recorded = getattr(declaration.binary_exported_fact, "producer", None)
+            facts = bound.surface_facts(recorded or producer)
+            out.append(
+                replace(
+                    declaration,
+                    visibility=bound.visibility,
+                    in_public_contract_fact=facts["in_public_contract_fact"],
+                    binary_exported_fact=facts["binary_exported_fact"],
+                )
+            )
+        out.extend(declarations[len(out) :])
+        return tuple(out)
+
+    out = replace(
+        fields,
+        functions=rebound(fields.functions, fields.function_export_lookups),
+        variables=rebound(fields.variables, fields.variable_export_lookups),
+    )
+    return replace(
+        out, semantic_ir=_normalize_header_ast_fields(out, producer=producer)
+    )

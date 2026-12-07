@@ -31,7 +31,8 @@ from typing import Any
 from xml.etree.ElementTree import Element
 
 from ....model import AccessLevel, ScopeOrigin, Visibility
-from ....model.export_index import ExportMatch, match_export
+from ....model.export_index import ExportMatch
+from ....model.header_surface_inputs import ExportLookup
 from ....name_classification import strip_anonymous_type_location
 from ...castxml_header_compat import PREAMBLE_FILENAME
 from ...declaration_provenance import (
@@ -328,37 +329,14 @@ def _beside_a_public_header(ctx: CastxmlParserContext, header: str) -> bool:
 
 
 def visibility(ctx: CastxmlParserContext, mangled: str, name: str = "") -> Visibility:
-    """Determine visibility based on ELF symbol tables.
+    """The export-table visibility of a declaration castxml spelled *mangled*:
+    the shared binding rule (``extract/header_binding.py``, ADR-097) with no
+    header-evidence fallback."""
+    from ...header_binding import export_visibility
 
-    Read by more than one entity kind's parsing (functions, variables
-    today) — see :func:`qualified_name` above for why this lives here
-    rather than in one entity module.
-
-    ``ctx.no_binary_evidence`` (workstream F S1, "Header-only comparison"):
-    when true, *neither* export set was ever populated -- there is no
-    binary at all to have exported anything from, so "not found in either
-    set" carries none of the meaning it does for an ordinary binary dump
-    (a genuine unexported/internal declaration). Falls back to PUBLIC in
-    that case instead of HIDDEN -- the identical "declared public in a
-    public header, without contrary evidence" principle
-    :func:`_variable_visibility`/:func:`ctor_or_dtor_visibility`
-    (``dumper_castxml.py``) already apply for their own no-symbol-emitted
-    fallback cases. Unreachable for any snapshot with real ELF/PE/Mach-O
-    evidence: ``ctx.no_binary_evidence`` is only ever set by the header-only
-    dump path (``header_only_dump.build_header_only_snapshot``), never by
-    an ordinary binary dump -- see ``CastxmlParserContext``'s own docstring.
-    """
-    if mangled and mangled in ctx.exported_dynamic:
-        return Visibility.PUBLIC
-    if name and name in ctx.exported_dynamic:
-        return Visibility.PUBLIC
-    if mangled and mangled in ctx.exported_static:
-        return Visibility.ELF_ONLY
-    if name and name in ctx.exported_static:
-        return Visibility.ELF_ONLY
-    if ctx.no_binary_evidence:
-        return Visibility.PUBLIC
-    return Visibility.HIDDEN
+    return export_visibility(
+        ExportLookup((mangled,) if mangled else (), name), ctx.exports
+    )
 
 
 def export_match(
@@ -366,31 +344,15 @@ def export_match(
     mangled: str,
     name: str = "",
     linker_spelling: str | None = None,
-) -> ExportMatch:
-    """The tiered export lookup behind :func:`visibility`'s export half.
+) -> ExportMatch | None:
+    """The tiered export lookup of the shared binding rule: ``None`` for a
+    header-only dump. *linker_spelling* is the spelling the declaration is
+    recorded under when a C-linkage rewrite made it differ from *mangled*;
+    its bare-name hit is then that spelling's own hit."""
+    from ...header_binding import bind_export
 
-    Same tables, same first-match order as :func:`visibility` -- so
-    "anything but ``ABSENT``" is exactly its ``PUBLIC``/``ELF_ONLY`` -- but
-    through the one shared primitive
-    (:func:`~abicheck.model.export_index.match_export`), so a ``.symtab``-only
-    hit or a bare-name hit for a mangled declaration is recorded as such
-    rather than as the dynamic-export match the ``exports`` join makes.
-
-    *linker_spelling*: the spelling the declaration is finally recorded
-    under (``Function.mangled``/``Variable.mangled``), when a rewrite made it
-    differ from the raw *mangled* castxml emitted -- a C-linkage entity whose
-    pseudo-Itanium ``mangled`` was rewritten to its bare name. Its bare-name
-    hit then *is* its linker spelling's hit, which is what the join sees.
-    """
-    match = match_export(
-        (mangled,),
-        name,
-        dynamic=ctx.exported_dynamic,
-        static=ctx.exported_static,
-    )
-    if match is ExportMatch.NAME_ALIAS and linker_spelling == name:
-        return ExportMatch.DYNAMIC
-    return match
+    lookup = ExportLookup((mangled,) if mangled else (), name, linker_spelling)
+    return bind_export(lookup, ctx.exports).exported
 
 
 def access_level(el: Element) -> AccessLevel:

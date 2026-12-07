@@ -5,7 +5,10 @@
 implemented: `ParseClass`/`ExportTable` (`model/header_surface_inputs.py`),
 `observe()`/`bind()` as an identity seam (`extract/header_surface.py`) and
 the D4 equivalence harness (`tests/test_header_surface_equivalence.py`).
-Steps 2–7 are open.
+Step 2 is implemented: the A decisions are one rule
+(`extract/header_binding.py` `bind_export` over a recorded `ExportLookup`),
+used by both backends, and `rebind_annotations()` re-decides them from a
+neutral surface under the harness. Steps 3–7 are open.
 Builds on ADR-061 (responsibility packages), ADR-063 (one model, any
 cardinality) and ADR-067 (record before disposing).
 

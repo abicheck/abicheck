@@ -48,6 +48,7 @@ from typing import Any, Protocol, cast
 from ..model import EnumType, Function, RecordType, Variable
 from ..model.abi_fundamental import AbiFundamental
 from ..model.fact import Fact
+from ..model.header_surface_inputs import ExportLookup
 from ..model.identity import EntityId
 from ..model.lambda_call_kinds import legacy_static_flags
 from ..model.semantic_ir import SemanticIR
@@ -182,6 +183,24 @@ class HeaderAstFields(ClangAstTables):
     typedef_abi_facts: dict[str, Fact[AbiFundamental]] = field(
         default_factory=dict, kw_only=True
     )
+    #: ADR-097: what binding reads for each function/variable, aligned with
+    #: ``functions``/``variables`` (``None`` where the parser recorded none;
+    #: empty for a producer that records none at all).
+    function_export_lookups: tuple[ExportLookup | None, ...] = field(
+        default=(), kw_only=True
+    )
+    variable_export_lookups: tuple[ExportLookup | None, ...] = field(
+        default=(), kw_only=True
+    )
+
+
+def _export_lookups(
+    parser: object, declarations: tuple[Function, ...] | tuple[Variable, ...]
+) -> tuple[ExportLookup | None, ...]:
+    recorded = getattr(parser, "export_lookups", None)
+    if not isinstance(recorded, dict):
+        return ()
+    return tuple(recorded.get(id(d)) for d in declarations)
 
 
 def _std_reexports(parser: object, producer: str) -> dict[str, str] | None:
@@ -474,6 +493,8 @@ def _parse_header_ast_legacy(
             else getattr(parser, "parse_nested_callable_alias_signatures", dict)()
         ),
         typedef_abi_facts=parser.parse_typedef_abi_facts(),
+        function_export_lookups=_export_lookups(parser, functions),
+        variable_export_lookups=_export_lookups(parser, variables),
         constant_entity_ids=constant_entity_ids,
         # Replaced before this private intermediate leaves this module.
         semantic_ir=SemanticIR(),
