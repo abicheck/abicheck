@@ -60,6 +60,32 @@ inline Stream make_kernel_stream(Handler &h, unsigned total, unsigned per_item) 
 }
 """
 
+_BUFFER_ACCESSOR = """namespace sycl { inline namespace _V1 {
+namespace access {
+enum class mode : int;
+enum class target : int;
+enum class placeholder : int;
+}
+template <class T, int D, access::mode M, access::target G, access::placeholder P,
+          class Properties> class accessor;
+}}
+template <class T, sycl::access::target Target, sycl::access::placeholder Placeholder,
+          class Properties>
+inline T first_buffer_element(sycl::accessor<T, 1, static_cast<sycl::access::mode>(ACCESS_MODE),
+                                             Target, Placeholder, Properties> values) {
+    return values[0];
+}
+"""
+
+_LOCAL_ACCESSOR = """namespace sycl { inline namespace _V1 {
+template <class T, int D> class local_accessor;
+}}
+template <class T>
+inline unsigned local_extent(sycl::local_accessor<T, RANK> values) {
+    return static_cast<unsigned>(values.size());
+}
+"""
+
 # Use the DPC++ enum values with forward declarations so this fixture's
 # public AST stays small. The client instantiates it with the SDK's types.
 _MULTI_PTR_DECL = """namespace sycl { inline namespace _V1 {
@@ -352,6 +378,43 @@ void report(sycl::queue &q) {
             "make_kernel_stream<sycl::stream>(h, 1024)",
         ),
     ),
+    SyclHeaderEdit(
+        "buffer_accessor_mode_changed",
+        "first_buffer_element",
+        _BUFFER_ACCESSOR.replace("ACCESS_MODE", "1024"),  # read
+        _BUFFER_ACCESSOR.replace("ACCESS_MODE", "1026"),  # read_write
+        """
+void fetch(sycl::queue &q, sycl::buffer<int, 1> &buffer, int *out) {
+    q.submit([&](sycl::handler &h) {
+        sycl::accessor<int, 1, sycl::access_mode::read> values(buffer, h);
+        h.single_task([=] { *out = first_buffer_element(values); });
+    });
+}
+""",
+        (_PARAMS, _TEMPLATE_PARAM),
+        ("sycl::access_mode::read>", "sycl::access_mode::read_write>"),
+    ),
+    SyclHeaderEdit(
+        "local_accessor_rank_changed",
+        "local_extent",
+        _LOCAL_ACCESSOR.replace("RANK", "1"),
+        _LOCAL_ACCESSOR.replace("RANK", "2"),
+        """
+void extent(sycl::queue &q, unsigned *out) {
+    q.submit([&](sycl::handler &h) {
+        sycl::local_accessor<int, 1> values(sycl::range<1>(2), h);
+        h.parallel_for(sycl::nd_range<1>(1, 1), [=](sycl::nd_item<1>) {
+            *out = local_extent(values);
+        });
+    });
+}
+""",
+        (_PARAMS, _TEMPLATE_PARAM),
+        (
+            "sycl::local_accessor<int, 1> values(sycl::range<1>(2), h)",
+            "sycl::local_accessor<int, 2> values(sycl::range<2>(1, 2), h)",
+        ),
+    ),
 )
 
 
@@ -399,22 +462,55 @@ _ACPP_DATA_TYPES = {
     "vec_parameter_width_changed": _ACPP_VEC,
 }
 
-ACPP_HEADER_EDITS = tuple(
-    replace(
-        edit,
-        old=_acpp_multi_ptr_header(edit.old, 1, 0),  # global_space
-        new=_acpp_multi_ptr_header(edit.new, *_ACPP_MULTI_PTR_SPACES[edit.name]),
+_ACPP_BUFFER_ACCESSOR = _acpp_header("""namespace sycl { inline namespace _V1 {
+enum class access_mode : int;
+enum class target : int;
+enum class accessor_variant : int;
+template <class T, int D, access_mode M, target G, accessor_variant P> class accessor;
+}}
+template <class T, sycl::target Target, sycl::accessor_variant Placeholder>
+inline T first_buffer_element(sycl::accessor<T, 1, static_cast<sycl::access_mode>(ACCESS_MODE),
+                                             Target, Placeholder> values) {
+    return values[0];
+}
+""")
+_ACPP_ACCESSORS = {
+    "buffer_accessor_mode_changed": (
+        _ACPP_BUFFER_ACCESSOR.replace("ACCESS_MODE", "0"),  # read
+        _ACPP_BUFFER_ACCESSOR.replace("ACCESS_MODE", "2"),  # read_write
+    ),
+    "local_accessor_rank_changed": (
+        _acpp_header(_LOCAL_ACCESSOR).replace("RANK", "1"),
+        _acpp_header(_LOCAL_ACCESSOR).replace("RANK", "2"),
+    ),
+}
+
+ACPP_HEADER_EDITS = (
+    tuple(
+        replace(
+            edit,
+            old=_acpp_multi_ptr_header(edit.old, 1, 0),  # global_space
+            new=_acpp_multi_ptr_header(edit.new, *_ACPP_MULTI_PTR_SPACES[edit.name]),
+        )
+        for edit in HEADER_EDITS
+        if edit.name in _ACPP_MULTI_PTR_SPACES
     )
-    for edit in HEADER_EDITS
-    if edit.name in _ACPP_MULTI_PTR_SPACES
-) + tuple(
-    replace(
-        edit,
-        old=_ACPP_DATA_TYPES[edit.name].replace("WIDTH", "4"),
-        new=_ACPP_DATA_TYPES[edit.name].replace("WIDTH", "8"),
+    + tuple(
+        replace(
+            edit,
+            old=_ACPP_DATA_TYPES[edit.name].replace("WIDTH", "4"),
+            new=_ACPP_DATA_TYPES[edit.name].replace("WIDTH", "8"),
+        )
+        for edit in HEADER_EDITS
+        if edit.name in _ACPP_DATA_TYPES
     )
-    for edit in HEADER_EDITS
-    if edit.name in _ACPP_DATA_TYPES
+    + tuple(
+        replace(
+            edit, old=_ACPP_ACCESSORS[edit.name][0], new=_ACPP_ACCESSORS[edit.name][1]
+        )
+        for edit in HEADER_EDITS
+        if edit.name in _ACPP_ACCESSORS
+    )
 )
 
 

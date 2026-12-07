@@ -140,8 +140,8 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Programming interface, backends, headers, and namespaces | Host, generic device, CPU AOT, and Intel GPU AOT macro/body edits with real frontend replay at L4 | Standard and backend feature-macro withdrawal, deprecated header and namespace spellings, additional targets and portable extension macros |
 | Common interfaces, properties, and information queries | DPC++ builds expose a changed OpenCL handle type at L2 | Reference and by-value contracts, property removal and incompatibility, and changed descriptor return types |
 | Runtime classes | DPC++ `queue` overload withdrawal at L2. A real event-dependent USM copy wrapper loses its event parameter at L2 | Platform enumeration, device selectors and aspects, context compatibility, queue properties, event status and profiling |
-| Data access and storage | L2 `multi_ptr` changes of parameter and return address space. The parameter witness uses a real local accessor | Address-space conversions and decoration, host allocation, buffer requirements, accessor modes and targets, image and sampler types, shared host memory and synchronization |
-| Unified shared memory | L2 compile witness for withdrawal of an event dependency | Allocation kinds, allocation capabilities, pointer queries, and memory lifetime across queue and context boundaries |
+| Data access and storage | L2 `multi_ptr` address spaces, buffer accessor mode, and local accessor rank. L0 direct launch checks for local-accessor captures | Address-space conversions and decoration, host allocation, buffer requirements, additional accessor modes and targets, image and sampler types, shared host memory and synchronization |
+| Unified shared memory | L2 compile witness for withdrawal of an event dependency. OpenCL CPU clients query the allocation kind and owning device after a default-argument change | Allocation capabilities, device-only allocation contracts, and memory lifetime across queue and context boundaries |
 | Parallelism, command groups, and handler | L2 compile witness for reduction identity. L0 launch witnesses for work-group size and rank and named kernel lookup | Range and item types and dimension changes, reducer types and initialization, command dependencies, hierarchical kernels, and handler overloads |
 | Specialization constants | L0 DPC++ snapshots for changed size, default changes scoped to a target or registered image, and removal from a named kernel's input bundle. OpenCL CPU clients observe the default at launch and can set a constant through the bundle | Additional types and constant identities within a single image or across alternate images with the same registered kernels |
 | Host tasks | L2 and frozen-client witnesses for removal of an `interop_handle` callback parameter. The host task follows a device event and queries its native OpenCL queue | Dependency changes, backend changes, and accessor requirements |
@@ -183,6 +183,10 @@ in different `spir64` images. The old client observes 1 and 7. The updated
 library produces 5 and 7. The live and stored findings identify only the
 registered image whose default changed. When separate constants share a
 spelling within one image, the reader leaves that default unknown.
+With DPC++ device code splitting disabled, the same two kernels share one
+SPIR-V module. Its entry points still use separate `SpecId` values. The old
+and new client results remain 1 and 7 versus 5 and 7. The checker still needs
+to associate each specialization ID with its kernel in that common image.
 
 The packaging cases compare real linked libraries from DPC++. Compression
 changes the packaging of `spir64` and preserves the client result. Removing
@@ -208,6 +212,19 @@ stays the same while the checker reports the header API break. The Khronos
 CTS at `9cdbac28` passes `marray<int, N>` alignment, constructor, and member
 tests and the `stream` category on DPC++ with OpenCL CPU. The vector deduction
 guide case passes on both DPC++ and AdaptiveCpp.
+
+The accessor header cases match real DPC++ and AdaptiveCpp device accessors.
+Changing a local accessor's rank with the same element count preserves the
+SPIR-V argument list and the old client's direct kernel launch. Replacing
+the local allocation with a global USM pointer changes the argument address
+space. The checker reports the ABI change for the named kernel, and OpenCL
+rejects the old launch.
+
+The USM allocation case changes a public default argument from shared to
+host allocation. The checker reports the default change and preserves a
+compatible ABI verdict. On the new library the old binary still obtains
+shared memory. A rebuilt client obtains host memory. Both check the
+allocation kind and the owning device through the allocation's context.
 
 The Intel GPU AOT edit builds PVC and BMG images with `ocloc`. Widening a
 named kernel's scalar capture from 32 to 64 bits gives one finding for each

@@ -719,7 +719,8 @@
     "param_default_value_changed": [
       "catalog:case32_param_defaults",
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "param_default_value_removed": [
       "catalog:case123_default_argument_removed",

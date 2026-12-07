@@ -156,6 +156,14 @@ void sibling_default(sycl::queue &q, float *p) {
 }
 """
 )
+_USM_ALLOCATION_CHECK = """
+    auto *sample = allocate_samples(q);
+    if (!sample) return 2;
+    auto kind = sycl::get_pointer_type(sample, q.get_context());
+    auto device = sycl::get_pointer_device(sample, q.get_context());
+    sycl::free(sample, q);
+    if (kind != sycl::usm::alloc::EXPECTED_KIND || device != q.get_device()) return 3;
+"""
 
 _DG = (
     "namespace sycl_ext = sycl::ext::oneapi::experimental;\n"
@@ -230,6 +238,19 @@ _LAUNCH_REDUCE_WITH_GROUP = (
       h.parallel_for(sycl::nd_range<1>(64, {size}), kernel);
     }}).wait_and_throw();
     if (p[0] != 4.0f) return 3;
+"""
+)
+_LAUNCH_REDUCE_WITH_LOCAL_ACCESSOR = (
+    _GET_REDUCE_KERNEL.format()
+    + """
+    p[0] = 0;
+    q.submit([&](sycl::handler &h) {
+      sycl::local_accessor<int, 1> local(sycl::range<1>(2), h);
+      h.set_arg(0, p);
+      h.set_arg(1, local);
+      h.parallel_for(sycl::nd_range<1>(64, 2), kernel);
+    }).wait_and_throw();
+    if (p[0] != 2) return 3;
 """
 )
 _ARGUMENT_KIND = "sycl_kernel_argument_abi_changed"
@@ -312,6 +333,43 @@ def _captured_argument(
     )
 
 
+def _local_accessor_capture(rank: int) -> dict[str, str]:
+    shape, element = ("2", "local") if rank == 1 else ("1, 2", "local[0]")
+    return {
+        "reduce": f"""class sy_reduce;
+void reduce(queue &q, float *p) {{
+  q.submit([&](handler &h) {{
+    local_accessor<int, {rank}> local(range<{rank}>({shape}), h);
+    h.parallel_for<sy_reduce>(nd_range<1>(64, 2), [p, local](nd_item<1> it) {{
+      int l = it.get_local_id(0);
+      {element}[l] = l + 1;
+      group_barrier(it.get_group());
+      p[it.get_global_id(0)] = {element}[1 - l];
+    }});
+  }}).wait_and_throw();
+}}
+"""
+    }
+
+
+_GLOBAL_SCRATCH_REDUCE = """class sy_reduce;
+void reduce(queue &q, float *p) {
+  auto *scratch = sycl::malloc_shared<int>(64, q);
+  if (!scratch) throw exception(make_error_code(errc::memory_allocation));
+  q.submit([&](handler &h) {
+    h.parallel_for<sy_reduce>(nd_range<1>(64, 2), [p, scratch](nd_item<1> it) {
+      int l = it.get_local_id(0);
+      int base = it.get_group(0) * 2;
+      scratch[base + l] = l + 1;
+      group_barrier(it.get_group());
+      p[it.get_global_id(0)] = scratch[base + 1 - l];
+    });
+  }).wait_and_throw();
+  sycl::free(scratch, q);
+}
+"""
+
+
 @dataclass(frozen=True)
 class SyclEdit:
     """One edit: the fields it changes on each side and its ground truth."""
@@ -346,6 +404,8 @@ class SyclEdit:
     new_flags: tuple[str, ...] | None = None
     #: Unchanged translation units linked into both libraries.
     extra_sources: dict[str, str] = field(default_factory=dict)
+    #: Assertions for a consumer rebuilt with the new headers and library.
+    rebuilt_consumer_check: str | None = None
 
     def unavailable(self, toolchain: SyclToolchain) -> str | None:
         if reason := toolchain.available():
@@ -385,6 +445,20 @@ def _interop(native: str, obj: str) -> dict[str, str]:
         "api": decl,
         "extra": _EXPORT + f"\n{native} sy_native(queue &q) "
         f"{{ return get_native<backend::opencl>({obj}); }}",
+    }
+
+
+def _usm_default_allocation(kind: int) -> dict[str, str]:
+    return {
+        "api": "namespace sycl { inline namespace _V1 { namespace usm { enum class alloc : int; }}}\n"
+        "float *allocate_samples(sycl::queue &q, sycl::usm::alloc kind = "
+        f"static_cast<sycl::usm::alloc>({kind}));",
+        "extra": _EXPORT
+        + """
+float *allocate_samples(queue &q, sycl::usm::alloc kind) {
+  return sycl::malloc<float>(1, q, kind);
+}
+""",
     }
 
 
@@ -823,6 +897,56 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         also=frozenset({"func_return_changed"}),
     ),
     SyclEdit(
+        "usm_default_allocation_kind_changed",
+        _usm_default_allocation(2),  # shared
+        _usm_default_allocation(0),  # host
+        "old binaries retain the original USM allocation kind baked in at the call site",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        headers=True,
+        also=frozenset({"param_default_value_changed"}),
+        consumer="runs",
+        consumer_check=_USM_ALLOCATION_CHECK.replace("EXPECTED_KIND", "shared"),
+        rebuilt_consumer_check=_USM_ALLOCATION_CHECK.replace("EXPECTED_KIND", "host"),
+    ),
+    SyclEdit(
+        "local_accessor_capture_rank_changed",
+        _local_accessor_capture(1),
+        _local_accessor_capture(2),
+        "the same number of local elements still uses the same kernel argument ABI",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        flags=("-fsycl-targets=spir64",),
+        consumer="runs",
+        consumer_check=_LAUNCH_REDUCE_WITH_LOCAL_ACCESSOR,
+        image_changes={_ARGUMENT_KIND: frozenset()},
+    ),
+    SyclEdit(
+        "local_accessor_capture_became_global_usm",
+        _local_accessor_capture(1),
+        {"reduce": _GLOBAL_SCRATCH_REDUCE},
+        "the kernel now expects a global USM pointer where the client sets a local allocation",
+        frozenset({_ARGUMENT_KIND}),
+        flags=("-fsycl-targets=spir64",),
+        consumer="fails",
+        consumer_check=_LAUNCH_REDUCE_WITH_LOCAL_ACCESSOR,
+        consumer_error="INVALID_KERNEL_ARGUMENT",
+        image_changes={
+            _ARGUMENT_KIND: frozenset(
+                {
+                    (
+                        "_ZTS9sy_reduce",
+                        "spir64",
+                        "(ptr64[5], ptr64[4])",
+                        "(ptr64[5], ptr64[5])",
+                    )
+                }
+            ),
+        },
+    ),
+    SyclEdit(
         "host_task_interop_callback_removed",
         _host_task(interop=True),
         _host_task(interop=False),
@@ -1034,8 +1158,17 @@ def run_consumer(
     broken build) the answer is ``baseline-fails``, never an edit's failure.
     """
     old, new = old.resolve(), new.resolve()
+    exe = _build_consumer(old, flags, toolchain, check)
+    if _run(exe, old, toolchain) != "runs":
+        return "baseline-fails"
+    return _run(exe, new, toolchain, expected_error=expected_error)
+
+
+def _build_consumer(
+    directory: Path, flags: tuple[str, ...], toolchain: SyclToolchain, check: str
+) -> Path:
     imports = DEPS in flags
-    src = old / "consumer.cpp"
+    src = directory / "consumer.cpp"
     src.write_text(
         _CONSUMER.format(
             import_decl=_IMPORT_DECL if imports else "",
@@ -1043,14 +1176,12 @@ def run_consumer(
             check=check,
         )
     )
-    exe = old / "consumer"
+    exe = directory / "consumer"
     _compile(
-        toolchain.command(*flags, str(src), f"-L{old}", "-lsy", "-o", str(exe)),
-        old,
+        toolchain.command(*flags, str(src), f"-L{directory}", "-lsy", "-o", str(exe)),
+        directory,
     )
-    if _run(exe, old, toolchain) != "runs":
-        return "baseline-fails"
-    return _run(exe, new, toolchain, expected_error=expected_error)
+    return exe
 
 
 @dataclass
@@ -1144,6 +1275,11 @@ def judge(
         )
         if ran != edit.consumer:
             problems.append(f"consumer {ran}, expected {edit.consumer}")
+    if execute and edit.rebuilt_consumer_check is not None:
+        new = root / "new"
+        exe = _build_consumer(new, new_flags, toolchain, edit.rebuilt_consumer_check)
+        if _run(exe, new, toolchain) != "runs":
+            problems.append("rebuilt consumer did not run with the replacement library")
     record(
         toolchain,
         edit.name,
