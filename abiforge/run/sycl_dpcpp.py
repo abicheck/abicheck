@@ -1425,21 +1425,24 @@ namespace {{ constexpr sycl::specialization_id<Sample> local_default{{Sample{{{}
 """
 
 
-def _vector_specialization_fields(first: int, second: int) -> dict[str, str]:
+def _vector_specialization_fields(
+    first: int, second: int, *, runtime_index: bool = False
+) -> dict[str, str]:
+    index = "static_cast<int>(p[2]) & 1" if runtime_index else "1"
     return {
         "api": "void sibling_default(sycl::queue &, float *);",
         "globals": _VECTOR_SPECIALIZATION.format(first, second),
         "reduce": """class sy_reduce;
 void reduce(queue &q, float *p) {
   q.single_task<sy_reduce>([=](kernel_handler h) {
-    p[0] = h.get_specialization_constant<local_default>()[1];
+    p[0] = h.get_specialization_constant<local_default>()[LANE];
   }).wait_and_throw();
 }
-""",
+""".replace("LANE", index),
     }
 
 
-def _vector_specialization_edits() -> tuple[SyclEdit, SyclEdit]:
+def _vector_specialization_edits() -> tuple[SyclEdit, SyclEdit, SyclEdit]:
     sibling = (
         '#include <sycl/sycl.hpp>\n#include "api.h"\n'
         + _VECTOR_SPECIALIZATION.format(4, 7)
@@ -1497,7 +1500,41 @@ void sibling_default(sycl::queue &q, float *p) {
         consumer_error="",
         image_changes={_SPEC_DEFAULT_KIND: frozenset()},
     )
-    return selected, unused
+    dynamic = replace(
+        selected,
+        name="same_image_runtime_indexed_spec_constant_default_changed",
+        old=_vector_specialization_fields(1, 3, runtime_index=True),
+        new=_vector_specialization_fields(1, 5, runtime_index=True),
+        why="the old client chooses both lanes at runtime and observes the changed default",
+        consumer_error="runtime-selected specialization lane changed result",
+        consumer_check="""
+    sibling_default(q, p);
+    if (p[1] != 4.0f) return 2;
+    p[2] = 0.0f;
+    reduce(q, p);
+    if (p[0] != 1.0f) return 3;
+    p[2] = 1.0f;
+    reduce(q, p);
+    if (p[0] == 5.0f) {
+      std::puts("runtime-selected specialization lane changed result");
+      return 4;
+    }
+    if (p[0] != 3.0f) return 5;
+""",
+        image_changes={
+            _SPEC_DEFAULT_KIND: frozenset(
+                {
+                    (
+                        "_ZN12_GLOBAL__N_113local_defaultE",
+                        "_ZTS9sy_reduce on spir64",
+                        "0x0100000003000000",
+                        "0x0100000005000000",
+                    ),
+                }
+            )
+        },
+    )
+    return selected, unused, dynamic
 
 
 EDITS = (

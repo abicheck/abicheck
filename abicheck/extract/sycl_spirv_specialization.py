@@ -22,12 +22,13 @@ from .sycl_spirv_arguments import (
 )
 
 _SCALAR_SPEC_CONSTANTS = {48: 2, 49: 2, 50: 3}  # True, False, literal
-_SPEC_CONSTANT_COMPOSITE = 51
+_SPEC_CONSTANT_COMPOSITE, _SPEC_CONSTANT_OP = 51, 52
+_TYPE_INT, _CONSTANT, _CONSTANT_COMPOSITE, _CONSTANT_NULL = 21, 43, 44, 46
 _SPEC_ID = 1
 _EXT_INST_IMPORT, _EXT_INST = 11, 12
 _EXT_INST_WITH_FORWARD_REFS = 4433
 _CALL, _STORE, _COPY_OBJECT, _LABEL, _RETURN_VALUE = 57, 62, 83, 248, 254
-_COMPOSITE_EXTRACT = 81
+_VECTOR_EXTRACT_DYNAMIC, _COMPOSITE_EXTRACT = 77, 81
 _ENQUEUE_KERNEL = 292
 _ALIAS_DECLARATIONS = {5911, 5912, 5913}  # Intel alias domain, scope, and scope list
 _SCALAR_CONVERSIONS = frozenset(range(109, 117)) | {
@@ -72,6 +73,7 @@ class _FunctionUses:
 class _SpecializationValues:
     leaves: dict[int, set[int]]
     composites: dict[int, tuple[int, ...]]
+    integer_literals: dict[int, int]
 
     def element(self, value: int, indices: tuple[int, ...]) -> int | None:
         for index in indices:
@@ -82,12 +84,23 @@ class _SpecializationValues:
         return value
 
 
+def _constant_projection(
+    args: tuple[int, ...],
+) -> tuple[int, tuple[int, ...]] | None:
+    if len(args) >= 5 and args[2] == _COMPOSITE_EXTRACT:
+        return args[3], args[4:]
+    return None
+
+
 def _specialization_results(
     data: bytes, order: str, spec_ids: set[int]
 ) -> _SpecializationValues | None:
     results: dict[int, int] = {}
     scalars: set[int] = set()
     composites: dict[int, tuple[int, ...]] = {}
+    projections: dict[int, tuple[int, tuple[int, ...]]] = {}
+    integer_types: dict[int, int] = {}
+    integer_literals: dict[int, int] = {}
     for op, start, end in _instructions(data, order):
         count = (end - start) // 4
         if op == _DECORATE and count == 3:
@@ -98,13 +111,33 @@ def _specialization_results(
                 results[result] = spec_id
         elif op in _SCALAR_SPEC_CONSTANTS and count >= _SCALAR_SPEC_CONSTANTS[op]:
             scalars.add(struct.unpack_from(order + "I", data, start + 4)[0])
-        elif op == _SPEC_CONSTANT_COMPOSITE:
+        elif op in (_CONSTANT_COMPOSITE, _SPEC_CONSTANT_COMPOSITE):
             if count < 3:
                 return None
             _, result, *parts = struct.unpack_from(f"{order}{count}I", data, start)
             if result in composites:
                 return None
             composites[result] = tuple(parts)
+        elif op == _SPEC_CONSTANT_OP:
+            args = struct.unpack_from(f"{order}{count}I", data, start)
+            if projection := _constant_projection(args):
+                result = args[1]
+                if result in projections:
+                    return None
+                projections[result] = projection
+        elif op == _TYPE_INT and count == 3:
+            result, width, _ = struct.unpack_from(order + "III", data, start)
+            if 0 < width <= 64:
+                integer_types[result] = width
+        elif op in (_CONSTANT, _CONSTANT_NULL) and count >= 2:
+            type_id, result = struct.unpack_from(order + "II", data, start)
+            if width := integer_types.get(type_id):
+                if op == _CONSTANT_NULL and count == 2:
+                    integer_literals[result] = 0
+                elif op == _CONSTANT and count == 2 + (width + 31) // 32:
+                    words = struct.unpack_from(f"{order}{count - 2}I", data, start + 8)
+                    number = sum(word << (32 * i) for i, word in enumerate(words))
+                    integer_literals[result] = number & ((1 << width) - 1)
         elif op in (_GROUP_DECORATE, _GROUP_MEMBER_DECORATE):
             return None
     if (
@@ -112,24 +145,47 @@ def _specialization_results(
         or len(results) != len(spec_ids)
         or set(results.values()) != spec_ids
         or not scalars.isdisjoint(composites)
+        or not projections.keys().isdisjoint(composites)
+        or not projections.keys().isdisjoint(scalars)
+        or not integer_literals.keys().isdisjoint(
+            scalars | composites.keys() | projections.keys()
+        )
     ):
         return None
     leaves = {result: {spec_id} for result, spec_id in results.items()}
+    values = _SpecializationValues(leaves, composites, integer_literals)
+    derived = composites.keys() | projections.keys()
     graph = TopologicalSorter(
         {
-            result: {part for part in parts if part in composites}
+            result: {part for part in parts if part in derived}
             for result, parts in composites.items()
         }
     )
+    for result, (source, _) in projections.items():
+        graph.add(result, source)
     budget = len(data) // 4
     for result in graph.static_order():
-        for part in composites[result]:
+        if result in projections:
+            source, indices = projections[result]
+            if source not in composites and source not in leaves:
+                continue
+            member = values.element(source, indices)
+            if member is None:
+                return None
+            if member in leaves:
+                leaves[result] = leaves[member]
+            if member in composites:
+                composites[result] = composites[member]
+            if member in integer_literals:
+                integer_literals[result] = integer_literals[member]
+            continue
+        for part in composites.get(result, ()):
             if used := leaves.get(part):
                 budget -= len(used)
                 if budget < 0:
                     return None
                 leaves.setdefault(result, set()).update(used)
-    return _SpecializationValues(leaves, composites)
+    return values
 
 
 def _value_operands(op: int, args: tuple[int, ...]) -> tuple[int, ...]:
@@ -195,7 +251,12 @@ def _module_uses(
             if active is None:
                 # Composite declarations are already tracked by their result.
                 # Other initializers or lengths can hide uses from the kernel.
-                if op != _SPEC_CONSTANT_COMPOSITE and op not in _NON_VALUE_GLOBALS:
+                if op == _SPEC_CONSTANT_OP and _constant_projection(args) is not None:
+                    continue  # The source and literal path were resolved above.
+                if (
+                    op not in (_CONSTANT_COMPOSITE, _SPEC_CONSTANT_COMPOSITE)
+                    and op not in _NON_VALUE_GLOBALS
+                ):
                     unknown.update(mentions)
                 continue
             # We only resolve direct calls and the OpenCL standard intrinsics.
@@ -222,6 +283,20 @@ def _module_uses(
                     elif member in values.leaves:
                         active.values.add(member)
                 continue  # The remaining operands are literals, types, and result IDs.
+            if op == _VECTOR_EXTRACT_DYNAMIC:
+                if len(args) != 4:
+                    return None
+                source, index = args[2:]
+                if index in ids:
+                    active.values.add(index)
+                if source in ids:
+                    if (literal := values.integer_literals.get(index)) is None:
+                        active.values.add(source)
+                    elif (member := values.element(source, (literal,))) is None:
+                        active.unknown.add(source)
+                    elif member in ids:
+                        active.values.add(member)
+                continue
             uses = ids.intersection(_value_operands(op, args))
             active.values.update(uses)
             # Unknown operand roles are possible references, never positive uses.

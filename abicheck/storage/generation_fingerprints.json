@@ -271,7 +271,7 @@
       "abicheck/extract/sycl_properties.py": "76a275f99e52542a217d9715bcb6c42801c53c1dc9459946a6fec475dd6c8269",
       "abicheck/extract/sycl_runtime_versions.py": "b8e83a8d25f33d53cefdbd88d73900f565009c2ff70b5b00f71b0d3e926bc99d",
       "abicheck/extract/sycl_spirv_arguments.py": "656ecc93fb5dbc2ad672a21ea27e03f7e8e9bc86b34bc457e8459251f16e1839",
-      "abicheck/extract/sycl_spirv_specialization.py": "d0cb14d02fb7e50be2ecccedc0a8c52e808d6b575aa629129d68d6bba7b4ef84",
+      "abicheck/extract/sycl_spirv_specialization.py": "62c3e91e89423ffe07367ecc9f73c1ef5b278c10252e140d78c8107b1af32b8b",
       "abicheck/extract/sycl_zebin_arguments.py": "fd50298e5f2f36724f7279d4b665f153bffee6fbe7441f0bfb69617b54058b9a",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
@@ -300,9 +300,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "7b0b45bb200185decd86d75ae52705d6c524187af3bec2600637957172859e2c",
+    "fingerprint": "f775d1cb7c1a6964cc6ab127a6d0b90e339d3b3808caf329ddba1a2e0b406e49",
     "generation": 137,
-    "reason": "Preserve kernel-scoped default bytes for observed SPIR-V specialization members and their ABI offsets."
+    "reason": "Track SPIR-V static and dynamic vector selection and module-scope composite specialization projections along kernel use paths."
   },
   "resolver": {
     "files": {

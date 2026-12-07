@@ -136,6 +136,7 @@ def _specialization_module(
     ext_set="",
     ext_op=12,
     projection=(),
+    global_projection=False,
 ) -> bytes:
     def inst(op, *operands):
         return (((len(operands) + 1) << 16) | op, *operands)
@@ -168,6 +169,7 @@ def _specialization_module(
         *inst(50, 2, 5, 1),
         *inst(50, 2, 6, 7),
         *(inst(51, 7, 27, 5, 6) + inst(51, 8, 28, 27) if composite else ()),
+        *(inst(52, 2, 35, 81, 28, *projection) if global_projection else ()),
         *inst(54, 1, 10, 0, signature),
         *inst(55, pointer, 11),
         *inst(248, 12),
@@ -186,7 +188,11 @@ def _specialization_module(
         *inst(54, 1, 24, 0, signature),
         *inst(55, pointer, 25),
         *inst(248, 26),
-        *(inst(81, 2, 35, 28, *projection) if projection else ()),
+        *(
+            inst(81, 2, 35, 28, *projection)
+            if projection and not global_projection
+            else ()
+        ),
         *inst(62, 25, 35 if projection else (28 if composite else 5)),
         *inst(253),
         *inst(56),
@@ -250,6 +256,92 @@ def test_nested_specialization_composite_needs_every_leaf_for_a_default(
             "local": [member for i, member in enumerate((first, second)) if i in leaves]
         }
     assert members == expected
+
+
+@pytest.mark.parametrize(
+    ("projection", "expected"),
+    [((0, 0), {"K": {0}, "J": {1}}), ((0, 1), {"K": {1}, "J": {1}}), ((0, 5), None)],
+)
+def test_module_scope_specialization_projection_follows_the_selected_leaf(
+    projection, expected
+):
+    data = _specialization_module(
+        composite=True, projection=projection, global_projection=True
+    )
+    assert read_specialization_uses(data, {0, 1}) == expected
+
+
+def _runtime_vector_extract_module(index_kind: str, order: str) -> bytes:
+    def inst(op, *operands):
+        return (((len(operands) + 1) << 16) | op, *operands)
+
+    indices = {
+        "parameter": (),
+        "literal": inst(43, 10, 24, 1, 0),
+        "null": inst(46, 2, 24),
+        "literal_projection": (
+            inst(43, 2, 26, 0)
+            + inst(43, 2, 28, 1)
+            + inst(44, 6, 27, 26, 28)
+            + inst(52, 2, 24, 81, 27, 1)
+        ),
+        "outside": inst(43, 10, 24, 0, 1),
+        "specialization": inst(50, 2, 24, 0),
+    }
+    words = (
+        0x07230203,
+        0x00010000,
+        0,
+        32,
+        0,
+        *inst(14, 2, 2),
+        *inst(15, 6, 20, ord("K")),
+        *inst(71, 4, 1, 0),
+        *inst(71, 5, 1, 1),
+        *(inst(71, 24, 1, 2) if index_kind == "specialization" else ()),
+        *inst(19, 1),
+        *inst(21, 2, 32, 0),
+        *inst(21, 10, 64, 0),
+        *inst(23, 6, 2, 2),
+        *inst(30, 15, 6),
+        *inst(32, 3, 5, 2),
+        *inst(33, 8, 1, 3, 2),
+        *inst(50, 2, 4, 1),
+        *inst(50, 2, 5, 7),
+        *inst(51, 6, 7, 4, 5),
+        *inst(51, 15, 16, 7),
+        *inst(52, 6, 17, 81, 16, 0),  # Projection of a composite member.
+        *indices[index_kind],
+        *inst(54, 1, 20, 0, 8),
+        *inst(55, 3, 21),
+        *inst(55, 2, 22),
+        *inst(248, 23),
+        *inst(77, 2, 25, 17, 22 if index_kind == "parameter" else 24),
+        *inst(62, 21, 25),
+        *inst(253),
+        *inst(56),
+    )
+    return struct.pack(f"{order}{len(words)}I", *words)
+
+
+@pytest.mark.parametrize("order", ["<", ">"])
+@pytest.mark.parametrize(
+    ("index_kind", "leaves"),
+    [
+        ("parameter", {0, 1}),
+        ("literal", {1}),
+        ("null", {0}),
+        ("literal_projection", {1}),
+        ("outside", None),
+        ("specialization", {0, 1, 2}),
+    ],
+)
+def test_vector_extract_distinguishes_fixed_and_runtime_indices(
+    index_kind, leaves, order
+):
+    data = _runtime_vector_extract_module(index_kind, order)
+    spec_ids = {0, 1, 2} if index_kind == "specialization" else {0, 1}
+    assert read_specialization_uses(data, spec_ids) == {"K": leaves}
 
 
 def test_stored_kernel_defaults_require_matching_unambiguous_evidence(tmp_path):
