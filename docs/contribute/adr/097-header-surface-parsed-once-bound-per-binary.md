@@ -52,7 +52,7 @@ derived from exports.
 | `castxml/dumper.py` `_variable_visibility` | variable visibility, CPO linkage fallback |
 | `castxml/deleted_comparison_join.py` | `visibility`/`exported` of added deleted comparisons |
 | `clang/context.py` `visibility()`, `visibility_and_surface_facts()` | `visibility`, `exported` |
-| `clang/functions.py` `parse_clang_functions` | the above, plus `record_defaulted_deletion`, which reads the surface facts |
+| `clang/functions.py` `parse_clang_functions` | the above. (`record_defaulted_deletion` is not export-dependent: it reads the AST node and `in_friend` and writes `declared_in_headers_fact`, so it stays in observation.) |
 
 **B — selection among candidates.** Exports pick which spelling is recorded.
 
@@ -100,8 +100,9 @@ MemberFacts   = bind(HeaderSurface, export table)
     namespace and C++-only-tag part of `cxx_only_files`).
 - **`bind()`** is a pure function in `extract/` with no access to the AST.
   Every A and B decision above becomes one named rule over those candidates
-  and the export table. `record_defaulted_deletion` moves with the surface
-  facts it reads.
+  and the export table. `record_defaulted_deletion` and its
+  `declared_in_headers_fact` provenance stay in `observe()`: they need the
+  AST node and `in_friend`, and depend on no export.
 - Both backends (castxml, clang) produce the same `HeaderSurface`, and the
   binding rules exist once.
 
@@ -117,13 +118,21 @@ small value — the **parse class**:
 class (the normal case) parses once. Members that disagree get one surface
 per distinct class, never one per member. `castxml/probe.py` already shows
 that only the export slice correlating with the headers' declared
-identifiers can flip the language mode. The class is computed from that
-slice.
+identifiers can flip the language mode, so the **language** component is
+computed from that slice. The **ABI** component is not: today
+`clang/abi_target.py` `exported_cxx_abi` reads the full export table and
+returns no ABI when Itanium and MSVC names coexist, so an unrelated MSVC
+export can drop the target override without changing the correlated slice.
+The ABI component is therefore computed from the full export table.
 
 The record-traits join stops depending on exports. It runs when any
 function or callback passes a record by value, which is what the
-empty-export branch already does. `bind()` keeps the traits only for
-exported functions. The join then runs once per surface instead of being
+empty-export branch already does. Join-level availability is preserved:
+today, once the join runs, `castxml/records.py` stores `trivial_for_calls`
+on every record it resolves, not only on exported functions' arguments.
+The surface keeps exactly that, and `bind()` applies no export-only
+retention. Where the join now runs for a member that would have skipped
+it, the extra traits are a D4 difference to be documented. The join then runs once per surface instead of being
 skipped per member, so the cost moves from N members to one surface.
 
 ### D3. Storage and reuse
