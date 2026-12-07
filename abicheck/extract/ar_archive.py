@@ -502,22 +502,31 @@ def _enum_name(table: Mapping[str, int], value: int, prefix: str) -> str:
     )
 
 
+def _elf_osabi(value: int) -> str:
+    from elftools.elf.enums import ENUM_EI_OSABI
+
+    return _enum_name(ENUM_EI_OSABI, value, "ELFOSABI_")
+
+
 def _elf_identity(ident: bytes) -> tuple[str, int, str, str] | None:
     """``(machine, class, data, osabi)`` from an ELF header prefix, else None."""
     if len(ident) < _ELF_IDENT_BYTES or not ident.startswith(_ELF_MAGIC):
         return None
-    from elftools.elf.enums import ENUM_E_MACHINE, ENUM_EI_OSABI
+    from elftools.elf.enums import ENUM_E_MACHINE
 
     elf_class = {1: 32, 2: 64}.get(ident[4])
     data = {1: "LSB", 2: "MSB"}.get(ident[5])
     if elf_class is None or data is None:
         return None
     (e_machine,) = struct.unpack("<H" if data == "LSB" else ">H", ident[18:20])
+    # Only relocatable objects can contribute definitions through the index.
+    if int.from_bytes(ident[16:18], "little" if data == "LSB" else "big") != 1:
+        return None
     return (
         _enum_name(ENUM_E_MACHINE, e_machine, "EM_"),
         elf_class,
         data,
-        _enum_name(ENUM_EI_OSABI, ident[7], "ELFOSABI_"),
+        _elf_osabi(ident[7]),
     )
 
 
@@ -547,7 +556,16 @@ def read_archive_exports(path: Path) -> ArchiveExportRead:
             index_kind=kind,
         )
     distinct = {i for i in idents if i is not None}
-    if not idents or len(distinct) != 1 or None in idents:
+    targets = {i[:3] for i in distinct}
+    osabis = {i[3] for i in distinct}
+    # GNU OSABI marks e.g. STB_GNU_UNIQUE in a relocatable object. GNU
+    # linkers resolve these members alongside unmarked System V objects.
+    gnu_compatible = {_elf_osabi(0), _elf_osabi(3)}
+    if (
+        len(targets) != 1
+        or None in idents
+        or (len(osabis) > 1 and not osabis <= gnu_compatible)
+    ):
         return ArchiveExportRead(
             ARCHIVE_EXPORTS_UNSUPPORTED,
             "only archives whose members are all ELF objects for one target "
@@ -564,7 +582,8 @@ def read_archive_exports(path: Path) -> ArchiveExportRead:
             "(or `ar s <archive>`) and retry",
             member_count=count,
         )
-    machine, elf_class, data, osabi = next(iter(distinct))
+    machine, elf_class, data = next(iter(targets))
+    osabi = _elf_osabi(3) if len(osabis) > 1 else next(iter(osabis))
     return ArchiveExportRead(
         ARCHIVE_EXPORTS_READ,
         names=frozenset(s.symbol for s in contents.symbols if s.symbol),

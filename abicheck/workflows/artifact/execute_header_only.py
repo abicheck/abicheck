@@ -39,17 +39,9 @@ so a report/policy consumer never mistakes it for the pre-existing L3-L5
 source-only shape (:mod:`abicheck.workflows.artifact.execute_source_only`),
 which carries no header-AST declarations at all.
 
-**What this snapshot cannot carry, structurally** (see
-``abicheck.policy.header_only_capabilities`` for the report-facing ledger):
-a header-AST parse alone never observes a real ELF ``.dynsym``/PE export
-directory/Mach-O export trie, so every mangled name here is the header
-frontend's own *guessed* Itanium/MSVC spelling, not a linker-confirmed
-export; there is no binary layout to derive struct/class field offsets,
-padding, or vtable/RTTI shape from; and there is no symbol-versioning
-(``.gnu.version``) evidence at all. Two header-only snapshots compare their
-*declared* surface only -- exactly ADR-063/ADR-049's "weaker evidence
-narrows conclusions, never fabricates" principle, made concrete for this one
-new operand shape.
+An ordinary header-only snapshot can include record layout measured by its
+compiler in the selected target context. Its mangled names describe header
+declarations. Exports, symbol versions and emitted RTTI require a binary.
 
 Deliberately excludes layering L3-L5 build/source evidence on top (a
 ``sources``/``build_info``-bearing side takes the pre-existing

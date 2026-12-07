@@ -36,6 +36,8 @@ _SPEC = "SYCL/specialization constants"
 _SPEC_DEFAULTS = "SYCL/specialization constants default values"
 _EXPORTED = "SYCL/exported symbols"
 _NO_ID = 0xFFFFFFFF  # a padding element of a composite constant
+_NAME_LIMIT = 64 * 1024
+_NAME_CHUNK_SIZE = 256
 # Requirement name -> element width of its byte-array value.
 _SIZED = {
     "aspects": 4,
@@ -67,15 +69,26 @@ class _Image:
         return None
 
     def cstr(self, address: int) -> str | None:
-        data = self.read(address, 1)
         out = bytearray()
-        while data and data != b"\0" and len(out) < 512:
-            out += data
-            address += 1
-            data = self.read(address, 1)
-        if not out or any(c < 32 or c > 126 for c in out):
-            return None
-        return out.decode()
+        while len(out) < _NAME_LIMIT:
+            size = min(_NAME_CHUNK_SIZE, _NAME_LIMIT - len(out))
+            data = self.read(address, size)
+            # The terminator can be in the last few bytes of a load segment.
+            while data is None and size > 1:
+                size //= 2
+                data = self.read(address, size)
+            if not data:
+                return None
+            prefix, separator, _ = data.partition(b"\0")
+            out.extend(prefix)
+            if separator:
+                return (
+                    out.decode("ascii")
+                    if out and all(32 <= c <= 126 for c in out)
+                    else None
+                )
+            address += len(data)
+        return None
 
     def pointer(self, slot: int) -> int | None:
         return self.rel.get(slot)

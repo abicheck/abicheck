@@ -305,6 +305,13 @@ class ElfMetadata:
         default=None, kw_only=True, metadata={"wire": False}
     )
 
+    # An empty mapping marks the terminated-name property reader. A kernels
+    # entry, when present, describes the indexed SPIR-V inventory (None when
+    # incomplete). A missing fact identifies a legacy dump or no SYCL input.
+    sycl_entry_points: dict[str, list[str] | None] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
     def __post_init__(self) -> None:
         self.dynamic_flags, self.dynamic_flags_fact = bridge_legacy_and_fact(
             self.dynamic_flags, self.dynamic_flags_fact, None, None

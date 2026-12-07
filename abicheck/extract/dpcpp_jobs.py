@@ -13,23 +13,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""What a DPC++ driver will actually run for a host-only SYCL request.
+"""Select the DPC++ frontend job that produces the requested SYCL AST.
 
-``-fsycl -fsycl-host-only`` is documented as one host ``-cc1``, and the clang
-header-AST path relies on that to stream a single document. ``icpx``
-2026.1.1 (conda-forge ``dpcpp_linux-64``) still runs the ``spir64`` device
-``-cc1`` beside it -- the device pass writes the integration header/footer the
-host pass includes -- so its AST stream holds two documents. This module asks
-the driver (``-###``) and, for exactly that device + host plan, replays the
-two jobs itself with the device AST dump removed, so the request still yields
-one host document. Lives beside the other compiler probes (``toolchain_probe``) rather than in
-``dumper_clang.py``, which is at its line-count ceiling.
+Some drivers still schedule a device and a host job with offload selectors.
+Others route both ASTs through a text bundler. Use the driver's ``-###``
+plan to acquire the selected document and retain any integration-file
+dependency from device to host.
 """
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
+from ..errors import AstContextAmbiguousError
 from ..model.execution_cache import memoized
 
 __all__ = [
@@ -87,7 +84,7 @@ def _host_only_single_pass(
     if jobs is None:
         return True  # cannot ask: keep the documented host-only behaviour
     return bool(jobs) and (
-        _split_device_host(jobs) is not None
+        _split_device_host(_frontend_jobs(jobs)) is not None
         or not any("-fsycl-is-device" in job for job in jobs)
     )
 
@@ -95,8 +92,6 @@ def _host_only_single_pass(
 def _driver_jobs(cmd: list[str]) -> list[list[str]] | None:
     """The jobs *cmd* would run (``-###``), each as an argv; ``None`` when
     the driver cannot be asked."""
-    import subprocess
-
     from .._compiler_options import split_command_line
     from ..deadline import PROBE_HANG_TIMEOUT_S, run_bounded
 
@@ -119,7 +114,7 @@ def _driver_jobs(cmd: list[str]) -> list[list[str]] | None:
             and "unknown argument: '-fsycl-host-only'" in proc.stderr
         ):
             ordinary = _driver_jobs([arg for arg in cmd if arg != "-fsycl-host-only"])
-            if ordinary is not None and _split_device_host(ordinary) is not None:
+            if ordinary is not None and _split_device_host(_frontend_jobs(ordinary)):
                 return ordinary
         return []
     return [
@@ -134,22 +129,42 @@ def _split_device_host(
 ) -> tuple[list[str], list[str]] | None:
     """``(device, host)`` when *jobs* are exactly one SYCL device and one
     host ``-cc1``, else ``None``."""
-    device = [j for j in jobs if "-fsycl-is-device" in j]
-    host = [j for j in jobs if "-fsycl-is-host" in j]
-    if len(jobs) != 2 or len(device) != 1 or len(host) != 1:
+    device = [j for j in jobs if "-cc1" in j and "-fsycl-is-device" in j]
+    host = [j for j in jobs if "-cc1" in j and "-fsycl-is-host" in j]
+    if len(jobs) != 2 or len(device) != 1 or len(host) != 1 or device[0] is host[0]:
         return None
     return device[0], host[0]
+
+
+def _frontend_jobs(jobs: list[list[str]]) -> list[list[str]]:
+    """Drop a final text bundler only if it merely packages the frontend output."""
+    if not jobs or not jobs[-1] or Path(jobs[-1][0]).stem != "clang-offload-bundler":
+        return jobs
+    *frontends, bundler = jobs
+    outputs = {
+        job[job.index("-o") + 1]
+        for job in frontends
+        if "-cc1" in job and "-o" in job[:-1]
+    }
+    inputs = {
+        arg.removeprefix("-input=") for arg in bundler if arg.startswith("-input=")
+    }
+    if (
+        "-type=ii" in bundler
+        and "-output=-" in bundler
+        and "-unbundle" not in bundler
+        and len(outputs) == len(frontends)
+        and outputs == inputs
+    ):
+        return frontends
+    return jobs
 
 
 def spelled_parent(path: str) -> str:
     """The directory part of *path*, spelled exactly as the driver spelled it.
 
-    The relocation below is a textual replace over the driver's own job
-    tokens, so the directory must keep the token's spelling. ``Path(...)
-    .parent`` does not: on Windows it rewrites ``/tmp/icpx-1`` to
-    ``\\tmp\\icpx-1``, which no token contains, and the integration files were
-    silently left in the driver's temp directory. Split at the last ``/`` or
-    ``\\`` instead, whichever the driver used, on any host.
+    The relocation uses the driver's spelling to split into directory and
+    filename, which may use either slash convention on any host.
     """
     cut = max(path.rfind("/"), path.rfind("\\"))
     return path[:cut] if cut > 0 else ""
@@ -178,26 +193,109 @@ def sycl_host_replay_jobs(
         raise AstContextMissingError(
             "cannot establish a host compilation job for -fsycl-host-only"
         )
-    split = _split_device_host(jobs) if jobs is not None else None
-    if split is None:
+    replay = _select_replay(jobs, scratch, "host") if jobs is not None else None
+    if replay is not None and len(replay) == 2:
+        return replay[0], replay[1]
+    return None
+
+
+def sycl_context_replay_jobs(
+    cmd: list[str],
+    scratch: Path,
+    context: str,
+    *,
+    frontend_flag: str = "-ast-dump=json",
+) -> tuple[list[str], ...] | None:
+    """Plan a single-context frontend dump, or leave other plans to the caller."""
+    jobs = _driver_jobs(cmd)
+    return _select_replay(jobs, scratch, context, frontend_flag) if jobs else None
+
+
+def run_sycl_prerequisites(
+    replay: tuple[list[str], ...], *, timeout: float
+) -> subprocess.CompletedProcess[str] | None:
+    """Run the integration-file producers and return the first failure, if any."""
+    from ..deadline import run_bounded
+
+    for job in replay[:-1]:
+        result = run_bounded(
+            job,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=timeout,
+        )
+        if result.returncode != 0:
+            return result
+    return None
+
+
+def _select_replay(
+    jobs: list[list[str]],
+    scratch: Path,
+    context: str,
+    frontend_flag: str = "-ast-dump=json",
+) -> tuple[list[str], ...] | None:
+    frontends = _frontend_jobs(jobs)
+    bundled = frontends is not jobs
+    devices = [job for job in frontends if "-cc1" in job and "-fsycl-is-device" in job]
+    hosts = [job for job in frontends if "-cc1" in job and "-fsycl-is-host" in job]
+    if len(devices) + len(hosts) != len(frontends) or any(
+        "-fsycl-is-host" in job for job in devices
+    ):
         return None
-    device, host = split
-    temp_dirs = {
-        spelled_parent(tok.split("=", 1)[1])
-        for tok in device
+    matches = devices if context == "device" else hosts
+    if len(matches) > 1:
+        raise AstContextAmbiguousError(
+            f"DPC++ planned {len(matches)} {context} frontend jobs for this header dump. "
+            "Select one device with the compiler's -fsycl-targets option."
+        )
+    if not matches:
+        return None
+    selected = matches[0]
+    prerequisites = devices if context == "host" else []
+    # The legacy host-only helper also handles plans without an AST flag.
+    if frontend_flag not in selected and (
+        bundled or context == "device" or not prerequisites
+    ):
+        return None
+    integration_paths = {
+        tok.split("=", 1)[1]
+        for job in (*prerequisites, selected)
+        for tok in job
         if tok.startswith(("-fsycl-int-header=", "-fsycl-int-footer="))
     }
-    temp_dirs.discard("")
+    relocated_paths = {
+        path: str(scratch) + path[len(parent) :]
+        for path in integration_paths
+        if (parent := spelled_parent(path))
+    }
 
     def relocate_token(token: str) -> str:
-        for temp_dir in temp_dirs:
-            token = token.replace(temp_dir, str(scratch))
+        if token in relocated_paths:
+            return relocated_paths[token]
+        option, eq, value = token.partition("=")
+        if value in relocated_paths:
+            return option + eq + relocated_paths[value]
         return token
 
     def relocate(job: list[str]) -> list[str]:
-        return [relocate_token(tok) for tok in job]
+        return [
+            relocate_token(tok) for tok in (_bundled_frontend(job) if bundled else job)
+        ]
 
-    return (
-        [t for t in relocate(device) if t != "-ast-dump=json"],
-        relocate(host),
+    producers = tuple(
+        [token for token in relocate(job) if token != frontend_flag]
+        for job in prerequisites
     )
+    return (*producers, relocate(selected))
+
+
+def _bundled_frontend(job: list[str]) -> list[str]:
+    # The driver schedules a preprocessor action for the text bundler.
+    # Parsing is needed for layouts and to generate host integration files.
+    redirected = list(job)
+    redirected[redirected.index("-o") + 1] = "-"
+    if "-E" in redirected:
+        redirected[redirected.index("-E")] = "-fsyntax-only"
+    return redirected
