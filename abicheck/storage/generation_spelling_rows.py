@@ -22,13 +22,10 @@ __all__ = ["SPELLING_MIGRATIONS"]
 SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     1: GenerationSpellingChange("85d745b9a (#1538): first stamp, no rewrite."),
     2: GenerationSpellingChange(
-        "9d291e8df (#1589): header declaration-order witness, ELF symbol-versioned alias binding and DWARF advanced-extraction status "
-        "are new facts; the lambda-closure respelling fix (d150dbdd0) is a "
-        "compare-side filter -- no stored type spelling changed"
+        "9d291e8df (#1589): adds header declaration order, ELF versioned alias binding and DWARF extraction status. Lambda closure filtering (d150dbdd0) affects comparison only. Type spellings unchanged."
     ),
     3: GenerationSpellingChange(
-        "27e6c848d (#1599): build_mode capture from detached debug and "
-        "Mach-O and compiler-family switch bounds; the header-backend edits are import renames -- no stored type spelling changed"
+        "27e6c848d (#1599): captures build_mode from detached debug and Mach-O and records compiler-family switch bounds. Header backend imports were renamed. Type spellings unchanged."
     ),
     4: GenerationSpellingChange(
         "9245b872f (#1649): malformed DW_OP member locations read as unknown "

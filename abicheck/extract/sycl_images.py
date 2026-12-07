@@ -229,10 +229,6 @@ def _inventory(
     return images, bool(spans), kernels if complete else None
 
 
-def read_sycl_images(elf: ELFFile) -> list[dict[str, str]]:
-    return _inventory(elf)[0]
-
-
 def attach_sycl_evidence(elf: ELFFile, metadata: ElfMetadata) -> None:
     """Keep executable entry points distinct from host launch properties."""
     from .sycl_hcf import read_hcf
