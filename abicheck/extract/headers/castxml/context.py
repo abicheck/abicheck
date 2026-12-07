@@ -44,11 +44,16 @@ from __future__ import annotations
 import json
 from xml.etree.ElementTree import Element
 
-from ....model.header_surface_inputs import ExportLookup, ExportTable
+from ....model.header_surface_inputs import (
+    CxxFileEvidence,
+    ExportLookup,
+    ExportTable,
+)
 from ...declaration_provenance import build_public_set
 from .clang_semantics import CastxmlClangSemantics, load_clang_semantics
 from .hidden_declarations import read_hidden_declarations
 from .preprocessed_text import PreprocessedText, read_preprocessed_text
+from .spelling_choice import SpellingChoice
 
 PACK_CALLBACK_RETURNS_ATTR = "abicheck-pack-callback-returns"
 
@@ -108,6 +113,7 @@ class CastxmlParserContext:
         #: this parse produced: what ``bind()`` re-applies to another table.
         self.export_lookups: dict[int, ExportLookup] = {}
         self.last_export_lookup: ExportLookup | None = None
+        self.last_spelling_choice: SpellingChoice | None = None
         # Public-header surface used to scope constant extraction
         # (parse_constants). Seeded from the parsed headers (-H/--header) plus
         # any explicit public-header inputs, and matched with the same
@@ -161,6 +167,10 @@ class CastxmlParserContext:
         self.is_cxx_document: bool | None = None
         #: File ids that are provably C++ headers (``cxx_header_evidence``).
         self.cxx_only_files: frozenset[str] | None = None
+        self.cxx_file_evidence: CxxFileEvidence | None = None
+        # ADR-097 step 3: id(declaration) -> the extern-"C" spelling choice
+        # (both outcomes), so bind() can pick one without the AST.
+        self.spelling_choices: dict[int, SpellingChoice] = {}
         #: Whether the parse targeted the Itanium C++ ABI (from its manglings).
         self.itanium_abi_target: bool | None = None
         #: The ``-dumpmachine`` triple of the compiler castxml parsed as

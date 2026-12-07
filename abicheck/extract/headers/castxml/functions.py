@@ -38,10 +38,10 @@ import re
 from xml.etree.ElementTree import Element
 
 from ....model import AccessLevel, Fact, Function, Param
-from ....model.header_surface_inputs import ExportLookup
+from ....model.header_surface_inputs import ExportLookup, SpellingLookup
 from ....model.identity import entity_id_for_function
 from ....model.source_contract_evidence import CASTXML_CONVERSION_SPECIFIER
-from ...header_binding import bind_export
+from ...header_binding import bind_export, bind_spelling
 from ..member_kind import castxml_member_kind
 from .abi_fundamental import castxml_type_abi_fact
 from .callback_noexcept import callback_parameter_evidence
@@ -74,6 +74,7 @@ from .out_of_line_inline import declared_inline_out_of_line
 from .pack_index_parameters import pack_index_parameter_type, pack_index_return_type
 from .return_by_value import castxml_return_by_value_fact, parameter_call_trait
 from .scope import scope_path
+from .spelling_choice import FunctionSpelling, SpellingChoice
 from .type_resolution import (
     is_global_scope,
     member_pointer_owner,
@@ -483,55 +484,101 @@ def parse_function_element(
     # it, so dropping the prefix check makes this override recognize the
     # identical evidence on every mangling scheme castxml's underlying
     # compiler can guess, not just Itanium's.
-    if (
-        el.tag == "Function"
-        and mangled not in ctx.exported_dynamic
-        and mangled not in ctx.exported_static
-        and (name in ctx.exported_dynamic or name in ctx.exported_static)
-        and is_global_scope(ctx, el)
-        # Only a header that could be a C header: in a provably C++ one the
-        # unguarded declaration has C++ linkage and its export was lost.
-        and el.get("file") not in cxx_only_files(ctx)
-    ):
-        mangled = name
-        is_extern_c_override = True
-    else:
-        is_extern_c_override = False
+    # ADR-097 step 3: the choice is the binding rule ``bind_spelling``; the
+    # parser records both outcomes (``SpellingChoice``) so bind() can make it
+    # for another export table without the AST.
+    guessed = mangled
+    spelling_lookup = SpellingLookup(
+        guessed=guessed,
+        bare_name=name,
+        file=el.get("file", ""),
+        candidate=el.tag == "Function" and is_global_scope(ctx, el),
+    )
+    override = bind_spelling(spelling_lookup, ctx.exports, cxx_only_files(ctx))
 
     is_virtual = el.get("virtual") == "1"
     noexcept_re = re.search(r"noexcept", el.get("attributes", ""))
     vtable_index = _parse_vtable_index(el.get("vtable_index")) if is_virtual else None
 
-    # Detect extern "C": explicit extern attribute OR no mangled name (C linkage)
-    is_extern_c = (
-        el.get("extern") == "1"
-        or (
-            not raw_mangled and el.tag == "Function"
-        )  # C functions have no mangled name
-        or is_extern_c_override
-    )
-    if is_extern_c and ctx.vector_spellings:
-        arguments = (child for child in el if child.tag == "Argument")
-        for param, argument in zip(params, arguments, strict=True):
-            param.resolved_pack_index_type = pack_index_parameter_type(
-                ctx, argument.get("type", "")
-            )
+    # Detect extern "C": explicit extern attribute OR no mangled name (C
+    # linkage); the bare-name spelling below is extern "C" too.
+    base_extern_c = el.get("extern") == "1" or (
+        not raw_mangled and el.tag == "Function"
+    )  # C functions have no mangled name
 
     source_loc, loc_el = function_source_location(ctx, el)
     decl_key = function_decl_key(
         _decl_scope(ctx, el), name, len(params), el.get("const") == "1"
     )
-    noexcept = ctx.clang_semantics.function_noexcept(
-        (
-            raw_mangled,
-            mangled,
-            special_member_key(el.tag, qualified_scope, params),
-            decl_key,
-        ),
-        (source_loc or "").rsplit(":", 1)[0],
-        bool(noexcept_re),
-        artificial=el.get("artificial") == "1",
-    )
+    is_const = el.get("const") == "1"
+    is_volatile = el.get("volatile") == "1"
+    file_name = (source_loc or "").rsplit(":", 1)[0]
+
+    def spelled(spelling: str, is_extern_c: bool) -> FunctionSpelling:
+        """The fields that follow from the recorded spelling."""
+        noexcept = ctx.clang_semantics.function_noexcept(
+            (
+                raw_mangled,
+                spelling,
+                special_member_key(el.tag, qualified_scope, params),
+                decl_key,
+            ),
+            file_name,
+            bool(noexcept_re),
+            artificial=el.get("artificial") == "1",
+        )
+        ref_qualifier = function_ref_qualifier(el, spelling)
+        return FunctionSpelling(
+            mangled=spelling,
+            is_extern_c=is_extern_c,
+            is_noexcept=noexcept,
+            ref_qualifier=ref_qualifier,
+            resolved_pack_index_return=pack_index_return_type(
+                ctx, ret_id, symbol=name if is_extern_c and spelling == name else ""
+            )
+            if ctx.vector_spellings
+            and (
+                (is_extern_c and is_global_scope(ctx, el))
+                or (
+                    not is_extern_c and el.tag in {"Function", "Method"} and raw_mangled
+                )
+            )
+            else None,
+            param_pack_index_types=tuple(
+                pack_index_parameter_type(ctx, arg.get("type", ""))
+                for arg in el
+                if arg.tag == "Argument"
+            )
+            if is_extern_c and ctx.vector_spellings
+            else None,
+            # ADR-063 Phase 2. castxml ALWAYS emits a pseudo-Itanium `mangled`
+            # attribute, even for a plain C function, so a genuine mangling
+            # is only offered when this element's own linkage says it is
+            # one -- otherwise the C-linkage case routes through
+            # `is_extern_c`, the same order
+            # `finding_identity.resolve_function_identity` applies.
+            entity_id=entity_id_for_function(
+                scope_path(ctx, el),
+                name,
+                mangled_name=None if is_extern_c else spelling,
+                is_extern_c=is_extern_c,
+                param_types=tuple(p.type for p in params),
+                is_const=is_const,
+                is_volatile=is_volatile,
+                ref_qualifier=ref_qualifier,
+                is_variadic=is_variadic,
+            ),
+        )
+
+    as_guessed = spelled(guessed, base_extern_c)
+    if spelling_lookup.candidate and guessed != name:
+        as_bare = spelled(name, True)
+        ctx.last_spelling_choice = SpellingChoice(spelling_lookup, as_guessed, as_bare)
+    chosen = as_bare if override else as_guessed
+    mangled = chosen.mangled
+    if chosen.param_pack_index_types is not None:
+        for param, pack_type in zip(params, chosen.param_pack_index_types, strict=True):
+            param.resolved_pack_index_type = pack_type
     access = access_level(el)
     is_deleted = el.get("deleted") == "1"
     # ADR-097: the export-dependent annotation is one shared rule over what
@@ -562,23 +609,12 @@ def parse_function_element(
     # Hoisted so the identity constructor is handed the identical values
     # the model object records, rather than a second, independently
     # recomputed opinion about the same facts (ADR-063 Phase 2).
-    is_const = el.get("const") == "1"
-    is_volatile = el.get("volatile") == "1"
-    ref_qualifier = function_ref_qualifier(el, mangled)
     explicit_fact = function_explicit_fact(ctx, el, loc_el)
     return Function(
         name=name,
         mangled=mangled,
         return_type=ret_type,
-        resolved_pack_index_return=pack_index_return_type(
-            ctx, ret_id, symbol=name if is_extern_c and mangled == name else ""
-        )
-        if ctx.vector_spellings
-        and (
-            (is_extern_c and is_global_scope(ctx, el))
-            or (not is_extern_c and el.tag in {"Function", "Method"} and raw_mangled)
-        )
-        else None,
+        resolved_pack_index_return=chosen.resolved_pack_index_return,
         return_type_identities_fact=Fact.present(
             type_identities(ctx, ret_id) if ret_id else ()
         ),
@@ -588,11 +624,13 @@ def parse_function_element(
         visibility=visibility_,
         **bound.surface_facts("castxml"),
         is_virtual=is_virtual,
-        is_noexcept=bool(noexcept),
+        is_noexcept=bool(chosen.is_noexcept),
         is_noexcept_fact=(
-            Fact.not_collected() if noexcept is None else Fact.present(noexcept)
+            Fact.not_collected()
+            if chosen.is_noexcept is None
+            else Fact.present(chosen.is_noexcept)
         ),
-        is_extern_c=is_extern_c,
+        is_extern_c=chosen.is_extern_c,
         explicit_instantiation_fact=castxml_explicit_instantiation_fact(ctx, el),
         vtable_index=vtable_index,
         source_location=source_loc,
@@ -614,7 +652,7 @@ def parse_function_element(
         is_inline=el.get("inline") == "1" or declared_inline_out_of_line(ctx, el),
         access=access,
         return_pointer_depth=ret_ptr_depth,
-        ref_qualifier=ref_qualifier,
+        ref_qualifier=chosen.ref_qualifier,
         is_explicit=explicit_fact.value if explicit_fact.is_present else None,
         is_explicit_fact=explicit_fact,
         # Hidden-friend marker: castxml records the link via the
@@ -669,23 +707,7 @@ def parse_function_element(
             else None
         ),
         is_compiler_generated=el.get("artificial") == "1",
-        # ADR-063 Phase 2. castxml ALWAYS emits a pseudo-Itanium `mangled`
-        # attribute, even for a plain C function (see the extern-"C"
-        # override above), so a genuine mangling is only offered when this
-        # element's own linkage says it is one -- otherwise the C-linkage
-        # case routes through `is_extern_c`, the same order
-        # `finding_identity.resolve_function_identity` applies.
-        entity_id=entity_id_for_function(
-            scope_path(ctx, el),
-            name,
-            mangled_name=None if is_extern_c else mangled,
-            is_extern_c=is_extern_c,
-            param_types=tuple(p.type for p in params),
-            is_const=is_const,
-            is_volatile=is_volatile,
-            ref_qualifier=ref_qualifier,
-            is_variadic=is_variadic,
-        ),
+        entity_id=chosen.entity_id,
     )
 
 
@@ -694,11 +716,14 @@ def parse_functions(ctx: CastxmlParserContext) -> list[Function]:
     hidden_friend_owner_by_id = build_hidden_friend_ids(ctx)
     for el in ctx.function_els:
         ctx.last_export_lookup = None
+        ctx.last_spelling_choice = None
         func = parse_function_element(ctx, el, hidden_friend_owner_by_id)
         if func is not None:
             parsed.append((el, func))
             if ctx.last_export_lookup is not None:
                 ctx.export_lookups[id(func)] = ctx.last_export_lookup
+            if ctx.last_spelling_choice is not None:
+                ctx.spelling_choices[id(func)] = ctx.last_spelling_choice
     # System headers declare some entities twice under one key (glibc's cv
     # overloads, libstdc++'s copy ctor + same-signature converting template);
     # keep one record instead of handing the index a duplicate.

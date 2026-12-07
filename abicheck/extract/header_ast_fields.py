@@ -48,7 +48,7 @@ from typing import Any, Protocol, cast
 from ..model import EnumType, Function, RecordType, Variable
 from ..model.abi_fundamental import AbiFundamental
 from ..model.fact import Fact
-from ..model.header_surface_inputs import ExportLookup
+from ..model.header_surface_inputs import CxxFileEvidence, ExportLookup
 from ..model.identity import EntityId
 from ..model.lambda_call_kinds import legacy_static_flags
 from ..model.semantic_ir import SemanticIR
@@ -192,12 +192,18 @@ class HeaderAstFields(ClangAstTables):
     variable_export_lookups: tuple[ExportLookup | None, ...] = field(
         default=(), kw_only=True
     )
+    #: ADR-097 step 3: each declaration's extern-"C" spelling choice (both
+    #: outcomes), aligned the same way; ``None`` where the spelling is fixed.
+    function_spelling_choices: tuple[Any, ...] = field(default=(), kw_only=True)
+    variable_spelling_choices: tuple[Any, ...] = field(default=(), kw_only=True)
+    #: The header evidence the spelling rule reads (castxml only).
+    cxx_file_evidence: CxxFileEvidence | None = field(default=None, kw_only=True)
 
 
-def _export_lookups(
-    parser: object, declarations: tuple[Function, ...] | tuple[Variable, ...]
-) -> tuple[ExportLookup | None, ...]:
-    recorded = getattr(parser, "export_lookups", None)
+def _aligned(
+    recorded: object, declarations: tuple[Function, ...] | tuple[Variable, ...]
+) -> tuple[Any, ...]:
+    """*recorded* (``id(declaration) -> value``) in declaration order."""
     if not isinstance(recorded, dict):
         return ()
     return tuple(recorded.get(id(d)) for d in declarations)
@@ -493,8 +499,21 @@ def _parse_header_ast_legacy(
             else getattr(parser, "parse_nested_callable_alias_signatures", dict)()
         ),
         typedef_abi_facts=parser.parse_typedef_abi_facts(),
-        function_export_lookups=_export_lookups(parser, functions),
-        variable_export_lookups=_export_lookups(parser, variables),
+        # Read by literal name: the parser-interface test finds every
+        # attribute read off a parser by its string.
+        function_export_lookups=_aligned(
+            getattr(parser, "export_lookups", None), functions
+        ),
+        variable_export_lookups=_aligned(
+            getattr(parser, "export_lookups", None), variables
+        ),
+        function_spelling_choices=_aligned(
+            getattr(parser, "spelling_choices", None), functions
+        ),
+        variable_spelling_choices=_aligned(
+            getattr(parser, "spelling_choices", None), variables
+        ),
+        cxx_file_evidence=getattr(parser, "cxx_file_evidence", None),
         constant_entity_ids=constant_entity_ids,
         # Replaced before this private intermediate leaves this module.
         semantic_ir=SemanticIR(),
