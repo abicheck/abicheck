@@ -199,6 +199,28 @@ python -m abiforge.run.rtti_exception_options /tmp/rtti-full.json
 python -m abiforge.run.rtti_exception_options /tmp/rtti-compact.json --compact
 ```
 
+### Warning enablement and error promotion
+
+The unused-parameter fixture crosses warning enablement, global promotion,
+specific promotion or demotion, and the position of the specific switch.
+The reference exercises 20 distinct argument lists. The same declaration
+with a used parameter compiles to identical bytes in every profile.
+For the unused parameter, GCC 14.2.0 produced eight quiet builds, five
+warning builds and seven rejections with the expected JSON diagnostic.
+
+A specific `-Werror=unused-parameter` can enable the warning in addition to
+promoting it. Reversing that option and `-Wno-unused-parameter` changes
+whether the build is rejected. `-Wno-error=unused-parameter` takes precedence
+over global `-Werror` while leaving an enabled warning visible. All thirteen
+accepted replacements produce byte-identical ELF files, run the frozen
+client, and compare as `NO_CHANGE`. Three representatives are the minimum
+for the required diagnostic outcomes, each of which needs its own build.
+
+```sh
+python -m abiforge.run.warning_option_interactions /tmp/warnings-full.json
+python -m abiforge.run.warning_option_interactions /tmp/warnings-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -207,15 +229,15 @@ python -m abiforge.run.compiler_option_coverage /tmp/gcc-option-coverage.json
 
 The inventory counts every spelling advertised by the selected native GCC.
 It attaches archived single-factor trials for the matching compiler banner
-and target, then runs both interaction references. Each interaction entry
+and target, then runs the interaction references. Each interaction entry
 links a concrete option value to the replacement profiles that used it.
 Help groups can overlap. The report counts each spelling once in its totals.
 
-For GCC 14.2.0 on `x86_64-linux-gnu`, 249 of 1,889 spellings carry evidence
+For GCC 14.2.0 on `x86_64-linux-gnu`, 252 of 1,889 spellings carry evidence
 in this report. The archived single-factor trials account for 246 spellings
-and the interactions add three: `-fabi-version=`, `-fabi-compat-version=`
-and `-fvisibility=`. The remaining 1,640 stay visible by spelling and help
-group. Each evidence entry describes the measured fixture and flag values.
+and the interactions add six across mangling, visibility and warning
+precedence. The remaining 1,637 stay visible by spelling and help group.
+Each evidence entry describes the measured fixture and flag values.
 
 ### Frozen source clients on Linux
 

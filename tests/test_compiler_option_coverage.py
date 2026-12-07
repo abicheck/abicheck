@@ -40,6 +40,17 @@ def test_reports_only_compatible_advertised_spellings(flag, spelling):
     assert advertised_spelling(flag, _OPTIONS) == spelling
 
 
+def test_warning_specific_demotion_maps_to_its_own_help_family():
+    options = {
+        "-Werror": ["c++"],
+        "-Werror=": ["common"],
+        "-Wunused-parameter": ["warnings"],
+    }
+    assert advertised_spelling("-Wno-error=unused-parameter", options) == "-Werror="
+    assert advertised_spelling("-Wno-error", options) == "-Werror"
+    assert advertised_spelling("-Wno-unused-parameter", options) == "-Wunused-parameter"
+
+
 def test_report_counts_overlap_and_preserves_evidence_gaps():
     result = account_for_options(
         _OPTIONS,

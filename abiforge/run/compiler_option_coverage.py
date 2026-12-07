@@ -18,19 +18,26 @@ from abiforge.run.compiler_option_interactions import (
     replay as replay_aliases,
 )
 from abiforge.run.rtti_exception_options import replay as replay_rtti
+from abiforge.run.warning_option_interactions import replay as replay_warnings
 
 _HISTORICAL = (
     Path(__file__).resolve().parents[2] / "research/standard-space/single-factors"
 )
-_CAMPAIGNS = {"gcc-vector-aliases": replay_aliases, "gcc-rtti-exceptions": replay_rtti}
+_CAMPAIGNS = {
+    "gcc-vector-aliases": replay_aliases,
+    "gcc-rtti-exceptions": replay_rtti,
+    "gcc-warning-precedence": replay_warnings,
+}
 
 
 def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | None:
     """Resolve an executed option to a compatible help spelling, when known."""
     if flag in options:
         return flag
-    if flag.startswith("-fno-") and (positive := "-f" + flag[5:]) in options:
-        return positive
+    if flag.startswith(("-fno-", "-Wno-")):
+        flag = flag[:2] + flag[5:]
+        if flag in options:
+            return flag
     if "-O<number>" in options and re.fullmatch(r"-O[0-9]+", flag):
         return "-O<number>"
     name, equals, value = flag.partition("=")

@@ -704,6 +704,7 @@ contain 351 grammar heads and 1,889 advertised option spellings.
 | Six-axis configuration grid | 64 → 32 joint or 8 separate observations | Select the bound that preserves the consumer's observation. |
 | [GCC vector mangling, compatibility alias, visibility and optimization](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#gcc-compiler-option-interactions) | 16 → 4 replacement builds, 32 → 8 frozen-client runs and stripped ELF comparisons each | Preserve the four exact export sets, both frozen import outcomes, and the corresponding checker verdicts and attributed findings. |
 | [GCC RTTI and exception handling](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#rtti-and-exception-handling) | 16 → 4 replacements, client runs and stripped ELF comparisons each | Preserve the typeinfo export, its vtable pointer, and the frozen host's exception outcome. |
+| [GCC warning precedence](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#warning-enablement-and-error-promotion) | 20 → 3 replacement attempts | Preserve quiet builds, warning builds, and build rejection, with byte identity across accepted replacements. |
 | Frozen array reads across C17 and C++17 | 288 → 144 executions | Preserve all header comparisons for signedness. |
 
 These domains overlap. Report each denominator separately. Evaluate future
