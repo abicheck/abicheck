@@ -15,6 +15,7 @@ from typing import Any
 
 from abiforge.model.compiler_code_models import CODE_MODELS
 from abiforge.model.compiler_inventory import option_inventory
+from abiforge.model.compiler_stack_options import INCOMING, PREFERRED
 from abiforge.model.compiler_x86_addressing import ADDRESS_OPTIONS
 from abiforge.run.compiler_allocation import replay as replay_allocation
 from abiforge.run.compiler_allocation_diagnostics import (
@@ -57,6 +58,7 @@ from abiforge.run.compiler_pic_pie import replay as replay_pic_pie
 from abiforge.run.compiler_plt_binding import replay as replay_plt_binding
 from abiforge.run.compiler_sections import replay as replay_sections
 from abiforge.run.compiler_split_dwarf import replay as replay_split_dwarf
+from abiforge.run.compiler_stack_options import replay as replay_stack_options
 from abiforge.run.compiler_struct_debug import replay as replay_struct_debug
 from abiforge.run.compiler_sysroot_options import replay as replay_sysroots
 from abiforge.run.compiler_tls import replay as replay_tls
@@ -153,6 +155,8 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
     if name == "-mlarge-data-threshold" and not re.fullmatch(r"[0-9]+", value):
         return None
     prefix = name + equals
+    if prefix in (INCOMING, PREFERRED) and not re.fullmatch(r"[0-9]+", value):
+        return None
     matches = []
     for spelling in options:
         if not spelling.startswith(prefix):
@@ -302,6 +306,7 @@ def run_inventory(
     multilib: bool = False,
     x86_addressing: bool = False,
     code_models: bool = False,
+    stack_options: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -389,6 +394,8 @@ def run_inventory(
         campaigns["gcc-x86-addressing"] = replay_x86_addressing
     if code_models:
         campaigns["gcc-x86-code-models"] = replay_code_models
+    if stack_options:
+        campaigns["gcc-x86-stack-options"] = replay_stack_options
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -612,6 +619,11 @@ def main() -> None:
         action="store_true",
         help="include GCC x86 code models, PIC and large-data placement",
     )
+    parser.add_argument(
+        "--stack-options",
+        action="store_true",
+        help="include GCC x86-64 red zone, stack realignment and alignment boundaries",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -655,6 +667,7 @@ def main() -> None:
             multilib=args.multilib,
             x86_addressing=args.x86_addressing,
             code_models=args.code_models,
+            stack_options=args.stack_options,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

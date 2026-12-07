@@ -724,6 +724,42 @@ python -m abiforge.run.compiler_code_models /tmp/code-models-compact.json --comp
 python -m abiforge.run.compiler_code_models /tmp/code-models-artifacts.json --artifacts
 ```
 
+### GCC x86-64 stack options
+
+The 914-profile GCC 14.2.0 reference crosses the red-zone and realignment
+switches with incoming and preferred stack boundaries in a C11 LP64 fixture.
+The 900-profile grid uses the default, both spellings and both orders for each
+boolean switch. Each boundary uses the default, values 3, 4, and 5, and both
+orders of 3 and 5. The other 14 profiles cover values 6 through 12 for each
+boundary individually. Four controls verify compiler refusals at 2 and 13.
+
+The runner queries the compiler settings and disassembles the objects and
+libraries. The default leaf accesses its buffer below the stack pointer.
+With `-mno-red-zone` the same leaf allocates an 88-byte frame and uses no
+locations below the stack pointer. The vector probe emits 16-byte alignment
+with `-mstackrealign`. The frozen client aligns each entry independently.
+An assembly callee reports the seventh integer argument and the actual
+pre-call stack pointer modulo 4096, so the preferred alignment is checked
+through the outgoing call at every tested boundary.
+
+All 914 profiles link and run. The client sees both record layouts and
+receives the same seventh argument in each. AbiCheck reports both reordered
+field offsets in every profile. Its public workflow reports `NO_CHANGE`
+when red-zone use or realignment changes with the original layout, and
+`BREAKING` when the realigned provider changes layout.
+
+Seventy-eight independently rebuilt profiles preserve GCC settings, exact
+ELF, instruction observations, client results and checker findings.
+Twenty-five suffice for the artifacts and outcomes alone. Both schedules
+match all 914 reference rows and every representative has a distinct
+observation within its projection.
+
+```sh
+python -m abiforge.run.compiler_stack_options /tmp/stack-options-full.json
+python -m abiforge.run.compiler_stack_options /tmp/stack-options-compact.json --compact
+python -m abiforge.run.compiler_stack_options /tmp/stack-options-artifacts.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -1676,7 +1712,9 @@ queries, and 1,462 unresolved spellings. Adding `--x86-addressing` reports
 411 spellings with fixture evidence, 18 terminal queries, and 1,460
 unresolved spellings. Adding `--code-models` reports 413 spellings with
 fixture evidence, 18 terminal queries, and 1,458 unresolved spellings.
-Each measurement applies to its fixture and concrete flag values.
+Adding `--stack-options` reports 418 spellings with fixture evidence, 18
+terminal queries, and 1,453 unresolved spellings. Each measurement applies
+to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 
