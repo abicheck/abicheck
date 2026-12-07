@@ -889,6 +889,43 @@ python -m abiforge.run.compiler_tls_init /tmp/tls-init-full.json
 python -m abiforge.run.compiler_tls_init /tmp/tls-init-compact.json --compact
 ```
 
+### C++ allocation and deallocation overloads
+
+The GCC reference crosses C++11, C++14 and C++17 with 37 aligned-allocation
+orders and five sized-deallocation orders. The aligned orders include the
+default, each single switch and all ordered pairs of distinct selectors
+from `-faligned-new`, `-fno-aligned-new` and `-faligned-new=` values 16, 32,
+64 and 128. The sized orders cover the default, both forms of
+`-fsized-deallocation` and both orders. The compiler's predefined macros
+verify the selected language, default new alignment and feature availability.
+
+The provider creates and destroys a 64-byte-aligned object. The frozen
+client exports the two allocation overloads and four deallocation
+overloads, checks address alignment and object value, and records the
+actual calls and arguments. Its ordinary allocation guarantees 128-byte
+alignment, covering the largest selected threshold. The runner checks the
+provider's exact versioned operator imports and independently reads
+`.gnu.version_r`. The aligned paths require `CXXABI_1.3.11`. The ordinary
+sized path requires `CXXABI_1.3.9` as well as `GLIBCXX_3.4`.
+
+All 555 profiles complete the replacement client check. The four call
+routes produce four exact ELF images. The checker compares each with an
+ordinary unsized baseline and an aligned sized baseline. It attributes
+changes to the relevant imported overloads and version nodes. A switch
+to the aligned path from the ordinary baseline raises
+`COMPATIBLE_WITH_RISK`.
+
+Thirty independently rebuilt profiles preserve both the compiler macros
+and the ABI observation. Four independently rebuilt profiles preserve the
+exact ELF, imports, version needs, frozen client and checker observations.
+Both schedules are compared with the complete reference.
+
+```sh
+python -m abiforge.run.compiler_allocation /tmp/allocation-full.json
+python -m abiforge.run.compiler_allocation /tmp/allocation-compact.json --compact
+python -m abiforge.run.compiler_allocation /tmp/allocation-abi.json --abi
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -940,7 +977,9 @@ fixture evidence, 18 terminal queries and 1,528 unresolved spellings. Adding
 `--lto-diagnostics` reports 347 spellings with fixture evidence, 18 terminal
 queries and 1,524 unresolved spellings. Adding `--tls` and `--tls-init` reports
 351 spellings with fixture evidence, 18 terminal queries and 1,520 unresolved
-spellings. Each measurement applies to its fixture and concrete flag values.
+spellings. Adding `--allocation` reports 354 spellings with fixture evidence,
+18 terminal queries and 1,517 unresolved spellings. Each measurement applies
+to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

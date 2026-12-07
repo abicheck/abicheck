@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from abiforge.model.compiler_inventory import option_inventory
+from abiforge.run.compiler_allocation import replay as replay_allocation
 from abiforge.run.compiler_cxx_dialects import replay as replay_cxx_dialects
 from abiforge.run.compiler_cxx_features import replay_grammar, replay_permissive
 from abiforge.run.compiler_data_storage import replay as replay_data_storage
@@ -225,6 +226,7 @@ def run_inventory(
     lto_diagnostics: bool = False,
     tls: bool = False,
     tls_init: bool = False,
+    allocation: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -272,6 +274,8 @@ def run_inventory(
         campaigns["gcc-tls"] = replay_tls
     if tls_init:
         campaigns["gcc-tls-init"] = replay_tls_init
+    if allocation:
+        campaigns["gcc-allocation"] = replay_allocation
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -400,6 +404,11 @@ def main() -> None:
         action="store_true",
         help="include the GCC C++ external TLS initialization switch",
     )
+    parser.add_argument(
+        "--allocation",
+        action="store_true",
+        help="include GCC aligned allocation and sized deallocation across dialects",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -424,6 +433,7 @@ def main() -> None:
             lto_diagnostics=args.lto_diagnostics,
             tls=args.tls,
             tls_init=args.tls_init,
+            allocation=args.allocation,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

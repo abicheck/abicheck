@@ -729,6 +729,7 @@ contain 351 grammar heads and 1,889 advertised option spellings.
 | [GCC LTO phase reports and type mismatch diagnostics](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#lto-phase-reports-and-type-mismatch-diagnostics) | 4,250 → 11 ordered command profiles | Preserve reported phases and statistics, attributed diagnostics, exact linked providers, and the observed client and checker outcomes. |
 | [GCC x86-64 TLS models and late loading](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#x86-64-tls-models-and-late-loading) | 425 → 10 ordered command profiles | Preserve TLS relocations and addressing, exact ELF and executable links, concurrent client isolation, late-load behavior and checker findings. |
 | [GCC external C++ TLS initialization](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#external-c-tls-initialization) | 50 → 4 ordered command profiles | Preserve frozen weak imports, first-read and provider-controlled values, exact artifacts and directional checker findings. |
+| [GCC C++ allocation and deallocation overloads](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#c-allocation-and-deallocation-overloads) | 555 → 30 with macros, 555 → 4 for ABI | Preserve exact provider images, versioned allocator imports, runtime overload arguments and attributed checker findings. |
 | Frozen array reads across C17 and C++17 | 288 → 144 executions | Preserve all header comparisons for signedness. |
 
 These domains overlap. Report each denominator separately. Evaluate future
