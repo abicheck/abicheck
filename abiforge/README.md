@@ -885,6 +885,51 @@ python -m abiforge.run.compiler_stack_canaries /tmp/stack-canaries-compact.json 
 python -m abiforge.run.compiler_stack_canaries /tmp/stack-canaries-artifacts.json --artifacts
 ```
 
+### GCC x86-64 canary guard addresses
+
+The 1,486-profile GCC 14.2.0 reference crosses canary instrumentation
+with default, TLS and global guard selection, FS and GS register
+spellings, signed offsets, and two named TLS guard dependencies. The
+offsets include signed 32-bit endpoints and equivalent decimal,
+octal and hexadecimal spellings. Ordered cases check selector
+precedence, the global override, and both orders of symbol and offset
+selection. Twelve separate controls record driver or front-end errors
+for invalid guard modes, a missing symbol argument, unsupported base
+registers and malformed or out-of-range offsets. GCC still validates
+registers and offsets when the global guard would ignore them.
+
+Disassembly and relocations show the default `FS:40`, explicit segment
+displacements, segment-relative named addresses, and the global
+`__stack_chk_guard` dependency. A named TLS guard takes precedence over
+the numeric offset in both orders. The 313 global-guard profiles first
+fail strict linking, then link with a hidden initializer backed by
+`getrandom`. The 466 named TLS profiles record strict-link refusal and
+identify the requested undefined symbol. Both providers link in
+66 profiles whose guard displacement has no slot in the fixture.
+Those profiles have artifact and checker results and an explicit
+unconfigured runtime outcome.
+
+The frozen client runs both layouts in 954 profiles. It uses the system
+FS guard and initializes a separate GS region for the configured slots
+at offsets −8, 0, 32, 40 and 48. It checks two guard-probe calls and the
+layout scores 24 and 34. AbiCheck identifies both changed field offsets
+whenever providers link. In the public workflow the configured GS
+variant with equal layout is `NO_CHANGE`. The initialized global variant
+with equal layout is `COMPATIBLE_WITH_RISK` because of initializer and
+runtime changes. The reordered global layout is `BREAKING`.
+
+The 720-profile schedule preserves queried settings, exact ELF,
+link diagnostics, and runtime and checker outcomes. The 20-profile
+schedule preserves the artifact and outcome projection. Each
+independently built schedule matches every reference row in its
+projection, and its representatives differ pairwise.
+
+```sh
+python -m abiforge.run.compiler_canary_guards /tmp/canary-guards-full.json
+python -m abiforge.run.compiler_canary_guards /tmp/canary-guards-compact.json --compact
+python -m abiforge.run.compiler_canary_guards /tmp/canary-guards-artifacts.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -1843,8 +1888,10 @@ reports 423 spellings with fixture evidence, 18 terminal queries, and
 1,448 unresolved spellings. Adding `--page-probes` reports 427 spellings
 with fixture evidence, 18 terminal queries, and 1,444 unresolved
 spellings. Adding `--stack-canaries` reports 429 spellings with fixture
-evidence, 18 terminal queries, and 1,442 unresolved spellings. Each
-measurement applies to its fixture and concrete flag values.
+evidence, 18 terminal queries, and 1,442 unresolved spellings. Adding
+`--canary-guards` reports 433 spellings with fixture evidence, 18
+terminal queries, and 1,438 unresolved spellings. Each measurement
+applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

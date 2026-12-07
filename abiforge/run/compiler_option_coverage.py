@@ -13,6 +13,14 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+from abiforge.model.compiler_canary_guards import (
+    GUARD as CANARY_GUARD,
+    GUARD_VALUES as CANARY_GUARD_VALUES,
+    OFFSET as CANARY_GUARD_OFFSET,
+    REGISTER as CANARY_GUARD_REGISTER,
+    REGISTER_VALUES as CANARY_GUARD_REGISTERS,
+    offset_value,
+)
 from abiforge.model.compiler_code_models import CODE_MODELS
 from abiforge.model.compiler_inventory import option_inventory
 from abiforge.model.compiler_page_probes import (
@@ -36,6 +44,7 @@ from abiforge.run.compiler_assembler_locations import (
     replay as replay_assembler_locations,
 )
 from abiforge.run.compiler_call_frames import replay as replay_call_frames
+from abiforge.run.compiler_canary_guards import replay as replay_canary_guards
 from abiforge.run.compiler_code_models import replay as replay_code_models
 from abiforge.run.compiler_cxx_dialects import replay as replay_cxx_dialects
 from abiforge.run.compiler_cxx_features import replay_grammar, replay_permissive
@@ -182,6 +191,12 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
     if prefix == THRESHOLD and (
         not re.fullmatch(r"[0-9]{1,5}", value) or int(value) not in VALID_THRESHOLDS
     ):
+        return None
+    if prefix == CANARY_GUARD and value not in CANARY_GUARD_VALUES:
+        return None
+    if prefix == CANARY_GUARD_REGISTER and value not in CANARY_GUARD_REGISTERS:
+        return None
+    if prefix == CANARY_GUARD_OFFSET and offset_value(value) is None:
         return None
     matches = []
     for spelling in options:
@@ -336,6 +351,7 @@ def run_inventory(
     call_frames: bool = False,
     page_probes: bool = False,
     stack_canaries: bool = False,
+    canary_guards: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -431,6 +447,8 @@ def run_inventory(
         campaigns["gcc-x86-page-probes"] = replay_page_probes
     if stack_canaries:
         campaigns["gcc-x86-stack-canaries"] = replay_stack_canaries
+    if canary_guards:
+        campaigns["gcc-x86-canary-guards"] = replay_canary_guards
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -674,6 +692,11 @@ def main() -> None:
         action="store_true",
         help="include GCC x86-64 stack protector selection and diagnostic precedence",
     )
+    parser.add_argument(
+        "--canary-guards",
+        action="store_true",
+        help="include GCC x86-64 canary guard addressing and link dependencies",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -721,6 +744,7 @@ def main() -> None:
             call_frames=args.call_frames,
             page_probes=args.page_probes,
             stack_canaries=args.stack_canaries,
+            canary_guards=args.canary_guards,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
