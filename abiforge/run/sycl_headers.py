@@ -54,6 +54,12 @@ inline T first_lane(sycl::vec<T, WIDTH> value) {
 }
 """
 
+_QUANTIZE = """template <class Scalar>
+inline RESULT quantize_sample(float value) {
+    return static_cast<RESULT>(value);
+}
+"""
+
 _STREAM = """template <class Stream, class Handler>
 inline Stream make_kernel_stream(Handler &h, unsigned total, unsigned per_item) {
     return Stream(total, per_item, h);
@@ -368,6 +374,51 @@ void use_vec(sycl::queue &q, int *out) {
         ("sycl::vec<int, 4>", "sycl::vec<int, 8>"),
     ),
     SyclHeaderEdit(
+        "half_result_promoted_to_float",
+        "quantize_sample",
+        _QUANTIZE.replace("RESULT", "Scalar"),
+        _QUANTIZE.replace("RESULT", "float"),
+        """
+#include <type_traits>
+void test_half(sycl::queue &q, float *out) {
+    q.single_task([=] {
+        auto value = quantize_sample<sycl::half>(1.5f);
+        static_assert(std::is_same_v<decltype(value), sycl::half>,
+                      "quantize_sample result type changed");
+        *out = static_cast<float>(value);
+    });
+}
+""",
+        ("func_return_changed",),
+        ("decltype(value), sycl::half", "decltype(value), float"),
+    ),
+    SyclHeaderEdit(
+        "explicit_vector_swizzle_removed",
+        "select_lanes",
+        """template <class Vec, class Permutation>
+inline auto select_lanes(Vec value, Permutation) {
+    return value.template swizzle<Permutation::first, Permutation::second>();
+}
+""",
+        """template <class Vec>
+inline auto select_lanes(Vec value) {
+    return value.template swizzle<1, 0>();
+}
+""",
+        """
+struct YX { static constexpr int first = 1, second = 0; };
+void test_swizzle(sycl::queue &q, int *out) {
+    q.single_task([=] {
+        auto pair = select_lanes(sycl::vec<int, 4>(1, 2, 3, 4), YX{});
+        sycl::vec<int, 2> value = pair;
+        *out = value[0] + value[1];
+    });
+}
+""",
+        (_PARAMS,),
+        ("sycl::vec<int, 4>(1, 2, 3, 4), YX{}", "sycl::vec<int, 4>(1, 2, 3, 4)"),
+    ),
+    SyclHeaderEdit(
         "stream_work_item_buffer_parameter_withdrawn",
         "make_kernel_stream",
         _STREAM,
@@ -534,6 +585,12 @@ ACPP_HEADER_EDITS = (
         )
         for edit in HEADER_EDITS
         if edit.name in _ACPP_DATA_TYPES
+    )
+    + tuple(
+        edit
+        for edit in HEADER_EDITS
+        if edit.name
+        in ("half_result_promoted_to_float", "explicit_vector_swizzle_removed")
     )
     + tuple(
         replace(
