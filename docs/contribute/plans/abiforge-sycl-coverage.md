@@ -184,9 +184,10 @@ library produces 5 and 7. The live and stored findings identify only the
 registered image whose default changed. When separate constants share a
 spelling within one image, the reader leaves that default unknown.
 With DPC++ device code splitting disabled, the same two kernels share one
-SPIR-V module. Its entry points still use separate `SpecId` values. The old
-and new client results remain 1 and 7 versus 5 and 7. The checker still needs
-to associate each specialization ID with its kernel in that common image.
+SPIR-V module. Its entry points use separate `SpecId` values. Reversing the
+translation-unit link order swaps those IDs and produces the same 5 and 7
+client results as the original replacement. The checker still needs to
+associate each specialization ID with its kernel in that common image.
 
 The packaging cases compare real linked libraries from DPC++. Compression
 changes the packaging of `spir64` and preserves the client result. Removing
@@ -225,6 +226,14 @@ host allocation. The checker reports the default change and preserves a
 compatible ABI verdict. On the new library the old binary still obtains
 shared memory. A rebuilt client obtains host memory. Both check the
 allocation kind and the owning device through the allocation's context.
+
+The Khronos CTS at `9cdbac28` passes 37 selected DPC++ OpenCL CPU cases for
+generic and local `int` accessor APIs, accessor reference semantics, USM host
+and shared allocation, and USM pointer queries. On AdaptiveCpp OpenMP CPU,
+the generic accessor kernel mutation case passes and the kernel reference
+case reports failures for the nothrow move construction and assignment
+traits. The suite disables its local accessor reference-semantics cases for
+AdaptiveCpp.
 
 The Intel GPU AOT edit builds PVC and BMG images with `ocloc`. Widening a
 named kernel's scalar capture from 32 to 64 bits gives one finding for each
