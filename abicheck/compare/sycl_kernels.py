@@ -101,7 +101,9 @@ def compare_sycl_kernels(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
     after = _by_kernel(new_props or [], terminated=new.sycl_entry_points is not None)
     gone = _removed_kernels(old, new, before.keys() - after.keys())
     changes = [
-        make_change(ChangeKind.SYCL_KERNEL_REMOVED, symbol=k) for k in sorted(gone)
+        make_change(ChangeKind.SYCL_KERNEL_REMOVED, symbol=k)
+        for k in sorted(gone)
+        if _nameable(k)
     ]
     if old_props is None or new_props is None:
         return changes
