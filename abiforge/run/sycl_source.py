@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shlex
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,9 +15,6 @@ _HOST_FINDINGS = {
     ("PUBLIC_MACRO_VALUE_CHANGED", "SYCL_CLIENT_FACTOR"),
     ("INLINE_BODY_CHANGED", "client_value"),
 }
-_DEVICE_FINDINGS = {
-    (kind, f"{symbol} [SYCL device spir64]") for kind, symbol in _HOST_FINDINGS
-}
 SOURCE_REPLAY_KINDS = frozenset(kind for kind, _ in _HOST_FINDINGS)
 
 
@@ -26,12 +24,29 @@ class ReplayEdit:
     host: int
     device: int
     flags: tuple[str, ...] = ()
+    aot: int = 12
+    pvc: int = 18
+    requires_ocloc: bool = False
+
+    def unavailable(self) -> str | None:
+        if self.requires_ocloc and shutil.which("ocloc") is None:
+            return "needs ocloc for Intel GPU AOT"
+        return None
 
     @property
     def expected(self) -> set[tuple[str, str]]:
-        return (_HOST_FINDINGS if self.host != 2 else set()) | (
-            _DEVICE_FINDINGS if self.device != 6 else set()
-        )
+        findings = set(_HOST_FINDINGS) if self.host != 2 else set()
+        for changed, target in (
+            (self.device != 6, "spir64"),
+            (self.aot != 12, "spir64_x86_64"),
+            (self.pvc != 18, "intel_gpu_pvc"),
+        ):
+            if changed:
+                findings.update(
+                    (kind, f"{symbol} [SYCL device {target}]")
+                    for kind, symbol in _HOST_FINDINGS
+                )
+        return findings
 
 
 SOURCE_REPLAY_EDITS = (
@@ -44,11 +59,51 @@ SOURCE_REPLAY_EDITS = (
     ),
     ReplayEdit("host_and_device_source_replay", host=3, device=9),
     ReplayEdit("unchanged_source_replay", host=2, device=6),
+    ReplayEdit(
+        "cpu_aot_source_replay",
+        host=2,
+        device=6,
+        aot=15,
+        flags=("-fsycl-targets=spir64_x86_64",),
+    ),
+    ReplayEdit(
+        "multi_target_aot_source_replay",
+        host=2,
+        device=6,
+        aot=15,
+        flags=("--offload-new-driver", "-fsycl-targets=spir64,spir64_x86_64"),
+    ),
+    ReplayEdit(
+        "multi_target_host_and_generic_source_replay",
+        host=3,
+        device=9,
+        flags=("-fsycl-targets=spir64,spir64_x86_64",),
+    ),
+    ReplayEdit(
+        "intel_gpu_aot_source_replay",
+        host=2,
+        device=6,
+        pvc=21,
+        flags=("-fsycl-targets=intel_gpu_pvc,intel_gpu_bmg",),
+        requires_ocloc=True,
+    ),
 )
 
 _HEADER = """#pragma once
 extern "C" int campaign_anchor();
-#ifdef __SYCL_DEVICE_ONLY__
+#if defined(__SYCL_DEVICE_ONLY__) && defined(__SYCL_TARGET_INTEL_GPU_PVC__)
+#define SYCL_CLIENT_FACTOR {pvc}
+inline constexpr int client_value() {{ return {pvc}; }}
+#elif defined(__SYCL_DEVICE_ONLY__) && defined(__SYCL_TARGET_INTEL_GPU_BMG__)
+#define SYCL_CLIENT_FACTOR 24
+inline constexpr int client_value() {{ return 24; }}
+#elif defined(__SYCL_DEVICE_ONLY__) && defined(__SYCL_TARGET_INTEL_X86_64__)
+#if {multi} && defined(__SYCL_ALL_DEVICES_HAVE_cpu__)
+#error Multi-target replay lost the generic target
+#endif
+#define SYCL_CLIENT_FACTOR {aot}
+inline constexpr int client_value() {{ return {aot}; }}
+#elif defined(__SYCL_DEVICE_ONLY__)
 #define SYCL_CLIENT_FACTOR {device}
 inline constexpr int client_value() {{ return {device}; }}
 #else
@@ -58,7 +113,16 @@ inline constexpr int client_value() {{ return {host}; }}
 """
 _CLIENT = """#include "public.hpp"
 static_assert(SYCL_LANGUAGE_VERSION >= 202012L);
-#ifdef __SYCL_DEVICE_ONLY__
+#if defined(__SYCL_DEVICE_ONLY__) && defined(__SYCL_TARGET_INTEL_GPU_PVC__)
+static_assert(SYCL_CLIENT_FACTOR == {pvc});
+static_assert(client_value() == {pvc});
+#elif defined(__SYCL_DEVICE_ONLY__) && defined(__SYCL_TARGET_INTEL_GPU_BMG__)
+static_assert(SYCL_CLIENT_FACTOR == 24);
+static_assert(client_value() == 24);
+#elif defined(__SYCL_DEVICE_ONLY__) && defined(__SYCL_TARGET_INTEL_X86_64__)
+static_assert(SYCL_CLIENT_FACTOR == {aot});
+static_assert(client_value() == {aot});
+#elif defined(__SYCL_DEVICE_ONLY__)
 static_assert(SYCL_CLIENT_FACTOR == {device});
 static_assert(client_value() == {device});
 #else
@@ -78,16 +142,32 @@ def judge_source_replay(
     snapshots = {}
     problems = []
     root = root.resolve()
-    for side, host, device in (("old", 2, 6), ("new", edit.host, edit.device)):
+    targets = next(
+        (
+            arg.split("=", 1)[1]
+            for arg in edit.flags
+            if arg.startswith("-fsycl-targets=")
+        ),
+        "spir64",
+    ).split(",")
+    multi = int("spir64" in targets and "spir64_x86_64" in targets)
+    for side, host, device, aot, pvc in (
+        ("old", 2, 6, 12, 18),
+        ("new", edit.host, edit.device, edit.aot, edit.pvc),
+    ):
         directory = root / side
         src = directory / "src"
         src.mkdir(parents=True)
         header = src / "public.hpp"
-        header.write_text(_HEADER.format(device=device, host=host))
+        header.write_text(
+            _HEADER.format(device=device, host=host, aot=aot, pvc=pvc, multi=multi)
+        )
         (src / "provider.cpp").write_text(
             '#include "public.hpp"\nextern "C" int campaign_anchor() { return 1; }\n'
         )
-        (src / "client.cpp").write_text(_CLIENT.format(device=device, host=host))
+        (src / "client.cpp").write_text(
+            _CLIENT.format(device=device, host=host, aot=aot, pvc=pvc)
+        )
         _compile(toolchain.command(*edit.flags, "-fsyntax-only", "client.cpp"), src)
         obj = src / "provider.o"
         compiler = toolchain.command(
@@ -124,7 +204,16 @@ def judge_source_replay(
         )
         saved = directory / "snapshot.json"
         save_snapshot(snap, saved)
-        snapshots[side] = load_snapshot(saved)
+        persisted = load_snapshot(saved)
+        snapshots[side] = persisted
+        source_abi = (
+            persisted.build_source.source_abi if persisted.build_source else None
+        )
+        observed_targets = set(source_abi.sycl_device_targets) if source_abi else set()
+        if observed_targets != set(targets):
+            problems.append(
+                f"{side} source targets {sorted(observed_targets)} != {targets}"
+            )
 
     if "-sycl-std=2020" in edit.flags:
         for side, snap in snapshots.items():
@@ -138,6 +227,8 @@ def judge_source_replay(
                 )
 
     result = CHECKER.judge(snapshots["old"], snapshots["new"])
+    if "SOURCE_FACT_COVERAGE_INCOMPLETE" in result.kinds:
+        problems.append("source replay unexpectedly reported incomplete coverage")
     relevant = {
         (finding.kind, finding.symbol)
         for finding in result.findings

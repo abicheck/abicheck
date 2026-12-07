@@ -59,7 +59,7 @@ def test_header_only_sycl_clients(tmp_path, toolchain, edit):
 @pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
 @pytest.mark.parametrize("edit", SOURCE_REPLAY_EDITS, ids=lambda edit: edit.name)
 def test_dpcpp_replays_contextual_source_facts(tmp_path, toolchain, edit):
-    if reason := toolchain.available():
+    if reason := toolchain.available() or edit.unavailable():
         record(
             toolchain,
             edit.name,

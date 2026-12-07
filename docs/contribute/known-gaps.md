@@ -368,9 +368,9 @@ and exception-handler behavior with identical export names.
 `false-clean` — The castxml L4 extractor's persisted `compiler_version` and TU cache key omit the emulated compiler's identity, so changing that compiler can reuse stale facts. One attempted fix was a regression and was reverted. [Full write-up](known-gaps/the-castxml-l4-source-abi-extractor-does-not-fold-the-resolved.md)
 <!-- no-canary: needs two emulated compilers (different --castxml-cc identities) and a warm L4 cache; no second compiler in CI -->
 
-#### L4 SYCL device replay covers DPC++ SPIR64
+#### L4 SYCL device replay covers DPC++ SPIR64 targets
 
-**Status (2026-12-07): PARTIAL.** AbiForge verifies distinct host and SPIR64 device findings through the real DPC++ lane. AOT and multi-target device replay remain open.
+**Status (2026-12-07): PARTIAL.** AbiForge verifies separate host, generic SPIR64, CPU AOT, and Intel GPU AOT findings from DPC++ builds. Device-specific frontend forwarding and accelerator targets without a verified frontend identity remain open.
 
 An unsupported target or incomplete device replay reports unavailable source evidence. [Full write-up](known-gaps/l4-sycl-replay-via-a-resolved-gcc-path-icpxdpcpp-override-flag.md)
 <!-- no-canary: the real compiler tests run in the separate SYCL lane -->

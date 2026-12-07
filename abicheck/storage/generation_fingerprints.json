@@ -42,7 +42,7 @@
       "abicheck/extract/dependency_header_roots.py": "1eaf11025d92166b6c05dfbc73e52eb859225dc33200905fbf179f2fb61b789a",
       "abicheck/extract/detached_debug.py": "c20829397d3ac53e2e1dd3f4bc23a92098daadc566c745458aac94a7f6ce0c3a",
       "abicheck/extract/digest_memo.py": "babd25889fb4ac54b8defd27ea009fc2e125085c5692f5a4d864aec5491fbee9",
-      "abicheck/extract/dpcpp_jobs.py": "50f25fcf444322b6bae2c7ccb2ee2a8f7e0e4afc54abe6bffe137d7f96c20d6c",
+      "abicheck/extract/dpcpp_jobs.py": "19b0949f46e73a35e96874514ab5ad6a68b6ee1d6d14e92b7c8aea0bc2fc89b7",
       "abicheck/extract/dump_manifest_roots.py": "b616e45b7eafdd2dd4c69c1031f9a5c8b54973633aa3e9057edc60525ea0d15a",
       "abicheck/extract/dwarf_abi_fact.py": "b169fadd8bb32ee4e67f9c70d46e5392215f648fac55d0c782aeabe51bc58495",
       "abicheck/extract/dwarf_decl_file.py": "a585b6e38dc879b04db4b3d70a8b7131774a8b735df1068e6baafcaac934af42",
@@ -295,9 +295,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "e407227e1fab4aef6c68e3c64ed6edf54ce3354ad6627b1ff059ef5b698b5e12",
+    "fingerprint": "7cc6c37a17c5dc8f245ca28adb47533c84a5094a4e4a80c4d3356ca0b0c6a2ce",
     "generation": 137,
-    "reason": "Read DPC++ kernel registration, launch dimensionality, packed relative relocations, and device argument ABI"
+    "reason": "Read DPC++ kernel registration, launch rank, packed relative relocations and SPIR-V argument ABI, and select frontend jobs from multi-target driver plans"
   },
   "resolver": {
     "files": {
@@ -327,7 +327,7 @@
     "files": {
       "abicheck/buildsource/abi_flags.py": "62b85443e1e3539a61c5f984996ca0b1dace14ac2fcb8d036a9733e9d2e25b52",
       "abicheck/buildsource/call_graph.py": "17239a230a134e2d95f2ab572dfffecb539e9a43e32826060568f7531c94c836",
-      "abicheck/buildsource/clang_ast_run.py": "96cd33766087aad0fe6f172c61154dd3caf78697d73acd324ef11edaceac9320",
+      "abicheck/buildsource/clang_ast_run.py": "36e945771f14f2d6909061e8d1b2c7669576facb2a441ab3dfbb9264d66e2b9a",
       "abicheck/buildsource/include_graph.py": "66e0153b7bb6887ed532818ee1f8789667551179f40de9a35a34bcfbe415cd99",
       "abicheck/buildsource/include_graph_workers.py": "efd233af0f27f8c50f29eb467e88fe42cb907246de22285a78f8552981d0c027",
       "abicheck/buildsource/inline_graph_fold.py": "adb7db738f350679e27b2e3c79f9da4e127bb0963dd309767144cc15df34057a",
@@ -337,15 +337,15 @@
       "abicheck/buildsource/override_graph.py": "0503453212b0604119db1ecf845b629a4e9f790566258855eeddf417f8cb21a7",
       "abicheck/buildsource/pattern_facts_lexer.py": "6f253b43e77ccf3e0678d8a6d00559785d41dfd569893b3784f9d2a733669a6c",
       "abicheck/buildsource/semantic_fact_folds.py": "38f3a5be0b70d62ab840a4bfcd8352abaeeabdfe7553e400c1dca8cdee71c070",
-      "abicheck/buildsource/source_abi.py": "22dceab4d1977fbeb688d04baf2e86c76ac0e5ac29ce51e1b7c333b0858f646f",
+      "abicheck/buildsource/source_abi.py": "cb979d48af1fa5898c2c284b59bcce485d76c9466847271ab5bef2e90b31d4a3",
       "abicheck/buildsource/source_extractors/__init__.py": "e9e5ede124cabdf4ec712339609cc91450a8e5fcb261dfb9f49a4de60c0d45c2",
       "abicheck/buildsource/source_extractors/_argv.py": "8b39e16d1b4d4fddb48b11fbb31a1a151cd5807c0c5de7caa25834d93d350aa1",
       "abicheck/buildsource/source_extractors/_argv_shortopts.py": "91f82c52eb97ade36878250f90d098e4c8925ec0454732717be7f7cc0c4da41f",
-      "abicheck/buildsource/source_extractors/_deadline_bound.py": "b239ffecf7f6961e85879382b1b539f971002f9d8bae98a871a2c16e4da1216f",
+      "abicheck/buildsource/source_extractors/_deadline_bound.py": "59eb92698b7c995c289a44cfd95cf2d9c505cf8f56ac7214fe6baa350564fb4a",
       "abicheck/buildsource/source_extractors/android.py": "61dbcff2cb35c7d2ad1bb4a7e441acc43ec0791e1905ef7e4eb65a202ceaeb7b",
       "abicheck/buildsource/source_extractors/base.py": "6e58567edf53d8883f749828e0ab12be61ed2a3a18369023e6e5ba38d5e3c1ce",
       "abicheck/buildsource/source_extractors/castxml.py": "0fe1e2577c93cd6e34011a08726f6115970e8be15dc5d18fc97a13f86b4c131c",
-      "abicheck/buildsource/source_extractors/clang.py": "571abd914db14e9afe2c7f98b56d4f1104f5cd5b9c8bc5f7ae8fca6fd269e8ff",
+      "abicheck/buildsource/source_extractors/clang.py": "fde48ffa7633f054989335df44156f8514f93132f9585a1f3e705316b4474b6b",
       "abicheck/buildsource/source_extractors/clang_command.py": "faa9d2fad9507257a0e9b8fa101d2a485ac9e1cdee56ab3a0b9623a8dd4b2a00",
       "abicheck/buildsource/source_extractors/clang_dump_errors.py": "ddb47a07d6258b83da0986248ece68fc6e737eb25dc7d90a141d4e1833dc1dd7",
       "abicheck/buildsource/source_extractors/clang_fingerprint_norm.py": "336efc202385f606a25168fc190cbbdc4746fd7061bf33ba40529ad7fd92a69b",
@@ -370,7 +370,7 @@
       "abicheck/buildsource/source_replay.py": "720a4223bb3401dc1ff0721e298cfc7a3636d4da550e18ce259945ac650be62d",
       "abicheck/buildsource/source_replay_pool.py": "9073d72dfb693fac045dc94dd8d03fb9ad3a6f653ddca15c712609a77302ece2",
       "abicheck/buildsource/source_replay_shared.py": "695ad69596ebb3f5d268bd80c7e4de7a2c6929d0f088955f967a5a70e849d3cd",
-      "abicheck/buildsource/sycl_source_replay.py": "7de919a76ebdb5d1c77af1feadd7ac83e9cd3f2fb5ab475ae94a726bcc75a847",
+      "abicheck/buildsource/sycl_source_replay.py": "aae1d1d46cf05ccf96e23f3c7d50857c94e399fa814f2249059d9239294ee45c",
       "abicheck/buildsource/template_class_origin.py": "29c4d8511dff9be7ee58072f1f7526cd6a298f64c9bb60e0271892226a39f508",
       "abicheck/buildsource/template_graph.py": "57c5248820c2ade147850c9cb92a281087213b6d3b7420620ecbbdeef6a26756",
       "abicheck/buildsource/template_graph_fold.py": "630006aa35ad1a6dc2e3797b662e857aee790e94acee759331478993f5ffad03",
@@ -379,8 +379,8 @@
       "abicheck/buildsource/type_graph_index.py": "20142a0ef7bcae6c923406c6ee41b933f20e1d1dda851ec5704d8d2d4119ae7c",
       "abicheck/buildsource/type_graph_names.py": "d83a0fefa597486729650361e65d211fbac0d02dc20a4db059ad637e730da342"
     },
-    "fingerprint": "8c2369c18be46a41b058a413941f06322730509c6f720660785f7b24006385c3",
+    "fingerprint": "434647f97cdc99cafebab22cf778ad97c4f0ac733eced632a03378c56e768b42",
     "generation": 23,
-    "reason": "Replay DPC++ host jobs and record a separate SPIR64 source projection in the recorded SYCL dialect"
+    "reason": "Replay DPC++ host, SPIR64, CPU AOT and named Intel GPU public source projections in the recorded SYCL dialect"
   }
 }

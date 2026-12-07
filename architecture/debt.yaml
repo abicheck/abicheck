@@ -179,7 +179,7 @@
     },
     {
       "path": "abicheck/buildsource/source_extractors/clang.py",
-      "baseline_lines": 1078,
+      "baseline_lines": 1070,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",

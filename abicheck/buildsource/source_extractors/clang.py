@@ -73,8 +73,8 @@ from ..source_abi import (
     default_fact_set,
 )
 from ..template_signature import template_relations
-from ._argv import resolve_read_files, unredact_home
-from ._deadline_bound import run_bounded_for_extraction
+from ._argv import resolve_read_files
+from ._deadline_bound import run_clang_macro_replay
 from .base import SourceExtractionError
 from .clang_command import (
     build_clang_macro_command,
@@ -180,7 +180,7 @@ from .launcher_env import effective_directory
 #: remains available.
 #: 0.22 records jumps, 0.23–0.24 ignore unused binding attributes, 0.25 resolves local packs.
 #: 0.26 handles control scopes and implicit declarations. 0.27–0.29 handle lambda captures.
-CLANG_EXTRACTOR_VERSION = "0.30"
+CLANG_EXTRACTOR_VERSION = "0.31"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -790,10 +790,12 @@ class ClangSourceExtractor:
         clang_bin: str = "clang",
         compiler_binary: str | None = None,
         timeout: int = 180,
+        sycl_device_target: str | None = None,
     ) -> None:
         self.clang_bin = clang_bin
         self.compiler_binary = compiler_binary
         self.timeout = timeout
+        self.sycl_device_target = sycl_device_target
 
     def available(self) -> bool:
         return shutil.which(self.clang_bin) is not None
@@ -809,7 +811,10 @@ class ClangSourceExtractor:
         )
 
     def cache_identity_extra(self) -> str:
-        return clang_cache_identity_extra(self.clang_bin, self.compiler_binary)
+        identity = clang_cache_identity_extra(self.clang_bin, self.compiler_binary)
+        if self.sycl_device_target:
+            return f"{identity}:sycl-device={self.sycl_device_target}"
+        return identity
 
     def extract(
         self,
@@ -843,6 +848,7 @@ class ClangSourceExtractor:
             clang_bin=self.clang_bin,
             compiler_binary=self.compiler_binary,
             timeout=self.timeout,
+            sycl_device_target=self.sycl_device_target,
         )
 
     def extract_from_dump(
@@ -997,26 +1003,12 @@ class ClangSourceExtractor:
     def _run(
         self, cmd: list[str], directory: str, source_label: str
     ) -> subprocess.CompletedProcess[str]:
-        """Run a clang command in the TU directory, un-redacting redacted paths.
-
-        Every token is un-redacted, including macro values: a home path used
-        inside a macro (e.g. ``-DCFG=~/build/cfg.h`` consumed by ``#include CFG``)
-        must be expanded or clang parses a different TU / cannot find the header.
-        ``unredact_home`` only rewrites a ``~`` standing in for a home directory,
-        so a literal ``~`` mid-token is left intact (mirrors castxml, PR #336).
-        """
-        # The shared runner caps the complete command, including DPC++ setup,
-        # at the per-TU timeout or the remaining scan deadline.
-        cmd = [unredact_home(tok) for tok in cmd]
-        return run_bounded_for_extraction(
+        return run_clang_macro_replay(
             cmd,
-            timeout=self.timeout,
-            tool_label="clang",
-            unit_label=source_label,
-            replay_dpcpp_host=True,
-            capture_output=True,
-            text=True,
-            cwd=directory or None,
+            directory,
+            source_label,
+            self.timeout,
+            sycl_device_target=self.sycl_device_target,
         )
 
     def _attach_macros(

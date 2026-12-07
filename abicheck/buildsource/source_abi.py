@@ -519,11 +519,19 @@ _VOLATILE_COVERAGE_KEYS = frozenset(
 
 
 def normalize_source_abi_payload(payload: dict[str, Any]) -> dict[str, Any]:
-    """Ignore run-specific counters in both projections for content hashing."""
+    """Ignore run-specific counters in each projection for content hashing."""
     normalized = _normalize_projection_coverage(payload)
     device = normalized.get("sycl_spir64")
     if isinstance(device, dict):
         normalized["sycl_spir64"] = _normalize_projection_coverage(device)
+    devices = normalized.get("sycl_device_targets")
+    if isinstance(devices, dict):
+        normalized["sycl_device_targets"] = {
+            name: _normalize_projection_coverage(surface)
+            if isinstance(surface, dict)
+            else surface
+            for name, surface in devices.items()
+        }
     return normalized
 
 
@@ -610,8 +618,10 @@ class SourceAbiSurface:
         default_factory=lambda: {"symbols_without_decl": [], "decls_without_symbol": []}
     )
     coverage: dict[str, Any] = field(default_factory=dict)
-    #: Independent DPC++ SPIR64 source projection, without host ELF exports.
-    sycl_spir64: SourceAbiSurface | None = field(default=None, kw_only=True)
+    #: Independent DPC++ device source projections, keyed by device target.
+    sycl_device_targets: dict[str, SourceAbiSurface] = field(
+        default_factory=dict, kw_only=True
+    )
 
     def reachable_buckets(self) -> dict[str, list[SourceEntity]]:
         return {
@@ -624,8 +634,15 @@ class SourceAbiSurface:
 
     def to_dict(self) -> dict[str, Any]:
         data = self._projection_dict()
-        if self.sycl_spir64 is not None:
-            data["sycl_spir64"] = self.sycl_spir64._projection_dict()
+        devices = {
+            name: surface._projection_dict()
+            for name, surface in sorted(self.sycl_device_targets.items())
+        }
+        # Preserve the original single-target SPIR64 wire field.
+        if (spir64 := devices.pop("spir64", None)) is not None:
+            data["sycl_spir64"] = spir64
+        if devices:
+            data["sycl_device_targets"] = devices
         return data
 
     def _projection_dict(self) -> dict[str, Any]:
@@ -656,9 +673,16 @@ class SourceAbiSurface:
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> SourceAbiSurface:
         result = cls._from_projection(d)
+        devices = d.get("sycl_device_targets")
+        if isinstance(devices, dict):
+            result.sycl_device_targets = {
+                name: cls._from_projection(surface)
+                for name, surface in devices.items()
+                if isinstance(name, str) and isinstance(surface, dict)
+            }
         device = d.get("sycl_spir64")
         if isinstance(device, dict):
-            result.sycl_spir64 = cls._from_projection(device)
+            result.sycl_device_targets["spir64"] = cls._from_projection(device)
         return result
 
     @classmethod

@@ -32,6 +32,7 @@ from ..model.execution_cache import memoized
 __all__ = [
     "executable_revision",
     "host_only_request_usable",
+    "sycl_device_replay_job",
     "sycl_host_replay_jobs",
     "sycl_host_selector",
 ]
@@ -169,14 +170,15 @@ def _frontend_jobs(jobs: list[list[str]]) -> list[list[str]]:
 
 
 def _drop_device_preprocessor(jobs: list[list[str]]) -> list[list[str]]:
-    if len(jobs) == 3:
-        device_preprocessors = [
-            job for job in jobs if "-fsycl-is-device" in job and "-E" in job
-        ]
-        if len(device_preprocessors) == 1:
-            # The driver runs another device -E after the host preprocessor.
-            # Only the first device job provides the host's integration files.
-            jobs = [job for job in jobs if job is not device_preprocessors[0]]
+    for index, job in enumerate(jobs):
+        if "-fsycl-is-host" in job:
+            # The legacy driver also preprocesses the device sources after the
+            # host job. Only the preceding jobs supply its integration files.
+            return jobs[: index + 1] + [
+                tail
+                for tail in jobs[index + 1 :]
+                if not ("-fsycl-is-device" in tail and "-E" in tail)
+            ]
     return jobs
 
 
@@ -192,18 +194,8 @@ def spelled_parent(path: str) -> str:
 
 def sycl_host_replay_jobs(
     cmd: list[str], scratch: Path, *, cwd: str | None = None
-) -> tuple[list[str], list[str]] | None:
-    """The two jobs a host-only DPC++ request runs, ready to execute: the
-    device ``-cc1`` without its AST dump (it is still needed for the
-    integration header/footer the host pass includes) and the host ``-cc1``
-    unchanged, both writing those files under *scratch* instead of a driver
-    temp directory ``-###`` only names. ``None`` when the request is not a
-    two-pass device+host plan (the ordinary single-pass case included).
-
-    Serves the direct host request on a driver whose ``-fsycl-host-only``
-    still runs a device pass: one host document instead of a ~2x stream the
-    multi-document selector would scan, and the streaming AST path applies.
-    """
+) -> tuple[list[str], ...] | None:
+    """Select the host job and any preceding device integration-file producers."""
     if not {"-fsycl-host-only", "--offload-host-only"}.intersection(cmd):
         return None
     jobs = _driver_jobs(cmd) if cwd is None else _driver_jobs(cmd, cwd=cwd)
@@ -219,9 +211,25 @@ def sycl_host_replay_jobs(
         if jobs is not None
         else None
     )
-    if replay is not None and len(replay) == 2:
-        return replay[0], replay[1]
-    return None
+    return replay if replay and len(replay) > 1 else None
+
+
+def sycl_device_replay_job(
+    cmd: list[str], scratch: Path, target: str, *, cwd: str | None
+) -> list[str]:
+    """Select one device frontend from the recorded target list."""
+    from ..errors import AstContextMissingError
+
+    jobs = _driver_jobs(cmd, cwd=cwd)
+    flag = "-dD" if "-E" in cmd else "-ast-dump=json"
+    replay = (
+        _select_replay(jobs, scratch, "device", flag, target=target) if jobs else None
+    )
+    if not replay:
+        raise AstContextMissingError(
+            f"cannot establish a DPC++ device job for {target}"
+        )
+    return replay[0]
 
 
 def sycl_context_replay_jobs(
@@ -260,6 +268,8 @@ def _select_replay(
     scratch: Path,
     context: str,
     frontend_flag: str = "-ast-dump=json",
+    *,
+    target: str | None = None,
 ) -> tuple[list[str], ...] | None:
     frontends = _frontend_jobs(jobs)
     bundled = frontends is not jobs
@@ -273,9 +283,11 @@ def _select_replay(
     ):
         return None
     matches = devices if context == "device" else hosts
+    if target is not None:
+        matches = [job for job in matches if _device_job_target(job) == target]
     if len(matches) > 1:
         raise AstContextAmbiguousError(
-            f"DPC++ planned {len(matches)} {context} frontend jobs for this header dump. "
+            f"DPC++ planned {len(matches)} {target or context} frontend jobs. "
             "Select one device with the compiler's -fsycl-targets option."
         )
     if not matches:
@@ -318,6 +330,24 @@ def _select_replay(
         for job in prerequisites
     )
     return (*producers, relocate(selected))
+
+
+def _device_job_target(job: list[str]) -> str:
+    if "-triple" not in job[:-1]:
+        return ""
+    target = job[job.index("-triple") + 1].partition("-")[0]
+    if target != "spir64_gen":
+        return target
+    # Intel GPU variants share the cc1 triple. The driver adds its target
+    # predefine as one token, while user -D flags reach cc1 as pairs.
+    variants = {
+        flag.removeprefix("-D__SYCL_TARGET_").removesuffix("__").lower()
+        for flag in job
+        if flag.startswith("-D__SYCL_TARGET_INTEL_GPU_") and flag.endswith("__")
+    }
+    if len(variants) > 1:
+        return ""
+    return next(iter(variants), target)
 
 
 def _bundled_frontend(job: list[str], preprocess: bool) -> list[str]:

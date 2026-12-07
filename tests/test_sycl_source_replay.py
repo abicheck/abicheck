@@ -8,35 +8,55 @@ from abicheck.buildsource import pack_io
 from abicheck.buildsource.baseline_set import compute_snapshot_content_hash
 from abicheck.buildsource.build_evidence import BuildEvidence, CompileUnit
 from abicheck.buildsource.pack import BuildSourcePack
-from abicheck.buildsource.source_abi import SourceAbiSurface
+from abicheck.buildsource.source_abi import SourceAbiSurface, SourceEntity
 from abicheck.buildsource.source_extractors.clang import ClangSourceExtractor
 from abicheck.buildsource.sycl_source_diff import diff_sycl_device_source
 from abicheck.buildsource.sycl_source_replay import collect_sycl_device_replay
+from abicheck.errors import AstContextAmbiguousError
+from abicheck.extract.dpcpp_jobs import sycl_device_replay_job
 from abicheck.model.change_catalog.kinds import ChangeKind
 
 
 @pytest.mark.parametrize(
-    ("flags", "expected", "unsupported"),
+    ("flags", "argv", "expected", "unsupported"),
     [
-        (["-fsycl"], True, False),
-        (["-fno-sycl", "-fsycl", "-fsycl-targets=spir64"], True, False),
-        (["-fsycl", "-fno-sycl"], False, False),
-        (["-fsycl", "-fsycl-host-only"], False, False),
-        (["-fsycl", "--offload-device-only"], False, False),
-        (["-fsycl", "-fsycl-targets=spir64,spir64_gen"], False, True),
-        (["-fsycl", "-fsycl-targets=spir64_gen"], False, True),
+        (["-fsycl"], [], {"spir64"}, set()),
+        (["-fno-sycl", "-fsycl", "-fsycl-targets=spir64"], [], {"spir64"}, set()),
+        (["-fsycl", "-fno-sycl"], [], set(), set()),
+        (["-fsycl", "-fsycl-host-only"], [], set(), set()),
+        (["-fsycl", "--offload-device-only"], [], set(), set()),
+        (
+            ["-fsycl", "-fsycl-targets=spir64,spir64_gen"],
+            [],
+            {"spir64", "spir64_gen"},
+            set(),
+        ),
+        (["-fsycl", "-fsycl-targets=spir64_x86_64"], [], {"spir64_x86_64"}, set()),
+        (
+            ["-fsycl", "-fsycl-targets=spir64,intel_gpu_pvc"],
+            [],
+            {"spir64", "intel_gpu_pvc"},
+            set(),
+        ),
+        (
+            ["-fsycl", "-fsycl-targets=spir64,nvptx64-nvidia-cuda"],
+            [],
+            {"spir64"},
+            {"nvptx64-nvidia-cuda"},
+        ),
+        (["-fsycl"], ["icpx", "-Xarch_device", "-DFLAG"], set(), {"spir64"}),
     ],
 )
 def test_device_projection_only_replays_matching_build_units(
-    monkeypatch, flags, expected, unsupported
+    monkeypatch, flags, argv, expected, unsupported
 ):
-    unit = CompileUnit(id="tu", abi_relevant_flags=flags)
+    unit = CompileUnit(id="tu", argv=argv, abi_relevant_flags=flags)
     build = BuildEvidence(compile_units=[unit])
     surface = SourceAbiSurface(coverage={"replay_scope": "changed"})
-    observed = []
+    observed = {}
 
     def replay(device_build, extractor, **kwargs):
-        observed.extend(device_build.compile_units)
+        observed[extractor.sycl_device_target] = device_build.compile_units
         assert kwargs.get("exported_symbols", ()) == ()
         return SourceAbiSurface(), []
 
@@ -44,13 +64,20 @@ def test_device_projection_only_replays_matching_build_units(
     collect_sycl_device_replay(
         surface, build, ClangSourceExtractor(clang_bin="icpx"), [unit], (), None, None
     )
-    assert bool(observed) is expected
-    assert (surface.sycl_spir64 is not None) is expected
-    assert bool(surface.coverage.get("sycl_device_replay_unavailable")) is unsupported
-    if expected:
-        assert observed[0].abi_relevant_flags == [*flags, "-fsycl-device-only"]
+    assert set(observed) == surface.sycl_device_targets.keys() == expected
+    assert surface.coverage.get("sycl_device_unavailable", {}).keys() == unsupported
+    for target in expected:
+        assert observed[target][0].abi_relevant_flags == [*flags, "-fsycl-device-only"]
         assert build.compile_units[0].abi_relevant_flags == flags
-        assert surface.sycl_spir64.coverage["replay_scope"] == "changed"
+        assert surface.sycl_device_targets[target].coverage["replay_scope"] == "changed"
+    assert len(
+        {
+            ClangSourceExtractor(
+                clang_bin="icpx", sycl_device_target=target
+            ).cache_identity_extra()
+            for target in expected
+        }
+    ) == len(expected)
 
 
 def test_legacy_and_incomplete_device_projections_report_only_coverage():
@@ -60,12 +87,20 @@ def test_legacy_and_incomplete_device_projections_report_only_coverage():
 
     def with_device(parsed):
         return SourceAbiSurface(
-            sycl_spir64=SourceAbiSurface(
-                coverage={"compile_units_parsed": parsed, "compile_units_selected": 2},
-            )
+            sycl_device_targets={
+                "spir64": SourceAbiSurface(
+                    coverage={
+                        "compile_units_parsed": parsed,
+                        "compile_units_selected": 2,
+                    },
+                )
+            }
         )
 
     old = with_device(2)
+    wire = old.to_dict()
+    assert "sycl_spir64" in wire and "sycl_device_targets" not in wire
+    assert SourceAbiSurface.from_dict(wire).to_dict() == wire
     cases = [
         (SourceAbiSurface.from_dict(legacy), "no device source projection"),
         (with_device(1), "1/2 TUs parsed"),
@@ -84,17 +119,92 @@ def test_legacy_and_incomplete_device_projections_report_only_coverage():
         assert finding.new_value == status
 
 
-def test_device_replay_hash_ignores_timing_in_packs_and_snapshots(tmp_path):
+def test_unsupported_target_keeps_comparable_device_findings():
+    def generic(value):
+        return SourceAbiSurface(
+            reachable_macros=[
+                SourceEntity(
+                    id="macro://COUNT",
+                    kind="macro",
+                    qualified_name="COUNT",
+                    value=value,
+                )
+            ],
+            coverage={"compile_units_parsed": 1, "compile_units_selected": 1},
+        )
+
+    old = SourceAbiSurface(sycl_device_targets={"spir64": generic("1")})
+    new = SourceAbiSurface(
+        sycl_device_targets={"spir64": generic("2")},
+        coverage={
+            "sycl_device_unavailable": {"nvptx64-nvidia-cuda": "unsupported target"}
+        },
+    )
+    assert {
+        (change.kind, change.symbol) for change in diff_sycl_device_source(old, new)
+    } == {
+        (ChangeKind.PUBLIC_MACRO_VALUE_CHANGED, "COUNT [SYCL device spir64]"),
+        (ChangeKind.SOURCE_FACT_COVERAGE_INCOMPLETE, "SYCL device nvptx64-nvidia-cuda"),
+    }
+
+
+def test_two_frontend_jobs_with_same_triple_are_ambiguous(monkeypatch, tmp_path):
+    job = [
+        "clang",
+        "-cc1",
+        "-triple",
+        "spir64_gen-unknown-unknown",
+        "-fsycl-is-device",
+        "-ast-dump=json",
+    ]
+    monkeypatch.setattr(
+        "abicheck.extract.dpcpp_jobs._driver_jobs",
+        lambda *args, **kwargs: [job, job.copy()],
+    )
+    with pytest.raises(
+        AstContextAmbiguousError, match="planned 2 spir64_gen frontend jobs"
+    ):
+        sycl_device_replay_job(["icpx"], tmp_path, "spir64_gen", cwd=None)
+
+
+def test_driver_gpu_predefines_distinguish_a_shared_triple(monkeypatch, tmp_path):
+    common = [
+        "clang",
+        "-cc1",
+        "-triple",
+        "spir64_gen-unknown-unknown",
+        "-fsycl-is-device",
+        "-ast-dump=json",
+    ]
+    generic = [*common, "-D", "__SYCL_TARGET_INTEL_GPU_PVC__"]
+    pvc = [*common, "-D__SYCL_TARGET_INTEL_GPU_PVC__"]
+    bmg = [*common, "-D__SYCL_TARGET_INTEL_GPU_BMG__"]
+    monkeypatch.setattr(
+        "abicheck.extract.dpcpp_jobs._driver_jobs",
+        lambda *args, **kwargs: [generic, pvc, bmg],
+    )
+    for target, expected in (
+        ("spir64_gen", generic),
+        ("intel_gpu_pvc", pvc),
+        ("intel_gpu_bmg", bmg),
+    ):
+        assert sycl_device_replay_job(["icpx"], tmp_path, target, cwd=None) == expected
+
+
+@pytest.mark.parametrize("target", ["spir64", "spir64_x86_64"])
+def test_device_replay_hash_ignores_timing_in_packs_and_snapshots(tmp_path, target):
     cold, warm = (BuildSourcePack.empty(tmp_path / mode) for mode in ("cold", "warm"))
     for pack, elapsed, cache_misses in ((cold, 2.0, 1), (warm, 0.1, 0)):
         pack.source_abi = SourceAbiSurface(
-            sycl_spir64=SourceAbiSurface(
-                coverage={
-                    "compile_units_parsed": 1,
-                    "elapsed_s": elapsed,
-                    "cache_misses": cache_misses,
-                }
-            )
+            sycl_device_targets={
+                target: SourceAbiSurface(
+                    coverage={
+                        "compile_units_parsed": 1,
+                        "elapsed_s": elapsed,
+                        "cache_misses": cache_misses,
+                    }
+                )
+            }
         )
         pack_io.write(pack)
     assert pack_io.content_hash(cold) == pack_io.content_hash(warm)

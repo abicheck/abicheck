@@ -88,11 +88,18 @@ inline bodies and macro values in both contexts. The campaign covers
 host-only edits, device-only edits, edits to the same names in both
 contexts, and an unchanged control. The device-only edit uses the new
 offload driver, `-fsycl-targets=spir64`, and `-sycl-std=2020`.
+The CPU AOT cases use `spir64_x86_64` alone and alongside `spir64` under
+both offload drivers. The compile oracle distinguishes the CPU
+frontend from the generic frontend and checks the predefines of the
+original target list.
+The Intel GPU case builds a library for PVC and BMG with the offline
+`ocloc` compiler. It changes the PVC header branch and checks that the
+checker attributes both findings to PVC even though BMG shares the triple.
 
-The Khronos SYCL CTS at `9cdbac28` passed the `kernel`,
-`is_device_copyable`, and `atomic_fence` categories on DPC++ 2026.2 with
-OpenCL CPU and extended type coverage enabled. The CTS checks toolchain
-behavior. The AbiForge edits check the corresponding compatibility findings.
+The Khronos SYCL CTS at `9cdbac28` passed the `kernel`, `kernel_args`,
+`is_device_copyable`, `address_space`, and `atomic_fence` categories on
+DPC++ 2026.2 with OpenCL CPU and extended type coverage enabled. The CTS
+checks toolchain behavior. AbiForge checks compatibility across edits.
 
 ### Remaining language and toolchain coverage
 
@@ -104,11 +111,16 @@ and the checker evidence level recorded.
 
 | Area | Remaining coverage |
 |---|---|
-| Kernel compilation | Per-target L4 source replay for AOT and multi-target builds, device argument layout in other image formats, further device-copyable compositions, and additional kernel attributes and launch properties |
+| Kernel compilation | L4 replay with device frontend forwarding and additional accelerator targets, device argument layout in other image formats, further device-copyable compositions, and additional kernel attributes and launch properties |
 | Device memory and synchronization | Address spaces, `multi_ptr`, atomic order and scope, barriers and fences, local and image accessors, and USM capability variants |
 | Host and command-group APIs | Device selection, queue properties, asynchronous error handlers, host tasks, and dependency-graph changes beyond event-dependent USM copies |
 | Device library and templates | Built-ins, vector and `marray` operations, additional group and subgroup algorithms, and kernel bundle transitions |
 | Runtime and build configurations | Wider AdaptiveCpp coverage, accelerator backends, per-target requirement pairing, non-x86 hosts, and the remaining compiler option combinations below |
+
+A GPU AOT build for PVC and BMG records argument sizes and offsets in each
+native image's `.ze_info` section. Changing a named kernel's scalar capture
+from 32 to 64 bits changes the corresponding argument size in both images.
+This provides a binary fixture for the next argument-layout coverage case.
 
 ## Steps
 
@@ -126,8 +138,8 @@ and the checker evidence level recorded.
    `ONEAPI_DEVICE_SELECTOR=opencl:cpu`.
 5. **Catalog gaps** — the device signature and interop handle type edits use
    existing kinds, shown on real icpx builds by `run/sycl_dpcpp.py`. Device
-   inline-body and macro edits use existing L4 source kinds with the
-   `[SYCL device spir64]` qualifier.
+   inline-body and macro edits use existing L4 source kinds with a qualifier
+   such as `[SYCL device spir64]` or `[SYCL device spir64_x86_64]`.
 
 Note: clang gives a section named `.llvm.offloading` the type
 `SHT_LLVM_OFFLOADING`, not `PROGBITS`, so raw SPIR-V placed there is

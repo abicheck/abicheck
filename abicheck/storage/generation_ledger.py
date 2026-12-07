@@ -108,7 +108,7 @@ _RESOLVER_HEAD = GenerationStep(
 _SOURCE_HEAD = GenerationStep(
     GenerationAxis.SOURCE,
     23,
-    "DPC++ source replay keeps host and SPIR64 device facts in separate projections.",
+    "DPC++ source replay keeps the host and each supported device target separate.",
 )
 
 #: Every declared generation step, all axes. Extractor steps come from the
