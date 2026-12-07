@@ -44,6 +44,7 @@ from __future__ import annotations
 import json
 from xml.etree.ElementTree import Element
 
+from ....model.header_surface_inputs import ExportLookup, ExportTable
 from ...declaration_provenance import build_public_set
 from .clang_semantics import CastxmlClangSemantics, load_clang_semantics
 from .hidden_declarations import read_hidden_declarations
@@ -98,6 +99,15 @@ class CastxmlParserContext:
         # what this changes. False (the default) for every ordinary binary
         # dump, unchanged.
         self.no_binary_evidence = no_binary_evidence
+        #: The same three inputs as one value, for the shared binding rule
+        #: (``extract/header_binding.py``, ADR-097).
+        self.exports = ExportTable.of(
+            exported_dynamic, exported_static, no_binary_evidence=no_binary_evidence
+        )
+        #: ``id(declaration) -> ExportLookup`` for every function and variable
+        #: this parse produced: what ``bind()`` re-applies to another table.
+        self.export_lookups: dict[int, ExportLookup] = {}
+        self.last_export_lookup: ExportLookup | None = None
         # Public-header surface used to scope constant extraction
         # (parse_constants). Seeded from the parsed headers (-H/--header) plus
         # any explicit public-header inputs, and matched with the same

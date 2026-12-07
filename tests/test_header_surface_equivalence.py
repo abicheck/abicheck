@@ -44,7 +44,7 @@ from abicheck.extract.header_ast_fields import (
     _normalize_header_ast_fields,
     _parse_header_ast_legacy,
 )
-from abicheck.extract.header_surface import bind, observe
+from abicheck.extract.header_surface import bind, observe, rebind_annotations
 from abicheck.extract.headers.backend_protocol import (
     HeaderAstBackend,
     HeaderParseRequest,
@@ -162,6 +162,33 @@ def _assert_equivalent(
         assert _differences(bound, oracle) == [], (
             f"{backend.name} {header.name} exports={label}"
         )
+        _assert_annotations_rebind(neutral.fields, oracle, exports, backend.name)
+
+
+_A_FIELDS = ("visibility", "in_public_contract_fact", "binary_exported_fact")
+
+
+def _assert_annotations_rebind(neutral, oracle, exports, producer) -> None:
+    """Step 2: the A decisions re-taken from the neutral lookups match the oracle.
+
+    Declarations are matched on (name, mangled): an asm label can give two
+    names one linker spelling. Only declarations whose spelling the B rules did not change are compared;
+    those move in step 3.
+    """
+    rebound = rebind_annotations(neutral, exports, producer)
+    for kind in ("functions", "variables"):
+        got = {(d.name, d.mangled): d for d in getattr(rebound, kind)}
+        unchanged = {(d.name, d.mangled) for d in getattr(neutral, kind)}
+        for want in getattr(oracle, kind):
+            key = (want.name, want.mangled)
+            if key not in unchanged:
+                continue  # its spelling moved under B: compared in step 3
+            have = got.get(key)
+            assert have is not None, f"{producer} {kind} {key} missing from rebound"
+            for name in _A_FIELDS:
+                assert getattr(have, name, None) == getattr(want, name, None), (
+                    f"{producer} {kind} {want.name} {want.mangled} {name}"
+                )
 
 
 #: The C++ standard library headers (C++23); clang on a host without a C++

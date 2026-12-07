@@ -60,12 +60,11 @@ def restore_deleted_comparisons(
         )
     additions = parse_clang_functions(
         entries,
-        exported_dynamic=ctx.exported_dynamic,
-        exported_static=ctx.exported_static,
+        exports=ctx.exports,
+        export_lookups=ctx.export_lookups,
         virtual_mangled_names=frozenset(),
         target_triple=ctx.target_triple,
         default_value=lambda parameter: None,
-        no_binary_evidence=ctx.no_binary_evidence,
     )
     for fn in additions:
         fn.declared_in_headers_fact = Fact.present(

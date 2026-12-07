@@ -50,11 +50,11 @@ from __future__ import annotations
 from typing import Any
 
 from ....model import AccessLevel, ScopeOrigin, Visibility
-from ....model.export_index import ExportMatch, match_export
+from ....model.export_index import ExportMatch
+from ....model.header_surface_inputs import ExportLookup, ExportTable
 from ....model.identity import ScopePath
 from ....name_classification import strip_anonymous_type_location
 from ...declaration_provenance import classify_origin, header_from_location
-from ...surface_fact_producers import header_ast_surface_facts
 from .ast_inner import ast_inner
 from .base_resolution import BaseLookupIndex
 from .template_param_indexes import TemplateParamIndex
@@ -329,6 +329,21 @@ def has_explicit_asm_label(node: dict[str, Any]) -> bool:
     )
 
 
+def export_lookup(mangled: str, name: str = "") -> ExportLookup:
+    """What the shared binding rule (``extract/header_binding.py``, ADR-097)
+    reads for a declaration clang spelled *mangled*.
+
+    Mach-O quirk: clang's ``mangledName`` carries the platform global-symbol
+    prefix (``__ZN3lib3addEii`` on macOS), but ``_dump_macho`` strips the
+    single leading underscore off the export set to match castxml's
+    prefix-free names. So each mangled name is looked up both as-is (ELF)
+    **and** with one leading underscore removed (Mach-O), the as-is form
+    first so an ELF Itanium ``_Z…`` name never spuriously matches the
+    stripped variant (:func:`symbol_candidates`).
+    """
+    return ExportLookup(symbol_candidates(mangled), name)
+
+
 def visibility(
     exported_dynamic: set[str],
     exported_static: set[str],
@@ -337,42 +352,16 @@ def visibility(
     *,
     no_binary_evidence: bool = False,
 ) -> Visibility:
-    """Resolve API visibility from the binary's exported-symbol tables.
+    """The export-table visibility of the shared binding rule; the same
+    answer the castxml parser gives for the same declaration."""
+    from ...header_binding import export_visibility
 
-    Identical policy to the castxml parser (``castxml.location.visibility``)
-    so a clang- and a castxml-derived snapshot classify the same declaration
-    the same way.
-
-    Mach-O quirk: clang's ``mangledName`` carries the platform global-symbol
-    prefix (``__ZN3lib3addEii`` on macOS), but ``_dump_macho`` strips the
-    single leading underscore off the export set to match castxml's
-    prefix-free names. So each mangled candidate is matched both as-is (ELF)
-    **and** with one leading underscore removed (Mach-O), trying the as-is
-    form first so an ELF Itanium ``_Z…`` name never spuriously matches the
-    stripped variant.
-
-    Read by function-entity parsing (``functions.py``) and variable/constant
-    parsing (``dumper_clang.py``'s still-unmigrated ``parse_variables``/
-    ``parse_constants``) alike.
-
-    *no_binary_evidence* (workstream F S1, "Header-only comparison"):
-    identical meaning and fallback as ``castxml.location.visibility``'s own
-    parameter of the same name -- see that function's docstring. False for
-    every ordinary binary dump, unchanged.
-    """
-    for cand in symbol_candidates(mangled):
-        if cand in exported_dynamic:
-            return Visibility.PUBLIC
-    if name and name in exported_dynamic:
-        return Visibility.PUBLIC
-    for cand in symbol_candidates(mangled):
-        if cand in exported_static:
-            return Visibility.ELF_ONLY
-    if name and name in exported_static:
-        return Visibility.ELF_ONLY
-    if no_binary_evidence:
-        return Visibility.PUBLIC
-    return Visibility.HIDDEN
+    return export_visibility(
+        export_lookup(mangled, name),
+        ExportTable.of(
+            exported_dynamic, exported_static, no_binary_evidence=no_binary_evidence
+        ),
+    )
 
 
 def visibility_and_surface_facts(
@@ -386,33 +375,26 @@ def visibility_and_surface_facts(
     """:func:`visibility` plus the three split surface facts
     (``model/surface_facts.py``); the export fact is unknown, never
     ``False``, for a header-only dump, which consulted no export table."""
-    vis = visibility(
-        exported_dynamic,
-        exported_static,
-        mangled,
-        name,
-        no_binary_evidence=no_binary_evidence,
-    )
-    # `ELF_ONLY` is export evidence too (so fresh and legacy-bridged
-    # snapshots agree) but its own tier, never the join's dynamic match.
-    return vis, header_ast_surface_facts(
-        exported=export_match(
-            exported_dynamic, exported_static, mangled, name, no_binary_evidence
+    from ...header_binding import bind_export
+
+    bound = bind_export(
+        export_lookup(mangled, name),
+        ExportTable.of(
+            exported_dynamic, exported_static, no_binary_evidence=no_binary_evidence
         ),
-        producer="clang",
     )
+    return bound.visibility, bound.surface_facts("clang")
 
 
 def export_match(
     dynamic: set[str], static: set[str], mangled: str, name: str, no_binary: bool
 ) -> ExportMatch | None:
-    """:func:`visibility`'s export half, tiered through the shared primitive
-    (same tables and order); ``None`` for a header-only dump."""
-    if no_binary:
-        return None
-    return match_export(
-        symbol_candidates(mangled), name, dynamic=dynamic, static=static
-    )
+    """:func:`visibility`'s export half, tiered; ``None`` for a header-only
+    dump."""
+    from ...header_binding import bind_export
+
+    table = ExportTable.of(dynamic, static, no_binary_evidence=no_binary)
+    return bind_export(export_lookup(mangled, name), table).exported
 
 
 def qualified_name(entry: _Decl) -> str:

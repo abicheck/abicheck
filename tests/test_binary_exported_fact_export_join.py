@@ -158,12 +158,11 @@ def test_castxml_and_clang_producers_record_the_ground_truth_tier(world):
     from abicheck.extract.headers.castxml.location import export_match
     from abicheck.extract.headers.clang.context import visibility_and_surface_facts
     from abicheck.extract.surface_fact_producers import header_ast_surface_facts
+    from abicheck.model.header_surface_inputs import ExportTable
 
     dyn, static = _tables(world)
     names = _dyn_names(dyn)
-    ctx = SimpleNamespace(
-        exported_dynamic=names, exported_static=static | names, no_binary_evidence=False
-    )
+    ctx = SimpleNamespace(exports=ExportTable.of(names, static | names))
     for e in world:
         want = _oracle_tier(e, demangled_tier=False)
         cx = header_ast_surface_facts(exported=export_match(ctx, e.mangled, e.name))
@@ -347,8 +346,9 @@ def test_castxml_rewritten_c_linkage_spelling_is_dynamic_not_alias():
 
     from abicheck.extract.headers.castxml.location import export_match
     from abicheck.model.export_index import ExportMatch
+    from abicheck.model.header_surface_inputs import ExportTable
 
-    ctx = SimpleNamespace(exported_dynamic={"x"}, exported_static={"x"})
+    ctx = SimpleNamespace(exports=ExportTable.of({"x"}, {"x"}))
     assert export_match(ctx, "_Z1x", "x") is ExportMatch.NAME_ALIAS
     assert export_match(ctx, "_Z1x", "x", "x") is ExportMatch.DYNAMIC
     assert export_match(ctx, "_Z1x", "x", "_Z1x") is ExportMatch.NAME_ALIAS

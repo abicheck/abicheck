@@ -26,6 +26,7 @@ from typing import Any
 
 from ....model import ExplicitInstantiation, Fact, Function, Param
 from ....model.abi_fundamental import AbiFundamental
+from ....model.header_surface_inputs import ExportLookup, ExportTable
 from ....model.identity import (
     canonicalize_type_param_references,
     entity_id_for_function,
@@ -35,6 +36,7 @@ from ....model.name_decoration.macho_underscore import (
     strip_darwin_itanium_decoration as _strip_darwin_itanium_decoration,
 )
 from ...builtin_abi import BuiltinAbi, builtin_type_fact
+from ...header_binding import bind_export
 from ..member_kind import clang_member_kind
 from ..scope_segments import strip_record_scopes
 from .ast_inner import ast_inner
@@ -45,12 +47,12 @@ from .context import (
     _Decl,
     access_level as _access_level,
     clang_deprecated_message as _clang_deprecated_message,
+    export_lookup,
     has_explicit_asm_label as _has_explicit_asm_label,
     is_builtin_file,
     qualtype as _qualtype,
     qualtype_desugared as _qualtype_desugared,
     source_location as _source_location,
-    visibility_and_surface_facts as _visibility_and_surface_facts,
 )
 from .deleted_comparisons import generated_equality, record_defaulted_deletion
 from .explicit_instantiation import spelled_function_specialization
@@ -358,12 +360,10 @@ def _template_param_kinds_from_node(
 def parse_functions(
     functions: list[_Decl],
     *,
-    exported_dynamic: set[str],
-    exported_static: set[str],
+    exports: ExportTable,
     virtual_mangled_names: frozenset[str],
     target_triple: str | None,
     default_value: DefaultValueEvaluator,
-    no_binary_evidence: bool = False,
     is_cxx: bool = True,
     function_template_defaults: Mapping[int, tuple[str | None, ...] | None]
     | None = None,
@@ -374,7 +374,9 @@ def parse_functions(
     typedef_abi_facts: Mapping[str, Fact[AbiFundamental] | None] | None = None,
     va_list_decl_ids: frozenset[str] = frozenset(),
     pack_index_aliases: PackIndexAliases | None = None,
+    export_lookups: dict[int, ExportLookup] | None = None,
 ) -> list[Function]:
+    # *export_lookups* receives id(function) -> ExportLookup (ADR-097 bind()).
     funcs: list[Function] = []
     source_cache: dict[str, bytes | None] = {}
     span = _source_span_reader()
@@ -568,13 +570,9 @@ def parse_functions(
         is_const = bool(re.search(r"\bconst\b", quals))
         is_volatile = bool(re.search(r"\bvolatile\b", quals))
         is_variadic = bool(node.get("variadic"))
-        vis, surface_facts = _visibility_and_surface_facts(
-            exported_dynamic,
-            exported_static,
-            str(node.get("mangledName", "")),
-            name,
-            no_binary_evidence=no_binary_evidence,
-        )
+        lookup = export_lookup(str(node.get("mangledName", "")), name)
+        bound = bind_export(lookup, exports)
+        vis, surface_facts = bound.visibility, bound.surface_facts("clang")
         defaulted_deleted = record_defaulted_deletion(
             node, entry.in_friend, surface_facts
         )
@@ -588,7 +586,7 @@ def parse_functions(
             type_identities,
         )
         funcs.append(
-            Function(
+            fn := Function(
                 name=name,
                 mangled=mangled,
                 return_type=ret_type,
@@ -797,4 +795,6 @@ def parse_functions(
                 ),
             )
         )
+        if export_lookups is not None:
+            export_lookups[id(fn)] = lookup
     return fold_inline_across_redeclarations(funcs)
