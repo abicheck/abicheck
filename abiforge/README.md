@@ -962,6 +962,38 @@ python -m abiforge.run.compiler_allocation_diagnostics /tmp/allocation-warnings-
 python -m abiforge.run.compiler_allocation_diagnostics /tmp/allocation-warnings-summary.json --summary
 ```
 
+### C++ static lifetime and exception handling
+
+The GCC reference crosses five orders each for `-fthreadsafe-statics`,
+`-fuse-cxa-atexit` and `-fuse-cxa-get-exception-ptr` with two source
+visibility settings for the destructor's class. Each flag domain contains
+the default, both forms and both orders. The 250 profiles compare the
+object imports with the linked library's versioned imports and exports.
+
+A frozen client initializes a local static. Its first attempt throws and
+its second succeeds. The client verifies that the destructor runs once
+when the library unloads. It also catches a derived exception by
+value through its secondary base. With `-fuse-cxa-get-exception-ptr` in
+effect the copy observes one uncaught exception. With the disabling form
+the copy observes zero. The object registration call switches between
+`__cxa_atexit` and `atexit`. The linked fixture imports `__cxa_atexit` under
+both settings.
+
+A second frozen client requires both exported destructor aliases and
+checks their addresses at startup. It starts in 75 profiles. The loader
+rejects it in 175, where the replacement has hidden or removed the
+aliases. AbiForge checks the guard imports, the exception pointer import
+and its `CXXABI_1.3.1` requirement, and the destructor exports against
+separate public and hidden baselines. Twelve independently rebuilt
+profiles reproduce the exact artifacts, both clients and attributed ABI
+findings. Public and hidden source settings share a representative when
+the compiler emits byte-identical artifacts with `-fno-use-cxa-atexit`.
+
+```sh
+python -m abiforge.run.compiler_lifetime /tmp/lifetime-full.json
+python -m abiforge.run.compiler_lifetime /tmp/lifetime-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -1016,8 +1048,9 @@ queries and 1,524 unresolved spellings. Adding `--tls` and `--tls-init` reports
 spellings. Adding `--allocation` reports 354 spellings with fixture evidence,
 18 terminal queries and 1,517 unresolved spellings. Adding `--allocation-diagnostics`
 reports 357 spellings with fixture evidence, 18 terminal queries and 1,514
-unresolved spellings. Each measurement applies to its fixture and concrete flag
-values.
+unresolved spellings. Adding `--lifetime` reports 359 spellings with fixture
+evidence, 18 terminal queries and 1,512 unresolved spellings. Each measurement
+applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

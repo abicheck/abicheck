@@ -27,6 +27,7 @@ from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_que
 from abiforge.run.compiler_driver_stages import replay as replay_driver_stages
 from abiforge.run.compiler_include_search import replay as replay_include_search
 from abiforge.run.compiler_intermediate_files import replay as replay_intermediate_files
+from abiforge.run.compiler_lifetime import replay as replay_lifetime
 from abiforge.run.compiler_long_double import replay as replay_long_double
 from abiforge.run.compiler_lto import replay as replay_lto
 from abiforge.run.compiler_lto_diagnostics import replay as replay_lto_diagnostics
@@ -231,6 +232,7 @@ def run_inventory(
     tls_init: bool = False,
     allocation: bool = False,
     allocation_diagnostics: bool = False,
+    lifetime: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -282,6 +284,8 @@ def run_inventory(
         campaigns["gcc-allocation"] = replay_allocation
     if allocation_diagnostics:
         campaigns["gcc-allocation-diagnostics"] = replay_allocation_diagnostics
+    if lifetime:
+        campaigns["gcc-lifetime"] = replay_lifetime
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -420,6 +424,11 @@ def main() -> None:
         action="store_true",
         help="include GCC aligned-new and sized-deallocation warning and promotion orders",
     )
+    parser.add_argument(
+        "--lifetime",
+        action="store_true",
+        help="include GCC local static guards, destructor registration, and exception pointer handling",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -446,6 +455,7 @@ def main() -> None:
             tls_init=args.tls_init,
             allocation=args.allocation,
             allocation_diagnostics=args.allocation_diagnostics,
+            lifetime=args.lifetime,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
