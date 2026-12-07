@@ -975,6 +975,56 @@ python -m abiforge.run.compiler_stack_segments /tmp/stack-segments-compact.json 
 python -m abiforge.run.compiler_stack_segments /tmp/stack-segments-artifacts.json --artifacts
 ```
 
+### GCC x86-64 CET and LTO agreement
+
+The 499-profile native reference crosses the GCC 14.2.0
+`-fcf-protection` selectors with `-mmanual-endbr` and `-mshstk`. It
+checks ordered selector pairs, ordered enable and disable flags, and
+three-selector interactions. The branch and return bits accumulate,
+and `none` clears those two bits. The `check` bit can coexist with
+them in `__CET__`. Two controls confirm driver rejection of
+`-fno-cf-protection` and an unknown level.
+
+Macro queries, GNU properties and disassembly verify IBT, SHSTK and
+the instructions emitted for the three entry-point attributes.
+`-mmanual-endbr` leaves the landing pad on the explicitly opted-in
+entry. `-mshstk` enables the independent `__SHSTK__` macro and the
+read-only shadow-stack pointer instruction in the object. The runtime
+fixture checks ordinary calls and layout evidence.
+
+The 162-profile slim LTO reference crosses nine ordered input
+sequences for each translation unit with ordinary and checked links.
+It compares exact serialized option sections, the GCC linker plugin
+invocation, final GNU properties, and the exact linked ELF. Input
+object hashes stay in the receipt as provenance because GCC embeds
+working directories in the serialized IR.
+With an ordinary link, landing pads follow the first input's branch
+mode, and the GNU property retains the feature bits common to the
+inputs in this fixture. With `-fcf-protection=check`, GCC compares the
+first serialized mode of the first input with the selectors in the
+second input. In particular, `full` and the sequence `branch`,
+`return` both produce native bits 3 and can trigger an ordered
+mismatch diagnostic. Checked linking succeeds in 13 profiles and
+refuses the remaining 68. All 81 ordinary links succeed.
+
+The frozen client runs both layouts for each linked pair. The public
+comparison reports the addition of the IBT property with equal
+layouts as `COMPATIBLE`, and both reordered field offsets as
+`BREAKING`. The native schedules reduce 499 profiles to 32 with
+compiler settings and 12 with artifacts and outcomes. The LTO
+schedules reduce 162 to 128 with compiler inputs and 26 with exact
+linked ELF and outcomes. Independently built representatives match
+every reference row in their projection and differ pairwise.
+
+```sh
+python -m abiforge.run.compiler_cet /tmp/cet-native-full.json
+python -m abiforge.run.compiler_cet /tmp/cet-native-compact.json --compact
+python -m abiforge.run.compiler_cet /tmp/cet-native-artifacts.json --artifacts
+python -m abiforge.run.compiler_cet /tmp/cet-lto-full.json --lto
+python -m abiforge.run.compiler_cet /tmp/cet-lto-compact.json --lto --compact
+python -m abiforge.run.compiler_cet /tmp/cet-lto-artifacts.json --lto --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -1937,8 +1987,10 @@ evidence, 18 terminal queries, and 1,442 unresolved spellings. Adding
 `--canary-guards` reports 433 spellings with fixture evidence, 18
 terminal queries, and 1,438 unresolved spellings. Adding
 `--stack-segments` reports 437 spellings with fixture evidence, 18
-terminal queries, and 1,434 unresolved spellings. Each measurement
-applies to its fixture and concrete flag values.
+terminal queries, and 1,434 unresolved spellings. Adding `--cet`
+reports 441 spellings with fixture evidence, 18 terminal queries,
+and 1,430 unresolved spellings. Each measurement applies to its
+fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

@@ -21,6 +21,7 @@ from abiforge.model.compiler_canary_guards import (
     REGISTER_VALUES as CANARY_GUARD_REGISTERS,
     offset_value,
 )
+from abiforge.model.compiler_cet import UNSUPPORTED_NEGATIVE as NO_CF_PROTECTION
 from abiforge.model.compiler_code_models import CODE_MODELS
 from abiforge.model.compiler_inventory import option_inventory
 from abiforge.model.compiler_page_probes import (
@@ -49,6 +50,7 @@ from abiforge.run.compiler_assembler_locations import (
 )
 from abiforge.run.compiler_call_frames import replay as replay_call_frames
 from abiforge.run.compiler_canary_guards import replay as replay_canary_guards
+from abiforge.run.compiler_cet import replay as replay_cet
 from abiforge.run.compiler_code_models import replay as replay_code_models
 from abiforge.run.compiler_cxx_dialects import replay as replay_cxx_dialects
 from abiforge.run.compiler_cxx_features import replay_grammar, replay_permissive
@@ -139,7 +141,7 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
     for pattern, spelling in _ATTACHED_MACRO_SPELLINGS:
         if spelling in options and pattern.fullmatch(flag):
             return spelling
-    if flag in REJECTED_NEGATIVES:
+    if flag in REJECTED_NEGATIVES or flag == NO_CF_PROTECTION:
         return None
     if flag.startswith(("-fno-", "-mno-", "-Wno-")):
         flag = flag[:2] + flag[5:]
@@ -360,6 +362,7 @@ def run_inventory(
     stack_canaries: bool = False,
     canary_guards: bool = False,
     stack_segments: bool = False,
+    cet: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -459,6 +462,9 @@ def run_inventory(
         campaigns["gcc-x86-canary-guards"] = replay_canary_guards
     if stack_segments:
         campaigns["gcc-x86-stack-segments"] = replay_stack_segments
+    if cet:
+        campaigns["gcc-x86-cet-native"] = replay_cet
+        campaigns["gcc-x86-cet-lto"] = partial(replay_cet, lto=True)
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -712,6 +718,11 @@ def main() -> None:
         action="store_true",
         help="include GCC x86-64 split stack, stack limits and segment transitions",
     )
+    parser.add_argument(
+        "--cet",
+        action="store_true",
+        help="include GCC x86-64 CET modes, ELF properties and LTO agreement checks",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -761,6 +772,7 @@ def main() -> None:
             stack_canaries=args.stack_canaries,
             canary_guards=args.canary_guards,
             stack_segments=args.stack_segments,
+            cet=args.cet,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
