@@ -452,7 +452,7 @@ def test_field_shape_headers_bind_equivalently(
     if sys.platform not in truth.get("platforms", ["linux"]):
         pytest.skip("field shape's ground truth is specific to another platform")
     options = tuple(f"-D{name}" for name in truth.get("parse_defines", ()))
-    includes = tuple(header.parent / path for path in truth.get("parse_includes", ()))
+    includes = tuple(case / path for path in truth.get("parse_includes", ()))
     for backend in _backends():
         _assert_equivalent(
             backend, header, "c++", option_tokens=options, includes=includes
