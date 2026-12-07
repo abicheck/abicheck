@@ -30,6 +30,7 @@ tier runs every catalog case's headers (``catalog/cases/*/v1.h``, ``v2.h``).
 from __future__ import annotations
 
 import dataclasses
+import re
 import shutil
 from pathlib import Path
 
@@ -162,6 +163,21 @@ def _assert_equivalent(
         )
 
 
+_MISSING_INCLUDE = re.compile(r"fatal error: '([^']+)' file not found")
+
+
+def _missing_system_include(
+    backend: HeaderAstBackend, header: Path, exc: SnapshotError
+) -> bool:
+    """Whether *exc* is clang failing on an include the case does not ship."""
+    if backend.name != "clang":
+        return False
+    missing = _MISSING_INCLUDE.findall(str(exc))
+    return bool(missing) and not any(
+        Path(name).is_absolute() or (header.parent / name).exists() for name in missing
+    )
+
+
 def _backends() -> list[HeaderAstBackend]:
     found: list[HeaderAstBackend] = []
     if _HAVE_CASTXML:
@@ -209,10 +225,10 @@ def test_catalog_headers_bind_equivalently(header: Path, isolated_cache: None) -
         try:
             _parse(backend, header, None, ExportTable())
         except SnapshotError as exc:
-            # Only a missing system include is a host limitation (e.g. clang
-            # without a C++ standard library on Windows); any other parse
-            # failure is a regression this test must report.
-            if "file not found" not in str(exc):
+            # Only clang missing a system include is a host limitation (no
+            # C++ standard library on Windows); any other parse failure is a
+            # regression this test must report.
+            if not _missing_system_include(backend, header, exc):
                 raise
             continue
         _assert_equivalent(backend, header, None)
