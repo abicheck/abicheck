@@ -8,8 +8,8 @@ import json
 from pathlib import Path
 from typing import NamedTuple
 
-from abicheck.serialization import load_snapshot
 from abiforge.checkers import abicheck_cli
+from abiforge.checkers.abicheck_readers import snapshot_record_layouts
 from abiforge.checkers.tools import run_tool
 
 _LAYOUT_KINDS = {"type_size_changed", "type_alignment_changed"}
@@ -65,15 +65,15 @@ def check_profile(profile: Profile, out: Path) -> dict[str, object]:
     new = _dump(profile, out, "new", 16)
     layouts = []
     for path in (old, new):
-        snap = load_snapshot(path)
-        record = snap.type_by_name("Record")
-        if record is None or snap.frontend_context_kind != profile.context:
+        context, records = snapshot_record_layouts(path, ("Record", "HostOnly"))
+        record = records.get("Record")
+        if record is None or context != profile.context:
             raise RuntimeError(f"Record absent or frontend context changed in {path}")
         if profile.context == "host":
-            host_record = snap.type_by_name("HostOnly")
-            if host_record is None or host_record.size_bits != 64:
+            host_record = records.get("HostOnly")
+            if host_record is None or host_record[0] != 64:
                 raise RuntimeError(f"host-only record layout missing in {path}")
-        layouts.append((record.size_bits, record.alignment_bits))
+        layouts.append(record)
     expected_new = 64 if profile.context == "host" else 128
     expected = sorted(_LAYOUT_KINDS) if expected_new != 64 else []
     runs = {}
