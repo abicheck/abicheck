@@ -92,7 +92,9 @@ address space. The old client checks the return type in a kernel, and DPC++
 accepts it after the expected type is updated. The checker retains the
 function return and template argument findings and grades both `API_BREAK`
 for an inline nonvirtual declaration whose absence from both libraries'
-export tables is confirmed.
+export tables is confirmed. The `atomic_ref` cases use the same L2 path
+for changes to default memory order and scope. DPC++ rejects the old
+argument type and accepts a client using the updated specialization.
 
 The L4 campaign in `abiforge/run/sycl_source.py` replays a real DPC++
 compile database and compares saved snapshots. A compiler oracle checks
@@ -146,7 +148,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Defining kernels and device copyability | L0 named and unnamed kernel identity, scalar and by-value argument widths in SPIR-V and native CPU/GPU metadata | Named function objects, explicit device-copyable specializations, additional accessor and aggregate captures, and argument categories with incomplete metadata |
 | Error handling | Pending | Asynchronous handler signatures, error codes and categories, and delivery at synchronization points |
 | Data types and stream | Pending | `half`, vector widths and swizzles, `marray` dimensions, stream sizes and capabilities, and host/device availability |
-| Synchronization and atomics | Pending | Barrier and fence semantics, `atomic_ref` type/address space/order/scope, device events, and deprecated atomics |
+| Synchronization and atomics | L2 compile witnesses for `atomic_ref` default order and scope changes | Barrier and fence semantics, explicit atomic orders and scopes, `atomic_ref` value types and address spaces, device events, and deprecated atomics |
 | Built-ins | L2 compile witness for group algorithm withdrawal in both public and device-only headers | Group and subgroup constraints, function objects, and math, integer, common, geometric, and relational built-ins |
 | Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. L4 parses host and device contexts across DPC++ drivers | Unverified kernel attributes, language restrictions and diagnostics, address-space deduction, frontend arguments, targets, and separate-compilation configurations |
 | Feature sets and OpenCL backend | OpenCL CPU launches and OpenCL native handle type witness | Reduced feature sets, OpenCL object ownership and bundle interop, and offline linking with OpenCL C |

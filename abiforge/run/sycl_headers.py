@@ -77,6 +77,35 @@ inline sycl::multi_ptr<T, static_cast<sycl::access::address_space>(SPACE),
 )
 
 
+# The DPC++ enumerators below encode relaxed order, device scope, and global
+# address space. The client passes the SDK's atomic_ref specialization.
+_ATOMIC_REF = """namespace sycl { inline namespace _V1 {
+enum class memory_order : int;
+enum class memory_scope : int;
+namespace access { enum class address_space : int; }
+template <class T, memory_order Order, memory_scope Scope, access::address_space Space>
+class atomic_ref;
+}}
+
+template <class T>
+inline T load_atomic(sycl::atomic_ref<T, static_cast<sycl::memory_order>(0),
+                                     static_cast<sycl::memory_scope>(3),
+                                     static_cast<sycl::access::address_space>(1)> &value) {
+    return value.load();
+}
+"""
+
+_ATOMIC_REF_CLIENT = """
+void load(sycl::queue &q, int *in, int *out) {
+    q.single_task([=] {
+        sycl::atomic_ref<int, sycl::memory_order::relaxed, sycl::memory_scope::device,
+                         sycl::access::address_space::global_space> value(*in);
+        *out = load_atomic(value);
+    });
+}
+"""
+
+
 @dataclass(frozen=True)
 class SyclHeaderEdit:
     name: str
@@ -191,6 +220,28 @@ void load(sycl::queue &q, int *in, int *out) {
 """,
         ("func_return_changed", "template_return_type_changed"),
         ("global_space", "generic_space"),
+    ),
+    SyclHeaderEdit(
+        "atomic_ref_default_order_changed",
+        "load_atomic",
+        _ATOMIC_REF,
+        _ATOMIC_REF.replace(
+            "sycl::memory_order>(0)", "sycl::memory_order>(4)"
+        ),  # acq_rel
+        _ATOMIC_REF_CLIENT,
+        (_PARAMS, _TEMPLATE_PARAM),
+        ("sycl::memory_order::relaxed", "sycl::memory_order::acq_rel"),
+    ),
+    SyclHeaderEdit(
+        "atomic_ref_default_scope_changed",
+        "load_atomic",
+        _ATOMIC_REF,
+        _ATOMIC_REF.replace(
+            "sycl::memory_scope>(3)", "sycl::memory_scope>(2)"
+        ),  # work_group
+        _ATOMIC_REF_CLIENT,
+        (_PARAMS, _TEMPLATE_PARAM),
+        ("sycl::memory_scope::device", "sycl::memory_scope::work_group"),
     ),
     SyclHeaderEdit(
         "event_dependent_usm_copy_withdrawn",
