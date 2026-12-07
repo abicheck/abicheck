@@ -930,6 +930,51 @@ python -m abiforge.run.compiler_canary_guards /tmp/canary-guards-compact.json --
 python -m abiforge.run.compiler_canary_guards /tmp/canary-guards-artifacts.json --artifacts
 ```
 
+### GCC x86-64 split stack and stack limits
+
+The 864-profile GCC 14.2.0 reference crosses split-stack selection
+with the stack-check spellings and stack limits. It covers register
+limits in R14 and R15 including their percent-prefixed spellings, two
+symbolic limits, both orders of explicit toggles, and precedence among
+distinct selectors. The bare advertised `-fstack-limit` produces a
+front-end refusal in 30 profiles. `-fno-stack-limit` is accepted and
+preserves an explicit register or symbol limit in either order.
+
+The object inspection records both split-stack notes, segment guard
+instructions, and relocations to `__morestack` and
+`__morestack_allocate_stack_space`. A function marked
+`no_split_stack` has no split prologue. GCC emits limit traps in
+dynamic frames and under generic checking also in both static frame
+functions. The 258 symbolic-limit profiles fail strict linking with
+the selected undefined symbol. Two controls verify the dependencies
+exposed by strict linking with the GCC runtime omitted and with only
+its static archive. The latter exposes the unwind and personality
+imports.
+
+The frozen client runs both providers in 576 profiles with bounded
+R14 and R15 limits and verifies four function results plus the layout
+scores 24 and 34. A separate execution control observes 24 bounded
+frames and a sum of 600. With split stack and a 1 MiB soft limit it
+observes an additional segment. With an 8 MiB contiguous stack it
+observes the same sum within the initial stack region. A shallow
+contiguous control also runs at the 1 MiB limit.
+
+AbiCheck reports both reordered field offsets for every linked pair.
+In the public workflow the register limit alone is `NO_CHANGE`,
+split-stack runtime dependencies for the same layout are
+`COMPATIBLE_WITH_RISK`, and the reordered split-stack layout is
+`BREAKING`. The independently rebuilt 32-profile schedule preserves
+the compiler settings with exact artifacts and outcomes. The
+31-profile schedule preserves the artifact and outcome projection.
+Each schedule matches the whole reference in its projection and its
+representatives differ pairwise.
+
+```sh
+python -m abiforge.run.compiler_stack_segments /tmp/stack-segments-full.json
+python -m abiforge.run.compiler_stack_segments /tmp/stack-segments-compact.json --compact
+python -m abiforge.run.compiler_stack_segments /tmp/stack-segments-artifacts.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -1890,7 +1935,9 @@ with fixture evidence, 18 terminal queries, and 1,444 unresolved
 spellings. Adding `--stack-canaries` reports 429 spellings with fixture
 evidence, 18 terminal queries, and 1,442 unresolved spellings. Adding
 `--canary-guards` reports 433 spellings with fixture evidence, 18
-terminal queries, and 1,438 unresolved spellings. Each measurement
+terminal queries, and 1,438 unresolved spellings. Adding
+`--stack-segments` reports 437 spellings with fixture evidence, 18
+terminal queries, and 1,434 unresolved spellings. Each measurement
 applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux

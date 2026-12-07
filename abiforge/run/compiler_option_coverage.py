@@ -35,6 +35,10 @@ from abiforge.model.compiler_stack_canaries import (
     VALID_THRESHOLDS,
 )
 from abiforge.model.compiler_stack_options import INCOMING, PREFERRED
+from abiforge.model.compiler_stack_segments import (
+    REGISTER as STACK_LIMIT_REGISTER,
+    REGISTERS as STACK_LIMIT_REGISTERS,
+)
 from abiforge.model.compiler_x86_addressing import ADDRESS_OPTIONS
 from abiforge.run.compiler_allocation import replay as replay_allocation
 from abiforge.run.compiler_allocation_diagnostics import (
@@ -82,6 +86,7 @@ from abiforge.run.compiler_sections import replay as replay_sections
 from abiforge.run.compiler_split_dwarf import replay as replay_split_dwarf
 from abiforge.run.compiler_stack_canaries import replay as replay_stack_canaries
 from abiforge.run.compiler_stack_options import replay as replay_stack_options
+from abiforge.run.compiler_stack_segments import replay as replay_stack_segments
 from abiforge.run.compiler_struct_debug import replay as replay_struct_debug
 from abiforge.run.compiler_sysroot_options import replay as replay_sysroots
 from abiforge.run.compiler_tls import replay as replay_tls
@@ -197,6 +202,8 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
     if prefix == CANARY_GUARD_REGISTER and value not in CANARY_GUARD_REGISTERS:
         return None
     if prefix == CANARY_GUARD_OFFSET and offset_value(value) is None:
+        return None
+    if prefix == STACK_LIMIT_REGISTER and value not in STACK_LIMIT_REGISTERS:
         return None
     matches = []
     for spelling in options:
@@ -352,6 +359,7 @@ def run_inventory(
     page_probes: bool = False,
     stack_canaries: bool = False,
     canary_guards: bool = False,
+    stack_segments: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -449,6 +457,8 @@ def run_inventory(
         campaigns["gcc-x86-stack-canaries"] = replay_stack_canaries
     if canary_guards:
         campaigns["gcc-x86-canary-guards"] = replay_canary_guards
+    if stack_segments:
+        campaigns["gcc-x86-stack-segments"] = replay_stack_segments
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -697,6 +707,11 @@ def main() -> None:
         action="store_true",
         help="include GCC x86-64 canary guard addressing and link dependencies",
     )
+    parser.add_argument(
+        "--stack-segments",
+        action="store_true",
+        help="include GCC x86-64 split stack, stack limits and segment transitions",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -745,6 +760,7 @@ def main() -> None:
             page_probes=args.page_probes,
             stack_canaries=args.stack_canaries,
             canary_guards=args.canary_guards,
+            stack_segments=args.stack_segments,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
