@@ -25,6 +25,7 @@ from abiforge.run.compiler_dependency_options import replay as replay_dependenci
 from abiforge.run.compiler_dependency_rules import replay as replay_dependency_rules
 from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_queries
 from abiforge.run.compiler_driver_stages import replay as replay_driver_stages
+from abiforge.run.compiler_dwarf_type_units import replay as replay_dwarf_type_units
 from abiforge.run.compiler_include_search import replay as replay_include_search
 from abiforge.run.compiler_intermediate_files import replay as replay_intermediate_files
 from abiforge.run.compiler_lifetime import replay as replay_lifetime
@@ -95,6 +96,10 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         flag = flag[:2] + flag[5:]
         if flag in options:
             return flag
+    if "-gdwarf-" in options and re.fullmatch(r"-gdwarf-[2-5]", flag):
+        return "-gdwarf-"
+    if "-grecord-gcc-switches" in options and flag == "-gno-record-gcc-switches":
+        return "-grecord-gcc-switches"
     if "-O<number>" in options and re.fullmatch(r"-O[0-9]+", flag):
         return "-O<number>"
     name, equals, value = flag.partition("=")
@@ -235,6 +240,7 @@ def run_inventory(
     allocation_diagnostics: bool = False,
     lifetime: bool = False,
     merge_constants: bool = False,
+    dwarf_type_units: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -290,6 +296,8 @@ def run_inventory(
         campaigns["gcc-lifetime"] = replay_lifetime
     if merge_constants:
         campaigns["gcc-merge-constants"] = replay_merge_constants
+    if dwarf_type_units:
+        campaigns["gcc-dwarf-type-units"] = replay_dwarf_type_units
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -438,6 +446,11 @@ def main() -> None:
         action="store_true",
         help="include GCC constant merging and per-object data sections",
     )
+    parser.add_argument(
+        "--dwarf-type-units",
+        action="store_true",
+        help="include GCC type-unit packaging, debug string merging, and producer recording",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -466,6 +479,7 @@ def main() -> None:
             allocation_diagnostics=args.allocation_diagnostics,
             lifetime=args.lifetime,
             merge_constants=args.merge_constants,
+            dwarf_type_units=args.dwarf_type_units,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

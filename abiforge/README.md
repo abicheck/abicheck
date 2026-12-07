@@ -1024,6 +1024,43 @@ python -m abiforge.run.compiler_merge_constants /tmp/merge-compact.json --compac
 python -m abiforge.run.compiler_merge_constants /tmp/merge-linked.json --linked
 ```
 
+### GCC DWARF type units and debug strings
+
+The reference crosses DWARF 4 and 5 with three ordered option families.
+Each of `-fdebug-types-section`, `-fmerge-debug-strings`, and
+`-grecord-gcc-switches` is tested at its default, in both explicit forms,
+and in both orders of the pair. The 250 profiles each build an original
+provider and a replacement with two equal-sized public members reordered.
+A client built against the original declaration reads distinct values from
+the members through two exported accessors.
+
+The runner queries GCC for the effective settings, reads ELF section flags
+and sizes, and uses GNU `readelf` to
+check that DWARF 4 type units reside in `.debug_types` and DWARF 5 type units
+are encoded as `DW_UT_type` in `.debug_info`. It checks type signatures,
+member offsets, and the flag spellings recorded in `DW_AT_producer`.
+Each frozen client run confirms the original or swapped offset behavior.
+
+For two providers built with the same profile, the DWARF-only checker
+reports both changed offsets in all 150 profiles without type units and
+returns `NO_CHANGE` in all 100 with type units. The unchanged provider can
+also report parameter changes when compared across type-unit settings.
+The receipt preserves these findings alongside the frozen client results.
+
+Twenty-six independently rebuilt profiles preserve the original and swapped
+objects and linked ELF bytes, compiler settings, producer strings, client
+results, and checker
+findings. Eight independently rebuilt profiles preserve DWARF versions,
+string section flags, type-unit storage and signatures, member offsets,
+client results, and checker findings. Both schedules are compared against
+the complete reference domain.
+
+```sh
+python -m abiforge.run.compiler_dwarf_type_units /tmp/dwarf-full.json
+python -m abiforge.run.compiler_dwarf_type_units /tmp/dwarf-compact.json --compact
+python -m abiforge.run.compiler_dwarf_type_units /tmp/dwarf-layout.json --layout
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -1081,7 +1118,9 @@ reports 357 spellings with fixture evidence, 18 terminal queries and 1,514
 unresolved spellings. Adding `--lifetime` reports 359 spellings with fixture
 evidence, 18 terminal queries and 1,512 unresolved spellings. Adding
 `--merge-constants` reports 361 spellings with fixture evidence, 18 terminal
-queries and 1,510 unresolved spellings. Each measurement applies to its
+queries and 1,510 unresolved spellings. Adding `--dwarf-type-units` reports
+365 spellings with fixture evidence, 18 terminal queries and 1,506
+unresolved spellings. Each measurement applies to its
 fixture and concrete flag values.
 
 ### Frozen source clients on Linux

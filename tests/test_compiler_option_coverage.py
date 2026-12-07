@@ -40,11 +40,17 @@ _OPTIONS = {
         ("-O2", "-O<number>"),
         ("-MFexplicit.d", "-MF"),
         ("-Oz", None),
+        ("-gdwarf-4", "-gdwarf-"),
+        ("-gdwarf-5", "-gdwarf-"),
+        ("-gdwarf-15", None),
+        ("-gno-record-gcc-switches", "-grecord-gcc-switches"),
+        ("-gno-record-compiler-options", None),
         ("-fno-exceptions", None),
     ],
 )
 def test_reports_only_compatible_advertised_spellings(flag, spelling):
-    assert advertised_spelling(flag, _OPTIONS) == spelling
+    options = {**_OPTIONS, "-gdwarf-": ["common"], "-grecord-gcc-switches": ["common"]}
+    assert advertised_spelling(flag, options) == spelling
 
 
 def test_warning_specific_demotion_maps_to_its_own_help_family():
