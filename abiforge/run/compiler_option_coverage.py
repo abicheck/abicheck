@@ -34,6 +34,10 @@ from abiforge.model.compiler_canary_guards import (
 )
 from abiforge.model.compiler_cet import UNSUPPORTED_NEGATIVE as NO_CF_PROTECTION
 from abiforge.model.compiler_code_models import CODE_MODELS
+from abiforge.model.compiler_flexible_arrays import (
+    LEVELS as STRICT_FLEX_LEVELS,
+    STRICT_FLEX,
+)
 from abiforge.model.compiler_format_warnings import (
     LEVEL_OPTIONS as FORMAT_LEVEL_OPTIONS,
     LEVELS as FORMAT_WARNING_LEVELS,
@@ -46,7 +50,7 @@ from abiforge.model.compiler_fp_evaluation import (
 from abiforge.model.compiler_fp_startup import (
     UNSUPPORTED_NEGATIVES as UNSUPPORTED_PRECISION_NEGATIVES,
 )
-from abiforge.model.compiler_inventory import option_inventory, warning_level_matches
+from abiforge.model.compiler_inventory import integer_level_matches, option_inventory
 from abiforge.model.compiler_numeric_warnings import STRICT_LEVELS
 from abiforge.model.compiler_page_probes import (
     GUARD,
@@ -92,6 +96,7 @@ from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_que
 from abiforge.run.compiler_driver_stages import replay as replay_driver_stages
 from abiforge.run.compiler_dwarf_indexes import replay as replay_dwarf_indexes
 from abiforge.run.compiler_dwarf_type_units import replay as replay_dwarf_type_units
+from abiforge.run.compiler_flexible_arrays import replay as replay_flexible_arrays
 from abiforge.run.compiler_format_warnings import replay as replay_format_warnings
 from abiforge.run.compiler_fp_contraction import replay as replay_fp_contraction
 from abiforge.run.compiler_fp_evaluation import replay as replay_fp_evaluation
@@ -141,9 +146,10 @@ _ATTACHED_MACRO_SPELLINGS = (
     (re.compile(r"-D[A-Za-z_][A-Za-z_0-9]*(?:=.*)?"), "-D<macro>[=<val>]"),
     (re.compile(r"-U[A-Za-z_][A-Za-z_0-9]*"), "-U<macro>"),
 )
-_WARNING_LEVELS = {
+_INTEGER_LEVELS = {
     "-Wstrict-overflow": STRICT_LEVELS,
     FALLTHROUGH: FALLTHROUGH_LEVELS,
+    STRICT_FLEX: STRICT_FLEX_LEVELS,
     **dict.fromkeys(FORMAT_LEVEL_OPTIONS, FORMAT_WARNING_LEVELS),
     **dict.fromkeys(ARRAY_LEVEL_OPTIONS, ARRAY_WARNING_LEVELS),
 }
@@ -189,7 +195,7 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
     if flag.startswith(("-fno-", "-mno-", "-Wno-")):
         positive = flag[:2] + flag[5:]
         name, equals, _ = positive.partition("=")
-        if equals and name in _WARNING_LEVELS:
+        if equals and name in _INTEGER_LEVELS:
             return None
         if not equals and positive in ARRAY_SIZE_OPTIONS:
             spelling = f"{positive}=<number>"
@@ -266,8 +272,8 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         return None
     if prefix == FP_MATH and value not in FP_MATH_VALUES:
         return None
-    levels = _WARNING_LEVELS.get(name)
-    if levels is not None and not warning_level_matches(value, levels):
+    levels = _INTEGER_LEVELS.get(name)
+    if levels is not None and not integer_level_matches(value, levels):
         return None
     if name in ARRAY_SIZE_OPTIONS and not warning_size_matches(value):
         return None
@@ -435,6 +441,7 @@ def run_inventory(
     format_warnings: bool = False,
     switch_warnings: bool = False,
     array_warnings: bool = False,
+    flexible_arrays: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -553,6 +560,8 @@ def run_inventory(
         campaigns["gcc-switch-warnings"] = replay_switch_warnings
     if array_warnings:
         campaigns["gcc-array-warnings"] = replay_array_warnings
+    if flexible_arrays:
+        campaigns["gcc-flexible-arrays"] = replay_flexible_arrays
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -851,6 +860,11 @@ def main() -> None:
         action="store_true",
         help="include GCC array bounds, VLA and stack allocation warning thresholds",
     )
+    parser.add_argument(
+        "--flexible-arrays",
+        action="store_true",
+        help="include GCC strict flexible array levels, field overrides and native object-size results",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -909,6 +923,7 @@ def main() -> None:
             format_warnings=args.format_warnings,
             switch_warnings=args.switch_warnings,
             array_warnings=args.array_warnings,
+            flexible_arrays=args.flexible_arrays,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

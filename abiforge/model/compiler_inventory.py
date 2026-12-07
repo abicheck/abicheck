@@ -12,8 +12,8 @@ class OptionInventory(TypedDict):
     options: dict[str, list[str]]
 
 
-def warning_level_matches(value: str, levels: tuple[int, ...]) -> bool:
-    """Match GCC's unsigned warning levels in decimal, hex and binary spellings."""
+def integer_level_matches(value: str, levels: tuple[int, ...]) -> bool:
+    """Match GCC's unsigned levels in decimal, hex and binary spellings."""
     notation = "d"
     if value.lower().startswith(("0b", "0x")):
         notation, value = value[1].lower(), value[2:]

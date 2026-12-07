@@ -1343,6 +1343,43 @@ python -m abiforge.run.compiler_array_warnings /tmp/array-warnings-compact.json 
 python -m abiforge.run.compiler_array_warnings /tmp/array-warnings-artifacts.json --reference /tmp/array-warnings-full.json --artifacts
 ```
 
+### GCC flexible array policy
+
+The 1,076-profile GCC 14.2.0 reference covers C11 and C++17.
+It replays ordered global policy levels 0–3, the bare and
+negative spellings, strict-flex and nested-tail warning
+selectors, and related array-bound warning settings.
+Compile-only probes record bounds warnings and nested flexible
+members independently of the executable provider.
+
+The frozen client measures the bound, nominal structure size
+and field offset for `[0]`, `[1]`, `[4]` and `[]` tails.
+It also exercises all four field-local override levels on
+each fixed extent. In C at `-O2`, successively stricter global
+levels give finite object sizes for `[4]`, `[1]` and `[0]`.
+An actual flexible member remains unknown. This fixture
+returns unknown object sizes in C++ and in C at `-O0`.
+The nominal sizes and field offsets stay the same.
+
+The C nested-tail probe can emit a warning or be refused
+when that warning is promoted. C++ rejects the nested
+declaration even when the warning is disabled. The safe
+provider builds in 1,068 profiles, including profiles with
+a rejected diagnostic probe.
+AbiCheck reports `NO_CHANGE` for equal layouts whose C
+object-size results differ and `BREAKING` with both changed
+offsets when the layout is reordered. The minimum schedule
+that preserves diagnostics, exact ELF and outcomes has 42
+profiles. The minimum schedule for compilation outcomes,
+exact ELF and results has 15. Each rebuilds one representative
+per distinct observation.
+
+```sh
+python -m abiforge.run.compiler_flexible_arrays /tmp/flexible-arrays-full.json
+python -m abiforge.run.compiler_flexible_arrays /tmp/flexible-arrays-compact.json --reference /tmp/flexible-arrays-full.json
+python -m abiforge.run.compiler_flexible_arrays /tmp/flexible-arrays-artifacts.json --reference /tmp/flexible-arrays-full.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -2323,6 +2360,8 @@ Adding `--switch-warnings` reports 502 spellings with fixture evidence,
 18 terminal queries, and 1,369 unresolved spellings.
 Adding `--array-warnings` reports 520 spellings with fixture evidence,
 18 terminal queries, and 1,351 unresolved spellings.
+Adding `--flexible-arrays` reports 524 spellings with fixture evidence,
+18 terminal queries, and 1,347 unresolved spellings.
 Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
