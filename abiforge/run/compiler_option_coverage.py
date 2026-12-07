@@ -28,6 +28,7 @@ from abiforge.run.compiler_option_interactions import (
     native_gcc,
     replay as replay_aliases,
 )
+from abiforge.run.compiler_pic_pie import replay as replay_pic_pie
 from abiforge.run.compiler_sysroot_options import replay as replay_sysroots
 from abiforge.run.gcc_abi_version_values import replay as replay_abi_values
 from abiforge.run.inline_storage_options import replay as replay_inline_storage
@@ -199,6 +200,7 @@ def run_inventory(
     cxx_dialects: bool = False,
     cxx_features: bool = False,
     long_double: bool = False,
+    pic_pie: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -228,6 +230,8 @@ def run_inventory(
         campaigns["gcc-cxx-permissive-conversion"] = replay_permissive
     if long_double:
         campaigns["gcc-x86-long-double"] = replay_long_double
+    if pic_pie:
+        campaigns["gcc-x86-pic-pie"] = replay_pic_pie
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -311,6 +315,11 @@ def main() -> None:
         action="store_true",
         help="include native x86-64 GCC long-double format and calling convention checks",
     )
+    parser.add_argument(
+        "--pic-pie",
+        action="store_true",
+        help="include native x86-64 GCC PIC/PIE code generation and dynamic link modes",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -326,6 +335,7 @@ def main() -> None:
             cxx_dialects=args.cxx_dialects,
             cxx_features=args.cxx_features,
             long_double=args.long_double,
+            pic_pie=args.pic_pie,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

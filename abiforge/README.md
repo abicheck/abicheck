@@ -607,6 +607,32 @@ python -m abiforge.run.compiler_long_double /tmp/long-double-full.json
 python -m abiforge.run.compiler_long_double /tmp/long-double-compact.json --compact
 ```
 
+### x86-64 PIC and PIE
+
+The reference checks the default, six single selectors, and all ordered
+pairs of distinct selectors from `-fpic`, `-fPIC`, `-fpie`, `-fPIE`,
+`-fno-pic` and `-fno-pie`. It links those 37 object profiles with all
+16 ordered subsets of `-shared`, `-pie` and `-no-pie`. The 592-profile
+matrix uses native x86-64 GCC configured to default to PIE.
+
+GCC's last selector wins at each stage. The runner verifies both
+preprocessor macros and the relocation to a preemptible data symbol
+in each relocatable ELF. PIC emits a GOT relocation in this fixture.
+The shared link rejects the direct PC-relative alternative, which
+links successfully into a PIE or a non-PIE executable. Each accepted
+output is checked for its ELF type, dynamic interpreter and PIE flag.
+
+The reference produces 467 output ELFs and 125 link rejections. For the
+60 shared providers, a frozen client reads the provider's own value and
+a second reads the executable's overriding value. The checker reports
+the same shared ABI across those builds. The independently rebuilt
+15-profile compact schedule preserves every joint observation.
+
+```sh
+python -m abiforge.run.compiler_pic_pie /tmp/pic-pie-full.json
+python -m abiforge.run.compiler_pic_pie /tmp/pic-pie-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -644,8 +670,10 @@ with fixture evidence, 18 terminal queries and 1,554 unresolved spellings.
 Adding `--cxx-features` reports 321 spellings with fixture evidence,
 18 terminal queries and 1,550 unresolved spellings. Adding `--long-double`
 reports 325 spellings with fixture evidence, 18 terminal queries and 1,546
-unresolved spellings. Each measurement applies to its fixture and concrete
-flag values.
+unresolved spellings. Adding `--pic-pie` reports 330 spellings with fixture
+evidence, 18 terminal queries and 1,541 unresolved spellings. The help
+inventory keeps the measured `-no-pie` spelling in the unadvertised list.
+Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 
