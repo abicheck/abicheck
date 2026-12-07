@@ -18,6 +18,7 @@ from abicheck.compare.sycl_kernels import compare_sycl_kernels
 from abicheck.extract.sycl_properties import read_sycl_kernel_requirements
 from abicheck.model.elf_facts import ElfMetadata
 from abiforge.model.seeds import (
+    SYCL_EXPORTS,
     SYCL_GLOBALS,
     SYCL_KERNELS,
     SYCL_SPEC_CONSTANTS,
@@ -41,6 +42,7 @@ def _rows(tmp_path, name, **props):
 
 BASE = {
     "kernels": sorted(SYCL_KERNELS),
+    "exported_symbols": sorted(SYCL_EXPORTS),
     "aspects": [],
     "device_globals": SYCL_GLOBALS,
     "spec_constants": SYCL_SPEC_CONSTANTS,
@@ -76,6 +78,9 @@ BASE = {
                 "spec_defaults": {"_ZL1a": "07000000", "_ZL1b": "0000000000010000"},
             },
         ),
+        ({"exports": ("_Z1z", "_Z1a")}, {"exported_symbols": ["_Z1a", "_Z1z"]}),
+        # A read image always carries its list: [] is "exports nothing".
+        ({"exports": ()}, {"exported_symbols": []}),
         (
             {"globals_": {}, "spec": {}},
             {"device_globals": None, "spec_constants": None, "spec_defaults": None},
@@ -86,6 +91,12 @@ def test_reader_recovers_the_layout(tmp_path, props, changed):
     expected = {**BASE, **changed}
     expected = {k: v for k, v in expected.items() if v is not None}
     assert _rows(tmp_path, "lib", **props) == [expected]
+
+
+def _changes(old_rows, new_rows):
+    old, new = ElfMetadata(), ElfMetadata()
+    old.sycl_kernel_requirements, new.sycl_kernel_requirements = old_rows, new_rows
+    return compare_sycl_kernels(old, new)
 
 
 def _kinds(old_rows, new_rows):
@@ -170,12 +181,29 @@ GLOBAL = "sycl_device_global_size_changed"
 SPEC_SIZE = "sycl_spec_constant_size_changed"
 SPEC_GONE = "sycl_spec_constant_removed"
 DEFAULT = "sycl_spec_constant_default_changed"
+EXPORT_GONE = "sycl_device_export_removed"
 
 
 @pytest.mark.parametrize(
     ("old", "new", "expected"),
     [
         ({"kernels": ["_ZTS1A", K]}, {"kernels": [K]}, [KERNEL_GONE]),
+        # An unnamed-lambda kernel is named after its enclosing function, so a
+        # signature change renames it; no consumer can name it (local type),
+        # nor the runtime's wrapper around it.
+        ({"kernels": ["_ZTSZ3runRiEUlvE_", K]}, {"kernels": [K]}, []),
+        (
+            {
+                "kernels": [
+                    "_ZTSN4sycl3_V16detail18RoundedRangeKernelIZ3runvEUlvE_EE",
+                    K,
+                ]
+            },
+            {"kernels": [K]},
+            [],
+        ),
+        # A namespace-scope kernel name declared in a function is still nameable.
+        ({"kernels": ["_ZTS9sy_reduce", K]}, {"kernels": [K]}, [KERNEL_GONE]),
         ({"kernels": [K]}, {"kernels": ["_ZTS1A", K]}, []),
         ({"device_globals": {"g": 4}}, {"device_globals": {"g": 8}}, [GLOBAL]),
         ({"device_globals": {"g": 4}}, {"device_globals": {"g": 4}}, []),
@@ -206,12 +234,47 @@ DEFAULT = "sycl_spec_constant_default_changed"
             [],
         ),
         ({"spec_defaults": {"s": "01000000"}}, {"spec_defaults": {"s": None}}, []),
+        (
+            {"exported_symbols": ["f", "g"]},
+            {"exported_symbols": ["f"]},
+            [EXPORT_GONE],
+        ),
+        ({"exported_symbols": ["f"]}, {"exported_symbols": ["f", "g"]}, []),
+        # A new side with no export list at all (an older reader) decides nothing.
+        ({"exported_symbols": ["f"]}, {}, []),
+        # An empty list is read: every export gone (or dynamic linking off,
+        # which fails the importing image's link the same way).
+        ({"exported_symbols": ["f", "g"]}, {"exported_symbols": []}, [EXPORT_GONE] * 2),
+        ({"exported_symbols": []}, {"exported_symbols": []}, []),
     ],
 )
 def test_inventory_change_iff_reported(old, new, expected):
     old_row = {"kernels": [K], **old}
     new_row = {"kernels": [K], **new}
     assert _kinds([old_row], [new_row]) == expected
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "lost"),
+    [
+        # Two targets export f; one stops: that image fails to link.
+        ([["f"], ["f"]], [["f"], []], ["f"]),
+        ([["f"], ["f"]], [["f"], ["f"]], []),
+        # A target removed (fewer images): only what no image keeps is lost.
+        ([["f", "g"], ["f"]], [["f"]], ["g"]),
+        ([["f"], ["f"]], [["f"]], []),
+        # Exports moving between images of the same count still count per image.
+        ([["f"], ["g"]], [["g"], ["f"]], ["f", "g"]),
+    ],
+)
+def test_exports_are_decided_per_image(old, new, lost):
+    def rows(lists):
+        return [{"kernels": [K], "exported_symbols": e} for e in lists]
+
+    kinds = [
+        c.symbol for c in _changes(rows(old), rows(new)) if c.kind.value == EXPORT_GONE
+    ]
+    assert kinds == lost
 
 
 def test_one_entity_two_sizes_is_unknown():
@@ -250,6 +313,62 @@ def test_valid_stored_value_round_trips():
     assert ELF_SYCL_KERNEL_REQUIREMENTS.decode(value) == value
 
 
+@pytest.mark.parametrize("value", [{}, [["f"], "g"], [[1]], "f"])
+def test_stored_exports_are_validated(value):
+    from abicheck.storage.sycl_extension_facts import ELF_SYCL_DEVICE_EXPORTS
+
+    with pytest.raises(ValueError):
+        ELF_SYCL_DEVICE_EXPORTS.decode(value)
+
+
+def test_exports_travel_apart_from_the_requirements():
+    """The requirements payload never carries exports: a reader that predates
+    the exports fact decodes it unchanged (ADR-062 D19)."""
+    from abicheck.storage.sycl_extension_facts import (
+        ELF_SYCL_KERNEL_REQUIREMENTS,
+        merge_device_exports,
+        split_device_exports,
+    )
+
+    rows = [
+        {"kernels": [K], "exported_symbols": ["f", "g"]},
+        {"kernels": ["_ZTS1L"]},
+    ]
+    bare, exports = split_device_exports(rows)
+    assert all("exported_symbols" not in row for row in bare)
+    assert ELF_SYCL_KERNEL_REQUIREMENTS.decode(bare) == bare
+    assert exports == [["f", "g"], None]
+    assert merge_device_exports(bare, exports) == rows
+    # No image exports anything: no exports fact at all.
+    assert split_device_exports([{"kernels": [K]}]) == ([{"kernels": [K]}], None)
+
+
+def test_exports_for_other_images_are_unreadable():
+    from abicheck.errors import SnapshotError
+    from abicheck.storage.sycl_extension_facts import merge_device_exports
+
+    with pytest.raises(SnapshotError):
+        merge_device_exports([{"kernels": [K]}], [["f"], ["g"]])
+
+
+def test_snapshot_round_trip_keeps_exports_per_image():
+    from abicheck.model import AbiSnapshot
+    from abicheck.model.elf_facts import ElfMetadata
+    from abicheck.storage.extension_facts import (
+        apply_model_extension_facts,
+        sync_model_extension_facts,
+    )
+
+    rows = [{"kernels": [K], "exported_symbols": ["f"]}, {"kernels": ["_ZTS1L"]}]
+    snap = AbiSnapshot(library="libsy.so", version="1")
+    snap.elf = ElfMetadata()
+    snap.elf.sycl_kernel_requirements = rows
+    sync_model_extension_facts(snap)
+    snap.elf.sycl_kernel_requirements = None
+    apply_model_extension_facts(snap)
+    assert snap.elf.sycl_kernel_requirements == rows
+
+
 @needs_cc
 @pytest.mark.integration
 @pytest.mark.parametrize(
@@ -262,6 +381,7 @@ def test_valid_stored_value_round_trips():
         ({"spec": {"_ZL5sy_sc": 8, "_ZL5sy_sd": 4}}, "sycl_spec_constant_size_changed"),
         ({"spec": {"_ZL5sy_sc": 4}}, "sycl_spec_constant_removed"),
         ({"defaults": {"_ZL5sy_sd": 9}}, "sycl_spec_constant_default_changed"),
+        ({"exports": (SYCL_EXPORTS[0],)}, "sycl_device_export_removed"),
     ],
 )
 def test_compare_reports_the_edit_end_to_end(tmp_path, props, kind):
@@ -286,3 +406,95 @@ def test_compare_reports_the_edit_end_to_end(tmp_path, props, kind):
     ]
     assert kind in kinds
     assert set(kinds) == {kind}
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [{"kernels": [K], "exported_symbols": []}],
+        [
+            {"kernels": [K], "exported_symbols": []},
+            {"kernels": ["_ZTS1L"], "exported_symbols": []},
+        ],
+    ],
+)
+def test_snapshot_round_trip_keeps_an_all_empty_export_list(rows):
+    """Every image exporting nothing stays decided ([]), not undecided."""
+    from abicheck.model import AbiSnapshot
+    from abicheck.storage.extension_facts import (
+        apply_model_extension_facts,
+        sync_model_extension_facts,
+    )
+
+    snap = AbiSnapshot(library="libsy.so", version="1")
+    snap.elf = ElfMetadata()
+    snap.elf.sycl_kernel_requirements = rows
+    sync_model_extension_facts(snap)
+    snap.elf.sycl_kernel_requirements = None
+    apply_model_extension_facts(snap)
+    assert snap.elf.sycl_kernel_requirements == rows
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        # Two translation units relinked in the other order: same exports.
+        (
+            [(["_ZTS1A"], ["f"]), (["_ZTS1B"], ["g"])],
+            [(["_ZTS1B"], ["g"]), (["_ZTS1A"], ["f"])],
+        ),
+        (
+            [(["_ZTS1A"], ["f"]), (["_ZTS1B"], []), (["_ZTS1C"], ["h"])],
+            [(["_ZTS1C"], ["h"]), (["_ZTS1A"], ["f"]), (["_ZTS1B"], [])],
+        ),
+    ],
+)
+def test_reordered_images_lose_no_export(old, new):
+    def rows(spec):
+        return [{"kernels": k, "exported_symbols": e} for k, e in spec]
+
+    assert [
+        c for c in _changes(rows(old), rows(new)) if c.kind.value == EXPORT_GONE
+    ] == []
+
+
+@needs_cc
+@pytest.mark.integration
+def test_unreadable_export_entry_leaves_the_list_undecided(tmp_path, monkeypatch):
+    """An export entry the reader cannot read is not "exports nothing"."""
+    from abicheck.extract import sycl_properties
+
+    real = sycl_properties._properties
+
+    def drop_one_export(image, begin, end):
+        return [p for p in real(image, begin, end) if p[0] != "_Z1a"]
+
+    monkeypatch.setattr(sycl_properties, "_properties", drop_one_export)
+    (row,) = _rows(tmp_path, "lib", exports=("_Z1a", "_Z1b"))
+    assert "exported_symbols" not in row
+
+
+@needs_cc
+@pytest.mark.integration
+def test_unreadable_export_descriptor_leaves_the_list_undecided(tmp_path, monkeypatch):
+    """An export set whose bounds cannot be read is not "exports nothing",
+    even when the image's other sets read."""
+    from abicheck.extract import sycl_properties
+
+    real_pointer = sycl_properties._Image.pointer
+    real_cstr = sycl_properties._Image.cstr
+
+    def pointer(self, at):
+        for slot in (at - 8, at - 16):  # a set's begin / end field
+            target = self.rel.get(slot)
+            if (
+                target is not None
+                and real_cstr(self, target) == sycl_properties._EXPORTED
+            ):
+                return None
+        return real_pointer(self, at)
+
+    monkeypatch.setattr(sycl_properties._Image, "pointer", pointer)
+    (row,) = _rows(tmp_path, "lib", exports=("_Z1a",))
+    assert "exported_symbols" not in row
+    assert row["kernels"] == sorted(SYCL_KERNELS)

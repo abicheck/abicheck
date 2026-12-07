@@ -143,3 +143,131 @@ def test_spirv_target_from_the_memory_model(tmp_path, payload, target):
     lib = write_elf_sections(tmp_path / "lib", [(LEGACY, 1, payload)])
     rows = parse_elf_metadata(lib).sycl_images
     assert [(r["target"], r["format"]) for r in rows] == [(target, "SPIR-V")]
+
+
+def _one_binary(version: int, rows: list[tuple[int, str]]) -> bytes:
+    """One OffloadBinary laid out by hand from LLVM's format definition."""
+    import struct as st
+
+    stride = 24 if version == 2 else 16
+    entries_at = 32
+    tables_at = entries_at + 40 * len(rows)
+    text_at = tables_at + stride * 2 * len(rows)
+    text, tables, entries = b"", b"", b""
+    for kind, triple in rows:
+        entries += st.pack("<HHIQQQQ", kind, 8, 0, tables_at + len(tables), 2, 0, 0)
+        for key, value in (("arch", "generic"), ("triple", triple)):
+            k = text_at + len(text)
+            text += key.encode() + b"\0"
+            v = text_at + len(text)
+            text += value.encode() + b"\0"
+            pair = (
+                st.pack("<QQQ", k, v, len(value))
+                if version == 2
+                else st.pack("<QQ", k, v)
+            )
+            tables += pair
+    body = entries + tables + text
+    size = 32 + len(body)
+    last = len(rows) if version == 2 else 40  # v2: entry count; v1: entry size
+    blob = (
+        b"\x10\xff\x10\xad" + st.pack("<IQQQ", version, size, entries_at, last) + body
+    )
+    return blob + b"\0" * (-len(blob) % 8)
+
+
+def _offload_binary(version: int, images: list[tuple[int, str]]) -> bytes:
+    # Version 1 holds one image per binary; binaries follow one another.
+    if version == 1:
+        return b"".join(_one_binary(1, [row]) for row in images)
+    return _one_binary(2, images)
+
+
+@pytest.mark.parametrize("version", [1, 2])
+@pytest.mark.parametrize(
+    ("images", "expected"),
+    [
+        ([(2, "spir64-unknown-unknown")], [("spir64", "LLVM bitcode")]),
+        (
+            [(2, "spir64-unknown-unknown"), (1, "spir64_x86_64-unknown-unknown")],
+            [("spir64", "LLVM bitcode"), ("spir64_x86_64", "ELF")],
+        ),
+        ([(5, "nvptx64-nvidia-cuda")], [("nvptx64", "PTX")]),
+        # A triple that names no offload target is not guessed.
+        ([(1, "x86_64-unknown-linux-gnu")], [("", "ELF")]),
+    ],
+)
+def test_offload_binary_targets_from_their_triples(version, images, expected):
+    from abicheck.extract.sycl_images import read_offload_binaries
+
+    got = read_offload_binaries(_offload_binary(version, images))
+    assert [(i["target"], i["format"]) for i in got] == expected
+
+
+@pytest.mark.parametrize(
+    "data", [b"", b"not an offload binary", b"\x10\xff\x10\xad" + b"\0" * 4]
+)
+def test_unreadable_offload_section_is_coverage_unknown(data):
+    from abicheck.extract.sycl_images import read_offload_binaries
+
+    assert read_offload_binaries(data) == [
+        {"section": ".llvm.offloading", "target": "", "format": "unknown"}
+    ]
+
+
+def _entry_with_producer(producer: int, version: int = 2) -> bytes:
+    """One OffloadBinary with a single nvptx64 entry from ``producer``."""
+    import struct as st
+
+    key, value = b"triple\0", b"nvptx64-nvidia-cuda\0"
+    strings_at = 32 + 40
+    table = 24 if version >= 2 else 16
+    pool_at = strings_at + table
+    if version >= 2:
+        strtab = st.pack("<QQQ", pool_at, pool_at + len(key), len(value) - 1)
+    else:
+        strtab = st.pack("<QQ", pool_at, pool_at + len(key))
+    body = (
+        st.pack("<HHIQQQQ", 3, producer, 0, strings_at, 1, 0, 0) + strtab + key + value
+    )
+    size = 32 + len(body)
+    size += -size % 8
+    head = b"\x10\xff\x10\xad" + st.pack("<IQQQ", version, size, 32, 1)
+    return (head + body).ljust(size, b"\0")
+
+
+@pytest.mark.parametrize(
+    ("version", "producer"),
+    [(2, 1), (2, 2), (2, 4), (1, 1), (1, 2), (1, 3)],  # OpenMP, CUDA, HIP
+)
+def test_other_offload_producers_are_not_sycl_images(version, producer):
+    from abicheck.extract.sycl_images import read_offload_binaries
+
+    assert read_offload_binaries(_entry_with_producer(producer, version)) == []
+
+
+@pytest.mark.parametrize(("version", "producer"), [(2, 8), (2, 9), (1, 4)])
+def test_sycl_producer_entries_are_read(version, producer):
+    from abicheck.extract.sycl_images import read_offload_binaries
+
+    assert read_offload_binaries(_entry_with_producer(producer, version)) == [
+        {"section": ".llvm.offloading", "target": "nvptx64", "format": "cubin"}
+    ]
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        b"\x10\xff\x10\xad" + b"\x07" * 28,  # unsupported version
+        b"\x10\xff\x10\xad",  # truncated header
+        b"garbage!",  # not a binary
+    ],
+)
+def test_read_prefix_followed_by_unread_bytes_keeps_coverage_unknown(tail):
+    from abicheck.extract.sycl_images import read_offload_binaries
+
+    images = read_offload_binaries(_entry_with_producer(8) + tail)
+    assert images == [
+        {"section": ".llvm.offloading", "target": "nvptx64", "format": "cubin"},
+        {"section": ".llvm.offloading", "target": "", "format": "unknown"},
+    ]

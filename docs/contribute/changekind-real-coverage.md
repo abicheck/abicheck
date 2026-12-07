@@ -15,20 +15,20 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **453**
-- Kinds with at least one real source: **242**
-- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **312**
-- Kinds per source: catalog 159, field_shapes 9, integration 142
+- Total kinds: **454**
+- Kinds with at least one real source: **245**
+- Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **319**
+- Kinds per source: catalog 159, field_shapes 9, integration 145
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
-| L0 | 140 | 63 |
+| L0 | 141 | 63 |
 | L1 | 67 | 7 |
 | L2 | 85 | 36 |
 | L3 | 16 | 5 |
 | L4 | 10 | 2 |
 | L5 | 15 | 5 |
-| unmapped | 120 | 93 |
+| unmapped | 120 | 91 |
 
 ## Most important zero-source kinds (top 20)
 
@@ -154,10 +154,11 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `static_tls_removed` | COMPATIBLE | 0 | 0 | 0 |
 | `support_promise_component_introduced` | COMPATIBLE | 0 | 0 | 0 |
 | `support_promise_component_retired` | BREAKING | 0 | 0 | 0 |
+| `sycl_device_export_removed` | BREAKING | 0 | 0 | 1 |
 | `sycl_device_global_size_changed` | BREAKING | 0 | 0 | 1 |
-| `sycl_image_coverage_unknown` | COMPATIBLE | 0 | 0 | 1 |
+| `sycl_image_coverage_unknown` | COMPATIBLE | 0 | 0 | 2 |
 | `sycl_image_packaging_changed` | COMPATIBLE | 0 | 0 | 1 |
-| `sycl_image_target_removed` | BREAKING | 0 | 0 | 1 |
+| `sycl_image_target_removed` | BREAKING | 0 | 0 | 2 |
 | `sycl_kernel_aspect_required` | BREAKING | 0 | 0 | 1 |
 | `sycl_kernel_launch_size_required` | BREAKING | 0 | 0 | 1 |
 | `sycl_kernel_removed` | RISK | 0 | 0 | 1 |
@@ -501,7 +502,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `struct_alignment_changed` | BREAKING | 0 | 0 | 0 |
 | `struct_field_offset_changed` | BREAKING | 0 | 0 | 0 |
 | `struct_field_removed` | BREAKING | 0 | 0 | 0 |
-| `sycl_backend_driver_req_changed` | RISK | 0 | 0 | 0 |
+| `sycl_backend_driver_req_changed` | RISK | 0 | 0 | 1 |
 | `sycl_implementation_changed` | BREAKING | 0 | 0 | 0 |
 | `sycl_pi_entrypoint_added` | COMPATIBLE | 0 | 0 | 0 |
 | `sycl_pi_entrypoint_removed` | BREAKING | 0 | 0 | 0 |
@@ -509,7 +510,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `sycl_plugin_added` | COMPATIBLE | 0 | 0 | 0 |
 | `sycl_plugin_removed` | BREAKING | 0 | 0 | 0 |
 | `sycl_plugin_search_path_changed` | RISK | 0 | 0 | 0 |
-| `sycl_runtime_version_changed` | COMPATIBLE | 0 | 0 | 0 |
+| `sycl_runtime_version_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `symbol_leaked_from_dependency_changed` | RISK | 0 | 0 | 0 |
 | `symbol_moved_version_node` | BREAKING | 0 | 0 | 1 |
 | `symbol_renamed_batch` | BREAKING | 0 | 0 | 0 |

@@ -70,7 +70,11 @@ from .record_extension_values import (
     CXX_DIRECT_BASES,
     RECORD_CALL_TRAITS,
 )
-from .sycl_extension_facts import ELF_SYCL_IMAGES, ELF_SYCL_KERNEL_REQUIREMENTS
+from .sycl_extension_facts import (
+    ELF_SYCL_DEVICE_EXPORTS,
+    ELF_SYCL_IMAGES,
+    ELF_SYCL_KERNEL_REQUIREMENTS,
+)
 
 __all__ = [
     "BINARY_PURITY",
@@ -89,6 +93,7 @@ __all__ = [
     "MACHO_OBJECT_SIZES",
     "ELF_RTTI_ACCESS",
     "ELF_SYCL_IMAGES",
+    "ELF_SYCL_DEVICE_EXPORTS",
     "ELF_SYCL_KERNEL_REQUIREMENTS",
     "ELF_VTT_ENTRIES",
     "FINAL_MEMBER_FUNCTIONS",
@@ -768,6 +773,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         CLASS_TEMPLATE_MIN_ARGS,
         CLASS_TEMPLATE_DEFINED,
         ELF_RTTI_ACCESS,
+        ELF_SYCL_DEVICE_EXPORTS,
         ELF_SYCL_IMAGES,
         ELF_SYCL_KERNEL_REQUIREMENTS,
         ELF_VTT_ENTRIES,
