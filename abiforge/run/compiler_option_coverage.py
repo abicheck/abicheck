@@ -21,6 +21,7 @@ from abiforge.run.compiler_allocation_diagnostics import (
 from abiforge.run.compiler_cxx_dialects import replay as replay_cxx_dialects
 from abiforge.run.compiler_cxx_features import replay_grammar, replay_permissive
 from abiforge.run.compiler_data_storage import replay as replay_data_storage
+from abiforge.run.compiler_debug_levels import replay as replay_debug_levels
 from abiforge.run.compiler_dependency_options import replay as replay_dependencies
 from abiforge.run.compiler_dependency_rules import replay as replay_dependency_rules
 from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_queries
@@ -97,6 +98,8 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         flag = flag[:2] + flag[5:]
         if flag in options:
             return flag
+    if "-g" in options and re.fullmatch(r"-g[0-3]", flag):
+        return "-g"
     if "-gdwarf-" in options and re.fullmatch(r"-gdwarf-[2-5]", flag):
         return "-gdwarf-"
     if "-grecord-gcc-switches" in options and flag == "-gno-record-gcc-switches":
@@ -247,6 +250,7 @@ def run_inventory(
     merge_constants: bool = False,
     dwarf_type_units: bool = False,
     split_dwarf: bool = False,
+    debug_levels: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -306,6 +310,8 @@ def run_inventory(
         campaigns["gcc-dwarf-type-units"] = replay_dwarf_type_units
     if split_dwarf:
         campaigns["gcc-split-dwarf"] = replay_split_dwarf
+    if debug_levels:
+        campaigns["gcc-debug-levels"] = replay_debug_levels
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -464,6 +470,11 @@ def main() -> None:
         action="store_true",
         help="include GCC split debug info and assembler and linker compression choices",
     )
+    parser.add_argument(
+        "--debug-levels",
+        action="store_true",
+        help="include ordered GCC debug levels, DWARF selectors, and offset widths",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -494,6 +505,7 @@ def main() -> None:
             merge_constants=args.merge_constants,
             dwarf_type_units=args.dwarf_type_units,
             split_dwarf=args.split_dwarf,
+            debug_levels=args.debug_levels,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

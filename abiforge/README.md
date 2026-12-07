@@ -1100,6 +1100,46 @@ python -m abiforge.run.compiler_split_dwarf /tmp/split-compact.json --compact
 python -m abiforge.run.compiler_split_dwarf /tmp/split-artifacts.json --artifacts
 ```
 
+### GCC debug levels and DWARF offset widths
+
+The reference covers the default, every single flag, and both orders of
+every distinct pair drawn from `-g`, `-g0` through `-g3`, `-gdwarf`, and
+`-gdwarf-2` through `-gdwarf-5`. Each of these 101 selector orders is paired
+with the default, either explicit width, or both orders of
+`-gdwarf32` and `-gdwarf64`. The 505 profiles each build an original ELF
+and a replacement that swaps two same-sized fields.
+
+The runner queries GCC for its selected DWARF version and offset width.
+GNU readelf checks compilation-unit headers, line information, member
+offsets, and a fixture macro at level three. A bare or versioned debug
+selector raises a preceding level zero or one to level two, while an
+explicit final `-g0` or `-g1` sets that level. An explicit version remains
+selected after a bare `-g` or `-gdwarf`.
+
+The frozen client observes the offset swap in every profile. The
+in-process checker reports both changed offsets in all 400 profiles at
+level two or three. It returns `NO_CHANGE` in 55 profiles without debug
+sections and in 50 with line information but no record layout.
+
+The public CLI controls report `UNCONFIRMED` with debug sections absent
+and `NO_CHANGE` when both libraries have level-one debug information.
+With both libraries at level two it reports the reordered layout as
+`BREAKING`. Reducing only the replacement to level one while keeping the
+layout fixed also reports `BREAKING`, with apparent type and signature
+changes.
+
+Thirty-two independently rebuilt profiles preserve the GCC settings,
+object and linked ELF bytes, client results, and checker findings.
+Twenty-five preserve those artifacts and outcomes when the dormant
+compiler settings at level zero are excluded. Both schedules are checked
+against the full reference.
+
+```sh
+python -m abiforge.run.compiler_debug_levels /tmp/debug-levels-full.json
+python -m abiforge.run.compiler_debug_levels /tmp/debug-levels-compact.json --compact
+python -m abiforge.run.compiler_debug_levels /tmp/debug-levels-artifacts.json --artifacts
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -1161,7 +1201,9 @@ queries and 1,510 unresolved spellings. Adding `--dwarf-type-units` reports
 365 spellings with fixture evidence, 18 terminal queries and 1,506
 unresolved spellings. Adding `--split-dwarf` reports 368 spellings with
 fixture evidence, 18 terminal queries and 1,503 unresolved spellings.
-Each measurement applies to its fixture and concrete flag values.
+Adding `--debug-levels` reports 372 spellings with fixture evidence,
+18 terminal queries and 1,499 unresolved spellings. Each measurement
+applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

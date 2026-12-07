@@ -434,6 +434,13 @@ and exception-handler behavior with identical export names.
 `coverage` — The binary workflow cannot read the compressed layout evidence in place. [Full write-up](known-gaps/gcc-zstandard-compressed-dwarf-fails-acquisition.md)
 <!-- canary: tests/test_compiler_split_dwarf.py::test_rebuild_split_dwarf_schedules_against_all_ordered_profiles -->
 
+#### Reduced GCC debug level reports signature breaks on an unchanged library
+
+**Status (2026-12-07): OPEN.** A live Linux ELF comparison using DWARF 5 for the same GCC C++ source built with `-g` and `-g1` reports type removal and function return and parameter changes. The frozen client and exported symbol remain the same.
+
+`false-positive` — A replacement with limited DWARF lacks the declarations available in the baseline. [Full write-up](known-gaps/reduced-gcc-debug-level-reports-signature-breaks.md)
+<!-- canary: tests/test_compiler_debug_levels.py::test_rebuild_debug_level_schedules_against_all_ordered_flags -->
+
 #### A failed header parse on PE or Mach-O falls back to export-table mode and can exit 0 (2026-11-01)
 
 **Status (recorded 2026-11-01): OPEN.** `workflows/dump/header_scoped.py` catches any header-parse failure of a PE or Mach-O binary, warns `Falling back to export-table mode -- --header/--include were ignored`, and returns an export-table snapshot. The run then reads `requested_depth: binary` (implicit) and `header_context_status: not_evaluated`, and can exit 0, where the same failure on ELF fails the run. Found by the macOS lane of `tests/test_sided_include_labelled_composition.py`, whose negative control pins the current behaviour on darwin.
