@@ -34,8 +34,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "-- offsets changed, no stored type spelling changed"
     ),
     5: GenerationSpellingChange(
-        "362976812 (#1684): new castxml specialization_declared_fact on "
-        "records -- a new fact, no stored type spelling changed"
+        "362976812 (#1684): new castxml specialization_declared_fact on records -- a new fact, no stored type spelling changed"
     ),
     6: GenerationSpellingChange(
         "49529426d (#1698): castxml's undeduced AutoType placeholder is "

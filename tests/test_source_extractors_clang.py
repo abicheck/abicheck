@@ -2901,15 +2901,14 @@ def test_extract_without_env_chdir_negative_control(tmp_path, monkeypatch) -> No
     ],
 )
 def test_clang_compiler_family_falls_back_to_name_when_binary_missing(
-    clang_bin: str, expected: str
+    clang_bin: str, expected: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # None of these binaries exist on this test host under these bare names,
-    # so the primary __INTEL_LLVM_COMPILER macro probe (subprocess spawn)
-    # fails with OSError and _clang_compiler_family falls back to
-    # is_intel_sycl_driver's name-based recognition -- the same fallback
-    # this function documents using when the probe itself can't run at all.
-    # See test_clang_compiler_family_prefers_macro_probe_over_name below for
-    # direct coverage of the (now primary) macro-probe path itself.
+    from abicheck.buildsource.source_extractors import clang as clang_mod
+
+    def unavailable(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(clang_bin)
+
+    monkeypatch.setattr(clang_mod, "run_bounded", unavailable)
     _clang_compiler_family.cache_clear()
     assert _clang_compiler_family(clang_bin) == expected
 
