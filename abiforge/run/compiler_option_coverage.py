@@ -25,6 +25,7 @@ from abiforge.run.compiler_option_interactions import (
     native_gcc,
     replay as replay_aliases,
 )
+from abiforge.run.compiler_sysroot_options import replay as replay_sysroots
 from abiforge.run.gcc_abi_version_values import replay as replay_abi_values
 from abiforge.run.inline_storage_options import replay as replay_inline_storage
 from abiforge.run.machine_abi_options import replay as replay_machine_abi
@@ -191,6 +192,7 @@ def run_inventory(
     intermediate_files: bool = False,
     macros: bool = False,
     include_search: bool = False,
+    sysroots: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -211,6 +213,8 @@ def run_inventory(
         campaigns["gcc-preprocessor-macros"] = replay_macros
     if include_search:
         campaigns["gcc-include-search"] = replay_include_search
+    if sysroots:
+        campaigns["gcc-sysroot-routing"] = replay_sysroots
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -274,6 +278,11 @@ def main() -> None:
         action="store_true",
         help="include GCC header search precedence and system dependency filtering",
     )
+    parser.add_argument(
+        "--sysroots",
+        action="store_true",
+        help="include GCC header sysroots and linker archive selection",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -285,6 +294,7 @@ def main() -> None:
             intermediate_files=args.intermediate_files,
             macros=args.macros,
             include_search=args.include_search,
+            sysroots=args.sysroots,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

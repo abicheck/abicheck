@@ -489,6 +489,35 @@ python -m abiforge.run.compiler_include_search /tmp/include-full.json
 python -m abiforge.run.compiler_include_search /tmp/include-compact.json --compact
 ```
 
+### Header and linker sysroots
+
+The reference compares all 326 ordered subsets of `--sysroot=driver-root`,
+`-isysroot header-root`, `-nostdinc`, and the two rooted `-I` spellings
+`-I=/abiforge-sysroot-fixture-include` and
+`-I$SYSROOT/abiforge-sysroot-fixture-include`. Each input appears at most
+once. Every order checks a header that is present or absent in the
+explicit directory, plus a separate archive link from a prebuilt object.
+
+In this native GCC fixture, `-isysroot` chooses the header root when both
+selectors appear. Both forms of rooted `-I` expand against that header
+root. With `-nostdinc`, the rooted directory still works when the header
+is present, and implicit `usr/include` can no longer supply a fallback.
+The separate link resolves an actual archive with GNU ld, using
+`--sysroot` for the `-L=` search. The explicit archives, native fallback
+and `-nostdlib` isolate that lookup from the system runtime.
+
+Across the full reference, 360 of 652 preprocessing attempts produce
+usable output and all 326 archive links succeed. The runner builds each
+successful preprocessed source with native flags and checks ELF bytes,
+exports, the frozen client and attributed checker results. All those
+observations and both missing-header diagnostics require 12 profiles.
+An independent compact run verifies the 12 representatives.
+
+```sh
+python -m abiforge.run.compiler_sysroot_options /tmp/sysroots-full.json
+python -m abiforge.run.compiler_sysroot_options /tmp/sysroots-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -519,8 +548,10 @@ spellings. Adding `--prefix-maps` reports 270 spellings with fixture evidence,
 18 terminal queries and 1,594 unresolved spellings. Adding `--macros` reports
 281 spellings with fixture evidence, 18 terminal queries and 1,590 unresolved
 spellings. Adding `--include-search` reports 285 spellings with fixture
-evidence, 18 terminal queries and 1,586 unresolved spellings. Each measurement
-applies to its fixture and concrete flag values.
+evidence, 18 terminal queries and 1,586 unresolved spellings. Adding
+`--sysroots` reports 288 spellings with fixture evidence, 18 terminal queries
+and 1,583 unresolved spellings. Each measurement applies to its fixture and
+concrete flag values.
 
 ### Frozen source clients on Linux
 

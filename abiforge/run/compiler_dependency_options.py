@@ -137,13 +137,15 @@ def client_result(client: Path, library_directory: Path) -> int:
     return int(result.stdout.strip())
 
 
-def freeze_client(work: Path, cc: str) -> tuple[Path, AbiSnapshot, int]:
+def freeze_client(
+    work: Path, cc: str, *, extra_provider_flags: tuple[str, ...] = ()
+) -> tuple[Path, AbiSnapshot, int]:
     """Build a frozen client and verify its original dependency test provider."""
     baseline = work / "baseline"
     baseline.mkdir(parents=True)
     old = baseline / PRIMARY
     run(
-        [cc, *LINK_FLAGS, "-x", "c++", "-", "-o", old],
+        [cc, *LINK_FLAGS, *extra_provider_flags, "-x", "c++", "-", "-o", old],
         baseline,
         'extern "C" int dep_probe() { return 17; }\n',
     )
