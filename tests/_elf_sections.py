@@ -33,10 +33,25 @@ def write_elf_sections(path: Path, sections: list[tuple[str, int, bytes]]) -> Pa
     header[62:64] = struct.pack("<H", len(sections) + 1)
 
     shdrs = [bytes(shentsize)]  # SHT_NULL
+    section_indices = {name: i for i, (name, _, _) in enumerate(sections, 1)}
     name_off = 1
     for (name, sh_type, _c), (off, size) in zip(sections, offsets, strict=True):
+        link = section_indices[".strtab"] if sh_type == 2 else 0
+        entry_size = 24 if sh_type == 2 else 0  # ELF64 Elf_Sym
         shdrs.append(
-            struct.pack("<IIQQQQIIQQ", name_off, sh_type, 0, 0, off, size, 0, 0, 1, 0)
+            struct.pack(
+                "<IIQQQQIIQQ",
+                name_off,
+                sh_type,
+                0,
+                0,
+                off,
+                size,
+                link,
+                0,
+                1,
+                entry_size,
+            )
         )
         name_off += len(name) + 1
     # The .shstrtab section itself, last, as the header's shstrndx says.
