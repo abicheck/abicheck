@@ -7,6 +7,7 @@ import struct
 import pytest
 
 from abicheck.compare.sycl_kernels import compare_sycl_kernels
+from abicheck.extract.sycl_properties import _kernel_defaults, _LocalDefault
 from abicheck.extract.sycl_spirv_arguments import read_kernel_arguments
 from abicheck.extract.sycl_spirv_specialization import read_specialization_uses
 from abicheck.model.elf_facts import ElfMetadata
@@ -122,7 +123,9 @@ def test_stored_kernel_argument_abi_remains_comparable(tmp_path):
     ] == [(KIND, KERNEL, "spir64", "(i32)", "(i64)")]
 
 
-def _specialization_module(*, order="<", swap=False, unresolved=False) -> bytes:
+def _specialization_module(
+    *, order="<", swap=False, unresolved=False, composite=False
+) -> bytes:
     def inst(op, *operands):
         return (((len(operands) + 1) << 16) | op, *operands)
 
@@ -144,6 +147,7 @@ def _specialization_module(*, order="<", swap=False, unresolved=False) -> bytes:
         *inst(33, 4, 1, 3),
         *inst(50, 2, 5, 1),
         *inst(50, 2, 6, 7),
+        *(inst(51, 7, 27, 5, 6) + inst(51, 8, 28, 27) if composite else ()),
         *inst(54, 1, 10, 0, 4),
         *inst(55, 3, 11),
         *inst(248, 12),
@@ -160,7 +164,7 @@ def _specialization_module(*, order="<", swap=False, unresolved=False) -> bytes:
         *inst(54, 1, 24, 0, 4),
         *inst(55, 3, 25),
         *inst(248, 26),
-        *inst(62, 25, 5),
+        *inst(62, 25, 28 if composite else 5),
         *inst(253),
         *inst(56),
     )
@@ -183,6 +187,15 @@ def test_unhandled_specialization_operand_and_missing_decorations_stay_unknown()
     assert read_specialization_uses(data, {0, 1}) == {"K": {0}, "J": None}
     assert read_specialization_uses(data, {0, 2}) is None
     assert read_specialization_uses(data[:-3], {0, 1}) is None
+
+
+def test_nested_specialization_composite_needs_every_leaf_for_a_default():
+    data = _specialization_module(composite=True)
+    assert read_specialization_uses(data, {0, 1}) == {"K": {0, 1}, "J": {1}}
+    default = _LocalDefault("local", "0100000007000000", frozenset({0, 1}))
+    assert _kernel_defaults(data, {"K", "J"}, {0: default, 1: default}) == {
+        "K": {"local": "0100000007000000"}
+    }
 
 
 def test_stored_kernel_defaults_require_matching_unambiguous_evidence(tmp_path):

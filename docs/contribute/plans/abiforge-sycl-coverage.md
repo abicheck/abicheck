@@ -143,9 +143,9 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Data access and storage | L2 `multi_ptr` address spaces, buffer accessor mode, and local accessor rank. L0 direct launch checks for local-accessor captures | Address-space conversions and decoration, host allocation, buffer requirements, additional accessor modes and targets, image and sampler types, shared host memory and synchronization |
 | Unified shared memory | L2 compile witness for withdrawal of an event dependency. OpenCL CPU clients query the allocation kind and owning device after a default-argument change | Allocation capabilities, device-only allocation contracts, and memory lifetime across queue and context boundaries |
 | Parallelism, command groups, and handler | L2 compile witness for reduction identity. L0 launch witnesses for work-group size and rank and named kernel lookup | Range and item types and dimension changes, reducer types and initialization, command dependencies, hierarchical kernels, and handler overloads |
-| Specialization constants | L0 DPC++ snapshots for changed size, default changes scoped to target, image, or kernel, and removal from a named kernel's input bundle. OpenCL CPU clients observe the default at launch and can set a constant through the bundle | Composite constants, unresolved SPIR-V uses, and alternate images with the same registered kernels |
+| Specialization constants | L0 DPC++ snapshots for changed size, scalar and composite default changes scoped to target, image, or kernel, and removal from a named kernel's input bundle. OpenCL CPU clients observe defaults for packed and padded aggregates and can set a constant through the bundle | Partial composite uses, unresolved SPIR-V uses, and alternate images with the same registered kernels |
 | Host tasks | L2 and frozen-client witnesses for removal of an `interop_handle` callback parameter. The host task follows a device event and queries its native OpenCL queue | Dependency changes, backend changes, and accessor requirements |
-| Kernel bundles | L0 execution witnesses for `kernel_id` lookup and direct launch with scalar and record arguments | Bundle state transitions, queries and compatibility, join/build/link, fixed-function kernels, and device-image queries |
+| Kernel bundles | L0 execution witnesses for `kernel_id` lookup and direct launch with scalar and record arguments. Frozen clients query input and executable states, join, compile, and link an input bundle, select device images, and observe when a named kernel becomes incompatible with their device | Other state and compatibility combinations, fixed-function kernels, and OpenCL bundle interoperability |
 | Defining kernels and device copyability | L0 named and unnamed kernel identity, scalar and by-value argument widths in SPIR-V and native CPU/GPU metadata | Named function objects, explicit device-copyable specializations, additional accessor and aggregate captures, and argument categories with incomplete metadata |
 | Error handling | L2 and frozen-client witnesses for changing an asynchronous handler from an `exception_list` callback to a single-exception callback. The old handler observes `errc::runtime` at event synchronization | Additional error codes and categories, synchronous exceptions, and delivery at other synchronization points |
 | Data types and stream | L2 compile witnesses for `marray` return extent and `vec` parameter width on DPC++ and AdaptiveCpp, and for withdrawal of a stream work-item buffer parameter on DPC++ | `half`, vector swizzles, more aggregate types, stream behavior and capabilities, and host/device availability |
@@ -183,16 +183,33 @@ in different `spir64` images. The old client observes 1 and 7. The updated
 library produces 5 and 7. The live and stored findings identify only the
 registered image whose default changed. Disabling device code splitting
 puts the same kernels in one SPIR-V module. The checker follows supported
-scalar specialization uses from the entry points and reports the changed
-default for one kernel. Reversing the translation-unit link order swaps the
-module-local IDs and keeps both the kernel-scoped finding and client results.
-Indirect calls, composite constants, and ambiguous uses can leave the
+specialization uses from the entry points and reports the changed default
+for one kernel. The checker follows `OpSpecConstantComposite` to the scalar
+leaves and requires evidence for the complete default. The padded case
+accounts for gaps between leaves and the compiler's trailing padding
+descriptor. The defaults blob must match the total of the property extents
+before any entry is attributed. Reversing translation-unit link order swaps
+the module-local IDs while preserving the kernel association in the verified
+builds. Indirect calls, partial uses, and ambiguous uses can leave the
 kernel-scoped default unknown.
 
 The packaging cases compare real linked libraries from DPC++. Compression
 changes the packaging of `spir64` and preserves the client result. Removing
 `spir64_x86_64` yields a target removal and the old client still runs through
-the retained `spir64` JIT image on OpenCL CPU.
+the retained `spir64` JIT image on OpenCL CPU. Removing `spir64` instead
+makes `has_kernel_bundle<input>` false for the named kernel while the
+executable bundle remains available. With the original library the client
+joins, compiles, and links the input bundle and launches the resulting kernel.
+Four focused Khronos CTS cases at `9cdbac28` pass on DPC++ 2026.2 with OpenCL
+CPU, covering state queries for a named kernel, join, compile, and link.
+
+The compatibility-query case adds a GPU aspect requirement to a named
+kernel and retains its registration. The old client selects the executable
+device image on OpenCL CPU with the original library. With the replacement,
+`is_compatible` and `has_kernel_bundle<executable>` both return false for
+the kernel on the same device. Eight additional Khronos CTS cases for
+`device_image` and `is_compatible` pass. Two built-in kernel cases skip
+because the required kernels are unavailable.
 
 The host-task callback case runs the old client on OpenCL CPU. Its callback
 checks the predecessor's output, queries the native queue with an

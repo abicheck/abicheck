@@ -134,6 +134,58 @@ _BUNDLE_CONSTANT_FLAGS = (
     "-fsycl-targets=spir64",
     "-fsycl-device-code-split=per_kernel",
 )
+_INPUT_BUNDLE_ABSENT = "named kernel's input bundle unavailable"
+_INPUT_BUNDLE_CHECK = """
+    auto ids = sycl::get_kernel_ids();
+    auto found = std::find_if(ids.begin(), ids.end(), [](const sycl::kernel_id &id) {
+      return std::string_view(id.get_name()) == "_ZTS9sy_reduce";
+    });
+    if (found == ids.end() || p[0] != 3) return 2;
+    auto ctx = q.get_context();
+    std::vector<sycl::device> devices{q.get_device()};
+    std::vector<sycl::kernel_id> kernels{*found};
+    if (!sycl::has_kernel_bundle<sycl::bundle_state::executable>(ctx, devices, kernels)) return 3;
+    if (!sycl::has_kernel_bundle<sycl::bundle_state::input>(ctx, devices, kernels)) {
+      std::puts("named kernel's input bundle unavailable");
+      return 4;
+    }
+    auto input = sycl::get_kernel_bundle<sycl::bundle_state::input>(ctx, devices, kernels);
+    auto joined = sycl::join<sycl::bundle_state::input>({input});
+    auto object = sycl::compile(joined, devices);
+    auto executable = sycl::link({object}, devices);
+    auto kernel = executable.get_kernel(*found);
+    q.submit([&](sycl::handler &h) {
+      h.set_arg(0, p);
+      h.single_task(kernel);
+    }).wait_and_throw();
+    if (p[0] != 4) return 5;
+"""
+_KERNEL_INCOMPATIBLE = "registered kernel became incompatible with the CPU"
+_KERNEL_COMPATIBILITY_CHECK = """
+    if (p[0] != 3.0f) return 2;
+    auto ids = sycl::get_kernel_ids();
+    auto id = std::find_if(ids.begin(), ids.end(), [](const sycl::kernel_id &id) {
+      return std::string_view(id.get_name()) == "_ZTS9sy_reduce";
+    });
+    if (id == ids.end()) return 3;
+    auto dev = q.get_device();
+    auto ctx = q.get_context();
+    if (!sycl::is_compatible(std::vector<sycl::kernel_id>{*id}, dev)) {
+      if (sycl::has_kernel_bundle<sycl::bundle_state::executable>(ctx, {dev}, {*id}))
+        return 4;
+      std::puts("registered kernel became incompatible with the CPU");
+      return 5;
+    }
+    auto bundle = sycl::get_kernel_bundle<sycl::bundle_state::executable>(
+      ctx, {dev}, [&](const sycl::device_image<sycl::bundle_state::executable> &image) {
+        return image.has_kernel(*id, dev);
+      });
+    if (bundle.empty() || !bundle.has_kernel(*id, dev) || bundle.get_context() != ctx)
+      return 6;
+    for (auto &image : bundle) {
+      if (!image.has_kernel(*id) || !image.has_kernel(*id, dev)) return 7;
+    }
+"""
 _LOCAL_DEFAULT = (
     "namespace {{ constexpr sycl::specialization_id<int> local_default{{{}}}; }}"
 )
@@ -156,6 +208,17 @@ void sibling_default(sycl::queue &q, float *p) {
 }
 """
 )
+_LOCAL_COMPOSITE_SIBLING = """#include <sycl/sycl.hpp>
+#include "api.h"
+DECLARATION
+class sibling_default_kernel;
+void sibling_default(sycl::queue &q, float *p) {
+  q.single_task<sibling_default_kernel>([=](sycl::kernel_handler h) {
+    auto sample = h.get_specialization_constant<local_default>();
+    p[1] = sample.total();
+  }).wait_and_throw();
+}
+"""
 _USM_ALLOCATION_CHECK = """
     auto *sample = allocate_samples(q);
     if (!sample) return 2;
@@ -327,6 +390,44 @@ def _local_specialization_default(value: int) -> dict[str, str]:
         "api": "void sibling_default(sycl::queue &, float *);",
         "globals": _LOCAL_DEFAULT.format(value),
         "reduce": _LOCAL_DEFAULT_REDUCE,
+    }
+
+
+def _local_composite_declaration(value: int, *, padded: bool) -> str:
+    initial = f"0, {value}, 3" if padded else f"{value}, 3"
+    return f"namespace {{ constexpr sycl::specialization_id<Sample> local_default{{Sample{{{initial}}}}}; }}"
+
+
+def _local_composite_default(value: int, *, padded: bool) -> dict[str, str]:
+    members = "char tag; int value; char extra;" if padded else "int value; int extra;"
+    total = "tag + value + extra" if padded else "value + extra"
+    return {
+        "api": f"struct Sample {{ {members} int total() const {{ return {total}; }} }};\n"
+        "void sibling_default(sycl::queue &, float *);",
+        "globals": _local_composite_declaration(value, padded=padded),
+        "reduce": """class sy_reduce;
+void reduce(queue &q, float *p) {
+  q.single_task<sy_reduce>([=](kernel_handler h) {
+    auto sample = h.get_specialization_constant<local_default>();
+    p[0] = sample.total();
+  }).wait_and_throw();
+}
+""",
+    }
+
+
+def _queryable_kernel(*, requires_gpu: bool) -> dict[str, str]:
+    attribute = "[[sycl::device_has(sycl::aspect::gpu)]]" if requires_gpu else ""
+    return {
+        "reduce": f"""class sy_reduce;
+void reduce(queue &q, float *p) {{
+  if (q.get_device().is_cpu()) {{
+    p[0] += 1;
+    return;
+  }}
+  q.single_task<sy_reduce>([=] {attribute} {{ p[0] += 1; }}).wait_and_throw();
+}}
+"""
     }
 
 
@@ -785,6 +886,37 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         },
     ),
     SyclEdit(
+        "input_bundle_jit_image_removed",
+        {},
+        {},
+        "removing the JIT target makes the named kernel unavailable in the input state",
+        frozenset({"sycl_image_target_removed"}),
+        verdict_min="COMPATIBLE_WITH_RISK",
+        flags=("--offload-new-driver", f"-fsycl-targets=spir64,{_CPU_AOT_TARGET}"),
+        new_flags=("--offload-new-driver", f"-fsycl-targets={_CPU_AOT_TARGET}"),
+        requires_opencl_aot=True,
+        consumer="fails",
+        consumer_check=_INPUT_BUNDLE_CHECK,
+        consumer_error=_INPUT_BUNDLE_ABSENT,
+        image_changes={
+            "sycl_image_target_removed": frozenset({("spir64", "", "", "")}),
+        },
+    ),
+    SyclEdit(
+        "kernel_compatibility_query_after_aspect_change",
+        _queryable_kernel(requires_gpu=False),
+        _queryable_kernel(requires_gpu=True),
+        "a registered kernel requiring the GPU aspect becomes incompatible with OpenCL CPU",
+        frozenset({_ASPECT_KIND}),
+        flags=_BUNDLE_CONSTANT_FLAGS,
+        consumer="fails",
+        consumer_check=_KERNEL_COMPATIBILITY_CHECK,
+        consumer_error=_KERNEL_INCOMPATIBLE,
+        image_changes={
+            _ASPECT_KIND: frozenset({("_ZTS9sy_reduce", "", "none", "gpu")}),
+        },
+    ),
+    SyclEdit(
         "spec_constant_resized",
         {**_SPEC, "globals": _SC.format("int", 1), "body": _GET},
         {**_SPEC, "globals": _SC.format("long", 1), "body": _GET},
@@ -1124,6 +1256,49 @@ def _cpu_aot_edit(edit: SyclEdit, widths: tuple[int, int] | None) -> SyclEdit:
     )
 
 
+def _composite_specialization_edit(*, padded: bool) -> SyclEdit:
+    layout = "padded_composite" if padded else "composite"
+    default_bytes = "0x00000000{}00000003000000" if padded else "0x{}00000003000000"
+    return SyclEdit(
+        f"same_image_local_{layout}_spec_constant_default_changed",
+        _local_composite_default(1, padded=padded),
+        _local_composite_default(5, padded=padded),
+        "one of two kernels using same-named local aggregates observes a changed default",
+        frozenset({_SPEC_DEFAULT_KIND}),
+        verdict_min="COMPATIBLE_WITH_RISK",
+        verdict_max="COMPATIBLE_WITH_RISK",
+        flags=("-fsycl-targets=spir64", "-fsycl-device-code-split=off"),
+        consumer="fails",
+        consumer_error="only the first kernel's composite default changed",
+        consumer_check="""
+    sibling_default(q, p);
+    if (p[1] != 7.0f) return 2;
+    if (p[0] == 8.0f) {
+      std::puts("only the first kernel's composite default changed");
+      return 3;
+    }
+    if (p[0] != 4.0f) return 4;
+""",
+        image_changes={
+            _SPEC_DEFAULT_KIND: frozenset(
+                {
+                    (
+                        "_ZN12_GLOBAL__N_113local_defaultE",
+                        "_ZTS9sy_reduce on spir64",
+                        default_bytes.format("01"),
+                        default_bytes.format("05"),
+                    )
+                }
+            ),
+        },
+        extra_sources={
+            "sibling.cpp": _LOCAL_COMPOSITE_SIBLING.replace(
+                "DECLARATION", _local_composite_declaration(4, padded=padded)
+            ),
+        },
+    )
+
+
 EDITS = (
     *_BASE_EDITS,
     replace(
@@ -1136,6 +1311,8 @@ EDITS = (
         why="two same-named local constants share one image and only one kernel's default changes",
         flags=("-fsycl-targets=spir64", "-fsycl-device-code-split=off"),
     ),
+    _composite_specialization_edit(padded=False),
+    _composite_specialization_edit(padded=True),
     *(
         _cpu_aot_edit(edit, _CPU_AOT_WIDTHS[edit.name])
         for edit in _BASE_EDITS

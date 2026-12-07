@@ -268,10 +268,10 @@
       "abicheck/extract/sycl_images.py": "aea791654208e593b692a8f46687042c60307867cce97f94a0ed76681708b52e",
       "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
       "abicheck/extract/sycl_opencl_cpu_arguments.py": "020927af85a33679a2309e2ca85ec6aa645b0ce2d7f7d9d9592bea3d59a504fa",
-      "abicheck/extract/sycl_properties.py": "c027b29fbe3a2e3e939a8e1ce07f9981f5c470f2f81b8d80b8006d0bf13308fa",
+      "abicheck/extract/sycl_properties.py": "815073e81585950edb89c7d9db901e934f00cb37d7627cebfb4cea7141f7efdb",
       "abicheck/extract/sycl_runtime_versions.py": "b8e83a8d25f33d53cefdbd88d73900f565009c2ff70b5b00f71b0d3e926bc99d",
       "abicheck/extract/sycl_spirv_arguments.py": "656ecc93fb5dbc2ad672a21ea27e03f7e8e9bc86b34bc457e8459251f16e1839",
-      "abicheck/extract/sycl_spirv_specialization.py": "cb464f588210cd3752135de6704207a3b51184065341d876a358ef4acc4e47ae",
+      "abicheck/extract/sycl_spirv_specialization.py": "15ec0a0b19edfec7c195e802d66bf95f9415ec3afc55082188892841e61842d5",
       "abicheck/extract/sycl_zebin_arguments.py": "fd50298e5f2f36724f7279d4b665f153bffee6fbe7441f0bfb69617b54058b9a",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
@@ -300,9 +300,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "b29800d15ee29f9eaac737be66a11f5a231096bc0afa65af6af6955f337410bd",
+    "fingerprint": "77b7b7cda16d8633794c45430c3ed191808cfba618e63fcd6bbe8254c715fc0e",
     "generation": 137,
-    "reason": "SYCL kernel facts and AdaptiveCpp header ASTs. Record kernel-scoped defaults for resolvable same-named scalar specialization constants in SPIR-V."
+    "reason": "Record kernel-scoped SYCL scalar and composite specialization defaults and preserve DPC++ field and padding boundaries when reading defaults."
   },
   "resolver": {
     "files": {

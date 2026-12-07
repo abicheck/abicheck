@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Associate scalar specialization IDs with the OpenCL kernels using them."""
+"""Associate specialization IDs with the OpenCL kernels using their values."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from .sycl_spirv_arguments import (
 )
 
 _SCALAR_SPEC_CONSTANTS = {48: 2, 49: 2, 50: 3}  # True, False, literal
+_SPEC_CONSTANT_COMPOSITE = 51
 _SPEC_ID = 1
 _EXT_INST_IMPORT, _EXT_INST = 11, 12
 _CALL, _STORE, _COPY_OBJECT, _LABEL, _RETURN_VALUE = 57, 62, 83, 248, 254
@@ -64,9 +65,12 @@ class _FunctionUses:
     opaque: bool = False
 
 
-def _scalar_results(data: bytes, order: str, spec_ids: set[int]) -> dict[int, int]:
+def _specialization_results(
+    data: bytes, order: str, spec_ids: set[int]
+) -> dict[int, set[int]]:
     results: dict[int, int] = {}
     scalars: set[int] = set()
+    composites: dict[int, tuple[int, ...]] = {}
     for op, start, end in _instructions(data, order):
         count = (end - start) // 4
         if op == _DECORATE and count == 3:
@@ -77,15 +81,38 @@ def _scalar_results(data: bytes, order: str, spec_ids: set[int]) -> dict[int, in
                 results[result] = spec_id
         elif op in _SCALAR_SPEC_CONSTANTS and count >= _SCALAR_SPEC_CONSTANTS[op]:
             scalars.add(struct.unpack_from(order + "I", data, start + 4)[0])
+        elif op == _SPEC_CONSTANT_COMPOSITE:
+            if count < 3:
+                return {}
+            _, result, *parts = struct.unpack_from(f"{order}{count}I", data, start)
+            if result in composites:
+                return {}
+            composites[result] = tuple(parts)
         elif op in (_GROUP_DECORATE, _GROUP_MEMBER_DECORATE):
             return {}
     if (
-        results.keys() <= scalars
-        and len(results) == len(spec_ids)
-        and set(results.values()) == spec_ids
+        not results.keys() <= scalars
+        or len(results) != len(spec_ids)
+        or set(results.values()) != spec_ids
+        or not scalars.isdisjoint(composites)
     ):
-        return results
-    return {}
+        return {}
+    leaves = {result: {spec_id} for result, spec_id in results.items()}
+    graph = TopologicalSorter(
+        {
+            result: {part for part in parts if part in composites}
+            for result, parts in composites.items()
+        }
+    )
+    budget = len(data) // 4
+    for result in graph.static_order():
+        for part in composites[result]:
+            if used := leaves.get(part):
+                budget -= len(used)
+                if budget < 0:
+                    return {}
+                leaves.setdefault(result, set()).update(used)
+    return leaves
 
 
 def _value_operands(op: int, args: tuple[int, ...]) -> tuple[int, ...]:
@@ -140,9 +167,9 @@ def _module_uses(
             args = struct.unpack_from(f"{order}{(end - start) // 4}I", data, start)
             mentions = ids.intersection(args)
             if active is None:
-                # An initializer, length, or composite could carry a use into
-                # a kernel without mentioning the scalar result ID there.
-                if op not in _NON_VALUE_GLOBALS:
+                # Composite declarations are already tracked by their result.
+                # Other initializers or lengths can hide uses from the kernel.
+                if op != _SPEC_CONSTANT_COMPOSITE and op not in _NON_VALUE_GLOBALS:
                     unknown.update(mentions)
                 continue
             # We only resolve direct calls and the OpenCL standard intrinsics.
@@ -177,12 +204,12 @@ def _module_uses(
 def read_specialization_uses(
     data: bytes, spec_ids: set[int]
 ) -> dict[str, set[int] | None] | None:
-    """Return proved scalar SpecIds per kernel, with None for ambiguous use."""
+    """Return the SpecId leaves of values used by each kernel, or None."""
     order = _spirv_order(data)
     if order is None or not spec_ids:
         return None
     try:
-        results = _scalar_results(data, order, spec_ids)
+        results = _specialization_results(data, order, spec_ids)
         if not results or (module := _module_uses(data, order, set(results))) is None:
             return None
         entries, functions, unknown = module
@@ -209,10 +236,11 @@ def read_specialization_uses(
                 continue
             known = [values for values in callees if values is not None]
             # Bound transitive work for images with densely connected calls.
-            budget -= len(func.values) + sum(map(len, known))
+            values = [results[id_] for id_ in func.values]
+            budget -= sum(map(len, values)) + sum(map(len, known))
             if budget < 0:
                 return None
-            resolved[name] = {results[id_] for id_ in func.values}.union(*known)
+            resolved[name] = set().union(*values, *known)
         return {name: resolved[function] for name, function in entries.items()}
     except (CycleError, ValueError):
         return None

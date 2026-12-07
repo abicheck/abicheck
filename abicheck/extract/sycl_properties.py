@@ -132,79 +132,98 @@ def _value(image: _Image, name: str, kind: int, value: int | None, size: int) ->
     return [struct.unpack_from(code, body, i)[0] for i in range(0, len(body), width)]
 
 
-def _sized(
-    image: _Image, set_name: str, kind: int, value: int | None, size: int
+def _device_global_size(
+    image: _Image, kind: int, value: int | None, size: int
 ) -> int | None:
-    """The byte size a device-global or specialization-constant entry gives.
-
-    A device global's value is ``{u32 size, u32 device_image_scope}``; a
-    specialization constant's is one ``{u32 id, u32 offset, u32 size}`` per
-    scalar element, so the constant's size is their sum.
-    """
+    """Read the size preceding device_image_scope in the property value."""
     if kind != _TYPE_BYTES or value is None or size < 12:
         return None
     data = image.read(value, size)
     if data is None:
         return None
-    body = data[8:]
-    if set_name == _GLOBALS:
-        return int(struct.unpack_from("<I", body)[0])
-    if len(body) % 12:
-        return None
-    return int(
-        sum(struct.unpack_from("<I", body, i + 8)[0] for i in range(0, len(body), 12))
-    )
+    return int(struct.unpack_from("<I", data, 8)[0])
 
 
-def _first_id(image: _Image, kind: int, value: int | None, size: int) -> int | None:
-    """The lowest element id of a specialization constant (padding excluded)."""
+@dataclass(frozen=True)
+class _SpecializationLayout:
+    ids: frozenset[int]
+    size: int
+
+    @property
+    def first_id(self) -> int:
+        return min(self.ids)
+
+
+def _specialization_layout(
+    image: _Image, kind: int, value: int | None, size: int
+) -> _SpecializationLayout | None:
+    """Read the scalar leaf descriptors of a DPC++ specialization constant."""
     data = image.read(value, size) if kind == _TYPE_BYTES and value else None
     if data is None or len(data) < 20 or (len(data) - 8) % 12:
         return None
-    ids = [struct.unpack_from("<I", data, i)[0] for i in range(8, len(data), 12)]
-    real = [i for i in ids if i != _NO_ID]
-    return min(real) if real else None
+    extent = 0
+    ids: set[int] = set()
+    for spec_id, offset, width in struct.iter_unpack("<III", memoryview(data)[8:]):
+        if offset < extent or width == 0 or spec_id in ids:
+            return None
+        # DPC++ skips gaps between fields and can emit a sentinel descriptor
+        # for trailing padding. Both occupy space in the defaults blob.
+        extent = offset + width
+        if spec_id != _NO_ID:
+            ids.add(spec_id)
+    return _SpecializationLayout(frozenset(ids), extent) if ids else None
 
 
 def _defaults(
-    blob: bytes | None, order: list[tuple[int | None, str, int | None]]
-) -> tuple[dict[str, str | None], dict[int, tuple[str, str]]]:
+    blob: bytes | None, order: list[tuple[str, _SpecializationLayout | None]]
+) -> tuple[dict[str, str | None], dict[int, str]]:
     """Each constant's default bytes (hex) from the ``all`` blob, which holds
     the constants' values one after another in element-id order."""
-    out: dict[str, str | None] = {name: None for _i, name, _s in order}
-    if blob is None or any(i is None or s is None for i, _n, s in order):
-        return out, {}
+    unknown: dict[str, str | None] = dict.fromkeys(name for name, _ in order)
+    known = [(name, layout) for name, layout in order if layout is not None]
+    if (
+        blob is None
+        or len(known) != len(order)
+        or sum(x.size for _, x in known) != len(blob)
+    ):
+        return unknown, {}
+    out = unknown.copy()
     at = 0
+    last_id = -1
     seen: set[str] = set()
-    by_id: dict[int, tuple[str, str]] = {}
-    for spec_id, name, size in sorted(order, key=lambda e: e[0] or 0):
-        assert size is not None and spec_id is not None
-        if at + size > len(blob):
-            return {name: None for _i, name, _s in order}, {}
+    by_id: dict[int, str] = {}
+    for name, layout in sorted(known, key=lambda item: item[1].first_id):
+        spec_id = layout.first_id
+        if spec_id <= last_id:
+            return unknown, {}
+        last_id = max(layout.ids)
         # Distinct translation units can have the same local symbol spelling.
-        value = blob[at : at + size].hex()
+        value = blob[at : at + layout.size].hex()
         out[name] = None if name in seen else value
-        by_id[spec_id] = name, value
+        by_id[spec_id] = value
         seen.add(name)
-        at += size
-    return out, by_id if len(by_id) == len(order) else {}
+        at += layout.size
+    return out, by_id
 
 
-def _duplicate_scalar_defaults(
-    order: list[tuple[int | None, str, int | None]],
-    by_id: dict[int, tuple[str, str]],
-    scalar_ids: set[int],
-) -> dict[int, tuple[str, str]]:
-    counts = Counter(name for _, name, _ in order)
-    scalars = {
-        spec_id: pair for spec_id, pair in by_id.items() if spec_id in scalar_ids
-    }
-    scalar_counts = Counter(name for name, _ in scalars.values())
-    return {
-        spec_id: pair
-        for spec_id, pair in scalars.items()
-        if counts[pair[0]] > 1 and counts[pair[0]] == scalar_counts[pair[0]]
-    }
+@dataclass(frozen=True)
+class _LocalDefault:
+    name: str
+    value: str
+    ids: frozenset[int]
+
+
+def _duplicate_defaults(
+    order: list[tuple[str, _SpecializationLayout | None]],
+    by_id: dict[int, str],
+) -> dict[int, _LocalDefault]:
+    counts = Counter(name for name, _ in order)
+    local: dict[int, _LocalDefault] = {}
+    for name, layout in order:
+        if layout is not None and counts[name] > 1:
+            item = _LocalDefault(name, by_id[layout.first_id], layout.ids)
+            local.update(dict.fromkeys(layout.ids, item))
+    return local
 
 
 def _properties(image: _Image, begin: int, end: int) -> list[tuple[str, Any]]:
@@ -284,7 +303,7 @@ def _read_image_evidence(
     descriptor: _DeviceImage,
     kernels: set[str] | None,
     row: dict[str, Any],
-    scalar_defaults: dict[int, tuple[str, str]],
+    local_defaults: dict[int, _LocalDefault],
 ) -> None:
     if descriptor.target_at is None:
         return
@@ -325,20 +344,25 @@ def _read_image_evidence(
             "target": target,
             "arguments": _registered_arguments(payload, kernels, read_kernel_arguments),
         }
-        if payload and kernels and scalar_defaults:
-            if defaults := _kernel_defaults(payload, kernels, scalar_defaults):
+        if payload and kernels and local_defaults:
+            if defaults := _kernel_defaults(payload, kernels, local_defaults):
                 row["kernel_spec_defaults"] = defaults
 
 
 def _kernel_defaults(
-    payload: bytes, kernels: set[str], scalar_defaults: dict[int, tuple[str, str]]
+    payload: bytes, kernels: set[str], local_defaults: dict[int, _LocalDefault]
 ) -> dict[str, dict[str, str]]:
-    uses = read_specialization_uses(payload, set(scalar_defaults)) or {}
+    uses = read_specialization_uses(payload, set(local_defaults)) or {}
     out: dict[str, dict[str, str]] = {}
     for kernel in sorted(kernels):
-        values = [scalar_defaults[spec_id] for spec_id in uses.get(kernel) or ()]
-        counts = Counter(name for name, _ in values)
-        unique = {name: value for name, value in values if counts[name] == 1}
+        used = uses.get(kernel) or set()
+        values = {local_defaults[spec_id] for spec_id in used}
+        counts = Counter(item.name for item in values)
+        unique = {
+            item.name: item.value
+            for item in values
+            if counts[item.name] == 1 and item.ids <= used
+        }
         if unique:
             out[kernel] = unique
     return out
@@ -433,8 +457,7 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
     rows: list[dict[str, Any]] = []
     for group in groups:
         row: dict[str, Any] = {"kernels": []}
-        order: list[tuple[int | None, str, int | None]] = []
-        scalar_ids: set[int] = set()
+        order: list[tuple[str, _SpecializationLayout | None]] = []
         blob: bytes | None = None
         exports_read = True
         spec_constants_read = True
@@ -461,31 +484,29 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
                 elif name == _EXPORTED:
                     row.setdefault("exported_symbols", []).append(prop)
                 elif name == _GLOBALS:
-                    row.setdefault("device_globals", {})[prop] = _sized(
-                        image, name, kind, value, size
+                    row.setdefault("device_globals", {})[prop] = _device_global_size(
+                        image, kind, value, size
                     )
                 elif name == _SPEC:
                     # ``uid<translation-unit hash>___<symbol>``: the hash
                     # differs between builds. Local constants can share a symbol.
                     _uid, sep, symbol = prop.partition("___")
                     name_key = symbol if sep else prop
-                    sized = _sized(image, name, kind, value, size)
+                    layout = _specialization_layout(image, kind, value, size)
+                    sized = layout.size if layout else None
                     sizes = row.setdefault("spec_constants", {})
                     sizes[name_key] = (
                         sized if sizes.get(name_key, sized) == sized else None
                     )
-                    spec_id = _first_id(image, kind, value, size)
-                    if spec_id is not None and size == 20:  # header and one element
-                        scalar_ids.add(spec_id)
-                    order.append((spec_id, name_key, sized))
+                    order.append((name_key, layout))
                 elif name == _SPEC_DEFAULTS and prop == "all" and value and size > 8:
                     data = image.read(value, size) if kind == _TYPE_BYTES else None
                     blob = data[8:] if data else None
-        scalar_defaults = {}
+        local_defaults = {}
         if order:
             row["spec_defaults"], by_id = _defaults(blob, order)
-            if spec_constants_read and scalar_ids:
-                scalar_defaults = _duplicate_scalar_defaults(order, by_id, scalar_ids)
+            if spec_constants_read and by_id:
+                local_defaults = _duplicate_defaults(order, by_id)
         _finish_work_group(row)
         # Set on a read image: [] is "exports nothing" (a static build, or
         # every SYCL_EXTERNAL gone), absent is "not read" (a failed read).
@@ -511,6 +532,6 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
         else:
             row["kernels"].sort()
         if table is not None:
-            _read_image_evidence(image, table, kernel_names, row, scalar_defaults)
+            _read_image_evidence(image, table, kernel_names, row, local_defaults)
         rows.append(row)
     return rows

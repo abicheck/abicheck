@@ -60,43 +60,72 @@ def test_uint32_requirement_is_the_size_field():
 
 
 @pytest.mark.parametrize(
-    ("set_name", "kind", "value", "size", "data"),
+    ("kind", "value", "size", "data"),
     [
-        (sp._GLOBALS, 1, BASE, 16, _blob(4, 0)),  # not a byte array
-        (sp._GLOBALS, 2, None, 16, b""),  # no value pointer
-        (sp._GLOBALS, 2, BASE, 16, b""),  # value outside the image
-        (sp._SPEC, 2, BASE, 24, _blob(0, 0, 4, 0)),  # not whole triples
+        (1, BASE, 16, _blob(4, 0)),  # not a byte array
+        (2, None, 16, b""),  # no value pointer
+        (2, BASE, 16, b""),  # value outside the image
     ],
 )
-def test_unreadable_size_is_none(set_name, kind, value, size, data):
-    assert sp._sized(_Mem(data), set_name, kind, value, size) is None
+def test_unreadable_device_global_size_is_none(kind, value, size, data):
+    assert sp._device_global_size(_Mem(data), kind, value, size) is None
 
 
 @pytest.mark.parametrize(
-    ("data", "expected"),
+    ("data", "ids", "size"),
     [
-        (_blob(3, 0, 4, 2, 4, 4), 2),  # lowest id wins
-        (_blob(sp._NO_ID, 0, 4, 7, 4, 4), 7),  # padding is not an id
-        (_blob(sp._NO_ID, 0, 4), None),  # only padding
-        (_blob(1, 0), None),  # not a whole triple
+        (_blob(3, 0, 4, 2, 4, 4), {2, 3}, 8),
+        (_blob(2, 0, 1, 3, 4, 4, 4, 8, 1, sp._NO_ID, 9, 3), {2, 3, 4}, 12),
     ],
 )
-def test_first_id(data, expected):
-    assert sp._first_id(_Mem(data), 2, BASE, len(data)) == expected
+def test_specialization_layout(data, ids, size):
+    layout = sp._specialization_layout(_Mem(data), 2, BASE, len(data))
+    assert layout == sp._SpecializationLayout(frozenset(ids), size)
+    assert layout.first_id == min(ids)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        _blob(0, 0, 4, 0),  # incomplete descriptor
+        _blob(sp._NO_ID, 0, 4),  # only padding
+        _blob(3, 0, 4, 3, 4, 4),  # duplicate id
+        _blob(3, 0, 4, 4, 2, 4),  # overlapping bytes
+    ],
+)
+def test_unreadable_specialization_layout(data):
+    assert sp._specialization_layout(_Mem(data), 2, BASE, len(data)) is None
+
+
+def test_interleaved_specialization_layouts_have_no_defaults():
+    order = [
+        ("a", sp._SpecializationLayout(frozenset({0, 2}), 8)),
+        ("b", sp._SpecializationLayout(frozenset({1}), 4)),
+    ]
+    assert sp._defaults(bytes(12), order) == ({"a": None, "b": None}, {})
 
 
 @pytest.mark.parametrize(
     ("blob", "order", "expected"),
     [
         (None, [(0, "a", 4)], {"a": None}),
-        (b"\1\0\0\0", [(None, "a", 4)], {"a": None}),  # id unread
-        (b"\1\0\0\0", [(0, "a", None)], {"a": None}),  # size unread
+        (b"\1\0\0\0", [(None, "a", 4)], {"a": None}),  # layout unread
         (b"\1\0", [(0, "a", 4)], {"a": None}),  # blob too short
+        (b"\1\0\0\0", [(0, "a", 2)], {"a": None}),  # unexplained bytes
         (b"\2\0\1\0", [(1, "b", 2), (0, "a", 2)], {"a": "0200", "b": "0100"}),
     ],
 )
 def test_defaults_split_in_id_order(blob, order, expected):
-    assert sp._defaults(blob, order)[0] == expected
+    layouts = [
+        (
+            name,
+            sp._SpecializationLayout(frozenset({spec_id}), size)
+            if spec_id is not None
+            else None,
+        )
+        for spec_id, name, size in order
+    ]
+    assert sp._defaults(blob, layouts)[0] == expected
 
 
 def _prop(name_at: int, kind: int, size: int) -> bytes:
