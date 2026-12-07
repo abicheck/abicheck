@@ -69,3 +69,7 @@
   cell: `verified_floor["sycl"]` in `abiforge/coverage_ledger.json` now lists
   the ten kinds real builds verify, and CI's sycl job
   (`scripts/run_sycl_lane.py`) fails when one of them is no longer verified.
+- An AdaptiveCpp container whose nodes close out of order, that is cut short
+  with no terminating NUL, or that holds a malformed image node now leaves its
+  exports undecided instead of reporting the exports it lost sight of as
+  removed.

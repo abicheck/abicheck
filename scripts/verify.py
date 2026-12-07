@@ -876,7 +876,8 @@ def _git_commit() -> str:
 
 
 def _is_pytest_step(step: Step) -> bool:
-    return "pytest" in step.cmd
+    # run_sycl_lane.py forwards its extra arguments (--junitxml) to pytest.
+    return "pytest" in step.cmd or "scripts/run_sycl_lane.py" in step.cmd
 
 
 def step_command(step: Step, junit_dir: str | None = None) -> tuple[str, ...]:

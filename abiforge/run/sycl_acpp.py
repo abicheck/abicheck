@@ -38,6 +38,8 @@ class AcppEdit:
     why: str
     #: The SYCL kinds the checker must report, and nothing else from ``sycl_``.
     expected: frozenset[str]
+    #: The verdicts the checker may give (a lost export breaks consumers).
+    verdicts: frozenset[str] = frozenset({"COMPATIBLE", "COMPATIBLE_WITH_RISK"})
 
 
 EDITS: tuple[AcppEdit, ...] = (
@@ -47,6 +49,7 @@ EDITS: tuple[AcppEdit, ...] = (
         {"extra": ""},
         "an image importing sy_help no longer links",
         frozenset({"sycl_device_export_removed"}),
+        frozenset({"BREAKING"}),
     ),
     AcppEdit(
         "unchanged_rebuild",
@@ -59,8 +62,10 @@ EDITS: tuple[AcppEdit, ...] = (
         "lambda_kernel_removed",
         {"more": _LAMBDA},
         {},
-        "a kernel named after its lambda is never consumer-visible",
+        "a kernel named after its lambda is never consumer-visible; the host "
+        "function g that launched it is an exported symbol, so its removal breaks",
         frozenset(),
+        frozenset({"BREAKING"}),
     ),
 )
 EDIT_BY_NAME = {e.name: e for e in EDITS}
@@ -104,6 +109,8 @@ def judge(edit: AcppEdit, root: Path, toolchain: SyclToolchain = ACPP) -> list[s
     problems = []
     if sycl != edit.expected:
         problems.append(f"SYCL kinds {sorted(sycl)} != {sorted(edit.expected)}")
+    if result.verdict not in edit.verdicts:
+        problems.append(f"verdict {result.verdict} not in {sorted(edit.verdicts)}")
     record(
         toolchain,
         edit.name,
@@ -120,8 +127,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("out", type=Path)
     parser.add_argument("--select", default="", help="comma-separated edit names")
     args = parser.parse_args(argv)
+    toolchains = selected("acpp")
+    if not toolchains:
+        print("no AdaptiveCpp toolchain is selected", file=sys.stderr)
+        return 64
     failed = 0
-    for toolchain in selected("acpp"):
+    for toolchain in toolchains:
         if reason := toolchain.available():
             print(reason, file=sys.stderr)
             return 2

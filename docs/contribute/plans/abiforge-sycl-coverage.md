@@ -189,7 +189,7 @@ SYCL is not a new language axis. The host side is Itanium C++, so:
 `python -m abiforge.coverage ledger --write` regenerates the declared side;
 a SYCL kind moves from `declared_uncovered` to `declared_covered` only when an
 operator declares it, and into a `verified_floor` only from a tier run. For the real-compiler
-edits that tier is `sycl`: run `scripts/run_sycl_lane.py` (it checks the
+edits that tier is `sycl`: run `python scripts/run_sycl_lane.py` (it checks the
 floor), or run the `sycl` tests with `ABICHECK_EDIT_CORPUS_COVERAGE_DIR=DIR`
 and raise it with `python -m abiforge.coverage report DIR --raise-floor sycl`.
 

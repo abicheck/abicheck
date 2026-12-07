@@ -14,9 +14,13 @@ import shutil
 import pytest
 
 from abiforge.run.sycl_dpcpp import EDIT_BY_NAME, EDITS, judge
-from abiforge.run.sycl_toolchains import record, selected
+from abiforge.run.sycl_toolchains import ICPX, record, selected
 
-_icpx = pytest.mark.skipif(shutil.which("icpx") is None, reason="needs icpx (DPC++)")
+# The icpx-only tests follow ABICHECK_SYCL_TOOLCHAIN like the parametrized one.
+_icpx = pytest.mark.skipif(
+    shutil.which("icpx") is None or ICPX not in selected("dpcpp"),
+    reason="needs icpx (DPC++), selected by ABICHECK_SYCL_TOOLCHAIN",
+)
 pytestmark = [pytest.mark.integration, pytest.mark.sycl]
 
 

@@ -193,6 +193,34 @@ def test_truncated_export_node_is_undecided():
     assert rows == [{"kernels": []}]
 
 
+@pytest.mark.parametrize(
+    "tail",
+    [
+        # Nodes closed in opening order: balanced by count, not by name.
+        b"object-id=2\ngenerator=hipSYCL SSCP\n{.images\n{.i.v\n{.exported-symbols\n"
+        b"_Z3fooPf=1\n}.images\n}.i.v\n}.exported-symbols\n\0",
+        # Cut short with no terminating NUL: runs to the section end.
+        b"object-id=2\ngenerator=hipSYCL SSCP\n{.images\n{.i.v\n{.exported-symbols\n"
+        b"_Z3fooPf=1\n",
+        # A non-dict image beside a valid one.
+        b"object-id=2\ngenerator=hipSYCL SSCP\n{.images\nbad=x\n{.i.v\nvariant=v\n"
+        b"{.exported-symbols\n_Z3fooPf=1\n}.exported-symbols\n}.i.v\n}.images\n\0",
+    ],
+    ids=["closed-out-of-order", "no-terminating-nul", "non-dict-image"],
+)
+def test_incomplete_blob_never_decides_an_export(tail):
+    """Old exports foo and bar; a partial new blob shows only foo: undecided."""
+    from abicheck.compare.sycl_kernels import _lost_exports
+
+    _, rows = read_hcf(_Elf(_Section(_BLOB.encode() + b"\0" + tail)))
+    assert any("exported_symbols" not in r for r in rows)
+    old = [
+        {"kernels": ["_Z18__acpp_sscp_kernelX"], "exported_symbols": ["_Z3fooPf"]},
+        {"kernels": [], "exported_symbols": ["_Z3barPf", "_Z3fooPf"]},
+    ]
+    assert _lost_exports(old, rows) == []
+
+
 def test_one_unreadable_blob_leaves_every_export_undecided():
     from abicheck.compare.sycl_kernels import _lost_exports
 

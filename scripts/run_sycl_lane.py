@@ -14,19 +14,30 @@ Raise the floor from such a run with
 
 from __future__ import annotations
 
+import argparse
 import os
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 TESTS = ("tests/test_sycl_icpx.py", "tests/test_sycl_acpp.py")
+# verify.py's isolated launcher: under ``-I`` a repository-root ``pytest.py``
+# cannot shadow the installed pytest.
+_MODULE_RUNNER = Path(__file__).resolve().with_name("run_isolated_module.py")
 
 
 def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0],
+        epilog="Unrecognized arguments (-n auto, --junitxml=FILE, ...) go to pytest.",
+    )
+    _, pytest_args = parser.parse_known_args(argv)
     with tempfile.TemporaryDirectory(prefix="sycl-coverage-") as cells:
         env = {**os.environ, "ABICHECK_EDIT_CORPUS_COVERAGE_DIR": cells}
-        pytest = [sys.executable, "-m", "pytest", *TESTS, "-m", "integration and sycl"]
-        tests = subprocess.run([*pytest, *argv], env=env, check=False).returncode
+        pytest = [sys.executable, "-I", str(_MODULE_RUNNER), "pytest", *TESTS]
+        pytest += ["-m", "integration and sycl", *pytest_args]
+        tests = subprocess.run(pytest, env=env, check=False).returncode
         report = subprocess.run(
             [
                 sys.executable,

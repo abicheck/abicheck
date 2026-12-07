@@ -47,16 +47,16 @@ def parse_hcf(text: str) -> dict[str, Any]:
 
 
 def _closed(text: str) -> bool:
-    """Every ``{.`` node closed in order: a blob cut short is not complete."""
-    depth = 0
+    """Every ``{.name`` node closed by its own ``}.name``, innermost first: a
+    blob cut short or closed out of order is not complete."""
+    open_nodes: list[str] = []
     for line in text.splitlines():
         if line.startswith("{."):
-            depth += 1
+            open_nodes.append(line[2:])
         elif line.startswith("}."):
-            depth -= 1
-            if depth < 0:
+            if not open_nodes or open_nodes.pop() != line[2:]:
                 return False
-    return depth == 0
+    return not open_nodes
 
 
 def _blobs(data: bytes) -> list[str]:
@@ -65,8 +65,11 @@ def _blobs(data: bytes) -> list[str]:
     while at >= 0:
         start = data.rfind(_START, 0, at)
         end = data.find(b"\0", at)
-        if start >= 0 and end > at:
-            out.append(data[start:end].decode("utf-8", "replace"))
+        if start >= 0:
+            # No terminating NUL: the blob runs to the section's end and is
+            # kept, so a cut-short blob reads as incomplete, not as absent.
+            stop = end if end > at else len(data)
+            out.append(data[start:stop].decode("utf-8", "replace"))
         at = data.find(_GENERATOR, at + 1)
     return out
 
@@ -99,6 +102,9 @@ def read_hcf(
             kernels = sorted(kernel_node)
             for name, image in nodes.items():
                 if not isinstance(image, dict):
+                    # A malformed image node: unknown coverage, exports undecided.
+                    images.append({"section": "hcf", "target": "", "format": "unknown"})
+                    rows.append({"kernels": kernels})
                     continue
                 variant = image.get("variant", name.rsplit(".", 1)[-1])
                 images.append(
