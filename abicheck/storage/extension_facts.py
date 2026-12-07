@@ -674,12 +674,12 @@ def apply_model_extension_facts(snap: Any) -> None:
     apply_macho_sizes_fact(snap)
     elf = _platform_blocks(snap).get("elf")
     if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
-        for attr, fact, description in (
+        for attr, descriptor, description in (
             ("sycl_images", ELF_SYCL_IMAGES, "embedded SYCL image inventory"),
             ("sycl_entry_points", ELF_SYCL_ENTRY_POINTS, "SYCL entry-point inventory"),
             ("rtti_access", ELF_RTTI_ACCESS, "elf_rtti_access extension fact"),
         ):
-            evidence = read_extension_fact(snap, fact)
+            evidence = read_extension_fact(snap, descriptor)
             if evidence.status is FactStatus.PRESENT:
                 setattr(elf, attr, evidence.value)
             elif evidence.status is not FactStatus.NOT_COLLECTED:
