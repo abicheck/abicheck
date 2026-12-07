@@ -2,8 +2,8 @@
   "_comment": "Real-fixture backing per ChangeKind: catalog expected_kinds and the edit corpus verified_floor. A kind listed under `backed` may not lose every source (tests/test_changekind_real_coverage.py). Regenerate with `python scripts/changekind_real_coverage.py --write-fixture-ledger`.",
   "summary": {
     "total_kinds": 453,
-    "backed": 312,
-    "unbacked": 141
+    "backed": 319,
+    "unbacked": 134
   },
   "backed": {
     "abi_equivalent_type_changed": [
@@ -444,7 +444,8 @@
       "catalog:case201_public_function_parameters_reordered",
       "catalog:case46_pointer_chain_type_change",
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "func_pure_virtual_added": [
       "edit_corpus:pr"
@@ -488,7 +489,8 @@
       "catalog:case70_flexible_array_member_changed",
       "catalog:case72_covariant_return_changed",
       "edit_corpus:nightly",
-      "edit_corpus:pr"
+      "edit_corpus:pr",
+      "edit_corpus:sycl"
     ],
     "func_return_pointee_qualifier_added": [
       "catalog:case211_return_pointee_gained_const",
@@ -951,8 +953,30 @@
     "struct_size_changed": [
       "catalog:case121_kernel_btf_struct_field_added"
     ],
+    "sycl_device_export_removed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_device_global_size_changed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_kernel_aspect_required": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_kernel_launch_size_required": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_kernel_removed": [
+      "edit_corpus:sycl"
+    ],
     "sycl_overload_set_removed": [
-      "catalog:case82_sycl_overload_set_removed"
+      "catalog:case82_sycl_overload_set_removed",
+      "edit_corpus:sycl"
+    ],
+    "sycl_spec_constant_default_changed": [
+      "edit_corpus:sycl"
+    ],
+    "sycl_spec_constant_size_changed": [
+      "edit_corpus:sycl"
     ],
     "symbol_binding_became_unique": [
       "edit_corpus:nightly",
@@ -1527,15 +1551,10 @@
     "suppression_reachability_unknown",
     "suppression_would_hide_public_break",
     "sycl_backend_driver_req_changed",
-    "sycl_device_export_removed",
-    "sycl_device_global_size_changed",
     "sycl_image_coverage_unknown",
     "sycl_image_packaging_changed",
     "sycl_image_target_removed",
     "sycl_implementation_changed",
-    "sycl_kernel_aspect_required",
-    "sycl_kernel_launch_size_required",
-    "sycl_kernel_removed",
     "sycl_pi_entrypoint_added",
     "sycl_pi_entrypoint_removed",
     "sycl_pi_version_changed",
@@ -1543,9 +1562,7 @@
     "sycl_plugin_removed",
     "sycl_plugin_search_path_changed",
     "sycl_runtime_version_changed",
-    "sycl_spec_constant_default_changed",
     "sycl_spec_constant_removed",
-    "sycl_spec_constant_size_changed",
     "symbol_elf_visibility_changed",
     "toolchain_version_changed",
     "virtual_method_added",
