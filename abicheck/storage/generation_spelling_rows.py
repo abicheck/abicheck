@@ -30,9 +30,8 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
         "Mach-O and compiler-family switch bounds; the header-backend edits are import renames -- no stored type spelling changed"
     ),
     4: GenerationSpellingChange(
-        "9245b872f (#1649): malformed DW_OP member locations read as unknown "
-        "offsets instead of values; the castxml/clang edits are module moves "
-        "-- offsets changed, no stored type spelling changed"
+        "9245b872f (#1649): malformed DW_OP member offsets are unknown; "
+        "CastXML/Clang moved modules. Type spellings unchanged."
     ),
     5: GenerationSpellingChange(
         "362976812 (#1684): new castxml specialization_declared_fact on "
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     134: GenerationSpellingChange("Re-dump for SYCL exports and runtime facts."),
     135: GenerationSpellingChange("Re-dump for indexed SYCL images."),
     136: GenerationSpellingChange("Re-dump for DPC++ selection and header layouts."),
+    137: GenerationSpellingChange("Re-dump for device kernels by offload target."),
 }

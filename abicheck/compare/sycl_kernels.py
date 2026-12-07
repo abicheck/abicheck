@@ -10,6 +10,7 @@ present on one side only, or an unreadable value, decides nothing here.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from typing import Any
 
 from ..diff_helpers import make_change
@@ -100,9 +101,10 @@ def compare_sycl_kernels(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
     before = _by_kernel(old_props or [], terminated=old.sycl_entry_points is not None)
     after = _by_kernel(new_props or [], terminated=new.sycl_entry_points is not None)
     gone = _removed_kernels(old, new, before.keys() - after.keys())
+    lost_targets = _lost_kernel_targets(old, new)
     changes = [
-        make_change(ChangeKind.SYCL_KERNEL_REMOVED, symbol=k)
-        for k in sorted(gone)
+        _removed_kernel_change(k, lost_targets.get(k))
+        for k in sorted(gone | lost_targets.keys())
         if _nameable(k)
     ]
     if old_props is None or new_props is None:
@@ -133,6 +135,30 @@ def compare_sycl_kernels(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
     changes.extend(_compare_sizes(old_props, new_props))
     changes.extend(_compare_defaults(old_props, new_props))
     return changes
+
+
+def _removed_kernel_change(kernel: str, targets: list[str] | None) -> Change:
+    if targets is None:
+        return make_change(ChangeKind.SYCL_KERNEL_REMOVED, symbol=kernel)
+    names = ", ".join(targets)
+    return make_change(
+        ChangeKind.SYCL_KERNEL_REMOVED,
+        symbol=kernel,
+        old=names,
+        description=f"SYCL kernel {kernel} is no longer available for {names}.",
+    )
+
+
+def _lost_kernel_targets(old: ElfMetadata, new: ElfMetadata) -> dict[str, list[str]]:
+    """Compare targets with a complete executable inventory on both sides."""
+    before, after = old.sycl_target_kernels or {}, new.sycl_target_kernels or {}
+    gone: dict[str, list[str]] = defaultdict(list)
+    for target in sorted(before.keys() & after.keys()):
+        previous, current = before[target], after[target]
+        if previous is not None and current is not None:
+            for name in set(previous).difference(current):
+                gone[name].append(target)
+    return gone
 
 
 def _defaults(rows: list[dict[str, Any]]) -> dict[str, str | None]:

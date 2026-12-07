@@ -67,6 +67,7 @@ from .record_extension_values import capture_record_values
 from .sycl_extension_facts import (
     ELF_SYCL_ENTRY_POINTS,
     ELF_SYCL_IMAGES,
+    ELF_SYCL_TARGET_KERNELS,
     apply_sycl_kernel_facts,
     sync_sycl_kernel_facts,
 )
@@ -367,6 +368,7 @@ def sync_model_extension_facts(snap: Any) -> None:
         for fact, value in (
             (ELF_SYCL_IMAGES, elf.sycl_images),
             (ELF_SYCL_ENTRY_POINTS, elf.sycl_entry_points),
+            (ELF_SYCL_TARGET_KERNELS, elf.sycl_target_kernels),
             (ELF_RTTI_ACCESS, elf.rtti_access),
         ):
             if value is None:
@@ -677,6 +679,11 @@ def apply_model_extension_facts(snap: Any) -> None:
         for attr, descriptor, description in (
             ("sycl_images", ELF_SYCL_IMAGES, "embedded SYCL image inventory"),
             ("sycl_entry_points", ELF_SYCL_ENTRY_POINTS, "SYCL entry-point inventory"),
+            (
+                "sycl_target_kernels",
+                ELF_SYCL_TARGET_KERNELS,
+                "SYCL target kernel inventory",
+            ),
             ("rtti_access", ELF_RTTI_ACCESS, "elf_rtti_access extension fact"),
         ):
             evidence = read_extension_fact(snap, descriptor)

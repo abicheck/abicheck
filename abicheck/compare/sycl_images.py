@@ -66,4 +66,16 @@ def compare_sycl(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
     """Image inventory changes, then kernel launch-requirement changes."""
     from .sycl_kernels import compare_sycl_kernels
 
-    return compare_sycl_images(old, new) + compare_sycl_kernels(old, new)
+    images = compare_sycl_images(old, new)
+    before, after = old.sycl_target_kernels or {}, new.sycl_target_kernels or {}
+    became_unreadable = any(
+        before[target] is not None and after[target] is None
+        for target in before.keys() & after.keys()
+    )
+    if became_unreadable and not any(
+        change.kind == ChangeKind.SYCL_IMAGE_COVERAGE_UNKNOWN for change in images
+    ):
+        images.append(
+            make_change(ChangeKind.SYCL_IMAGE_COVERAGE_UNKNOWN, symbol="sycl::images")
+        )
+    return images + compare_sycl_kernels(old, new)

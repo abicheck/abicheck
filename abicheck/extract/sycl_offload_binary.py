@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 import struct
+from typing import NamedTuple
 
 _TARGET = re.compile(r"(?:spir(?:v)?(?:32|64)?|nvptx64|amdgcn)(?:[-_][\w.-]+)?")
 
@@ -67,22 +68,34 @@ def _is_other(version: int, producer: int) -> bool:
 _UNKNOWN_OFFLOAD = {"section": ".llvm.offloading", "target": "", "format": "unknown"}
 
 
-def _offload_entry(blob: bytes, version: int, e: int) -> dict[str, str] | None:
+class OffloadImage(NamedTuple):
+    metadata: dict[str, str]
+    payload: bytes | None
+
+
+def _offload_entry(blob: bytes, version: int, e: int) -> OffloadImage | None:
     """One entry as an image; ``None`` for another producer's (OpenMP, CUDA, HIP)."""
-    kind, producer, _flags, strings, nstrings = struct.unpack_from("<HHIQQ", blob, e)
+    kind, producer, _flags, strings, nstrings, image, size = struct.unpack_from(
+        "<HHIQQQQ", blob, e
+    )
     if _is_other(version, producer) and not _is_sycl(version, producer):
         return None
     triple = _offload_strings(blob, version, strings, nstrings).get("triple", "")
     target = triple.split("-", 1)[0]
-    return {
-        "section": ".llvm.offloading",
-        "target": target if _TARGET.fullmatch(target) else "",
-        "format": _OFFLOAD_KIND.get(kind, "unknown"),
-    }
+    return OffloadImage(
+        {
+            "section": ".llvm.offloading",
+            "target": target if _TARGET.fullmatch(target) else "",
+            "format": _OFFLOAD_KIND.get(kind, "unknown"),
+        },
+        blob[image : image + size]
+        if size and e + 40 <= image <= len(blob) - size
+        else None,
+    )
 
 
-def read_offload_binaries(data: bytes) -> list[dict[str, str]]:
-    """The SYCL images an OffloadBinary section holds: target from each triple.
+def read_offload_images(data: bytes) -> list[OffloadImage]:
+    """The target and bounded payload for each SYCL image in an OffloadBinary.
 
     Entries another offload producer (OpenMP, CUDA, HIP) wrote are not SYCL
     images and are skipped. When parsing stops before the section's end (an
@@ -90,7 +103,7 @@ def read_offload_binaries(data: bytes) -> list[dict[str, str]]:
     limit), one image with no target is added (coverage unknown) beside what
     was read, never a guessed target.
     """
-    images: list[dict[str, str]] = []
+    images: list[OffloadImage] = []
     at, complete, binaries = 0, True, 0
     while at < len(data):
         if at + 32 > len(data) or data[at : at + 4] != _OFFLOAD_MAGIC:
@@ -115,4 +128,9 @@ def read_offload_binaries(data: bytes) -> list[dict[str, str]]:
         at += (size + 7) & ~7
     if complete and binaries:
         return images
-    return [*images, dict(_UNKNOWN_OFFLOAD)]
+    return [*images, OffloadImage(dict(_UNKNOWN_OFFLOAD), None)]
+
+
+def read_offload_binaries(data: bytes) -> list[dict[str, str]]:
+    """Project the image targets and formats, including unread entries."""
+    return [image.metadata for image in read_offload_images(data)]

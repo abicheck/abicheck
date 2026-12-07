@@ -16,6 +16,7 @@ __all__ = [
     "ELF_SYCL_FACTS",
     "ELF_SYCL_IMAGES",
     "ELF_SYCL_KERNEL_REQUIREMENTS",
+    "ELF_SYCL_TARGET_KERNELS",
     "apply_sycl_kernel_facts",
     "merge_device_exports",
     "split_device_exports",
@@ -193,9 +194,39 @@ ELF_SYCL_ENTRY_POINTS = ExtensionFact(
     decode=_entry_points_codec,
 )
 
+
+def _target_kernels_codec(value: Any) -> dict[str, list[str] | None]:
+    if not isinstance(value, dict) or any(
+        not isinstance(target, str)
+        or not target
+        or (
+            names is not None
+            and (
+                not isinstance(names, list)
+                or not all(isinstance(n, str) for n in names)
+            )
+        )
+        for target, names in value.items()
+    ):
+        raise ValueError("invalid SYCL target kernel inventory")
+    return value
+
+
+ELF_SYCL_TARGET_KERNELS = ExtensionFact(
+    name="abicheck.elf_sycl_target_kernels",
+    section="binary",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="target-specific SPIR-V inventory not read",
+    owner="ADR-062",
+    encode=_target_kernels_codec,
+    decode=_target_kernels_codec,
+)
+
+
 ELF_SYCL_FACTS = (
     ELF_SYCL_DEVICE_EXPORTS,
     ELF_SYCL_ENTRY_POINTS,
     ELF_SYCL_IMAGES,
     ELF_SYCL_KERNEL_REQUIREMENTS,
+    ELF_SYCL_TARGET_KERNELS,
 )

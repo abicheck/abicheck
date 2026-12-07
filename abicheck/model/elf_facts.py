@@ -311,6 +311,11 @@ class ElfMetadata:
     sycl_entry_points: dict[str, list[str] | None] | None = field(
         default=None, kw_only=True, metadata={"wire": False}
     )
+    # Per-target SPIR-V coverage. A null target value means at least one
+    # image for that target has an unreadable or opaque inventory.
+    sycl_target_kernels: dict[str, list[str] | None] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
 
     def __post_init__(self) -> None:
         self.dynamic_flags, self.dynamic_flags_fact = bridge_legacy_and_fact(

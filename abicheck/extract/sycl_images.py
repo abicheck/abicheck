@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 import struct
 from collections import defaultdict
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import zstandard
@@ -14,13 +15,17 @@ from elftools.elf.sections import SymbolTableSection
 
 from .elf_string_table import buffered_string_table, string_table_of
 from .elf_symbol_fastpath import iter_local_object_spans
-from .sycl_offload_binary import read_offload_binaries as read_offload_binaries
+from .sycl_offload_binary import (
+    read_offload_binaries as read_offload_binaries,
+    read_offload_images,
+)
 
 if TYPE_CHECKING:
     from ..model.elf_facts import ElfMetadata
 
 _PREFIX = "__CLANG_OFFLOAD_BUNDLE__sycl-"
 _TARGET = re.compile(r"(?:spir(?:v)?(?:32|64)?|nvptx64|amdgcn)(?:[-_][\w.-]+)?")
+_SPIR_WIDTH = re.compile(r"spir(?:v)?(32|64)?(?:$|_)")
 _PAYLOAD_SYMBOL = re.compile(r"\.sycl_offloading\.\d+\.data")
 _SPIRV_ORDER = {b"\x03\x02\x23\x07": "<", b"\x07\x23\x02\x03": ">"}
 _ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
@@ -33,6 +38,13 @@ def _section_candidate(name: str) -> bool:
         _TARGET.fullmatch(name)
         or name.startswith(_PREFIX)
         or name == ".llvm.offloading"
+    )
+
+
+def _compatible_spir_target(target: str, memory_target: str) -> bool:
+    match = _SPIR_WIDTH.match(target)
+    return match is not None and (
+        memory_target == ("spir64" if match.group(1) == "64" else "spir")
     )
 
 
@@ -169,15 +181,37 @@ def _image(data: bytes, known_section: bool) -> tuple[str, str, set[str] | None]
     return "", "unknown", None
 
 
-def _inventory(
-    elf: ELFFile,
-) -> tuple[list[dict[str, str]], bool, set[str] | None]:
+@dataclass
+class ImageInventory:
+    images: list[dict[str, str]] = field(default_factory=list)
+    kernels_by_target: dict[str, set[str] | None] = field(default_factory=dict)
+    has_payload_index: bool = False
+    has_unknown_target: bool = False
+
+    def add(self, image: dict[str, str], kernels: set[str] | None = None) -> None:
+        self.images.append(image)
+        target = image["target"]
+        if not target:
+            self.has_unknown_target = True
+        elif kernels is None:
+            self.kernels_by_target[target] = None
+        elif (known := self.kernels_by_target.setdefault(target, set())) is not None:
+            known.update(kernels)
+
+    def target_kernels(self) -> dict[str, list[str] | None]:
+        return {
+            target: sorted(kernels)
+            if kernels is not None and not self.has_unknown_target
+            else None
+            for target, kernels in self.kernels_by_target.items()
+        }
+
+
+def _inventory(elf: ELFFile) -> ImageInventory:
     sections = list(elf.iter_sections())
     names = {i for i, sec in enumerate(sections) if _section_candidate(sec.name)}
     spans = _symbol_spans(elf, names) if names else {}
-    images = []
-    kernels: set[str] = set()
-    complete = True
+    inventory = ImageInventory(has_payload_index=bool(spans))
     for index, sec in enumerate(sections):
         known = index in names
         size = sec["sh_size"]
@@ -186,10 +220,22 @@ def _inventory(
             and sec["sh_type"] != "SHT_NOBITS"
             and size <= _MAX_SECTION
         ):
-            wrapped = read_offload_binaries(sec.data())
-            images.extend(wrapped)
-            if wrapped:
-                complete = False  # wrapper metadata alone cannot prove kernel identity
+            wrapped = read_offload_images(sec.data())
+            for item in wrapped:
+                row = item.metadata
+                target, fmt, entries = _image(item.payload or b"", known_section=True)
+                if _compatible_spir_target(row["target"], target):
+                    if row["format"] == "unknown":
+                        row["format"] = fmt
+                    # The container's triple names its runtime target; the
+                    # memory model proves the SPIR-V addressing width.
+                    inventory.add(row, entries)
+                else:
+                    inventory.add(row)
+                inventory.has_payload_index |= row["format"] in (
+                    "SPIR-V",
+                    "Zstd+SPIR-V",
+                )
             continue
         if (
             sec["sh_type"] != "SHT_PROGBITS"
@@ -197,8 +243,7 @@ def _inventory(
             or not 20 <= size <= _MAX_SECTION
         ):
             if known:
-                images.append({"section": sec.name, "target": "", "format": "unknown"})
-                complete = False
+                inventory.add({"section": sec.name, "target": "", "format": "unknown"})
             continue
         elf.stream.seek(sec["sh_offset"])
         if not known and elf.stream.read(4) not in _SPIRV_ORDER:
@@ -212,25 +257,23 @@ def _inventory(
                 _indexed_payloads(data, sec["sh_addr"], indexed) if indexed else [data]
             )
         if payloads is None:
-            images.append({"section": sec.name, "target": "", "format": "unknown"})
-            complete = False
+            inventory.add({"section": sec.name, "target": "", "format": "unknown"})
             continue
         for payload in payloads:
             target, fmt, entries = _image(payload, known)
             if known or target:
+                arch = sec.name.removeprefix(_PREFIX).split("-", 1)[0]
+                if indexed and _compatible_spir_target(arch, target):
+                    target = arch
                 row = {"section": sec.name, "target": target, "format": fmt}
                 if indexed:
                     row["image_indexed"] = "yes"
-                images.append(row)
-                if not indexed or entries is None:
-                    complete = False
-                else:
-                    kernels.update(entries)
-    return images, bool(spans), kernels if complete else None
+                inventory.add(row, entries if indexed else None)
+    return inventory
 
 
 def read_sycl_images(elf: ELFFile) -> list[dict[str, str]]:
-    return _inventory(elf)[0]
+    return _inventory(elf).images
 
 
 def attach_sycl_evidence(elf: ELFFile, metadata: ElfMetadata) -> None:
@@ -238,18 +281,26 @@ def attach_sycl_evidence(elf: ELFFile, metadata: ElfMetadata) -> None:
     from .sycl_hcf import read_hcf
     from .sycl_properties import read_sycl_kernel_requirements
 
-    images, indexed, kernels = _inventory(elf)
+    inventory = _inventory(elf)
     properties = read_sycl_kernel_requirements(elf)
     hcf_images, hcf_properties = read_hcf(elf)
     if hcf_images:
-        images += hcf_images
+        for image in hcf_images:
+            inventory.add(image)
         properties = (properties or []) + hcf_properties
-        kernels = None  # the SPIR-V inventory excludes HCF code objects
-    metadata.sycl_images = images
+    metadata.sycl_images = inventory.images
     metadata.sycl_kernel_requirements = properties
-    if indexed:
-        metadata.sycl_entry_points = {
-            "kernels": None if kernels is None else sorted(kernels)
-        }
+    if inventory.has_payload_index:
+        target_kernels = inventory.target_kernels()
+        metadata.sycl_target_kernels = target_kernels
+        kernels = (
+            None
+            if inventory.has_unknown_target
+            or any(names is None for names in target_kernels.values())
+            else sorted(
+                {name for names in target_kernels.values() for name in names or []}
+            )
+        )
+        metadata.sycl_entry_points = {"kernels": kernels}
     elif properties is not None:
         metadata.sycl_entry_points = {}

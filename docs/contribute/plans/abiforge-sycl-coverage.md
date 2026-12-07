@@ -49,6 +49,12 @@ frontend contexts. The generated edit changes only the device declaration.
 The campaign checks the serialized sizes and alignments, the findings for
 the device edit, and unchanged comparisons in each context.
 
+The per-target kernel campaign runs with
+`python -m abiforge.run.sycl_targets OUT`. It builds ELF libraries containing
+LLVM OffloadBinary packages and checks a kernel removed from one target,
+package entries in a new order, and an unreadable payload. It repeats the
+removal comparison using saved snapshots.
+
 ## The space: standards and constructs
 
 Reference documents: Khronos SYCL 2020 (current revision), the Itanium C++

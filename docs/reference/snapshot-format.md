@@ -641,6 +641,12 @@ terminator-checked names. Launch requirements stay in the host
 device inventories can report a removed entry point even when host
 properties omit it.
 
+`abicheck.elf_sycl_target_kernels` records SPIR-V entry-point names by
+offload target. It reads indexed payloads and LLVM OffloadBinary packages.
+A null target value means the executable inventory for that target is
+incomplete. The checker compares targets with complete inventories on both
+sides and reports a kernel that becomes unavailable to one of those targets.
+
 ### SYCL/DPC++ frontend context (schema v17, header-AST parses only)
 
 | Key | Type | Default | Meaning |

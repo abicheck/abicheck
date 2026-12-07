@@ -58,3 +58,15 @@ def test_sycl_device_image_mutations(tmp_path: Path) -> None:
     rows = _run("sycl_images", tmp_path)
     assert len(rows) == 6
     assert all(row["matches"] for row in rows.values())
+
+
+def test_sycl_kernel_target_mutations(tmp_path: Path) -> None:
+    if shutil.which("cc") is None:
+        pytest.skip("needs a C compiler")
+    rows = _run("sycl_targets", tmp_path)
+    assert rows == {
+        "removed": True,
+        "reordered": True,
+        "incomplete": True,
+        "stored": True,
+    }
