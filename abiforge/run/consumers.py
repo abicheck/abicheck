@@ -318,6 +318,17 @@ int main() {
 }
 """
 
+# cxx_tmpl: the public instantiation Box<W> (its members are defined only in
+# the library, so the program links them from there) and the free function.
+_TMPL_CALL = r"""#include <cstdio>
+#include "edit_seed.h"
+int main() {
+  Box<W> b;
+  std::printf("f=%d count=%d\n", b.f(), tm_count(4));
+  return 0;
+}
+"""
+
 # c_opaque: the handle lifecycle (create, use, free) and the free functions,
 # as separate shapes so a removed f breaks only the shape that calls it.
 _OPQ_HANDLE = r"""#include <stdio.h>
@@ -424,4 +435,5 @@ CONSUMERS: dict[str, dict[str, str]] = {
     "cxx_tree": {"call": _TREE_CALL},
     "cxx_dialect": {"callback": _DL_CB, "char": _DL_U8, "keep": _DL_KEEP},
     "c_sycl_rt": {"call": _SY_CALL},
+    "cxx_tmpl": {"call": _TMPL_CALL},
 }
