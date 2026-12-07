@@ -179,7 +179,8 @@ class TestTheSlowLaneHasExactlyOneOwner:
 def test_junit_dir_names_each_pytest_step_after_itself(tmp_path: Path) -> None:
     for step in verify.STEPS:
         cmd = verify.step_command(step, str(tmp_path))
-        if "pytest" in step.cmd:
+        # run_sycl_lane.py wraps pytest and forwards --junitxml to it.
+        if "pytest" in step.cmd or "scripts/run_sycl_lane.py" in step.cmd:
             assert cmd[-1] == f"--junitxml={tmp_path / f'test-results-{step.name}.xml'}"
         else:
             assert cmd == step.cmd
