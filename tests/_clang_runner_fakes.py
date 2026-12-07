@@ -46,8 +46,13 @@ def _as_runner(run: Any) -> Any:
     import tempfile as _tf
 
     def _runner(
-        cmd: list[str], *, timeout: float, on_created: Any
+        cmd: list[str],
+        *,
+        timeout: float,
+        on_created: Any,
+        sycl_context: str | None = None,
     ) -> _sp.CompletedProcess[str]:
+        del sycl_context  # this fake supplies the driver stream, not a replay
         fd, name = _tf.mkstemp(prefix="abicheck-test-ast-", suffix=".json")
         on_created(Path(name))
         with open(fd, "wb") as out:

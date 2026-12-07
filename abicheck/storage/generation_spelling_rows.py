@@ -18,7 +18,6 @@ from collections.abc import Mapping
 
 from .generation_spelling_types import GenerationSpellingChange
 
-__all__ = ["SPELLING_MIGRATIONS"]
 SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     1: GenerationSpellingChange("85d745b9a (#1538): first stamp, no rewrite."),
     2: GenerationSpellingChange(
@@ -797,4 +796,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     133: GenerationSpellingChange("Re-dump CastXML specializations with clang names."),
     134: GenerationSpellingChange("Re-dump for SYCL exports and runtime facts."),
     135: GenerationSpellingChange("Re-dump for indexed SYCL images."),
+    136: GenerationSpellingChange("Re-dump for DPC++ selection and header layouts."),
 }

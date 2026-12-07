@@ -347,6 +347,7 @@ def run_clang_ast(
     *,
     timeout: float,
     on_created: Callable[[Path], None],
+    sycl_context: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """The clang header backend's default runner: check the scan deadline,
     then :func:`run_clang_to_ast_file`.
@@ -355,7 +356,12 @@ def run_clang_ast(
     ``_BudgetOverflow``.
     """
     deadline.check()
-    return run_clang_to_ast_file(cmd, timeout=timeout, on_created=on_created)
+    return run_clang_to_ast_file(
+        cmd,
+        timeout=timeout,
+        on_created=on_created,
+        **({"sycl_context": sycl_context} if sycl_context is not None else {}),
+    )
 
 
 def run_clang_to_ast_file(
@@ -363,6 +369,7 @@ def run_clang_to_ast_file(
     *,
     timeout: float,
     on_created: Callable[[Path], None],
+    sycl_context: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run *cmd* with stdout spilled to a fresh temp file; return the result.
 
@@ -384,32 +391,33 @@ def run_clang_to_ast_file(
         os.fdopen(fd, "wb") as out,
         tempfile.TemporaryDirectory(prefix="abicheck-sycl-") as scratch,
     ):
-        from .extract.dpcpp_jobs import sycl_host_replay_jobs
+        from .extract.dpcpp_jobs import (
+            run_sycl_prerequisites,
+            sycl_context_replay_jobs,
+            sycl_host_replay_jobs,
+        )
 
-        replay = sycl_host_replay_jobs(cmd, Path(scratch))
+        replay = (
+            sycl_context_replay_jobs(cmd, Path(scratch), sycl_context)
+            if sycl_context is not None
+            else sycl_host_replay_jobs(cmd, Path(scratch))
+        )
         if replay is not None:
-            # A host-only DPC++ request whose driver still runs a device
-            # pass: run that pass for its integration header only, then the
-            # host pass alone -- one AST document on stdout.
-            device_job, cmd = replay
-            device = deadline.run_bounded(
-                device_job,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-                text=True,
-                timeout=timeout,
-            )
-            if device.returncode != 0:
+            cmd = replay[-1]
+            if failure := run_sycl_prerequisites(replay, timeout=timeout):
                 return subprocess.CompletedProcess(
-                    cmd, device.returncode, "", device.stderr
+                    cmd, failure.returncode, "", failure.stderr
                 )
-        return deadline.run_bounded(
+        result = deadline.run_bounded(
             cmd,
             stdout=out,
             stderr=subprocess.PIPE,
             text=True,
             timeout=timeout,
         )
+        if replay is not None and sycl_context is not None:
+            result.abicheck_selected_sycl_context = sycl_context  # type: ignore[attr-defined]
+        return result
 
 
 #: Opt-in env var enabling the streaming dependency-declaration pruner
@@ -583,6 +591,8 @@ def _parse_clang_ast_result(
     # sinking that cost) so a budget that expired while clang was still
     # exiting successfully doesn't silently run well past it (Codex review).
     deadline.check()
+    if getattr(result, "abicheck_selected_sycl_context", None) == frontend_context:
+        dpcpp_capable = False  # verified driver plan emitted a single JSON document
     # Single-document path: read, offer and cache a compact ASCII copy of
     # clang's output (`storage.json_compact`), ~30% of the bytes at 1 B/char.
     with (
