@@ -1178,6 +1178,51 @@ python -m abiforge.run.compiler_dwarf_indexes /tmp/dwarf-indexes-compact.json --
 python -m abiforge.run.compiler_dwarf_indexes /tmp/dwarf-indexes-artifacts.json --artifacts
 ```
 
+### GCC aggregate debug filtering
+
+The 949-profile reference covers `-femit-struct-debug-baseonly`,
+`-femit-struct-debug-reduced`, and `-femit-struct-debug-detailed=`.
+The single-rule grid crosses definition, direct, indirect, or
+unqualified usage with ordinary, generic, or unqualified types and
+the four file scopes `none`, `base`, `sys`, and `any`. For every
+global rule and scoped rule, it tests both orders within one list and
+as two separate flags. It also tests each single rule against both
+presets in both orders, plus both preset orders.
+
+The fixed DWARF 5 fixture crosses a companion header, a system header,
+and a separate user header with ordinary and template records.
+By-value accessors and pointer-returning accessors expose twelve
+records to a frozen client. Six more records witness definition-only
+emission. The provider enables retention of unused debug types and
+links pointer storage from a separately compiled object without DWARF.
+The replacement swaps the exposed records' two fields.
+
+GCC accepts 800 profiles and rejects 149 because an indirect rule
+allows more than its direct counterpart at the end of a flag. Two
+clauses in the same list can repair this intermediate state. The
+runner checks the exact diagnostics and confirms the rejected builds
+produce no objects. For accepted builds, GNU readelf verifies every
+structure DIE and its member offsets or declaration status.
+
+The frozen client observes the swap for all twelve exposed records in
+each accepted profile. The checker reports changed offsets for records
+whose layouts are emitted. It reports `BREAKING` in 678 profiles and
+`NO_CHANGE` in 122 profiles with only forward declarations. The
+public CLI also reports `NO_CHANGE` on the all-declaration pair.
+The base-only control reports only offsets for the companion-header
+records.
+
+Seventeen independently rebuilt profiles preserve the observations of
+all 949 reference profiles. The classes are the sixteen observed
+ordinary/generic layout pairs and the compiler refusal. The proof
+compares exact object and linked ELF hashes, observed DIEs, diagnostic
+text, client results, and checker outcomes.
+
+```sh
+python -m abiforge.run.compiler_struct_debug /tmp/struct-debug-full.json
+python -m abiforge.run.compiler_struct_debug /tmp/struct-debug-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -1242,8 +1287,9 @@ fixture evidence, 18 terminal queries and 1,503 unresolved spellings.
 Adding `--debug-levels` reports 372 spellings with fixture evidence,
 18 terminal queries and 1,499 unresolved spellings. Adding `--dwarf-indexes`
 reports 377 spellings with fixture evidence, 18 terminal queries and
-1,494 unresolved spellings. Each measurement applies to its fixture
-and concrete flag values.
+1,494 unresolved spellings. Adding `--struct-debug` reports 380 spellings
+with fixture evidence, 18 terminal queries and 1,491 unresolved spellings.
+Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

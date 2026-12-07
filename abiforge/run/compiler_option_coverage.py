@@ -45,6 +45,7 @@ from abiforge.run.compiler_pic_pie import replay as replay_pic_pie
 from abiforge.run.compiler_plt_binding import replay as replay_plt_binding
 from abiforge.run.compiler_sections import replay as replay_sections
 from abiforge.run.compiler_split_dwarf import replay as replay_split_dwarf
+from abiforge.run.compiler_struct_debug import replay as replay_struct_debug
 from abiforge.run.compiler_sysroot_options import replay as replay_sysroots
 from abiforge.run.compiler_tls import replay as replay_tls
 from abiforge.run.compiler_tls_init import replay as replay_tls_init
@@ -259,6 +260,7 @@ def run_inventory(
     split_dwarf: bool = False,
     debug_levels: bool = False,
     dwarf_indexes: bool = False,
+    struct_debug: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -322,6 +324,8 @@ def run_inventory(
         campaigns["gcc-debug-levels"] = replay_debug_levels
     if dwarf_indexes:
         campaigns["gcc-dwarf-indexes"] = replay_dwarf_indexes
+    if struct_debug:
+        campaigns["gcc-struct-debug"] = replay_struct_debug
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -490,6 +494,11 @@ def main() -> None:
         action="store_true",
         help="include GCC public-name indexes, strict DWARF, and DIE descriptions",
     )
+    parser.add_argument(
+        "--struct-debug",
+        action="store_true",
+        help="include GCC aggregate debug policies and ordered detailed overrides",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -522,6 +531,7 @@ def main() -> None:
             split_dwarf=args.split_dwarf,
             debug_levels=args.debug_levels,
             dwarf_indexes=args.dwarf_indexes,
+            struct_debug=args.struct_debug,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

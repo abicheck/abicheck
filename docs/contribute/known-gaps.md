@@ -441,6 +441,13 @@ and exception-handler behavior with identical export names.
 `false-positive` — A replacement with limited DWARF lacks the declarations available in the baseline. [Full write-up](known-gaps/reduced-gcc-debug-level-reports-signature-breaks.md)
 <!-- canary: tests/test_compiler_debug_levels.py::test_rebuild_debug_level_schedules_against_all_ordered_flags -->
 
+#### GCC aggregate debug filtering hides field-offset changes
+
+**Status (2026-12-07): OPEN.** On Linux ELF with DWARF 5, GCC's detailed aggregate filter can leave only declaration DIEs for exposed records. The binary-only CLI reports `NO_CHANGE` after fields are reordered, while the frozen client observes the changed offsets.
+
+`false-clean` — A declaration DIE supplies the record name without member layout. [Full write-up](known-gaps/gcc-aggregate-debug-filtering-hides-field-offset-changes.md)
+<!-- canary: tests/test_compiler_struct_debug.py::test_rebuild_struct_debug_schedule_against_complete_domain -->
+
 #### A failed header parse on PE or Mach-O falls back to export-table mode and can exit 0 (2026-11-01)
 
 **Status (recorded 2026-11-01): OPEN.** `workflows/dump/header_scoped.py` catches any header-parse failure of a PE or Mach-O binary, warns `Falling back to export-table mode -- --header/--include were ignored`, and returns an export-table snapshot. The run then reads `requested_depth: binary` (implicit) and `header_context_status: not_evaluated`, and can exit 0, where the same failure on ELF fails the run. Found by the macOS lane of `tests/test_sided_include_labelled_composition.py`, whose negative control pins the current behaviour on darwin.

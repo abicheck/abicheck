@@ -54,6 +54,10 @@ _OPTIONS = {
         ("-gno-pubnames", "-gno-pubnames"),
         ("-gno-describe-dies", "-gdescribe-dies"),
         ("-gno-strict-dwarf", "-gstrict-dwarf"),
+        (
+            "-femit-struct-debug-detailed=none,dir:ord:any",
+            "-femit-struct-debug-detailed=<spec-list>",
+        ),
         ("-fno-exceptions", None),
     ],
 )
@@ -67,6 +71,7 @@ def test_reports_only_compatible_advertised_spellings(flag, spelling):
         "-gno-pubnames": ["common"],
         "-gdescribe-dies": ["common"],
         "-gstrict-dwarf": ["common"],
+        "-femit-struct-debug-detailed=<spec-list>": ["c++"],
         "-g": ["common"],
         "-gz=<format>": ["common"],
     }
