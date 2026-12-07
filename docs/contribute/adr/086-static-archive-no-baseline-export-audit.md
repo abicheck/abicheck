@@ -23,7 +23,7 @@ Two-sided comparison of archives is out of scope: comparing two indexes would re
 
 ### D2. The export table is the archive's symbol index, and nothing else is read from the archive
 
-`extract/ar_archive.py` owns the index parser (moved from `buildsource/archive_graph.py`, which now imports it; one parser, two consumers). `read_archive_exports` returns the index names and the members' shared ELF identity (`e_machine`, class, data encoding, OSABI). `archive_elf_metadata` turns that into an `ElfMetadata` export table:
+`extract/ar_archive.py` owns the index parser (moved from `buildsource/archive_graph.py`, which now imports it; one parser, two consumers). `read_archive_exports` returns the index names and the members' ELF identity (`e_machine`, class, data encoding, OSABI). System V and GNU OSABI relocatable objects may coexist when the machine, class and data encoding agree. The result records GNU in that case, as members can carry GNU-specific symbol bindings. `archive_elf_metadata` turns that into an `ElfMetadata` export table:
 
 - every name in the index is a row, global and weak definitions alike (the index does not distinguish them, and both satisfy a consumer's reference), with `sym_type=NOTYPE` because the index records no type;
 - C++ names stay mangled, as in the index, and match header declarations' `mangled` spelling directly;

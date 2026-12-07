@@ -69,10 +69,16 @@ def _names(aspects: set[int]) -> str:
     return ", ".join(_ASPECTS.get(a, str(a)) for a in sorted(aspects)) or "none"
 
 
-def _by_kernel(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def _by_kernel(
+    rows: list[dict[str, Any]], *, terminated: bool
+) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for row in rows:
         for kernel in row.get("kernels", []):
+            # Older readers returned the first 512 bytes even if the name
+            # continued. There is no identity proof at that exact length.
+            if not terminated and len(kernel) == 512:
+                continue
             req = out.setdefault(kernel, {"aspects": set(), "unread": False})
             aspects = row.get("aspects", [])
             if aspects is None:
@@ -89,11 +95,18 @@ def _by_kernel(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
 
 
 def compare_sycl_kernels(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
-    if old.sycl_kernel_requirements is None or new.sycl_kernel_requirements is None:
-        return []
-    before = _by_kernel(old.sycl_kernel_requirements)
-    after = _by_kernel(new.sycl_kernel_requirements)
-    changes: list[Change] = []
+    old_props = old.sycl_kernel_requirements
+    new_props = new.sycl_kernel_requirements
+    before = _by_kernel(old_props or [], terminated=old.sycl_entry_points is not None)
+    after = _by_kernel(new_props or [], terminated=new.sycl_entry_points is not None)
+    gone = _removed_kernels(old, new, before.keys() - after.keys())
+    changes = [
+        make_change(ChangeKind.SYCL_KERNEL_REMOVED, symbol=k)
+        for k in sorted(gone)
+        if _nameable(k)
+    ]
+    if old_props is None or new_props is None:
+        return changes
     for kernel in sorted(before.keys() & after.keys()):
         o, n = before[kernel], after[kernel]
         if o["unread"] or n["unread"]:
@@ -117,12 +130,8 @@ def compare_sycl_kernels(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
                     new=str({k: list(v) for k, v in added.items()}),
                 )
             )
-    changes.extend(
-        _compare_inventory(old.sycl_kernel_requirements, new.sycl_kernel_requirements)
-    )
-    changes.extend(
-        _compare_defaults(old.sycl_kernel_requirements, new.sycl_kernel_requirements)
-    )
+    changes.extend(_compare_sizes(old_props, new_props))
+    changes.extend(_compare_defaults(old_props, new_props))
     return changes
 
 
@@ -168,26 +177,39 @@ def _sizes(rows: list[dict[str, Any]], key: str) -> dict[str, int | None]:
     return out
 
 
-def _compare_inventory(
+def _removed_kernels(
+    old: ElfMetadata,
+    new: ElfMetadata,
+    missing_properties: set[str],
+) -> set[str]:
+    old_entries = old.sycl_entry_points or {}
+    new_entries = new.sycl_entry_points or {}
+    if "kernels" in old_entries and "kernels" in new_entries:
+        before, after = old_entries["kernels"], new_entries["kernels"]
+        return (
+            set(before) - set(after)
+            if before is not None and after is not None
+            else set()
+        )
+    if old.sycl_kernel_requirements is None or new.sycl_kernel_requirements is None:
+        return set()
+    if new.sycl_entry_points is not None:
+        return missing_properties
+    # A name absent from old-format properties may survive under a truncated key.
+    truncated = {
+        k
+        for row in new.sycl_kernel_requirements
+        for k in row.get("kernels", [])
+        if len(k) == 512
+    }
+    return {k for k in missing_properties if k[:512] not in truncated}
+
+
+def _compare_sizes(
     old: list[dict[str, Any]], new: list[dict[str, Any]]
 ) -> list[Change]:
-    """Kernels, device globals and specialization constants by name.
-
-    A kernel or constant the new images no longer hold is gone for a consumer
-    that looks it up by name; a size that changed means the consumer, built
-    against the old type, moves the wrong number of bytes. A device global
-    that disappears is reported by the host-symbol detectors (its host
-    shadow is an exported variable), so only its size is compared here.
-    """
+    """Compare device globals and specialization constants by name."""
     changes: list[Change] = []
-    gone = {k for r in old for k in r.get("kernels", [])} - {
-        k for r in new for k in r.get("kernels", [])
-    }
-    changes += [
-        make_change(ChangeKind.SYCL_KERNEL_REMOVED, symbol=k)
-        for k in sorted(gone)
-        if _nameable(k)
-    ]
     changes += [
         make_change(ChangeKind.SYCL_DEVICE_EXPORT_REMOVED, symbol=s)
         for s in _lost_exports(old, new)

@@ -64,18 +64,21 @@ from ....model.export_index import export_names_or_modeled_fallback
 from ....model.header_lang_mode import recorded_lang_mode
 from ....name_classification import strip_anonymous_type_location
 from ... import cache_dep_manifest
-from ...compiler_driver import is_cl_style_driver_name, resolve_clang_bin
+from ...compiler_driver import (
+    is_cl_style_driver_name,
+    is_dpcpp_family_binary,
+    resolve_clang_bin,
+)
 from ...extraction_limitations import add_snapshot_limitation
 from ..ast_config import _build_clang_header_command
 from ..sysinc import _resolve_clang_system_includes, _resolve_probe_compiler
 from .abi_target import binary_abi_target_token
 from .backend import resolve_clang_langmode
 from .error_header_retry import retry_excluding_error_headers
+from .layout_probe import run_builtin_layout_dump
 from .record_layout_dump import (
     default_elided_names,
     normalized_record_name,
-    parse_record_layout_dump,
-    probe_source,
     probeable_record_name,
     proven_default_elisions,
     unscoped_record_name,
@@ -147,6 +150,7 @@ def run_layout_tool(
     lang: str | None = None,
     probe_names: list[str] | None = None,
     resolved_lang_mode: str | None = None,
+    frontend_context: str | None = None,
 ) -> list[dict[str, Any]] | None:
     """Run the G28 Phase 4 layout tool over *resolved_headers*.
 
@@ -214,10 +218,17 @@ def run_layout_tool(
         system_includes if force_cpp else _resolve_sysinc(force_cpp=True)
     )
 
-    if binary is None:
+    sycl_context = (
+        frontend_context
+        if frontend_context and is_dpcpp_family_binary(clang_bin)
+        else None
+    )
+    if frontend_context == "device" and sycl_context is None:
+        return None
+    if binary is None or sycl_context is not None:
         if not probe_names:
             return None
-        return _run_builtin_layout_dump(
+        return run_builtin_layout_dump(
             clang_bin,
             cc_id,
             resolved_headers,
@@ -230,6 +241,7 @@ def run_layout_tool(
             force_cpp=force_cpp,
             force_cpp20=force_cpp20,
             system_includes=system_includes,
+            sycl_context=sycl_context,
         )
 
     agg_ext = ".hpp" if force_cpp else ".h"
@@ -351,68 +363,6 @@ def run_layout_tool(
         return records
     finally:
         agg_path.unlink(missing_ok=True)
-
-
-def _run_builtin_layout_dump(
-    clang_bin: str,
-    cc_id: Any,
-    resolved_headers: list[Path],
-    extra_includes: list[Path],
-    probe_names: list[str],
-    *,
-    sysroot: Path | None,
-    nostdinc: bool,
-    gcc_options: str | None,
-    gcc_option_tokens: tuple[str, ...],
-    force_cpp: bool,
-    force_cpp20: bool,
-    system_includes: tuple[str, ...],
-) -> list[dict[str, Any]] | None:
-    """Run clang ``-fdump-record-layouts`` over a ``sizeof`` probe TU.
-
-    The exit status is not consulted: a probe clang rejects (an incomplete
-    or inaccessible record, or a C spelling that names no record) costs only
-    that probe, and every layout clang did dump is the one it computed (the
-    shared tail sets ``-ferror-limit=0``, so rejected probes never stop it).
-    Returns ``None`` when the run itself fails or dumps nothing.
-    """
-    suffix = ".cpp" if force_cpp else ".c"
-    with tempfile.NamedTemporaryFile(suffix=suffix, mode="w", delete=False) as probe:
-        probe_path = Path(probe.name)
-    try:
-        includes = "".join(f'#include "{h.resolve()}"\n' for h in resolved_headers)
-        probe_path.write_text(
-            probe_source(includes, probe_names, c_mode=not force_cpp),
-            encoding="utf-8",
-        )
-        full_cmd = _build_clang_header_command(
-            clang_bin,
-            cc_id,
-            extra_includes,
-            probe_path,
-            sysroot=sysroot,
-            nostdinc=nostdinc,
-            gcc_options=gcc_options,
-            gcc_option_tokens=gcc_option_tokens,
-            force_cpp=force_cpp,
-            force_cpp20=force_cpp20,
-            system_includes=system_includes,
-        )
-        cmd = [
-            "-fdump-record-layouts" if tok == "-ast-dump=json" else tok
-            for tok in full_cmd
-        ]
-        try:
-            result = run_bounded(
-                cmd, capture_output=True, text=True, timeout=PROBE_HANG_TIMEOUT_S
-            )
-        except (subprocess.SubprocessError, OSError) as exc:
-            log.debug("clang record-layout dump failed: %s", exc)
-            return None
-        records = parse_record_layout_dump(result.stdout or "")
-        return records or None
-    finally:
-        probe_path.unlink(missing_ok=True)
 
 
 def _bare_base_name(qualified: str) -> str:
@@ -705,17 +655,8 @@ def attach_clang_layout(
     """
     if snap.ast_producer not in ("clang", "hybrid") or not headers:
         return snap
-    if snap.frontend_context_kind == "device":
-        # The companion tool has no concept of a SYCL/DPC++ host/device AST
-        # context at all -- it just re-compiles *headers* with ordinary
-        # compiler flags, producing host-target layout. A device-context
-        # snapshot's records describe a genuinely different compilation
-        # target (e.g. SPIR64/a GPU ISA), which can have different sizes/
-        # alignment/offsets than the host build; backfilling from this
-        # tool's host-compiled output would silently attach unrelated
-        # layout data (Codex review).
-        return snap
-    binary = find_layout_tool_bin()
+    frontend_context = snap.frontend_context_kind
+    binary = None if frontend_context is not None else find_layout_tool_bin()
     # Records still lacking a size: the built-in fallback probes only these,
     # and a failed pass leaves exactly these unverified.
     missing = sorted(
@@ -774,6 +715,7 @@ def attach_clang_layout(
         lang=lang,
         probe_names=probe_names,
         resolved_lang_mode=recorded_lang_mode(snap.ast_toolchain),
+        frontend_context=frontend_context,
     )
     if records is None:
         return _layout_unavailable(snap, missing)

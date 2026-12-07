@@ -145,16 +145,9 @@ def _assert_enums_agree() -> None:
 _assert_enums_agree()
 
 
-def iter_symbol_fields(
+def _symbol_table_buffer(
     section: Any, elffile: Any
-) -> Iterator[tuple[int, int, int, int]] | None:
-    """``(st_name, bind, visibility, st_shndx)`` per symbol, or ``None``.
-
-    ``None`` means "this table is outside the supported fixed-layout set,
-    use the ordinary reader" -- never "this table is empty". An empty
-    table yields an empty iterator instead, so a caller cannot confuse
-    *unsupported* with *nothing there*.
-    """
+) -> tuple[struct.Struct, bytes, int] | None:
     try:
         elfclass = int(elffile.elfclass)
         little_endian = bool(elffile.little_endian)
@@ -188,7 +181,40 @@ def iter_symbol_fields(
         # reads the real stream and is correct there.
         return None
 
-    return _iter_fields(struct.Struct(fmt), blob, elfclass)
+    return struct.Struct(fmt), blob, elfclass
+
+
+def iter_symbol_fields(
+    section: Any, elffile: Any
+) -> Iterator[tuple[int, int, int, int]] | None:
+    """Return name offset, binding, visibility and section index per symbol.
+
+    An unsupported table returns None and needs the ordinary reader.
+    """
+    buf = _symbol_table_buffer(section, elffile)
+    return _iter_fields(*buf) if buf is not None else None
+
+
+def iter_local_object_spans(
+    section: Any, elffile: Any
+) -> Iterator[tuple[int, int, int, int]] | None:
+    """Return name offset, section index, start and size for local objects."""
+    buf = _symbol_table_buffer(section, elffile)
+    return _iter_local_object_spans(*buf) if buf is not None else None
+
+
+def _iter_local_object_spans(
+    unpacker: struct.Struct, blob: bytes, elfclass: int
+) -> Iterator[tuple[int, int, int, int]]:
+    # STB_LOCAL (0) in the high nibble and STT_OBJECT (1) in the low nibble.
+    if elfclass == 64:
+        for name, info, _, index, value, size in unpacker.iter_unpack(blob):
+            if info == 1 and size:
+                yield name, index, value, size
+    else:
+        for name, value, size, info, _, index in unpacker.iter_unpack(blob):
+            if info == 1 and size:
+                yield name, index, value, size
 
 
 def _iter_fields(

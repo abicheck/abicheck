@@ -447,6 +447,13 @@ def clang_header_dump(
             i = cmd.index("-ast-dump=json")
             del cmd[i - 1 : i + 1]
         try:
+            if dpcpp_multi_context and not _probe_only:
+                return run_ast(
+                    cmd,
+                    timeout=120,
+                    on_created=_ast_paths.append,
+                    sycl_context=frontend_context,
+                )
             return run_ast(cmd, timeout=120, on_created=_ast_paths.append)
         except subprocess.TimeoutExpired as exc:
             raise SnapshotError(

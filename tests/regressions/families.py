@@ -70,6 +70,8 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_header_extraction_limitations.py",
                 "tests/test_l2_observations.py",
                 "tests/test_public_header_identifiers.py",
+                "tests/test_abiforge_sycl_campaigns.py",
+                "tests/test_oneapi_header_coverage.py",
             ),
         ),
         Family(
@@ -114,6 +116,8 @@ FAMILIES: dict[str, Family] = {
             ),
             harness_tests=(
                 "tests/test_family_f3_identity.py",
+                "tests/test_sycl_kernel_requirements.py",
+                "tests/test_static_archive_no_baseline.py",
                 "tests/test_pack_index_method_replacements.py",
                 "tests/test_member_pointer_base_adjustment.py",
                 "tests/test_member_pointer_reference_aliases.py",

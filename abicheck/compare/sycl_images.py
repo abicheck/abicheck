@@ -6,6 +6,8 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.elf_facts import ElfMetadata
 
+_LEGACY_FORMAT = {"Zstd+ELF": "ELF", "Zstd+SPIR-V": "SPIR-V"}
+
 
 def compare_sycl_images(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
     before, after = old.sycl_images, new.sycl_images
@@ -22,12 +24,23 @@ def compare_sycl_images(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
             make_change(ChangeKind.SYCL_IMAGE_COVERAGE_UNKNOWN, symbol="sycl::images")
         ]
 
-    def layout(rows: list[dict[str, str]]) -> str:
-        return ", ".join(
-            sorted(f"{r['target']} ({r['format']}, {r['section']})" for r in rows)
-        )
-
     assert before is not None and after is not None
+    indexed = all(
+        all(row.get("image_indexed") == "yes" for row in side)
+        for side in (before, after)
+    )
+
+    def layout(rows: list[dict[str, str]]) -> str:
+        # DPC++ can repartition its kernels within the same section and format
+        # when their source or launch requirements change.
+        items: set[str] = set()
+        for row in rows:
+            fmt = row["format"]
+            if not indexed:
+                fmt = _LEGACY_FORMAT.get(fmt, fmt)
+            items.add(f"{row['target']} ({fmt}, {row['section']})")
+        return ", ".join(sorted(items))
+
     removed = {r["target"] for r in before} - {r["target"] for r in after}
     if removed and not after:
         # A new container with an unfamiliar name could hold the old targets.
@@ -39,13 +52,14 @@ def compare_sycl_images(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
             make_change(ChangeKind.SYCL_IMAGE_TARGET_REMOVED, symbol=t)
             for t in sorted(removed)
         ]
-    if layout(before) != layout(after):
+    old_layout, new_layout = layout(before), layout(after)
+    if old_layout != new_layout:
         return [
             make_change(
                 ChangeKind.SYCL_IMAGE_PACKAGING_CHANGED,
                 symbol="sycl::images",
-                old=layout(before),
-                new=layout(after),
+                old=old_layout,
+                new=new_layout,
             )
         ]
     return []

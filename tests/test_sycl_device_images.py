@@ -1,8 +1,10 @@
 """Embedded SPIR-V packaging and target coverage through ELF and snapshot IO."""
 
 import struct
+import sys
 
 import pytest
+import zstandard
 
 from abicheck.checker import compare
 from abicheck.elf_metadata import parse_elf_metadata
@@ -27,6 +29,106 @@ def image(address):
         address,
         2,
     )
+
+
+def _kernel_entry(name, order="<"):
+    literal = name + b"\0" * (-len(name) % 4)
+    if order == ">":
+        literal = b"".join(literal[i : i + 4][::-1] for i in range(0, len(literal), 4))
+    return (
+        struct.pack(f"{order}3I", ((3 + len(literal) // 4) << 16) | 15, 6, 1) + literal
+    )
+
+
+def _indexed_sections(payload, spans):
+    names = bytearray(b"\0")
+    symbols = bytearray(24)  # Mandatory null Elf64_Sym.
+    for index, (offset, size) in enumerate(spans):
+        symbols += struct.pack("<IBBHQQ", len(names), 1, 0, 1, offset, size)
+        names += f".sycl_offloading.{index}.data\0".encode()
+    return [(LEGACY, 1, payload), (".symtab", 2, symbols), (".strtab", 3, names)]
+
+
+@pytest.mark.parametrize("compressed", [False, True])
+def test_indexed_elf_recovers_names_and_rejects_unreadable_payloads(
+    tmp_path, compressed
+):
+    little = image(2) + _kernel_entry(b"first\0")
+    big_header = struct.pack(">10I", *struct.unpack("<10I", image(1)))
+    big = big_header + _kernel_entry(b"second\0", ">")
+    if compressed:
+        little = zstandard.ZstdCompressor().compress(little)
+    padding = b"\0" * 5
+    payload = little + padding + big
+    spans = [(0, len(little)), (len(little) + len(padding), len(big))]
+    path = write_elf_sections(tmp_path / "valid", _indexed_sections(payload, spans))
+    metadata = parse_elf_metadata(path)
+    assert metadata.sycl_entry_points == {"kernels": ["first", "second"]}
+    assert [(row["target"], row["format"]) for row in metadata.sycl_images] == [
+        ("spir64", "Zstd+SPIR-V" if compressed else "SPIR-V"),
+        ("spir", "SPIR-V"),
+    ]
+
+    # A local symbol index no longer accounts for the whole package.
+    bad = write_elf_sections(
+        tmp_path / "trailing", _indexed_sections(payload + b"x", spans)
+    )
+    bad_metadata = parse_elf_metadata(bad)
+    assert bad_metadata.sycl_entry_points == {"kernels": None}
+    assert bad_metadata.sycl_images == [
+        {"section": LEGACY, "target": "", "format": "unknown"},
+    ]
+
+
+@pytest.mark.parametrize(
+    ("payload", "fmt"),
+    [
+        (b"\x28\xb5\x2f\xfd" + b"\0" * 20, "unknown"),
+        (image(2) + struct.pack("<3I", (3 << 16) | 15, 6, 1), "SPIR-V"),
+        (image(2) + _kernel_entry(b"xxxx"), "SPIR-V"),
+        (image(2) + _kernel_entry(b"\xff\0"), "SPIR-V"),
+    ],
+)
+def test_indexed_elf_does_not_treat_unreadable_kernel_as_absent(tmp_path, payload, fmt):
+    path = write_elf_sections(
+        tmp_path / "lib", _indexed_sections(payload, [(0, len(payload))])
+    )
+    metadata = parse_elf_metadata(path)
+    assert metadata.sycl_entry_points == {"kernels": None}
+    assert [row["format"] for row in metadata.sycl_images] == [fmt]
+
+
+@pytest.mark.parametrize("compress_split", [False, True])
+def test_indexed_image_partitioning_keeps_the_same_packaging(tmp_path, compress_split):
+    first = _kernel_entry(b"first\0")
+    second = _kernel_entry(b"second\0")
+
+    def capture(version, images):
+        spans = []
+        offset = 0
+        for payload in images:
+            spans.append((offset, len(payload)))
+            offset += len(payload)
+        path = write_elf_sections(
+            tmp_path / version, _indexed_sections(b"".join(images), spans)
+        )
+        snapshot = AbiSnapshot(library="libdevice.so", version=version)
+        snapshot.elf = parse_elf_metadata(path)
+        return snapshot
+
+    original = capture("old", [image(2) + first + second])
+    split = [image(2) + first, image(2) + second]
+    if compress_split:
+        split = [zstandard.ZstdCompressor().compress(module) for module in split]
+    changed = capture("new", split)
+
+    assert [len(snap.elf.sycl_images) for snap in (original, changed)] == [1, 2]
+    assert original.elf.sycl_entry_points == changed.elf.sycl_entry_points
+    assert [
+        c.kind.value
+        for c in compare(original, changed).changes
+        if c.kind.value.startswith("sycl_")
+    ] == (["sycl_image_packaging_changed"] if compress_split else [])
 
 
 @pytest.mark.parametrize(
@@ -271,3 +373,67 @@ def test_read_prefix_followed_by_unread_bytes_keeps_coverage_unknown(tail):
         {"section": ".llvm.offloading", "target": "nvptx64", "format": "cubin"},
         {"section": ".llvm.offloading", "target": "", "format": "unknown"},
     ]
+
+
+def _indexed_library(tmp_path, name, payloads):
+    import shutil
+
+    from abiforge.run.sycl_images import build_indexed_images
+
+    if not sys.platform.startswith("linux") or shutil.which("cc") is None:
+        pytest.skip("requires a native ELF C compiler")
+    dst = tmp_path / ("lib" + name + ".so")
+    build_indexed_images(dst, payloads)
+    snapshot = AbiSnapshot(library="libdevice.so", version=name)
+    snapshot.elf = parse_elf_metadata(dst)
+    path = tmp_path / (name + ".json")
+    save_snapshot(snapshot, path)
+    return load_snapshot(path)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("compressed_first", [False, True])
+def test_indexed_images_and_kernel_removal(tmp_path, compressed_first):
+    import zstandard
+
+    from abiforge.run.sycl_images import spirv_image
+
+    first = spirv_image("kept")
+    if compressed_first:
+        first = zstandard.ZstdCompressor().compress(first)
+    before = _indexed_library(tmp_path, "before", [first, spirv_image("removed")])
+    after = _indexed_library(tmp_path, "after", [first, spirv_image("replacement")])
+    assert [(row["target"], row["format"]) for row in before.elf.sycl_images] == [
+        ("spir64", "Zstd+SPIR-V" if compressed_first else "SPIR-V"),
+        ("spir64", "SPIR-V"),
+    ]
+    changes = [
+        c.symbol
+        for c in compare(before, after).changes
+        if c.kind.value == "sycl_kernel_removed"
+    ]
+    assert changes == ["removed"]
+    assert not any(
+        c.kind.value.startswith("sycl_") for c in compare(before, before).changes
+    )
+
+
+@pytest.mark.integration
+def test_section_only_snapshot_and_indexed_snapshot_agree_at_shared_granularity(
+    tmp_path,
+):
+    from abiforge.run.sycl_images import spirv_image
+
+    indexed = _indexed_library(
+        tmp_path, "indexed", [spirv_image("one"), spirv_image("two")]
+    )
+    older = AbiSnapshot(library="libdevice.so", version="older")
+    older.elf = parse_elf_metadata(
+        write_elf_sections(
+            tmp_path / "older",
+            [(LEGACY, 1, image(2))],
+        )
+    )
+    assert not any(
+        c.kind.value.startswith("sycl_") for c in compare(older, indexed).changes
+    )
