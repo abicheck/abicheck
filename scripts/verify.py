@@ -637,9 +637,7 @@ STEPS: tuple[Step, ...] = (
         description="MSVC + PDB end-to-end (Windows, cl.exe on PATH)",
     ),
     Step(
-        # Real DPC++ (icpx) and AdaptiveCpp (acpp) builds of SYCL edits, run
-        # by integration.yml's sycl-dpcpp job after scripts/install_dpcpp.sh
-        # and scripts/install_adaptivecpp.sh.
+        # Real DPC++/AdaptiveCpp builds; integration.yml's sycl-dpcpp job.
         "sycl",
         _py(
             "pytest",
