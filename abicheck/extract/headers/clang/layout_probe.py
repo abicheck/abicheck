@@ -49,10 +49,12 @@ def run_builtin_layout_dump(
         probe_path = Path(probe.name)
     try:
         includes = "".join(f'#include "{h.resolve()}"\n' for h in resolved_headers)
-        probe_path.write_text(
-            probe_source(includes, probe_names, c_mode=not force_cpp),
-            encoding="utf-8",
-        )
+        probe_body = probe_source("", probe_names, c_mode=not force_cpp)
+        if sycl_context == "host":
+            # The device integration pass also reads this file. It needs the
+            # original headers but cannot instantiate host-only record names.
+            probe_body = f"#ifndef __SYCL_DEVICE_ONLY__\n{probe_body}#endif\n"
+        probe_path.write_text(includes + probe_body, encoding="utf-8")
         full_cmd = _build_clang_header_command(
             clang_bin,
             cc_id,

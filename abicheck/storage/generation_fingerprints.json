@@ -168,7 +168,7 @@
       "abicheck/extract/headers/clang/integer_literal_value.py": "182acfb8c638ca34708ceea2e2c7c45f3019a03c573d93e299c9ee4eec612729",
       "abicheck/extract/headers/clang/lambda_aliases.py": "cf5e277c87f013e70324553cc79efd5f386f281762981c703f8a742333a427d5",
       "abicheck/extract/headers/clang/lambda_pack_folds.py": "0adf081158baa2d296fb7a8b29fc1ac55ff6e2e58be0456661cddcbd9373ddd8",
-      "abicheck/extract/headers/clang/layout_probe.py": "c3bfc44d185a7a18bdb3364cba481d0c67a10dbed9a52c22da6b00559bb9ab11",
+      "abicheck/extract/headers/clang/layout_probe.py": "affb47b70b80cdb049cf9e03b911c3cdb15fd7910fb2d68d2950570404c526f4",
       "abicheck/extract/headers/clang/layout_tool.py": "fd9519ae67fdbf7b6bfdfd93e939cf3c5c83165d969ab58e02631f701af9f266",
       "abicheck/extract/headers/clang/lexical_declarations.py": "ade0d0a448963f1bb7e9333c848df5f48ae86830e6fc34ea47bd3bfc8ec2f6fc",
       "abicheck/extract/headers/clang/literal_constant_probe.py": "ce1cc47d93ee0b2806e08162882418d353e30b8f74840844ca678839eecb34ec",
@@ -293,7 +293,7 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "992f9690903a5d06b94afd6e9136315f44449bc28748678f37d58ba934f3ba5f",
+    "fingerprint": "52c2776c4a0cb4bff26d4cb36a397147ae126b1a79c278dd4c961581d4e1b38d",
     "generation": 136,
     "reason": "Select DPC++ frontend jobs and collect direct header layouts"
   },

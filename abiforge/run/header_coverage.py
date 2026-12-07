@@ -28,6 +28,7 @@ def _header(alignment: int, *, sycl: bool) -> str:
             f"{declaration}\n"
             "#else\n"
             "struct alignas(8) Record { int value; };\n"
+            "struct alignas(8) HostOnly { int value; };\n"
             "#endif"
         )
     return f"{declaration}\nconst Record& inspect(const Record& value);\n"
@@ -68,6 +69,10 @@ def check_profile(profile: Profile, out: Path) -> dict[str, object]:
         record = snap.type_by_name("Record")
         if record is None or snap.frontend_context_kind != profile.context:
             raise RuntimeError(f"Record absent or frontend context changed in {path}")
+        if profile.context == "host":
+            host_record = snap.type_by_name("HostOnly")
+            if host_record is None or host_record.size_bits != 64:
+                raise RuntimeError(f"host-only record layout missing in {path}")
         layouts.append((record.size_bits, record.alignment_bits))
     expected_new = 64 if profile.context == "host" else 128
     expected = sorted(_LAYOUT_KINDS) if expected_new != 64 else []
