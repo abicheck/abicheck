@@ -138,7 +138,7 @@ def _differences(left: HeaderAstFields, right: HeaderAstFields) -> list[str]:
     return [
         f.name
         for f in dataclasses.fields(HeaderAstFields)
-        if f.name != "semantic_ir" and getattr(left, f.name) != getattr(right, f.name)
+        if getattr(left, f.name) != getattr(right, f.name)
     ]
 
 
