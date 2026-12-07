@@ -208,7 +208,12 @@ def test_catalog_headers_bind_equivalently(header: Path, isolated_cache: None) -
     for backend in _backends():
         try:
             _parse(backend, header, None, ExportTable())
-        except SnapshotError:
+        except SnapshotError as exc:
+            # Only a missing system include is a host limitation (e.g. clang
+            # without a C++ standard library on Windows); any other parse
+            # failure is a regression this test must report.
+            if "file not found" not in str(exc):
+                raise
             continue
         _assert_equivalent(backend, header, None)
         compared.append(backend.name)
