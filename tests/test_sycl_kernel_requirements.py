@@ -106,6 +106,24 @@ def test_reader_recovers_the_layout(tmp_path, props, changed):
 
 
 @needs_cc
+def test_reader_keeps_default_unknown_when_local_names_collide_in_one_image(tmp_path):
+    source = tmp_path / "collision.c"
+    library = tmp_path / "libcollision.so"
+    source.write_text(
+        sycl_property_sets(
+            spec={"s": 4, "t": 8, "u": 4}, defaults={"s": 1, "t": 7, "u": 3}
+        ).replace('uid0123456789abcdef___t"', 'uidfedcba9876543210___s"')
+    )
+    subprocess.run(
+        ["cc", "-shared", "-fPIC", str(source), "-o", str(library)], check=True
+    )
+    with library.open("rb") as stream:
+        rows = read_sycl_kernel_requirements(ELFFile(stream))
+    assert rows and rows[0]["spec_defaults"] == {"s": None, "u": "03000000"}
+    assert rows[0]["spec_constants"] == {"s": None, "u": 4}
+
+
+@needs_cc
 def test_unreadable_specialization_inventory_cannot_prove_removal(tmp_path):
     old = _rows(tmp_path, "old", spec={"s": 4})
     source = tmp_path / "truncated.c"
@@ -490,6 +508,38 @@ def test_specialization_default_changes_follow_matched_targets(
         (change.kind.value, change.symbol, change.field_name)
         for change in _changes(rows(old_images), rows(new_images))
     ] == [(DEFAULT, "s", scope) for scope in scopes]
+
+
+@pytest.mark.parametrize(
+    ("new_variants", "scopes"),
+    [
+        ([(K, 5, True), ("_ZTS1J", 7, True)], [K]),
+        ([("_ZTS1J", 8, True), (K, 5, True)], ["_ZTS1J", K]),
+        ([(K, 5, False), ("_ZTS1J", 7, True)], []),
+        ([(K, 5, True), (K, 8, True), ("_ZTS1J", 7, True)], []),
+        ([("_ZTS1J", 7, True), ("_ZTS1L", 5, True)], []),
+        ([(K, 5, True), ("_ZTSZ3runRiEUlvE_", 7, True)], [K]),
+    ],
+)
+def test_specialization_default_changes_follow_registered_images(new_variants, scopes):
+    def rows(variants):
+        return [
+            {
+                "kernels": [kernel],
+                "registered_kernel_count": [1] if registered else None,
+                "spec_constant_count": [1],
+                "spec_defaults": {"s": value.to_bytes(4, "little").hex()},
+                "kernel_arguments": {"target": "spir64", "arguments": {kernel: []}},
+            }
+            for kernel, value, registered in variants
+        ]
+
+    old = rows([(K, 1, True), ("_ZTS1J", 7, True)])
+    assert [
+        (change.kind.value, change.symbol, change.field_name)
+        for change in _changes(old, rows(new_variants))
+        if change.kind.value == DEFAULT
+    ] == [(DEFAULT, "s", f"{kernel} on spir64") for kernel in scopes]
 
 
 @pytest.mark.parametrize(

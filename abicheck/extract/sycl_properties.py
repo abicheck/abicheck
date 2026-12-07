@@ -173,11 +173,14 @@ def _defaults(
     if blob is None or any(i is None or s is None for i, _n, s in order):
         return out
     at = 0
+    seen: set[str] = set()
     for _id, name, size in sorted(order, key=lambda e: e[0] or 0):
         assert size is not None
         if at + size > len(blob):
             return {name: None for _i, name, _s in order}
-        out[name] = blob[at : at + size].hex()
+        # Distinct translation units can have the same local symbol spelling.
+        out[name] = None if name in seen else blob[at : at + size].hex()
+        seen.add(name)
         at += size
     return out
 
@@ -418,19 +421,15 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
                     )
                 elif name == _SPEC:
                     # ``uid<translation-unit hash>___<symbol>``: the hash
-                    # differs between builds, the symbol names the constant.
+                    # differs between builds. Local constants can share a symbol.
                     _uid, sep, symbol = prop.partition("___")
+                    name_key = symbol if sep else prop
                     sized = _sized(image, name, kind, value, size)
-                    row.setdefault("spec_constants", {})[symbol if sep else prop] = (
-                        sized
+                    sizes = row.setdefault("spec_constants", {})
+                    sizes[name_key] = (
+                        sized if sizes.get(name_key, sized) == sized else None
                     )
-                    order.append(
-                        (
-                            _first_id(image, kind, value, size),
-                            symbol if sep else prop,
-                            sized,
-                        )
-                    )
+                    order.append((_first_id(image, kind, value, size), name_key, sized))
                 elif name == _SPEC_DEFAULTS and prop == "all" and value and size > 8:
                     data = image.read(value, size) if kind == _TYPE_BYTES else None
                     blob = data[8:] if data else None
@@ -447,7 +446,7 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
         if not spec_constants_read:
             row["spec_constant_count"] = None
         elif table is not None:
-            row["spec_constant_count"] = [len(row.get("spec_constants", ()))]
+            row["spec_constant_count"] = [len(order)]
         if kernel_names is None and table is not None:
             names = _entry_names(image, *table.entries)
             if names is not None and exports_read:

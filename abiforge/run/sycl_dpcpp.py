@@ -134,6 +134,28 @@ _BUNDLE_CONSTANT_FLAGS = (
     "-fsycl-targets=spir64",
     "-fsycl-device-code-split=per_kernel",
 )
+_LOCAL_DEFAULT = (
+    "namespace {{ constexpr sycl::specialization_id<int> local_default{{{}}}; }}"
+)
+_LOCAL_DEFAULT_REDUCE = """class sy_reduce;
+void reduce(queue &q, float *p) {
+  q.single_task<sy_reduce>([=](kernel_handler h) {
+    p[0] = h.get_specialization_constant<local_default>();
+  }).wait_and_throw();
+}
+"""
+_LOCAL_DEFAULT_SIBLING = (
+    '#include <sycl/sycl.hpp>\n#include "api.h"\n'
+    + _LOCAL_DEFAULT.format(7)
+    + """
+class sibling_default_kernel;
+void sibling_default(sycl::queue &q, float *p) {
+  q.single_task<sibling_default_kernel>([=](sycl::kernel_handler h) {
+    p[1] = h.get_specialization_constant<local_default>();
+  }).wait_and_throw();
+}
+"""
+)
 
 _DG = (
     "namespace sycl_ext = sycl::ext::oneapi::experimental;\n"
@@ -263,6 +285,14 @@ def _target_specialization_default(generic_default: int) -> dict[str, str]:
     }
 
 
+def _local_specialization_default(value: int) -> dict[str, str]:
+    return {
+        "api": "void sibling_default(sycl::queue &, float *);",
+        "globals": _LOCAL_DEFAULT.format(value),
+        "reduce": _LOCAL_DEFAULT_REDUCE,
+    }
+
+
 def _captured_argument(
     type_name: str, *, aggregate: bool = False, initial: int = 7
 ) -> str:
@@ -314,6 +344,8 @@ class SyclEdit:
     )
     #: Build the replacement with these flags when the edit changes packaging.
     new_flags: tuple[str, ...] | None = None
+    #: Unchanged translation units linked into both libraries.
+    extra_sources: dict[str, str] = field(default_factory=dict)
 
     def unavailable(self, toolchain: SyclToolchain) -> str | None:
         if reason := toolchain.available():
@@ -690,6 +722,40 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         },
     ),
     SyclEdit(
+        "same_target_local_spec_constant_default_changed",
+        _local_specialization_default(1),
+        _local_specialization_default(5),
+        "two translation units use the same local spelling, and only one kernel's default changes",
+        frozenset({_SPEC_DEFAULT_KIND}),
+        verdict_min="COMPATIBLE_WITH_RISK",
+        verdict_max="COMPATIBLE_WITH_RISK",
+        flags=_BUNDLE_CONSTANT_FLAGS,
+        consumer="fails",
+        consumer_error="only the first kernel's local default changed",
+        consumer_check="""
+    sibling_default(q, p);
+    if (p[1] != 7.0f) return 2;
+    if (p[0] == 5.0f) {
+      std::puts("only the first kernel's local default changed");
+      return 3;
+    }
+    if (p[0] != 1.0f) return 4;
+""",
+        image_changes={
+            _SPEC_DEFAULT_KIND: frozenset(
+                {
+                    (
+                        "_ZN12_GLOBAL__N_113local_defaultE",
+                        "_ZTS9sy_reduce on spir64",
+                        "0x01000000",
+                        "0x05000000",
+                    )
+                }
+            ),
+        },
+        extra_sources={"sibling.cpp": _LOCAL_DEFAULT_SIBLING},
+    ),
+    SyclEdit(
         "spec_constant_removed",
         _BUNDLE_CONSTANT_USED,
         _BUNDLE_CONSTANT_UNUSED,
@@ -915,14 +981,21 @@ def build(
     fields: dict[str, str],
     flags: tuple[str, ...],
     toolchain: SyclToolchain = ICPX,
+    *,
+    extra_sources: dict[str, str] | None = None,
 ) -> Path:
     """One side: ``api.h`` and ``libsy.so`` in *directory*."""
     directory.mkdir(parents=True)
     merged = {**BASE, **fields}
     (directory / "api.h").write_text(_HEADER.format(**merged))
     (directory / "lib.cpp").write_text(_LIB.format(**merged))
+    sources = extra_sources or {}
+    for name, source in sources.items():
+        (directory / name).write_text(source)
     _compile(
-        toolchain.command("-fPIC", "-shared", *flags, "lib.cpp", "-o", "libsy.so"),
+        toolchain.command(
+            "-fPIC", "-shared", *flags, "lib.cpp", *sources, "-o", "libsy.so"
+        ),
         directory,
     )
     return directory / "libsy.so"
@@ -1010,7 +1083,9 @@ def judge(
         ("old", edit.old, edit.flags),
         ("new", edit.new, new_flags),
     ):
-        so = build(root / side, fields, flags, toolchain)
+        so = build(
+            root / side, fields, flags, toolchain, extra_sources=edit.extra_sources
+        )
         headers = [so.parent / "api.h"] if edit.headers else []
         sides[side] = snapshot(
             so,

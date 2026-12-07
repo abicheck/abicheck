@@ -338,6 +338,79 @@ def _default_pairs(
     ]
 
 
+def _default_change(
+    name: str, old: str | None, new: str | None, scope: str | None
+) -> Change | None:
+    if old is None or new is None or old == new or len(old) != len(new):
+        return None
+    return make_change(
+        ChangeKind.SYCL_SPEC_CONSTANT_DEFAULT_CHANGED,
+        symbol=name,
+        field_name=scope,
+        old="0x" + old,
+        new="0x" + new,
+        description=(
+            f"SYCL specialization constant {name} default changed from "
+            f"0x{old} to 0x{new} on {scope}."
+            if scope is not None
+            else None
+        ),
+    )
+
+
+def _image_defaults(
+    rows: list[dict[str, Any]],
+    unresolved: set[tuple[str, str]],
+) -> dict[tuple[str, str], dict[tuple[str, ...] | None, str | None]]:
+    """Group same-target defaults by the image's complete registration set."""
+    out: dict[tuple[str, str], dict[tuple[str, ...] | None, str | None]] = {}
+    unread_targets: set[str | None] = set()
+    for row in rows:
+        target = _launch_target(row)
+        if "spec_constant_count" in row and row["spec_constant_count"] is None:
+            unread_targets.add(target)
+        if target is None or not (values := row.get("spec_defaults")):
+            continue
+        names = tuple(sorted(row.get("kernels", ())))
+        # An optimization map or a truncated name cannot identify the image.
+        scope = (
+            names
+            if row.get("registered_kernel_count") == [len(names)]
+            and row.get("spec_constant_count") is not None
+            and all(len(name) != 512 for name in names)
+            else None
+        )
+        for name, value in values.items():
+            if (name, target) in unresolved:
+                defaults = out.setdefault((name, target), {})
+                defaults[scope] = value if defaults.get(scope, value) == value else None
+    if None in unread_targets:
+        return {}
+    return {key: values for key, values in out.items() if key[1] not in unread_targets}
+
+
+def _compare_image_defaults(
+    old: list[dict[str, Any]],
+    new: list[dict[str, Any]],
+    unresolved: set[tuple[str, str]],
+) -> list[Change]:
+    if not unresolved:
+        return []
+    before, after = _image_defaults(old, unresolved), _image_defaults(new, unresolved)
+    changes = []
+    for name, target in sorted(before.keys() & after.keys()):
+        left, right = before[name, target], after[name, target]
+        if None in left or None in right:
+            continue
+        for kernels in sorted(k for k in left.keys() & right.keys() if k is not None):
+            if not any(_nameable(kernel) for kernel in kernels):
+                continue
+            scope = f"{', '.join(kernels)} on {target}"
+            if change := _default_change(name, left[kernels], right[kernels], scope):
+                changes.append(change)
+    return changes
+
+
 def _compare_defaults(
     old: list[dict[str, Any]], new: list[dict[str, Any]]
 ) -> list[Change]:
@@ -349,24 +422,14 @@ def _compare_defaults(
     """
     before, after = _defaults(old), _defaults(new)
     changes: list[Change] = []
+    unresolved = set()
     for name in sorted(before.keys() & after.keys()):
         for target, o, n in _default_pairs(before[name], after[name]):
-            if o is not None and n is not None and o != n and len(o) == len(n):
-                changes.append(
-                    make_change(
-                        ChangeKind.SYCL_SPEC_CONSTANT_DEFAULT_CHANGED,
-                        symbol=name,
-                        field_name=target,
-                        old="0x" + o,
-                        new="0x" + n,
-                        description=(
-                            f"SYCL specialization constant {name} default changed from "
-                            f"0x{o} to 0x{n} on {target}."
-                            if target is not None
-                            else None
-                        ),
-                    )
-                )
+            if target is not None and (o is None or n is None):
+                unresolved.add((name, target))
+            elif change := _default_change(name, o, n, target):
+                changes.append(change)
+    changes.extend(_compare_image_defaults(old, new, unresolved))
     return changes
 
 
