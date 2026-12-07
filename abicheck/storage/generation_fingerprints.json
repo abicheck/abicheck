@@ -86,12 +86,13 @@
       "abicheck/extract/flat_map_dependency_scope.py": "5fa66ab2f8ebdbc37d735e3dbad3b6fe1ae3907d7a98eab5c6e6257842e2ea07",
       "abicheck/extract/header_ast_backend.py": "f4780958fa3781a21ea52af883047a2d175d3484d5b80b011ec7494029fb6696",
       "abicheck/extract/header_ast_cache_producers.py": "aa85ae5d148526267f600b0972ca89afc27b6b8cb3f51b4c781a1526773600b4",
-      "abicheck/extract/header_ast_fields.py": "a3982abb2a8f940f72fbd1b85e62729ad623130dde3a7c3ced0a8e59732dcdb8",
+      "abicheck/extract/header_ast_fields.py": "f78644c51c584d0c9103a616256bc3d3aa4680d63641a77e9342a1b804609148",
       "abicheck/extract/header_binary_purity.py": "c737ff3550693314b46b29490c3a4b1b7604131f6ec646ab9c3e582e9f2970b8",
       "abicheck/extract/header_exclusions.py": "254ca6e4ccf7366b9db516183d6814cb865c279845abe7d05051ac2f72bf0884",
       "abicheck/extract/header_export_binding.py": "2a0059ee601dea4d1489028fdb438c5cceef5dff9f4e21b497740061e2d7a6fc",
       "abicheck/extract/header_order_witness.py": "40a29ffe7ed3751f9bb8e3bbce7f49011569b9d1d0d99947641d9ba178982966",
       "abicheck/extract/header_scan_memo.py": "56f79b5316354b938b08a5f29779c3aaf40481892d947784ec2adb48ab5e83fb",
+      "abicheck/extract/header_surface.py": "a22cecf4af9288e3ce7bca1dee0ab436f0a5164e6bfba69d13e82388eb9cb8f1",
       "abicheck/extract/header_text.py": "b43a88d7bf1d2e601bb908c78f04cb07e552f9c59f03b678ecc85788b3d146e4",
       "abicheck/extract/headers/__init__.py": "70af0d3a16882783444077004b7a434a295505579fbbca219ce103f72074ad03",
       "abicheck/extract/headers/ast_config.py": "b395ba02ac0231081022293493b9979f4436c42cca284535f7148b2580dbcd7c",
@@ -101,7 +102,7 @@
       "abicheck/extract/headers/backend_registry.py": "5223cf34abe3322c36cf70d9381f22a8c079408aca80a1559b82f7d007c7cccb",
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
       "abicheck/extract/headers/castxml/abi_fundamental.py": "1317349eb6f7c59851d049270b8065a22c3d2465fa44b714ade2c9c45bda8d50",
-      "abicheck/extract/headers/castxml/backend.py": "d61fc4a6c4a157331b850197cb3cb5cff1984eefdb2193cbcd6be8ea92c65d27",
+      "abicheck/extract/headers/castxml/backend.py": "9302837ed5425894942febdd6cd4b0857a5c4ccb678851503fe319b8e49074f4",
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "eab280e9a0b272f33d16afda2503fb8c45c5265602b631db9b50835ac55ed1ce",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "06e21843cb25bd68187236bf0d638f769ad2b2e25a35460f6b488f8120b614e9",
@@ -146,7 +147,7 @@
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "f695f5bb01048fa924a1b67acbbcc29630c871607f1a3b4329ec781133f296f8",
       "abicheck/extract/headers/clang/attributes.py": "4f35afe72ef319265695d3e199e10c9ef0076db4a5238161b33a076fd3a599fe",
-      "abicheck/extract/headers/clang/backend.py": "9b1b0d12f6197ca30734d1f227c1d2d88cc8225a106b6db1cb062a63ae929499",
+      "abicheck/extract/headers/clang/backend.py": "de9ed5bfaa8276b92cbe9984d0c58a4c5a8a855c3c6709ef8c4949a873ac74d2",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/callable_alias.py": "6a3d43398ec3e21e31ea658e29d37ddbb75bee44c33a553a3fb7c3589df351ca",
       "abicheck/extract/headers/clang/callable_alias_types.py": "3703b6b253695de7e8fccfd6ea2c0b5090459b4b5ac8f835c785adc8b60943c2",
@@ -291,9 +292,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "239f3ac4951b74a7fe2fc726128da91a094963e6d07e8583f3deecfe22ace6da",
+    "fingerprint": "5b8e62e3f0242e2ec017c0d2d2755a19befb5ec3e5da8f10376aaa327e67d8ac",
     "generation": 134,
-    "reason": "SYCL exports and runtime facts"
+    "reason": "ADR-097 step 1: header surface seam (clang rebinding carries probe facts; no output change)"
   },
   "resolver": {
     "files": {
