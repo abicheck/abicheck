@@ -577,6 +577,36 @@ python -m abiforge.run.compiler_cxx_features /tmp/permissive-full.json --permiss
 python -m abiforge.run.compiler_cxx_features /tmp/permissive-compact.json --permissive --compact
 ```
 
+### x86-64 long-double formats
+
+The reference checks all 326 ordered subsets of five GCC options.
+The final format selector among `-mlong-double-64`, `-mlong-double-80`
+and `-mlong-double-128` chooses binary64, x87 extended precision, or
+IEEE binary128. The final storage selector either keeps native
+`-m128bit-long-double` storage or selects `-m96bit-long-double`, which
+this x86-64 target rejects.
+
+Each build measures the preprocessor's size, mantissa and exponent,
+reads the DWARF floating-point type and record layout, and verifies the
+argument and result locations in the compiled `ld_echo`. A frozen x87
+client compares its own layout and format against the provider through
+an integer-only interface. It calls the floating-point function only
+when the reported formats match.
+
+The 171 successful builds and 155 target rejections reduce to four
+profiles. The 80-bit and binary128 formats have the same 16-byte DWARF
+type and record layout in this fixture. The 80-bit implementation
+takes the argument from the stack and returns through x87, while
+binary128 uses XMM0. The old client identifies that mismatch.
+On this fixture, the DWARF-backed checker reports `LONG_DOUBLE_ABI_CHANGED`
+for the 64-bit replacement and `NO_CHANGE` for the equal-sized
+binary128 replacement. All stripped comparisons report `NO_CHANGE`.
+
+```sh
+python -m abiforge.run.compiler_long_double /tmp/long-double-full.json
+python -m abiforge.run.compiler_long_double /tmp/long-double-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -612,8 +642,10 @@ evidence, 18 terminal queries and 1,586 unresolved spellings. Adding
 and 1,583 unresolved spellings. Adding `--cxx-dialects` reports 317 spellings
 with fixture evidence, 18 terminal queries and 1,554 unresolved spellings.
 Adding `--cxx-features` reports 321 spellings with fixture evidence,
-18 terminal queries and 1,550 unresolved spellings. Each measurement applies
-to its fixture and concrete flag values.
+18 terminal queries and 1,550 unresolved spellings. Adding `--long-double`
+reports 325 spellings with fixture evidence, 18 terminal queries and 1,546
+unresolved spellings. Each measurement applies to its fixture and concrete
+flag values.
 
 ### Frozen source clients on Linux
 

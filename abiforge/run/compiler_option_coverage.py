@@ -22,6 +22,7 @@ from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_que
 from abiforge.run.compiler_driver_stages import replay as replay_driver_stages
 from abiforge.run.compiler_include_search import replay as replay_include_search
 from abiforge.run.compiler_intermediate_files import replay as replay_intermediate_files
+from abiforge.run.compiler_long_double import replay as replay_long_double
 from abiforge.run.compiler_macro_options import replay as replay_macros
 from abiforge.run.compiler_option_interactions import (
     native_gcc,
@@ -197,6 +198,7 @@ def run_inventory(
     sysroots: bool = False,
     cxx_dialects: bool = False,
     cxx_features: bool = False,
+    long_double: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -224,6 +226,8 @@ def run_inventory(
     if cxx_features:
         campaigns["gcc-cxx-feature-overrides"] = replay_grammar
         campaigns["gcc-cxx-permissive-conversion"] = replay_permissive
+    if long_double:
+        campaigns["gcc-x86-long-double"] = replay_long_double
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -302,6 +306,11 @@ def main() -> None:
         action="store_true",
         help="include GCC 14.2.0 explicit C++ feature and permissive overrides",
     )
+    parser.add_argument(
+        "--long-double",
+        action="store_true",
+        help="include native x86-64 GCC long-double format and calling convention checks",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -316,6 +325,7 @@ def main() -> None:
             sysroots=args.sysroots,
             cxx_dialects=args.cxx_dialects,
             cxx_features=args.cxx_features,
+            long_double=args.long_double,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
