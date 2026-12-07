@@ -708,6 +708,7 @@ contain 351 grammar heads and 1,889 advertised option spellings.
 | [GCC warning precedence](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#warning-enablement-and-error-promotion) | 20 → 3 replacement attempts | Preserve quiet builds, warning builds, and build rejection, with byte identity across accepted replacements. |
 | [GCC x86-64 calling convention and build data](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#x86-64-calling-convention-and-build-data) | 8 → 2 for the frozen call and stripped ELF, 8 → 4 including build findings | Preserve register routing independently from the outgoing frame flag changes. |
 | [GCC source prefix maps](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#prefix-map-precedence) | 16 → 6 for direct paths, 9 → 4 through a symlink | Preserve the conjunction of the frozen client's `__FILE__` value and the DWARF source path. |
+| [GCC inline visibility and GNU-unique storage](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#inline-visibility-and-gnu-unique-storage) | 32 → 9 with ELF and checker findings, 32 → 3 for storage sharing | Preserve the two loader scopes and distinguish the inline function export, static binding, and protected visibility. |
 | Frozen array reads across C17 and C++17 | 288 → 144 executions | Preserve all header comparisons for signedness. |
 
 These domains overlap. Report each denominator separately. Evaluate future

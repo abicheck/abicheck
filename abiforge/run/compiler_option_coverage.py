@@ -20,6 +20,7 @@ from abiforge.run.compiler_option_interactions import (
     replay as replay_aliases,
 )
 from abiforge.run.gcc_abi_version_values import replay as replay_abi_values
+from abiforge.run.inline_storage_options import replay as replay_inline_storage
 from abiforge.run.machine_abi_options import replay as replay_machine_abi
 from abiforge.run.prefix_map_options import replay as replay_prefix_maps
 from abiforge.run.rtti_exception_options import replay as replay_rtti
@@ -33,6 +34,7 @@ _CAMPAIGNS: dict[str, Callable[[Path, str], dict[str, Any]]] = {
     "gcc-rtti-exceptions": replay_rtti,
     "gcc-warning-precedence": replay_warnings,
     "gcc-machine-abi": replay_machine_abi,
+    "gcc-inline-storage": replay_inline_storage,
 }
 
 
