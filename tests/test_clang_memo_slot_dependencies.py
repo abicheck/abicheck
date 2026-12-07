@@ -41,7 +41,9 @@ def test_a_self_healed_memo_handoff_revalidates_its_dependencies(
     """Both in-request handoffs -- the thread's memo slot and the request's
     acquisition table -- serve a parse to a later consumer of the same key;
     each must re-check the parse's dependencies first."""
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    cache = tmp_path / "cache"
+    monkeypatch.setenv("XDG_CACHE_HOME", str(cache))
+    monkeypatch.setenv("LOCALAPPDATA", str(cache))
     monkeypatch.setattr(compiler_driver, "clang_available", lambda *a, **k: True)
     monkeypatch.setattr(toolchain, "_detect_cpp_headers", lambda *a, **k: False)
     monkeypatch.setenv("ABICHECK_AUTO_SYSTEM_INCLUDES", "0")
@@ -59,7 +61,8 @@ def test_a_self_healed_memo_handoff_revalidates_its_dependencies(
         if depfile and "-MF" in argv:
             # What clang writes: the parse read the header and the
             # included non-header `table.txt`.
-            Path(argv[argv.index("-MF") + 1]).write_text(f"out.o: {header} {table}\n")
+            paths = " ".join(p.as_posix().replace(" ", "\\ ") for p in (header, table))
+            Path(argv[argv.index("-MF") + 1]).write_text(f"out.o: {paths}\n")
         _write_stdout_file(kwargs, '{"kind": "TranslationUnitDecl", "inner": []}')
         return _fake_proc(returncode=0)
 
@@ -88,8 +91,8 @@ def test_a_self_healed_memo_handoff_revalidates_its_dependencies(
     if depfile:  # the manifest is the depfile's, naming the read non-header
         from abicheck.storage.cache_integrity import DEPS_SUFFIX
 
-        sidecars = list((tmp_path / "cache").rglob(f"*{DEPS_SUFFIX}"))
-        assert sidecars and any(str(table) in f.read_text() for f in sidecars)
+        sidecars = cache.rglob(f"*{DEPS_SUFFIX}")
+        assert any(str(table) in json.loads(f.read_text())["files"] for f in sidecars)
 
 
 @pytest.mark.parametrize("valid", [True, False])
