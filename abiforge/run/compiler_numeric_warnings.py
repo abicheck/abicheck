@@ -34,6 +34,8 @@ from abiforge.run.compiler_stack_options import (
 )
 from abiforge.run.single_factors import run
 
+_ElfInspections = dict[tuple[bytes, bytes, str, bool, bool], dict[str, Any]]
+
 _PROBES = """\
 #ifdef __cplusplus
 extern "C" {
@@ -131,20 +133,33 @@ def _built_elf(
     obj: Path,
     library: Path,
     profile: Profile,
+    inspections: _ElfInspections,
     *,
     swapped: bool,
 ) -> dict[str, Any]:
+    expects_traps = profile.arithmetic == "trap"
+    # Each profile builds independently. Reuse the inspection when both
+    # artifacts and the expectations used to validate them match exactly.
+    key = (
+        obj.read_bytes(),
+        library.read_bytes(),
+        profile.language,
+        swapped,
+        expects_traps,
+    )
+    if key in inspections:
+        return inspections[key]
     mode = MODES["-m64"]
     imports = dynamic_symbols(library, "--undefined-only")
     exports = dynamic_symbols(library, "--defined-only")
     trap_helpers = {name.partition("@")[0] for name in imports}
     if set(exports) != _EXPORTS or trap_helpers != (
-        _TRAP_HELPERS if profile.arithmetic == "trap" else set()
+        _TRAP_HELPERS if expects_traps else set()
     ):
         raise ValueError(
             f"{profile.name}: unexpected numeric symbols {imports}, {exports}"
         )
-    return {
+    result = {
         "object": inspect_provider(
             obj, mode, "ET_REL", language=profile.language, swapped=swapped
         ),
@@ -154,6 +169,8 @@ def _built_elf(
         "instructions": disassembled_functions(obj, _PROBES_USED),
         "trap_imports": sorted(imports),
     }
+    inspections[key] = result
+    return result
 
 
 def _build(
@@ -162,6 +179,7 @@ def _build(
     profile: Profile,
     source_lines: dict[int, str],
     output: Path,
+    inspections: _ElfInspections,
     *,
     swapped: bool,
 ) -> tuple[Path, tuple[Diagnostic, ...], dict[str, Any] | None]:
@@ -203,7 +221,7 @@ def _build(
     )
     if linked.stdout or linked.stderr:
         raise ValueError(f"{profile.name}: unexpected linker output {linked}")
-    return lib, diagnostics, _built_elf(obj, lib, profile, swapped=swapped)
+    return lib, diagnostics, _built_elf(obj, lib, profile, inspections, swapped=swapped)
 
 
 def _freeze(work: Path, cc: str, lib: Path) -> Path:
@@ -266,14 +284,27 @@ def _observe(
     profile: Profile,
     source_lines: dict[int, str],
     client: Path,
+    inspections: _ElfInspections,
     comparisons: dict[tuple[str, str], dict[str, Any]],
 ) -> dict[str, Any]:
     directory = work / "profiles" / profile.name
     original, diagnostics, before = _build(
-        work, cc, profile, source_lines, directory / "original", swapped=False
+        work,
+        cc,
+        profile,
+        source_lines,
+        directory / "original",
+        inspections,
+        swapped=False,
     )
     replacement, _, after = _build(
-        work, cc, profile, source_lines, directory / "swapped", swapped=True
+        work,
+        cc,
+        profile,
+        source_lines,
+        directory / "swapped",
+        inspections,
+        swapped=True,
     )
     artifact: dict[str, Any] = {
         "compile_exit": int(before is None),
@@ -301,16 +332,18 @@ def _observe(
 
 
 def _controls(
-    work: Path, cc: str, source_lines: dict[int, str]
+    work: Path, cc: str, source_lines: dict[int, str], inspections: _ElfInspections
 ) -> tuple[Path, dict[str, Any]]:
     base = Profile()
     baseline, _, _ = _build(
-        work, cc, base, source_lines, work / "baseline", swapped=False
+        work, cc, base, source_lines, work / "baseline", inspections, swapped=False
     )
     quiet = Profile(warnings=("-Wno-overflow",))
-    same, _, _ = _build(work, cc, quiet, source_lines, work / "quiet", swapped=False)
+    same, _, _ = _build(
+        work, cc, quiet, source_lines, work / "quiet", inspections, swapped=False
+    )
     reordered, _, _ = _build(
-        work, cc, quiet, source_lines, work / "reordered", swapped=True
+        work, cc, quiet, source_lines, work / "reordered", inspections, swapped=True
     )
     if baseline.read_bytes() != same.read_bytes():
         raise ValueError("disabling overflow diagnostics changed the same-layout ELF")
@@ -347,14 +380,17 @@ def replay(
     cc, compiler, target = native_gcc(cc)
     work = work.resolve()
     source_lines = _prepare(work)
-    client, controls = _controls(work, cc, source_lines)
+    inspections: _ElfInspections = {}
+    client, controls = _controls(work, cc, source_lines, inspections)
     joint = minimum_cover()
     artifacts = minimum_cover(artifacts_only=True)
     cover = artifacts if artifacts_only else joint
     profiles = dict.fromkeys(cover.values()) if compact or artifacts_only else cover
     comparisons: dict[tuple[str, str], dict[str, Any]] = {}
     rows = {
-        profile.name: _observe(work, cc, profile, source_lines, client, comparisons)
+        profile.name: _observe(
+            work, cc, profile, source_lines, client, inspections, comparisons
+        )
         for profile in profiles
     }
     if not artifacts_only:

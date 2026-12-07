@@ -39,6 +39,8 @@ from abiforge.run.compiler_stack_options import (
 )
 from abiforge.run.single_factors import run
 
+_AddressInspections = dict[bytes, tuple[dict[str, list[str]], list[tuple[str, str]]]]
+
 _PROVIDER = """\
 #include "packet.h"
 
@@ -163,8 +165,30 @@ def _operand_value(operand: str) -> int | str:
     return value if value < (1 << 63) else value - (1 << 64)
 
 
-def _address_evidence(path: Path, profile: Profile, *, linked: bool) -> dict[str, Any]:
-    functions = disassembled_functions(path, (_PROBE, SYMBOL))
+def _address_inputs(
+    path: Path, inspections: _AddressInspections
+) -> tuple[dict[str, list[str]], list[tuple[str, str]]]:
+    key = path.read_bytes()
+    if key not in inspections:
+        functions = disassembled_functions(path, (_PROBE, SYMBOL))
+        readelf = run(["readelf", "-rW", path], path.parent)
+        if readelf.stderr:
+            raise ValueError(
+                f"{path}: unexpected relocation diagnostics {readelf.stderr}"
+            )
+        relocations = [
+            (fields[2], fields[4].split("@", 1)[0])
+            for line in readelf.stdout.splitlines()
+            if len(fields := line.split()) >= 5 and fields[2].startswith("R_X86_64_")
+        ]
+        inspections[key] = functions, relocations
+    return inspections[key]
+
+
+def _address_evidence(
+    path: Path, profile: Profile, inspections: _AddressInspections, *, linked: bool
+) -> dict[str, Any]:
+    functions, relocations = _address_inputs(path, inspections)
     operands = {
         function: [
             (reg, _operand_value(value))
@@ -179,13 +203,10 @@ def _address_evidence(path: Path, profile: Profile, *, linked: bool) -> dict[str
     probe = functions[_PROBE]
     calls = [line for line in probe if line.startswith("call") and _FAIL_SYMBOL in line]
     resolved_global = any(f"<{GLOBAL_SYMBOL}>" in line for line in probe)
-    readelf = run(["readelf", "-rW", path], path.parent)
     observed = [
-        (fields[2], fields[4].split("@", 1)[0])
-        for line in readelf.stdout.splitlines()
-        if len(fields := line.split()) >= 5
-        and fields[2].startswith("R_X86_64_")
-        and fields[4].split("@", 1)[0] in {_FAIL_SYMBOL, profile.dependency}
+        (kind, symbol)
+        for kind, symbol in relocations
+        if symbol in {_FAIL_SYMBOL, profile.dependency}
     ]
     if linked:
         expected = [("R_X86_64_JUMP_SLOT", _FAIL_SYMBOL)] if profile.protected else []
@@ -198,7 +219,6 @@ def _address_evidence(path: Path, profile: Profile, *, linked: bool) -> dict[str
         or len(calls) != int(linked and profile.protected)
         or resolved_global != (linked and profile.dependency == GLOBAL_SYMBOL)
         or sorted(observed) != sorted(expected)
-        or readelf.stderr
     ):
         raise ValueError(
             f"{path}: unexpected guard evidence {operands}, {calls}, {resolved_global}, {observed}"
@@ -262,6 +282,7 @@ def _build(
     profile: Profile,
     directory: Path,
     initializer: Path,
+    inspections: _AddressInspections,
     *,
     swapped: bool,
 ) -> tuple[Path | None, dict[str, Any]]:
@@ -284,7 +305,7 @@ def _build(
     artifact = {
         "object": {
             **inspect_provider(obj, mode, "ET_REL", language="c", swapped=swapped),
-            **_address_evidence(obj, profile, linked=False),
+            **_address_evidence(obj, profile, inspections, linked=False),
         },
         "strict_link": _strict_link(cc, obj, library, profile.dependency),
         "link_with_global_initializer": None,
@@ -314,7 +335,7 @@ def _build(
         )
     artifact["library"] = {
         **inspect_provider(library, mode, "ET_DYN", language="c", swapped=swapped),
-        **_address_evidence(library, profile, linked=True),
+        **_address_evidence(library, profile, inspections, linked=True),
         "imports": imports,
     }
     return library, artifact
@@ -344,7 +365,9 @@ def _exercise(client: Path, library: Path, score: int) -> dict[str, Any]:
     return {"score": value, "guard_probe_results": results}
 
 
-def _prepare(work: Path, cc: str) -> tuple[Path, Path, dict[str, Any]]:
+def _prepare(
+    work: Path, cc: str, inspections: _AddressInspections
+) -> tuple[Path, Path, dict[str, Any]]:
     prepare_fixture(work)
     (work / "provider.c").write_text(_PROVIDER)
     (work / "client.c").write_text(_CLIENT)
@@ -369,7 +392,13 @@ def _prepare(work: Path, cc: str) -> tuple[Path, Path, dict[str, Any]]:
         work,
     )
     baseline, _ = _build(
-        work, cc, Profile((STRONG,)), work / "baseline", initializer, swapped=False
+        work,
+        cc,
+        Profile((STRONG,)),
+        work / "baseline",
+        initializer,
+        inspections,
+        swapped=False,
     )
     if baseline is None:
         raise ValueError("no provider for the frozen client")
@@ -475,15 +504,22 @@ def _observe(
     profile: Profile,
     initializer: Path,
     client: Path,
+    inspections: _AddressInspections,
     comparisons: dict[tuple[str, str], dict[str, Any]],
 ) -> dict[str, Any]:
     settings = _query(work, cc, profile)
     directory = work / "profiles" / profile.name
     old, original = _build(
-        work, cc, profile, directory / "original", initializer, swapped=False
+        work,
+        cc,
+        profile,
+        directory / "original",
+        initializer,
+        inspections,
+        swapped=False,
     )
     new, swapped = _build(
-        work, cc, profile, directory / "swapped", initializer, swapped=True
+        work, cc, profile, directory / "swapped", initializer, inspections, swapped=True
     )
     if (old is None) != (new is None):
         raise ValueError(f"{profile.name}: providers differed in link outcome")
@@ -549,14 +585,17 @@ def replay(
 ) -> dict[str, Any]:
     cc, compiler, target = native_gcc(cc)
     work = work.resolve()
-    initializer, client, baseline = _prepare(work, cc)
+    inspections: _AddressInspections = {}
+    initializer, client, baseline = _prepare(work, cc, inspections)
     joint = minimum_cover()
     artifacts = minimum_cover(artifacts_only=True)
     cover = artifacts if artifacts_only else joint
     profiles = dict.fromkeys(cover.values()) if compact or artifacts_only else cover
     comparisons: dict[tuple[str, str], dict[str, Any]] = {}
     rows = {
-        profile.name: _observe(work, cc, profile, initializer, client, comparisons)
+        profile.name: _observe(
+            work, cc, profile, initializer, client, inspections, comparisons
+        )
         for profile in profiles
     }
     if not artifacts_only:
