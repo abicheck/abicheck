@@ -702,6 +702,7 @@ contain 351 grammar heads and 1,889 advertised option spellings.
 | GCC single-option layout client | 253 → 20 executions | Retain each build and header acquisition. |
 | Header and fallback comparisons for the same option sweep | 253 → 253 under exact snapshot identity | Keep separate acquisition modes and finding attribution. |
 | Six-axis configuration grid | 64 → 32 joint or 8 separate observations | Select the bound that preserves the consumer's observation. |
+| [GCC vector mangling, compatibility alias, visibility and optimization](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#gcc-compiler-option-interactions) | 16 → 4 replacement builds, 32 → 8 frozen-client runs and stripped ELF comparisons each | Preserve the four exact export sets, both frozen import outcomes, and the corresponding checker verdicts and attributed findings. |
 | Frozen array reads across C17 and C++17 | 288 → 144 executions | Preserve all header comparisons for signedness. |
 
 These domains overlap. Report each denominator separately. Evaluate future

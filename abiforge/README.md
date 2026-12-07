@@ -125,6 +125,52 @@ evidence over this fragment, not a statement about all of C or C++.
 python -m abiforge.run.fragment_campaign OUT   # receipt.json + cells.csv
 ```
 
+## GCC compiler-option interactions
+
+The vector-mangling campaign fixes C++17, GNU/Linux x86-64 ELF and one public
+`probe(Vec)` declaration, then crosses four binary axes. GCC's
+`-fabi-version=3/4` selects the primary mangling, `-fabi-compat-version=3/4`
+selects the compatibility spelling, `-fvisibility=default/hidden` controls
+export of the names, and `-O0/-O2` checks optimization invariance for this
+fixture. [GCC C++ dialect options](https://gcc.gnu.org/onlinedocs/gcc-14.2.0/gcc/C_002b_002b-Dialect-Options.html)
+
+| Representative flags (ABI, compatibility, visibility, optimization) | Vector exports | Frozen ABI-3 and ABI-4 clients | Full profiles |
+|---|---|---|---:|
+| `3, 3, default, O0` | ABI-3 name | binds, missing | 2 |
+| `4, 4, default, O0` | ABI-4 name | missing, binds | 2 |
+| `4, 3, default, O0` | Both names at the same address | binds, binds | 4 |
+| `4, 3, hidden, O0` | Neither name | missing, missing | 8 |
+
+GCC 14.2.0 matched the model in all 16 replacement builds. The two clients
+are linked once against their respective ABI-3 and ABI-4 baselines. Each
+run checks the replacement's release marker before the vector call, then
+checks its return value or the loader's exact missing import. The binary-only
+checker must report a break attributed to each lost import. The reference
+run also compares checker verdicts and each finding's kind, symbol, impact, and affected symbols
+within each export class. When the primary mangling changes and the old
+name disappears, the binary-only checker currently reports
+`FUNC_PARAMS_CHANGED` on the lost import. The fixture uses the same
+declaration in every profile.
+
+Four replacements are necessary because a build can exhibit only one of the
+four required export sets. The table supplies one per set, and the complete
+run checks every model-to-representative assignment against both frozen
+clients and both binary comparisons. From the `3, 3, default, O0` baseline, a
+one-switch sweep misses the ABI-4-only case. Changing the primary version
+alone retains the ABI-3 compatibility alias.
+
+```sh
+python -m abiforge.run.compiler_option_interactions /tmp/options-full.json
+python -m abiforge.run.compiler_option_interactions /tmp/options-compact.json --compact
+pytest tests/test_compiler_option_interactions.py -q
+```
+
+The compact run uses four replacement builds, eight client runs and eight
+checker comparisons, down from 16, 32 and 32, respectively. Both runs also
+build and execute the two baseline controls. Re-run the full reference after
+changing the compiler, fixture, or observation. The integration test compares
+independently built full and compact runs using the certified mapping.
+
 ### Frozen source clients on Linux
 
 The 28 cases in `model/client_contracts.py` cover 14 C17 and 14 C++17
