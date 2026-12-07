@@ -33,6 +33,7 @@ from abiforge.run.compiler_lto import replay as replay_lto
 from abiforge.run.compiler_lto_diagnostics import replay as replay_lto_diagnostics
 from abiforge.run.compiler_lto_parameters import replay as replay_lto_parameters
 from abiforge.run.compiler_macro_options import replay as replay_macros
+from abiforge.run.compiler_merge_constants import replay as replay_merge_constants
 from abiforge.run.compiler_option_interactions import (
     native_gcc,
     replay as replay_aliases,
@@ -233,6 +234,7 @@ def run_inventory(
     allocation: bool = False,
     allocation_diagnostics: bool = False,
     lifetime: bool = False,
+    merge_constants: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -286,6 +288,8 @@ def run_inventory(
         campaigns["gcc-allocation-diagnostics"] = replay_allocation_diagnostics
     if lifetime:
         campaigns["gcc-lifetime"] = replay_lifetime
+    if merge_constants:
+        campaigns["gcc-merge-constants"] = replay_merge_constants
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -429,6 +433,11 @@ def main() -> None:
         action="store_true",
         help="include GCC local static guards, destructor registration, and exception pointer handling",
     )
+    parser.add_argument(
+        "--merge-constants",
+        action="store_true",
+        help="include GCC constant merging and per-object data sections",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -456,6 +465,7 @@ def main() -> None:
             allocation=args.allocation,
             allocation_diagnostics=args.allocation_diagnostics,
             lifetime=args.lifetime,
+            merge_constants=args.merge_constants,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

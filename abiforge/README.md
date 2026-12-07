@@ -994,6 +994,36 @@ python -m abiforge.run.compiler_lifetime /tmp/lifetime-full.json
 python -m abiforge.run.compiler_lifetime /tmp/lifetime-compact.json --compact
 ```
 
+### GCC constant merging and data sections
+
+The reference crosses `-O0`, `-O2` and `-Os` with 17 merging orders and
+five data-section orders. The merging orders cover the default, each form
+of `-fmerge-constants` and `-fmerge-all-constants`, and both orders of
+each distinct pair. The data-section orders cover the default, both forms
+of `-fdata-sections`, and both orders. Each of the 255 profiles compiles
+two translation units independently.
+
+The runner checks section flags and entry sizes for the string literals
+and named constant arrays. It also checks their contents and counts
+distinct addresses in the linked ELF. The frozen client compares addresses
+returned by the five exported accessors and verifies the contents, with
+a distinct array as a control. It observes separate addresses in 125
+profiles, shared literal addresses in 94, and shared literal and named
+array addresses in 36. `-fdata-sections` keeps the named arrays separate
+with `-fmerge-all-constants` in this fixture.
+
+Both ABI-checker baselines yield `NO_CHANGE` for every profile. The
+independent address check captures the runtime identity difference.
+Fifteen independently rebuilt profiles reproduce the exact object
+sections and the complete linked observation. Nine independently rebuilt
+profiles reproduce the linked ELF, frozen client and checker results.
+
+```sh
+python -m abiforge.run.compiler_merge_constants /tmp/merge-full.json
+python -m abiforge.run.compiler_merge_constants /tmp/merge-compact.json --compact
+python -m abiforge.run.compiler_merge_constants /tmp/merge-linked.json --linked
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -1049,8 +1079,10 @@ spellings. Adding `--allocation` reports 354 spellings with fixture evidence,
 18 terminal queries and 1,517 unresolved spellings. Adding `--allocation-diagnostics`
 reports 357 spellings with fixture evidence, 18 terminal queries and 1,514
 unresolved spellings. Adding `--lifetime` reports 359 spellings with fixture
-evidence, 18 terminal queries and 1,512 unresolved spellings. Each measurement
-applies to its fixture and concrete flag values.
+evidence, 18 terminal queries and 1,512 unresolved spellings. Adding
+`--merge-constants` reports 361 spellings with fixture evidence, 18 terminal
+queries and 1,510 unresolved spellings. Each measurement applies to its
+fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 
