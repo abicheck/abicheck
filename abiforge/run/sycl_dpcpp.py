@@ -133,7 +133,7 @@ _FIND_REDUCE = """
       return std::string_view(id.get_name()) == "_ZTS9sy_reduce";
     })) return 1;
 """
-_LAUNCH_REDUCE = """
+_GET_REDUCE_KERNEL = """
     auto kernels = sycl::get_kernel_ids();
     auto kernel_id = std::find_if(kernels.begin(), kernels.end(), [](const sycl::kernel_id &id) {{
       return std::string_view(id.get_name()) == "_ZTS9sy_reduce";
@@ -142,6 +142,10 @@ _LAUNCH_REDUCE = """
     auto bundle = sycl::get_kernel_bundle<sycl::bundle_state::executable>(
         q.get_context(), {{q.get_device()}}, {{*kernel_id}});
     auto kernel = bundle.get_kernel(*kernel_id);
+"""
+_LAUNCH_REDUCE = (
+    _GET_REDUCE_KERNEL
+    + """
     {setup}
     q.submit([&](sycl::handler &h) {{
       h.set_arg(0, p);
@@ -150,10 +154,54 @@ _LAUNCH_REDUCE = """
     }}).wait_and_throw();
     if (p[0] != {value}) return 3;
 """
+)
+_LAUNCH_REDUCE_WITH_GROUP = (
+    _GET_REDUCE_KERNEL
+    + """
+    q.submit([&](sycl::handler &h) {{
+      h.set_arg(0, p);
+      h.parallel_for(sycl::nd_range<1>(64, {size}), kernel);
+    }}).wait_and_throw();
+    if (p[0] != 4.0f) return 3;
+"""
+)
 _ARGUMENT_KIND = "sycl_kernel_argument_abi_changed"
 _INVALID_ARGUMENT_SIZE = "INVALID_KERNEL_ARGUMENT_SIZE"
+_ASPECT_KIND = "sycl_kernel_aspect_required"
+_LAUNCH_SIZE_KIND = "sycl_kernel_launch_size_required"
 _CPU_AOT_TARGET = "spir64_x86_64"
 _GPU_AOT_FLAGS = ("-fsycl-targets=intel_gpu_pvc,intel_gpu_bmg",)
+_MULTI_CPU_FLAGS = (
+    "--offload-new-driver",
+    f"-fsycl-targets=spir64,{_CPU_AOT_TARGET}",
+    f"-Xsycl-target-frontend={_CPU_AOT_TARGET}",
+    "-DABIFORGE_CPU_AOT_IMAGE",
+)
+
+
+def _launch_requirements(
+    jit_size: int, submitted_size: int, *, fp64: bool = False
+) -> dict[str, str]:
+    requires_fp64 = "[[sycl::device_has(sycl::aspect::fp64)]]" if fp64 else ""
+    return {
+        "reduce": f"""
+#ifdef ABIFORGE_CPU_AOT_IMAGE
+#define ABI_REQUIRED_GROUP 4
+#define ABI_REQUIRED_ASPECTS
+#else
+#define ABI_REQUIRED_GROUP {jit_size}
+#define ABI_REQUIRED_ASPECTS {requires_fp64}
+#endif
+class sy_reduce;
+void reduce(queue &q, float *p) {{
+  q.parallel_for<sy_reduce>(nd_range<1>(64, {submitted_size}),
+      [=](nd_item<1> it) [[sycl::reqd_work_group_size(ABI_REQUIRED_GROUP)]]
+      ABI_REQUIRED_ASPECTS {{
+        p[it.get_global_id(0)] += 1;
+      }}).wait_and_throw();
+}}
+"""
+    }
 
 
 def _captured_argument(
@@ -201,8 +249,10 @@ class SyclEdit:
     consumer_error: str = ""
     requires_ocloc: bool = False
     requires_opencl_aot: bool = False
-    #: Exact kernel, image target, and old/new shapes for argument ABI findings.
-    argument_changes: frozenset[tuple[str, str, str, str]] | None = None
+    #: Per kind, exact kernel, image target, and old/new values.
+    image_changes: dict[str, frozenset[tuple[str, str, str, str]]] = field(
+        default_factory=dict
+    )
 
     def unavailable(self, toolchain: SyclToolchain) -> str | None:
         if reason := toolchain.available():
@@ -299,6 +349,41 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         consumer="runs",  # the new library issues the matching launch
     ),
     SyclEdit(
+        "jit_requirements_changed_with_cpu_aot",
+        _launch_requirements(8, 4),
+        _launch_requirements(16, 4, fp64=True),
+        "the JIT image adds fp64 and changes its required group size while CPU AOT keeps size four",
+        frozenset({_LAUNCH_SIZE_KIND, _ASPECT_KIND}),
+        flags=_MULTI_CPU_FLAGS,
+        requires_opencl_aot=True,
+        consumer="runs",  # The CPU runtime picks the unchanged AOT image.
+        consumer_check=_LAUNCH_REDUCE_WITH_GROUP.format(size=4),
+        image_changes={
+            _LAUNCH_SIZE_KIND: frozenset(
+                {
+                    (
+                        "_ZTS9sy_reduce",
+                        "spir64",
+                        "{'reqd_work_group_size': [8, 1, 1], 'work_group_num_dim': [1]}",
+                        "{'reqd_work_group_size': [16, 1, 1], 'work_group_num_dim': [1]}",
+                    )
+                }
+            ),
+            _ASPECT_KIND: frozenset({("_ZTS9sy_reduce", "spir64", "none", "fp64")}),
+        },
+    ),
+    SyclEdit(
+        "jit_work_group_size_changed",
+        _launch_requirements(8, 8),
+        _launch_requirements(16, 16),
+        "the JIT image rejects an old client that still launches a group of eight",
+        frozenset({_LAUNCH_SIZE_KIND}),
+        flags=("--offload-new-driver", "-fsycl-targets=spir64"),
+        consumer="fails",
+        consumer_check=_LAUNCH_REDUCE_WITH_GROUP.format(size=8),
+        consumer_error="doesn't match the required work-group size",
+    ),
+    SyclEdit(
         "sub_group_size_required",
         _ND,
         {**_ND, "attrs": "[[sycl::reqd_sub_group_size(16)]]"},
@@ -363,15 +448,17 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         verdict_min="COMPATIBLE_WITH_RISK",
         flags=_GPU_AOT_FLAGS,
         requires_ocloc=True,
-        argument_changes=frozenset(
-            (
-                "_ZTS9sy_reduce",
-                target,
-                "(pointer<global>:8B, byval:4B)",
-                "(pointer<global>:8B, byval:8B)",
+        image_changes={
+            _ARGUMENT_KIND: frozenset(
+                (
+                    "_ZTS9sy_reduce",
+                    target,
+                    "(pointer<global>:8B, byval:4B)",
+                    "(pointer<global>:8B, byval:8B)",
+                )
+                for target in ("spir64_gen@12.60.7", "spir64_gen@20.1.0")
             )
-            for target in ("spir64_gen@12.60.7", "spir64_gen@20.1.0")
-        ),
+        },
     ),
     SyclEdit(
         "gpu_aot_kernel_body_changed_argument_abi_stable",
@@ -383,7 +470,7 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         verdict_max="COMPATIBLE_WITH_RISK",
         flags=_GPU_AOT_FLAGS,
         requires_ocloc=True,
-        argument_changes=frozenset(),
+        image_changes={_ARGUMENT_KIND: frozenset()},
     ),
     SyclEdit(
         "kernel_removed",
@@ -531,7 +618,7 @@ def _cpu_aot_edit(edit: SyclEdit, widths: tuple[int, int] | None) -> SyclEdit:
         name=f"cpu_aot_{edit.name}",
         flags=(f"-fsycl-targets={_CPU_AOT_TARGET}",),
         requires_opencl_aot=True,
-        argument_changes=changes,
+        image_changes={_ARGUMENT_KIND: changes},
     )
 
 
@@ -649,6 +736,7 @@ def judge(
 ) -> Outcome:
     """Build *edit*, ask the checker, and run the consumer when declared."""
     root = root.resolve()
+    from abicheck.serialization import load_snapshot, save_snapshot
     from abiforge.checkers.abicheck import CHECKER, snapshot
 
     sides = {}
@@ -671,21 +759,29 @@ def judge(
         problems.append(f"SYCL kinds {sorted(sycl)} != {sorted(edit.expected)}")
     if missing := edit.also - set(kinds):
         problems.append(f"missing {sorted(missing)}")
-    if edit.argument_changes is not None:
-        changes = {
-            (
-                finding.symbol,
-                finding.field_name or "",
-                finding.old_value or "",
-                finding.new_value or "",
-            )
-            for finding in result.findings
-            if finding.kind.lower() == _ARGUMENT_KIND
-        }
-        if changes != edit.argument_changes:
-            problems.append(
-                f"argument findings {sorted(changes)} != {sorted(edit.argument_changes)}"
-            )
+    if edit.image_changes:
+        stored = {}
+        for side, snap in sides.items():
+            path = root / side / "library.abi.json"
+            save_snapshot(snap, path)
+            stored[side] = load_snapshot(path)
+        persisted = CHECKER.judge(stored["old"], stored["new"])
+        for input_type, judged in (("live", result), ("stored", persisted)):
+            for kind, expected in edit.image_changes.items():
+                changes = {
+                    (
+                        finding.symbol,
+                        finding.field_name or "",
+                        finding.old_value or "",
+                        finding.new_value or "",
+                    )
+                    for finding in judged.findings
+                    if finding.kind.lower() == kind
+                }
+                if changes != expected:
+                    problems.append(
+                        f"{input_type} {kind} findings {sorted(changes)} != {sorted(expected)}"
+                    )
     if "exported_object_alignment_reduced" in kinds:
         problems.append("runtime-header placement noise")
     rank = _ORDER.index(result.verdict) if result.verdict in _ORDER else -1

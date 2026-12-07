@@ -657,6 +657,11 @@ A null layout marks unknown evidence, including unsupported metadata
 versions or argument kinds. Indexed Intel GPU image inventories also use
 the product IP version to identify images that share a section or target.
 
+The checker uses the registered target identity on these rows to compare
+launch requirements for kernels present in multiple images. Conflicting
+requirements from alternate images for the same target leave that target
+undecided.
+
 ### SYCL/DPC++ frontend context (schema v17, header-AST parses only)
 
 | Key | Type | Default | Meaning |

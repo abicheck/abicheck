@@ -1,11 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Compare SYCL kernel launch requirements and the device-image inventory.
 
-A kernel's requirements are those of every image that holds it (the runtime
-checks the image's requirements before any of its kernels launches). A
-requirement the new version adds narrows the devices or launch sizes that
-work, so an existing consumer can fail; one it drops widens them. A kernel
-present on one side only, or an unreadable value, decides nothing here.
+The runtime checks the selected device image's requirements before launching
+any of its kernels. Match registered images by target when comparing launch
+requirements. Legacy snapshots can carry only the kernel names and requirements.
 """
 
 from __future__ import annotations
@@ -73,32 +71,89 @@ def _names(aspects: set[int]) -> str:
 
 def _by_kernel(
     rows: list[dict[str, Any]], *, terminated: bool
-) -> dict[str, dict[str, Any]]:
-    out: dict[str, dict[str, Any]] = {}
+) -> dict[str, list[dict[str, Any]]]:
+    out: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
         for kernel in row.get("kernels", []):
             # Older readers returned the first 512 bytes even if the name
             # continued. There is no identity proof at that exact length.
             if not terminated and len(kernel) == 512:
                 continue
-            req = out.setdefault(kernel, {"aspects": set(), "unread": False})
-            aspects = row.get("aspects", [])
-            if aspects is None:
+            out.setdefault(kernel, []).append(row)
+    return out
+
+
+def _launch_requirements(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    req: dict[str, Any] = {"aspects": set(), "unread": False}
+    for row in rows:
+        aspects = row.get("aspects", [])
+        if aspects is None:
+            req["unread"] = True
+        else:
+            req["aspects"].update(aspects)
+        for key in (_WG, _SG):
+            if key not in row:
+                continue
+            if row[key] is None:
                 req["unread"] = True
             else:
-                req["aspects"].update(aspects)
-            for key in (_WG, _SG):
-                if key in row:
-                    if row[key] is None:
-                        req["unread"] = True
-                    else:
-                        req[key] = tuple(row[key])
-            if _WG in row:
-                dims = row.get(_WG_DIM)
-                req[_WG_DIM] = tuple(dims) if dims is not None else None
-                if _WG_DIM in row and dims is None:
-                    req["unread"] = True
-    return out
+                req[key] = tuple(row[key])
+        if _WG in row:
+            dims = row.get(_WG_DIM)
+            req[_WG_DIM] = tuple(dims) if dims is not None else None
+            if _WG_DIM in row and dims is None:
+                req["unread"] = True
+    return req
+
+
+def _launch_target(row: dict[str, Any]) -> str | None:
+    image = row.get("kernel_arguments")
+    if image is None:
+        return None
+    target = image.get("target")
+    if not isinstance(target, str) or target in ("", "unknown"):
+        return None
+    if image.get("format") == "zebin" and "@" not in target:
+        return None  # Products sharing spir64_gen need the IntelGT product note.
+    return target
+
+
+def _target_requirements(
+    rows: list[dict[str, Any]],
+) -> dict[str, dict[str, Any] | None]:
+    targets: dict[str, dict[str, Any] | None] = {}
+    for row in rows:
+        target = _launch_target(row)
+        if target is None:
+            return {}
+        req = _launch_requirements([row])
+        targets[target] = req if targets.get(target, req) == req else None
+    return targets
+
+
+def _launch_pairs(
+    old: list[dict[str, Any]], new: list[dict[str, Any]]
+) -> list[tuple[str | None, dict[str, Any], dict[str, Any]]]:
+    before, after = _target_requirements(old), _target_requirements(new)
+    if not before or not after:
+        old_legacy = all(row.get("kernel_arguments") is None for row in old)
+        new_legacy = all(row.get("kernel_arguments") is None for row in new)
+        # Retain the legacy kernel-only comparison for legacy pairs and a
+        # single image upgrading to a reader with proven target identities.
+        if (old_legacy and new_legacy) or (
+            len(old) == len(new) == 1
+            and ((old_legacy and after) or (new_legacy and before))
+        ):
+            return [(None, _launch_requirements(old), _launch_requirements(new))]
+        return []
+    # Preserve the kernel-only finding identity when exactly one common
+    # target is present. With alternatives, name the changed target.
+    distinguish_targets = len(before) > 1 or len(after) > 1
+    return [
+        (target if distinguish_targets else None, left, right)
+        for target in sorted(before.keys() & after.keys())
+        if (left := before[target]) is not None and (right := after[target]) is not None
+    ]
 
 
 def _changed_launch_sizes(
@@ -143,14 +198,30 @@ def compare_sycl_kernels(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
     if old_props is None or new_props is None:
         return changes
     for kernel in sorted(before.keys() & after.keys()):
-        o, n = before[kernel], after[kernel]
+        changes.extend(
+            _compare_launch_requirements(kernel, before[kernel], after[kernel])
+        )
+    changes.extend(_compare_sizes(old_props, new_props))
+    changes.extend(_compare_defaults(old_props, new_props))
+    changes.extend(_compare_arguments(old_props, new_props))
+    return changes
+
+
+def _compare_launch_requirements(
+    kernel: str, old: list[dict[str, Any]], new: list[dict[str, Any]]
+) -> list[Change]:
+    changes = []
+    for target, o, n in _launch_pairs(old, new):
         if o["unread"] or n["unread"]:
             continue
+        target_detail = f" on {target}" if target else ""
         if n["aspects"] - o["aspects"]:
             changes.append(
                 make_change(
                     ChangeKind.SYCL_KERNEL_ASPECT_REQUIRED,
                     symbol=kernel,
+                    detail=target_detail,
+                    field_name=target,
                     old=_names(o["aspects"]),
                     new=_names(n["aspects"]),
                 )
@@ -161,13 +232,12 @@ def compare_sycl_kernels(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
                 make_change(
                     ChangeKind.SYCL_KERNEL_LAUNCH_SIZE_REQUIRED,
                     symbol=kernel,
+                    detail=target_detail,
+                    field_name=target,
                     old=str(previous),
                     new=str(added),
                 )
             )
-    changes.extend(_compare_sizes(old_props, new_props))
-    changes.extend(_compare_defaults(old_props, new_props))
-    changes.extend(_compare_arguments(old_props, new_props))
     return changes
 
 

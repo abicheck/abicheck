@@ -115,7 +115,7 @@ and the checker evidence level recorded.
 | Device memory and synchronization | Address spaces, `multi_ptr`, atomic order and scope, barriers and fences, local and image accessors, and USM capability variants |
 | Host and command-group APIs | Device selection, queue properties, asynchronous error handlers, host tasks, and dependency-graph changes beyond event-dependent USM copies |
 | Device library and templates | Built-ins, vector and `marray` operations, additional group and subgroup algorithms, and kernel bundle transitions |
-| Runtime and build configurations | Wider AdaptiveCpp coverage, accelerator backends, per-target requirement pairing, non-x86 hosts, and the remaining compiler option combinations below |
+| Runtime and build configurations | Wider AdaptiveCpp coverage, accelerator backends, non-x86 hosts, and the remaining compiler option combinations below |
 
 The Intel GPU AOT edit builds PVC and BMG images with `ocloc`. Widening a
 named kernel's scalar capture from 32 to 64 bits gives one finding for each
@@ -131,6 +131,13 @@ launch against the new library with `INVALID_KERNEL_ARGUMENT_SIZE` on
 OpenCL CPU. The control changes the captured value and keeps the layout
 and client launch valid. The new offload driver's compressed image is
 also checked for the scalar edit.
+
+The mixed CPU build registers the same named kernel for `spir64` and
+`spir64_x86_64`. One edit adds `fp64` and changes the required work-group
+size from 8 to 16 on `spir64`. Both findings identify that target in live
+and saved-snapshot comparisons. The old client still launches the AOT
+image with groups of 4. A JIT-only build proves that the old group size
+fails on the updated JIT image.
 
 ## Steps
 

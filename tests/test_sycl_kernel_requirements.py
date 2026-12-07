@@ -257,6 +257,63 @@ def test_kernel_takes_every_image_requirement():
     assert _kinds(old, new) == [ASPECT]
 
 
+def _targeted_launch(target, size, *, aspects=(), format="spirv"):
+    return {
+        "kernels": [K],
+        "aspects": list(aspects),
+        "reqd_work_group_size": [size, 1, 1],
+        "work_group_num_dim": [1],
+        "kernel_arguments": {"target": target, "format": format, "arguments": None},
+    }
+
+
+@pytest.mark.parametrize("reverse_old", [False, True])
+@pytest.mark.parametrize("reverse_new", [False, True])
+def test_launch_requirements_follow_the_target(reverse_old, reverse_new):
+    cpu = _targeted_launch("spir64_x86_64", 4, aspects=(6,), format="opencl-cpu-aot")
+    old = [_targeted_launch("spir64", 8), cpu]
+    new = [_targeted_launch("spir64", 16, aspects=(6,)), cpu]
+    findings = _changes(
+        old[::-1] if reverse_old else old, new[::-1] if reverse_new else new
+    )
+    assert [(change.kind.value, change.field_name) for change in findings] == [
+        (ASPECT, "spir64"),
+        (SIZE, "spir64"),
+    ]
+    assert all("on spir64 now requires" in change.description for change in findings)
+
+
+def test_conflicting_alternates_for_one_target_leave_the_other_comparable():
+    old = [
+        _targeted_launch("spir64", 8),
+        _targeted_launch("spir64", 4),
+        _targeted_launch("spir64_x86_64", 4, format="opencl-cpu-aot"),
+    ]
+    new = [
+        _targeted_launch("spir64", 16),
+        _targeted_launch("spir64_x86_64", 8, format="opencl-cpu-aot"),
+    ]
+    assert [(c.kind.value, c.field_name) for c in _changes(old, new)] == [
+        (SIZE, "spir64_x86_64")
+    ]
+
+
+def test_replaced_and_unidentified_device_targets_do_not_pair():
+    first = _targeted_launch("spir64_gen@12.60.7", 4, format="zebin")
+    replaced = _targeted_launch("spir64_gen@20.1.0", 8, format="zebin")
+    unresolved = _targeted_launch("spir64_gen", 8, format="zebin")
+    assert _changes([first], [replaced]) == []
+    assert _changes([first], [unresolved]) == []
+
+
+def test_legacy_single_image_keeps_its_kernel_only_finding():
+    old = {"kernels": [K], "reqd_work_group_size": [4, 1, 1]}
+    new = _targeted_launch("spir64", 8)
+    assert [(c.kind.value, c.field_name) for c in _changes([old], [new])] == [
+        (SIZE, None)
+    ]
+
+
 @needs_cc
 def test_non_x86_64_is_not_read(tmp_path):
     src = tmp_path / "p.c"
