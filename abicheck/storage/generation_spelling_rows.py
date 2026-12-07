@@ -18,6 +18,8 @@ from collections.abc import Mapping
 
 from .generation_spelling_types import GenerationSpellingChange
 
+__all__ = ["SPELLING_MIGRATIONS"]
+
 SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     1: GenerationSpellingChange("85d745b9a (#1538): first stamp, no rewrite."),
     2: GenerationSpellingChange(
