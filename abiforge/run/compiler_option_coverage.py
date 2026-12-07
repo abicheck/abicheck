@@ -24,6 +24,7 @@ from abiforge.run.compiler_assembler_locations import (
 from abiforge.run.compiler_cxx_dialects import replay as replay_cxx_dialects
 from abiforge.run.compiler_cxx_features import replay_grammar, replay_permissive
 from abiforge.run.compiler_data_storage import replay as replay_data_storage
+from abiforge.run.compiler_debug_controls import replay as replay_debug_controls
 from abiforge.run.compiler_debug_formats import replay as replay_debug_formats
 from abiforge.run.compiler_debug_levels import replay as replay_debug_levels
 from abiforge.run.compiler_debug_retention import replay as replay_debug_retention
@@ -116,6 +117,8 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         "-gno-internal-reset-location-views": "-ginternal-reset-location-views",
         "-gno-as-loc-support": "-gas-loc-support",
         "-gno-as-locview-support": "-gas-locview-support",
+        "-gno-toggle": "-gtoggle",
+        "-gno-column-info": "-gcolumn-info",
     }
     if flag in dwarf_inverse and dwarf_inverse[flag] in options:
         return dwarf_inverse[flag]
@@ -125,6 +128,8 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         return "-gdwarf-"
     if "-gctf" in options and re.fullmatch(r"-gctf[0-3]", flag):
         return "-gctf"
+    if "-ggdb" in options and re.fullmatch(r"-ggdb[0-3]", flag):
+        return "-ggdb"
     if "-grecord-gcc-switches" in options and flag == "-gno-record-gcc-switches":
         return "-grecord-gcc-switches"
     if "-gsplit-dwarf" in options and flag == "-gno-split-dwarf":
@@ -281,6 +286,8 @@ def run_inventory(
     line_markers: bool = False,
     assembler_locations: bool = False,
     debug_formats: bool = False,
+    debug_controls: bool = False,
+    legacy_debug_formats: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -356,6 +363,12 @@ def run_inventory(
         campaigns["gcc-assembler-locations"] = replay_assembler_locations
     if debug_formats:
         campaigns["gcc-debug-formats"] = replay_debug_formats
+    if debug_controls:
+        campaigns["gcc-debug-controls"] = replay_debug_controls
+    if legacy_debug_formats:
+        campaigns["gcc-legacy-debug-formats"] = partial(
+            replay_debug_controls, legacy=True
+        )
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -554,6 +567,16 @@ def main() -> None:
         action="store_true",
         help="include GCC CTF, BTF, CodeView and ordered DWARF interactions",
     )
+    parser.add_argument(
+        "--debug-controls",
+        action="store_true",
+        help="include GCC GDB debug levels, the debug toggle and DWARF columns",
+    )
+    parser.add_argument(
+        "--legacy-debug-formats",
+        action="store_true",
+        help="include GCC legacy COFF, STABS, XCOFF and VMS format outcomes",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -592,6 +615,8 @@ def main() -> None:
             line_markers=args.line_markers,
             assembler_locations=args.assembler_locations,
             debug_formats=args.debug_formats,
+            debug_controls=args.debug_controls,
+            legacy_debug_formats=args.legacy_debug_formats,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

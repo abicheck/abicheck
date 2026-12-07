@@ -1415,6 +1415,67 @@ python -m abiforge.run.compiler_debug_formats /tmp/debug-formats-compact.json --
 python -m abiforge.run.compiler_debug_formats /tmp/debug-formats-artifacts.json --artifacts
 ```
 
+### GCC debugger levels, toggles and columns
+
+The GCC 14.2.0 reference contains 1,435 C++17 profiles on Linux x86-64.
+Its 1,155-cell grid crosses the default DWARF version and explicit versions
+4 and 5, the ordinary and GDB debug level selectors, both toggle spellings,
+and both column spellings. Toggle cases include both orders and repetitions.
+The remaining 280 profiles exercise both orders for different level selectors
+when at least one belongs to the GDB family, with default or DWARF 4 output
+and with or without the toggle. A separate control checks rejection of
+`-ggdb4`.
+
+GCC applies `-gtoggle` once after selecting the level. With no debug level
+selected it enables level two, and with a positive level it suppresses debug
+emission. The final `-gno-toggle` cancels the request. GNU readelf counts
+declaration columns in the DIEs and column changes in the line program.
+Turning columns off removes both kinds of column data while preserving
+the field offsets at levels two and three.
+
+All profiles run the frozen client on both layouts. AbiCheck reports both
+changed field offsets in the 617 profiles with full layout information.
+The public CLI reports `UNCONFIRMED` when the toggle removes debug data,
+`BREAKING` when it enables layout evidence, and `NO_CHANGE` for the same
+layout with different column settings.
+
+Sixteen independently rebuilt profiles preserve GCC's reported settings,
+exact ELF, and client and checker outcomes. Thirteen suffice when the
+projection omits GCC's settings. Both projections match every reference row.
+
+### GCC retired debug formats and VMS
+
+The 516-profile GCC 14.2.0 reference covers `-gcoff` and levels one
+through three, `-gstabs`, `-gstabs+`, `-gxcoff`, `-gxcoff+`, and
+`-gvms`. Each selector runs alone and in both orders with ordinary or GDB
+levels or explicit DWARF 4 or 5, under the default warning policy, `-w`,
+and `-Werror`. The reference also checks every ordered pair of distinct
+legacy selectors with and without `-g2`.
+
+The retired formats emit a driver warning under all three warning policies.
+Their accepted object and library bytes match those of the effective
+debug level. VMS conflicts with an explicit DWARF format in 12 profiles
+before the driver launches the front end. In 56 profiles the front end
+rejects VMS on this target. A following `-g0` suppresses the VMS request.
+The frozen client observes the layout change in all 448 linked profiles.
+Public comparisons report the two changed offsets with DWARF and
+`UNCONFIRMED` when no debug data was emitted.
+
+The 159-profile schedule preserves exact warning text and order along
+with the rejection phase, precise error, accepted ELF, client and checker
+results. Seven profiles suffice when retired-format warnings are excluded
+from the projection. Both sets are independently rebuilt and compared
+with all 516 reference rows.
+
+```sh
+python -m abiforge.run.compiler_debug_controls /tmp/debug-controls-full.json
+python -m abiforge.run.compiler_debug_controls /tmp/debug-controls-compact.json --compact
+python -m abiforge.run.compiler_debug_controls /tmp/debug-controls-artifacts.json --artifacts
+python -m abiforge.run.compiler_debug_controls /tmp/legacy-formats-full.json --legacy
+python -m abiforge.run.compiler_debug_controls /tmp/legacy-formats-compact.json --legacy --compact
+python -m abiforge.run.compiler_debug_controls /tmp/legacy-formats-artifacts.json --legacy --artifacts
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -1489,8 +1550,11 @@ with fixture evidence, 18 terminal queries, and 1,483 unresolved
 spellings. Adding `--assembler-locations` reports 390 spellings with fixture
 evidence, 18 terminal queries, and 1,481 unresolved spellings. Adding
 `--debug-formats` reports 393 spellings with fixture evidence, 18 terminal
-queries, and 1,478 unresolved spellings. Each measurement applies to its
-fixture and concrete flag values.
+queries, and 1,478 unresolved spellings. Adding `--debug-controls` reports
+396 spellings with fixture evidence, 18 terminal queries, and 1,475
+unresolved spellings. Adding `--legacy-debug-formats` reports 406 spellings
+with fixture evidence, 18 terminal queries, and 1,465 unresolved spellings.
+Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

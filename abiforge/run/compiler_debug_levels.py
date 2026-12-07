@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import re
+import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -23,7 +24,7 @@ from abiforge.run.compiler_option_interactions import (
 from abiforge.run.compiler_pic_pie import run_exit_client
 from abiforge.run.single_factors import run
 
-_LIBRARY = "libdebug_level_fixture.so"
+LIBRARY = "libdebug_level_fixture.so"
 _RECORD = "DebugLevelPacket"
 _SYMBOL = "read_debug_packet"
 _HEADER = """\
@@ -110,7 +111,9 @@ def _fields(dump: str) -> dict[str, int]:
     return fields
 
 
-def _inspect(path: Path, settings: DebugSettings, *, swapped: bool) -> dict[str, Any]:
+def inspect_debug_elf(
+    path: Path, settings: DebugSettings, *, swapped: bool, columns: bool | None = None
+) -> dict[str, Any]:
     with path.open("rb") as stream:
         elf = ELFFile(stream)
         sections = {
@@ -163,7 +166,7 @@ def _inspect(path: Path, settings: DebugSettings, *, swapped: bool) -> dict[str,
         raise ValueError(
             f"{path}: macro information disagrees with debug level {settings.level}"
         )
-    return {
+    observation = {
         "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         "debug_sections": sections,
         "dwarf_version": int(versions[0]) if versions else None,
@@ -171,45 +174,72 @@ def _inspect(path: Path, settings: DebugSettings, *, swapped: bool) -> dict[str,
         "field_offsets": offsets,
         "macro_marker": macro_marker,
     }
+    if columns is not None:
+        line = run(["readelf", "--debug-dump=rawline", path], path.parent)
+        declarations = info.stdout.count("DW_AT_decl_column")
+        statements = line.stdout.count("Set column")
+        expected = (
+            (1 if settings.level == 1 else 5, 5)
+            if columns and settings.level
+            else (0, 0)
+        )
+        if line.stderr or (declarations, statements) != expected:
+            raise ValueError(
+                f"{path}: unexpected DWARF columns {declarations}, {statements}"
+            )
+        observation["declaration_columns"] = declarations
+        observation["line_column_changes"] = statements
+    return observation
 
 
-def _build(
+def provider_command(
+    work: Path, cc: str, flags: tuple[str, ...], *, swapped: bool = False
+) -> list[str]:
+    return [
+        cc,
+        "-std=c++17",
+        "-O0",
+        "-gno-record-gcc-switches",
+        f"-fdebug-prefix-map={work}=/abiforge/debug-levels",
+        *flags,
+        "-fPIC",
+        *(["-DREORDER_FIELDS"] if swapped else []),
+    ]
+
+
+def compile_provider(
     work: Path,
     directory: Path,
     cc: str,
-    profile: Profile,
-    settings: DebugSettings,
+    flags: tuple[str, ...],
     *,
     swapped: bool = False,
-) -> tuple[Path, dict[str, Any]]:
+    check: bool = True,
+) -> tuple[Path, subprocess.CompletedProcess[str]]:
     directory.mkdir(parents=True)
     obj = directory / "provider.o"
     compiled = run(
         [
-            cc,
-            "-std=c++17",
-            "-O0",
-            "-gno-record-gcc-switches",
-            f"-fdebug-prefix-map={work}=/abiforge/debug-levels",
-            *profile.flags,
-            "-fPIC",
-            *(["-DREORDER_FIELDS"] if swapped else []),
+            *provider_command(work, cc, flags, swapped=swapped),
             "-c",
             "provider.cpp",
             "-o",
             obj,
         ],
         work,
+        check=check,
     )
-    if compiled.stdout or compiled.stderr:
-        raise ValueError(f"{obj}: unexpected compile diagnostics {compiled}")
-    library = directory / _LIBRARY
+    return obj, compiled
+
+
+def link_provider(work: Path, cc: str, obj: Path) -> Path:
+    library = obj.with_name(LIBRARY)
     linked = run(
         [
             cc,
             "-shared",
             "-Wl,--build-id=none",
-            f"-Wl,-soname,{_LIBRARY}",
+            f"-Wl,-soname,{LIBRARY}",
             obj,
             "-o",
             library,
@@ -222,13 +252,31 @@ def _build(
         or dynamic_symbols(library, "--defined-only").keys() != {_SYMBOL}
     ):
         raise ValueError(f"{library}: unexpected link diagnostics or exports {linked}")
+    return library
+
+
+def _build(
+    work: Path,
+    directory: Path,
+    cc: str,
+    flags: tuple[str, ...],
+    settings: DebugSettings,
+    *,
+    swapped: bool = False,
+) -> tuple[Path, dict[str, Any]]:
+    obj, compiled = compile_provider(work, directory, cc, flags, swapped=swapped)
+    if compiled.stdout or compiled.stderr:
+        raise ValueError(f"{obj}: unexpected compile diagnostics {compiled}")
+    library = link_provider(work, cc, obj)
     return library, {
-        "object": _inspect(obj, settings, swapped=swapped),
-        "linked": _inspect(library, settings, swapped=swapped),
+        "object": inspect_debug_elf(obj, settings, swapped=swapped),
+        "linked": inspect_debug_elf(library, settings, swapped=swapped),
     }
 
 
-def _compare(old: Path, new: Path, settings: DebugSettings) -> dict[str, Any]:
+def compare_debug_layout(
+    old: Path, new: Path, settings: DebugSettings
+) -> dict[str, Any]:
     result = CHECKER.judge(binary_snapshot(old, "old"), binary_snapshot(new, "new"))
     findings = sorted((f.kind, f.symbol, f.impact or "") for f in result.findings)
     expected = (
@@ -250,7 +298,7 @@ def _compare(old: Path, new: Path, settings: DebugSettings) -> dict[str, Any]:
 
 def _public_controls(work: Path) -> dict[str, Any]:
     def library(profile: Profile, side: str) -> Path:
-        return work / "profiles" / profile.name / side / _LIBRARY
+        return work / "profiles" / profile.name / side / LIBRARY
 
     no_debug = Profile((), ())
     limited = Profile(("-g1",), ())
@@ -297,33 +345,39 @@ def _check_cover(
         raise ValueError("two compact profiles have identical observations")
 
 
-def replay(
-    work: Path, cc: str = "g++", *, compact: bool = False, artifacts_only: bool = False
-) -> dict[str, Any]:
-    cc, compiler, target = native_gcc(cc)
-    work = work.resolve()
+def prepare_fixture(work: Path) -> None:
     work.mkdir(parents=True, exist_ok=True)
     (work / "packet.hpp").write_text(_HEADER)
     (work / "provider.cpp").write_text(_PROVIDER)
     (work / "client.cpp").write_text(_CLIENT)
-    defaults = _query(work, cc, ())
-    default_version = defaults["version"]
-    if default_version not in range(2, 6) or defaults["width"] != 32:
-        raise ValueError(f"unsupported default GCC DWARF settings {defaults}")
-    baseline_profile = Profile(("-g2",), ())
+
+
+def freeze_client(work: Path, cc: str, default_version: int) -> tuple[Path, int]:
     baseline, _ = _build(
         work,
         work / "baseline",
         cc,
-        baseline_profile,
-        baseline_profile.settings(default_version),
+        ("-g2",),
+        DebugSettings(default_version, 2, 32),
     )
     client = work / "client"
     run([cc, "-std=c++17", "-O0", "client.cpp", baseline, "-o", client], work)
     if _SYMBOL not in dynamic_symbols(client, "--undefined-only"):
         raise ValueError("the frozen client must import the packet accessor")
-    control = run_exit_client(client, baseline.parent, 27)
+    return client, run_exit_client(client, baseline.parent, 27)
 
+
+def replay(
+    work: Path, cc: str = "g++", *, compact: bool = False, artifacts_only: bool = False
+) -> dict[str, Any]:
+    cc, compiler, target = native_gcc(cc)
+    work = work.resolve()
+    prepare_fixture(work)
+    defaults = _query(work, cc, ())
+    default_version = defaults["version"]
+    if default_version not in range(2, 6) or defaults["width"] != 32:
+        raise ValueError(f"unsupported default GCC DWARF settings {defaults}")
+    client, control = freeze_client(work, cc, default_version)
     joint = minimum_cover(default_version)
     artifact_cover = minimum_cover(default_version, artifacts_only=True)
     cover = artifact_cover if artifacts_only else joint
@@ -338,9 +392,9 @@ def replay(
                 f"{profile.name}: GCC settings disagree with the model: {compiler_settings}"
             )
         directory = work / "profiles" / profile.name
-        old, before = _build(work, directory / "original", cc, profile, settings)
+        old, before = _build(work, directory / "original", cc, profile.flags, settings)
         new, after = _build(
-            work, directory / "swapped", cc, profile, settings, swapped=True
+            work, directory / "swapped", cc, profile.flags, settings, swapped=True
         )
         observation = {
             "original": before,
@@ -349,7 +403,7 @@ def replay(
                 "original": run_exit_client(client, old.parent, 27),
                 "swapped": run_exit_client(client, new.parent, 72),
             },
-            "checker": _compare(old, new, settings),
+            "checker": compare_debug_layout(old, new, settings),
         }
         rows[profile.name] = {
             "flags": profile.flags,
