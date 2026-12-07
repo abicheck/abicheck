@@ -262,8 +262,8 @@
       "abicheck/extract/stdlib_local_origin.py": "c489a6ff7e3e66f09f9f50835d7a2e909bb77b8c86ea7571e15d1b15bee216a7",
       "abicheck/extract/surface_fact_producers.py": "3a6c9b3a355342de1f4658a2154f9769dde9c1165dd7b90aba7d449f5f6b7cda",
       "abicheck/extract/sycl_hcf.py": "e04dd70d90033121f550fa37a417d2cca2766d8750a05dc7caf0e6b97491bacc",
-      "abicheck/extract/sycl_images.py": "ae907948286fceed0b98bf17a3e835eebf82c6e096e8679ff9edc20c426c4a24",
-      "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
+      "abicheck/extract/sycl_images.py": "927de59ca44516f8b32fbae1ce5a0c2f4a97e5fdb0d20eec149e1da5691c3995",
+      "abicheck/extract/sycl_offload_binary.py": "48fd1692bd3c894cb4880ba21b725b48a26d9923ac746e39a6e31f2769aba7fa",
       "abicheck/extract/sycl_properties.py": "09f42c0f891a0c36d88f6f9a6cffcb88b3383c1c848908c39357bbef59baa75c",
       "abicheck/extract/sycl_runtime_versions.py": "b8e83a8d25f33d53cefdbd88d73900f565009c2ff70b5b00f71b0d3e926bc99d",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
@@ -293,9 +293,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "c2f5e2e321a2b547228678db51e31ee44be90e4c66145fdf396374b0f57ca724",
-    "generation": 136,
-    "reason": "Select DPC++ frontend jobs and collect direct header layouts. Remove the redundant internal image inventory wrapper without changing extracted facts."
+    "fingerprint": "51b92f9c19b10a01ae4dba0b2f0b3ba1f5a948d8fbf0fbf560c3e8b1e245ddf3",
+    "generation": 137,
+    "reason": "Read SPIR-V kernel entry points per offload target and decode LLVM payload spans. Remove the redundant internal image inventory wrapper without changing extracted facts."
   },
   "resolver": {
     "files": {
