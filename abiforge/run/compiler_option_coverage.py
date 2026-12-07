@@ -19,6 +19,7 @@ from abiforge.run.compiler_dependency_rules import replay as replay_dependency_r
 from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_queries
 from abiforge.run.compiler_driver_stages import replay as replay_driver_stages
 from abiforge.run.compiler_intermediate_files import replay as replay_intermediate_files
+from abiforge.run.compiler_macro_options import replay as replay_macros
 from abiforge.run.compiler_option_interactions import (
     native_gcc,
     replay as replay_aliases,
@@ -32,6 +33,10 @@ from abiforge.run.warning_option_interactions import replay as replay_warnings
 
 _HISTORICAL = (
     Path(__file__).resolve().parents[2] / "research/standard-space/single-factors"
+)
+_ATTACHED_MACRO_SPELLINGS = (
+    (re.compile(r"-D[A-Za-z_][A-Za-z_0-9]*(?:=.*)?"), "-D<macro>[=<val>]"),
+    (re.compile(r"-U[A-Za-z_][A-Za-z_0-9]*"), "-U<macro>"),
 )
 _CAMPAIGNS: dict[str, Callable[[Path, str], dict[str, Any]]] = {
     "gcc-vector-aliases": replay_aliases,
@@ -50,6 +55,9 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         return flag
     if "-MF" in options and flag.startswith("-MF") and len(flag) > 3:
         return "-MF"
+    for pattern, spelling in _ATTACHED_MACRO_SPELLINGS:
+        if spelling in options and pattern.fullmatch(flag):
+            return spelling
     if flag.startswith(("-fno-", "-mno-", "-Wno-")):
         flag = flag[:2] + flag[5:]
         if flag in options:
@@ -175,6 +183,7 @@ def run_inventory(
     prefix_maps: bool = False,
     dependency_rules: bool = False,
     intermediate_files: bool = False,
+    macros: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -191,6 +200,8 @@ def run_inventory(
         campaigns["gcc-dependency-rules"] = replay_dependency_rules
     if intermediate_files:
         campaigns["gcc-intermediate-files"] = replay_intermediate_files
+    if macros:
+        campaigns["gcc-preprocessor-macros"] = replay_macros
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -244,6 +255,11 @@ def main() -> None:
         action="store_true",
         help="include GCC intermediate-file retention and assembler transport",
     )
+    parser.add_argument(
+        "--macros",
+        action="store_true",
+        help="include GCC macro definition, forced headers and redefinition diagnostics",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -253,6 +269,7 @@ def main() -> None:
             prefix_maps=args.prefix_maps,
             dependency_rules=args.dependency_rules,
             intermediate_files=args.intermediate_files,
+            macros=args.macros,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

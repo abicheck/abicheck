@@ -433,6 +433,34 @@ python -m abiforge.run.compiler_dependency_rules /tmp/dependency-rules-full.json
 python -m abiforge.run.compiler_dependency_rules /tmp/dependency-rules-compact.json --compact
 ```
 
+### Macro definitions and forced headers
+
+The reference checks all 326 ordered subsets of five concrete inputs
+`-DABI_LEVEL`, `-DABI_LEVEL=2`, `-UABI_LEVEL`, `-imacros macros.hpp`
+and `-include force.hpp`. Each input appears at most once. Each order
+runs with and without `-Werror`, for 652 profiles.
+
+GCC applies the command-line definitions and undefinition in argument
+order, then reads the macro file before the forced include in either
+argument order. The macro file's definition survives and its declarations
+are discarded. The forced include exposes the level it saw and sets the
+level used to select the provider's export. An intervening `-U` prevents
+redefinition. A later `-U` or header can replace a definition after the
+warning has already been emitted. `-Werror` rejects the shared-library
+build in those cases.
+
+The runner records preprocessed tokens, compiler exits and diagnostics,
+stripped ELF bytes and exports, and the unchanged client's runtime result.
+The client identifies the loaded provider before attempting its original
+import. The checker identifies the lost import as a removal or likely
+rename. The 24 compact profiles reproduce all distinct outcomes.
+A baseline-and-single-flag sweep reaches five of those outcomes.
+
+```sh
+python -m abiforge.run.compiler_macro_options /tmp/macros-full.json
+python -m abiforge.run.compiler_macro_options /tmp/macros-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -460,8 +488,9 @@ spellings. Adding `--prefix-maps` reports 270 spellings with fixture evidence,
 `--dependency-rules` with GNU Make reports 274 spellings with fixture evidence,
 18 terminal queries and 1,597 unresolved spellings. Adding
 `--intermediate-files` reports 277 spellings with fixture evidence,
-18 terminal queries and 1,594 unresolved spellings. Each measurement applies
-to its fixture and concrete flag values.
+18 terminal queries and 1,594 unresolved spellings. Adding `--macros` reports
+281 spellings with fixture evidence, 18 terminal queries and 1,590 unresolved
+spellings. Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 
