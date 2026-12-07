@@ -48,6 +48,7 @@ from ....errors import (
     SnapshotError,
     UnsupportedCastxmlVersionError,
 )
+from ....model.execution_cache import memoized, path_witness
 from ....storage.castxml_xml import parse_castxml_xml
 from ..ast_config import _CPP_ONLY_PATTERNS, _detect_cpp_headers
 from .policy import (
@@ -64,21 +65,30 @@ from .policy import (
 _RECOMMENDED_CLANG_MAJOR = 18
 
 
+@memoized(maxsize=8, witness=lambda castxml_bin: path_witness(castxml_bin))
+def _castxml_help(castxml_bin: str) -> tuple[int, str]:
+    """``castxml --help``'s exit code and output, once per binary: every
+    parse asks, and a cold oneDAL scan's unparseable-header search ran it
+    ~600 times. A failure raises and is not remembered."""
+    result = deadline.run_bounded(
+        [castxml_bin, "--help"],
+        capture_output=True,
+        text=True,
+        timeout=deadline.PROBE_HANG_TIMEOUT_S,
+    )
+    return result.returncode, result.stdout or ""
+
+
 def castxml_supports_templates(castxml_bin: str) -> bool:
     """Older releases reject the template output switch."""
     try:
-        result = deadline.run_bounded(
-            [castxml_bin, "--help"],
-            capture_output=True,
-            text=True,
-            timeout=deadline.PROBE_HANG_TIMEOUT_S,
-        )
+        returncode, stdout = _castxml_help(castxml_bin)
     except deadline.DeadlineExceeded:
         deadline.check()
         return False
     except (OSError, subprocess.SubprocessError):
         return False
-    return result.returncode == 0 and "--castxml-templates=1" in result.stdout
+    return returncode == 0 and "--castxml-templates=1" in stdout
 
 
 def _castxml_version_note(castxml_bin: str = "castxml") -> str:
