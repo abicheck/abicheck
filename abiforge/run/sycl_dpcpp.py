@@ -1256,18 +1256,22 @@ def _cpu_aot_edit(edit: SyclEdit, widths: tuple[int, int] | None) -> SyclEdit:
     )
 
 
-def _composite_specialization_edit(*, padded: bool) -> SyclEdit:
+def _composite_specialization_edit(*, padded: bool, debug: bool = False) -> SyclEdit:
     layout = "padded_composite" if padded else "composite"
+    suffix = "_with_debug_info" if debug else ""
     default_bytes = "0x00000000{}00000003000000" if padded else "0x{}00000003000000"
+    flags: tuple[str, ...] = ("-fsycl-targets=spir64", "-fsycl-device-code-split=off")
+    if debug:
+        flags += ("-g",)
     return SyclEdit(
-        f"same_image_local_{layout}_spec_constant_default_changed",
+        f"same_image_local_{layout}_spec_constant_default_changed{suffix}",
         _local_composite_default(1, padded=padded),
         _local_composite_default(5, padded=padded),
         "one of two kernels using same-named local aggregates observes a changed default",
         frozenset({_SPEC_DEFAULT_KIND}),
         verdict_min="COMPATIBLE_WITH_RISK",
         verdict_max="COMPATIBLE_WITH_RISK",
-        flags=("-fsycl-targets=spir64", "-fsycl-device-code-split=off"),
+        flags=flags,
         consumer="fails",
         consumer_error="only the first kernel's composite default changed",
         consumer_check="""
@@ -1313,6 +1317,7 @@ EDITS = (
     ),
     _composite_specialization_edit(padded=False),
     _composite_specialization_edit(padded=True),
+    _composite_specialization_edit(padded=False, debug=True),
     *(
         _cpu_aot_edit(edit, _CPU_AOT_WIDTHS[edit.name])
         for edit in _BASE_EDITS

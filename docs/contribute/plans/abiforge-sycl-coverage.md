@@ -190,8 +190,10 @@ accounts for gaps between leaves and the compiler's trailing padding
 descriptor. The defaults blob must match the total of the property extents
 before any entry is attributed. Reversing translation-unit link order swaps
 the module-local IDs while preserving the kernel association in the verified
-builds. Indirect calls, partial uses, and ambiguous uses can leave the
-kernel-scoped default unknown.
+builds. The DPC++ debug build also preserves attribution in the presence of
+non-semantic debug instructions and Intel alias declarations. Indirect
+calls, partial uses, and ambiguous uses can leave the kernel-scoped default
+unknown.
 
 The packaging cases compare real linked libraries from DPC++. Compression
 changes the packaging of `spir64` and preserves the client result. Removing

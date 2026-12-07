@@ -25,8 +25,10 @@ _SCALAR_SPEC_CONSTANTS = {48: 2, 49: 2, 50: 3}  # True, False, literal
 _SPEC_CONSTANT_COMPOSITE = 51
 _SPEC_ID = 1
 _EXT_INST_IMPORT, _EXT_INST = 11, 12
+_EXT_INST_WITH_FORWARD_REFS = 4433
 _CALL, _STORE, _COPY_OBJECT, _LABEL, _RETURN_VALUE = 57, 62, 83, 248, 254
 _ENQUEUE_KERNEL = 292
+_ALIAS_DECLARATIONS = {5911, 5912, 5913}  # Intel alias domain, scope, and scope list
 _SCALAR_CONVERSIONS = frozenset(range(109, 117)) | {
     124
 }  # ConvertFToU..QuantizeToF16, Bitcast
@@ -50,7 +52,7 @@ _METADATA = {
     72,
     317,
     330,
-}
+} | _ALIAS_DECLARATIONS
 # Core type declarations refer to types and literals, except for the length
 # of OpTypeArray. Ordinary scalar constants carry literals rather than IDs.
 _NON_VALUE_GLOBALS = (frozenset(range(19, 40)) - {28}) | {41, 42, 43, 46}
@@ -133,7 +135,7 @@ def _module_uses(
     entries: dict[str, int] = {}
     functions: dict[int, _FunctionUses] = {}
     unknown: set[int] = set()
-    opencl_imports: set[int] = set()
+    imports: dict[int, str] = {}
     active: _FunctionUses | None = None
     opencl = False
     for op, start, end in _instructions(data, order):
@@ -143,11 +145,12 @@ def _module_uses(
                 if name in entries:
                     return None
                 entries[name] = function
-        elif (
-            op == _EXT_INST_IMPORT
-            and _spirv_string(data[start + 4 : end], order) == "OpenCL.std"
-        ):
-            opencl_imports.add(struct.unpack_from(order + "I", data, start)[0])
+        elif op == _EXT_INST_IMPORT:
+            name = _spirv_string(data[start + 4 : end], order)
+            result = struct.unpack_from(order + "I", data, start)[0]
+            if result in imports:
+                return None
+            imports[result] = name
         elif op == _MEMORY_MODEL:
             opencl = end - start == 8 and struct.unpack_from(
                 order + "II", data, start
@@ -165,6 +168,13 @@ def _module_uses(
             active = None
         elif op not in _METADATA and op not in _SCALAR_SPEC_CONSTANTS:
             args = struct.unpack_from(f"{order}{(end - start) // 4}I", data, start)
+            extended = op in (_EXT_INST, _EXT_INST_WITH_FORWARD_REFS)
+            import_name = (
+                imports.get(args[2], "") if extended and len(args) >= 4 else ""
+            )
+            # Non-semantic sets can refer to constants for debug information.
+            if import_name.startswith("NonSemantic."):
+                continue
             mentions = ids.intersection(args)
             if active is None:
                 # Composite declarations are already tracked by their result.
@@ -176,9 +186,7 @@ def _module_uses(
             if (
                 op == _ENQUEUE_KERNEL
                 or op >= 4096
-                or (
-                    op == _EXT_INST and (len(args) < 4 or args[2] not in opencl_imports)
-                )
+                or (extended and import_name != "OpenCL.std")
             ):
                 active.opaque = True
             if op == _LABEL:

@@ -124,18 +124,23 @@ def test_stored_kernel_argument_abi_remains_comparable(tmp_path):
 
 
 def _specialization_module(
-    *, order="<", swap=False, unresolved=False, composite=False
+    *, order="<", swap=False, unresolved=False, composite=False, ext_set="", ext_op=12
 ) -> bytes:
     def inst(op, *operands):
         return (((len(operands) + 1) << 16) | op, *operands)
 
     first, second = (1, 0) if swap else (0, 1)
+    name = ext_set.encode("ascii") + b"\0"
+    import_words = [
+        int.from_bytes(name[i : i + 4], "little") for i in range(0, len(name), 4)
+    ]
     words = (
         0x07230203,
         0x00010000,
         0,
-        30,
+        36,
         0,
+        *(inst(11, 30, *import_words) if ext_set else ()),
         *inst(14, 2, 2),
         *inst(15, 6, 10, ord("K")),
         *inst(15, 6, 20, ord("J")),
@@ -157,6 +162,8 @@ def _specialization_module(
         *inst(54, 1, 20, 0, 4),
         *inst(55, 3, 21),
         *inst(248, 22),
+        *(inst(5911, 32) + inst(5912, 33, 32) + inst(5913, 34, 33) if ext_set else ()),
+        *(inst(ext_op, 2, 31, 30, 1, 5) if ext_set else ()),
         *inst(62, 21, 6),
         *(inst(128, 2, 23, 5, 6) if unresolved else ()),  # OpIAdd uses both IDs
         *inst(253),
@@ -187,6 +194,19 @@ def test_unhandled_specialization_operand_and_missing_decorations_stay_unknown()
     assert read_specialization_uses(data, {0, 1}) == {"K": {0}, "J": None}
     assert read_specialization_uses(data, {0, 2}) is None
     assert read_specialization_uses(data[:-3], {0, 1}) is None
+
+
+@pytest.mark.parametrize(
+    ("ext_set", "ext_op", "known"),
+    [
+        ("NonSemantic.Shader.DebugInfo.200", 12, {1}),
+        ("NonSemantic.Shader.DebugInfo.200", 4433, {1}),
+        ("Vendor.Unknown", 12, None),
+    ],
+)
+def test_metadata_references_preserve_specialization_uses(ext_set, ext_op, known):
+    data = _specialization_module(ext_set=ext_set, ext_op=ext_op)
+    assert read_specialization_uses(data, {0, 1}) == {"K": {0}, "J": known}
 
 
 def test_nested_specialization_composite_needs_every_leaf_for_a_default():

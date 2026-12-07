@@ -271,7 +271,7 @@
       "abicheck/extract/sycl_properties.py": "815073e81585950edb89c7d9db901e934f00cb37d7627cebfb4cea7141f7efdb",
       "abicheck/extract/sycl_runtime_versions.py": "b8e83a8d25f33d53cefdbd88d73900f565009c2ff70b5b00f71b0d3e926bc99d",
       "abicheck/extract/sycl_spirv_arguments.py": "656ecc93fb5dbc2ad672a21ea27e03f7e8e9bc86b34bc457e8459251f16e1839",
-      "abicheck/extract/sycl_spirv_specialization.py": "15ec0a0b19edfec7c195e802d66bf95f9415ec3afc55082188892841e61842d5",
+      "abicheck/extract/sycl_spirv_specialization.py": "2793aaf313c82e3818e3f11bcd463e0a885f8147ab4544d3da018f4cd0beed71",
       "abicheck/extract/sycl_zebin_arguments.py": "fd50298e5f2f36724f7279d4b665f153bffee6fbe7441f0bfb69617b54058b9a",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
@@ -300,9 +300,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "77b7b7cda16d8633794c45430c3ed191808cfba618e63fcd6bbe8254c715fc0e",
+    "fingerprint": "b97ad064315f137e42dd1496bda24376122cc165ad411d236f604b8d6c72b5b7",
     "generation": 137,
-    "reason": "Record kernel-scoped SYCL scalar and composite specialization defaults and preserve DPC++ field and padding boundaries when reading defaults."
+    "reason": "Retain kernel-scoped scalar and composite SYCL specialization defaults across DPC++ field padding and non-semantic SPIR-V metadata."
   },
   "resolver": {
     "files": {
