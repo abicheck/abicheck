@@ -707,6 +707,7 @@ contain 351 grammar heads and 1,889 advertised option spellings.
 | [GCC RTTI and exception handling](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#rtti-and-exception-handling) | 16 → 4 replacements, client runs and stripped ELF comparisons each | Preserve the typeinfo export, its vtable pointer, and the frozen host's exception outcome. |
 | [GCC warning precedence](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#warning-enablement-and-error-promotion) | 20 → 3 replacement attempts | Preserve quiet builds, warning builds, and build rejection, with byte identity across accepted replacements. |
 | [GCC x86-64 calling convention and build data](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#x86-64-calling-convention-and-build-data) | 8 → 2 for the frozen call and stripped ELF, 8 → 4 including build findings | Preserve register routing independently from the outgoing frame flag changes. |
+| [GCC source prefix maps](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#prefix-map-precedence) | 16 → 6 for direct paths, 9 → 4 through a symlink | Preserve the conjunction of the frozen client's `__FILE__` value and the DWARF source path. |
 | Frozen array reads across C17 and C++17 | 288 → 144 executions | Preserve all header comparisons for signedness. |
 
 These domains overlap. Report each denominator separately. Evaluate future

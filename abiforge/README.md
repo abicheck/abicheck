@@ -267,6 +267,32 @@ python -m abiforge.run.machine_abi_options /tmp/machine-abi-joint.json --compact
 python -m abiforge.run.machine_abi_options /tmp/machine-abi-runtime.json --compact-runtime
 ```
 
+### Prefix-map precedence
+
+The path fixture tests all 16 distinct sequences of up to one
+`-ffile-prefix-map`, `-fdebug-prefix-map` and `-fmacro-prefix-map`, each with
+the same matching source prefix and a distinct replacement. A frozen client
+reads the provider's `__FILE__` value. The DWARF oracle reads the path from
+`DW_AT_name` in the compilation unit.
+
+GCC 14.2.0 defers the file and debug options. The file map therefore takes
+precedence for `__FILE__` whenever present. For the DWARF path, the last
+applicable file or debug map wins. This yields six distinct joint outcomes.
+Six independently rebuilt representatives reproduce the paths and the
+`NO_CHANGE` checker verdict across the reference. [GCC deferred options](https://github.com/gcc-mirror/gcc/blob/releases/gcc-14.2.0/gcc/opts-global.cc)
+
+The canonical-path variant supplies the source through a symlink and uses
+the real directory as the map prefix. In the nine builds, GCC applies the
+mapping when `-fcanon-prefix-map` precedes the map option. The four joint
+outcomes need four representatives.
+
+```sh
+python -m abiforge.run.prefix_map_options /tmp/prefix-maps-full.json
+python -m abiforge.run.prefix_map_options /tmp/prefix-maps-compact.json --compact
+python -m abiforge.run.prefix_map_options /tmp/canon-prefix-full.json --canonical
+python -m abiforge.run.prefix_map_options /tmp/canon-prefix-compact.json --canonical --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -289,7 +315,9 @@ spellings stay visible by spelling and help group.
 
 With `--abi-values`, the 1,260-build reference adds `-Wabi=` for 255
 spellings with fixture evidence, 18 terminal queries and 1,616 unresolved
-spellings. Each measurement applies to its fixture and concrete flag values.
+spellings. Adding `--prefix-maps` reports 259 spellings with fixture evidence,
+18 terminal queries and 1,612 unresolved spellings. Each measurement applies
+to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

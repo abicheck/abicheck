@@ -9,6 +9,7 @@ import re
 import tempfile
 from collections import defaultdict
 from collections.abc import Callable, Mapping
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ from abiforge.run.compiler_option_interactions import (
 )
 from abiforge.run.gcc_abi_version_values import replay as replay_abi_values
 from abiforge.run.machine_abi_options import replay as replay_machine_abi
+from abiforge.run.prefix_map_options import replay as replay_prefix_maps
 from abiforge.run.rtti_exception_options import replay as replay_rtti
 from abiforge.run.warning_option_interactions import replay as replay_warnings
 
@@ -155,7 +157,12 @@ def account_for_options(
 
 
 def run_inventory(
-    work: Path, cc: str, archive: Path = _HISTORICAL, *, abi_values: bool = False
+    work: Path,
+    cc: str,
+    archive: Path = _HISTORICAL,
+    *,
+    abi_values: bool = False,
+    prefix_maps: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -168,6 +175,11 @@ def run_inventory(
     campaigns = _CAMPAIGNS.copy()
     if abi_values:
         campaigns["gcc-abi-version-values"] = replay_abi_values
+    if prefix_maps:
+        campaigns["gcc-prefix-maps"] = replay_prefix_maps
+        campaigns["gcc-canonical-prefix-maps"] = partial(
+            replay_prefix_maps, canonical=True
+        )
     for name, replay in campaigns.items():
         receipt = replay(work / name, driver)
         rows = receipt["rows"]
@@ -201,9 +213,16 @@ def main() -> None:
         action="store_true",
         help="include the 1,260-build GCC 14.2.0 ABI-selector reference",
     )
+    parser.add_argument(
+        "--prefix-maps",
+        action="store_true",
+        help="include GCC 14.2.0 path-mapping precedence",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        receipt = run_inventory(Path(tmp), args.cc, abi_values=args.abi_values)
+        receipt = run_inventory(
+            Path(tmp), args.cc, abi_values=args.abi_values, prefix_maps=args.prefix_maps
+        )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
 
