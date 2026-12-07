@@ -178,10 +178,13 @@ def _assert_annotations_rebind(neutral, oracle, exports, producer) -> None:
     rebound = rebind_annotations(neutral, exports, producer)
     for kind in ("functions", "variables"):
         got = {(d.name, d.mangled): d for d in getattr(rebound, kind)}
+        unchanged = {(d.name, d.mangled) for d in getattr(neutral, kind)}
         for want in getattr(oracle, kind):
-            have = got.get((want.name, want.mangled))
-            if have is None:
-                continue
+            key = (want.name, want.mangled)
+            if key not in unchanged:
+                continue  # its spelling moved under B: compared in step 3
+            have = got.get(key)
+            assert have is not None, f"{producer} {kind} {key} missing from rebound"
             for name in _A_FIELDS:
                 assert getattr(have, name, None) == getattr(want, name, None), (
                     f"{producer} {kind} {want.name} {want.mangled} {name}"
