@@ -300,6 +300,23 @@ def execute_and_write_dump_cli_run(
             public_header_dirs=public_header_dirs,
             build_config_explicit=build_config_explicit,
         )
+    _notify_export_resolution(snap, notify)
+
+
+def _notify_export_resolution(snap: Any, notify: Callable[[str], None]) -> None:
+    """Tell the user how much of the export table the public contract
+    placed, with the unresolved exports grouped and hinted
+    (``buildsource.export_resolution``); silent without header provenance."""
+    from ...buildsource.export_resolution import contract_export_resolution
+    from ...report.export_resolution_markdown import export_resolution_lines
+
+    resolution = contract_export_resolution(snap)
+    if resolution is None:
+        return
+    for line in export_resolution_lines(
+        resolution.to_dict(), label="Export resolution"
+    ):
+        notify(line)
 
 
 def execute_and_write_header_only_dump_cli_run(

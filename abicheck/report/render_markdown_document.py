@@ -88,12 +88,6 @@ from collections.abc import Mapping
 from typing import Any
 
 from .call_axis_section import render_call_axis_shadow_from_mapping
-
-# ADR-063 T10: static now that `reporter_markdown.py` no longer imports
-# anything from this module (see this module's own docstring) -- the
-# `_reporter_markdown()` importlib indirection this file used to need is
-# retired; every call site below keeps the same `rm.compute_*(...)` shape
-# it always had, just resolved through this module-level import.
 from .contract_conflicts_markdown import (
     ContractConflictRow,
     ContractConflictsSection,
@@ -108,6 +102,13 @@ from .document import ReportDocument
 from .edge_coverage_section import (
     edge_coverage_section_from_mapping,
 )
+
+# ADR-063 T10: static now that `reporter_markdown.py` no longer imports
+# anything from this module (see this module's own docstring) -- the
+# `_reporter_markdown()` importlib indirection this file used to need is
+# retired; every call site below keeps the same `rm.compute_*(...)` shape
+# it always had, just resolved through this module-level import.
+from .export_resolution_markdown import render_export_resolution_section
 from .kind_rollup import KindRollup, render_kind_rollups
 from .markdown_budget import (
     DEMANGLED_NAME_LIMIT,
@@ -578,6 +579,7 @@ def render_markdown_document(doc: ReportDocument) -> str:
     lines += render_contract_conflicts_section(
         _contract_conflicts_section_from_mapping(d.get("contract_conflicts"))
     )
+    lines += render_export_resolution_section(d.get("export_resolution"))
     lines += render_policy_section(PolicySection(**d["policy"]))
     if d["recommendation"] is not None:
         lines += render_recommendation_section(

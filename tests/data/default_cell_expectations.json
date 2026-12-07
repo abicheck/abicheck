@@ -4577,5 +4577,50 @@
   "verdict_min": "COMPATIBLE_WITH_RISK",
   "verdict_max": "COMPATIBLE_WITH_RISK",
   "observable": true
+ },
+ "public_template_instantiation_dropped|cxx_tmpl": {
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED"
+  ],
+  "any_of": [
+   [
+    "FUNC_REMOVED",
+    "FUNC_REMOVED_ELF_ONLY"
+   ]
+  ],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
+ },
+ "internal_template_instantiation_dropped|cxx_tmpl": {
+  "expected": [],
+  "any_of": [],
+  "verdict_min": "NO_CHANGE",
+  "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
+ },
+ "public_template_member_retyped|cxx_tmpl": {
+  "expected": [
+   "SONAME_BUMP_RECOMMENDED"
+  ],
+  "any_of": [
+   [
+    "FUNC_PARAMS_CHANGED",
+    "FUNC_REMOVED",
+    "FUNC_REMOVED_ELF_ONLY"
+   ]
+  ],
+  "verdict_min": "BREAKING",
+  "verdict_max": null,
+  "observable": true
+ },
+ "undeclared_template_instantiation_added|cxx_tmpl": {
+  "expected": [
+   "UNRESOLVED_EXPORT_RATIO_INCREASED"
+  ],
+  "any_of": [],
+  "verdict_min": "COMPATIBLE",
+  "verdict_max": "COMPATIBLE_WITH_RISK",
+  "observable": true
  }
 }

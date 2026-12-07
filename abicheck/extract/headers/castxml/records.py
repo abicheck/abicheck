@@ -55,6 +55,7 @@ from typing import Any
 from ....model import Fact, RecordType, TypeField
 from ....model.entities import DirectBase
 from ....model.identity import Anonymous, entity_id_for_type
+from ....model.specialization_spelling import split_top_level
 from ....name_classification import strip_anonymous_type_location
 from ..scope_segments import flat_names
 from .abi_fundamental import castxml_type_abi_fact
@@ -75,6 +76,7 @@ from .names import (
 from .record_traits import standard_layout, trivially_copyable
 from .scope import scope_path
 from .specialization import specialization_declared
+from .specialization_names import complete_specialization_leaf
 from .type_resolution import (
     qualified_type_name,
     resolve_cv_restrict,
@@ -167,6 +169,30 @@ def _direct_bases(ctx: CastxmlParserContext, el: Any) -> Fact[tuple[DirectBase, 
     return Fact.present(tuple(bases)) if bases else Fact.not_collected()
 
 
+def _record_leaf(
+    ctx: CastxmlParserContext, el: Any, name: str, qualified_name: str | None = None
+) -> str:
+    """The record's bare leaf as clang spells it (defaulted template
+    arguments included): ``RecordType.name`` and every base reference."""
+    if qualified_name is None:
+        qualified_name = qualified_type_name(ctx, el, leaf_name=name)
+    return (
+        split_top_level(qualified_name, "::")[-1]
+        if qualified_name
+        else complete_specialization_leaf(ctx, [], name)
+    )
+
+
+def _base_name(ctx: CastxmlParserContext, type_id: str) -> str:
+    """A ``<Base>``'s reference, spelled as the base record names itself."""
+    target = ctx.resolve(type_id)
+    if target is not None and target.tag in ("Struct", "Class", "Union"):
+        leaf = strip_anonymous_type_location(target.get("name", ""))
+        if leaf:
+            return _record_leaf(ctx, target, leaf)
+    return type_name(ctx, type_id)
+
+
 def build_record_type(
     ctx: CastxmlParserContext, el: Any, override_name: str | None = None
 ) -> RecordType:
@@ -176,7 +202,7 @@ def build_record_type(
 
     def _base_names(*, virtual: bool) -> list[str]:
         return [
-            type_name(ctx, b.get("type", ""))
+            _base_name(ctx, b.get("type", ""))
             for b in el
             if b.tag == "Base" and (b.get("virtual") == "1") == virtual
         ]
@@ -197,7 +223,7 @@ def build_record_type(
                 base_access = None
                 break
             assert base_access is not None
-            base_access[type_name(ctx, b.get("type", ""))] = acc
+            base_access[_base_name(ctx, b.get("type", ""))] = acc
     base_access_fact = (
         Fact.not_collected() if base_access is None else Fact.present(base_access)
     )
@@ -210,7 +236,7 @@ def build_record_type(
             if b.tag == "Base" and b.get("virtual") != "1":
                 off = optional_int_attr(b, "offset")
                 if off is not None:
-                    base_offsets[type_name(ctx, b.get("type", ""))] = off * 8
+                    base_offsets[_base_name(ctx, b.get("type", ""))] = off * 8
     # data_size_bits is the Itanium dsize derived from POD-for-layout and the member/base offsets (data_size.py), None where a fact it needs is unknown. is_standard_layout is derived from the C++ rules over the fields, access specifiers, bases and virtual members CastXML emits, tri-state (record_traits.py); "not polymorphic and no virtual bases" alone is still not used as a standard-layout signal (a mixed-access class is non-standard-layout whatever its vtable). is_trivially_copyable is derived from the special members CastXML emits, tri-state (record_traits.py).
     standard = standard_layout(ctx, el)  # None for an incomplete record
     dsize = None if is_opaque else data_size_bits(ctx, el)
@@ -231,6 +257,8 @@ def build_record_type(
     # case is a known, accepted imprecision, the same class of trade-off
     # AGENTS.md's own "Known gaps" entries already document elsewhere.
     qualified_name = qualified_type_name(ctx, el, leaf_name=name)
+    # The leaf as clang spells it (defaulted template arguments included).
+    name = _record_leaf(ctx, el, name, qualified_name)
     return RecordType(
         name=name,
         kind=el.tag.lower(),

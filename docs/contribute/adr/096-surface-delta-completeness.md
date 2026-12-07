@@ -33,9 +33,11 @@ Method, Task>`, `descriptor_base<Task>` and their accessors (about 167 class
 templates and ~1,500 `get_`/`set_` members in the public headers) are not in
 the snapshot at all. A change there is invisible to the structural diff as
 well as to the detectors, so D1 alone cannot catch it. D6 below addresses
-this: the residual is only as complete as the snapshot. Related open gap:
-[an exported instantiation of a public class template is not in the public
-contract](../known-gaps/an-exported-instantiation-of-a-public-class-template-is-not-in-the-public-contract.md).
+this: the residual is only as complete as the snapshot. A related gap, an
+exported instantiation of a public class template missing from the public
+contract, was closed by [ADR-049's 2026-12-06
+amendment](049-contract-relevance-and-compatibility-configuration.md)
+([archive](../archive/known-gaps-closed.md)).
 
 ## Decision
 

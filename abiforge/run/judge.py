@@ -68,6 +68,7 @@ def judge_cell(
         disclosed=judgement.disclosed,
         evidence=config.evidence_set.atoms,
         findings=judgement.findings,
+        unresolved_exports=judgement.unresolved_exports,
     )
     known = (
         known_mismatch(op.name, seed.name, config) if reconciled.is_mismatch else None

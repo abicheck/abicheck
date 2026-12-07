@@ -20,7 +20,7 @@ variable's type, or a kept type's own field or base. See the
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Container, Mapping, Sequence, Set as AbstractSet
+from collections.abc import Container, Iterable, Mapping, Sequence, Set as AbstractSet
 
 from ...compare.spelling_pattern import (
     compile_spelling_pattern,
@@ -29,6 +29,10 @@ from ...compare.spelling_pattern import (
 )
 from ...model import EnumType, Function, RecordType, Variable
 from ...model.namespace_spelling import namespace_suffix_spellings
+from ...model.specialization_spelling import (
+    canonical_specialization_spelling,
+    specialized_template,
+)
 from ...type_reachability_spelling import stripped_signature_spelling
 
 
@@ -151,7 +155,11 @@ _TAG_KEYWORDS = frozenset({"struct", "class", "union", "enum"})
 
 
 def kept_identifier_set(names: set[str], qualified_names: set[str]) -> set[str]:
-    return names | qualified_names
+    """The kept spellings, each also in its canonical specialization
+    spelling, so DWARF's ``Box<double, Hold<double> >`` meets a header
+    backend's ``Box<double, Hold<double>>``."""
+    kept = names | qualified_names
+    return kept | {canonical_specialization_spelling(n) for n in kept}
 
 
 def _elaborated_tag_keywords(record_or_enum: RecordType | EnumType) -> frozenset[str]:
@@ -756,4 +764,18 @@ def name_matches(name: str, kept_identifiers: Container[str]) -> bool:
     conservative "only drop what's confidently identified" bias the rest
     of this module already uses.
     """
-    return name in kept_identifiers
+    return (
+        name in kept_identifiers
+        or canonical_specialization_spelling(name) in kept_identifiers
+    )
+
+
+def public_template_specializations(
+    debug_names: Iterable[str], templates: Container[str]
+) -> set[str]:
+    """The *debug_names* that specialize one of *templates* (the public
+    headers' class templates, fully qualified): a header backend records
+    only the pattern (clang's ``Box``) or its own elision of the
+    specialization, while DWARF names each instantiation. Matched by the
+    template's exact qualified spelling, never a bare tail."""
+    return {n for n in debug_names if specialized_template(n) in templates}

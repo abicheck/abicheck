@@ -112,8 +112,7 @@ class AbiSnapshot:
     # recovered from a `.pyi` type stub (G23). Keyword-only (like ``kabi``) so
     # inserting it among the optional metadata fields cannot shift the positional
     # slot of ``enums``/``typedefs``/… for callers that build snapshots
-    # positionally. None when no stub was found — the C-ABI/export view can't see
-    # this surface, so it's a separate check.
+    # positionally. None when no stub was found (a separate check).
     numpy_capi: NumPyCapiSurface | None = field(
         default=None, kw_only=True
     )  # NumPy C-API consumption (_ARRAY_API/_UFUNC_API, NPY_TARGET_VERSION)
@@ -188,6 +187,7 @@ class AbiSnapshot:
     lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
     lambda_call_kinds: dict[str, str] | None = field(default=None, kw_only=True)
     class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
+    class_template_defined: dict[str, bool] | None = field(default=None, kw_only=True)
     cxx_template_defaults: dict[str, TemplateDefaults] | None = field(
         default=None, kw_only=True
     )

@@ -535,6 +535,7 @@ UNVERIFIED = frozenset(
         "union_field_added",
         "union_field_removed",
         "unnamed_type_in_public_abi",
+        "unresolved_export_ratio_increased",
         "unspecified_return_now_named",
         "unversioned_exported_symbol",
         "used_reserved_field",

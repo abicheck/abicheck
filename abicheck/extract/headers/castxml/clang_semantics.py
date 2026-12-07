@@ -82,7 +82,7 @@ class CastxmlClangSemantics:
         variable_alignment: dict[str, int] | None = None,
         record_call_traits: dict[str, bool] | None = None,
         constexpr: dict[str, bool] | None = None,
-        class_template_arities: list[tuple[str, int, str]] | None = None,
+        class_template_arities: list[tuple[str, int, str, bool]] | None = None,
         pack_index_values: dict[str, str] | None = None,
         enum_using_rows: EnumUsingRows | None = None,
         designator_orders: dict[str, list[str]] | None = None,
@@ -289,7 +289,7 @@ _Sidecar = tuple[
     dict[str, int],
     dict[str, bool],
     dict[str, bool],
-    list[tuple[str, int, str]],
+    list[tuple[str, int, str, bool]],
     dict[str, str],
     EnumUsingRows | None,
     dict[str, list[str]],
@@ -355,11 +355,12 @@ def valid_semantics_sidecar(payload: Any) -> _Sidecar | None:
     arities = payload.get("class_template_arities")
     if not isinstance(arities, list) or not all(
         isinstance(row, list)
-        and len(row) == 3
+        and len(row) == 4
         and isinstance(row[0], str)
         and type(row[1]) is int
         and row[1] >= 0
         and isinstance(row[2], str)
+        and type(row[3]) is bool
         for row in arities
     ):
         return None

@@ -473,6 +473,7 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
                 "public_not_exported",
                 "public_typedef_target_changed",
                 "unversioned_exported_symbol",
+                "unresolved_export_ratio_increased",
             }
         ),
     ),

@@ -55,6 +55,7 @@ from .headers.backend_plan import BackendPlan, ast_frontend_pin
 from .headers.backend_protocol import HeaderParseRequest
 from .headers.castxml.backend import CastxmlRunError
 from .headers.castxml_fallback import _castxml_fallback_reason
+from .public_include_roots import public_include_roots
 
 if TYPE_CHECKING:
     from ..dumper_clang import _ClangAstParser
@@ -262,6 +263,18 @@ def header_ast_parser(
     forwarded unchanged to the selected backend.
     """
     effective = _resolve_effective_ast_backend(backend, frontend_context)
+    # The parse-time public set must match the one apply_provenance uses:
+    # an -I root owning a declared public header is a public directory.
+    public_dir_paths = [
+        *public_dir_paths,
+        *(
+            root
+            for root in public_include_roots(
+                public_header_paths, public_dir_paths, extra_includes
+            )
+            if root not in public_dir_paths
+        ),
+    ]
 
     request = HeaderParseRequest(
         headers=headers,

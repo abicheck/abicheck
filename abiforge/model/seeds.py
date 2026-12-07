@@ -20,6 +20,12 @@ from dataclasses import dataclass
 
 from abiforge.model.linux_map_seed import ROLES as MAP_ROLES
 from abiforge.model.probes import PROBE_ROLES
+from abiforge.model.template_seed import (
+    EXTRA_FILES as TMPL_EXTRA_FILES,
+    HEADER as TMPL_HEADER,
+    ROLES as TMPL_ROLES,
+    SOURCE as TMPL_SOURCE,
+)
 
 # (header_text, source_text). "" means "no such line in this file".
 RoleText = tuple[str, str]
@@ -67,6 +73,11 @@ class Seed:
     # ``.cpp``) compiled into the same library. A header takes each role's
     # header text, a translation unit its source text.
     extra_files: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    # The dump is given the library directory as a literal include root
+    # (``abicheck dump -H edit_seed.h -I DIR``), so the headers the umbrella
+    # reaches under it are public. Otherwise the directory is compile context
+    # only (``--gcc-options -IDIR``), and a header beside the -H file is not.
+    include_root: bool = False
 
     @property
     def extra_sources(self) -> tuple[str, ...]:
@@ -1896,6 +1907,20 @@ SYCL_QUEUE_SEED = Seed(
 )
 
 
+# Explicit class-template instantiations behind an umbrella header
+# (``abiforge.model.template_seed``; ``abiforge.operators.templates``).
+TMPL_SEED = Seed(
+    name="cxx_tmpl",
+    lang="c++",
+    header_template=TMPL_HEADER,
+    source_template=TMPL_SOURCE,
+    roles=TMPL_ROLES,
+    gate_role="tm.gate",
+    extra_files=TMPL_EXTRA_FILES,
+    include_root=True,
+)
+
+
 SEEDS: tuple[Seed, ...] = (
     C_SEED,
     CXX_SEED,
@@ -1913,5 +1938,6 @@ SEEDS: tuple[Seed, ...] = (
     MAP_SEED,
     SYCL_RT_SEED,
     SYCL_QUEUE_SEED,
+    TMPL_SEED,
 )
 SEED_BY_NAME: dict[str, Seed] = {s.name: s for s in SEEDS}

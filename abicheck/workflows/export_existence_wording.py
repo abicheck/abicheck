@@ -62,6 +62,7 @@ from ..model.cxx_artifact_symbols import (
     cxx_class_artifact_kind,
 )
 from ..model.owner_recovery import itanium_class_metadata_owner
+from ..policy.admitted_templates import admitted_template_map
 
 __all__ = ["EXISTENCE_KINDS", "describe_export_existence", "existence_description"]
 
@@ -171,7 +172,10 @@ def describe_export_existence(
         exported = exports[id(side)]
         if exported is None:
             continue
-        decision = account_export(change.symbol, accounting_context(side, exported))
+        decision = account_export(
+            change.symbol,
+            accounting_context(side, exported, admitted_template_map(side)),
+        )
         description = existence_description(
             change, decision, from_headers=side.from_headers
         )

@@ -93,6 +93,10 @@ D = "same_content.memo"
 L = "capture_source.memo"  # tests/test_checkout_stable_hashing.py
 _NEEDS_L5 = "UNCOVERED: L3-L5 build-source graph extraction (needs a compile database + clang); no in-process fixture reaches it"
 COVERAGE: dict[str, str] = {
+    "abicheck.compare.instantiation_replacement::memoized::_parsed": "UNCOVERED: one mangled name's entity-name parse shared by the signature and name-key reads; no cell pairs a changed instantiation. Pinned by tests/test_instantiation_replacement.py (hand-written Itanium oracle)",
+    "abicheck.compare.instantiation_replacement::memoized::_name_key": "UNCOVERED: a pure parse of one mangled name's name encoding, counted once per symbol by pairing and by diff_templates; no cell pairs a changed instantiation. Pinned by tests/test_instantiation_replacement.py (hand-written Itanium oracle)",
+    "abicheck.compare.instantiation_replacement::memoized::instantiation_signature": "UNCOVERED: a pure parse of one mangled name, the same symbol read by pairing and by diff_templates; no cell pairs a changed instantiation. Pinned by tests/test_instantiation_replacement.py (hand-written Itanium oracle)",
+    "abicheck.compare.overload_set_key::memoized::overload_set_key": "UNCOVERED: a pure spelling key of one qualified name; no cell reroutes an overload set. Pinned by tests/test_overload_set_key.py (hand-written scope table and spelling permutations)",
     "abicheck.storage.json_strings::memoized::parse_document.shared": "UNCOVERED: H5 CLI cells use balanced; low-memory string pooling has generated stdlib-JSON equivalence, mutable-ownership and reference-bypass guards in tests/test_performance_boundaries.py",
     # ---- memoized functions ----
     "abicheck.storage.code_identity::memoized::abicheck_code_fingerprint": B,
@@ -229,9 +233,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.extract.unparseable_header_fallback::pool::_probe_remaining->BudgetedExecutor": "UNCOVERED: parallel half-probes of an unparseable-header run; reference parity (exclusions == one-header-per-round loop) is held by tests/test_unparseable_header_round_bounds.py with a mocked frontend",
     "abicheck.extract.unparseable_header_fallback::pool::_confirm_in_context->BudgetedExecutor": "UNCOVERED: in-context re-check of probe-blamed headers; reference parity is held by tests/test_unparseable_header_round_bounds.py with a mocked frontend",
     "abicheck.extract.headers.manifest::pool::_run_tu_fragments->BudgetedExecutor": "UNCOVERED: per-TU pool of a --dump-manifest dump; needs a manifest + castxml",
-    # The one pool behind the environment-matrix probes and, since #1425,
-    # every L5 clang graph pass (buildsource/l5_ast_pass.run_ast_passes) --
-    # it replaced the six per-extractor ``extract_from_build`` pools.
+    # The environment-matrix probe pool; since #1425 also every L5 clang graph pass.
     "abicheck.parallel_probe::pool::run_parallel_probes->BudgetedExecutor": "UNCOVERED: environment-matrix probes (--probe-matrix) and the shared L5 clang AST passes; needs a probe matrix or a compile database + clang",
     "abicheck.workflows.dump.header_graph_prefetch::pool::prefetch_header_graph_ast->BudgetedExecutor": _NEEDS_L5,
     "abicheck.model.target_isa::memoized::parse_producer_target_isa": "UNCOVERED: pure parse of a producer string or note tokens; no reference-mode bypass cell applies. Equivalence is pinned by tests/unit/extract/test_target_isa_producer.py hand-written oracles",
@@ -490,8 +492,7 @@ def _memo_cell(
     if cache_root is not None:
         DiskCacheSpy().install(monkeypatch, cache_root("reference"))
     reference = _run(*args)
-    # Engagement: optimized run hit real caches; reference run never touched
-    # one, and called through every bypass this cell claims in COVERAGE.
+    # Optimized run hit real caches; reference run hit none and took every claimed bypass.
     assert optimized_hits > 0
     assert all(h + m == 0 for h, m in cache_info_totals(objs).values()), (
         "a real functools cache was consulted in reference mode"
@@ -524,8 +525,7 @@ def test_single_pair_memo_bypass_matches_default(
     ref = ReferenceMode()
     ref.install(monkeypatch, _memo_sites())
     reference = _run(*args)
-    # The single-pair path shares the release cell's memos; reference mode
-    # must have bypassed at least the comparison-scoped ones.
+    # Single-pair path shares the release memos; reference mode bypasses the comparison-scoped ones.
     assert ref.calls.get("abicheck.model.comparison_memo::scoped_cache::_MEMO")
     _assert_same(optimized, reference, "single_pair.memo")
 

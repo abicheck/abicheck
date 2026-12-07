@@ -362,6 +362,8 @@ ROLE_CONSTRUCT: dict[str, str] = {
     "vr": "variable",
     "td": "typedef",
     "tp": "template",
+    # cxx_tmpl (abiforge.operators.templates)
+    "tm": "template",
     # cxx_src (abiforge.operators.source_evidence)
     "src.macro": "header_constant",
     "src.inl": "inline_function",
@@ -392,6 +394,7 @@ GATE_ROLES = frozenset(
         "dl.gate",
         "sy.gate",
         "sq.gate",
+        "tm.gate",
     }
 )
 

@@ -173,3 +173,23 @@ def test_language_follows_the_shared_rule_unless_configured(
     request = HeaderParseRequest(headers=[header], extra_includes=[], lang=lang)
     gcc_backend.GccBackend().parse(request)
     assert seen == [expected]
+
+
+@pytest.mark.parametrize(("lang", "language"), [("cpp", "c++"), ("c", "c")])
+def test_every_projected_scope_is_confirmed(
+    tmp_path: Path, lang: str, language: str
+) -> None:
+    """The plugin reports every enclosing scope, so each record's and enum's
+    qualified name is a confirmed fact -- for a global one too (``None``).
+    Unconfirmed, a global public-header record was never a public-surface
+    seed under the GCC backend, unlike castxml and clang, and a template
+    instantiation over it (``Box<W>``) lost its class artifacts' contract."""
+    header = _header(tmp_path, lang)
+    fields = project(_rows(lang, header), header, language=language)
+    entities = [*fields.types, *fields.enums]
+    assert entities
+    for e in entities:
+        fact = e.qualified_name_fact
+        assert fact is not None and fact.status is FactStatus.PRESENT, e.name
+        expected = e.name if "::" in e.name else None
+        assert fact.value == expected == e.qualified_name, e.name

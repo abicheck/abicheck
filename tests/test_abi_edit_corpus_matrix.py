@@ -78,6 +78,7 @@ from abiforge.run.tiers import (
     KIND_REACH_PR,
     SOURCE_EVIDENCE_PR,
     STRIPPED_HEADERS,
+    TEMPLATES_PR,
     Cell,
     pairwise,
     pr_cells,
@@ -714,6 +715,7 @@ def test_pr_tier_guards_every_axis() -> None:
         + len(CXX_L2_PR)
         + len(FRAGMENTS_PR)
         + len(DIALECT_PR)
+        + len(TEMPLATES_PR)
     )
     # Four stripped {B,H} guards (C and C++, gcc and clang: the primary
     # configuration is an axis value of its own) sit on top of the 20, and

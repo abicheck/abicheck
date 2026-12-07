@@ -234,7 +234,7 @@ def test_the_verdict_is_computed_from_the_build_alone(
     monkeypatch.setattr(cells, "unavailable", lambda c: None)
     monkeypatch.setattr(cells, "capability_gap", lambda op, c: None)
 
-    def answer(old: Built, new: Built) -> Judgement:
+    def answer(old: Built, new: Built, contract: str | None = None) -> Judgement:
         seen.append((old.dir, new.dir))
         return Judgement("BREAKING", frozenset({"TYPE_SIZE_CHANGED"}), frozenset(), ())
 

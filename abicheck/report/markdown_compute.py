@@ -348,6 +348,7 @@ def build_markdown_document(
         "confidence": _opt_asdict(compute_confidence_section(result)),
         "edge_coverage": _opt_asdict(compute_edge_coverage_section(result)),
         "contract_conflicts": _opt_asdict(compute_contract_conflicts_section(result)),
+        "export_resolution": result.export_resolution,
         "policy": asdict(compute_policy_section(result, today=resolved_today)),
         "recommendation": (
             asdict(compute_recommendation_section(result))

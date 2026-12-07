@@ -907,10 +907,8 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             ),
             KnownGap(
                 description=(
-                    "castxml elides defaulted template arguments and inline "
-                    "namespaces from record names; the clang backend records only "
-                    "explicitly instantiated specializations (BACKEND_EXCEPTIONS "
-                    "in the catalog harness)."
+                    "The clang backend records only explicitly instantiated "
+                    "specializations (BACKEND_EXCEPTIONS in the catalog harness)."
                 ),
                 reference="docs/contribute/known-gaps.md",
             ),

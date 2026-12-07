@@ -60,6 +60,7 @@ def snapshot(
     build_info: Path | None = None,
     sources: Path | None = None,
     follow_deps: bool = False,
+    include_roots: Sequence[Path] = (),
 ) -> AbiSnapshot:
     """abicheck's snapshot of one built library, made the way users get it.
 
@@ -71,6 +72,8 @@ def snapshot(
     --sources`` runs, which embeds the source facts. *follow_deps* resolves
     the library's DT_NEEDED closure as ``abicheck dump --follow-deps`` does,
     searching the library's own directory (where the harness puts it).
+    *include_roots* are given as ``abicheck dump -I`` gives them: include
+    search roots that the public set may own (``Seed.include_root``).
     """
     snap = _snapshot(
         so,
@@ -82,6 +85,7 @@ def snapshot(
         build_info,
         sources,
         compiler=compiler,
+        include_roots=list(include_roots),
     )
     if snap.sycl is None:
         # The public dump attaches the SYCL runtime inventory around the
@@ -125,6 +129,7 @@ def _snapshot(
     sources: Path | None,
     *,
     compiler: str | None,
+    include_roots: list[Path],
 ) -> AbiSnapshot:
     from abicheck.compile_context import CompileContext
     from abicheck.dumper import dump
@@ -185,6 +190,8 @@ def _snapshot(
             # and without it the cross-source checks (public-not-exported,
             # exported-not-public) never run.
             public_headers=headers or None,
+            extra_includes=include_roots or None,
+            public_include_search_dirs=include_roots or None,
         )
         if headers and backend == "clang":
             # The public dump workflow (``abicheck dump``/``compare``) enriches
@@ -211,7 +218,12 @@ def _snapshot(
         # fact and its gained export reads as a plain addition. Mirror it.
         from abicheck.workflows.snapshot_factory import finish_provenance
 
-        snap = finish_provenance(snap, headers, None)
+        snap = finish_provenance(
+            snap,
+            headers,
+            None,
+            include_search_dirs=include_roots or None,
+        )
     return snap
 
 
@@ -223,9 +235,12 @@ def _projected(old: AbiSnapshot, new: AbiSnapshot) -> tuple[AbiSnapshot, AbiSnap
     return project_pair_to_depth(old, new, common_evidence_depth(old, new))
 
 
-def _judge(old: AbiSnapshot, new: AbiSnapshot) -> DiffResult:
+def _judge(
+    old: AbiSnapshot, new: AbiSnapshot, contract: str | None = None
+) -> DiffResult:
     """abicheck's own result for projected operands; raises ``AbicheckError`` on
-    refusal, which the callers decide on."""
+    refusal, which the callers decide on. *contract* (``public``) judges as
+    ``abicheck compare --contract <contract>`` does."""
     from abicheck.checker import compare
 
     # ``abicheck compare`` always runs the pattern-verdict pass (ADR-068
@@ -235,6 +250,14 @@ def _judge(old: AbiSnapshot, new: AbiSnapshot) -> DiffResult:
     # OPAQUE_INVARIANT_BROKEN and every newly-introduced anti-pattern
     # finding can never be reported, whatever the snapshots say.
     extra = _build_data_changes(old, new)
+    if contract is not None:
+        # ``--contract`` runs through the CLI's own chokepoint, which resolves
+        # each side's public surface and evaluates the contract.
+        from abicheck.workflows.compare_policy import compare_snapshots
+
+        return compare_snapshots(
+            old, new, extra_changes=extra or None, contract_mode=contract
+        )
     if extra is None:
         return compare(old, new, pattern_verdicts=True)
     # A pair carrying L3-L5 evidence is compared through the
@@ -247,7 +270,9 @@ def _judge(old: AbiSnapshot, new: AbiSnapshot) -> DiffResult:
     return compare_snapshots(old, new, extra_changes=extra)
 
 
-def _judge_pair(old: AbiSnapshot, new: AbiSnapshot) -> Judgement:
+def _judge_pair(
+    old: AbiSnapshot, new: AbiSnapshot, contract: str | None = None
+) -> Judgement:
     """abicheck's judgement of an old/new pair: its verdict, the kinds it reports,
     the kinds whose ADR-084 downgrade is disclosed, and each finding with the
     entity it is attributed to.
@@ -260,7 +285,7 @@ def _judge_pair(old: AbiSnapshot, new: AbiSnapshot) -> Judgement:
 
     old, new = _projected(old, new)
     try:
-        result = _judge(old, new)
+        result = _judge(old, new, contract)
     except AbicheckError as exc:
         return Judgement(REFUSED, frozenset({type(exc).__name__}), frozenset(), ())
     kinds = frozenset(ch.kind.name for ch in result.changes)
@@ -269,24 +294,41 @@ def _judge_pair(old: AbiSnapshot, new: AbiSnapshot) -> Judgement:
         for ch in result.changes
         if ch.modulation_rule == BINARY_GATE_RULE_ID
     )
-    return Judgement(result.verdict.name, kinds, disclosed, _findings(result))
+    return Judgement(
+        result.verdict.name,
+        kinds,
+        disclosed,
+        _findings(result, contract is not None),
+        _unresolved_exports(result),
+    )
+
+
+def _unresolved_exports(result: DiffResult) -> int | None:
+    """The larger side's count of exports its contract could not place
+    (the report's ``export_resolution``), or None when neither side has one."""
+    sides = (result.export_resolution or {}).values()
+    counts = [int(side["unresolved"]) for side in sides if side]
+    return max(counts) if counts else None
 
 
 class AbicheckChecker:
     """The abicheck adapter, as abiforge's ``Checker`` protocol."""
 
-    def judge(self, old: AbiSnapshot, new: AbiSnapshot) -> Judgement:
-        return _judge_pair(old, new)
+    def judge(
+        self, old: AbiSnapshot, new: AbiSnapshot, *, contract: str | None = None
+    ) -> Judgement:
+        return _judge_pair(old, new, contract)
 
 
 #: The one abicheck adapter instance the harness and the run modules judge with.
 CHECKER: Checker[AbiSnapshot] = AbicheckChecker()
 
 
-def _findings(result: DiffResult) -> tuple[Finding, ...]:
+def _findings(result: DiffResult, contract: bool = False) -> tuple[Finding, ...]:
     """Each reported change as a structured ``Finding``: kind, the entity it is
     attributed to (the change's symbol and resolved qualified name) and the
-    verdict category it contributes, read from the typed result."""
+    verdict category it contributes, read from the typed result; judged
+    under a contract (*contract*), also its contract relevance."""
     from abicheck.checker_policy import (
         API_BREAK_KINDS,
         BREAKING_KINDS,
@@ -311,9 +353,15 @@ def _findings(result: DiffResult) -> tuple[Finding, ...]:
             old_value=None if ch.old_value is None else str(ch.old_value),
             new_value=None if ch.new_value is None else str(ch.new_value),
             affected_symbols=tuple(ch.affected_symbols or ()),
+            contract_relevance=_relevance(ch) if contract else None,
         )
         for ch in result.changes
     )
+
+
+def _relevance(change: Change) -> str | None:
+    relevance = getattr(change, "contract_relevance", None)
+    return None if relevance is None else str(getattr(relevance, "value", relevance))
 
 
 def answer(old: AbiSnapshot, new: AbiSnapshot) -> tuple[str, frozenset[str]]:

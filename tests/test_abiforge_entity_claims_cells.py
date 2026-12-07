@@ -36,13 +36,14 @@ def _toolchain():
 def _run(op: str, seed: str, tmp: Path, inject: tuple[Finding, ...] = ()):
     real = cells.abicheck_judgement
 
-    def judged(old, new):
-        j = real(old, new)
+    def judged(old, new, contract=None):
+        j = real(old, new, contract)
         return Judgement(
             j.verdict,
             j.kinds | {f.kind for f in inject},
             j.disclosed,
             j.findings + inject,
+            j.unresolved_exports,
         )
 
     cells.abicheck_judgement = judged

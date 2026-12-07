@@ -612,4 +612,9 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
     ),
     ("MODULE_REEXPORT_REMOVED", "module_reexport_removed", None),
     ("MODULE_REEXPORT_ADDED", "module_reexport_added", None),
+    (
+        "UNRESOLVED_EXPORT_RATIO_INCREASED",
+        "unresolved_export_ratio_increased",
+        "share of exports the parsed public headers do not let the contract place rose (export_resolution)",
+    ),
 )

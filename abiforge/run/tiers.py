@@ -264,6 +264,20 @@ DIALECT_PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
     ("dialect_cxx20_char8_t_parameter", "cxx_dialect", "gcc", {}),
 )
 
+#: The PR tier's public-contract guards (``abiforge.operators.templates``):
+#: an umbrella header over explicit class-template instantiations, judged
+#: under ``--contract public`` on each header backend, so the export
+#: placement (and every export resolving) holds whichever parser ran.
+TEMPLATES_PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
+    ("public_template_instantiation_dropped", "cxx_tmpl", "gcc", {}),
+    (
+        "undeclared_template_instantiation_added",
+        "cxx_tmpl",
+        "clang",
+        {"header_backend": "clang"},
+    ),
+)
+
 # (op, seed, producer family, config changes). One guard per axis.
 _PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
     ("struct_append_field", "c_core", "gcc", {}),
@@ -317,6 +331,7 @@ _PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
     *FRAGMENTS_PR,
     *CXX_L2_PR,
     *DIALECT_PR,
+    *TEMPLATES_PR,
 )
 
 

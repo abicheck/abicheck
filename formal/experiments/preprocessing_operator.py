@@ -122,9 +122,11 @@ def check_pair(
         expected.append((kind, SYMBOL, relevance))
         if new[1]:
             verdict = "COMPATIBLE_WITH_RISK"
-            expected.append(
-                ("undocumented_export_ratio_increased", "<surface>", "NOT_APPLICABLE")
-            )
+            # an undeclared export is also one the contract cannot place
+            expected += [
+                ("undocumented_export_ratio_increased", "<surface>", "NOT_APPLICABLE"),
+                ("unresolved_export_ratio_increased", "<surface>", "NOT_APPLICABLE"),
+            ]
     elif new[1]:
         expected.append(("exported_not_public", SYMBOL, "NOT_APPLICABLE"))
     rows = [(c.kind.value, c.symbol, c.contract_relevance) for c in result.changes]

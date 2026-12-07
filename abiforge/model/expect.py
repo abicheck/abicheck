@@ -95,6 +95,9 @@ class Expectation:
     # structured findings; an operator without them keeps the kind-set
     # judgement above unchanged.
     assertions: tuple[FindingAssertion, ...] = ()
+    # Every export must resolve against the contract (``EditOp.resolved_exports``):
+    # judged only when the checker states an unresolved-export count.
+    resolved_exports: bool = False
 
     @property
     def benign(self) -> bool:
@@ -121,11 +124,14 @@ class Expectation:
         verdict: str,
         kinds: frozenset[str],
         findings: tuple[Finding, ...] | None = None,
+        unresolved_exports: int | None = None,
     ) -> list[str]:
         """How an abicheck answer departs from this expectation.
 
         *findings* (each kind with the entity it is attributed to) lets the
         ``claims`` be judged; without them only kinds and verdict are.
+        *unresolved_exports* (the checker's count of exports it could not
+        place in the contract) judges ``resolved_exports``.
         """
         if verdict == "REFUSED":
             return [f"abicheck refused to compare ({', '.join(sorted(kinds))})"]
@@ -151,6 +157,11 @@ class Expectation:
         if findings is not None:
             for assertion in self.assertions:
                 out.extend(assertion.judge(findings).problems)
+        if self.resolved_exports and unresolved_exports:
+            out.append(
+                f"{unresolved_exports} exports left unresolved: the headers "
+                "declare every exported entity, so each must be placed"
+            )
         return out
 
 
@@ -469,6 +480,7 @@ def reconcile(
     disclosed: frozenset[str] = frozenset(),
     evidence: frozenset[str] | None = None,
     findings: tuple[Finding, ...] | None = None,
+    unresolved_exports: int | None = None,
 ) -> Reconciled:
     """Classify one cell against the execution oracle.
 
@@ -478,7 +490,7 @@ def reconcile(
     """
     if verdict == "REFUSED":
         return Reconciled("refused", tuple(exp.problems(verdict, kinds)))
-    problems = tuple(exp.problems(verdict, kinds, findings))
+    problems = tuple(exp.problems(verdict, kinds, findings, unresolved_exports))
     rank = VERDICT_RANK[verdict]
     broke = exec_truth.available and (
         exec_truth.binary_break or exec_truth.source_break

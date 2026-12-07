@@ -548,6 +548,8 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.PUBLIC_SURFACE_GREW,
     ChangeKind.PUBLIC_SURFACE_SHRANK,
     ChangeKind.UNDOCUMENTED_EXPORT_RATIO_INCREASED,
+    # tests/test_export_resolution.py
+    ChangeKind.UNRESOLVED_EXPORT_RATIO_INCREASED,
     # Coverage extension (loader/PE/Mach-O/language) — exercised in
     # tests/test_coverage_extension_{elf,pe,macho,lang}.py.
     ChangeKind.IMPORTED_SYMBOL_ADDED,

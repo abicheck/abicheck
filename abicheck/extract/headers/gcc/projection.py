@@ -243,6 +243,9 @@ def project(
             types[name] = RecordType(
                 name=name,
                 qualified_name=name if "::" in name else None,
+                # The plugin reports every scope, so the spelling is confirmed
+                # (a global record's qualified name is its bare name).
+                qualified_name_fact=Fact.present(name if "::" in name else None),
                 kind="union"
                 if r["kind"] == "union_type"
                 else r.get("record_kind", "struct"),
@@ -299,6 +302,9 @@ def project(
             enums[name] = EnumType(
                 name=name,
                 qualified_name=name if "::" in name else None,
+                # The plugin reports every scope, so the spelling is confirmed
+                # (a global record's qualified name is its bare name).
+                qualified_name_fact=Fact.present(name if "::" in name else None),
                 members=[EnumMember(m["name"], m["value"]) for m in r["members"]],
                 is_scoped=r.get("scoped"),
                 deprecated=r.get("deprecated"),

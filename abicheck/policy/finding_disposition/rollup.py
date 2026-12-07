@@ -102,6 +102,7 @@ def dispose_surface_metric_rollups(
         new_public_type_names=None
         if new_public_entity_ids is not None
         else PublicSurfaceQuery.public_type_names(new, public_surfaces),
+        public_surfaces=public_surfaces,
     )
     return dispose_surface_rollups(
         rollups,

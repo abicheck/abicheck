@@ -86,6 +86,7 @@ __all__ = [
     "CXX_DESIGNATOR_ORDERS",
     "CXX_DIRECT_BASES",
     "CXX_TEMPLATE_DEFAULTS",
+    "CLASS_TEMPLATE_DEFINED",
     "CLASS_TEMPLATE_MIN_ARGS",
     "CXX_CONCEPT_HEADER_SCAN",
     "EXPORT_READ",
@@ -567,6 +568,31 @@ CLASS_TEMPLATE_MIN_ARGS: ExtensionFact[dict[str, int]] = ExtensionFact(
 )
 
 
+def _class_template_defined(value: Any) -> dict[str, bool]:
+    if not isinstance(value, dict) or not all(
+        isinstance(k, str) and v is True for k, v in value.items()
+    ):
+        raise ValueError("expected class template names each mapped to true")
+    return dict(value)
+
+
+#: The namespace-scope class templates a public header defines, not only
+#: declares (``AbiSnapshot.class_template_defined``): a specialization of one
+#: has a layout callers see, so its debug layout is diffed even where the
+#: header backend recorded the specialization incomplete or only the pattern
+#: (``compare/debug_type_scope.py``). Absent, no specialization is admitted
+#: on this evidence -- the answer every older snapshot gives.
+CLASS_TEMPLATE_DEFINED: ExtensionFact[dict[str, bool]] = ExtensionFact(
+    name="abicheck.class_template_defined",
+    section="debug",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="defined class templates not collected",
+    owner="ADR-085",
+    encode=_class_template_defined,
+    decode=_class_template_defined,
+)
+
+
 #: Every compiled unit's stack-protector setting from its ``DW_AT_producer``
 #: (``AbiSnapshot.cu_stack_protector``, ``model/stack_protector.py``,
 #: extractor generation 49). Written on the ``debug`` section whenever DWARF
@@ -745,6 +771,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         CXX_CONCEPT_CONSTRAINTS,
         CXX_TEMPLATE_DEFAULTS,
         CLASS_TEMPLATE_MIN_ARGS,
+        CLASS_TEMPLATE_DEFINED,
         ELF_RTTI_ACCESS,
         ELF_SYCL_DEVICE_EXPORTS,
         ELF_SYCL_IMAGES,

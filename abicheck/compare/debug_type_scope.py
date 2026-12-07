@@ -18,7 +18,16 @@ still counting -- the header and the binary disagreeing about a public type
 is no reason to stop diffing it).
 
 A type opaque (forward-declared only) in *both* snapshots' headers stays out:
-callers never see its fields. ``policy/depth_projection.py`` pre-scopes a
+callers never see its fields.
+
+A specialization of a class template a public header *defines*
+(``AbiSnapshot.class_template_defined``) is in scope on either side: its
+layout is what callers instantiate. castxml records an implicitly
+instantiated specialization incomplete and a clang/gcc backend records only
+the template pattern, so neither joins the debug type that carries the
+layout; without this a field added to such a specialization read
+``NO_CHANGE``. The template is matched by its exact qualified spelling. A
+template the headers only declare admits nothing. ``policy/depth_projection.py`` pre-scopes a
 projected pair's raw debug pool through this same function, so the two can
 never disagree.
 """
@@ -27,6 +36,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ..model.specialization_spelling import specialized_template
 from .debug_type_join import join_debug_types
 
 if TYPE_CHECKING:
@@ -44,13 +54,30 @@ def debug_layout_scope(old: AbiSnapshot, new: AbiSnapshot) -> DebugLayoutScope:
     """The debug struct/enum names ``_diff_dwarf`` compares for *old*/*new*."""
     old_named, new_named = _named_by_header(old), _named_by_header(new)
     return (
-        _scope(old_named, new_named, "record")
+        _scope(old_named, new_named, "record") | _defined_specializations(old, new)
         if old.declarations.types or new.declarations.types
         else None,
         _scope(old_named, new_named, "enum")
         if old.declarations.enums or new.declarations.enums
         else None,
     )
+
+
+def _defined_specializations(old: AbiSnapshot, new: AbiSnapshot) -> frozenset[str]:
+    """The debug struct names on either side that specialize a class
+    template either side's public headers define."""
+    defined = set(old.class_template_defined or ()) | set(
+        new.class_template_defined or ()
+    )
+    if not defined:
+        return frozenset()
+    names: set[str] = set()
+    for snap in (old, new):
+        layout = snap.declarations.debug_layout
+        if layout is None:
+            continue
+        names.update(n for n in layout.structs if specialized_template(n) in defined)
+    return frozenset(names)
 
 
 def _named_by_header(snap: AbiSnapshot) -> dict[tuple[str, str], bool]:
