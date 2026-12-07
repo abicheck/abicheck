@@ -69,6 +69,7 @@ def test_compiler_guard_offset_range_and_bases(spelling, value):
 
 
 @pytest.mark.integration
+@pytest.mark.timeout(900)
 def test_canary_guard_schedules_match_complete_reference(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
         which(tool) for tool in ("as", "ld.bfd", "nm", "objdump", "readelf")

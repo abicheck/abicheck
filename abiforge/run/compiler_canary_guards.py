@@ -470,7 +470,12 @@ def _invalid_controls(work: Path, cc: str) -> dict[str, Any]:
 
 
 def _observe(
-    work: Path, cc: str, profile: Profile, initializer: Path, client: Path
+    work: Path,
+    cc: str,
+    profile: Profile,
+    initializer: Path,
+    client: Path,
+    comparisons: dict[tuple[str, str], dict[str, Any]],
 ) -> dict[str, Any]:
     settings = _query(work, cc, profile)
     directory = work / "profiles" / profile.name
@@ -487,7 +492,11 @@ def _observe(
         runtime = {"status": "link_refused"}
         checker = None
     else:
-        checker = check_layout(old, new)
+        # Independently built providers can share the same exact ELF pair.
+        key = (original["library"]["sha256"], swapped["library"]["sha256"])
+        if key not in comparisons:
+            comparisons[key] = check_layout(old, new)
+        checker = comparisons[key]
         runtime = (
             {
                 "status": "executed",
@@ -545,8 +554,9 @@ def replay(
     artifacts = minimum_cover(artifacts_only=True)
     cover = artifacts if artifacts_only else joint
     profiles = dict.fromkeys(cover.values()) if compact or artifacts_only else cover
+    comparisons: dict[tuple[str, str], dict[str, Any]] = {}
     rows = {
-        profile.name: _observe(work, cc, profile, initializer, client)
+        profile.name: _observe(work, cc, profile, initializer, client, comparisons)
         for profile in profiles
     }
     if not artifacts_only:
