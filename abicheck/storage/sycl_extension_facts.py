@@ -17,10 +17,10 @@ __all__ = [
     "ELF_SYCL_IMAGES",
     "ELF_SYCL_KERNEL_REQUIREMENTS",
     "ELF_SYCL_TARGET_KERNELS",
-    "apply_sycl_kernel_facts",
+    "apply_sycl_elf_facts",
     "merge_device_exports",
     "split_device_exports",
-    "sync_sycl_kernel_facts",
+    "sync_sycl_elf_facts",
 ]
 
 
@@ -138,15 +138,17 @@ def merge_device_exports(
     ]
 
 
-def sync_sycl_kernel_facts(
+def sync_sycl_elf_facts(
     elf: Any,
     write: Callable[[ExtensionFact[Any], Any], None],
     drop: Callable[[ExtensionFact[Any]], None],
 ) -> None:
-    """Write the kernel requirements and, apart, the device exports."""
+    """Write image inventories, kernel requirements, and device exports."""
     rows = elf.sycl_kernel_requirements
     bare, exports = split_device_exports(rows) if rows is not None else (None, None)
+    image_facts = ((fact, getattr(elf, attr)) for attr, fact, _ in _IMAGE_FACTS)
     for fact, value in (
+        *image_facts,
         (ELF_SYCL_KERNEL_REQUIREMENTS, bare),
         (ELF_SYCL_DEVICE_EXPORTS, exports),
     ):
@@ -156,12 +158,16 @@ def sync_sycl_kernel_facts(
             write(fact, value)
 
 
-def apply_sycl_kernel_facts(
-    elf: Any, read: Callable[[ExtensionFact[Any]], Any]
-) -> None:
+def apply_sycl_elf_facts(elf: Any, read: Callable[[ExtensionFact[Any]], Any]) -> None:
     """Read the kernel requirements with each image's exports back on its row.
 
     Raises ``SnapshotError`` when either fact is present but unreadable."""
+    for attr, descriptor, description in _IMAGE_FACTS:
+        evidence = read(descriptor)
+        if evidence.status is FactStatus.PRESENT:
+            setattr(elf, attr, evidence.value)
+        elif evidence.status is not FactStatus.NOT_COLLECTED:
+            raise SnapshotError(f"snapshot's {description} is unreadable")
     kernels, exports = read(ELF_SYCL_KERNEL_REQUIREMENTS), read(ELF_SYCL_DEVICE_EXPORTS)
     for fact in (kernels, exports):
         if fact.status not in (FactStatus.PRESENT, FactStatus.NOT_COLLECTED):
@@ -229,4 +235,11 @@ ELF_SYCL_FACTS = (
     ELF_SYCL_IMAGES,
     ELF_SYCL_KERNEL_REQUIREMENTS,
     ELF_SYCL_TARGET_KERNELS,
+)
+
+
+_IMAGE_FACTS = (
+    ("sycl_images", ELF_SYCL_IMAGES, "embedded SYCL image inventory"),
+    ("sycl_entry_points", ELF_SYCL_ENTRY_POINTS, "SYCL entry-point inventory"),
+    ("sycl_target_kernels", ELF_SYCL_TARGET_KERNELS, "SYCL target kernel inventory"),
 )
