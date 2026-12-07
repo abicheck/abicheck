@@ -23,39 +23,11 @@ from abiforge.run.pointer_valued_member_fields import (
     Variation,
     build,
     parameter_type,
-    replay,
 )
 from abiforge.run.single_factors import inspect, run
 from tests._abicheck_subprocess import abicheck_command
 from tests._callable_alias_reports import require_modern_clang
-
-QUALIFIED_REPLAYS = [
-    pytest.param(Variation.OWNER, "", id="owner-value"),
-    pytest.param(Variation.OWNER, "&", id="owner-lvalue"),
-    pytest.param(Variation.DEPTH, "", id="depth-value"),
-    pytest.param(Variation.DEPTH, "&", id="depth-lvalue"),
-    pytest.param(Variation.QUALIFICATION, "", id="qualification-value"),
-    pytest.param(Variation.QUALIFICATION, "&", id="qualification-lvalue"),
-    pytest.param(Variation.QUALIFICATION, "const &", id="qualification-const-lvalue"),
-    pytest.param(Variation.CALLBACK, "", id="callback-value"),
-    pytest.param(Variation.CALLBACK, "&", id="callback-lvalue"),
-    pytest.param(Variation.NAMESPACED_CALLBACK, "", id="namespaced-callback-value"),
-    pytest.param(Variation.NAMESPACED_CALLBACK, "&", id="namespaced-callback-lvalue"),
-]
-REPLAYS = [
-    pytest.param(*case.values, CallbackLookup.QUALIFIED, id=case.id)
-    for case in QUALIFIED_REPLAYS
-] + [
-    pytest.param(
-        Variation.NAMESPACED_CALLBACK,
-        indirection,
-        lookup,
-        id=f"{lookup.value}-{transport}",
-    )
-    for lookup in CallbackLookup
-    if lookup is not CallbackLookup.QUALIFIED
-    for transport, indirection in (("value", ""), ("lvalue", "&"))
-]
+from tests._pointer_member_field_cases import REPLAYS
 
 
 def test_ranked_lookup_requires_a_unique_prefix_with_a_valid_tail() -> None:
@@ -553,46 +525,6 @@ def test_aliased_base_uses_record_identity_from_an_earlier_declaration(
     )
     assert index.direct_base_links(damaged) is None
     assert index.visible_name_path("::published::Damaged::Item", (), function) is None
-
-
-@pytest.mark.integration
-@pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize(("variation", "indirection", "lookup"), REPLAYS)
-def test_pointer_valued_member_field_schedule(
-    tmp_path: Path,
-    backend: str,
-    indirection: str,
-    variation: Variation,
-    lookup: CallbackLookup,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    require_modern_clang(tmp_path, monkeypatch)
-    if backend == "castxml" and not shutil.which("castxml"):
-        pytest.skip("CastXML is required")
-    reduced = tmp_path / "compact"
-    reduced.mkdir()
-    full = replay(
-        tmp_path,
-        "clang++",
-        "c++20",
-        backend,
-        indirection,
-        variation=variation,
-        lookup=lookup,
-    )
-    compact = replay(
-        reduced,
-        "clang++",
-        "c++20",
-        backend,
-        indirection,
-        reduced=True,
-        variation=variation,
-        lookup=lookup,
-    )
-    assert (full["compiled_releases"], full["executed_scenarios"]) == (12, 144)
-    assert (compact["compiled_releases"], compact["executed_scenarios"]) == (4, 16)
-    assert full["compact_rows"] == compact["compact_rows"]
 
 
 @pytest.mark.integration

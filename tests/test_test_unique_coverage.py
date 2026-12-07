@@ -266,17 +266,36 @@ def test_main_end_to_end_writes_rows_with_seconds(tmp_path, capsys):
         "</testsuite></testsuites>",
         encoding="utf-8",
     )
+    other_xml = tmp_path / "other-junit.xml"
+    other_xml.write_text(
+        '<testsuites><testsuite name="pytest">'
+        '<testcase classname="tests.t1" name="test_a" time="1.25"/>'
+        '<testcase classname="tests.t4" name="test_d" time="0.5"/>'
+        "</testsuite></testsuites>",
+        encoding="utf-8",
+    )
     out = tmp_path / "unique.json"
 
-    rc = tuc.main(["--data", str(data), "--durations", str(xml), "--json", str(out)])
+    rc = tuc.main(
+        [
+            "--data",
+            str(data),
+            "--durations",
+            str(xml),
+            "--durations",
+            str(other_xml),
+            "--json",
+            str(out),
+        ]
+    )
 
     assert rc == 0
     printed = capsys.readouterr().out
-    assert "     2.50  " + T4 in printed
+    assert "     3.00  " + T4 in printed
     doc = json.loads(out.read_text(encoding="utf-8"))
     by_test = {row["test"]: row for row in doc}
-    assert by_test[T4] == {"test": T4, "covered": 1, "unique": 0, "seconds": 2.5}
-    assert by_test[T1] == {"test": T1, "covered": 4, "unique": 1, "seconds": None}
+    assert by_test[T4] == {"test": T4, "covered": 1, "unique": 0, "seconds": 3.0}
+    assert by_test[T1] == {"test": T1, "covered": 4, "unique": 1, "seconds": 1.25}
 
 
 def test_main_exits_zero_on_missing_inputs(tmp_path, capsys):

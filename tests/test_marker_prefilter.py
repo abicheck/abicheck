@@ -15,23 +15,21 @@
 
 """``--collect-mentioning`` (tests/pytest_marker_prefilter.py) drops no test.
 
-The ``slow`` lane passes ``-m slow --collect-mentioning=slow`` so pytest does
-not import the tens of thousands of test modules that cannot hold a ``slow``
-test. That is a speed-up only if the selection is *unchanged*, and the one
-way to know is to collect it both ways: ``test_prefilter_selects_exactly_*``
-does, over the real tree, so an alias that hides the word (``heavy =
-pytest.mark.slow``) fails here instead of silently dropping tests from CI.
-The other tests pin the hook's own contract and prove the comparison catches
-exactly that hole.
+Marker-scoped lanes avoid importing modules that never mention the
+requested marker. A whole-tree collection checks that indirect marker
+assignments still leave every marked module visible to the prefilter.
 """
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+import pytest_marker_prefilter
 from pytest_marker_prefilter import should_ignore
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -63,12 +61,70 @@ def _collected(args: list[str], *, cwd: Path) -> set[str]:
 
 
 @pytest.mark.repo_scan
-def test_prefilter_selects_exactly_the_slow_tests_full_collection_does() -> None:
-    full = _collected(["tests/", "-m", "slow"], cwd=ROOT)
-    pre = _collected(["tests/", "-m", "slow", "--collect-mentioning=slow"], cwd=ROOT)
-    # Vacuity guard: the lane really selects something.
-    assert len(full) > 100, len(full)
-    assert pre == full, {"dropped": sorted(full - pre), "added": sorted(pre - full)}
+def test_collection_prefilters_keep_every_marked_module() -> None:
+    from scripts.verify import STEPS
+
+    markers = {
+        arg.partition("=")[2]
+        for step in STEPS
+        for arg in step.cmd
+        if arg.startswith("--collect-mentioning=")
+    }
+    collector = """
+import json
+import sys
+import pytest
+
+markers = json.loads(sys.argv[1])
+
+class MarkerFiles:
+    def pytest_collection_finish(self, session):
+        files = {
+            (mark.name, str(item.path))
+            for item in session.items
+            for mark in item.iter_markers()
+            if mark.name in markers
+        }
+        print("marked-files=" + json.dumps(sorted(files)))
+
+raise SystemExit(pytest.main(sys.argv[2:], plugins=[MarkerFiles()]))
+"""
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            collector,
+            json.dumps(sorted(markers)),
+            "tests/",
+            "--collect-only",
+            "-q",
+            "-p",
+            "no:randomly",
+            "-p",
+            "no:cacheprovider",
+            "-m",
+            " or ".join(sorted(markers)),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stdout[-3000:] + proc.stderr[-3000:]
+    marker_files = json.loads(
+        next(
+            line.removeprefix("marked-files=")
+            for line in proc.stdout.splitlines()
+            if line.startswith("marked-files=")
+        )
+    )
+    assert {marker for marker, _ in marker_files} == markers
+    omitted = [
+        (marker, Path(path).relative_to(ROOT))
+        for marker, path in marker_files
+        if should_ignore(Path(path), marker)
+    ]
+    assert not omitted, omitted
 
 
 def test_only_test_modules_that_never_mention_the_text_are_skipped(
@@ -90,6 +146,30 @@ def test_only_test_modules_that_never_mention_the_text_are_skipped(
     # No text means no filtering at all.
     assert not any(should_ignore(tmp_path / name, None) for name in files)
     assert not should_ignore(tmp_path, "slow")
+
+
+@pytest.mark.parametrize("platform", ("linux", "darwin", "win32"))
+def test_integration_prefilter_respects_module_platform_marks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, platform: str
+) -> None:
+    monkeypatch.setattr(
+        pytest_marker_prefilter, "sys", SimpleNamespace(platform=platform)
+    )
+    imports = "import pytest\nfrom tests._integration_platform import LINUX_ONLY\n"
+    linux_only = tmp_path / "test_linux.py"
+    linux_only.write_text(
+        imports + "pytestmark = [pytest.mark.integration, LINUX_ONLY]\n"
+    )
+    mixed = tmp_path / "test_mixed.py"
+    mixed.write_text(
+        imports
+        + "pytestmark = [pytest.mark.integration]\n"
+        + "@LINUX_ONLY\ndef test_elf(): pass\n"
+        + "def test_native(): pass\n"
+    )
+    assert should_ignore(linux_only, "integration") == (platform != "linux")
+    assert not should_ignore(mixed, "integration")
+    assert not should_ignore(linux_only, None)
 
 
 def test_the_comparison_catches_a_marker_alias_that_hides_the_word(

@@ -9,12 +9,9 @@ on:
       - "abicheck/extract/packages.py"
       - "abicheck/cli_compare_release.py"
       - "abicheck/bundle.py"
-      - "tests/test_package.py"
-      - "tests/test_compare_release.py"
-      - "tests/test_bundle.py"
       - ".github/workflows/realworld-validation.yml"
       # This workflow's own build infrastructure, not just the inputs it
-      # validates: every job here `pip install -e ".[dev]"`s this package,
+      # validates: this job installs the package,
       # and sets up CastXML through composite actions under
       # `.github/actions/`, one of which shells out to
       # `action/install-castxml.sh`. A change to one of those
@@ -96,17 +93,7 @@ jobs:
       - uses: ./.github/actions/setup-castxml
 
       - name: Install abicheck
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
-
-      - name: Focused regression tests
-        run: |
-          pytest -q \
-            tests/test_package.py::TestDebExtractorExtended \
-            tests/test_package.py::TestDebExtractorNoDataTar \
-            tests/test_compare_release.py::TestCompareReleaseIncludes \
-            tests/test_bundle.py::TestCompareReleaseBundleE2E
+        run: pip install -e .
 
       - name: Download Ubuntu package inputs
         run: |

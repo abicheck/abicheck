@@ -477,6 +477,7 @@ class TestRealWorldNoChange:
 
 
 @pytest.mark.integration
+@pytest.mark.libabigail
 class TestRealWorldAbidiffParity:
     """Cross-validate compatible release against abidiff."""
 

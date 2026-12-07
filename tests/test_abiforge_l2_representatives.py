@@ -17,17 +17,17 @@ from abiforge.run.l2_representatives import FAMILIES, run
     reason="SysV AMD64 register and Itanium vtable experiments",
 )
 @pytest.mark.parametrize("frontend", ["clang", "castxml"])
-def test_generated_representatives(tmp_path, frontend):
+@pytest.mark.parametrize("family", tuple(FAMILIES))
+def test_generated_representatives(tmp_path, frontend, family):
     if not shutil.which("clang++") or not shutil.which(frontend):
         pytest.skip(f"requires clang++ and {frontend}")
-    run(tmp_path, "clang++", frontend)
+    run(tmp_path, "clang++", frontend, families=(family,))
     receipt = json.loads((tmp_path / "receipt.json").read_text())
     assert set(receipt) == {
-        f"{family}/{variant}"
-        for family, variants in FAMILIES.items()
-        for variant in ("old", *variants)
+        f"{family}/{variant}" for variant in ("old", *FAMILIES[family])
     }
-    assert receipt["callback_return/change"]["verdict"] == "BREAKING"
+    if family == "callback_return":
+        assert receipt["callback_return/change"]["verdict"] == "BREAKING"
 
 
 def test_verdict_gate_works_without_diagnostic_attribution():

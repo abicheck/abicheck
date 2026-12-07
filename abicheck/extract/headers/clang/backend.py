@@ -48,6 +48,7 @@ from ....dumper_clang_errors import (
     run_clang_ast,
 )
 from ....errors import SnapshotError
+from ....model.header_surface_inputs import ExportTable
 from ....storage.header_ast_cache import (
     _cache_path,
     ast_acquisition_active,
@@ -66,6 +67,7 @@ from ...compiler_driver import (
     resolve_clang_bin,
     resolve_dpcpp_acquisition,
 )
+from ...header_surface import HeaderRebinding, attach_rebinding
 from ...path_aliases import absolutize_include_roots
 from ..ast_config import (
     _build_clang_header_command,
@@ -694,18 +696,26 @@ class ClangBackend:
                 run_ast=self.runner,
             )
             _apply_explicit_instantiations(parser, explicit)
-        setattr(
+        attach_rebinding(
             parser,
-            "_abicheck_neutral_factory",
-            lambda: _ClangAstParser(
-                ast_root,
-                set(),
-                set(),
-                public_header_paths=r.public_header_paths,
-                public_dir_paths=r.public_dir_paths,
-                target_triple=target_triple,
-                no_binary_evidence=False,
-                is_cxx=resolved_force_cpp,
+            HeaderRebinding(
+                ExportTable.of(
+                    r.exported_dynamic,
+                    r.exported_static,
+                    no_binary_evidence=r.no_binary_evidence,
+                ),
+                lambda exports: _ClangAstParser(
+                    ast_root,
+                    set(exports.dynamic),
+                    set(exports.static),
+                    public_header_paths=r.public_header_paths,
+                    public_dir_paths=r.public_dir_paths,
+                    target_triple=target_triple,
+                    no_binary_evidence=exports.no_binary_evidence,
+                    is_cxx=resolved_force_cpp,
+                ),
+                parser,
+                carried=("enum_underlying_types", "explicit_instantiations"),
             ),
         )
         stamped = cast(

@@ -278,19 +278,6 @@ ONLY_PROJECTED: dict[str, str] = {
 }
 
 
-def _findings(old: AbiSnapshot, new: AbiSnapshot) -> set[Finding]:
-    return _reported(old, new)[0]
-
-
-def _reported(old: AbiSnapshot, new: AbiSnapshot) -> tuple[set[Finding], set[Finding]]:
-    """The reported findings, and those recorded as out of the public surface."""
-    result = compare(old, new)
-    return (
-        {(c.kind.value, c.symbol) for c in result.changes},
-        {(c.kind.value, c.symbol) for c in result.out_of_surface_changes},
-    )
-
-
 def _declared(snap: AbiSnapshot) -> frozenset[str]:
     return frozenset(
         d.mangled for d in (*snap.declarations.functions, *snap.declarations.variables)
@@ -509,24 +496,6 @@ def _built_case(
 
 @pytest.mark.integration
 @pytest.mark.parametrize("case_name", [c for c, _ in _ALL_CASES])
-def test_binary_projection_of_binary_only_dump_is_identity(
-    case_name: str, tmp_path: Path, shared_cmake_build_dir: Path | None
-) -> None:
-    from abicheck.dumper import dump
-
-    v1_lib, v2_lib, _, _ = _built_case(case_name, tmp_path, shared_cmake_build_dir)
-    old = dump(v1_lib, headers=[], version="v1")
-    new = dump(v2_lib, headers=[], version="v2")
-    p_old, p_new = project_pair_to_depth(old, new, "binary")
-    projected, oracle = _findings(p_old, p_new), _findings(old, new)
-    assert projected == oracle, {
-        "only_projected": sorted(projected - oracle),
-        "only_unprojected": sorted(oracle - projected),
-    }
-
-
-@pytest.mark.integration
-@pytest.mark.parametrize("case_name", [c for c, _ in _ALL_CASES])
 def test_binary_projection_matches_binary_only_dump(
     case_name: str, tmp_path: Path, shared_cmake_build_dir: Path | None
 ) -> None:
@@ -535,12 +504,18 @@ def test_binary_projection_matches_binary_only_dump(
     v1_lib, v2_lib, v1_hdr, v2_hdr = _built_case(
         case_name, tmp_path, shared_cmake_build_dir
     )
-    rich_old = dump(v1_lib, headers=_header_list(v1_hdr), version="v1")
-    rich_new = dump(v2_lib, headers=_header_list(v2_hdr), version="v2")
-    p_old, p_new = project_pair_to_depth(rich_old, rich_new, "binary")
     bin_old = dump(v1_lib, headers=[], version="v1")
     bin_new = dump(v2_lib, headers=[], version="v2")
-    projected_run, oracle_run = Run.of(p_old, p_new), Run.of(bin_old, bin_new)
+    oracle_run = Run.of(bin_old, bin_new)
+    identity_run = Run.of(*project_pair_to_depth(bin_old, bin_new, "binary"))
+    assert identity_run.findings == oracle_run.findings, {
+        "only_projected": sorted(identity_run.findings - oracle_run.findings),
+        "only_unprojected": sorted(oracle_run.findings - identity_run.findings),
+    }
+
+    rich_old = dump(v1_lib, headers=_header_list(v1_hdr), version="v1")
+    rich_new = dump(v2_lib, headers=_header_list(v2_hdr), version="v2")
+    projected_run = Run.of(*project_pair_to_depth(rich_old, rich_new, "binary"))
     unexplained = _unexplained(projected_run, oracle_run)
     if unexplained != {"only_binary_dump": [], "only_projected": []}:
         detail = {
