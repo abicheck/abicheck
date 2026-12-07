@@ -27,6 +27,7 @@ _SPEC_ID = 1
 _EXT_INST_IMPORT, _EXT_INST = 11, 12
 _EXT_INST_WITH_FORWARD_REFS = 4433
 _CALL, _STORE, _COPY_OBJECT, _LABEL, _RETURN_VALUE = 57, 62, 83, 248, 254
+_COMPOSITE_EXTRACT = 81
 _ENQUEUE_KERNEL = 292
 _ALIAS_DECLARATIONS = {5911, 5912, 5913}  # Intel alias domain, scope, and scope list
 _SCALAR_CONVERSIONS = frozenset(range(109, 117)) | {
@@ -67,9 +68,23 @@ class _FunctionUses:
     opaque: bool = False
 
 
+@dataclass(frozen=True)
+class _SpecializationValues:
+    leaves: dict[int, set[int]]
+    composites: dict[int, tuple[int, ...]]
+
+    def element(self, value: int, indices: tuple[int, ...]) -> int | None:
+        for index in indices:
+            parts = self.composites.get(value, ())
+            if index >= len(parts):
+                return None
+            value = parts[index]
+        return value
+
+
 def _specialization_results(
     data: bytes, order: str, spec_ids: set[int]
-) -> dict[int, set[int]]:
+) -> _SpecializationValues | None:
     results: dict[int, int] = {}
     scalars: set[int] = set()
     composites: dict[int, tuple[int, ...]] = {}
@@ -79,26 +94,26 @@ def _specialization_results(
             result, decoration, spec_id = struct.unpack_from(order + "III", data, start)
             if decoration == _SPEC_ID and spec_id in spec_ids:
                 if result in results:
-                    return {}
+                    return None
                 results[result] = spec_id
         elif op in _SCALAR_SPEC_CONSTANTS and count >= _SCALAR_SPEC_CONSTANTS[op]:
             scalars.add(struct.unpack_from(order + "I", data, start + 4)[0])
         elif op == _SPEC_CONSTANT_COMPOSITE:
             if count < 3:
-                return {}
+                return None
             _, result, *parts = struct.unpack_from(f"{order}{count}I", data, start)
             if result in composites:
-                return {}
+                return None
             composites[result] = tuple(parts)
         elif op in (_GROUP_DECORATE, _GROUP_MEMBER_DECORATE):
-            return {}
+            return None
     if (
         not results.keys() <= scalars
         or len(results) != len(spec_ids)
         or set(results.values()) != spec_ids
         or not scalars.isdisjoint(composites)
     ):
-        return {}
+        return None
     leaves = {result: {spec_id} for result, spec_id in results.items()}
     graph = TopologicalSorter(
         {
@@ -112,9 +127,9 @@ def _specialization_results(
             if used := leaves.get(part):
                 budget -= len(used)
                 if budget < 0:
-                    return {}
+                    return None
                 leaves.setdefault(result, set()).update(used)
-    return leaves
+    return _SpecializationValues(leaves, composites)
 
 
 def _value_operands(op: int, args: tuple[int, ...]) -> tuple[int, ...]:
@@ -130,12 +145,13 @@ def _value_operands(op: int, args: tuple[int, ...]) -> tuple[int, ...]:
 
 
 def _module_uses(
-    data: bytes, order: str, ids: set[int]
+    data: bytes, order: str, values: _SpecializationValues
 ) -> tuple[dict[str, int], dict[int, _FunctionUses], set[int]] | None:
     entries: dict[str, int] = {}
     functions: dict[int, _FunctionUses] = {}
     unknown: set[int] = set()
     imports: dict[int, str] = {}
+    ids = set(values.leaves)
     active: _FunctionUses | None = None
     opencl = False
     for op, start, end in _instructions(data, order):
@@ -195,6 +211,17 @@ def _module_uses(
                 if len(args) < 3:
                     return None
                 active.calls.add(args[2])
+            if op == _COMPOSITE_EXTRACT:
+                if len(args) < 4:
+                    return None
+                source = args[2]
+                if source in values.leaves:
+                    member = values.element(source, args[3:])
+                    if member is None:
+                        active.unknown.add(source)
+                    elif member in values.leaves:
+                        active.values.add(member)
+                continue  # The remaining operands are literals, types, and result IDs.
             uses = ids.intersection(_value_operands(op, args))
             active.values.update(uses)
             # Unknown operand roles are possible references, never positive uses.
@@ -217,8 +244,11 @@ def read_specialization_uses(
     if order is None or not spec_ids:
         return None
     try:
-        results = _specialization_results(data, order, spec_ids)
-        if not results or (module := _module_uses(data, order, set(results))) is None:
+        spec_values = _specialization_results(data, order, spec_ids)
+        if (
+            spec_values is None
+            or (module := _module_uses(data, order, spec_values)) is None
+        ):
             return None
         entries, functions, unknown = module
         # Call edges point from caller to callee. Collect effects bottom-up.
@@ -244,7 +274,7 @@ def read_specialization_uses(
                 continue
             known = [values for values in callees if values is not None]
             # Bound transitive work for images with densely connected calls.
-            values = [results[id_] for id_ in func.values]
+            values = [spec_values.leaves[id_] for id_ in func.values]
             budget -= sum(map(len, values)) + sum(map(len, known))
             if budget < 0:
                 return None

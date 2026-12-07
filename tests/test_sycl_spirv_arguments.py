@@ -7,7 +7,11 @@ import struct
 import pytest
 
 from abicheck.compare.sycl_kernels import compare_sycl_kernels
-from abicheck.extract.sycl_properties import _kernel_defaults, _LocalDefault
+from abicheck.extract.sycl_properties import (
+    _kernel_specializations,
+    _LocalSpecialization,
+    _SpecializationLayout,
+)
 from abicheck.extract.sycl_spirv_arguments import read_kernel_arguments
 from abicheck.extract.sycl_spirv_specialization import read_specialization_uses
 from abicheck.model.elf_facts import ElfMetadata
@@ -124,7 +128,14 @@ def test_stored_kernel_argument_abi_remains_comparable(tmp_path):
 
 
 def _specialization_module(
-    *, order="<", swap=False, unresolved=False, composite=False, ext_set="", ext_op=12
+    *,
+    order="<",
+    swap=False,
+    unresolved=False,
+    composite=False,
+    ext_set="",
+    ext_op=12,
+    projection=(),
 ) -> bytes:
     def inst(op, *operands):
         return (((len(operands) + 1) << 16) | op, *operands)
@@ -134,6 +145,8 @@ def _specialization_module(
     import_words = [
         int.from_bytes(name[i : i + 4], "little") for i in range(0, len(name), 4)
     ]
+    whole = composite and not projection
+    pointer, signature = (29, 9) if whole else (3, 4)
     words = (
         0x07230203,
         0x00010000,
@@ -150,11 +163,13 @@ def _specialization_module(
         *inst(21, 2, 32, 0),
         *inst(32, 3, 5, 2),
         *inst(33, 4, 1, 3),
+        *(inst(30, 7, 2, 2) + inst(30, 8, 7) if composite else ()),
+        *(inst(32, 29, 5, 8) + inst(33, 9, 1, 29) if whole else ()),
         *inst(50, 2, 5, 1),
         *inst(50, 2, 6, 7),
         *(inst(51, 7, 27, 5, 6) + inst(51, 8, 28, 27) if composite else ()),
-        *inst(54, 1, 10, 0, 4),
-        *inst(55, 3, 11),
+        *inst(54, 1, 10, 0, signature),
+        *inst(55, pointer, 11),
         *inst(248, 12),
         *inst(57, 1, 13, 24, 11),
         *inst(253),
@@ -168,10 +183,11 @@ def _specialization_module(
         *(inst(128, 2, 23, 5, 6) if unresolved else ()),  # OpIAdd uses both IDs
         *inst(253),
         *inst(56),
-        *inst(54, 1, 24, 0, 4),
-        *inst(55, 3, 25),
+        *inst(54, 1, 24, 0, signature),
+        *inst(55, pointer, 25),
         *inst(248, 26),
-        *inst(62, 25, 28 if composite else 5),
+        *(inst(81, 2, 35, 28, *projection) if projection else ()),
+        *inst(62, 25, 35 if projection else (28 if composite else 5)),
         *inst(253),
         *inst(56),
     )
@@ -209,13 +225,21 @@ def test_metadata_references_preserve_specialization_uses(ext_set, ext_op, known
     assert read_specialization_uses(data, {0, 1}) == {"K": {0}, "J": known}
 
 
-def test_nested_specialization_composite_needs_every_leaf_for_a_default():
-    data = _specialization_module(composite=True)
-    assert read_specialization_uses(data, {0, 1}) == {"K": {0, 1}, "J": {1}}
-    default = _LocalDefault("local", "0100000007000000", frozenset({0, 1}))
-    assert _kernel_defaults(data, {"K", "J"}, {0: default, 1: default}) == {
-        "K": {"local": "0100000007000000"}
-    }
+@pytest.mark.parametrize(
+    ("projection", "leaves"),
+    [((), {0, 1}), ((0, 0), {0}), ((0, 1), {1}), ((1, 0), None), ((0, 5), None)],
+)
+def test_nested_specialization_composite_needs_every_leaf_for_a_default(
+    projection, leaves
+):
+    data = _specialization_module(composite=True, projection=projection)
+    assert read_specialization_uses(data, {0, 1}) == {"K": leaves, "J": {1}}
+    item = _LocalSpecialization(
+        "local", _SpecializationLayout(frozenset({0, 1}), 8), "0100000007000000"
+    )
+    sizes, defaults = _kernel_specializations(data, {"K", "J"}, {0: item, 1: item})
+    assert sizes == {name: {"local": 8} for name in ("K", "J") if name == "J" or leaves}
+    assert defaults == ({"K": {"local": "0100000007000000"}} if not projection else {})
 
 
 def test_stored_kernel_defaults_require_matching_unambiguous_evidence(tmp_path):
@@ -247,4 +271,55 @@ def test_stored_kernel_defaults_require_matching_unambiguous_evidence(tmp_path):
     assert compare_sycl_kernels(old, saved("missing")) == []
     assert (
         compare_sycl_kernels(old, saved("duplicate", "05000000", duplicate=True)) == []
+    )
+
+
+@pytest.mark.parametrize(
+    ("new_width", "extra", "expected"),
+    [
+        (16, None, True),
+        (8, None, False),
+        (None, None, False),
+        (16, "alternate", False),
+        (16, "unread", False),
+    ],
+)
+def test_stored_kernel_spec_sizes_need_a_unique_registered_image(
+    tmp_path, new_width, extra, expected
+):
+    sibling = "_ZTS1J"
+    row = {
+        **_row({KERNEL: [], sibling: []}),
+        "kernels": [KERNEL, sibling],
+        "registered_kernel_count": [2],
+        "spec_constant_count": [2],
+        "spec_constants": {"s": None},
+    }
+
+    def stored(side, width, extra_rows):
+        observed = {sibling: {"s": 8}}
+        if width is not None:
+            observed[KERNEL] = {"s": width}
+        binary = AbiSnapshot(library="lib.so", version=side)
+        binary.elf = _metadata({**row, "kernel_spec_sizes": observed}, *extra_rows)
+        path = tmp_path / f"{side}.json"
+        save_snapshot(binary, path)
+        elf = load_snapshot(path).elf
+        assert elf is not None
+        return elf
+
+    extra_rows = []
+    if extra == "alternate":
+        extra_rows.append({**row, "spec_constants": {}})
+    elif extra == "unread":
+        extra_rows.append({**row, "kernels": [], "registered_kernel_count": None})
+    new = stored("new", new_width, extra_rows)
+    assert new.sycl_kernel_requirements[0]["kernel_spec_sizes"][sibling] == {"s": 8}
+    assert [
+        (c.kind.value, c.symbol, c.field_name, c.old_value, c.new_value)
+        for c in compare_sycl_kernels(stored("old", 8, []), new)
+    ] == (
+        [("sycl_spec_constant_size_changed", "s", f"{KERNEL} on spir64", "8", "16")]
+        if expected
+        else []
     )

@@ -18,6 +18,7 @@ __all__ = [
     "ELF_SYCL_KERNEL_ARGUMENTS",
     "ELF_SYCL_KERNEL_REQUIREMENTS",
     "ELF_SYCL_KERNEL_SPEC_DEFAULTS",
+    "ELF_SYCL_KERNEL_SPEC_SIZES",
     "apply_sycl_elf_facts",
     "merge_device_exports",
     "split_device_exports",
@@ -157,24 +158,36 @@ ELF_SYCL_KERNEL_ARGUMENTS = ExtensionFact(
 )
 
 
-def _kernel_spec_defaults_codec(value: Any) -> list[dict[str, dict[str, str]] | None]:
+def _kernel_spec_records(
+    value: Any, valid_value: Callable[[Any], bool], label: str
+) -> list[dict[str, dict[str, Any]] | None]:
     def valid(row: Any) -> bool:
         return row is None or (
             isinstance(row, dict)
             and all(
                 isinstance(kernel, str)
-                and isinstance(defaults, dict)
+                and isinstance(records, dict)
                 and all(
-                    isinstance(name, str) and isinstance(data, str)
-                    for name, data in defaults.items()
+                    isinstance(name, str) and valid_value(data)
+                    for name, data in records.items()
                 )
-                for kernel, defaults in row.items()
+                for kernel, records in row.items()
             )
         )
 
     if not isinstance(value, list) or not all(valid(row) for row in value):
-        raise ValueError("invalid kernel-scoped SYCL specialization defaults")
+        raise ValueError(f"invalid kernel-scoped SYCL specialization {label}")
     return value
+
+
+def _kernel_spec_defaults_codec(value: Any) -> list[dict[str, dict[str, str]] | None]:
+    return _kernel_spec_records(value, lambda data: isinstance(data, str), "defaults")
+
+
+def _kernel_spec_sizes_codec(value: Any) -> list[dict[str, dict[str, int]] | None]:
+    return _kernel_spec_records(
+        value, lambda data: type(data) is int and data > 0, "sizes"
+    )
 
 
 ELF_SYCL_KERNEL_SPEC_DEFAULTS = ExtensionFact(
@@ -185,6 +198,17 @@ ELF_SYCL_KERNEL_SPEC_DEFAULTS = ExtensionFact(
     owner="ADR-062",
     encode=_kernel_spec_defaults_codec,
     decode=_kernel_spec_defaults_codec,
+)
+
+
+ELF_SYCL_KERNEL_SPEC_SIZES = ExtensionFact(
+    name="abicheck.elf_sycl_kernel_spec_sizes",
+    section="binary",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="kernel-scoped specialization sizes not resolved",
+    owner="ADR-062",
+    encode=_kernel_spec_sizes_codec,
+    decode=_kernel_spec_sizes_codec,
 )
 
 
@@ -244,12 +268,18 @@ def sync_sycl_elf_facts(
         if bare is not None
         else (None, None)
     )
+    bare, sizes = (
+        _split_image_field(bare, "kernel_spec_sizes")
+        if bare is not None
+        else (None, None)
+    )
     for fact, value in (
         *image_facts,
         (ELF_SYCL_KERNEL_REQUIREMENTS, bare),
         (ELF_SYCL_DEVICE_EXPORTS, exports),
         (ELF_SYCL_KERNEL_ARGUMENTS, arguments),
         (ELF_SYCL_KERNEL_SPEC_DEFAULTS, defaults),
+        (ELF_SYCL_KERNEL_SPEC_SIZES, sizes),
     ):
         if value is None:
             drop(fact)
@@ -270,7 +300,8 @@ def apply_sycl_elf_facts(elf: Any, read: Callable[[ExtensionFact[Any]], Any]) ->
     kernels, exports = read(ELF_SYCL_KERNEL_REQUIREMENTS), read(ELF_SYCL_DEVICE_EXPORTS)
     arguments = read(ELF_SYCL_KERNEL_ARGUMENTS)
     defaults = read(ELF_SYCL_KERNEL_SPEC_DEFAULTS)
-    for fact in (kernels, exports, arguments, defaults):
+    sizes = read(ELF_SYCL_KERNEL_SPEC_SIZES)
+    for fact in (kernels, exports, arguments, defaults, sizes):
         if fact.status not in (FactStatus.PRESENT, FactStatus.NOT_COLLECTED):
             raise SnapshotError("snapshot's SYCL kernel requirements are unreadable")
     if kernels.status is FactStatus.PRESENT:
@@ -282,11 +313,17 @@ def apply_sycl_elf_facts(elf: Any, read: Callable[[ExtensionFact[Any]], Any]) ->
             "kernel_arguments",
             "kernel argument records",
         )
-        elf.sycl_kernel_requirements = _merge_image_field(
+        rows = _merge_image_field(
             rows,
             defaults.value if defaults.status is FactStatus.PRESENT else None,
             "kernel_spec_defaults",
             "kernel specialization defaults",
+        )
+        elf.sycl_kernel_requirements = _merge_image_field(
+            rows,
+            sizes.value if sizes.status is FactStatus.PRESENT else None,
+            "kernel_spec_sizes",
+            "kernel specialization sizes",
         )
 
 
@@ -318,6 +355,7 @@ ELF_SYCL_FACTS = (
     ELF_SYCL_KERNEL_ARGUMENTS,
     ELF_SYCL_KERNEL_REQUIREMENTS,
     ELF_SYCL_KERNEL_SPEC_DEFAULTS,
+    ELF_SYCL_KERNEL_SPEC_SIZES,
 )
 
 

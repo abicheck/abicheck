@@ -268,10 +268,10 @@
       "abicheck/extract/sycl_images.py": "aea791654208e593b692a8f46687042c60307867cce97f94a0ed76681708b52e",
       "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
       "abicheck/extract/sycl_opencl_cpu_arguments.py": "020927af85a33679a2309e2ca85ec6aa645b0ce2d7f7d9d9592bea3d59a504fa",
-      "abicheck/extract/sycl_properties.py": "815073e81585950edb89c7d9db901e934f00cb37d7627cebfb4cea7141f7efdb",
+      "abicheck/extract/sycl_properties.py": "8aac5440970196219bb812abf50c9a0a1bfeba0b1be99c7e09c3d23da0a9e3f1",
       "abicheck/extract/sycl_runtime_versions.py": "b8e83a8d25f33d53cefdbd88d73900f565009c2ff70b5b00f71b0d3e926bc99d",
       "abicheck/extract/sycl_spirv_arguments.py": "656ecc93fb5dbc2ad672a21ea27e03f7e8e9bc86b34bc457e8459251f16e1839",
-      "abicheck/extract/sycl_spirv_specialization.py": "2793aaf313c82e3818e3f11bcd463e0a885f8147ab4544d3da018f4cd0beed71",
+      "abicheck/extract/sycl_spirv_specialization.py": "d0cb14d02fb7e50be2ecccedc0a8c52e808d6b575aa629129d68d6bba7b4ef84",
       "abicheck/extract/sycl_zebin_arguments.py": "fd50298e5f2f36724f7279d4b665f153bffee6fbe7441f0bfb69617b54058b9a",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
@@ -300,9 +300,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "b97ad064315f137e42dd1496bda24376122cc165ad411d236f604b8d6c72b5b7",
+    "fingerprint": "01dc488576603958f77ab4dca4475c560b66ca8f4a6a53bd4d27b08b5cad031e",
     "generation": 137,
-    "reason": "Retain kernel-scoped scalar and composite SYCL specialization defaults across DPC++ field padding and non-semantic SPIR-V metadata."
+    "reason": "Record kernel-scoped sizes of DPC++ specialization constants, including partially selected SPIR-V aggregates."
   },
   "resolver": {
     "files": {

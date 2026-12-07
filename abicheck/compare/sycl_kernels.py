@@ -580,6 +580,68 @@ def _has_complete_registration(rows: list[dict[str, Any]]) -> bool:
     )
 
 
+def _kernel_spec_sizes(
+    rows: list[dict[str, Any]], names: set[str]
+) -> dict[tuple[str, str, str], int]:
+    """Read widths for a named kernel registered once on a known target."""
+    unread_targets = {
+        _launch_target(row)
+        for row in rows
+        if row.get("registered_kernel_count") != [len(row.get("kernels", ()))]
+        or row.get("spec_constant_count") is None
+    }
+    if None in unread_targets:
+        return {}
+    sizes: dict[tuple[str, str, str], int] = {}
+    for kernel, images in _by_kernel(rows, terminated=False).items():
+        if not _nameable(kernel):
+            continue
+        targets = Counter(map(_launch_target, images))
+        if None in targets:
+            continue
+        for row in images:
+            target = _launch_target(row)
+            if target is None or target in unread_targets or targets[target] != 1:
+                continue
+            inventory = row.get("spec_constants") or {}
+            scoped = (row.get("kernel_spec_sizes") or {}).get(kernel, {})
+            for name in names & inventory.keys():
+                size = scoped.get(name)
+                if size is None and row["registered_kernel_count"] == [1]:
+                    size = inventory[name]
+                if type(size) is int and size > 0:
+                    sizes[name, target, kernel] = size
+    return sizes
+
+
+def _compare_kernel_spec_sizes(
+    old: list[dict[str, Any]], new: list[dict[str, Any]], names: set[str]
+) -> list[Change]:
+    if not names:
+        return []
+    before, after = _kernel_spec_sizes(old, names), _kernel_spec_sizes(new, names)
+    changes = []
+    for key in sorted(before.keys() & after.keys()):
+        if before[key] == after[key]:
+            continue
+        name, target, kernel = key
+        scope = f"{kernel} on {target}"
+        changes.append(
+            make_change(
+                ChangeKind.SYCL_SPEC_CONSTANT_SIZE_CHANGED,
+                symbol=name,
+                field_name=scope,
+                old=str(before[key]),
+                new=str(after[key]),
+                description=(
+                    f"SYCL specialization constant {name} size changed "
+                    f"from {before[key]} to {after[key]} bytes on {scope}."
+                ),
+            )
+        )
+    return changes
+
+
 def _compare_sizes(
     old: list[dict[str, Any]], new: list[dict[str, Any]]
 ) -> list[Change]:
@@ -592,6 +654,7 @@ def _compare_sizes(
     spec_inventory_read = all(
         row.get("spec_constant_count", ()) is not None for row in new
     )
+    ambiguous_specializations: set[str] = set()
     for key, resized, removed in (
         ("device_globals", ChangeKind.SYCL_DEVICE_GLOBAL_SIZE_CHANGED, None),
         (
@@ -611,6 +674,9 @@ def _compare_sizes(
                 changes.append(
                     make_change(resized, symbol=name, old=str(o), new=str(n))
                 )
+            elif key == "spec_constants" and (o is None or n is None):
+                ambiguous_specializations.add(name)
+    changes.extend(_compare_kernel_spec_sizes(old, new, ambiguous_specializations))
     return changes
 
 

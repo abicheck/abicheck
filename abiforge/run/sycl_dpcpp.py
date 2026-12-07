@@ -1356,6 +1356,39 @@ def _composite_specialization_edit(*, padded: bool, debug: bool = False) -> Sycl
     )
 
 
+def _resized_composite_specialization_edit() -> SyclEdit:
+    edit = _composite_specialization_edit(padded=False)
+    # The sibling retains Sample. Give the modified layout a distinct C++ type.
+    wide = "struct WideSample { long value; int extra; int total() const { return value + extra; } };"
+    kind = "sycl_spec_constant_size_changed"
+    return replace(
+        edit,
+        name="same_image_local_composite_spec_constant_resized",
+        new={
+            **edit.new,
+            "globals": wide
+            + "\n"
+            + edit.new["globals"].replace("Sample", "WideSample"),
+        },
+        why="only the first of two same-named local specialization constants changes size",
+        expected=frozenset({kind}),
+        verdict_min="BREAKING",
+        verdict_max=None,
+        image_changes={
+            kind: frozenset(
+                {
+                    (
+                        "_ZN12_GLOBAL__N_113local_defaultE",
+                        "_ZTS9sy_reduce on spir64",
+                        "8",
+                        "16",
+                    )
+                }
+            )
+        },
+    )
+
+
 EDITS = (
     *_BASE_EDITS,
     replace(
@@ -1371,6 +1404,7 @@ EDITS = (
     _composite_specialization_edit(padded=False),
     _composite_specialization_edit(padded=True),
     _composite_specialization_edit(padded=False, debug=True),
+    _resized_composite_specialization_edit(),
     *(
         _cpu_aot_edit(edit, _CPU_AOT_WIDTHS[edit.name])
         for edit in _BASE_EDITS

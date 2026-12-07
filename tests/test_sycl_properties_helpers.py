@@ -97,12 +97,29 @@ def test_unreadable_specialization_layout(data):
     assert sp._specialization_layout(_Mem(data), 2, BASE, len(data)) is None
 
 
-def test_interleaved_specialization_layouts_have_no_defaults():
+def test_interleaved_specialization_layouts_have_no_defaults_or_widths():
     order = [
         ("a", sp._SpecializationLayout(frozenset({0, 2}), 8)),
         ("b", sp._SpecializationLayout(frozenset({1}), 4)),
     ]
-    assert sp._defaults(bytes(12), order) == ({"a": None, "b": None}, {})
+    assert sp._defaults(bytes(12), order) == ({"a": None, "b": None}, [])
+
+
+def test_missing_default_blob_preserves_specialization_layouts():
+    layouts = [
+        ("s", sp._SpecializationLayout(frozenset({0, 1}), 8)),
+        ("s", sp._SpecializationLayout(frozenset({2}), 4)),
+    ]
+    defaults, constants = sp._defaults(None, layouts)
+    assert defaults == {"s": None}
+    assert {
+        spec_id: item.layout.size
+        for spec_id, item in sp._duplicate_specializations(constants).items()
+    } == {
+        0: 8,
+        1: 8,
+        2: 4,
+    }
 
 
 @pytest.mark.parametrize(
