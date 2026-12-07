@@ -70,10 +70,6 @@ class ExportTable:
     ) -> ExportTable:
         return cls(frozenset(dynamic), frozenset(static), no_binary_evidence)
 
-    @property
-    def is_empty(self) -> bool:
-        return not (self.dynamic or self.static or self.no_binary_evidence)
-
 
 #: The binding a neutral observation is parsed under.
 NO_EXPORTS = ExportTable()

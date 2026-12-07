@@ -292,7 +292,7 @@
     },
     "fingerprint": "fc7af04865a133d2686b31477e3839e09e678be56a1cf8ce5f31dce47869332a",
     "generation": 133,
-    "reason": "ADR-097 step 1: observe/bind seam, identity binding"
+    "reason": "ADR-097 step 1: drop unused ExportTable.is_empty"
   },
   "resolver": {
     "files": {

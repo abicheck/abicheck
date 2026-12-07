@@ -38,6 +38,7 @@ from abicheck import deadline, dumper
 from abicheck.dumper_clang_errors import run_clang_ast, run_clang_to_ast_file
 from abicheck.errors import SnapshotError
 from abicheck.extract.header_ast_fields import parse_header_ast_fields
+from abicheck.extract.header_surface import bind, observe
 from abicheck.extract.headers import backend_registry
 from abicheck.extract.headers.backend_protocol import (
     HeaderAstBackend,
@@ -46,6 +47,7 @@ from abicheck.extract.headers.backend_protocol import (
 from abicheck.extract.headers.castxml.backend import CastxmlBackend, CastxmlRunError
 from abicheck.extract.headers.castxml.probe import check_scan_deadline, run_castxml
 from abicheck.extract.headers.clang.backend import ClangBackend
+from abicheck.model.header_surface_inputs import ExportTable
 
 _HAVE_CLANG = shutil.which("clang") is not None or shutil.which("clang++") is not None
 _HAVE_CASTXML = shutil.which("castxml") is not None
@@ -190,6 +192,10 @@ def test_injected_castxml_runner_runs_the_parse(
     )
     fields = parse_header_ast_fields(parser, producer="castxml")
     assert "abicheck_b2b_probe" in {f.name for f in fields.functions}
+    # The ADR-097 seam re-reads this AST, without re-running castxml.
+    exported = ExportTable.of(["abicheck_b2b_probe"], [])
+    bound = bind(observe(parser, producer="castxml"), exported)
+    assert [f.name for f in bound.functions] == [f.name for f in fields.functions]
     # One parse, plus the preprocess run (``preprocessed_text``).
     parses = [c for c in commands if "--castxml-output=1" in c]
     assert len(parses) == 1
