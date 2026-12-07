@@ -631,6 +631,9 @@ delimited by DPC++ local payload symbols. Several rows can name one section.
 An indexed row has `image_indexed: "yes"`. Images from older snapshots can
 be compared at section granularity. Recorded image formats include
 `SPIR-V`, `Zstd+SPIR-V`, native ELF and `unknown`.
+Packaging comparison uses the distinct target, format and section tuples.
+The inventory preserves every readable payload, including when the compiler
+repartitions kernels within an existing tuple.
 
 `abicheck.elf_sycl_entry_points` is a separate optional binary extension.
 Its `kernels` array carries SPIR-V `OpEntryPoint Kernel` names when all
