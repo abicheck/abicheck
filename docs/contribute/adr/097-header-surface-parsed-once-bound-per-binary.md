@@ -5,7 +5,14 @@
 implemented: `ParseClass`/`ExportTable` (`model/header_surface_inputs.py`),
 `observe()`/`bind()` as an identity seam (`extract/header_surface.py`) and
 the D4 equivalence harness (`tests/test_header_surface_equivalence.py`).
-Steps 2–7 are open.
+Step 2 is implemented: the A decisions are one rule
+(`extract/header_binding.py` `bind_export` over a recorded `ExportLookup`),
+used by both backends. Step 3 is implemented: the B decision is one rule
+(`bind_spelling` over a recorded `SpellingLookup`, with
+`exported_cxx_files` splitting castxml's C++-file evidence into its header
+part and its export part); the castxml parsers record both spelling
+outcomes and the identity each implies, and `rebind_fields()` re-decides
+B then A from a neutral surface under the harness. Steps 4–7 are open.
 Builds on ADR-061 (responsibility packages), ADR-063 (one model, any
 cardinality) and ADR-067 (record before disposing).
 

@@ -396,3 +396,6 @@ func_deleted_elf_fallback  BH:ELF
 exported_object_alignment_reduced  B:ELF
 inline_namespace_moved  B:ELF
 abi_surface_explosion  B:ELF
+
+# DPC++ device argument metadata embedded in Linux x86-64 ELF libraries.
+sycl_kernel_argument_abi_changed  B:ELF_X86_64

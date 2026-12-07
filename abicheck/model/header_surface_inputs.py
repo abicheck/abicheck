@@ -65,7 +65,6 @@ class ExportTable:
         cls,
         dynamic: Iterable[str],
         static: Iterable[str],
-        *,
         no_binary_evidence: bool = False,
     ) -> ExportTable:
         return cls(frozenset(dynamic), frozenset(static), no_binary_evidence)
@@ -73,3 +72,73 @@ class ExportTable:
 
 #: The binding a neutral observation is parsed under.
 NO_EXPORTS = ExportTable()
+
+
+@dataclass(frozen=True)
+class ExportLookup:
+    """What binding needs to know about one declaration (ADR-097 D1).
+
+    Everything here comes from the header AST alone; ``bind()`` combines it
+    with an :class:`ExportTable`.
+
+    ``candidates``: the spellings to look up, in order (the guessed mangled
+    name, and for clang its Mach-O underscore form). Empty when the parser
+    had no mangled name to look up.
+    ``bare_name``: the declaration's unqualified name, matched second.
+    ``linker_spelling``: the spelling the declaration is recorded under when
+    it differs from the guess (a C-linkage override); a bare-name hit then
+    is that spelling's own hit.
+    ``public_without_export``: the declaration is public on header evidence
+    alone (a user-declared public constructor/destructor with no mangled
+    name, or a namespace-scope variable without internal linkage), so an
+    absent export does not make it hidden.
+    ``looked_up``: ``False`` when no export lookup is meaningful at all
+    (a constructor/destructor castxml gave no mangled name); its export
+    fact stays unknown.
+    """
+
+    candidates: tuple[str, ...]
+    bare_name: str = ""
+    linker_spelling: str | None = None
+    public_without_export: bool = False
+    looked_up: bool = True
+
+    def __post_init__(self) -> None:
+        # An empty spelling names no symbol; it must never match an export.
+        object.__setattr__(self, "candidates", tuple(c for c in self.candidates if c))
+
+
+@dataclass(frozen=True)
+class SpellingLookup:
+    """What the extern-"C" spelling rule needs about one declaration
+    (ADR-097 D1, "B"). All of it comes from the header AST alone.
+
+    castxml guesses a C++ mangling for every function and variable, even
+    one with C linkage. ``bind()`` replaces ``guessed`` with ``bare_name``
+    when the binary exports the bare name and not the guess, the declaration
+    is at global scope (``candidate``), and its file is not provably C++.
+    ``exempt_from_cxx_files``: a variable whose guess is the Itanium
+    global-variable form, which no C++ compiler emits, so the file test does
+    not apply.
+    """
+
+    guessed: str
+    bare_name: str
+    file: str
+    candidate: bool
+    exempt_from_cxx_files: bool = False
+
+
+@dataclass(frozen=True)
+class CxxFileEvidence:
+    """Which header files are provably C++ (ADR-097 step 3).
+
+    ``header_cxx``: files the header text alone proves C++ (a C++-only
+    construct, or a declaration in a named namespace). ``guesses``: for every
+    other file, the guessed manglings that differ from the declared name; a
+    file one of those is exported from is C++ too, which only ``bind()`` can
+    decide.
+    """
+
+    header_cxx: frozenset[str] = frozenset()
+    guesses: tuple[tuple[str, frozenset[str]], ...] = ()

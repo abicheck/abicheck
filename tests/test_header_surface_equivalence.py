@@ -44,7 +44,7 @@ from abicheck.extract.header_ast_fields import (
     _normalize_header_ast_fields,
     _parse_header_ast_legacy,
 )
-from abicheck.extract.header_surface import bind, observe
+from abicheck.extract.header_surface import bind, observe, rebind_fields
 from abicheck.extract.headers.backend_protocol import (
     HeaderAstBackend,
     HeaderParseRequest,
@@ -158,10 +158,33 @@ def _assert_equivalent(
             oracle,
             semantic_ir=_normalize_header_ast_fields(oracle, producer=backend.name),
         )
-        bound = bind(observe(parser, producer=backend.name), exports)
+        surface = observe(parser, producer=backend.name)
+        bound = bind(surface, exports)
         assert _differences(bound, oracle) == [], (
             f"{backend.name} {header.name} exports={label}"
         )
+        # The surface of this export table's parse class (ADR-097 D2): the
+        # same AST, observed without exports. Until step 4 the parse class can
+        # differ between export tables, so a surface from another table's
+        # parse is not this one's.
+        _assert_rebinds_without_the_ast(surface.fields, oracle, exports, backend.name)
+
+
+#: Binding bookkeeping, not observations: a lookup records the linker
+#: spelling the parse chose, so the neutral and bound parses' lookups differ
+#: by construction while every observed field must agree.
+_BOOKKEEPING = frozenset({"function_export_lookups", "variable_export_lookups"})
+
+
+def _assert_rebinds_without_the_ast(neutral, oracle, exports, producer) -> None:
+    """Steps 2-3: re-deciding the neutral surface's recorded choices for
+    *exports* -- the extern-"C" spellings, then the export annotations --
+    reproduces the export-bound parse in every field, ``semantic_ir``
+    included, without re-reading the AST."""
+    rebound = rebind_fields(neutral, exports, producer)
+    assert [
+        name for name in _differences(rebound, oracle) if name not in _BOOKKEEPING
+    ] == []
 
 
 #: The C++ standard library headers (C++23); clang on a host without a C++

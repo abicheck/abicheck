@@ -80,7 +80,11 @@ from ....model import (
 from ....model.abi_fundamental import AbiFundamental
 from ....model.arithmetic_type_spellings import is_arithmetic_spelling
 from ....model.declaration_headers import attributed
-from ....model.export_index import ExportMatch
+from ....model.header_surface_inputs import (
+    CxxFileEvidence,
+    ExportLookup,
+    SpellingLookup,
+)
 from ....model.identity import (
     EntityId,
     ScopePath,
@@ -89,7 +93,7 @@ from ....model.identity import (
     entity_id_for_variable,
 )
 from ...declaration_provenance import header_from_location
-from ...surface_fact_producers import header_ast_surface_facts
+from ...header_binding import bind_export, bind_spelling
 from ..scope_segments import (
     entity_is_record_member as entity_is_record_member,
 )
@@ -104,7 +108,11 @@ from . import (
     typedef_parsing as _typedefs_helpers,
 )
 from .abi_fundamental import castxml_type_abi_fact
-from .cxx_header_evidence import cxx_only_files, is_itanium_global_variable_guess
+from .cxx_header_evidence import (
+    cxx_file_evidence,
+    cxx_only_files,
+    is_itanium_global_variable_guess,
+)
 from .function_type_cc import load_function_type_cc
 from .inline_variables import declared_inline
 from .names import (
@@ -118,6 +126,7 @@ from .names import (
     is_synthetic_ctor_key as is_synthetic_ctor_key,
     is_synthetic_dtor_key as is_synthetic_dtor_key,
 )
+from .spelling_choice import SpellingChoice, VariableSpelling
 from .typedef_parsing import (
     _deprecation_marker as _deprecation_marker,
     _extract_contract_attributes as _extract_contract_attributes,
@@ -252,42 +261,29 @@ class _CastxmlParser:
         """Determine visibility based on ELF symbol tables."""
         return _castxml_location.visibility(self._ctx, mangled, name)
 
-    def _variable_visibility(self, el: Element, mangled: str, name: str) -> Visibility:
-        """Visibility for a namespace-scope Variable element, with a
-        no-symbol-emitted fallback for genuine customisation point objects.
-
-        A real CPO (``inline constexpr __sort_fn sort{};``) has external
-        linkage but, when never ODR-used, the compiler emits **no** symbol
-        for it at all — not even a local one — so ``_visibility()``'s ELF
-        lookup correctly finds nothing and defaults to HIDDEN. That hid a
-        CPO's own kind-changed finding: ``detect_cpo_kind_changed``
-        (diff_templates.py) requires ``visibility == PUBLIC`` to consider a
-        variable at all (case88).
-
-        Falls back to PUBLIC only when castxml's own attributes rule out
-        internal linkage: no ``static="1"`` (an explicit C++ ``static``), no
-        anonymous-namespace mangling marker (``_GLOBAL__N_1``), and no
-        Itanium local-linkage marker (a namespace-scope ``const``/
-        ``constexpr`` variable with no ``extern`` — internal linkage by
-        default, mangled with an ``L`` marker rather than exported) — the
-        same "declared public, without contrary evidence" principle already
-        applied to constructors/destructors
-        (:func:`~.extract.headers.castxml.functions.ctor_or_dtor_visibility`).
-        """
-        vis = self._visibility(mangled, name)
-        if vis is not Visibility.HIDDEN:
-            return vis
-        if (
-            el.get("static") == "1"
-            or "_GLOBAL__N_1" in mangled
-            or _mangled_name_is_local_linkage(mangled)
-        ):
-            return Visibility.HIDDEN  # genuine internal linkage, not just unexported
-        return Visibility.PUBLIC
-
     def _is_builtin_element(self, el: Element) -> bool:
         """Return True if element originates from a compiler built-in pseudo-file."""
         return _castxml_location.is_builtin_element(self._ctx, el)
+
+    @property
+    def export_lookups(self) -> dict[int, ExportLookup]:
+        """``id(declaration) -> ExportLookup`` for this parse (ADR-097)."""
+        return self._ctx.export_lookups
+
+    @property
+    def spelling_choices(self) -> dict[int, SpellingChoice]:
+        """``id(declaration) -> SpellingChoice`` (ADR-097 step 3)."""
+        return self._ctx.spelling_choices
+
+    @property
+    def function_dependencies(self) -> dict[int, bool]:
+        """``id(function) -> is a dependency declaration`` (ADR-097 step 3)."""
+        return self._ctx.function_dependencies
+
+    @property
+    def cxx_file_evidence(self) -> CxxFileEvidence:
+        """Which files the header text alone proves C++ (ADR-097 step 3)."""
+        return cxx_file_evidence(self._ctx)
 
     def parse_functions(self) -> list[Function]:
         return _castxml_functions.parse_functions(self._ctx)
@@ -310,6 +306,7 @@ class _CastxmlParser:
             mangled = el.get("mangled", "") or name
             if not mangled:
                 continue
+            guessed = mangled
             # Real ELF export evidence overrides castxml's language-mode guess
             # — the same "case141" fallback already applied to functions
             # above (parse_function_element): castxml ALWAYS emits a
@@ -340,15 +337,17 @@ class _CastxmlParser:
             # scheme castxml's underlying compiler can guess, not just
             # Itanium's. Mirrors the identical fix to the sibling
             # function-level override in extract.headers.castxml.functions.
-            if (
-                mangled not in self._exported_dynamic
-                and mangled not in self._exported_static
-                and (name in self._exported_dynamic or name in self._exported_static)
-                and self._is_global_scope(el)
-                and (
-                    is_itanium_global_variable_guess(mangled, name)
-                    or el.get("file") not in cxx_only_files(self._ctx)
-                )
+            # ADR-097 step 3: the binding rule ``bind_spelling``; both
+            # outcomes are recorded below so bind() can choose without the AST.
+            spelling_lookup = SpellingLookup(
+                guessed=guessed,
+                bare_name=name,
+                file=el.get("file", ""),
+                candidate=self._is_global_scope(el),
+                exempt_from_cxx_files=is_itanium_global_variable_guess(guessed, name),
+            )
+            if bind_spelling(
+                spelling_lookup, self._ctx.exports, cxx_only_files(self._ctx)
             ):
                 mangled = name
             # Skip compiler built-ins and command-line synthetic declarations
@@ -361,53 +360,34 @@ class _CastxmlParser:
             is_const = el.get("const") == "1" or bool(
                 re.search(r"\bconst\b", type_name)
             )
-            vis = self._variable_visibility(el, mangled, name)
-            # Export evidence as its own fact, independent of the
-            # declaration and contract facts -- see model/surface_facts.py.
-            # `_variable_visibility`'s CPO fallback promotes to PUBLIC with
-            # no symbol looked up at all, so trust the raw lookup here.
-            # Tiered through the shared primitive (ADR-063, 2026-09-24 note)
-            # so a `.symtab`-only or bare-name hit is not recorded as the
-            # dynamic-export match the `exports` join makes.
-            exported_ = (
-                None
-                if self._ctx.no_binary_evidence
-                else _castxml_location.export_match(self._ctx, mangled, name)
+            # ADR-097: the shared binding rule (``extract/header_binding.py``).
+            # A namespace-scope variable with external linkage is public on
+            # header evidence even with no symbol: a customisation point
+            # object that is never ODR-used emits none (case88). castxml's
+            # attributes rule out internal linkage: no ``static="1"``, no
+            # anonymous-namespace marker, no Itanium local-linkage marker. The
+            # markers are read off the guessed spelling: when the extern-"C"
+            # override replaced it, the bare name is exported and the
+            # fallback is moot.
+            lookup = ExportLookup(
+                candidates=(guessed,),
+                bare_name=name,
+                linker_spelling=mangled,
+                public_without_export=not (
+                    el.get("static") == "1"
+                    or "_GLOBAL__N_1" in guessed
+                    or _mangled_name_is_local_linkage(guessed)
+                ),
             )
-            # `_variable_visibility` resolved PUBLIC while the raw lookup
-            # found no symbol: its CPO fallback fired, which is a contract
-            # judgement, not an export observation. Record it as one or
-            # `in_public_surface` answers False and the CPO drops out of
-            # `detect_cpo_kind_changed` (CodeRabbit review).
-            # `is ABSENT`, not "not exported": a header-only dump
-            # leaves it None and resolves every visibility to PUBLIC, so the
-            # looser test would assert contract membership for the entire
-            # parsed surface on no evidence at all.
-            judged_public_ = (
-                vis is Visibility.PUBLIC and exported_ is ExportMatch.ABSENT
-            )
-            # ADR-063 Phase 2: whether `mangled` is a genuine mangling at
-            # all. castxml emits a pseudo-Itanium `mangled` attribute even
-            # for a C-linkage variable, and the ELF-export override above
-            # rewrites it back to the bare name -- in both cases the symbol
-            # IS its bare name at the ABI level, which is exactly what
-            # `entity_id_for_variable`'s `is_extern_c` branch encodes.
-            # (A genuine C++ variable at *namespace* scope always mangles
-            # to a distinct `_ZN...` spelling, and the override above is
-            # itself restricted to global scope, so this cannot silently
-            # drop a real namespace from a namespaced variable's identity.)
-            symbol_is_bare_name = mangled == name
+            bound = bind_export(lookup, self._ctx.exports)
+            vis = bound.visibility
             variables.append(
-                Variable(
+                variable := Variable(
                     name=name,
                     mangled=mangled,
                     type=type_name,
                     visibility=vis,
-                    **header_ast_surface_facts(
-                        exported=exported_,
-                        judged_public=judged_public_,
-                        producer="castxml",
-                    ),
+                    **bound.surface_facts("castxml"),
                     is_const=is_const,
                     # G31: reuses `_access_level` (already used for `Field`).
                     access=self._access_level(el),
@@ -436,16 +416,37 @@ class _CastxmlParser:
                     ),
                     # Schema v69 -- see Param.type_abi_fact.
                     type_abi_fact=castxml_type_abi_fact(self._ctx, el.get("type", "")),
-                    # ADR-063 Phase 2 -- see symbol_is_bare_name above.
-                    entity_id=entity_id_for_variable(
-                        self._scope_path(el),
-                        name,
-                        mangled_name=None if symbol_is_bare_name else mangled,
-                        is_extern_c=symbol_is_bare_name,
-                    ),
+                    # ADR-063 Phase 2 -- see `_variable_spelling`.
+                    entity_id=self._variable_spelling(el, name, mangled).entity_id,
                 )
             )
+            self._ctx.export_lookups[id(variable)] = lookup
+            if spelling_lookup.candidate and guessed != name:
+                self._ctx.spelling_choices[id(variable)] = SpellingChoice(
+                    spelling_lookup,
+                    self._variable_spelling(el, name, guessed),
+                    self._variable_spelling(el, name, name),
+                )
         return variables
+
+    def _variable_spelling(
+        self, el: Element, name: str, mangled: str
+    ) -> VariableSpelling:
+        """A variable's identity under one linker spelling (ADR-097 step 3).
+
+        A spelling equal to the bare name is C linkage (ADR-063 Phase 2):
+        castxml's pseudo-Itanium guess for a C variable, or the export
+        override's bare name, is the symbol itself."""
+        bare = mangled == name
+        return VariableSpelling(
+            mangled,
+            entity_id_for_variable(
+                self._scope_path(el),
+                name,
+                mangled_name=None if bare else mangled,
+                is_extern_c=bare,
+            ),
+        )
 
     def parse_constants(self) -> dict[str, str]:
         """Extract ``const`` / ``constexpr`` constant *values* declared in the

@@ -84,6 +84,7 @@ from typing import Any
 from .extract.builtin_abi import BuiltinAbi
 from .extract.declaration_provenance import build_public_set
 from .extract.dependency_exclusion import active_dependency_predicate
+from .extract.header_binding import bind_export
 from .extract.headers.clang import (
     context as _clang_context,
     enums as _clang_enums,
@@ -164,7 +165,6 @@ from .extract.headers.clang.var_alignment import (
     clang_var_type_abi_fact,
 )
 from .extract.headers.scope_segments import record_segment as _record_scope_segment
-from .extract.surface_fact_producers import header_ast_surface_facts
 from .model import (
     AccessLevel,
     EnumType,
@@ -178,6 +178,7 @@ from .model import (
 )
 from .model.abi_fundamental import AbiFundamental
 from .model.declaration_headers import attributed
+from .model.header_surface_inputs import ExportLookup, ExportTable
 from .model.identity import (
     EntityId,
     ScopePath,
@@ -307,6 +308,11 @@ class _ClangAstParser:
         # Workstream F S1 ("Header-only comparison"): see
         # `extract.headers.clang.context.visibility`'s own docstring.
         self._no_binary_evidence = no_binary_evidence
+        self._exports = ExportTable.of(
+            exported_dynamic, exported_static, no_binary_evidence
+        )
+        #: id(declaration) -> ExportLookup: what ADR-097's bind() re-applies.
+        self.export_lookups: dict[int, ExportLookup] = {}
         # Set only when the caller has declared dependency scoping will run
         # (`extract.dependency_exclusion`); see `_skips_dependency_decl`.
         self._dependency_predicate = active_dependency_predicate()
@@ -895,12 +901,11 @@ class _ClangAstParser:
             type_identities=self._type_identities,
             builtin_abi=self.builtin_abi,
             typedef_abi_facts=_declared_typedef_facts(self),
-            exported_dynamic=self._exported_dynamic,
-            exported_static=self._exported_static,
+            exports=self._exports,
+            export_lookups=self.export_lookups,
             virtual_mangled_names=self._virtual_mangled_names(),
             target_triple=self._target_triple,
             default_value=lambda p: _initializer_value(p, self._id_index),
-            no_binary_evidence=self._no_binary_evidence,
             is_cxx=self._is_cxx,
             function_template_defaults=function_template_default_index(self._root),
             explicit_facts=self.explicit_instantiations,
@@ -984,26 +989,17 @@ class _ClangAstParser:
             if not mangled:
                 continue
             type_name = _qualtype(node)
+            lookup = _clang_context.export_lookup(mangled, name)
+            bound = bind_export(lookup, self._exports)
             variables.append(
-                Variable(
+                variable := Variable(
                     name=name,
                     mangled=mangled,
                     type=type_name,
                     type_abi_fact=clang_var_type_abi_fact(node, self.builtin_abi),
-                    visibility=self._visibility(mangled, name),
-                    # See model/surface_facts.py: the export lookup is one
-                    # fact, the header declaration another. ``None`` for a
-                    # header-only dump -- no export table was consulted.
-                    **header_ast_surface_facts(
-                        exported=_clang_context.export_match(
-                            self._exported_dynamic,
-                            self._exported_static,
-                            mangled,
-                            name,
-                            self._no_binary_evidence,
-                        ),
-                        producer="clang",
-                    ),
+                    # The shared binding rule (extract/header_binding.py).
+                    visibility=bound.visibility,
+                    **bound.surface_facts("clang"),
                     is_const=is_const_variable(node, type_name),
                     access=self._access_level(entry.access),  # castxml parity
                     value=non_const_variable_value(
@@ -1035,6 +1031,7 @@ class _ClangAstParser:
                     ),
                 )
             )
+            self.export_lookups[id(variable)] = lookup
         return variables
 
     def parse_constants(self) -> dict[str, str]:
