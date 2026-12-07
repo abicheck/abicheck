@@ -186,6 +186,41 @@ _KERNEL_COMPATIBILITY_CHECK = """
       if (!image.has_kernel(*id) || !image.has_kernel(*id, dev)) return 7;
     }
 """
+_NATIVE_BUNDLE_HEADER = "#define CL_TARGET_OPENCL_VERSION 120\n#include <CL/cl.h>"
+_NATIVE_BUNDLE_KERNEL_ABSENT = "named kernel unavailable for OpenCL bundle interop"
+_NATIVE_BUNDLE_CHECK = """
+    if (p[0] != 3.0f) return 2;
+    auto ids = sycl::get_kernel_ids();
+    auto id = std::find_if(ids.begin(), ids.end(), [](const sycl::kernel_id &id) {
+      return std::string_view(id.get_name()) == "_ZTS9sy_reduce";
+    });
+    if (id == ids.end()) {
+      std::puts("named kernel unavailable for OpenCL bundle interop");
+      return 3;
+    }
+    auto device = q.get_device();
+    auto context = q.get_context();
+    auto programs = [&] {
+      auto bundle =
+          sycl::get_kernel_bundle<sycl::bundle_state::executable>(context, {device}, {*id});
+      return sycl::get_native<sycl::backend::opencl>(bundle);
+    }();
+    if (programs.size() != 1) return 4;
+    auto native = programs.front();
+    auto opencl_device = sycl::get_native<sycl::backend::opencl>(device);
+    cl_program_binary_type format = 0;
+    auto status = clGetProgramBuildInfo(native, opencl_device, CL_PROGRAM_BINARY_TYPE,
+                                        sizeof(format), &format, nullptr);
+    if (clReleaseDevice(opencl_device) != CL_SUCCESS || status != CL_SUCCESS
+        || format != CL_PROGRAM_BINARY_TYPE_EXECUTABLE) return 5;
+    auto interop = sycl::make_kernel_bundle<sycl::backend::opencl, sycl::bundle_state::executable>(
+      native, context);
+    if (clReleaseProgram(native) != CL_SUCCESS) return 6;
+    if (interop.empty() || interop.get_context() != context) return 7;
+    auto retained = sycl::get_native<sycl::backend::opencl>(interop);
+    if (retained.size() != 1 || retained.front() != native) return 8;
+    if (clReleaseProgram(retained.front()) != CL_SUCCESS) return 9;
+"""
 _LOCAL_DEFAULT = (
     "namespace {{ constexpr sycl::specialization_id<int> local_default{{{}}}; }}"
 )
@@ -840,6 +875,24 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         frozenset({"sycl_kernel_removed"}),
         verdict_min="COMPATIBLE_WITH_RISK",
         consumer="runs",  # the host entry point is unchanged
+    ),
+    SyclEdit(
+        "native_opencl_program_for_removed_kernel",
+        {"api": _NATIVE_BUNDLE_HEADER},
+        {
+            "api": _NATIVE_BUNDLE_HEADER,
+            "reduce": "void reduce(queue &q, float *p) { p[0] += 1; }",
+        },
+        "the named kernel no longer has a native OpenCL program",
+        frozenset({"sycl_kernel_removed"}),
+        verdict_min="COMPATIBLE_WITH_RISK",
+        flags=(*_BUNDLE_CONSTANT_FLAGS, "-lOpenCL"),
+        consumer="fails",
+        consumer_check=_NATIVE_BUNDLE_CHECK,
+        consumer_error=_NATIVE_BUNDLE_KERNEL_ABSENT,
+        image_changes={
+            "sycl_kernel_removed": frozenset({("_ZTS9sy_reduce", "", "", "")})
+        },
     ),
     SyclEdit(
         "spirv_image_compressed",
