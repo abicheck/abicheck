@@ -736,8 +736,7 @@ def judge(
 ) -> Outcome:
     """Build *edit*, ask the checker, and run the consumer when declared."""
     root = root.resolve()
-    from abicheck.serialization import load_snapshot, save_snapshot
-    from abiforge.checkers.abicheck import CHECKER, snapshot
+    from abiforge.checkers.abicheck import CHECKER, round_trip_snapshot, snapshot
 
     sides = {}
     for side, fields in (("old", edit.old), ("new", edit.new)):
@@ -763,8 +762,7 @@ def judge(
         stored = {}
         for side, snap in sides.items():
             path = root / side / "library.abi.json"
-            save_snapshot(snap, path)
-            stored[side] = load_snapshot(path)
+            stored[side] = round_trip_snapshot(snap, path)
         persisted = CHECKER.judge(stored["old"], stored["new"])
         for input_type, judged in (("live", result), ("stored", persisted)):
             for kind, expected in edit.image_changes.items():

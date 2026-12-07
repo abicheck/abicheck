@@ -104,6 +104,14 @@ def snapshot(
     return snap
 
 
+def round_trip_snapshot(snap: AbiSnapshot, path: Path) -> AbiSnapshot:
+    """Save and reopen a snapshot through abicheck's public persistence API."""
+    from abicheck.serialization import load_snapshot, save_snapshot
+
+    save_snapshot(snap, path)
+    return load_snapshot(path)
+
+
 def snapshot_input_digest(snap: AbiSnapshot) -> str:
     """Fingerprint every field of the public snapshot document for a replay audit."""
     from abicheck.storage.snapshot_encode import snapshot_content_digest

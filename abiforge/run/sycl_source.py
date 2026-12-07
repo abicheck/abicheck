@@ -182,8 +182,7 @@ def judge_source_replay(
     edit: ReplayEdit, root: Path, toolchain: SyclToolchain
 ) -> list[str]:
     """Compare persisted source evidence after testing both compiler contexts."""
-    from abicheck.serialization import load_snapshot, save_snapshot
-    from abiforge.checkers.abicheck import CHECKER, snapshot
+    from abiforge.checkers.abicheck import CHECKER, round_trip_snapshot, snapshot
 
     snapshots = {}
     problems = []
@@ -264,8 +263,7 @@ def judge_source_replay(
             sources=directory,
         )
         saved = directory / "snapshot.json"
-        save_snapshot(snap, saved)
-        persisted = load_snapshot(saved)
+        persisted = round_trip_snapshot(snap, saved)
         snapshots[side] = persisted
         source_abi = (
             persisted.build_source.source_abi if persisted.build_source else None
