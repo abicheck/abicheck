@@ -109,7 +109,7 @@ _SOURCE_HEAD = GenerationStep(
     GenerationAxis.SOURCE,
     23,
     "DPC++ source replay keeps the host and each supported device target separate. "
-    "AdaptiveCpp replay preserves the compile database's backend selection.",
+    "AdaptiveCpp replay preserves the recorded backend and uses the matched installed driver.",
 )
 
 #: Every declared generation step, all axes. Extractor steps come from the

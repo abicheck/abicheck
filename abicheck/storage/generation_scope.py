@@ -141,6 +141,7 @@ SOURCE_EXTRACTOR_DIR = "abicheck/buildsource/source_extractors"
 SOURCE_TIER_FILES: tuple[str, ...] = (
     # L4: replay and per-TU/per-library surface
     "abicheck/buildsource/abi_flags.py",
+    "abicheck/buildsource/header_compiler.py",
     "abicheck/buildsource/source_abi.py",
     "abicheck/buildsource/source_link.py",
     "abicheck/buildsource/source_replay.py",

@@ -189,7 +189,6 @@ def judge_source_replay(root: Path, toolchain: SyclToolchain) -> list[str]:
             is_cxx=True,
             backend="clang",
             gcc_options=None,
-            compiler=toolchain.cxx,
             build_info=database,
             sources=directory,
         )

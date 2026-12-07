@@ -329,9 +329,10 @@
   },
   "source": {
     "files": {
-      "abicheck/buildsource/abi_flags.py": "38b81f4c5d5fb0121f3f7194006277b70a761aa789d0b64434f6e7a845ec2cb1",
+      "abicheck/buildsource/abi_flags.py": "c8127444083e5bdaa4f68337f05d76eb7f76e8f9c05c688d2c0517f567bc8bbb",
       "abicheck/buildsource/call_graph.py": "17239a230a134e2d95f2ab572dfffecb539e9a43e32826060568f7531c94c836",
       "abicheck/buildsource/clang_ast_run.py": "36e945771f14f2d6909061e8d1b2c7669576facb2a441ab3dfbb9264d66e2b9a",
+      "abicheck/buildsource/header_compiler.py": "9f97056bbc0dcbd8e1ef57ab518b05cc8cfe61a28a3a5c43cc51cbe76b0b9916",
       "abicheck/buildsource/include_graph.py": "66e0153b7bb6887ed532818ee1f8789667551179f40de9a35a34bcfbe415cd99",
       "abicheck/buildsource/include_graph_workers.py": "efd233af0f27f8c50f29eb467e88fe42cb907246de22285a78f8552981d0c027",
       "abicheck/buildsource/inline_graph_fold.py": "adb7db738f350679e27b2e3c79f9da4e127bb0963dd309767144cc15df34057a",
@@ -383,8 +384,8 @@
       "abicheck/buildsource/type_graph_index.py": "20142a0ef7bcae6c923406c6ee41b933f20e1d1dda851ec5704d8d2d4119ae7c",
       "abicheck/buildsource/type_graph_names.py": "d83a0fefa597486729650361e65d211fbac0d02dc20a4db059ad637e730da342"
     },
-    "fingerprint": "aad41932b839558f85ad9049762ce951994fdf66c69fbfafdd6e861abfbff83b",
+    "fingerprint": "af8dd0267bf61c95ce99a19bb8259e4fb821d5f505e678fd075f50d2bb3130c7",
     "generation": 23,
-    "reason": "Preserve DPC++ target-specific replay and carry AdaptiveCpp backend selection through build evidence"
+    "reason": "Preserve DPC++ device contexts and replay the installed AdaptiveCpp generic driver selected from the build database"
   }
 }

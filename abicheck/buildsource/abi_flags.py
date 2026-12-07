@@ -22,6 +22,13 @@ and neither may be imported from here, so it sits below both.
 
 from __future__ import annotations
 
+ADAPTIVECPP_TARGET_FLAG_PREFIXES = (
+    "--acpp-targets=",
+    "--opensycl-targets=",
+    "--hipsycl-targets=",
+)
+
+
 #: ABI/API-affecting compiler-flag prefixes (ADR-029 D9). Drift in any of these
 #: is treated as a risk signal by the build-evidence diff, not mere noise.
 #:
@@ -147,9 +154,7 @@ ABI_RELEVANT_FLAG_PREFIXES: tuple[str, ...] = (
     "-fno-sycl",
     "-sycl-std=",
     # AdaptiveCpp backend selection controls the SDK macros seen by its AST.
-    "--acpp-targets=",
-    "--opensycl-targets=",
-    "--hipsycl-targets=",
+    *ADAPTIVECPP_TARGET_FLAG_PREFIXES,
 )
 
 

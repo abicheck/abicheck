@@ -113,7 +113,7 @@
     },
     {
       "path": "abicheck/buildsource/header_compile_context.py",
-      "baseline_lines": 1754,
+      "baseline_lines": 1623,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",

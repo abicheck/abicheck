@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.buildsource.build_evidence import CompileUnit
+from abicheck.buildsource.header_compiler import installed_adaptivecpp_driver
 from abicheck.extract.compiler_driver import (
     is_clang_family_binary,
     is_dpcpp_family_binary,
@@ -62,6 +64,33 @@ byte-size=8
 def test_adaptivecpp_driver_uses_single_document_clang_parser(driver):
     assert is_clang_family_binary(driver)
     assert not is_dpcpp_family_binary(driver)
+
+
+@pytest.mark.parametrize("driver", ["bare", "installed", "workspace"])
+def test_adaptivecpp_driver_is_selected_from_scanner_path(
+    tmp_path, monkeypatch, driver
+):
+    installed = tmp_path / "tools" / "acpp"
+    workspace = tmp_path / "checkout" / "acpp"
+    for exe in (installed, workspace):
+        exe.parent.mkdir()
+        exe.touch()
+    monkeypatch.setattr(
+        "shutil.which", lambda name: str(installed) if name == "acpp" else None
+    )
+    recorded = {
+        "bare": "acpp",
+        "installed": str(installed),
+        "workspace": str(workspace),
+    }
+    unit = CompileUnit(
+        id="cu://provider.cpp",
+        directory=str(workspace.parent),
+        argv=["ccache", recorded[driver], "--acpp-targets=generic", "provider.cpp"],
+        abi_relevant_flags=["--acpp-targets=generic"],
+    )
+    expected = None if driver == "workspace" else str(installed)
+    assert installed_adaptivecpp_driver(unit) == expected
 
 
 def test_parse_hcf_reads_the_tree():

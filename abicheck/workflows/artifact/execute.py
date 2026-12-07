@@ -57,6 +57,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ...errors import ValidationError
+from ...extract.compiler_driver import is_adaptivecpp_driver
 from ...header_conditionals import attach_build_context_for_parsed_headers
 from ...header_utils import include_operand_dirs
 from .embed_side import embed_side_build_source
@@ -220,9 +221,9 @@ def _resolve_side_snapshot_impl(
     *execute* a build system as a side effect of resolving an input (see
     :func:`_seeded_includes_and_compile_context`). ``dump`` passes its real
     collect mode, because the user typed a command that says so.
-    *source_frontend_from_folded_context* selects the L4 replay compiler from
-    the folded context the L2 parse used rather than the caller's own (see
-    :func:`embed_side_build_source`).
+    *source_frontend_from_folded_context* also applies the folded compiler
+    to L4 replay for modes beyond the AdaptiveCpp generic driver selection.
+    See :func:`embed_side_build_source`.
 
     *compile_db_tokens*/*compile_db_matched* (ADR-063 Phase 1):
     forwarded verbatim to
@@ -474,7 +475,13 @@ def _resolve_side_snapshot_impl(
                 build_query=_gated_build_query,
                 build_compile_db=build_compile_db,
                 source_frontend_compile=(
-                    compile_ctx if source_frontend_from_folded_context else None
+                    compile_ctx
+                    if source_frontend_from_folded_context
+                    or (
+                        compile_ctx is not None
+                        and is_adaptivecpp_driver(compile_ctx.gcc_path or "")
+                    )
+                    else None
                 ),
             )
     finally:

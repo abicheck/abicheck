@@ -325,11 +325,13 @@ consumer-visible. `tests/test_sycl_acpp.py` builds real libraries with acpp.
 The L2 campaign also compiles the two `multi_ptr` clients with AdaptiveCpp.
 The checker runs the wrapper on a C++ translation unit and validates the
 same signatures under the wrapper's SDK and generic target macros. The L4
-replay case selects `compile.compiler: acpp` and obtains `--acpp-targets=generic`
-from the compile database. It compares saved snapshots for an inline body
-and public macro edit. The test sets a different default target so omitting
-the recorded flag cannot silently select the right frontend. Automatic
-wrapper selection and non-generic AdaptiveCpp targets remain open.
-The `address_space` CTS category at `9cdbac28` also passed with
-AdaptiveCpp's generic target on CPU. The runtime skipped the FP16 case
-because that device lacks half precision.
+replay case obtains `--acpp-targets=generic` and the driver name from the
+compile database. The checker matches the recorded compiler to an installed
+AdaptiveCpp driver on its PATH. An explicit compiler selection takes precedence.
+The test compares saved snapshots for an inline body and public macro edit.
+It sets a different default target to verify that replay uses the recorded
+flag. Non-generic AdaptiveCpp targets remain open.
+The `address_space` and `is_device_copyable` CTS categories at `9cdbac28`
+passed with AdaptiveCpp's generic target on CPU. The CTS skipped the FP16
+address-space case because the device lacks half precision. It marks
+`atomic_fence` disabled for AdaptiveCpp.
