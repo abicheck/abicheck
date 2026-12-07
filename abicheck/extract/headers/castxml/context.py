@@ -171,6 +171,9 @@ class CastxmlParserContext:
         # ADR-097 step 3: id(declaration) -> the extern-"C" spelling choice
         # (both outcomes), so bind() can pick one without the AST.
         self.spelling_choices: dict[int, SpellingChoice] = {}
+        #: id(function) -> whether it is a dependency declaration, for the
+        #: functions a re-spelling could group (the collapse ``bind()`` redoes).
+        self.function_dependencies: dict[int, bool] = {}
         #: Whether the parse targeted the Itanium C++ ABI (from its manglings).
         self.itanium_abi_target: bool | None = None
         #: The ``-dumpmachine`` triple of the compiler castxml parsed as

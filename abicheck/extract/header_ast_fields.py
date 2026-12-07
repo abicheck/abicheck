@@ -196,6 +196,10 @@ class HeaderAstFields(ClangAstTables):
     #: outcomes), aligned the same way; ``None`` where the spelling is fixed.
     function_spelling_choices: tuple[Any, ...] = field(default=(), kw_only=True)
     variable_spelling_choices: tuple[Any, ...] = field(default=(), kw_only=True)
+    #: Whether each function a re-spelling could group with another is a
+    #: dependency declaration (``None``: not recorded), so binding can repeat
+    #: the benign-duplicate collapse under the chosen spellings.
+    function_dependencies: tuple[bool | None, ...] = field(default=(), kw_only=True)
     #: The header evidence the spelling rule reads (castxml only).
     cxx_file_evidence: CxxFileEvidence | None = field(default=None, kw_only=True)
 
@@ -512,6 +516,9 @@ def _parse_header_ast_legacy(
         ),
         variable_spelling_choices=_aligned(
             getattr(parser, "spelling_choices", None), variables
+        ),
+        function_dependencies=_aligned(
+            getattr(parser, "function_dependencies", None), functions
         ),
         cxx_file_evidence=getattr(parser, "cxx_file_evidence", None),
         constant_entity_ids=constant_entity_ids,

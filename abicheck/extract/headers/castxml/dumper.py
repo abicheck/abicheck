@@ -276,6 +276,11 @@ class _CastxmlParser:
         return self._ctx.spelling_choices
 
     @property
+    def function_dependencies(self) -> dict[int, bool]:
+        """``id(function) -> is a dependency declaration`` (ADR-097 step 3)."""
+        return self._ctx.function_dependencies
+
+    @property
     def cxx_file_evidence(self) -> CxxFileEvidence:
         """Which files the header text alone proves C++ (ADR-097 step 3)."""
         return cxx_file_evidence(self._ctx)

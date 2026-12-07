@@ -232,6 +232,32 @@ def rebind_fields(
             fields.variable_spelling_choices,
         ),
     )
+    out = _collapse_respelled_duplicates(out)
     return replace(
         out, semantic_ir=_normalize_header_ast_fields(out, producer=producer)
+    )
+
+
+def _collapse_respelled_duplicates(fields: HeaderAstFields) -> HeaderAstFields:
+    """The parse's benign-duplicate collapse, repeated under the chosen
+    spellings: two dependency overloads that both took one bare spelling are
+    one entity, as the export-bound parse records them."""
+    from .headers.castxml.duplicate_declarations import benign_duplicate_drops
+
+    dependencies = fields.function_dependencies
+    if not dependencies:
+        return fields
+    drop = benign_duplicate_drops(fields.functions, lambda i: bool(dependencies[i]))
+    if not drop:
+        return fields
+
+    def kept(values: tuple[Any, ...]) -> tuple[Any, ...]:
+        return tuple(v for i, v in enumerate(values) if i not in drop)
+
+    return replace(
+        fields,
+        functions=kept(fields.functions),
+        function_export_lookups=kept(fields.function_export_lookups),
+        function_spelling_choices=kept(fields.function_spelling_choices),
+        function_dependencies=kept(dependencies),
     )

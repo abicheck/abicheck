@@ -81,7 +81,7 @@ from .fact_codec import (
     apply_legacy_fact_backfill,
     evidenced_producers,
 )
-from .generation_migrations import migrate_and_describe
+from .generation_migrations import migrate_and_describe, stale_families_of_generation
 from .malformed_document import malformed_document_errors
 from .section_states import apply_section_states
 from .sectioned_document import from_sectioned_document, is_sectioned_document
@@ -239,6 +239,9 @@ def _decode_snapshot(
         snap = _decode_eagerly(d, _schema_version)
     decode_surface_graph(view_for(d, "graph"), snap)  # surface_graph_codec (v29)
     snap.fact_generations = _fact_generations
+    # ADR-062 D2: a family an older extractor generation is known to have
+    # written wrong is stale, whatever the document's own markers say.
+    snap.stale_fact_families |= stale_families_of_generation(snap, _fact_generations)
     snap.spellings_generation = _spellings_generation
     snap.dump_provenance = decode_dump_provenance(view_for(d, "provenance"))
     snap.live_preprocessor_hidden = decode_preprocessor_hidden(view_for(d, "layout"))

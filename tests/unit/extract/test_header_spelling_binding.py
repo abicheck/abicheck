@@ -68,9 +68,12 @@ def test_exported_cxx_files_exhaustive() -> None:
         for picked in itertools.chain.from_iterable(
             itertools.combinations(names, n) for n in range(4)
         ):
-            got = exported_cxx_files(evidence, ExportTable(static=frozenset(picked)))
-            assert ("a.h" in got) is ("a.h" in header_cxx or "_Z1av" in picked)
-            assert ("b.h" in got) is ("_Z2bbv" in picked)
+            # Either section of the table proves a C++ file.
+            for side in ("dynamic", "static"):
+                table = ExportTable(**{side: frozenset(picked)})
+                got = exported_cxx_files(evidence, table)
+                assert ("a.h" in got) is ("a.h" in header_cxx or "_Z1av" in picked)
+                assert ("b.h" in got) is ("_Z2bbv" in picked)
 
 
 def _fn(mangled: str, inline: bool) -> Function:

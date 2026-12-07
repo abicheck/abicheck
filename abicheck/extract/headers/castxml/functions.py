@@ -53,7 +53,7 @@ from .context import CastxmlParserContext
 from .cxx_header_evidence import cxx_only_files
 from .deduced_returns import deduced_return_id
 from .deleted_comparison_join import restore_deleted_comparisons
-from .duplicate_declarations import collapse_benign_duplicates
+from .duplicate_declarations import collapse_benign_duplicates, key_sharing_indexes
 from .explicit_instantiation import castxml_explicit_instantiation_fact
 from .location import (
     access_level,
@@ -724,6 +724,7 @@ def parse_functions(ctx: CastxmlParserContext) -> list[Function]:
                 ctx.export_lookups[id(func)] = ctx.last_export_lookup
             if ctx.last_spelling_choice is not None:
                 ctx.spelling_choices[id(func)] = ctx.last_spelling_choice
+    _record_dependencies(ctx, parsed)
     # System headers declare some entities twice under one key (glibc's cv
     # overloads, libstdc++'s copy ctor + same-signature converting template);
     # keep one record instead of handing the index a duplicate.
@@ -733,3 +734,23 @@ def parse_functions(ctx: CastxmlParserContext) -> list[Function]:
             parsed, lambda el: decl_is_system_dependency(ctx, el)
         ),
     )
+
+
+def _record_dependencies(
+    ctx: CastxmlParserContext, parsed: list[tuple[Element, Function]]
+) -> None:
+    """Record, for each function a re-spelling could group with another
+    (ADR-097 step 3), whether it is a dependency declaration: ``bind()``
+    repeats the benign-duplicate collapse under the chosen spellings."""
+
+    def keys(func: Function) -> frozenset[str]:
+        choice = ctx.spelling_choices.get(id(func))
+        if choice is None:
+            return frozenset({func.mangled})
+        return frozenset(
+            {func.mangled, choice.as_guessed.mangled, choice.as_bare.mangled}
+        )
+
+    for index in key_sharing_indexes([keys(func) for _, func in parsed]):
+        el, func = parsed[index]
+        ctx.function_dependencies[id(func)] = decl_is_system_dependency(ctx, el)

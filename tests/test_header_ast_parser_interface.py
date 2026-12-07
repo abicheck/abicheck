@@ -56,6 +56,10 @@ BACKEND_SPECIFIC = {
         'castxml records both spellings of an extern-"C" candidate; clang '
         "has one spelling per declaration"
     ),
+    "function_dependencies": (
+        "castxml records which functions a re-spelling could group, for the "
+        "benign-duplicate collapse bind() repeats; clang has one spelling"
+    ),
     "_target_triple": "clang records the probed triple; castxml's AST root is per-target already",
     "_is_cxx": "clang parses C and C++ ASTs; castxml always parses C++",
     "_preprocessor_hidden": (

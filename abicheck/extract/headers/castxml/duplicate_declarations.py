@@ -94,6 +94,25 @@ def is_benign_duplicate_group(
     return all(_signature(f) == first for f in funcs[1:])
 
 
+def benign_duplicate_drops(
+    funcs: Sequence[Function], is_dependency: Callable[[int], bool]
+) -> set[int]:
+    """Indexes of *funcs* that a benign duplicate group drops (every member
+    but its first). *is_dependency* is asked, by index, only about members of
+    a same-key group."""
+    groups: dict[str, list[int]] = {}
+    for index, func in enumerate(funcs):
+        groups.setdefault(func.mangled, []).append(index)
+    drop: set[int] = set()
+    for indexes in groups.values():
+        if len(indexes) < 2:
+            continue
+        members = [funcs[i] for i in indexes]
+        if is_benign_duplicate_group(members, [is_dependency(i) for i in indexes]):
+            drop.update(indexes[1:])
+    return drop
+
+
 def collapse_benign_duplicates(
     parsed: Sequence[tuple[Element, Function]],
     is_dependency: Callable[[Element], bool],
@@ -101,15 +120,17 @@ def collapse_benign_duplicates(
     """*parsed* functions, with each benign duplicate group reduced to its first
     member. *is_dependency* (``decl_is_system_dependency``) is asked only
     about duplicates."""
-    groups: dict[str, list[int]] = {}
-    for index, (_, func) in enumerate(parsed):
-        groups.setdefault(func.mangled, []).append(index)
-    drop: set[int] = set()
-    for indexes in groups.values():
-        if len(indexes) < 2:
-            continue
-        funcs = [parsed[i][1] for i in indexes]
-        dependency = [is_dependency(parsed[i][0]) for i in indexes]
-        if is_benign_duplicate_group(funcs, dependency):
-            drop.update(indexes[1:])
+    drop = benign_duplicate_drops(
+        [func for _, func in parsed], lambda i: is_dependency(parsed[i][0])
+    )
     return [func for i, (_, func) in enumerate(parsed) if i not in drop]
+
+
+def key_sharing_indexes(keys: Sequence[frozenset[str]]) -> set[int]:
+    """Indexes whose possible keys (*keys*, one set per declaration) meet
+    another declaration's: the only ones a re-spelling can group."""
+    by_key: dict[str, list[int]] = {}
+    for index, possible in enumerate(keys):
+        for key in possible:
+            by_key.setdefault(key, []).append(index)
+    return {i for members in by_key.values() if len(members) > 1 for i in members}

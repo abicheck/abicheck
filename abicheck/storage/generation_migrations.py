@@ -44,7 +44,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .castxml_array_migration import (
     migrate_castxml_array_counts,
@@ -66,7 +66,11 @@ from .reader_compatibility import (
 )
 from .storage_versions import StorageVersions
 
+if TYPE_CHECKING:
+    from ..model import AbiSnapshot
+
 __all__ = [
+    "stale_families_of_generation",
     "FACT_GENERATIONS_KEY",
     "decode_fact_generations",
     "decode_spellings_generation",
@@ -100,6 +104,32 @@ def without_snapshot_generation_notices(notices: tuple[str, ...]) -> tuple[str, 
     keeps only the spelling-migration notices the document load raised."""
     return tuple(
         n for n in notices if not n.startswith(_SNAPSHOT_GENERATION_NOTICE_PREFIX)
+    )
+
+
+#: Fact families an extractor generation before the key wrote wrong, by the
+#: producers that wrote them. Generation 137: clang's redeclaration fold set
+#: ``is_inline`` without ``is_inline_fact``, so a stored clang (or hybrid,
+#: which merges clang functions) header snapshot recorded a function
+#: declared once and later defined ``inline`` as non-inline; compared with a
+#: fresh dump it would report a spurious FUNC_BECAME_INLINE/FUNC_LOST_INLINE.
+_STALE_BEFORE_GENERATION: tuple[tuple[int, frozenset[str], str], ...] = (
+    (137, frozenset({"clang", "hybrid"}), "inline"),
+)
+
+
+def stale_families_of_generation(
+    snap: AbiSnapshot, fact_generations: FactGenerations | None
+) -> frozenset[str]:
+    """The fact families *snap*'s extractor generation is known to have
+    written wrong (none for a snapshot this build extracted)."""
+    if fact_generations is None or not snap.from_headers:
+        return frozenset()
+    generation = fact_generations[0]
+    return frozenset(
+        family
+        for before, producers, family in _STALE_BEFORE_GENERATION
+        if generation < before and snap.ast_producer in producers
     )
 
 
