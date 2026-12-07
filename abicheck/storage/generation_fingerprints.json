@@ -12,9 +12,9 @@
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
       "abicheck/dwarf_unified.py": "4cef17c9d4ed06c753e792e3b9d448b2412dd76d505bf3607902f0f5ee869fc8",
       "abicheck/dwarf_utils.py": "7d94088db18ebd8e734e6259c5fa784709fd19417ad02c3e243c8b41a18212eb",
-      "abicheck/elf_metadata.py": "ac06b4568d47e595ff95472b070639fd49932b407a04f295393f5b4393564d09",
+      "abicheck/elf_metadata.py": "e18fa2a3874da04bf379f874b376bde144127305c06f0204bf09d12c217ac916",
       "abicheck/extract/__init__.py": "011ec37fad96ea2035983eaaedeba0976940a570900f85db8c03bb7369af742a",
-      "abicheck/extract/ar_archive.py": "6fdab7ed7390a20f087f9407eaa3988c0f8c658400bc0ea8c7e193271923956d",
+      "abicheck/extract/ar_archive.py": "4bfeceb1816aee5c2622c5dbbc2d8580bfb56a71e9a29460dc828b21b288382e",
       "abicheck/extract/ar_archive_format.py": "38a51cae7762eb269af3788d5dca9cfe50de38d9b315f34fa31427f791cb7e62",
       "abicheck/extract/archive_integrity.py": "8d2b9fb73980bf646972da75431adf6437335bd83aa7b14678d531b1084995cb",
       "abicheck/extract/binary_dialect.py": "5e23d8f51db7e2670f267144ee1abf852520e016767f3af12aba0dbf300ab3a9",
@@ -74,7 +74,7 @@
       "abicheck/extract/elf_static_tls.py": "218380a7e5cfc14f9dbc068b175f154d34d79866aba26309604d61eed971ef9f",
       "abicheck/extract/elf_string_table.py": "8348fa460902944419d2f9fe0918d05d232dc0a6ebce3d606e1b1fcb68c69337",
       "abicheck/extract/elf_symbol_classify.py": "3ae1b9f183d7f6a77e2f5be64f9a7ae0deb9da104d46d0f7b6eb631a103e073c",
-      "abicheck/extract/elf_symbol_fastpath.py": "9731dd43e2a99edd25f70a77c3c1fa02612d0de537cc73a98ea90b79167b1c21",
+      "abicheck/extract/elf_symbol_fastpath.py": "4bf3d98c345fc0df7af3c77b6de9018e6195204159ddc8ac6a91bec093ea711d",
       "abicheck/extract/elf_symbol_origin.py": "3408f0fdb9d3ce98eff14007012ac4bf844256f6628d127c4853ef8b6c20dac4",
       "abicheck/extract/elf_symbol_tables.py": "20aad46c8363b26b371f367dae054f96c92773551b1adec67628348613f4401f",
       "abicheck/extract/elf_symbol_versions.py": "cb0faae271276665b9e39e2c2c85f0ed731ac08304fa85b25439287b6ada2cc3",
@@ -261,8 +261,9 @@
       "abicheck/extract/stdlib_local_origin.py": "c489a6ff7e3e66f09f9f50835d7a2e909bb77b8c86ea7571e15d1b15bee216a7",
       "abicheck/extract/surface_fact_producers.py": "3a6c9b3a355342de1f4658a2154f9769dde9c1165dd7b90aba7d449f5f6b7cda",
       "abicheck/extract/sycl_hcf.py": "e04dd70d90033121f550fa37a417d2cca2766d8750a05dc7caf0e6b97491bacc",
-      "abicheck/extract/sycl_images.py": "e6a6ca6e93bf423ec2706db8516d1662b1e5abd9cdc1f2f4d570d0e189f75f50",
-      "abicheck/extract/sycl_properties.py": "7471e61ddd07b4b8c95cf923e87c2ece6e66f2b2707b3e2234d7d0e5dc9d3ddf",
+      "abicheck/extract/sycl_images.py": "66cc19b0dc65f7d09039dd18e1a93084b1b3552078ff45ce84bf246e20724b81",
+      "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
+      "abicheck/extract/sycl_properties.py": "09f42c0f891a0c36d88f6f9a6cffcb88b3383c1c848908c39357bbef59baa75c",
       "abicheck/extract/sycl_runtime_versions.py": "b8e83a8d25f33d53cefdbd88d73900f565009c2ff70b5b00f71b0d3e926bc99d",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
@@ -291,9 +292,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "239f3ac4951b74a7fe2fc726128da91a094963e6d07e8583f3deecfe22ace6da",
-    "generation": 134,
-    "reason": "SYCL exports and runtime facts"
+    "fingerprint": "46bdb2a1c8851359a15bac53acf1e1fb30b1d54c11f6473d978234ef5f67ee10",
+    "generation": 135,
+    "reason": "Read indexed SYCL payloads with complete names alongside upstream device exports and offload formats; accept GNU and System V relocatable members."
   },
   "resolver": {
     "files": {

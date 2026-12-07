@@ -37,6 +37,12 @@ absolute paths, so two runtime trees under different roots read as
 `SYCL_PLUGIN_SEARCH_PATH_CHANGED`. They are now compared relative to each
 side's library directory (`abicheck/diff_sycl.py`).
 
+The indexed payload campaign runs with
+`python -m abiforge.run.sycl_images OUT`. It generates plain and compressed
+SPIR-V images with several payloads in one ELF section, using the supplied
+entry-point names as ground truth. It checks removals, unchanged images and
+truncated image coverage through the public comparison command.
+
 ## The space: standards and constructs
 
 Reference documents: Khronos SYCL 2020 (current revision), the Itanium C++

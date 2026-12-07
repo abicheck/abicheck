@@ -22,12 +22,21 @@ def compare_sycl_images(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
             make_change(ChangeKind.SYCL_IMAGE_COVERAGE_UNKNOWN, symbol="sycl::images")
         ]
 
-    def layout(rows: list[dict[str, str]]) -> str:
-        return ", ".join(
-            sorted(f"{r['target']} ({r['format']}, {r['section']})" for r in rows)
-        )
-
     assert before is not None and after is not None
+    indexed = all(
+        all(row.get("image_indexed") == "yes" for row in side)
+        for side in (before, after)
+    )
+
+    def layout(rows: list[dict[str, str]]) -> str:
+        items = [
+            f"{row['target']} ({row['format'] if indexed else row['format'].removeprefix('Zstd+')}, {row['section']})"
+            for row in rows
+        ]
+        # Older dumps counted sections. Project the new rows to that same
+        # granularity before calling packaging changed.
+        return ", ".join(sorted(items if indexed else set(items)))
+
     removed = {r["target"] for r in before} - {r["target"] for r in after}
     if removed and not after:
         # A new container with an unfamiliar name could hold the old targets.

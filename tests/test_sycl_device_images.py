@@ -271,3 +271,67 @@ def test_read_prefix_followed_by_unread_bytes_keeps_coverage_unknown(tail):
         {"section": ".llvm.offloading", "target": "nvptx64", "format": "cubin"},
         {"section": ".llvm.offloading", "target": "", "format": "unknown"},
     ]
+
+
+def _indexed_library(tmp_path, name, payloads):
+    import shutil
+
+    from abiforge.run.sycl_images import build_indexed_images
+
+    if shutil.which("cc") is None:
+        pytest.skip("requires a host C compiler")
+    dst = tmp_path / ("lib" + name + ".so")
+    build_indexed_images(dst, payloads)
+    snapshot = AbiSnapshot(library="libdevice.so", version=name)
+    snapshot.elf = parse_elf_metadata(dst)
+    path = tmp_path / (name + ".json")
+    save_snapshot(snapshot, path)
+    return load_snapshot(path)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("compressed_first", [False, True])
+def test_indexed_images_and_kernel_removal(tmp_path, compressed_first):
+    import zstandard
+
+    from abiforge.run.sycl_images import spirv_image
+
+    first = spirv_image("kept")
+    if compressed_first:
+        first = zstandard.ZstdCompressor().compress(first)
+    before = _indexed_library(tmp_path, "before", [first, spirv_image("removed")])
+    after = _indexed_library(tmp_path, "after", [first, spirv_image("replacement")])
+    assert [(row["target"], row["format"]) for row in before.elf.sycl_images] == [
+        ("spir64", "Zstd+SPIR-V" if compressed_first else "SPIR-V"),
+        ("spir64", "SPIR-V"),
+    ]
+    changes = [
+        c.symbol
+        for c in compare(before, after).changes
+        if c.kind.value == "sycl_kernel_removed"
+    ]
+    assert changes == ["removed"]
+    assert not any(
+        c.kind.value.startswith("sycl_") for c in compare(before, before).changes
+    )
+
+
+@pytest.mark.integration
+def test_section_only_snapshot_and_indexed_snapshot_agree_at_shared_granularity(
+    tmp_path,
+):
+    from abiforge.run.sycl_images import spirv_image
+
+    indexed = _indexed_library(
+        tmp_path, "indexed", [spirv_image("one"), spirv_image("two")]
+    )
+    older = AbiSnapshot(library="libdevice.so", version="older")
+    older.elf = parse_elf_metadata(
+        write_elf_sections(
+            tmp_path / "older",
+            [(LEGACY, 1, image(2))],
+        )
+    )
+    assert not any(
+        c.kind.value.startswith("sycl_") for c in compare(older, indexed).changes
+    )

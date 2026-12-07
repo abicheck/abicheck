@@ -363,3 +363,54 @@ def test_audit_of_an_unindexed_archive_is_not_clean(tmp_path: Path) -> None:
     assert result.exit_code != 0
     assert report is None
     assert "ranlib" in result.output
+
+
+@pytest.mark.parametrize("osabi", [0, 3, 9])
+def test_archive_accepts_compatible_osabi_tags(tmp_path, osabi):
+    marked = bytearray(_elf_ident())
+    marked[7] = osabi
+    path = _write(
+        tmp_path,
+        build_gnu_archive(
+            [
+                ("base.o", _member("sysv_function")),
+                ("marked.o", _member("other_function", ident=bytes(marked))),
+            ]
+        ),
+    )
+    read = read_archive_exports(path)
+    if osabi == 9:
+        assert read.status == ARCHIVE_EXPORTS_UNSUPPORTED
+    else:
+        assert read.status == ARCHIVE_EXPORTS_READ
+        assert read.names == {"sysv_function", "other_function"}
+
+
+@pytest.mark.integration
+@needs_toolchain
+@pytest.mark.skipif(shutil.which("castxml") is None, reason="needs castxml")
+def test_mixed_gnu_and_sysv_archive_agrees_with_nm_and_linker(tmp_path: Path) -> None:
+    c = _compile(tmp_path, "c_api", "int f_present(int x) { return x; }\n")
+    cpp = _compile(
+        tmp_path,
+        "gnu_api",
+        "template <class T> int gnu_value = 7;\n"
+        'extern "C" int f_other(void) { return gnu_value<int>; }\n',
+        cxx=True,
+    )
+    assert {c.read_bytes()[7], cpp.read_bytes()[7]} == {0, 3}
+    lib = _archive(tmp_path, "libmixed.a", [c, cpp])
+    assert read_archive_exports(lib).names == _nm_defined_globals([c, cpp])
+    client = tmp_path / "client.c"
+    client.write_text(
+        "int f_present(int); int f_other(void);\n"
+        "int main(void) { return f_present(35) + f_other() != 42; }\n"
+    )
+    out = tmp_path / "client"
+    subprocess.run(["gcc", str(client), str(lib), "-o", str(out)], check=True)
+    subprocess.run([str(out)], check=True)
+    public = tmp_path / "api.h"
+    public.write_text("int f_present(int); int f_other(void); int f_missing(void);\n")
+    result, report = _audit(tmp_path, lib, public)
+    assert result.exit_code == 0, result.output
+    assert report is not None and _public_not_exported(report) == {"f_missing"}

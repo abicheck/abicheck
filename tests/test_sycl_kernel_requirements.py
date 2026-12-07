@@ -498,3 +498,27 @@ def test_unreadable_export_descriptor_leaves_the_list_undecided(tmp_path, monkey
     (row,) = _rows(tmp_path, "lib", exports=("_Z1a",))
     assert "exported_symbols" not in row
     assert row["kernels"] == sorted(SYCL_KERNELS)
+
+
+@needs_cc
+@pytest.mark.parametrize("prefix_length", [511, 512, 1024, 2048])
+def test_long_property_names_are_kept_distinct(tmp_path, prefix_length):
+    prefix = "_ZTS" + "x" * (prefix_length - 4)
+    before = _rows(tmp_path, "before", kernels=(prefix + "A", prefix + "B"))
+    after = _rows(tmp_path, "after", kernels=(prefix + "A", prefix + "C"))
+    assert before[0]["kernels"] == [prefix + "A", prefix + "B"]
+    old = ElfMetadata(sycl_kernel_requirements=before, sycl_entry_points={})
+    new = ElfMetadata(sycl_kernel_requirements=after, sycl_entry_points={})
+    assert [c.symbol for c in compare_sycl_kernels(old, new)] == [prefix + "B"]
+
+
+@pytest.mark.parametrize("legacy_side", ["old", "new"])
+def test_legacy_truncated_name_does_not_manufacture_removal(legacy_side):
+    prefix = "_ZTS" + "x" * 508
+    stamped = ElfMetadata(
+        sycl_kernel_requirements=[{"kernels": [prefix + "Full"]}],
+        sycl_entry_points={},
+    )
+    legacy = ElfMetadata(sycl_kernel_requirements=[{"kernels": [prefix]}])
+    before, after = (legacy, stamped) if legacy_side == "old" else (stamped, legacy)
+    assert compare_sycl_kernels(before, after) == []

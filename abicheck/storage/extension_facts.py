@@ -43,7 +43,6 @@ from .extension_fact_catalog import (
     CXX_DIRECT_BASES,
     CXX_TEMPLATE_DEFAULTS,
     ELF_RTTI_ACCESS,
-    ELF_SYCL_IMAGES,
     ELF_VTT_ENTRIES,
     ENUM_USING_BINDINGS,
     EXPORT_READ,
@@ -65,7 +64,12 @@ from .function_extension_facts import FUNCTION_FACTS
 from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
 from .module_reexports import MODULE_REEXPORTS
 from .record_extension_values import capture_record_values
-from .sycl_extension_facts import apply_sycl_kernel_facts, sync_sycl_kernel_facts
+from .sycl_extension_facts import (
+    ELF_SYCL_ENTRY_POINTS,
+    ELF_SYCL_IMAGES,
+    apply_sycl_kernel_facts,
+    sync_sycl_kernel_facts,
+)
 from .wire_extensions import (
     EXTENSIONS_KEY,
     MUST_UNDERSTAND_KEY,
@@ -362,6 +366,7 @@ def sync_model_extension_facts(snap: Any) -> None:
     if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
         for fact, value in (
             (ELF_SYCL_IMAGES, elf.sycl_images),
+            (ELF_SYCL_ENTRY_POINTS, elf.sycl_entry_points),
             (ELF_RTTI_ACCESS, elf.rtti_access),
         ):
             if value is None:
@@ -669,21 +674,17 @@ def apply_model_extension_facts(snap: Any) -> None:
     apply_macho_sizes_fact(snap)
     elf = _platform_blocks(snap).get("elf")
     if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
-        images = read_extension_fact(snap, ELF_SYCL_IMAGES)
-        if images.status is FactStatus.PRESENT:
-            elf.sycl_images = images.value
-        elif images.status is not FactStatus.NOT_COLLECTED:
-            raise SnapshotError(
-                "snapshot's embedded SYCL image inventory is unreadable"
-            )
+        for attr, fact, description in (
+            ("sycl_images", ELF_SYCL_IMAGES, "embedded SYCL image inventory"),
+            ("sycl_entry_points", ELF_SYCL_ENTRY_POINTS, "SYCL entry-point inventory"),
+            ("rtti_access", ELF_RTTI_ACCESS, "elf_rtti_access extension fact"),
+        ):
+            evidence = read_extension_fact(snap, fact)
+            if evidence.status is FactStatus.PRESENT:
+                setattr(elf, attr, evidence.value)
+            elif evidence.status is not FactStatus.NOT_COLLECTED:
+                raise SnapshotError(f"snapshot's {description} is unreadable")
         apply_sycl_kernel_facts(elf, lambda f: read_extension_fact(snap, f))
-        access = read_extension_fact(snap, ELF_RTTI_ACCESS)
-        if access.status is FactStatus.PRESENT:
-            elf.rtti_access = access.value
-        elif access.status is not FactStatus.NOT_COLLECTED:
-            raise SnapshotError(
-                "snapshot's elf_rtti_access extension fact is unreadable"
-            )
     apply_vtt_entries_fact(snap)
     _apply_binary_sha256(snap)
     _apply_header_tables(snap)

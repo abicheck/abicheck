@@ -12,6 +12,8 @@ from .extension_fact_types import ExtensionFact, ReaderSemantics
 
 __all__ = [
     "ELF_SYCL_DEVICE_EXPORTS",
+    "ELF_SYCL_ENTRY_POINTS",
+    "ELF_SYCL_FACTS",
     "ELF_SYCL_IMAGES",
     "ELF_SYCL_KERNEL_REQUIREMENTS",
     "apply_sycl_kernel_facts",
@@ -168,3 +170,32 @@ def apply_sycl_kernel_facts(
         elf.sycl_kernel_requirements = merge_device_exports(
             kernels.value, exports.value if present else None
         )
+
+
+def _entry_points_codec(value: Any) -> dict[str, list[str] | None]:
+    if not isinstance(value, dict) or value.keys() - {"kernels"}:
+        raise ValueError("invalid SYCL entry-point evidence")
+    names = value.get("kernels")
+    if names is not None and (
+        not isinstance(names, list) or not all(isinstance(name, str) for name in names)
+    ):
+        raise ValueError("invalid SYCL entry-point names")
+    return value
+
+
+ELF_SYCL_ENTRY_POINTS = ExtensionFact(
+    name="abicheck.elf_sycl_entry_points",
+    section="binary",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="indexed SPIR-V entry points not read",
+    owner="ADR-062",
+    encode=_entry_points_codec,
+    decode=_entry_points_codec,
+)
+
+ELF_SYCL_FACTS = (
+    ELF_SYCL_DEVICE_EXPORTS,
+    ELF_SYCL_ENTRY_POINTS,
+    ELF_SYCL_IMAGES,
+    ELF_SYCL_KERNEL_REQUIREMENTS,
+)

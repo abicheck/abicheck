@@ -624,6 +624,23 @@ gets backfilled, only report on it.
 | `dwarf_layout_coherence` | string \| null | `null` | One of `"matched"` (every record eligible for backfill was corroborated, or none needed it), `"partial"` (some corroborated, some had no DWARF candidate at all — benign, e.g. declared-but-never-instantiated), `"mismatch"` (at least one record found a uniquely-named DWARF candidate but the two disagreed — backfill already refused to merge that record's layout), or `"unavailable"` (the clang backend ran but the binary carried no usable DWARF at all). `null` on any snapshot not built via the clang L2 backend (a castxml snapshot computes layout directly — not a coherence question) and on any pre-v16 snapshot. |
 | `dwarf_layout_coherence_mismatches` | array of strings | `[]` | Header record names backfill found a uniquely-named DWARF candidate for but rejected as uncorroborated — populated only when `dwarf_layout_coherence == "mismatch"`. |
 
+### ELF device images and kernel names
+
+The optional binary extension `abicheck.elf_sycl_images` enumerates images
+delimited by DPC++ local payload symbols. Several rows can name one section.
+An indexed row has `image_indexed: "yes"`. Images from older snapshots can
+be compared at section granularity. Recorded image formats include
+`SPIR-V`, `Zstd+SPIR-V`, native ELF and `unknown`.
+
+`abicheck.elf_sycl_entry_points` is a separate optional binary extension.
+Its `kernels` array carries SPIR-V `OpEntryPoint Kernel` names when all
+indexed images could be read. A null value marks incomplete indexed
+evidence. An empty object marks a properties-only scan with
+terminator-checked names. Launch requirements stay in the host
+`abicheck.elf_sycl_kernel_requirements` extension. Comparing complete
+device inventories can report a removed entry point even when host
+properties omit it.
+
 ### SYCL/DPC++ frontend context (schema v17, header-AST parses only)
 
 | Key | Type | Default | Meaning |
