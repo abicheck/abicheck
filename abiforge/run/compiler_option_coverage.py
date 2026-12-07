@@ -8,7 +8,7 @@ import json
 import re
 import tempfile
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -17,16 +17,18 @@ from abiforge.run.compiler_option_interactions import (
     native_gcc,
     replay as replay_aliases,
 )
+from abiforge.run.machine_abi_options import replay as replay_machine_abi
 from abiforge.run.rtti_exception_options import replay as replay_rtti
 from abiforge.run.warning_option_interactions import replay as replay_warnings
 
 _HISTORICAL = (
     Path(__file__).resolve().parents[2] / "research/standard-space/single-factors"
 )
-_CAMPAIGNS = {
+_CAMPAIGNS: dict[str, Callable[[Path, str], dict[str, Any]]] = {
     "gcc-vector-aliases": replay_aliases,
     "gcc-rtti-exceptions": replay_rtti,
     "gcc-warning-precedence": replay_warnings,
+    "gcc-machine-abi": replay_machine_abi,
 }
 
 
@@ -34,7 +36,7 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
     """Resolve an executed option to a compatible help spelling, when known."""
     if flag in options:
         return flag
-    if flag.startswith(("-fno-", "-Wno-")):
+    if flag.startswith(("-fno-", "-mno-", "-Wno-")):
         flag = flag[:2] + flag[5:]
         if flag in options:
             return flag

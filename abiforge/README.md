@@ -221,6 +221,28 @@ python -m abiforge.run.warning_option_interactions /tmp/warnings-full.json
 python -m abiforge.run.warning_option_interactions /tmp/warnings-compact.json --compact
 ```
 
+### x86-64 calling convention and build data
+
+The C17 target campaign crosses `-mabi=sysv/ms`, outgoing argument frame
+accumulation, and `-O0/-O2`. One frozen assembly caller sets distinct values
+in the candidate argument registers and reserves the Microsoft shadow area.
+The provider calls a seven-argument function so it also uses outgoing stack
+arguments. The resulting values are 1234 for SysV and 4356 for the Microsoft
+convention. Both profiles export the same `route` name.
+
+GCC 14.2.0 produced two client and stripped-ELF outcomes across the eight
+builds. Abicheck reads the stripped pairs as `NO_CHANGE`. With the recorded
+compile commands it reports `-mabi` drift separately from the outgoing frame
+flag changes. The four distinct joint observations need four representatives.
+The two client and stripped-ELF outcomes need two representatives. Both
+minimum schedules were rebuilt independently and compared with the full run.
+
+```sh
+python -m abiforge.run.machine_abi_options /tmp/machine-abi-full.json
+python -m abiforge.run.machine_abi_options /tmp/machine-abi-joint.json --compact
+python -m abiforge.run.machine_abi_options /tmp/machine-abi-runtime.json --compact-runtime
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -233,10 +255,10 @@ and target, then runs the interaction references. Each interaction entry
 links a concrete option value to the replacement profiles that used it.
 Help groups can overlap. The report counts each spelling once in its totals.
 
-For GCC 14.2.0 on `x86_64-linux-gnu`, 252 of 1,889 spellings carry evidence
+For GCC 14.2.0 on `x86_64-linux-gnu`, 254 of 1,889 spellings carry evidence
 in this report. The archived single-factor trials account for 246 spellings
-and the interactions add six across mangling, visibility and warning
-precedence. The remaining 1,637 stay visible by spelling and help group.
+and the interactions add eight across mangling, visibility, warning
+precedence and target ABI. The remaining 1,635 stay visible by spelling and help group.
 Each evidence entry describes the measured fixture and flag values.
 
 ### Frozen source clients on Linux
