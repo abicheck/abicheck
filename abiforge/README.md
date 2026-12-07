@@ -171,6 +171,30 @@ build and execute the two baseline controls. Re-run the full reference after
 changing the compiler, fixture, or observation. The integration test compares
 independently built full and compact runs using the certified mapping.
 
+### Concrete GCC 14.2 ABI version values
+
+The same public vector function has a reference grid across the documented
+primary and compatibility version values. The primary domain is omitted,
+`0`, and `2` through `19`. GCC rejects `-fabi-version=1`. Compatibility
+includes omitted and `0` through `19`, with `1` producing a warning and
+falling back to `2`. The reference also crosses omitted `-Wabi` with
+`-Wabi=2` and `-Wabi=4` to exercise both vector manglings.
+
+The 1,260 replacements produced four distinct stripped ELF files by byte
+identity. Both frozen clients and binary comparisons ran against each ELF
+class. Those checks yielded three distinct joint export and client outcomes
+because either primary name can supply the same pair of exports. Keeping
+four representatives preserves exact ELF inputs. The full reference records
+diagnostics for each option combination. `-Wabi=2` supplies the legacy alias
+when the compatibility version is omitted. An explicit
+`-fabi-compat-version=0` restores the modern-only export on the default
+primary ABI.
+
+```sh
+python -m abiforge.run.gcc_abi_version_values /tmp/gcc-abi-values-full.json
+python -m abiforge.run.gcc_abi_version_values /tmp/gcc-abi-values-compact.json --compact
+```
+
 ### RTTI and exception handling
 
 For one explicitly exported polymorphic class, the GCC campaign crosses
@@ -260,6 +284,8 @@ in this report. The archived single-factor trials account for 246 spellings
 and the interactions add eight across mangling, visibility, warning
 precedence and target ABI. The remaining 1,635 stay visible by spelling and help group.
 Each evidence entry describes the measured fixture and flag values.
+With `--abi-values`, the 1,260-build reference also adds `-Wabi=` for 255
+spellings with evidence and 1,634 without it.
 
 ### Frozen source clients on Linux
 

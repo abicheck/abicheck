@@ -17,6 +17,7 @@ from abiforge.run.compiler_option_interactions import (
     native_gcc,
     replay as replay_aliases,
 )
+from abiforge.run.gcc_abi_version_values import replay as replay_abi_values
 from abiforge.run.machine_abi_options import replay as replay_machine_abi
 from abiforge.run.rtti_exception_options import replay as replay_rtti
 from abiforge.run.warning_option_interactions import replay as replay_warnings
@@ -143,13 +144,18 @@ def account_for_options(
     }
 
 
-def run_inventory(work: Path, cc: str, archive: Path = _HISTORICAL) -> dict[str, Any]:
+def run_inventory(
+    work: Path, cc: str, archive: Path = _HISTORICAL, *, abi_values: bool = False
+) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
     historical = _historical_observations(archive, compiler, target)
     campaign_summary = {}
     references = {}
-    for name, replay in _CAMPAIGNS.items():
+    campaigns = _CAMPAIGNS.copy()
+    if abi_values:
+        campaigns["gcc-abi-version-values"] = replay_abi_values
+    for name, replay in campaigns.items():
         receipt = replay(work / name, driver)
         rows = receipt["rows"]
         if (receipt["compiler"], receipt["target"], receipt["mode"]) != (
@@ -175,9 +181,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--cc", default="g++")
+    parser.add_argument(
+        "--abi-values",
+        action="store_true",
+        help="include the 1,260-build GCC 14.2.0 ABI-selector reference",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        receipt = run_inventory(Path(tmp), args.cc)
+        receipt = run_inventory(Path(tmp), args.cc, abi_values=args.abi_values)
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
 

@@ -22,6 +22,8 @@ from abiforge.model.compiler_option_interactions import (
 from abiforge.run.single_factors import run
 
 if TYPE_CHECKING:
+    from subprocess import CompletedProcess
+
     from abiforge.checkers.abicheck import AbiSnapshot
 
 _LIBRARY = "liboption_probe.so"
@@ -53,14 +55,21 @@ _STANDARD = "-std=c++17"
 _OLD_ID, _NEW_ID, _VALUE = 17, 73, 11
 
 
-def _build(directory: Path, cc: str, profile: Profile, release_id: int) -> Path:
+def build_vector_provider(
+    directory: Path,
+    cc: str,
+    flags: tuple[str, ...],
+    release_id: int,
+    *,
+    check: bool = True,
+) -> tuple[Path, CompletedProcess[str]]:
     directory.mkdir(parents=True)
     library = directory / _LIBRARY
-    run(
+    result = run(
         [
             cc,
             _STANDARD,
-            *profile.flags(),
+            *flags,
             f"-DRELEASE_ID={release_id}",
             "-shared",
             "-fPIC",
@@ -74,8 +83,9 @@ def _build(directory: Path, cc: str, profile: Profile, release_id: int) -> Path:
         ],
         directory,
         _PROVIDER,
+        check=check,
     )
-    return library
+    return library, result
 
 
 def dynamic_symbols(path: Path, selection: str) -> dict[str, list[str]]:
@@ -219,16 +229,16 @@ def native_gcc(cc: str) -> tuple[str, str, str]:
     return cc, version, target
 
 
-def replay(work: Path, cc: str = "g++", *, compact: bool = False) -> dict[str, Any]:
-    """Compile each scheduled replacement and validate the declared export model."""
-    work = work.resolve()
-    cc, version, target = native_gcc(cc)
-
-    cover = minimum_cover()
+def freeze_vector_clients(
+    work: Path, cc: str
+) -> tuple[dict[str, tuple[Path, AbiSnapshot]], dict[str, Any]]:
+    """Build and validate both typed clients against their original providers."""
     baselines = {}
     controls = {}
     for profile in BASELINES:
-        library = _build(work / f"baseline-{profile.abi}", cc, profile, _OLD_ID)
+        library, _ = build_vector_provider(
+            work / f"baseline-{profile.abi}", cc, profile.flags(), _OLD_ID
+        )
         _check_exports(library, profile)
         client = _freeze_client(cc, profile, library)
         symbol = VECTOR_SYMBOLS[profile.abi]
@@ -239,29 +249,41 @@ def replay(work: Path, cc: str = "g++", *, compact: bool = False) -> dict[str, A
             ),
         }
         baselines[symbol] = (client, binary_snapshot(library, "old"))
+    return baselines, controls
+
+
+def observe_vector_provider(
+    library: Path, profile: Profile, baselines: dict[str, tuple[Path, AbiSnapshot]]
+) -> dict[str, Any]:
+    """Read ELF exports and exercise both frozen clients and binary comparisons."""
+    exports, strong_alias = _check_exports(library, profile)
+    after = binary_snapshot(library, "new")
+    clients = {}
+    for symbol, (client, before) in baselines.items():
+        binds = symbol in profile.vector_exports()
+        clients[symbol] = {
+            "execution": _run_client(
+                client, library, symbol, binds=binds, release_id=_NEW_ID
+            ),
+            "checker": _checker_result(before, after, profile, symbol, binds=binds),
+        }
+    return {"exports": exports, "strong_alias": strong_alias, "clients": clients}
+
+
+def replay(work: Path, cc: str = "g++", *, compact: bool = False) -> dict[str, Any]:
+    """Compile each scheduled replacement and validate the declared export model."""
+    work = work.resolve()
+    cc, version, target = native_gcc(cc)
+    cover = minimum_cover()
+    baselines, controls = freeze_vector_clients(work, cc)
 
     rows = {}
     for profile in REPRESENTATIVES if compact else PROFILES:
         directory = work / profile.name
-        library = _build(directory, cc, profile, _NEW_ID)
-        exports, strong_alias = _check_exports(library, profile)
-        after = binary_snapshot(library, "new")
-        clients = {}
-        for symbol, (client, before) in baselines.items():
-            binds = symbol in profile.vector_exports()
-            clients[symbol] = {
-                "execution": _run_client(
-                    client, library, symbol, binds=binds, release_id=_NEW_ID
-                ),
-                "checker": _checker_result(before, after, profile, symbol, binds=binds),
-            }
+        library, _ = build_vector_provider(directory, cc, profile.flags(), _NEW_ID)
         rows[profile.name] = {
             "flags": profile.flags(),
-            "observation": {
-                "exports": exports,
-                "strong_alias": strong_alias,
-                "clients": clients,
-            },
+            "observation": observe_vector_provider(library, profile, baselines),
         }
 
     for profile, representative in cover.items():
