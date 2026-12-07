@@ -712,6 +712,7 @@ contain 351 grammar heads and 1,889 advertised option spellings.
 | [GCC driver stage selection](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#driver-stage-selection) | 65 → 5 ordered command profiles | Preserve each output stage and C++ syntax outcome, then validate the linked continuation with the frozen client and checker. |
 | [GCC dependency output and shared linking](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#dependency-output-and-shared-linking) | 587 → 12 ordered command profiles | Preserve exit, primary artifact, depfile destination, prerequisites and the linked client and checker results. |
 | [GCC Make rule generation](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#make-rule-generation) | 260 → 49 ordered command profiles | Preserve target quoting, generated prerequisites, phony rules, GNU Make exits and linked ABI results. |
+| [GCC intermediate files and assembler transport](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#intermediate-files-and-assembler-transport) | 325 → 25 ordered command profiles | Preserve executed stages, assembly transport, retained outputs and resumed ABI results. |
 | Frozen array reads across C17 and C++17 | 288 → 144 executions | Preserve all header comparisons for signedness. |
 
 These domains overlap. Report each denominator separately. Evaluate future

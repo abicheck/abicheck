@@ -18,6 +18,7 @@ from abiforge.run.compiler_dependency_options import replay as replay_dependenci
 from abiforge.run.compiler_dependency_rules import replay as replay_dependency_rules
 from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_queries
 from abiforge.run.compiler_driver_stages import replay as replay_driver_stages
+from abiforge.run.compiler_intermediate_files import replay as replay_intermediate_files
 from abiforge.run.compiler_option_interactions import (
     native_gcc,
     replay as replay_aliases,
@@ -173,6 +174,7 @@ def run_inventory(
     abi_values: bool = False,
     prefix_maps: bool = False,
     dependency_rules: bool = False,
+    intermediate_files: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -187,6 +189,8 @@ def run_inventory(
         campaigns["gcc-abi-version-values"] = replay_abi_values
     if dependency_rules:
         campaigns["gcc-dependency-rules"] = replay_dependency_rules
+    if intermediate_files:
+        campaigns["gcc-intermediate-files"] = replay_intermediate_files
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -235,6 +239,11 @@ def main() -> None:
         action="store_true",
         help="include dependency rule generation verified by GNU Make",
     )
+    parser.add_argument(
+        "--intermediate-files",
+        action="store_true",
+        help="include GCC intermediate-file retention and assembler transport",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -243,6 +252,7 @@ def main() -> None:
             abi_values=args.abi_values,
             prefix_maps=args.prefix_maps,
             dependency_rules=args.dependency_rules,
+            intermediate_files=args.intermediate_files,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

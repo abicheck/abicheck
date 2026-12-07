@@ -352,6 +352,34 @@ python -m abiforge.run.compiler_driver_stages /tmp/driver-stages-full.json
 python -m abiforge.run.compiler_driver_stages /tmp/driver-stages-compact.json --compact
 ```
 
+### Intermediate files and assembler transport
+
+The reference crosses each of the five effective driver stages with all
+65 ordered subsets of `-pipe`, `-save-temps`, `-save-temps=cwd` and
+`-save-temps=obj`. Each flag appears at most once. Each profile builds
+valid and syntactically malformed C++ from `src/` with an explicit
+output in `out/`. The runner checks GCC's executed `-v` stage commands,
+the filenames and contents left on disk, and the compiler exits.
+
+For this command shape, the last explicit location selects the directory.
+Bare `-save-temps` keeps that selection and defaults to `out/` when there
+is no explicit location.
+With `-pipe` alone, GCC streams assembly to the assembler in object and
+link modes. Any retention option overrides that transport with a warning.
+On the malformed compile, a retained assembly file contains only the
+initial file directive. Syntax-only mode retains preprocessed text and an
+empty auxiliary file when retention is enabled.
+
+The 325 profiles produce 25 distinct joint observations. The reference
+continues 260 valid primary artifacts to shared libraries, then checks
+each with the frozen client and the ABI checker. The independently
+rebuilt compact schedule reproduces the corresponding full observations.
+
+```sh
+python -m abiforge.run.compiler_intermediate_files /tmp/intermediate-full.json
+python -m abiforge.run.compiler_intermediate_files /tmp/intermediate-compact.json --compact
+```
+
 ### Dependency output and shared linking
 
 The reference checks 587 ordered flag profiles for `-M`, `-MM`, `-MD`,
@@ -430,7 +458,9 @@ spellings with fixture evidence, 18 terminal queries and 1,605 unresolved
 spellings. Adding `--prefix-maps` reports 270 spellings with fixture evidence,
 18 terminal queries and 1,601 unresolved spellings. Adding
 `--dependency-rules` with GNU Make reports 274 spellings with fixture evidence,
-18 terminal queries and 1,597 unresolved spellings. Each measurement applies
+18 terminal queries and 1,597 unresolved spellings. Adding
+`--intermediate-files` reports 277 spellings with fixture evidence,
+18 terminal queries and 1,594 unresolved spellings. Each measurement applies
 to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
