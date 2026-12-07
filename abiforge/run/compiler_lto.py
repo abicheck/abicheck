@@ -92,6 +92,32 @@ def _object(path: Path, profile: Profile) -> dict[str, Any]:
     }
 
 
+def compile_translation_unit(
+    cc: str, unit: str, source: str, obj: Path, flags: tuple[str, ...]
+) -> None:
+    # GCC serializes the source directory into LTO IR. Hold it and the
+    # logical filenames fixed so independent builds can compare raw bytes.
+    proc = run(
+        [
+            cc,
+            "-O2",
+            "-fPIC",
+            f"-frandom-seed={unit}",
+            *flags,
+            "-x",
+            "c++",
+            "-c",
+            "-",
+            "-o",
+            obj,
+        ],
+        Path("/"),
+        f'#line 1 "{unit}.cpp"\n{source}',
+    )
+    if proc.stdout or proc.stderr:
+        raise ValueError(f"{obj}: unexpected compile diagnostics {proc}")
+
+
 def _compile(
     work: Path, cc: str, profile: Profile
 ) -> tuple[tuple[Path, ...], dict[str, Any]]:
@@ -100,38 +126,34 @@ def _compile(
     observations = {}
     for unit, source in _SOURCES.items():
         obj = work / f"{unit}.o"
-        # GCC serializes the source directory into LTO IR. Hold it and the
-        # logical filenames fixed so independent builds can compare raw bytes.
-        proc = run(
-            [
-                cc,
-                "-O2",
-                "-fPIC",
-                f"-frandom-seed={unit}",
-                *profile.compile_argv,
-                "-x",
-                "c++",
-                "-c",
-                "-",
-                "-o",
-                obj,
-            ],
-            Path("/"),
-            f'#line 1 "{unit}.cpp"\n{source}',
-        )
-        if proc.stdout or proc.stderr:
-            raise ValueError(f"{profile.name}: unexpected compile diagnostics {proc}")
+        compile_translation_unit(cc, unit, source, obj, profile.compile_argv)
         paths.append(obj)
         observations[unit] = _object(obj, profile)
     return tuple(paths), observations
 
 
-def _tool_trace(stderr: str, profile: Profile) -> dict[str, Any]:
+def tool_commands(stderr: str) -> dict[str, list[list[str]]]:
     commands: dict[str, list[list[str]]] = {}
     for line in stderr.splitlines():
         words = line.split()
         if words and words[0].startswith("/"):
             commands.setdefault(Path(words[0]).name, []).append(words[1:])
+    return commands
+
+
+def link_warnings(stderr: str) -> tuple[list[str], list[str]]:
+    warnings = []
+    banners = []
+    for line in stderr.splitlines():
+        if _MPFR_BANNER.fullmatch(line):
+            banners.append(line)
+        elif "warning:" in line or "error:" in line:
+            warnings.append(line)
+    return warnings, banners
+
+
+def _tool_trace(stderr: str, profile: Profile) -> dict[str, Any]:
+    commands = tool_commands(stderr)
     collectors = commands.get("collect2", [])
     if len(collectors) != 1:
         raise ValueError(f"{profile.name}: expected one collect2 invocation: {stderr}")
@@ -208,11 +230,7 @@ def _link(
                 f"required symbol {_EXPORT} not defined",
             ],
         }
-    warnings = [
-        line
-        for line in proc.stderr.splitlines()
-        if ("warning:" in line or "error:" in line) and not _MPFR_BANNER.fullmatch(line)
-    ]
+    warnings, banners = link_warnings(proc.stderr)
     exports = dynamic_symbols(library, "--defined-only")
     symbols = run(["nm", "--defined-only", "--format=posix", library], directory)
     has_internal = any(
@@ -230,9 +248,7 @@ def _link(
     return library, {
         "exit": proc.returncode,
         "trace": trace,
-        "toolchain_banner_warnings": [
-            line for line in proc.stderr.splitlines() if _MPFR_BANNER.fullmatch(line)
-        ],
+        "toolchain_banner_warnings": banners,
         "sha256": _digest(library),
         "exports": sorted(exports),
         "internal_mix_symbol": has_internal,

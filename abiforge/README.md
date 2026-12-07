@@ -759,6 +759,42 @@ python -m abiforge.run.compiler_lto /tmp/lto-full.json
 python -m abiforge.run.compiler_lto /tmp/lto-compact.json --compact
 ```
 
+### LTO compression and partitioning
+
+The GCC 14.2 reference crosses the default and all 20 advertised
+`-flto-compression-level=` values with 26 link orders. The orders cover
+the default, each of `1to1`, `balanced`, `max`, `none` and `one`, and
+both orders of each distinct pair. GCC rejects levels `-1` and `20`.
+It also rejects an unknown partition mode on its own and on either side
+of a valid mode.
+
+For each of the fixture's three translation units, the runner reads the
+compression option saved in the object, hashes the stored sections and
+decodes the Zstandard frames. All levels preserve the decoded LTO sections.
+The recorded compression options make each level a distinct exact object
+input, including the default. The campaign requires the `zstd` CLI and
+a GCC build that emits Zstandard LTO sections.
+
+The compiler trace confirms the partition arguments passed to `lto1` and
+the resulting number of transformation invocations. When `none` occurs
+anywhere in an order, GCC runs one monolithic optimization invocation.
+The other profiles run whole-program analysis and one, three or six
+transformation invocations in this fixture. All 546 providers preserve
+the four expected dynamic exports, the frozen client's exit of 47, and the
+AbiForge checker's `NO_CHANGE` result. They produce three exact linked ELF
+images.
+
+Eighty-four independently rebuilt profiles preserve the stored LTO objects,
+link phases, linked ELF, client and checker. Four independently rebuilt
+profiles preserve those link observations and the decoded LTO sections.
+Both counts are checked against the entire reference.
+
+```sh
+python -m abiforge.run.compiler_lto_parameters /tmp/lto-parameters-full.json
+python -m abiforge.run.compiler_lto_parameters /tmp/lto-parameters-compact.json --compact
+python -m abiforge.run.compiler_lto_parameters /tmp/lto-parameters-decoded.json --decoded
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -805,7 +841,9 @@ reports 335 spellings with fixture evidence, 18 terminal queries and 1,536
 unresolved spellings. Adding `--sections` reports 337 spellings with fixture
 evidence, 18 terminal queries and 1,534 unresolved spellings. Adding `--lto`
 reports 341 spellings with fixture evidence, 18 terminal queries and 1,530
-unresolved spellings. Each measurement applies to its fixture and concrete flag values.
+unresolved spellings. Adding `--lto-parameters` reports 343 spellings with
+fixture evidence, 18 terminal queries and 1,528 unresolved spellings. Each
+measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 
