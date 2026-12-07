@@ -379,6 +379,32 @@ python -m abiforge.run.compiler_dependency_options /tmp/dependency-full.json
 python -m abiforge.run.compiler_dependency_options /tmp/dependency-compact.json --compact
 ```
 
+### Make rule generation
+
+The rule campaign fixes the `-MF` destination and crosses each of `-M`,
+`-MM`, `-MD` and `-MMD` with all ordered subsets of `-MG`, `-MP`, `-MT`
+and `-MQ`, using each decorator at most once. The 260 profiles each run
+with a generated header present and absent. GNU Make queries the emitted
+rules with built-in rules disabled. The quoted target contains a space,
+`#` and `$`, so the check exercises Make's interpretation of those bytes.
+
+`-MG` adds the missing header as a prerequisite in dependency-only modes.
+Make reports the absence of a rule for that header until `-MP` adds an
+empty rule. GCC rejects `-MG` in the sidecar modes even with the header
+present. For the tested operands, GCC emits the `-MT` target before the
+escaped `-MQ` target in both argument orders.
+
+The reference made 412 GNU Make queries and checked all 32 linked ELF
+providers with the frozen client and checker. The 49 distinct joint
+observations require 49 representatives. An independently rebuilt
+compact run reproduces all observations, including the Make error and
+the driver rejections.
+
+```sh
+python -m abiforge.run.compiler_dependency_rules /tmp/dependency-rules-full.json
+python -m abiforge.run.compiler_dependency_rules /tmp/dependency-rules-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -402,7 +428,9 @@ spellings stay visible by spelling and help group.
 With `--abi-values`, the 1,260-build reference adds `-Wabi=` for 266
 spellings with fixture evidence, 18 terminal queries and 1,605 unresolved
 spellings. Adding `--prefix-maps` reports 270 spellings with fixture evidence,
-18 terminal queries and 1,601 unresolved spellings. Each measurement applies
+18 terminal queries and 1,601 unresolved spellings. Adding
+`--dependency-rules` with GNU Make reports 274 spellings with fixture evidence,
+18 terminal queries and 1,597 unresolved spellings. Each measurement applies
 to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux

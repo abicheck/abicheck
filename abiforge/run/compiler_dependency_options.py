@@ -6,7 +6,7 @@ import argparse
 import json
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from elftools.elf.elffile import ELFFile
 
@@ -15,14 +15,17 @@ from abiforge.model.compiler_dependency_options import minimum_cover, output
 from abiforge.run.compiler_option_interactions import binary_snapshot, native_gcc
 from abiforge.run.single_factors import run
 
-_PRIMARY = "provider.so"
+if TYPE_CHECKING:
+    from abiforge.checkers.abicheck import AbiSnapshot
+
+PRIMARY = "provider.so"
 _SOURCE = '#include "local.hpp"\n#include <fixture_system.hpp>\nextern "C" int dep_probe() { return LOCAL + SYSTEM; }\n'
 _MALFORMED = _SOURCE.replace("dep_probe()", "dep_probe(")
 _CLIENT = """#include <cstdio>
 extern "C" int dep_probe();
 int main() { std::printf("%d\\n", dep_probe()); }
 """
-_LINK_FLAGS = ("-std=c++17", "-shared", "-fPIC", f"-Wl,-soname,{_PRIMARY}")
+LINK_FLAGS = ("-std=c++17", "-shared", "-fPIC", f"-Wl,-soname,{PRIMARY}")
 _SYSTEM = "system/fixture_system.hpp"
 _INPUTS = {"provider.cpp", "local.hpp", "system"}
 
@@ -67,13 +70,13 @@ def _observe(
     result = run(
         [
             cc,
-            *_LINK_FLAGS,
+            *LINK_FLAGS,
             "-isystem",
             "system",
             *_argv(profile),
             "provider.cpp",
             "-o",
-            _PRIMARY,
+            PRIMARY,
         ],
         directory,
         check=False,
@@ -97,12 +100,12 @@ def _observe(
 
     expected: dict[str, tuple[str, ...]] = {}
     if phase == "link" and not malformed:
-        expected[_PRIMARY] = ("ET_DYN",)
-    elif phase == "dependencies" and depfile != _PRIMARY:
-        expected[_PRIMARY] = ("empty",)
+        expected[PRIMARY] = ("ET_DYN",)
+    elif phase == "dependencies" and depfile != PRIMARY:
+        expected[PRIMARY] = ("empty",)
     if depfile is not None:
         record = artifacts.get(depfile, ())
-        target = "provider.o" if phase == "dependencies" else _PRIMARY
+        target = "provider.o" if phase == "dependencies" else PRIMARY
         if (
             record[:2] != ("depfile", target)
             or not {"provider.cpp", "local.hpp"} <= set(record[2:])
@@ -127,14 +130,13 @@ def _client_result(client: Path, library_directory: Path) -> int:
     return int(result.stdout.strip())
 
 
-def replay(work: Path, cc: str = "g++", *, compact: bool = False) -> dict[str, Any]:
-    cc, compiler, target = native_gcc(cc)
-    work = work.resolve()
+def freeze_client(work: Path, cc: str) -> tuple[Path, AbiSnapshot, int]:
+    """Build a frozen client and verify its original dependency test provider."""
     baseline = work / "baseline"
     baseline.mkdir(parents=True)
-    old = baseline / _PRIMARY
+    old = baseline / PRIMARY
     run(
-        [cc, *_LINK_FLAGS, "-x", "c++", "-", "-o", old],
+        [cc, *LINK_FLAGS, "-x", "c++", "-", "-o", old],
         baseline,
         'extern "C" int dep_probe() { return 17; }\n',
     )
@@ -145,7 +147,28 @@ def replay(work: Path, cc: str = "g++", *, compact: bool = False) -> dict[str, A
         raise ValueError(
             f"the frozen client's original provider returned {original_value}"
         )
-    previous = binary_snapshot(old, "old")
+    return client, binary_snapshot(old, "old"), original_value
+
+
+def linked_observation(
+    client: Path, previous: AbiSnapshot, library_directory: Path
+) -> dict[str, str | int]:
+    """Run the frozen client against a dependency fixture's linked provider."""
+    value = _client_result(client, library_directory)
+    result = CHECKER.judge(
+        previous, binary_snapshot(library_directory / PRIMARY, "new")
+    )
+    if value != 43 or result.verdict != "NO_CHANGE" or result.findings:
+        raise ValueError(
+            f"{library_directory}: expected 43 and no ABI changes, got {value}, {result}"
+        )
+    return {"client_value": value, "checker_verdict": result.verdict}
+
+
+def replay(work: Path, cc: str = "g++", *, compact: bool = False) -> dict[str, Any]:
+    cc, compiler, target = native_gcc(cc)
+    work = work.resolve()
+    client, previous, original_value = freeze_client(work, cc)
 
     cover = minimum_cover()
     selected = tuple(dict.fromkeys(cover.values()))
@@ -156,19 +179,8 @@ def replay(work: Path, cc: str = "g++", *, compact: bool = False) -> dict[str, A
         valid = _observe(valid_dir, cc, profile, malformed=False)
         malformed = _observe(work / name / "malformed", cc, profile, malformed=True)
         observation = {"valid": valid, "malformed": malformed}
-        if valid["artifacts"].get(_PRIMARY) == ("ET_DYN",):
-            value = _client_result(client, valid_dir)
-            result = CHECKER.judge(
-                previous, binary_snapshot(valid_dir / _PRIMARY, "new")
-            )
-            if value != 43 or result.verdict != "NO_CHANGE" or result.findings:
-                raise ValueError(
-                    f"{name}: expected 43 and no ABI changes, got {value}, {result}"
-                )
-            observation["comparison"] = {
-                "client_value": value,
-                "checker_verdict": result.verdict,
-            }
+        if valid["artifacts"].get(PRIMARY) == ("ET_DYN",):
+            observation["comparison"] = linked_observation(client, previous, valid_dir)
         rows[name] = {
             "flags": profile,
             "argv": _argv(profile),
