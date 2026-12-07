@@ -25,6 +25,7 @@ from abiforge.run.compiler_include_search import replay as replay_include_search
 from abiforge.run.compiler_intermediate_files import replay as replay_intermediate_files
 from abiforge.run.compiler_long_double import replay as replay_long_double
 from abiforge.run.compiler_lto import replay as replay_lto
+from abiforge.run.compiler_lto_diagnostics import replay as replay_lto_diagnostics
 from abiforge.run.compiler_lto_parameters import replay as replay_lto_parameters
 from abiforge.run.compiler_macro_options import replay as replay_macros
 from abiforge.run.compiler_option_interactions import (
@@ -219,6 +220,7 @@ def run_inventory(
     sections: bool = False,
     lto: bool = False,
     lto_parameters: bool = False,
+    lto_diagnostics: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -260,6 +262,8 @@ def run_inventory(
         campaigns["gcc-lto"] = replay_lto
     if lto_parameters:
         campaigns["gcc-lto-parameters"] = replay_lto_parameters
+    if lto_diagnostics:
+        campaigns["gcc-lto-diagnostics"] = replay_lto_diagnostics
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -373,6 +377,11 @@ def main() -> None:
         action="store_true",
         help="include GCC LTO compression levels and ordered partition modes",
     )
+    parser.add_argument(
+        "--lto-diagnostics",
+        action="store_true",
+        help="include GCC LTO phase reports and ordered type mismatch diagnostics",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -394,6 +403,7 @@ def main() -> None:
             sections=args.sections,
             lto=args.lto,
             lto_parameters=args.lto_parameters,
+            lto_diagnostics=args.lto_diagnostics,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

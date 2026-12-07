@@ -795,6 +795,40 @@ python -m abiforge.run.compiler_lto_parameters /tmp/lto-parameters-compact.json 
 python -m abiforge.run.compiler_lto_parameters /tmp/lto-parameters-decoded.json --decoded
 ```
 
+### LTO phase reports and type mismatch diagnostics
+
+The GCC 14.2 reference links a pair of matching translation units and a
+pair that disagree about the type of one hidden object. For each input pair
+it crosses five orders each of `-flto-report` / `-fno-lto-report`,
+`-flto-report-wpa` / `-fno-lto-report-wpa` and
+`-flto-odr-type-merging` / `-fno-lto-odr-type-merging`. Each domain includes
+the default, both individual switches and both orders. The warning domain
+contains the default, each of `-Wlto-type-mismatch`, `-Wno-lto-type-mismatch`,
+`-Werror=lto-type-mismatch` and `-Wno-error=lto-type-mismatch`, and all
+twelve ordered pairs of distinct switches.
+
+The runner checks the WPA and LTRANS headings, hashes their statistics lines
+and validates their reported file counts. A fixed working directory keeps
+the serialized LTRANS declaration sizes comparable across runs. The full
+report includes WPA and LTRANS on an accepted link. A promoted type mismatch stops before LTRANS.
+GCC attributes the diagnostic to the hidden symbol and names both types.
+A specific error request enables the warning if it follows explicit
+suppression. Suppression following the error request silences the warning.
+GCC identifies the ODR-type-merging switch as ignored in its option help for
+all five orders. Those orders preserve the measured reports and link results.
+
+The 4,250 cases yield 2,750 quiet links, 875 warning links and 625
+promoted errors. Every accepted link preserves the two public exports and
+the frozen client's exit of 44. The client calls only the independent probe.
+The binary-only AbiForge checker reports `NO_CHANGE` on all accepted replacements.
+Eleven independently rebuilt profiles preserve the exact linked ELF,
+diagnostics, report statistics, client and checker outcomes.
+
+```sh
+python -m abiforge.run.compiler_lto_diagnostics /tmp/lto-diagnostics-full.json
+python -m abiforge.run.compiler_lto_diagnostics /tmp/lto-diagnostics-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -842,8 +876,10 @@ unresolved spellings. Adding `--sections` reports 337 spellings with fixture
 evidence, 18 terminal queries and 1,534 unresolved spellings. Adding `--lto`
 reports 341 spellings with fixture evidence, 18 terminal queries and 1,530
 unresolved spellings. Adding `--lto-parameters` reports 343 spellings with
-fixture evidence, 18 terminal queries and 1,528 unresolved spellings. Each
-measurement applies to its fixture and concrete flag values.
+fixture evidence, 18 terminal queries and 1,528 unresolved spellings. Adding
+`--lto-diagnostics` reports 347 spellings with fixture evidence, 18 terminal
+queries and 1,524 unresolved spellings. Each measurement applies to its
+fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 
