@@ -15,6 +15,7 @@ from typing import Any
 
 from abiforge.model.compiler_inventory import option_inventory
 from abiforge.run.compiler_cxx_dialects import replay as replay_cxx_dialects
+from abiforge.run.compiler_cxx_features import replay_grammar, replay_permissive
 from abiforge.run.compiler_dependency_options import replay as replay_dependencies
 from abiforge.run.compiler_dependency_rules import replay as replay_dependency_rules
 from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_queries
@@ -195,6 +196,7 @@ def run_inventory(
     include_search: bool = False,
     sysroots: bool = False,
     cxx_dialects: bool = False,
+    cxx_features: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -219,6 +221,9 @@ def run_inventory(
         campaigns["gcc-sysroot-routing"] = replay_sysroots
     if cxx_dialects:
         campaigns["gcc-cxx-dialects"] = replay_cxx_dialects
+    if cxx_features:
+        campaigns["gcc-cxx-feature-overrides"] = replay_grammar
+        campaigns["gcc-cxx-permissive-conversion"] = replay_permissive
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -292,6 +297,11 @@ def main() -> None:
         action="store_true",
         help="include GCC 14.2.0 concrete C++ dialect selectors and -ansi",
     )
+    parser.add_argument(
+        "--cxx-features",
+        action="store_true",
+        help="include GCC 14.2.0 explicit C++ feature and permissive overrides",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -305,6 +315,7 @@ def main() -> None:
             include_search=args.include_search,
             sysroots=args.sysroots,
             cxx_dialects=args.cxx_dialects,
+            cxx_features=args.cxx_features,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

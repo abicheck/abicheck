@@ -543,6 +543,40 @@ python -m abiforge.run.compiler_cxx_dialects /tmp/cxx-dialects-full.json
 python -m abiforge.run.compiler_cxx_dialects /tmp/cxx-dialects-compact.json --compact
 ```
 
+### Explicit C++ features and conversion diagnostics
+
+The grammar reference crosses C++17 and C++20 ISO and GNU modes with
+five ordered settings each for `-fchar8_t`, `-fgnu-keywords` and
+`-foperator-names`. Each feature can be left at its default, explicitly
+enabled or disabled, or set twice in either order. The reference places
+the feature flags before and after the standard selector, with one
+profile per standard when the feature list is empty. This gives 996
+command profiles. The runner checks three preprocessor macros and
+parses independent uses of `char8_t`, `typeof` and `and`.
+
+Explicit settings govern in either position relative to `-std`, and the
+last setting of a feature wins. For example, `-fgnu-keywords` permits
+`typeof` while `__STRICT_ANSI__` remains defined in ISO C++17. Changing
+`-fchar8_t` changes the exported parameter type and which frozen client
+can bind. The 32 joint observations include two ABI classes, each
+verified against exact ELF bytes and the checker for both clients.
+
+The conversion reference crosses the same four standards with five
+settings each for the permissive switch and warning promotion, for
+100 profiles. An invalid conversion from `int` to `int*` gives an error
+by default, a warning with `-fpermissive`, and an attributed error with
+`-fpermissive -Werror`. The last of `-Werror` and `-Wno-error` governs
+promotion. The compact replay retains three outcomes. The accepted
+providers expose the conversion function and run a frozen client of the
+stable export.
+
+```sh
+python -m abiforge.run.compiler_cxx_features /tmp/features-full.json
+python -m abiforge.run.compiler_cxx_features /tmp/features-compact.json --compact
+python -m abiforge.run.compiler_cxx_features /tmp/permissive-full.json --permissive
+python -m abiforge.run.compiler_cxx_features /tmp/permissive-compact.json --permissive --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -577,7 +611,9 @@ evidence, 18 terminal queries and 1,586 unresolved spellings. Adding
 `--sysroots` reports 288 spellings with fixture evidence, 18 terminal queries
 and 1,583 unresolved spellings. Adding `--cxx-dialects` reports 317 spellings
 with fixture evidence, 18 terminal queries and 1,554 unresolved spellings.
-Each measurement applies to its fixture and concrete flag values.
+Adding `--cxx-features` reports 321 spellings with fixture evidence,
+18 terminal queries and 1,550 unresolved spellings. Each measurement applies
+to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 

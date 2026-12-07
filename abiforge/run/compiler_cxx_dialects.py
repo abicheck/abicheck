@@ -30,10 +30,11 @@ if TYPE_CHECKING:
     from abiforge.checkers.abicheck import AbiSnapshot
 
 GCC_VERSION = "14.2.0"
+DIALECT_RELEASE_ID = 73
 _LIBRARY = "libdialect_probe.so"
 _SYMBOLS = {False: "_Z13dialect_probec", True: "_Z13dialect_probeDu"}
 _BASELINES = {"-std=c++17": 17, "-std=c++20": 20}
-_NEW_ID, _VALUE = 73, 18
+_VALUE = 18
 _DECLARATIONS = """#ifdef __cpp_char8_t
 typedef char8_t CodeUnit;
 #else
@@ -77,14 +78,38 @@ def _check_inventory(cc: str) -> None:
         )
 
 
-def _observe_frontend(work: Path, cc: str, profile: Profile) -> dict[str, Any]:
-    commands = [cc, *profile, "-x", "c++"]
-    macro_output = run([*commands, "-E", "-dM", "-"], work, "").stdout
-    macros = {
+def dialect_macros(work: Path, cc: str, flags: Profile) -> dict[str, str]:
+    """Read the edition, strict mode and char8_t feature macros."""
+    output = run([cc, *flags, "-x", "c++", "-E", "-dM", "-"], work, "").stdout
+    return {
         name: " ".join(values)
-        for _, name, *values in map(str.split, macro_output.splitlines())
+        for _, name, *values in map(str.split, output.splitlines())
         if name in _MACROS
     }
+
+
+def typeof_exit(work: Path, cc: str, flags: Profile, *, enabled: bool) -> int:
+    """Verify whether the GNU typeof keyword parses under the supplied flags."""
+    gnu = run(
+        [cc, *flags, "-x", "c++", "-fsyntax-only", "-"], work, _GNU_SOURCE, check=False
+    )
+    if (
+        gnu.returncode != int(not enabled)
+        or gnu.stdout
+        or (
+            bool(gnu.stderr)
+            if enabled
+            else "error: ISO C++ forbids declaration of 'typeof'" not in gnu.stderr
+        )
+    ):
+        raise ValueError(
+            f"{profile_name(flags)}: unexpected result for GNU typeof: {gnu}"
+        )
+    return gnu.returncode
+
+
+def _observe_frontend(work: Path, cc: str, profile: Profile) -> dict[str, Any]:
+    macros = dialect_macros(work, cc, profile)
     dialect = active_dialect(profile)
     predicted = {"__cplusplus": f"{dialect.cplusplus}L"}
     if dialect.strict:
@@ -93,25 +118,16 @@ def _observe_frontend(work: Path, cc: str, profile: Profile) -> dict[str, Any]:
         predicted["__cpp_char8_t"] = "202207L"
     if macros != predicted:
         raise ValueError(f"{profile_name(profile)}: expected {predicted}, got {macros}")
-    gnu = run([*commands, "-fsyntax-only", "-"], work, _GNU_SOURCE, check=False)
-    if (
-        gnu.returncode != int(dialect.strict)
-        or gnu.stdout
-        or (
-            "error: ISO C++ forbids declaration of 'typeof'" not in gnu.stderr
-            if dialect.strict
-            else bool(gnu.stderr)
-        )
-    ):
-        raise ValueError(
-            f"{profile_name(profile)}: unexpected result for GNU typeof: {gnu}"
-        )
-    return {"macros": macros, "gnu_typeof_exit": gnu.returncode}
+    return {
+        "macros": macros,
+        "gnu_typeof_exit": typeof_exit(work, cc, profile, enabled=not dialect.strict),
+    }
 
 
-def _build(
-    directory: Path, cc: str, profile: Profile, release: int
+def build_dialect_provider(
+    directory: Path, cc: str, profile: Profile, release: int, *, char8: bool
 ) -> tuple[Path, list[str]]:
+    """Build and inspect the provider with the expected char or char8_t export."""
     directory.mkdir(parents=True)
     library = directory / _LIBRARY
     proc = run(
@@ -131,7 +147,7 @@ def _build(
         directory,
         _PROVIDER.replace("RELEASE_ID", str(release)),
     )
-    symbol = _SYMBOLS[active_dialect(profile).char8]
+    symbol = _SYMBOLS[char8]
     exports = dynamic_symbols(library, "--defined-only")
     if (
         proc.stderr
@@ -145,14 +161,19 @@ def _build(
     return library, sorted(exports)
 
 
-def _freeze_clients(
+def freeze_dialect_clients(
     work: Path, cc: str
 ) -> tuple[dict[str, tuple[Path, AbiSnapshot]], dict[str, Any]]:
+    """Validate the char and char8_t clients against their original providers."""
     clients, controls = {}, {}
     for flag, release in _BASELINES.items():
         profile = (flag,)
-        baseline, _ = _build(
-            work / f"baseline-{profile_name(profile)}", cc, profile, release
+        baseline, _ = build_dialect_provider(
+            work / f"baseline-{profile_name(profile)}",
+            cc,
+            profile,
+            release,
+            char8=active_dialect(profile).char8,
         )
         client = baseline.with_name("client")
         run(
@@ -184,11 +205,46 @@ def _freeze_clients(
     return clients, controls
 
 
+def observe_dialect_abi(
+    library: Path,
+    exports: list[str],
+    clients: dict[str, tuple[Path, AbiSnapshot]],
+    label: str,
+) -> dict[str, Any]:
+    """Run both old clients and judge both comparisons on one built provider."""
+    image = library.read_bytes()
+    current = binary_snapshot(library, "new")
+    return {
+        "exports": exports,
+        "provider_sha256": hashlib.sha256(image).hexdigest(),
+        "clients": {
+            symbol: {
+                "execution": run_symbol_client(
+                    client,
+                    library,
+                    symbol,
+                    binds=symbol in exports,
+                    release_id=DIALECT_RELEASE_ID,
+                    value=_VALUE,
+                ),
+                "checker": check_symbol_linkage(
+                    previous,
+                    current,
+                    label,
+                    symbol,
+                    binds=symbol in exports,
+                ),
+            }
+            for symbol, (client, previous) in clients.items()
+        },
+    }
+
+
 def replay(work: Path, cc: str = "g++", *, compact: bool = False) -> dict[str, Any]:
     cc, compiler, target = native_gcc(cc)
     _check_inventory(cc)
     work = work.resolve()
-    clients, controls = _freeze_clients(work, cc)
+    clients, controls = freeze_dialect_clients(work, cc)
     cover = minimum_cover()
     selected = tuple(dict.fromkeys(cover.values()))
     abi_representatives: dict[bool, Profile] = {}
@@ -197,37 +253,15 @@ def replay(work: Path, cc: str = "g++", *, compact: bool = False) -> dict[str, A
     for profile in selected if compact else cover:
         label = profile_name(profile)
         frontend = _observe_frontend(work, cc, profile)
-        library, exports = _build(work / label, cc, profile, _NEW_ID)
-        image = library.read_bytes()
         char8 = active_dialect(profile).char8
+        library, exports = build_dialect_provider(
+            work / label, cc, profile, DIALECT_RELEASE_ID, char8=char8
+        )
+        image = library.read_bytes()
         if provider_bytes.setdefault(char8, image) != image:
             raise ValueError(f"{label}: provider bytes differ within its ABI class")
         abi_representatives.setdefault(char8, profile)
-        current = binary_snapshot(library, "new")
-        abi = {
-            "exports": exports,
-            "provider_sha256": hashlib.sha256(image).hexdigest(),
-            "clients": {
-                symbol: {
-                    "execution": run_symbol_client(
-                        client,
-                        library,
-                        symbol,
-                        binds=symbol in exports,
-                        release_id=_NEW_ID,
-                        value=_VALUE,
-                    ),
-                    "checker": check_symbol_linkage(
-                        previous,
-                        current,
-                        label,
-                        symbol,
-                        binds=symbol in exports,
-                    ),
-                }
-                for symbol, (client, previous) in clients.items()
-            },
-        }
+        abi = observe_dialect_abi(library, exports, clients, label)
         rows[label] = {"flags": profile, "observation": {**frontend, "abi": abi}}
 
     profiles = selected if compact else cover
