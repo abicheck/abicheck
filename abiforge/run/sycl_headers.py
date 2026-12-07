@@ -115,6 +115,15 @@ inline sycl::range<Rank> device_local_limits(const Device &device) {
 }
 """
 
+_TILE_RANGE = """namespace sycl { inline namespace _V1 {
+template <int D> class nd_range;
+}}
+template <int Rank = DEFAULT_RANK, class Extent>
+inline sycl::nd_range<Rank> make_tiles(Extent global, Extent local) {
+    return sycl::nd_range<Rank>(global, local);
+}
+"""
+
 # Use the DPC++ enum values with forward declarations so this fixture's
 # public AST stays small. The client instantiates it with the SDK's types.
 _MULTI_PTR_DECL = """namespace sycl { inline namespace _V1 {
@@ -527,6 +536,60 @@ std::size_t local_limit(const sycl::device &device) {
         ("template_param_default_changed",),
         ("sycl::range<1>", "sycl::range<2>"),
     ),
+    SyclHeaderEdit(
+        "nd_range_default_rank_changed",
+        "make_tiles",
+        _TILE_RANGE.replace("DEFAULT_RANK", "1"),
+        _TILE_RANGE.replace("DEFAULT_RANK", "2"),
+        """
+template <int Rank>
+void submit_tiles(sycl::queue &q, int *out) {
+    const auto global = [] {
+        if constexpr (Rank == 1) return sycl::range<1>(4);
+        else return sycl::range<2>(2, 2);
+    }();
+    const auto local = [] {
+        if constexpr (Rank == 1) return sycl::range<1>(2);
+        else return sycl::range<2>(1, 2);
+    }();
+    q.parallel_for(make_tiles(global, local), [=](sycl::nd_item<Rank> item) {
+        out[item.get_global_linear_id()] = 1;
+    });
+}
+void use_tiles(sycl::queue &q, int *out) {
+    submit_tiles<1>(q, out);
+}
+""",
+        ("template_param_default_changed",),
+        ("submit_tiles<1>(q, out)", "submit_tiles<2>(q, out)"),
+    ),
+    SyclHeaderEdit(
+        "command_group_second_dependency_required",
+        "schedule_after",
+        """template <class Handler, class Event>
+inline void schedule_after(Handler &h, const Event &producer) {
+    h.depends_on(producer);
+}
+""",
+        """template <class Handler, class Event>
+inline void schedule_after(Handler &h, const Event &producer, const Event &other) {
+    h.depends_on(producer);
+    h.depends_on(other);
+}
+""",
+        """
+void order_commands(sycl::queue &q, int *p) {
+    auto producer = q.single_task([=] { p[0] = 1; });
+    auto other = q.single_task([=] { p[1] = 2; });
+    q.submit([&](sycl::handler &h) {
+        schedule_after(h, producer);
+        h.single_task([=] { p[2] = p[0]; });
+    }).wait_and_throw();
+}
+""",
+        (_PARAMS,),
+        ("schedule_after(h, producer)", "schedule_after(h, producer, other)"),
+    ),
 )
 
 
@@ -603,6 +666,10 @@ _ACPP_DEVICE_INTERFACES = {
         _acpp_header(_DEVICE_INFO).replace("DEFAULT_RANK", "1"),
         _acpp_header(_DEVICE_INFO).replace("DEFAULT_RANK", "2"),
     ),
+    "nd_range_default_rank_changed": (
+        _acpp_header(_TILE_RANGE).replace("DEFAULT_RANK", "1"),
+        _acpp_header(_TILE_RANGE).replace("DEFAULT_RANK", "2"),
+    ),
 }
 
 ACPP_HEADER_EDITS = (
@@ -628,7 +695,11 @@ ACPP_HEADER_EDITS = (
         edit
         for edit in HEADER_EDITS
         if edit.name
-        in ("half_result_promoted_to_float", "explicit_vector_swizzle_removed")
+        in (
+            "half_result_promoted_to_float",
+            "explicit_vector_swizzle_removed",
+            "command_group_second_dependency_required",
+        )
     )
     + tuple(
         replace(
