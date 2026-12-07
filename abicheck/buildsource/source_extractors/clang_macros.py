@@ -21,8 +21,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from ...header_conditionals import _include_guard_macro, _strip_comments
 from ..model import LayerConfidence
+from ..pattern_facts_lexer import blank_comments, include_guard_macro
 from ..source_abi import (
     SourceEntity,
 )
@@ -131,7 +131,7 @@ def _is_include_guard(name: str, value: str, file: str) -> bool:
       at all, so the preprocessed ``-E -dD`` stream's spelling-only signal
       misses it. Reading the file's own source and checking whether ``name``
       is genuinely its leading ``#ifndef``/``#define`` pair (the standard
-      whole-file guard idiom, see :func:`_include_guard_macro`) catches this
+      whole-file guard idiom, see :func:`include_guard_macro`) catches this
       regardless of naming convention. Best-effort: a read failure just skips
       to the false-negative default below.
     """
@@ -145,8 +145,7 @@ def _is_include_guard(name: str, value: str, file: str) -> bool:
         text = Path(file).read_text(encoding="utf-8", errors="replace")
     except OSError:
         return False
-    lines = _strip_comments(text).splitlines()
-    return _include_guard_macro(lines) == name
+    return include_guard_macro(blank_comments(text).splitlines()) == name
 
 
 def _unfold_continuations(lines: list[str]) -> list[str]:

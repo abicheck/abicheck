@@ -64,6 +64,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ._compiler_options import split_command_line, split_gcc_options
+from .buildsource.pattern_facts_lexer import (
+    DEFINE_DIRECTIVE as _DEFINE,
+    IFNDEF_DIRECTIVE as _IFNDEF,
+    blank_comments,
+    include_guard_macro,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -322,16 +328,13 @@ _IF_DEFINED = re.compile(
 _PP_OPEN_OTHER = re.compile(r"^#\s*if(n?def|)\b")
 _ELSE_ELIF = re.compile(r"^#\s*(else|elif)\b")
 _ENDIF = re.compile(r"^#\s*endif\b")
-_IFNDEF = re.compile(r"^#\s*ifndef\s+([A-Za-z_]\w*)\s*$")
 _UNDEF = re.compile(r"^#\s*undef\s+([A-Za-z_]\w*)")
-_DEFINE = re.compile(r"^#\s*define\s+([A-Za-z_]\w*)")
 _INCLUDE = re.compile(r"^#\s*include\b")
-_PRAGMA_ONCE = re.compile(r"^#\s*pragma\s+once\b")
 _FIELD = re.compile(r"^(?P<decl>[A-Za-z_][\w:<>,\s\*&]*?[\w\*&])\s*;\s*$")
 
 #: Sentinel guard-stack entry for a file-level ``#ifndef H`` / ``#define H``
 #: include guard — a *transparent* wrapper that neither records nor blocks a
-#: field (unlike an opaque ``None`` region). See :func:`_include_guard_macro`.
+#: field (unlike an opaque ``None`` region). See :func:`include_guard_macro`.
 _INCLUDE_GUARD = object()
 
 
@@ -347,42 +350,6 @@ class _NegGuard:
 
     def __init__(self, macro: str) -> None:
         self.macro = macro
-
-
-def _strip_comments(source: str) -> str:
-    """Comments blanked by the shared literal-aware lexer (newlines kept)."""
-    from .buildsource.pattern_facts_lexer import _blank_comments_and_strings
-
-    return _blank_comments_and_strings(source, blank_strings=False)
-
-
-def _include_guard_macro(lines: list[str]) -> str | None:
-    """The macro of a classic file include guard, or ``None``.
-
-    Recognises the ubiquitous ``#ifndef H`` immediately followed by ``#define H``
-    as the first two directives, with no code in between. Such a guard is always
-    taken on first include (``H`` undefined ⇒ true), so it must be treated as a
-    *transparent* wrapper rather than an opaque ``#ifndef`` region — otherwise the
-    scanner would refuse to record every guarded field in an include-guarded
-    header, which is nearly all of them (Codex review #498)."""
-    first: str | None = None
-    for raw in lines:
-        s = raw.strip()
-        if not s:
-            continue
-        if not s.startswith("#"):
-            return None  # code before the guard → not a whole-file include guard
-        if first is None:
-            if _PRAGMA_ONCE.match(s):
-                continue  # a leading ``#pragma once`` is neutral — skip and keep probing
-            m = _IFNDEF.match(s)
-            if not m:
-                return None
-            first = m.group(1)
-            continue
-        dm = _DEFINE.match(s)
-        return first if (dm and dm.group(1) == first) else None
-    return None
 
 
 def _parse_field(
@@ -789,11 +756,11 @@ def scan_conditional_fields(source: str) -> dict[str, dict[str, dict[str, object
     """
     from .buildsource.pattern_facts_lexer import _blank_comments_and_strings
 
-    src = _strip_comments(source)
+    src = blank_comments(source)
     lines = src.split("\n")
     # Braces count on a copy with comment/literal contents blanked (shared lexer).
     code = _blank_comments_and_strings(src).split("\n")
-    state = _ScanState(_include_guard_macro(lines))
+    state = _ScanState(include_guard_macro(lines))
     for raw, code_line in zip(lines, code, strict=True):
         line = raw.strip()
         if not line:

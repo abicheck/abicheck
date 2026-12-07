@@ -156,9 +156,9 @@ def _explicit_arg(entries: list[dict[str, Any]]) -> str | None:
         return None
     size = 0
     for index, entry in enumerate(entries):
-        if (
-            entry["arg_type"] != "arg_byvalue"
-            or entry.get("is_ptr", False) is not False
+        # Zebin omits the optional is_ptr tag for ordinary by-value payloads.
+        if entry["arg_type"] != "arg_byvalue" or (
+            "is_ptr" in entry and entry["is_ptr"] is not False
         ):
             return None
         source = entry.get("source_offset", 0 if index == 0 else None)

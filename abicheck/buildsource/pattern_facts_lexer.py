@@ -12,11 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Comment/string-literal blanking for the lexical pattern pre-scan.
+"""Comment and string-literal blanking and recognition of include guards.
 
-Split out of ``pattern_facts.py`` (which re-exports these names) so the scan
-module stays inside its size baseline. Every function here preserves text
-length and newlines, so byte offsets and line numbers survive blanking.
+Blanking preserves text length and newlines so byte offsets and line numbers
+survive the lexical pattern and public-header scans.
 """
 
 from __future__ import annotations
@@ -31,6 +30,37 @@ from ..extract.cxx_digit_separator import (
 #: char-literal opener in the comment/string blanker.
 
 _RAW_STRING_PREFIXES = ("u8R", "uR", "UR", "LR", "R")
+
+IFNDEF_DIRECTIVE = re.compile(r"^#\s*ifndef\s+([A-Za-z_]\w*)\s*$")
+DEFINE_DIRECTIVE = re.compile(r"^#\s*define\s+([A-Za-z_]\w*)")
+_PRAGMA_ONCE = re.compile(r"^#\s*pragma\s+once\b")
+
+
+def blank_comments(source: str) -> str:
+    """Blank comments, preserving literals and newlines."""
+    return _blank_comments_and_strings(source, blank_strings=False)
+
+
+def include_guard_macro(lines: list[str]) -> str | None:
+    """Read a leading #ifndef / #define guard, optionally after #pragma once."""
+    name: str | None = None
+    for raw in lines:
+        line = raw.strip()
+        if not line:
+            continue
+        if not line.startswith("#"):
+            return None
+        if name is None:
+            if _PRAGMA_ONCE.match(line):
+                continue
+            match = IFNDEF_DIRECTIVE.match(line)
+            if not match:
+                return None
+            name = match.group(1)
+            continue
+        definition = DEFINE_DIRECTIVE.match(line)
+        return name if definition and definition.group(1) == name else None
+    return None
 
 
 def _raw_string_end(text: str, quote_index: int) -> int:

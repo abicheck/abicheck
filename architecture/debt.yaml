@@ -608,7 +608,7 @@
     },
     {
       "path": "abicheck/header_conditionals.py",
-      "baseline_lines": 1367,
+      "baseline_lines": 1336,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

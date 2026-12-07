@@ -270,7 +270,7 @@
       "abicheck/extract/sycl_properties.py": "f8a2a451dcf5a621ef25698c2438d98969743babb6c882eceb62b780b1d661fe",
       "abicheck/extract/sycl_runtime_versions.py": "b8e83a8d25f33d53cefdbd88d73900f565009c2ff70b5b00f71b0d3e926bc99d",
       "abicheck/extract/sycl_spirv_arguments.py": "3d28222c4042071c974f7cb131ab9bc6942953f733241e4f5233298563388e32",
-      "abicheck/extract/sycl_zebin_arguments.py": "1a63911ae1aff94278eeb1aaa34d589d3189122e38ac6371f5bafbc27baf6cdd",
+      "abicheck/extract/sycl_zebin_arguments.py": "fd50298e5f2f36724f7279d4b665f153bffee6fbe7441f0bfb69617b54058b9a",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
       "abicheck/extract/target_platform_probe.py": "b8f0c127648d1b71190a1150ef9f9c710798fb08f8c35ed1e271392084270ecf",
@@ -298,7 +298,7 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "9bd2b42782d00ee4ab7fdbcfcecde49f78f82d8f7dc6fe0e27bd1bc33703940f",
+    "fingerprint": "438a30c2be792dd2d8284725df7608fff6a9ebe1b028cabe292737a03769424b",
     "generation": 137,
     "reason": "Record DPC++ kernel registration, launch and SPIR-V argument evidence, plus Intel GPU Zebin and OpenCL CPU AOT layouts."
   },
@@ -338,7 +338,7 @@
       "abicheck/buildsource/l5_ast_run.py": "819d2e615617945d0bdb2319765a757a5edbb18fc5b5373e949e83ee2e113e12",
       "abicheck/buildsource/macro_graph.py": "fe1354d339531ca1c5d826d911b92dd9f2fca8659bde479d5d68414a28b10c71",
       "abicheck/buildsource/override_graph.py": "0503453212b0604119db1ecf845b629a4e9f790566258855eeddf417f8cb21a7",
-      "abicheck/buildsource/pattern_facts_lexer.py": "6f253b43e77ccf3e0678d8a6d00559785d41dfd569893b3784f9d2a733669a6c",
+      "abicheck/buildsource/pattern_facts_lexer.py": "50fb0b01045093960daadf466889a5bc5dd65cd0178957e64f7289765e012a8a",
       "abicheck/buildsource/semantic_fact_folds.py": "38f3a5be0b70d62ab840a4bfcd8352abaeeabdfe7553e400c1dca8cdee71c070",
       "abicheck/buildsource/source_abi.py": "cb979d48af1fa5898c2c284b59bcce485d76c9466847271ab5bef2e90b31d4a3",
       "abicheck/buildsource/source_extractors/__init__.py": "e9e5ede124cabdf4ec712339609cc91450a8e5fcb261dfb9f49a4de60c0d45c2",
@@ -356,7 +356,7 @@
       "abicheck/buildsource/source_extractors/clang_labels.py": "4a29468388b82a2d6816c501de674720e4771b3eb3f9efa442829add7f5976fd",
       "abicheck/buildsource/source_extractors/clang_lambda_scope.py": "9a3adf6cf377e3018c2af2eaa1acf5bc1bbc7cce7f1f2bbb1dc98fe66b3be36d",
       "abicheck/buildsource/source_extractors/clang_literals.py": "a6ad271a7f5098af429adf8b43eee136fc43d050d8b4d2835b2812711b65f89b",
-      "abicheck/buildsource/source_extractors/clang_macros.py": "346708b8f370e164cae49a07788ba6babacaf6077602c89698737a561aba857c",
+      "abicheck/buildsource/source_extractors/clang_macros.py": "f21907452bb22984a7a45ae644cfd2c780d76527d711b9b2c1d1285b3998a6e9",
       "abicheck/buildsource/source_extractors/clang_node_predicates.py": "24759b69b66d9ccd2226cdfa1a248b02a80a6d4b146f036bff44ba3fffaa55c6",
       "abicheck/buildsource/source_extractors/clang_nodes.py": "768b51ad7308ba93df4be78a1a1b010ae05a64a2849c57b5d8ebeee316d804fe",
       "abicheck/buildsource/source_extractors/clang_projection.py": "7d731ca0551bec84372d4c57bdb31af143220e99bbf04e7417cc34a9f851fc6f",
@@ -382,8 +382,8 @@
       "abicheck/buildsource/type_graph_index.py": "20142a0ef7bcae6c923406c6ee41b933f20e1d1dda851ec5704d8d2d4119ae7c",
       "abicheck/buildsource/type_graph_names.py": "d83a0fefa597486729650361e65d211fbac0d02dc20a4db059ad637e730da342"
     },
-    "fingerprint": "434647f97cdc99cafebab22cf778ad97c4f0ac733eced632a03378c56e768b42",
+    "fingerprint": "9aeb57f47e13d16fd00e73b542cddd88a31a0833de71c739934c269928afa749",
     "generation": 23,
-    "reason": "Replay DPC++ host, SPIR64, CPU AOT and named Intel GPU public source projections in the recorded SYCL dialect"
+    "reason": "Capture DPC++ host and per-target device source ABI with shared lexical preprocessing helpers."
   }
 }

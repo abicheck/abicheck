@@ -106,7 +106,9 @@ def test_aot_kernel_arguments_in_compressed_images(tmp_path, device):
         name=name,
         flags=(*edit.flags, "--offload-new-driver", "--offload-compress"),
     )
-    assert judge(compressed, tmp_path).problems == []
+    outcome = judge(compressed, tmp_path)
+    assert outcome.problems == []
+    assert "sycl_kernel_argument_abi_changed" in outcome.kinds
 
 
 @_icpx
