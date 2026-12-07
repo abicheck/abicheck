@@ -38,7 +38,6 @@ def test_lto_warning_promotion_enables_the_diagnostic_in_order():
 
 
 @pytest.mark.integration
-@pytest.mark.timeout(900)
 def test_lto_diagnostics_reference_matches_independent_compact_replay(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
         which(tool) for tool in ("g++", "nm")

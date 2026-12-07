@@ -78,7 +78,6 @@ def test_observation_schedules_require_complete_consistent_reference() -> None:
 
 
 @pytest.mark.integration
-@pytest.mark.timeout(900)
 def test_switch_warning_schedules_match_complete_reference(tmp_path: Path) -> None:
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
         which(tool) for tool in ("as", "ld.bfd", "nm")

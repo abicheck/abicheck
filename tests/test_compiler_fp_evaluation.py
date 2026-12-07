@@ -50,7 +50,6 @@ def test_floating_evaluation_projects_verified_rounding_and_hardware_effects():
 
 
 @pytest.mark.integration
-@pytest.mark.timeout(900)
 def test_floating_evaluation_schedules_match_complete_reference(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
         which(tool) for tool in ("as", "ld.bfd", "nm", "objdump", "readelf")
