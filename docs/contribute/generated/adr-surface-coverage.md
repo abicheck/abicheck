@@ -9,7 +9,7 @@ Which public surface reaches each ADR, which use cases it serves, and whether a 
 | surfaced | 52 |
 | partial | 15 |
 | gap | 9 |
-| internal | 22 |
+| internal | 23 |
 
 ## ADRs
 
@@ -113,6 +113,7 @@ Which public surface reaches each ADR, which use cases it serves, and whether a 
 | [ADR-094](../adr/094-one-change-assessment-across-axes.md) | gap | — | — | Proposed roadmap ADR, partially implemented; only D8's call evaluator (compare/call_interface.py) exists, with no verdict effect. No ChangeAssessment or compare_report.assessments field exists yet. |
 | [ADR-095](../adr/095-header-layout-without-build-flag-evidence.md) | surfaced | — | `cli: compare` | — |
 | [ADR-096](../adr/096-surface-delta-completeness.md) | gap | — | — | Proposed, not yet implemented; no structural surface diff, residual kind or surface_delta report field exists yet. |
+| [ADR-097](../adr/097-header-surface-parsed-once-bound-per-binary.md) | internal | — | — | Internal extractor architecture; no CLI flag, Action input, API symbol or report field changes. |
 
 ## Use cases by user task
 

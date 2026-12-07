@@ -1,0 +1,202 @@
+# ADR-097: The Header Surface Is Parsed Once and Bound to Each Binary
+
+**Date:** 2026-12-07
+**Status:** Proposed — not implemented. Design and migration plan only; no
+behaviour change until accepted.
+Builds on ADR-061 (responsibility packages), ADR-063 (one model, any
+cardinality) and ADR-067 (record before disposing).
+
+## Context
+
+A release dump parses the same header set once for the release public
+surface and again for every member library. Each member reruns the castxml
+XML-to-model parse (`parse_header_ast_fields` → `_parse_header_ast_legacy`)
+over the identical AST, because the parsers consult that member's export
+table while they build declarations. Only the normalized `SemanticIR` is
+shared today, through a second "neutral" parse with empty export sets
+(`_abicheck_neutral_factory`).
+
+**Measured (2026-12-06, oneDAL 2026.3.0, cold, 4 members).** Castxml itself
+runs twice in total, both times in the release-surface pass; members reuse
+its root. The XML-to-model parse runs 5 times: ~42 s of a ~237 s dump.
+Function parsing is ~27 s of that.
+
+Two different questions are mixed in one pass:
+
+1. **Observation.** What do these headers declare under this compile
+   configuration? Functions, records, signatures, locations, attributes.
+   This depends only on the header set and the compile configuration.
+2. **Binding.** Which of those declarations does *this* binary export, and
+   under which spelling? This depends on the export table too.
+
+Mixing them repeats (1) per member and makes binding rules live inside two
+parser backends (castxml and clang), each with its own copy. It also
+inverts ADR-067: a decision derived from the binary is taken while the
+observation is being recorded, so the observation is never available on its
+own.
+
+### Inventory of export-dependent decisions
+
+Every place where the export table or `exported_symbols` changes the header
+parse result (paths under `abicheck/extract/headers/`):
+
+**A — annotation.** The same declaration is emitted; one field value is
+derived from exports.
+
+| Site | Output |
+|---|---|
+| `castxml/location.py` `visibility()` | `Function`/`Variable.visibility` |
+| `castxml/location.py` `export_match()` | `exported` surface fact (`ExportMatch`) |
+| `castxml/functions.py` ctor/dtor visibility fallback | `visibility` of an unmangled ctor/dtor |
+| `castxml/functions.py`, `castxml/dumper.py` `parse_variables` | `exported`, `judged_public` facts |
+| `castxml/dumper.py` `_variable_visibility` | variable visibility, CPO linkage fallback |
+| `castxml/deleted_comparison_join.py` | `visibility`/`exported` of added deleted comparisons |
+| `clang/context.py` `visibility()`, `visibility_and_surface_facts()` | `visibility`, `exported` |
+| `clang/functions.py` `parse_clang_functions` | the above, plus `record_defaulted_deletion`, which reads the surface facts |
+
+**B — selection among candidates.** Exports pick which spelling is recorded.
+
+| Site | Output |
+|---|---|
+| `castxml/functions.py` (extern-"C" override) | `mangled = name`, `is_extern_c_override`; the identity is built from it |
+| `castxml/dumper.py` `parse_variables` | the same rule for variables |
+| `castxml/cxx_header_evidence.py` `cxx_only_files()` | guard for both: a file whose guessed C++ mangling is exported is provably C++ |
+
+**C — parse shape.** Exports change what is parsed or which tool runs.
+
+| Site | Decision |
+|---|---|
+| `toolchain.py` `_resolve_force_cpp`, `ast_config.py` `_exported_symbols_indicate_cpp` | C or C++ language mode, as the last tie-break after syntax, `-std` and header signals |
+| `castxml/backend.py`, `clang/backend.py`, `gcc/backend.py` | pass that language mode to the primary parse and every join re-run |
+| `clang/abi_target.py` (`--target` token) | Itanium vs MSVC C++ ABI on Windows triples; the AST and layout differ |
+| `castxml/clang_semantics_join.py`, `vector_join.py`, `variable_template_join.py` | target and language mode of each join's clang re-run |
+| `castxml/return_by_value.py` `has_exported_record_argument` | whether the record-traits clang join runs at all |
+| `clang/layout_tool.py` `_binary_abi_target` | the layout tool's `--target`; must agree with the parse |
+
+**D — plumbing and cache keys.** `castxml/probe.py` (already keys on the
+export slice that can flip the language mode), `manifest.py`,
+`backend_protocol.py`, `castxml/context.py`, `castxml/dumper.py`,
+`clang/backend.py` `parse()`.
+
+## Decision
+
+### D1. Two stages with a typed boundary
+
+```text
+HeaderSurface = observe(header set, compile configuration, parse class)
+MemberFacts   = bind(HeaderSurface, export table)
+```
+
+- **`HeaderSurface`** (type in `model/`, produced in `extract/`) holds every
+  declaration the headers make, with all binding *candidates* and no
+  binding *decisions*. For each function and variable it holds:
+  - the guessed mangled name;
+  - the bare name;
+  - `symbol_candidates` (the Mach-O underscore form included);
+  - access, `deleted` and `artificial` flags, which the ctor/dtor fallback
+    needs;
+  - the linkage signal the variable CPO fallback reads;
+  - whether the declaring file is C++-only from header evidence alone (the
+    namespace and C++-only-tag part of `cxx_only_files`).
+- **`bind()`** is a pure function in `extract/` with no access to the AST.
+  Every A and B decision above becomes one named rule over those candidates
+  and the export table. `record_defaulted_deletion` moves with the surface
+  facts it reads.
+- Both backends (castxml, clang) produce the same `HeaderSurface`, and the
+  binding rules exist once.
+
+### D2. The parse class: exports may choose a surface, never shape one
+
+A C decision is taken *before* observation, from the export table, as a
+small value — the **parse class**:
+
+- **language mode** (`c` / `c++`);
+- **C++ ABI target token** (none / Itanium / MSVC).
+
+`observe()` is keyed on it. A release whose members agree on the parse
+class (the normal case) parses once. Members that disagree get one surface
+per distinct class, never one per member. `castxml/probe.py` already shows
+that only the export slice correlating with the headers' declared
+identifiers can flip the language mode. The class is computed from that
+slice.
+
+The record-traits join stops depending on exports. It runs when any
+function or callback passes a record by value, which is what the
+empty-export branch already does. `bind()` keeps the traits only for
+exported functions. The join then runs once per surface instead of being
+skipped per member, so the cost moves from N members to one surface.
+
+### D3. Storage and reuse
+
+`HeaderSurface` is cached in `storage/` under a digest of the inputs: the
+inputs of the castxml/clang AST key, plus the parse class and an
+`observe()` version. The release public-surface pass and every member dump
+read the same entry. A warm run with unchanged headers performs only
+`bind()`.
+
+### D4. Equivalence is the acceptance criterion
+
+For every input, `bind(observe(X, class(E)), E)` must equal today's
+export-bound parse of `X` with exports `E`. The equivalence is checked
+field by field over the snapshot, identities included. A differential test
+runs it over:
+
+- the example catalog (`catalog/ground_truth.json` cases);
+- the field-shapes corpus;
+- the edit-corpus PR tier;
+- recorded oneDAL, oneDNN and MKL releases, once per member.
+
+A difference is either a bug in the migration or a documented
+correction (with its own changelog entry and ground-truth update). It is
+never silently accepted.
+
+## Migration
+
+Each step is its own PR and keeps the full suite green. No step changes
+output.
+
+1. **Surface type and the differential harness.** Add `HeaderSurface` and
+   `bind()` as an identity: the surface wraps today's neutral parse, and
+   `bind()` re-runs the legacy parser. Add the equivalence harness from D4.
+2. **Move A decisions** (visibility, `ExportMatch`, `judged_public`, the
+   ctor/dtor fallback, CPO linkage, deleted comparisons) from the parsers
+   into `bind()`, one rule per commit, under the harness.
+3. **Move B decisions** (the extern-"C" override for functions and
+   variables). `cxx_only_files` splits into its header-evidence part, which
+   stays in the surface, and its export part, which moves to `bind()`.
+   Identity construction moves after binding.
+4. **Parse class (D2).** Compute the language mode and ABI target before
+   observation. Key `observe()` on them. Make the record-traits join
+   export-independent.
+5. **Cache (D3)** and wire the release public-surface pass and member
+   dumps to one surface.
+6. **clang backend** produces `HeaderSurface`; its binding code is deleted.
+7. **Delete** the export-bound legacy parse, the neutral-factory seam and
+   `exported_dynamic`/`exported_static` on the parser contexts.
+
+## Consequences
+
+- One XML-to-model parse per release and parse class instead of N+1.
+  Estimated cold oneDAL saving: ~30 s of the ~42 s parse time. A warm run
+  with unchanged headers skips the parse entirely.
+- Binding rules live in one place, are shared by both backends and are
+  testable without a compiler.
+- A scalar `dump` of one library is the one-member case of the same path
+  (ADR-063): `observe()` then `bind()`. It costs one extra linear pass over
+  the declarations.
+- The record-traits clang join may now run for a surface where no member
+  would have needed it. That run happens once per surface, not per member.
+- Step 3 moves identity construction after binding. Anything keyed on a
+  function's identity during parsing must move with it. The harness is what
+  proves it did.
+
+## Alternatives considered
+
+- **Keep the per-member parse; share pure helper caches across members.**
+  This saves part of the time (~10–15 s on oneDAL) and leaves both the
+  coupling and the duplicated binding rules in place. Rejected as the
+  long-term shape. It is still a valid stopgap.
+- **Parse neutrally, then rewrite declarations per member.** This is
+  "slower and lossy" (the `parse_header_ast_fields` docstring) only if the
+  neutral parse drops candidates. D1 makes keeping every candidate the
+  surface's contract, and D4 checks it.
