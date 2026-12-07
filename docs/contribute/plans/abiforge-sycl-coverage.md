@@ -143,7 +143,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Data access and storage | L2 `multi_ptr` changes of parameter and return address space. The parameter witness uses a real local accessor | Address-space conversions and decoration, host allocation, buffer requirements, accessor modes and targets, image and sampler types, shared host memory and synchronization |
 | Unified shared memory | L2 compile witness for withdrawal of an event dependency | Allocation kinds, allocation capabilities, pointer queries, and memory lifetime across queue and context boundaries |
 | Parallelism, command groups, and handler | L2 compile witness for reduction identity. L0 launch witnesses for work-group size and rank and named kernel lookup | Range and item types and dimension changes, reducer types and initialization, command dependencies, hierarchical kernels, and handler overloads |
-| Specialization constants | L0 DPC++ snapshots for changed size and default and removals, including removal from one named kernel's input bundle. The old client sets the constant and launches the original kernel on OpenCL CPU | Additional types, default value changes scoped to a target, and specialization-specific identity checks |
+| Specialization constants | L0 DPC++ snapshots for changed size, default changes scoped to a target, and removal from a named kernel's input bundle. OpenCL CPU clients observe the default at launch and can set a constant through the bundle | Additional types, distinct defaults for alternate images on the same target, and specialization-specific identity checks |
 | Host tasks | L2 and frozen-client witnesses for removal of an `interop_handle` callback parameter. The host task follows a device event and queries its native OpenCL queue | Dependency changes, backend changes, and accessor requirements |
 | Kernel bundles | L0 execution witnesses for `kernel_id` lookup and direct launch with scalar and record arguments | Bundle state transitions, queries and compatibility, join/build/link, fixed-function kernels, and device-image queries |
 | Defining kernels and device copyability | L0 named and unnamed kernel identity, scalar and by-value argument widths in SPIR-V and native CPU/GPU metadata | Named function objects, explicit device-copyable specializations, additional accessor and aggregate captures, and argument categories with incomplete metadata |
@@ -171,10 +171,12 @@ removal. On DPC++ with OpenCL CPU, the Khronos CTS at `9cdbac28` passed the
 core kernel-bundle cases for varied declarations, multiple constants, and
 constants with the same name.
 
-A mixed `spir64` and `spir64_x86_64` build still exposes a default-value gap.
-Changing the default from 1 to 5 only on `spir64` changes the old OpenCL CPU
-client's result. The CPU AOT-only build retains 1. The current library-wide
-comparison reports no change when the new images disagree about the value.
+A mixed `spir64` and `spir64_x86_64` build changes the default from 1 to 5
+only on `spir64`. The finding names that target with the old and new bytes
+in both live and stored comparisons. An OpenCL CPU client observes the
+changed output with SPIR-V. A CPU AOT-only build retains 1. Snapshots without
+target identities can still report a change when each side has a single
+consistent value.
 
 The packaging cases compare real linked libraries from DPC++. Compression
 changes the packaging of `spir64` and preserves the client result. Removing

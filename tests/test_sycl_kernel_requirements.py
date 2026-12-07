@@ -429,6 +429,70 @@ def test_inventory_change_iff_reported(old, new, expected):
 
 
 @pytest.mark.parametrize(
+    ("old_images", "new_images", "scopes"),
+    [
+        (
+            [("spir64", 1), ("spir64_x86_64", 1)],
+            [("spir64_x86_64", 1), ("spir64", 5)],
+            ["spir64"],
+        ),
+        (
+            [("spir64", 1), ("spir64_x86_64", 7)],
+            [("spir64", 5), ("spir64_x86_64", 5)],
+            ["spir64", "spir64_x86_64"],
+        ),
+        (
+            [("spir64", 1), ("spir64_x86_64", 1)],
+            [("spir64", 5), ("spir64_x86_64", 5)],
+            [None],
+        ),
+        (
+            [("spir64", 1), ("spir64_x86_64", 1)],
+            [("spir64", 5), ("spir64", 9), ("spir64_x86_64", 1)],
+            [],
+        ),
+        (
+            [("spir64", 1), ("spir64_x86_64", 1)],
+            [("spir64", None), ("spir64", 5), ("spir64_x86_64", 1)],
+            [],
+        ),
+        ([("spir64", 1), ("spir64_x86_64", 1)], [("spir64", 5), (None, 1)], []),
+        ([(None, 1)], [("spir64", 5), ("spir64_x86_64", 5)], [None]),
+        ([("spir64", 1)], [("spir", 5)], []),
+        (
+            [("spir64", 1), ("spir64_x86_64", 7)],
+            [("spir", 5), ("spir64_x86_64", 7)],
+            [],
+        ),
+    ],
+)
+def test_specialization_default_changes_follow_matched_targets(
+    old_images, new_images, scopes
+):
+    def rows(images):
+        return [
+            {
+                "kernels": [K],
+                "spec_defaults": {
+                    "s": value.to_bytes(4, "little").hex()
+                    if value is not None
+                    else None,
+                },
+                "kernel_arguments": {
+                    "target": target or "unknown",
+                    "arguments": {K: []},
+                },
+            }
+            for target, value in images
+        ]
+
+    assert [
+        (change.kind.value, change.symbol, change.field_name)
+        for change in _changes(rows(old_images), rows(new_images))
+    ] == [(DEFAULT, "s", scope) for scope in scopes]
+
+
+@pytest.mark.parametrize(
     ("new_evidence", "missing"),
     [
         ({"spec_constant_count": [0]}, True),

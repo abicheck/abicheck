@@ -93,6 +93,7 @@ _SPEC = {"kh": ", kernel_handler kh"}
 _SC = "constexpr specialization_id<{}> sy_sc{{{}}};"
 _GET = "p[it] = kh.get_specialization_constant<sy_sc>();"
 _SPEC_REMOVED_KIND = "sycl_spec_constant_removed"
+_SPEC_DEFAULT_KIND = "sycl_spec_constant_default_changed"
 _BUNDLE_CONSTANT = {
     "api": "inline constexpr sycl::specialization_id<int> sy_sc{7};",
     "extra": _EXPORT + "\nclass sy_kern;",
@@ -243,6 +244,20 @@ void reduce(queue &q, float *p) {{
       }}).wait_and_throw();
 }}
 """
+    }
+
+
+def _target_specialization_default(generic_default: int) -> dict[str, str]:
+    return {
+        **_SPEC,
+        "globals": f"""
+#ifdef ABIFORGE_CPU_AOT_IMAGE
+{_SC.format("int", 1)}
+#else
+{_SC.format("int", generic_default)}
+#endif
+""",
+        "body": _GET,
     }
 
 
@@ -611,8 +626,33 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         {**_SPEC, "globals": _SC.format("int", 1), "body": _GET},
         {**_SPEC, "globals": _SC.format("int", 5), "body": _GET},
         "kernels compute differently for every consumer that never sets it",
-        frozenset({"sycl_spec_constant_default_changed"}),
+        frozenset({_SPEC_DEFAULT_KIND}),
         verdict_min="COMPATIBLE_WITH_RISK",
+        consumer="fails",
+        consumer_error="specialization default output changed",
+        consumer_check="""
+    if (p[1] == 5.0f) {
+      std::puts("specialization default output changed");
+      return 2;
+    }
+    if (p[1] != 1.0f) return 3;
+""",
+    ),
+    SyclEdit(
+        "target_specific_spec_constant_default_changed",
+        _target_specialization_default(1),
+        _target_specialization_default(5),
+        "only the SPIR-V image uses a different default value",
+        frozenset({_SPEC_DEFAULT_KIND}),
+        verdict_min="COMPATIBLE_WITH_RISK",
+        verdict_max="COMPATIBLE_WITH_RISK",
+        flags=_MULTI_CPU_FLAGS,
+        requires_opencl_aot=True,
+        image_changes={
+            _SPEC_DEFAULT_KIND: frozenset(
+                {("_ZL5sy_sc", "spir64", "0x01000000", "0x05000000")}
+            ),
+        },
     ),
     SyclEdit(
         "spec_constant_removed",

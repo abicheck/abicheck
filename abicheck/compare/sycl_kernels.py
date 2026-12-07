@@ -298,12 +298,44 @@ def _compare_arguments(
     return changes
 
 
-def _defaults(rows: list[dict[str, Any]]) -> dict[str, str | None]:
-    out: dict[str, str | None] = {}
+def _defaults(
+    rows: list[dict[str, Any]],
+) -> dict[str, dict[str | None, str | None]]:
+    out: dict[str, dict[str | None, str | None]] = {}
     for row in rows:
-        for name, value in (row.get("spec_defaults") or {}).items():
-            out[name] = value if out.get(name, value) == value else None
+        if values := row.get("spec_defaults"):
+            target = _launch_target(row)
+            for name, value in values.items():
+                defaults = out.setdefault(name, {})
+                defaults[target] = (
+                    value if defaults.get(target, value) == value else None
+                )
     return out
+
+
+def _default_pairs(
+    before: dict[str | None, str | None], after: dict[str | None, str | None]
+) -> list[tuple[str | None, str | None, str | None]]:
+    old_values, new_values = set(before.values()), set(after.values())
+    old_default = old_values.pop() if len(old_values) == 1 else None
+    new_default = new_values.pop() if len(new_values) == 1 else None
+    # Legacy snapshots have no target identity. Keep the unqualified finding
+    # when both sides agree internally. Do the same for a uniform change over
+    # an unchanged set of known targets, avoiding duplicate findings.
+    if (
+        None in before
+        or None in after
+        or (
+            before.keys() == after.keys()
+            and old_default is not None
+            and new_default is not None
+        )
+    ):
+        return [(None, old_default, new_default)]
+    return [
+        (target, before[target], after[target])
+        for target in sorted(before.keys() & after.keys(), key=str)
+    ]
 
 
 def _compare_defaults(
@@ -318,16 +350,23 @@ def _compare_defaults(
     before, after = _defaults(old), _defaults(new)
     changes: list[Change] = []
     for name in sorted(before.keys() & after.keys()):
-        o, n = before[name], after[name]
-        if o is not None and n is not None and o != n and len(o) == len(n):
-            changes.append(
-                make_change(
-                    ChangeKind.SYCL_SPEC_CONSTANT_DEFAULT_CHANGED,
-                    symbol=name,
-                    old="0x" + o,
-                    new="0x" + n,
+        for target, o, n in _default_pairs(before[name], after[name]):
+            if o is not None and n is not None and o != n and len(o) == len(n):
+                changes.append(
+                    make_change(
+                        ChangeKind.SYCL_SPEC_CONSTANT_DEFAULT_CHANGED,
+                        symbol=name,
+                        field_name=target,
+                        old="0x" + o,
+                        new="0x" + n,
+                        description=(
+                            f"SYCL specialization constant {name} default changed from "
+                            f"0x{o} to 0x{n} on {target}."
+                            if target is not None
+                            else None
+                        ),
+                    )
                 )
-            )
     return changes
 
 
