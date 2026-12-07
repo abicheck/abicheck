@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from abiforge.model.compiler_inventory import option_inventory
+from abiforge.run.compiler_dependency_options import replay as replay_dependencies
 from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_queries
 from abiforge.run.compiler_driver_stages import replay as replay_driver_stages
 from abiforge.run.compiler_option_interactions import (
@@ -37,6 +38,7 @@ _CAMPAIGNS: dict[str, Callable[[Path, str], dict[str, Any]]] = {
     "gcc-machine-abi": replay_machine_abi,
     "gcc-inline-storage": replay_inline_storage,
     "gcc-driver-stages": replay_driver_stages,
+    "gcc-dependency-modes": replay_dependencies,
 }
 
 
@@ -44,6 +46,8 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
     """Resolve an executed option to a compatible help spelling, when known."""
     if flag in options:
         return flag
+    if "-MF" in options and flag.startswith("-MF") and len(flag) > 3:
+        return "-MF"
     if flag.startswith(("-fno-", "-mno-", "-Wno-")):
         flag = flag[:2] + flag[5:]
         if flag in options:

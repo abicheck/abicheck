@@ -20,6 +20,7 @@ _OPTIONS = {
     "-fpack-struct": ["common"],
     "-fpack-struct=<number>": ["common"],
     "-O<number>": ["optimizers"],
+    "-MF": ["c++"],
     "-fvisibility-inlines-hidden": ["c++"],
     "--version": ["driver"],
 }
@@ -37,6 +38,7 @@ _OPTIONS = {
         ("-fpack-struct", "-fpack-struct"),
         ("-fpack-struct=4", "-fpack-struct=<number>"),
         ("-O2", "-O<number>"),
+        ("-MFexplicit.d", "-MF"),
         ("-Oz", None),
         ("-fno-exceptions", None),
     ],
@@ -81,13 +83,13 @@ def test_report_counts_overlap_and_preserves_evidence_gaps():
     )
     assert set(result["options"]) == set(_OPTIONS)
     assert result["counts"] == {
-        "advertised_spellings": 8,
+        "advertised_spellings": 9,
         "archived_single_factor_spellings": 2,
         "interaction_spellings": 3,
         "spellings_with_evidence": 4,
-        "spellings_without_evidence": 4,
+        "spellings_without_evidence": 5,
         "terminal_driver_queries": 1,
-        "unresolved_spellings": 3,
+        "unresolved_spellings": 4,
     }
     assert result["options"]["-frtti"] == {
         "help_groups": ["c++", "optimizers"],
@@ -96,11 +98,11 @@ def test_report_counts_overlap_and_preserves_evidence_gaps():
         "terminal_driver_query": None,
     }
     assert result["help_groups"]["c++"] == {
-        "advertised_spellings": 2,
+        "advertised_spellings": 3,
         "spellings_with_evidence": 1,
-        "spellings_without_evidence": 1,
+        "spellings_without_evidence": 2,
         "terminal_driver_queries": 0,
-        "unresolved_spellings": 1,
+        "unresolved_spellings": 2,
     }
     gaps = set(_OPTIONS) - {"-frtti", "-fpack-struct", "-O<number>", "-fabi-version="}
     assert Counter(

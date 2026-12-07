@@ -352,6 +352,33 @@ python -m abiforge.run.compiler_driver_stages /tmp/driver-stages-full.json
 python -m abiforge.run.compiler_driver_stages /tmp/driver-stages-compact.json --compact
 ```
 
+### Dependency output and shared linking
+
+The reference checks 587 ordered flag profiles for `-M`, `-MM`, `-MD`,
+`-MMD`, and an optional `-MF` path in its joined or separate spelling.
+Each profile uses both valid and syntactically malformed C++, with one
+local fixture header and one fixture header supplied through `-isystem`.
+The oracle reads the actual depfile target and prerequisite list and
+identifies the primary output by its contents.
+
+`-MM` and `-M` stop before syntax analysis and control whether the
+system header enters the rule. `-MMD` and `-MD` retain a depfile even when
+the compiler rejects the malformed source. With a dependency-only option
+and a sidecar option together, the compiler can write the rule to
+`provider.d` and leave an empty `provider.so`. An explicit `-MF` controls
+the rule's destination and requires a dependency mode.
+
+The full run produced 12 distinct observations across exits, primary
+outputs, dependency destinations and prerequisites. Its 25 linked ELF
+providers ran the frozen client and produced no ABI findings. The 12
+independently rebuilt representatives reproduced the corresponding full
+observations, including both client and checker results when a link ran.
+
+```sh
+python -m abiforge.run.compiler_dependency_options /tmp/dependency-full.json
+python -m abiforge.run.compiler_dependency_options /tmp/dependency-compact.json --compact
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -364,18 +391,18 @@ and target, then runs the interaction references. Each interaction entry
 links a concrete option value to the replacement profiles that used it.
 Help groups can overlap. The report counts each spelling once in its totals.
 
-For GCC 14.2.0 on `x86_64-linux-gnu`, 260 of 1,889 spellings carry fixture
+For GCC 14.2.0 on `x86_64-linux-gnu`, 265 of 1,889 spellings carry fixture
 evidence. The archived single-factor trials account for 246 and the
-interactions add fourteen. Another 18 spellings are terminal driver queries
+interactions add nineteen. Another 18 spellings are terminal driver queries
 in the direct replacement command. For each query the runner supplies both
 valid C++ and a translation unit with `#error` and checks that neither
-invocation produces a library or reaches the `#error`. The untreated 1,611
+invocation produces a library or reaches the `#error`. The untreated 1,606
 spellings stay visible by spelling and help group.
 
-With `--abi-values`, the 1,260-build reference adds `-Wabi=` for 261
-spellings with fixture evidence, 18 terminal queries and 1,610 unresolved
-spellings. Adding `--prefix-maps` reports 265 spellings with fixture evidence,
-18 terminal queries and 1,606 unresolved spellings. Each measurement applies
+With `--abi-values`, the 1,260-build reference adds `-Wabi=` for 266
+spellings with fixture evidence, 18 terminal queries and 1,605 unresolved
+spellings. Adding `--prefix-maps` reports 270 spellings with fixture evidence,
+18 terminal queries and 1,601 unresolved spellings. Each measurement applies
 to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
