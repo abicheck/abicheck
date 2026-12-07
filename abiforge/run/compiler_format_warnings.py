@@ -21,6 +21,7 @@ from abiforge.run.compiler_multilib import (
     prepare_fixture,
     shared_flags,
 )
+from abiforge.run.compiler_observation_schedules import measure_schedule
 from abiforge.run.compiler_option_interactions import dynamic_symbols, native_gcc
 from abiforge.run.single_factors import run
 
@@ -303,32 +304,6 @@ def _controls(work: Path, cc: str) -> tuple[Path, dict[str, Any]]:
     }
 
 
-def _certificate(rows: dict[str, Any]) -> dict[str, Any]:
-    if set(rows) != {profile.name for profile in PROFILES}:
-        raise ValueError(
-            "format warning certificate requires the complete declared domain"
-        )
-    joint: dict[str, str] = {}
-    artifacts: dict[str, str] = {}
-    joint_cover: dict[str, str] = {}
-    artifact_cover: dict[str, str] = {}
-    for profile in PROFILES:
-        name = profile.name
-        row = rows[name]
-        if row["flags"] != list(profile.flags):
-            raise ValueError(f"{name}: unexpected flags in reference evidence")
-        signature = json.dumps(row["observation"], sort_keys=True)
-        artifact = json.dumps(row["artifact_observation"], sort_keys=True)
-        joint_cover[name] = joint.setdefault(signature, name)
-        artifact_cover[name] = artifacts.setdefault(artifact, name)
-    return {
-        "profile_to_representative": joint_cover,
-        "minimum_replacements": len(joint),
-        "artifact_profile_to_representative": artifact_cover,
-        "minimum_artifact_replacements": len(artifacts),
-    }
-
-
 def replay(
     work: Path,
     cc: str = "g++",
@@ -348,57 +323,16 @@ def replay(
     (work / "format.c").write_text(_PROBE)
     (work / "client.c").write_text(_CLIENT)
     client, controls = _controls(work, cc)
-    profiles = PROFILES
-    certificate = None
-    observation = "artifact_observation" if artifacts_only else "observation"
-    if reference is not None:
-        if (reference["compiler"], reference["target"], reference["mode"]) != (
-            compiler,
-            target,
-            "reference",
-        ) or reference["controls"] != controls:
-            raise ValueError(
-                "format-warning reference must match the current toolchain and controls"
-            )
-        certificate = _certificate(reference["rows"])
-        if certificate != reference["certificate"]:
-            raise ValueError(
-                "format-warning reference certificate disagrees with its observations"
-            )
-        key = (
-            "artifact_profile_to_representative"
-            if artifacts_only
-            else "profile_to_representative"
-        )
-        selected = set(certificate[key].values())
-        profiles = tuple(profile for profile in profiles if profile.name in selected)
     comparisons: dict[tuple[str, str], dict[str, Any]] = {}
-    rows = {
-        profile.name: _observe(work, cc, client, profile, comparisons)
-        for profile in profiles
-    }
-    if reference is None:
-        certificate = _certificate(rows)
-    else:
-        for name, row in rows.items():
-            if json.dumps(row[observation], sort_keys=True) != json.dumps(
-                reference["rows"][name][observation], sort_keys=True
-            ):
-                raise ValueError(
-                    f"{name}: rebuilt observation differs from complete reference"
-                )
-    return {
-        "compiler": compiler,
-        "target": target,
-        "mode": "artifacts"
-        if artifacts_only
-        else "compact"
-        if reference is not None
-        else "reference",
-        "controls": controls,
-        "rows": rows,
-        "certificate": certificate,
-    }
+    return measure_schedule(
+        PROFILES,
+        lambda profile: _observe(work, cc, client, profile, comparisons),
+        compiler=compiler,
+        target=target,
+        controls=controls,
+        reference=reference,
+        artifacts_only=artifacts_only,
+    )
 
 
 def main() -> None:

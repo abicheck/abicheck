@@ -58,6 +58,7 @@ from abiforge.model.compiler_stack_segments import (
     REGISTER as STACK_LIMIT_REGISTER,
     REGISTERS as STACK_LIMIT_REGISTERS,
 )
+from abiforge.model.compiler_switch_warnings import FALLTHROUGH, FALLTHROUGH_LEVELS
 from abiforge.model.compiler_x86_addressing import ADDRESS_OPTIONS
 from abiforge.run.compiler_allocation import replay as replay_allocation
 from abiforge.run.compiler_allocation_diagnostics import (
@@ -114,6 +115,7 @@ from abiforge.run.compiler_stack_canaries import replay as replay_stack_canaries
 from abiforge.run.compiler_stack_options import replay as replay_stack_options
 from abiforge.run.compiler_stack_segments import replay as replay_stack_segments
 from abiforge.run.compiler_struct_debug import replay as replay_struct_debug
+from abiforge.run.compiler_switch_warnings import replay as replay_switch_warnings
 from abiforge.run.compiler_sysroot_options import replay as replay_sysroots
 from abiforge.run.compiler_tls import replay as replay_tls
 from abiforge.run.compiler_tls_init import replay as replay_tls_init
@@ -134,6 +136,7 @@ _ATTACHED_MACRO_SPELLINGS = (
 )
 _WARNING_LEVELS = {
     "-Wstrict-overflow": STRICT_LEVELS,
+    FALLTHROUGH: FALLTHROUGH_LEVELS,
     **dict.fromkeys(FORMAT_LEVEL_OPTIONS, FORMAT_WARNING_LEVELS),
 }
 _CAMPAIGNS: dict[str, Callable[[Path, str], dict[str, Any]]] = {
@@ -417,6 +420,7 @@ def run_inventory(
     fp_contraction: bool = False,
     numeric_warnings: bool = False,
     format_warnings: bool = False,
+    switch_warnings: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -531,6 +535,8 @@ def run_inventory(
         campaigns["gcc-numeric-warnings"] = replay_numeric_warnings
     if format_warnings:
         campaigns["gcc-format-warnings"] = replay_format_warnings
+    if switch_warnings:
+        campaigns["gcc-switch-warnings"] = replay_switch_warnings
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -819,6 +825,11 @@ def main() -> None:
         action="store_true",
         help="include GCC format levels, separate diagnostic controls and bounded-format client checks",
     )
+    parser.add_argument(
+        "--switch-warnings",
+        action="store_true",
+        help="include GCC switch warnings, fallthrough levels and frozen dispatch results",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -875,6 +886,7 @@ def main() -> None:
             fp_contraction=args.fp_contraction,
             numeric_warnings=args.numeric_warnings,
             format_warnings=args.format_warnings,
+            switch_warnings=args.switch_warnings,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

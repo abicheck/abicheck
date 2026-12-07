@@ -1260,6 +1260,47 @@ python -m abiforge.run.compiler_format_warnings /tmp/format-warnings-compact.jso
 python -m abiforge.run.compiler_format_warnings /tmp/format-warnings-artifacts.json --reference /tmp/format-warnings-full.json --artifacts
 ```
 
+### GCC switch warnings and fallthrough
+
+The 1,720-profile GCC 14.2.0 reference covers C11 and C++17.
+It checks enum switches with and without a default, Boolean
+and narrow operands, statements before a case label, skipped
+initialization, and duplicate branches and conditions. It
+replays ordered warning toggles, promotion and demotion, and
+the full 0–5 fallthrough level range. The fallthrough profiles
+run at both `-O0` and `-O2`.
+
+At levels 0 through 5, the fallthrough fixture emits zero
+through five warnings in both languages. The unmarked case
+warns at level 1, and increasingly strict levels diagnose the
+four comment variants as well. A C++17 or GNU C fallthrough
+attribute suppresses the warning at level 5. Specifying
+`-Werror=implicit-fallthrough` after level 5 resets the level to
+3 in this fixture. The reverse order retains level 5.
+The combined spelling `-Werror=implicit-fallthrough=N`
+matches the ordered pair of promotion and level selection
+in all 24 applicable profiles. The receipt preserves both
+GCC's JSON diagnostics and the separate
+C++ message for the C-only `-Wjump-misses-init` option.
+
+GCC refuses 563 profiles, and the other 1,157 build two
+providers. A frozen client exercises all fixture dispatch
+routes and checks the two ABI layout scores. AbiCheck reports
+`NO_CHANGE` when only the warning options change for the
+equal layout and `BREAKING` with both changed field offsets
+for the reordered layout. The minimum schedule preserving
+diagnostics, exact ELF and outcomes has 212 profiles. Five
+profiles suffice to preserve compilation outcomes, exact ELF,
+client results and checker findings. Both schedules rebuild
+one representative per distinct observation from the
+complete certificate.
+
+```sh
+python -m abiforge.run.compiler_switch_warnings /tmp/switch-warnings-full.json
+python -m abiforge.run.compiler_switch_warnings /tmp/switch-warnings-compact.json --reference /tmp/switch-warnings-full.json
+python -m abiforge.run.compiler_switch_warnings /tmp/switch-warnings-artifacts.json --reference /tmp/switch-warnings-full.json --artifacts
+```
+
 ### x86-64 PIC and PIE
 
 The reference checks the default, six single selectors, and all ordered
@@ -2236,6 +2277,8 @@ Adding `--numeric-warnings` reports 475 spellings with fixture evidence,
 18 terminal queries, and 1,396 unresolved spellings.
 Adding `--format-warnings` reports 491 spellings with fixture evidence,
 18 terminal queries, and 1,380 unresolved spellings.
+Adding `--switch-warnings` reports 502 spellings with fixture evidence,
+18 terminal queries, and 1,369 unresolved spellings.
 Each measurement applies to its fixture and concrete flag values.
 
 ### Frozen source clients on Linux
