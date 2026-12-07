@@ -58,6 +58,7 @@ from ..storage.atomic_file import atomic_write
 from ..storage.cache_integrity import DEPS_SUFFIX
 from .cache_input_digest import (
     content_tree_digest,
+    content_tree_witness,
     file_digest,
     flush_digest_store,
 )
@@ -290,12 +291,17 @@ def build_manifest(
     return DepManifest(files, absent, {})
 
 
-def project_root_trees(project_roots: Iterable[str | Path]) -> dict[str, str]:
-    """Full-content digests of the directory roots in *project_roots*."""
+def project_root_trees(
+    project_roots: Iterable[str | Path], *, before_parse: bool = False
+) -> dict[str, str]:
+    """Full-content digests of the directory roots in *project_roots*.
+
+    *before_parse*: the witness taken ahead of a parse, which may be shared
+    within the request (:func:`~.cache_input_digest.content_tree_witness`);
+    the after-parse comparison always walks the tree as it is now."""
+    digest = content_tree_witness if before_parse else content_tree_digest
     trees = {
-        os.fspath(root): content_tree_digest(root)
-        for root in project_roots
-        if os.path.isdir(root)
+        os.fspath(root): digest(root) for root in project_roots if os.path.isdir(root)
     }
     flush_digest_store()
     return trees
@@ -338,7 +344,7 @@ class ParseDeps:
         # it would certify a root edited mid-parse beside the stale AST.
         self.project_roots = tuple(project_roots)
         # Taken even when a depfile is requested: a runner may not write one.
-        self.witness = project_root_trees(self.project_roots)
+        self.witness = project_root_trees(self.project_roots, before_parse=True)
         self.started_ns = time.time_ns()
         fd, name = tempfile.mkstemp(prefix="abicheck-deps-", suffix=".d")
         os.close(fd)

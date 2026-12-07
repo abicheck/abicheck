@@ -258,6 +258,23 @@ def content_tree_digest(root: Path | str) -> str:
 _TREE_MEMO = ScopedCache("abicheck.extract.cache_input_digest.tree_digest")
 
 
+def content_tree_witness(root: Path | str) -> str:
+    """:func:`content_tree_digest` as a *before-parse* witness, shared within
+    one request (:func:`tree_digest_scope`).
+
+    A witness only has to predate the parse it guards. One taken earlier in
+    the same request does: the parse's own after-parse check
+    (``ParseDeps.manifest``) still walks the tree fresh, so an edit made
+    since the shared witness makes that check fail and the parse stores
+    nothing, as it would for an edit made during the parse. Never use this
+    for the after-parse side.
+    """
+    return _TREE_MEMO.get_or_compute(
+        request_key(witness=Path(root).absolute()),
+        lambda: content_tree_digest(root),
+    )
+
+
 def tree_digest_scope() -> AbstractContextManager[None]:
     """Share each cache-key tree digest within one request.
 
@@ -267,9 +284,18 @@ def tree_digest_scope() -> AbstractContextManager[None]:
     The memo belongs to the request's execution context (a worker started
     with ``contextvars.copy_context()`` shares it; an overlapping request
     never does). :func:`content_tree_digest` is never memoized: it witnesses
-    a parse before and after, and must see an edit made in between.
+    a parse before and after, and must see an edit made in between. Resolved
+    quoted-include paths are shared over the same scope.
     """
-    return _TREE_MEMO.scope()
+    return _tree_and_include_scope()
+
+
+@contextmanager
+def _tree_and_include_scope() -> Iterator[None]:
+    from .quoted_include_expansion import include_resolution_scope
+
+    with _TREE_MEMO.scope(), include_resolution_scope():
+        yield
 
 
 def _tree_digest(

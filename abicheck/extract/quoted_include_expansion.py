@@ -27,10 +27,12 @@ dialect scan imports it back from here.
 from __future__ import annotations
 
 import re
+from contextlib import AbstractContextManager
 from functools import partial
 from pathlib import Path
 
 from ..model.execution_cache import MemoryCache, request_key
+from ..model.execution_cache_scoped import ScopedCache
 from .digest_memo import content_digest
 from .headers.ast_config_cpp20_chains import _strip_inactive_if_zero_blocks
 
@@ -145,10 +147,9 @@ def _expand_with_quoted_includes(
     stack = list(header_paths)
     while stack:
         p = stack.pop(0)
-        try:
-            resolved = p.resolve()
-        except OSError:
-            resolved = p
+        resolved = _RESOLVED.get_or_compute(
+            request_key(path=p.absolute()), partial(_resolve, p)
+        )
         if resolved in seen:
             continue
         seen.add(resolved)
@@ -172,6 +173,26 @@ def _expand_with_quoted_includes(
                 # a caller caching this expansion must notice it appearing.
                 unresolved.append(included)
     return expanded
+
+
+def _resolve(p: Path) -> Path:
+    try:
+        return p.resolve()
+    except OSError:
+        return p
+
+
+#: The expansion runs once per header group, and a whole-directory ``-H``
+#: probe runs hundreds of groups over the same files: each re-resolved every
+#: path (``realpath`` was the top leaf of a cold oneDAL scan). The resolved
+#: path only deduplicates the walk, never names a returned file, so one
+#: request shares it (:func:`include_resolution_scope`).
+_RESOLVED = ScopedCache("abicheck.extract.quoted_include_expansion.resolved")
+
+
+def include_resolution_scope() -> AbstractContextManager[None]:
+    """Share resolved include paths across one request's scans."""
+    return _RESOLVED.scope()
 
 
 #: Per-file memo of the quoted ``#include`` names reachable in one file's
