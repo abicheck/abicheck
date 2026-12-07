@@ -51,6 +51,9 @@ _OPTIONS = {
         ("-g0", "-g"),
         ("-g3", "-g"),
         ("-g4", None),
+        ("-gno-pubnames", "-gno-pubnames"),
+        ("-gno-describe-dies", "-gdescribe-dies"),
+        ("-gno-strict-dwarf", "-gstrict-dwarf"),
         ("-fno-exceptions", None),
     ],
 )
@@ -61,6 +64,9 @@ def test_reports_only_compatible_advertised_spellings(flag, spelling):
         "-grecord-gcc-switches": ["common"],
         "-gsplit-dwarf": ["common"],
         "-gz": ["common"],
+        "-gno-pubnames": ["common"],
+        "-gdescribe-dies": ["common"],
+        "-gstrict-dwarf": ["common"],
         "-g": ["common"],
         "-gz=<format>": ["common"],
     }

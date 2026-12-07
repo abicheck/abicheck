@@ -26,6 +26,7 @@ from abiforge.run.compiler_dependency_options import replay as replay_dependenci
 from abiforge.run.compiler_dependency_rules import replay as replay_dependency_rules
 from abiforge.run.compiler_driver_queries import DriverQuery, measure_driver_queries
 from abiforge.run.compiler_driver_stages import replay as replay_driver_stages
+from abiforge.run.compiler_dwarf_indexes import replay as replay_dwarf_indexes
 from abiforge.run.compiler_dwarf_type_units import replay as replay_dwarf_type_units
 from abiforge.run.compiler_include_search import replay as replay_include_search
 from abiforge.run.compiler_intermediate_files import replay as replay_intermediate_files
@@ -98,6 +99,12 @@ def advertised_spelling(flag: str, options: Mapping[str, list[str]]) -> str | No
         flag = flag[:2] + flag[5:]
         if flag in options:
             return flag
+    dwarf_inverse = {
+        "-gno-strict-dwarf": "-gstrict-dwarf",
+        "-gno-describe-dies": "-gdescribe-dies",
+    }
+    if flag in dwarf_inverse and dwarf_inverse[flag] in options:
+        return dwarf_inverse[flag]
     if "-g" in options and re.fullmatch(r"-g[0-3]", flag):
         return "-g"
     if "-gdwarf-" in options and re.fullmatch(r"-gdwarf-[2-5]", flag):
@@ -251,6 +258,7 @@ def run_inventory(
     dwarf_type_units: bool = False,
     split_dwarf: bool = False,
     debug_levels: bool = False,
+    dwarf_indexes: bool = False,
 ) -> dict[str, Any]:
     driver, compiler, target = native_gcc(cc)
     inventory = option_inventory(driver)
@@ -312,6 +320,8 @@ def run_inventory(
         campaigns["gcc-split-dwarf"] = replay_split_dwarf
     if debug_levels:
         campaigns["gcc-debug-levels"] = replay_debug_levels
+    if dwarf_indexes:
+        campaigns["gcc-dwarf-indexes"] = replay_dwarf_indexes
     if prefix_maps:
         campaigns["gcc-prefix-maps"] = replay_prefix_maps
         campaigns["gcc-canonical-prefix-maps"] = partial(
@@ -475,6 +485,11 @@ def main() -> None:
         action="store_true",
         help="include ordered GCC debug levels, DWARF selectors, and offset widths",
     )
+    parser.add_argument(
+        "--dwarf-indexes",
+        action="store_true",
+        help="include GCC public-name indexes, strict DWARF, and DIE descriptions",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = run_inventory(
@@ -506,6 +521,7 @@ def main() -> None:
             dwarf_type_units=args.dwarf_type_units,
             split_dwarf=args.split_dwarf,
             debug_levels=args.debug_levels,
+            dwarf_indexes=args.dwarf_indexes,
         )
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 

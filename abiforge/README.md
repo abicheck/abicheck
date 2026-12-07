@@ -1140,6 +1140,44 @@ python -m abiforge.run.compiler_debug_levels /tmp/debug-levels-compact.json --co
 python -m abiforge.run.compiler_debug_levels /tmp/debug-levels-artifacts.json --artifacts
 ```
 
+### GCC DWARF public indexes and strict mode
+
+The 1,000-profile reference crosses DWARF versions 2 through 5 with ten
+ordered public-index selections, five strict-mode orders, and five
+DIE-description orders. Each option family covers the default, its
+individual spellings, and both orders of every distinct pair. The fixed
+debug level is `-g3`.
+
+The runner checks GCC's effective settings, then compares the function
+and type index entries to their actual DWARF DIE offsets in each object
+and linked library. Standard indexes appear in 300 profiles, GNU indexes
+in 300, and the other 400 contain neither index. GNU index entries also
+identify the accessor as a global function and the record as a global type.
+
+Strict mode uses `.debug_macinfo` for DWARF 2 through 4 in 300 profiles.
+The other 700 use `.debug_macro`. A fixture macro is verified in both
+forms. GCC reports that DIE descriptions are enabled in 400 profiles,
+and emits the anonymous union member's description in 360. Strict
+DWARF 2 suppresses that description in the remaining 40.
+
+In all 1,000 profiles, the frozen client and abicheck confirm both
+reordered field offsets. A public CLI control compares the unchanged
+provider with standard and GNU indexes and reports `NO_CHANGE`. The
+GNU-indexed and strict DWARF 2 replacements with swapped fields both
+report `BREAKING`.
+
+Sixty-four independently rebuilt profiles preserve compiler settings,
+exact object and linked ELF bytes, and client and checker outcomes.
+Thirty-nine preserve those artifacts and outcomes when compiler
+settings are outside the comparison. Both schedules are checked against
+the complete reference.
+
+```sh
+python -m abiforge.run.compiler_dwarf_indexes /tmp/dwarf-indexes-full.json
+python -m abiforge.run.compiler_dwarf_indexes /tmp/dwarf-indexes-compact.json --compact
+python -m abiforge.run.compiler_dwarf_indexes /tmp/dwarf-indexes-artifacts.json --artifacts
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -1202,8 +1240,10 @@ queries and 1,510 unresolved spellings. Adding `--dwarf-type-units` reports
 unresolved spellings. Adding `--split-dwarf` reports 368 spellings with
 fixture evidence, 18 terminal queries and 1,503 unresolved spellings.
 Adding `--debug-levels` reports 372 spellings with fixture evidence,
-18 terminal queries and 1,499 unresolved spellings. Each measurement
-applies to its fixture and concrete flag values.
+18 terminal queries and 1,499 unresolved spellings. Adding `--dwarf-indexes`
+reports 377 spellings with fixture evidence, 18 terminal queries and
+1,494 unresolved spellings. Each measurement applies to its fixture
+and concrete flag values.
 
 ### Frozen source clients on Linux
 
