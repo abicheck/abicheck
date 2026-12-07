@@ -5,6 +5,7 @@
 - Removing the exported constructor or destructor of a public template instantiation (`Box<W>::Box()`) is now BREAKING under `--contract public`. Structors are class artifacts, so admission never examined them and the removal read `UNKNOWN_UNRESOLVED` (COMPATIBLE).
 - A dump given one umbrella header plus its include root (`-H oneapi/dal.hpp -I include`) now records the class-template tables of the headers it includes. The header parsers judged public headers by the `-H` files alone while declaration origins also counted the owning `-I` root, so on oneDAL every template table was empty and only 127 of its exported template instantiations reached the public surface (now 860; with structors, 1702–1723 public exports of 3672). The castxml semantics join likewise scans every parsed local header for templates, not just the `-H` files.
 - The vtable, typeinfo, typeinfo name, VTT and thunks of an admitted public template instantiation are now in contract, so removing `Box<W>`'s vtable is BREAKING under `--contract public`. The instantiation's member functions no longer draw a contradictory `exported_not_public`: export accounting now reads the contract's admitted set.
+- The admission also reads PE and Mach-O exports. An MSVC-decorated instantiation such as `??$sum@H@mylib@@YAHHH@Z` (`mylib::sum<int>`) and a Mach-O `__Z…` export are admitted as their ELF twin is, so the three formats no longer differ by an `exported_not_public`. MSVC forms with pointer, reference, non-type or back-referenced arguments stay unresolved.
 
 ### Added
 

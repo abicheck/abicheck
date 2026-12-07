@@ -60,6 +60,7 @@ from ..model.export_entity_name import (
     entity_name_components,
     public_template_scopes,
 )
+from ..model.msvc_template_name import MsvcTemplateEntity, msvc_template_entity
 from ..model.qualified_name_split import skip_template_arguments
 from ..model.template_default_table import split_template_default_key
 from ..model.vocabulary import ScopeOrigin
@@ -101,7 +102,7 @@ def public_template_names(snap: AbiSnapshot) -> frozenset[tuple[str, ...]]:
 
 
 def _matched_template(
-    parsed: EntityName, templates: frozenset[tuple[str, ...]]
+    parsed: EntityName | MsvcTemplateEntity, templates: frozenset[tuple[str, ...]]
 ) -> int | None:
     """The component index of the public template *parsed* instantiates.
 
@@ -212,6 +213,11 @@ def public_template_instantiation(
     A function-local entity (``_ZZ<encoding>E<name>``, the case180 static) is
     judged by its enclosing function, whose encoding it embeds.
     """
+    if symbol.startswith("?"):
+        return _msvc_instantiation(symbol, templates, public_types)
+    if symbol.startswith("__Z"):
+        # Mach-O prefixes every C-level name with ``_``
+        symbol = symbol[1:]
     original = symbol
     if symbol.startswith("_ZZ"):
         symbol = "_Z" + symbol[3:]
@@ -230,6 +236,29 @@ def public_template_instantiation(
         return None
     lists = _argument_lists(original)
     if not lists or not all(_arguments_are_public(a, public_types) for a in lists):
+        return None
+    return scope
+
+
+def _msvc_instantiation(
+    symbol: str,
+    templates: frozenset[tuple[str, ...]],
+    public_types: frozenset[str],
+) -> str | None:
+    """The MSVC-decorated reading of :func:`public_template_instantiation`."""
+    parsed = msvc_template_entity(symbol)
+    if parsed is None:
+        return None
+    pos = _matched_template(parsed, templates)
+    if pos is None:
+        return None
+    scope = "::".join(c for c in parsed.components[: pos + 1] if not c.startswith("{"))
+    if is_internal_type(scope):
+        return None
+    if not all(
+        _arguments_are_public(", ".join(args), public_types)
+        for args in parsed.arguments
+    ):
         return None
     return scope
 

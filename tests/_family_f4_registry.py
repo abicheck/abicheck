@@ -183,6 +183,9 @@ HEURISTICS: dict[str, str] = {
     "abicheck.policy.public_template_instantiations::artifact_subject::affix.startswith:'_ZTC'": "grammar",
     "abicheck.policy.public_template_instantiations::artifact_subject::affix.startswith:('_ZTh', '_ZTv', '_ZTc')": "grammar",
     "abicheck.policy.public_template_instantiations::artifact_subject::affix.startswith:_CLASS_METADATA_PREFIXES": "grammar",
+    "abicheck.policy.public_template_instantiations::_msvc_instantiation::affix.startswith:'{'": "grammar",
+    "abicheck.policy.public_template_instantiations::public_template_instantiation::affix.startswith:'?'": "grammar",
+    "abicheck.policy.public_template_instantiations::public_template_instantiation::affix.startswith:'__Z'": "grammar",
     # entity_name_components' own '{ctor}'/'{op:...}' placeholder components.
     "abicheck.policy.public_template_instantiations::_matched_template::affix.startswith:'{'": "own_format",
     "abicheck.policy.public_template_instantiations::public_template_instantiation::affix.startswith:'{'": "own_format",
