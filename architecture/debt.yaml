@@ -1708,7 +1708,7 @@
     },
     {
       "path": "tests/test_source_extractors_clang.py",
-      "baseline_lines": 3480,
+      "baseline_lines": 3479,
       "target": "tests/unit-or-contract ownership matching production migration",
       "rule": "no_growth",
       "disposition": "migrate",
