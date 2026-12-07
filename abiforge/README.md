@@ -1375,6 +1375,46 @@ python -m abiforge.run.compiler_assembler_locations /tmp/assembler-locations-com
 python -m abiforge.run.compiler_assembler_locations /tmp/assembler-locations-artifacts.json --artifacts
 ```
 
+### GCC CTF, BTF and CodeView
+
+The 946-profile GCC 14.2.0 reference covers C17 and C++17 at `-O2` on
+Linux x86-64. It selects zero, one, or two distinct switches from
+`-gctf`, `-gctf0` through `-gctf3`, `-gbtf`, and `-gcodeview`, in
+both orders for pairs. An optional `-gdwarf-4`, `-gdwarf-5`, or `-g0`
+occupies every position in each sequence. Separate controls check the
+diagnostics for `-gctf4` and `-gbtf0`.
+
+The driver rejects 200 profiles before launching a front end. Selecting
+CTF and BTF together names the second format in the diagnostic, even when
+the CTF selection uses level zero. The other 746 profiles link and the
+frozen client observes the field swap in each. GCC emits CTF and BTF for
+the C fixture. The C++ front end issues a CTF note in 268 profiles and
+emits neither alternate format for this fixture. CodeView produces no
+CodeView ELF sections on this target. In C, `-gctf -g0` leaves DWARF line
+metadata and a CTF section without the fixture record. Reversing the order
+restores both layout descriptions.
+
+GNU readelf decodes the CTF member offsets, and independent ELF reads
+observe the BTF and DWARF layouts. The public AbiCheck comparison
+reports `UNCONFIRMED` with the CTF-only provider and `BREAKING` with
+BTF alone or either format alongside full DWARF. The line-only control
+returns `NO_CHANGE` even though the client observes the field swap.
+The CTF fixture uses a stable primary filename in GCC's preprocessed
+input to support byte comparisons across independent work directories.
+
+The 18-profile schedule preserves driver rejection, front-end selection
+and notes, GCC settings, exact object and linked ELF, and client and
+checker results. The projection that omits front-end settings and notes
+needs 14 profiles. Both sets have distinct observations for every
+representative and are independently rebuilt against all 946 reference
+profiles.
+
+```sh
+python -m abiforge.run.compiler_debug_formats /tmp/debug-formats-full.json
+python -m abiforge.run.compiler_debug_formats /tmp/debug-formats-compact.json --compact
+python -m abiforge.run.compiler_debug_formats /tmp/debug-formats-artifacts.json --artifacts
+```
+
 ### Advertised-option inventory
 
 ```sh
@@ -1447,8 +1487,10 @@ reports 385 spellings with fixture evidence, 18 terminal queries, and
 1,486 unresolved spellings. Adding `--line-markers` reports 388 spellings
 with fixture evidence, 18 terminal queries, and 1,483 unresolved
 spellings. Adding `--assembler-locations` reports 390 spellings with fixture
-evidence, 18 terminal queries, and 1,481 unresolved spellings. Each measurement
-applies to its fixture and concrete flag values.
+evidence, 18 terminal queries, and 1,481 unresolved spellings. Adding
+`--debug-formats` reports 393 spellings with fixture evidence, 18 terminal
+queries, and 1,478 unresolved spellings. Each measurement applies to its
+fixture and concrete flag values.
 
 ### Frozen source clients on Linux
 
