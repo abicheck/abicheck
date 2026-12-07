@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from typing import Any
@@ -51,6 +52,8 @@ class HeaderObservationSource:
     observation_key: str | None = None
     effective_abi: CxxAbiTarget = CxxAbiTarget.NONE
     dependency_scope: tuple[str, ...] | None = None
+    #: Optional compiler evidence that is only needed for a fresh observation.
+    prepare: Callable[[], None] | None = None
 
 
 def attach_observation_source(parser: object, source: HeaderObservationSource) -> None:
@@ -86,7 +89,18 @@ def _observe(parser: object, *, producer: str, publish: bool) -> HeaderSurface:
     root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
 
     def read_fields() -> HeaderAstFields:
+        if source.prepare is not None:
+            source.prepare()
         return _normalized(parser, producer)
+
+    def read_cached_fields(key: str) -> HeaderAstFields:
+        with cache_dep_manifest.recording() as supplementary:
+            return load_or_observe(
+                key,
+                read_fields,
+                publish=publish,
+                cacheable=lambda: supplementary.manifest() is not None,
+            )
 
     scope = repr(
         (
@@ -101,7 +115,7 @@ def _observe(parser: object, *, producer: str, publish: bool) -> HeaderSurface:
         fields = run_ast_acquisition(
             f"{producer}-persistent-surface",
             key,
-            lambda: load_or_observe(key, read_fields, publish=publish),
+            lambda: read_cached_fields(key),
         )
     elif root is not None:
         key = repr((id(root), scope))

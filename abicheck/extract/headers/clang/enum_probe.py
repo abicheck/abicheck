@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from ....dumper_ast_config_cpp20 import _detect_cpp20_headers
+from ... import cache_dep_manifest
 from ...path_aliases import absolutize_include_roots
 from ..ast_config import _build_clang_header_command, clang_aggregate_text
 from ..backend_protocol import HeaderParseRequest
@@ -116,7 +117,9 @@ def probe_enum_types(
             system_includes=system_includes,
         )
         cmd.extend(["-Xclang", "-ast-dump-filter", "-Xclang", _PREFIX])
-        run_ast(cmd, timeout=120, on_created=paths.append)
+        run = run_ast(cmd, timeout=120, on_created=paths.append)
+        if getattr(run, "returncode", 0) or not paths:
+            cache_dep_manifest.note_uncacheable()
         if not paths:
             return {}
         text = paths[-1].read_text(encoding="utf-8")
@@ -165,6 +168,7 @@ def probe_enum_types(
         IndexError,
     ) as exc:
         log.debug("Enum representation probe unavailable: %s", exc)
+        cache_dep_manifest.note_uncacheable()
         return {}
     finally:
         path.unlink(missing_ok=True)

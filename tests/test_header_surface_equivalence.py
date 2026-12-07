@@ -48,7 +48,12 @@ from abicheck.extract.header_ast_fields import (
     read_header_ast,
 )
 from abicheck.extract.header_parse_class import parse_class_of
-from abicheck.extract.header_surface import bind, observe, rebind_fields
+from abicheck.extract.header_surface import (
+    bind,
+    observation_source,
+    observe,
+    rebind_fields,
+)
 from abicheck.extract.headers.backend_protocol import (
     HeaderAstBackend,
     HeaderParseRequest,
@@ -158,6 +163,9 @@ def _reference_parse(
     parser: object, exports: ExportTable, producer: str
 ) -> HeaderAstFields:
     """Rebuild the former parser-time binding over the frontend's same AST."""
+    source = observation_source(parser)
+    if source is not None and source.prepare is not None:
+        source.prepare()
     if isinstance(parser, _CastxmlParser):
         oracle = copy(parser)
         oracle._ctx = copy(parser._ctx)
@@ -405,12 +413,14 @@ def test_warm_observation_rebinds_across_requests(
     producer: str, tmp_path: Path, isolated_cache: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from abicheck.extract import header_surface
+    from abicheck.extract.headers.clang import backend as clang_backend
     from abicheck.storage.header_ast_cache import ast_acquisition_scope
 
     header = tmp_path / "api.hpp"
     header.write_text(
         "struct Payload { int value; };\n"
         "typedef Payload PayloadAlias;\n"
+        "enum Kind { kOne, kTwo };\n"
         "Payload uses_records(PayloadAlias p);\n"
         "int api(int);\n",
         encoding="utf-8",
@@ -420,6 +430,14 @@ def test_warm_observation_rebinds_across_requests(
     exports_b = ExportTable.of((), {"_Z3apii"})
     original = header_surface.read_header_ast
     calls = []
+    probes = []
+    original_probe = clang_backend.probe_enum_types
+
+    def counted_probe(*args, **kwargs):
+        probes.append(1)
+        return original_probe(*args, **kwargs)
+
+    monkeypatch.setattr(clang_backend, "probe_enum_types", counted_probe)
 
     def counted(*args, **kwargs):
         calls.append(1)
@@ -438,6 +456,7 @@ def test_warm_observation_rebinds_across_requests(
 
     assert declaring_header(warm.fields.typedefs, "PayloadAlias") == str(header)
     assert len(calls) == 1
+    assert len(probes) == (1 if producer == "clang" else 0)
 
     cold_binding = bind(a, exports_b)
     warm_binding = bind(warm, exports_b)
