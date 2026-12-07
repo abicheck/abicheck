@@ -518,6 +518,45 @@ python -m abiforge.run.compiler_sysroot_options /tmp/sysroots-full.json
 python -m abiforge.run.compiler_sysroot_options /tmp/sysroots-compact.json --compact
 ```
 
+### Concrete GCC 14.2 C dialects
+
+The 2,342-profile C reference uses the pinned GCC 14.2.0 help inventory of 28
+explicit standards and both ANSI spellings. It tries every
+ordered pair of dialect and inline switches, including repeated
+switches. Further profiles exercise both orders of the inline
+switches around each dialect, compatibility warning selectors and
+severity groups, and the ignored parameterless-variadic selector.
+
+Each profile records the edition and inline macros, whether
+`typeof` parses, and the compiler's diagnostic messages. GNU89
+inline semantics omit the `extern __inline__` export. ISO inline
+semantics emit it, including in strict C23. C90 and C95 reject
+an explicit `-fno-gnu89-inline` unless a later switch restores
+GNU inline mode. The positive `-Wc11-c2x-compat` alias emits the
+same diagnostic as `-Wc11-c23-compat`. Passing the alias to
+`-Werror=` or `-Wno-error=` causes an option error.
+
+The object and shared library preserve exact ELF bytes and the
+linked export list. A frozen client first calls a stable release
+marker, then calls the inline export through lazy binding. The
+runner records both binding outcomes and checks that AbiCheck
+attributes a missing export to the old client's symbol. The
+compatibility and `typeof` sources compile independently of the
+provider, which keeps source refusals distinct from linker
+outcomes.
+
+GCC accepts 2,148 providers and refuses 194 profiles at option
+validation. The complete diagnostics, ELF bytes and outcomes
+require 87 profiles. Compilation outcomes, exact ELF and client
+and checker results require 22. Both schedules rebuild one
+representative per distinct reference observation.
+
+```sh
+python -m abiforge.run.compiler_c_dialects /tmp/c-dialects-full.json
+python -m abiforge.run.compiler_c_dialects /tmp/c-dialects-compact.json --reference /tmp/c-dialects-full.json
+python -m abiforge.run.compiler_c_dialects /tmp/c-dialects-artifacts.json --reference /tmp/c-dialects-full.json --artifacts
+```
+
 ### Concrete GCC 14.2 C++ dialects
 
 GCC 14.2.0 advertises 28 concrete `-std=c++*` and `-std=gnu++*`
@@ -2346,8 +2385,9 @@ Help groups can overlap. The report counts each spelling once in its totals.
 GCC 14.2.0 on `x86_64-linux-gnu` advertises 1,924 unique spellings in
 this scope. The C front end contributes 35 additional spellings, including
 explicit C standards and the scalar-storage-order selector. With all
-campaigns through enum and wchar widths, 541 spellings carry fixture
-evidence and 1,365 remain unresolved. Exact C standard spellings now take
+campaigns through enum and wchar widths and the C dialect reference,
+574 spellings carry fixture evidence and 1,332 remain unresolved.
+Exact C standard spellings now take
 precedence over the generic `-std=<standard>` row when matching observed flags.
 
 Another 18 spellings are terminal driver queries

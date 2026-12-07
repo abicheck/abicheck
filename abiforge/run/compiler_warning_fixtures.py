@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -28,6 +29,12 @@ _DRIVER_LINE = re.compile(
     r"cc1(?:plus)?: (?:(?:warning|error): .+|(?:all|some) warnings being treated as errors)"
 )
 _DRIVER_ERROR = re.compile(r"cc1(?:plus)?: error:")
+
+
+def _diagnostic_kinds(rows: list[dict[str, Any]]) -> Iterator[str]:
+    for row in rows:
+        yield row["kind"]
+        yield from _diagnostic_kinds(row.get("children", []))
 
 
 def compile_warning_source(
@@ -71,14 +78,13 @@ def compile_warning_source(
     ):
         driver.append(lines.pop(0))
     diagnostics: list[dict[str, Any]] = json.loads("\n".join(lines))
-    errors = any(row["kind"] == "error" for row in diagnostics) or any(
-        _DRIVER_ERROR.match(line) for line in driver
-    )
+    kinds = set(_diagnostic_kinds(diagnostics))
+    errors = "error" in kinds or any(_DRIVER_ERROR.match(line) for line in driver)
     if (
         proc.stdout
         or proc.returncode != int(errors)
         or obj.is_file() != (proc.returncode == 0)
-        or any(row["kind"] not in ("error", "warning", "note") for row in diagnostics)
+        or kinds.difference(("error", "warning", "note"))
     ):
         raise ValueError(f"{profile.name}: unexpected {source} compilation {proc}")
     return {

@@ -80,6 +80,7 @@ from abiforge.run.compiler_assembler_locations import (
     replay as replay_assembler_locations,
 )
 from abiforge.run.compiler_branch_hardening import replay as replay_branch_hardening
+from abiforge.run.compiler_c_dialects import replay as replay_c_dialects
 from abiforge.run.compiler_call_frames import replay as replay_call_frames
 from abiforge.run.compiler_canary_guards import replay as replay_canary_guards
 from abiforge.run.compiler_cet import replay as replay_cet
@@ -399,6 +400,7 @@ def run_inventory(
     macros: bool = False,
     include_search: bool = False,
     sysroots: bool = False,
+    c_dialects: bool = False,
     cxx_dialects: bool = False,
     cxx_features: bool = False,
     long_double: bool = False,
@@ -470,6 +472,8 @@ def run_inventory(
         campaigns["gcc-include-search"] = replay_include_search
     if sysroots:
         campaigns["gcc-sysroot-routing"] = replay_sysroots
+    if c_dialects:
+        campaigns["gcc-c-dialects"] = replay_c_dialects
     if cxx_dialects:
         campaigns["gcc-cxx-dialects"] = replay_cxx_dialects
     if cxx_features:
@@ -639,6 +643,11 @@ def main() -> None:
         "--sysroots",
         action="store_true",
         help="include GCC header sysroots and linker archive selection",
+    )
+    parser.add_argument(
+        "--c-dialects",
+        action="store_true",
+        help="include GCC 14.2.0 C dialects, inline linkage and compatibility warnings",
     )
     parser.add_argument(
         "--cxx-dialects",
@@ -897,6 +906,7 @@ def main() -> None:
             macros=args.macros,
             include_search=args.include_search,
             sysroots=args.sysroots,
+            c_dialects=args.c_dialects,
             cxx_dialects=args.cxx_dialects,
             cxx_features=args.cxx_features,
             long_double=args.long_double,
