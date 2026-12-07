@@ -308,34 +308,29 @@ def castxml_dump_excluding_unparseable(
     # full-set parse) forwards them to the caller's out-lists. Sharing the
     # caller's lists let a probe's metadata for a different header set land
     # first and be stamped on the result.
-    tool_out = kwargs.pop("_selected_tool_out", None)
-    meta_out = kwargs.pop("_selected_meta_out", None)
+    outputs = {
+        name: target
+        for name in ("_selected_tool_out", "_selected_meta_out", "_surface_key_out")
+        if (target := kwargs.pop(name, None)) is not None
+    }
 
-    def attempt(active: list[Path]) -> tuple[Element, list[Any], list[Any]]:
-        tools: list[Any] = []
-        metas: list[Any] = []
-        call_kwargs = dict(kwargs)
-        if tool_out is not None:
-            call_kwargs["_selected_tool_out"] = tools
-        if meta_out is not None:
-            call_kwargs["_selected_meta_out"] = metas
-        return castxml_dump(active, *args, **call_kwargs), tools, metas
+    def attempt(active: list[Path]) -> tuple[Element, dict[str, list[Any]]]:
+        attempt_outputs: dict[str, list[Any]] = {name: [] for name in outputs}
+        return castxml_dump(active, *args, **kwargs, **attempt_outputs), attempt_outputs
 
     def probe(active: list[Path]) -> object:
-        # Same castxml run and validation; none of the result-only work.
+        # Same castxml run and validation with only the parse outcome requested.
         return castxml_dump(active, *args, _probe_only=True, **kwargs)
 
-    (root, tools, metas), excluded = parse_excluding_unparseable_headers(
+    (root, attempt_outputs), excluded = parse_excluding_unparseable_headers(
         headers,
         attempt,
         is_header_specific=castxml_failure_is_header_specific,
         probe=probe,
         memo_key=_search_memo_key(headers, args, kwargs),
     )
-    if tool_out is not None:
-        tool_out.extend(tools)
-    if meta_out is not None:
-        meta_out.extend(metas)
+    for name, target in outputs.items():
+        target.extend(attempt_outputs[name])
     return root, excluded
 
 

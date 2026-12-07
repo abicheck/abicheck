@@ -35,18 +35,26 @@ factory that builds the same parser, over the same AST, for another table.
 from __future__ import annotations
 
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass, replace
 from typing import Any
 
 from ..model.header_surface_inputs import (
     NO_EXPORTS,
+    CxxAbiTarget,
     ExportTable,
     ParseClass,
 )
-from ..storage.header_ast_cache import run_ast_acquisition
+from ..storage.code_identity import abicheck_code_fingerprint
+from ..storage.header_ast_cache import ast_acquisition_active, run_ast_acquisition
+from ..storage.header_observation_cache import load_or_observe
+from ..storage.tu_parse_store import content_key
+from . import cache_dep_manifest
 from .header_ast_fields import (
     AST_SCOPE_ATTRIBUTES,
     HeaderAstFields,
+    PrenormalizedHeaderAst,
+    _HeaderAstParser,
     _normalize_header_ast_fields,
     _parse_header_ast_legacy,
 )
@@ -73,6 +81,10 @@ class HeaderRebinding:
     #: Attributes the constructor initializes and the backend overwrites
     #: afterwards with export-independent probe results.
     carried: tuple[str, ...] = ()
+    #: The backend records all inputs for AST-free binding.
+    binds_surface: bool = False
+    observation_key: str | None = None
+    effective_abi: CxxAbiTarget | None = None
 
     def rebind(self, exports: ExportTable) -> Any:
         parser = self.factory(exports)
@@ -114,6 +126,15 @@ def rebinding_of(parser: object) -> HeaderRebinding | None:
     return rebinding if isinstance(rebinding, HeaderRebinding) else None
 
 
+def observation_input_key(
+    ast_key: str, manifest: cache_dep_manifest.DepManifest | None, *extra_inputs: str
+) -> str | None:
+    """A stable AST key and the dependency state it actually read."""
+    if manifest is None or not cache_dep_manifest.verify(manifest):
+        return None
+    return content_key((ast_key, manifest.to_json().decode(), *extra_inputs))
+
+
 def observe(parser: object, *, producer: str) -> HeaderSurface:
     """The header surface behind *parser*'s AST, parsed with no exports."""
     rebinding = rebinding_of(parser)
@@ -123,36 +144,77 @@ def observe(parser: object, *, producer: str) -> HeaderSurface:
             "its backend does not support observe()/bind()"
         )
     parse_class = parse_class_of(parser, producer, rebinding.exports)
+    if rebinding.effective_abi is not None:
+        parse_class = replace(parse_class, cxx_abi=rebinding.effective_abi)
     root = getattr(parser, AST_SCOPE_ATTRIBUTES[0], None)
 
     def read_fields() -> HeaderAstFields:
         return _normalized(rebinding.neutral(), producer)
 
-    if root is None:
-        fields = read_fields()
-    else:
-        # The root already embodies the compiler inputs. Include the declaration
-        # scope because consumers of a shared AST may expose different headers.
-        key = repr(
-            (
-                id(root),
-                parse_class,
-                *(tuple(getattr(parser, a, ())) for a in AST_SCOPE_ATTRIBUTES[1:]),
-                getattr(parser, "_target_triple", None),
-                tuple(getattr(parser, name) for name in rebinding.carried),
-            )
+    scope = repr(
+        (
+            parse_class,
+            *(tuple(getattr(parser, a, ())) for a in AST_SCOPE_ATTRIBUTES[1:]),
+            getattr(parser, "_target_triple", None),
         )
+    )
+    if rebinding.observation_key is not None:
+        key = content_key(
+            (rebinding.observation_key, scope, abicheck_code_fingerprint())
+        )
+        fields = run_ast_acquisition(
+            f"{producer}-persistent-surface",
+            key,
+            lambda: load_or_observe(key, read_fields),
+        )
+    elif root is not None:
+        key = repr((id(root), scope))
         fields = run_ast_acquisition(
             f"{producer}-surface", key, read_fields, group=root
         )
+    else:
+        fields = read_fields()
     return HeaderSurface(producer, parse_class, fields, rebinding)
 
 
-def bind(surface: HeaderSurface, exports: ExportTable) -> HeaderAstFields:
-    """*surface* as the binary with *exports* sees it (step 1: identity)."""
+def bind(
+    surface: HeaderSurface,
+    exports: ExportTable,
+    *,
+    shared_ir: bool = False,
+) -> HeaderAstFields:
+    """*surface* as the binary with *exports* sees it."""
+    if surface._rebinding.binds_surface:
+        fields = surface.fields
+        # Snapshot consumers may annotate the legacy model instances in place.
+        # Keep those mutations out of the observation borrowed by other members.
+        member = deepcopy(fields, {id(fields.semantic_ir): fields.semantic_ir})
+        if exports == NO_EXPORTS:
+            return member
+        return rebind_fields(member, exports, surface.producer, normalize=not shared_ir)
     if exports == NO_EXPORTS:
         return surface.fields
     return _normalized(surface._rebinding.rebind(exports), surface.producer)
+
+
+def parse_header_ast_fields(
+    parser: _HeaderAstParser, *, producer: str
+) -> HeaderAstFields:
+    """Produce the header facts for the consumer's export table."""
+    if isinstance(parser, PrenormalizedHeaderAst):
+        return parser.normalized_fields
+    rebinding = rebinding_of(parser)
+    shared = ast_acquisition_active()
+    if rebinding is not None and rebinding.binds_surface:
+        return bind(
+            observe(parser, producer=producer), rebinding.exports, shared_ir=shared
+        )
+    legacy = _parse_header_ast_legacy(parser, producer)
+    if shared and rebinding is not None:
+        semantic_ir = observe(parser, producer=producer).fields.semantic_ir
+    else:
+        semantic_ir = _normalize_header_ast_fields(legacy, producer=producer)
+    return replace(legacy, semantic_ir=semantic_ir)
 
 
 def _normalized(parser: Any, producer: str) -> HeaderAstFields:
@@ -165,7 +227,11 @@ def _normalized(parser: Any, producer: str) -> HeaderAstFields:
 
 
 def rebind_fields(
-    fields: HeaderAstFields, exports: ExportTable, producer: str
+    fields: HeaderAstFields,
+    exports: ExportTable,
+    producer: str,
+    *,
+    normalize: bool = True,
 ) -> HeaderAstFields:
     """*fields* re-bound to *exports* without touching the AST (ADR-097 D1).
 
@@ -190,8 +256,9 @@ def rebind_fields(
         declarations: tuple[Any, ...],
         lookups: tuple[Any, ...],
         choices: tuple[Any, ...],
-    ) -> tuple[Any, ...]:
+    ) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
         out = []
+        rebound_lookups = list(lookups)
         for index, declaration in enumerate(declarations):
             choice = choices[index] if index < len(choices) else None
             lookup = lookups[index] if index < len(lookups) else None
@@ -200,6 +267,7 @@ def rebind_fields(
                 declaration = spelling.apply(declaration)
                 if lookup is not None:
                     lookup = replace(lookup, linker_spelling=spelling.mangled)
+                    rebound_lookups[index] = lookup
             if lookup is not None:
                 bound = bind_export(lookup, exports)
                 # The producer that recorded the facts: castxml's restored
@@ -213,22 +281,28 @@ def rebind_fields(
                     binary_exported_fact=facts["binary_exported_fact"],
                 )
             out.append(declaration)
-        return tuple(out)
+        return tuple(out), tuple(rebound_lookups)
 
+    functions, function_lookups = rebound(
+        fields.functions,
+        fields.function_export_lookups,
+        fields.function_spelling_choices,
+    )
+    variables, variable_lookups = rebound(
+        fields.variables,
+        fields.variable_export_lookups,
+        fields.variable_spelling_choices,
+    )
     out = replace(
         fields,
-        functions=rebound(
-            fields.functions,
-            fields.function_export_lookups,
-            fields.function_spelling_choices,
-        ),
-        variables=rebound(
-            fields.variables,
-            fields.variable_export_lookups,
-            fields.variable_spelling_choices,
-        ),
+        functions=functions,
+        function_export_lookups=function_lookups,
+        variables=variables,
+        variable_export_lookups=variable_lookups,
     )
     out = _collapse_respelled_duplicates(out)
+    if not normalize:
+        return out
     return replace(
         out, semantic_ir=_normalize_header_ast_fields(out, producer=producer)
     )

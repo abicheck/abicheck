@@ -37,8 +37,7 @@ from _clang_ast_cache_isolation import _isolate_ast_cache, _reset_ast_memo
 from abicheck import deadline, dumper
 from abicheck.dumper_clang_errors import run_clang_ast, run_clang_to_ast_file
 from abicheck.errors import SnapshotError
-from abicheck.extract.header_ast_fields import parse_header_ast_fields
-from abicheck.extract.header_surface import bind, observe
+from abicheck.extract.header_surface import bind, observe, parse_header_ast_fields
 from abicheck.extract.headers import backend_registry
 from abicheck.extract.headers.backend_protocol import (
     HeaderAstBackend,

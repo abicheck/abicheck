@@ -15,7 +15,10 @@ outcomes and the identity each implies, and `rebind_fields()` re-decides
 B then A from a neutral surface under the harness. Step 4 is implemented.
 The compiler inputs resolve the parse class before observation, and the
 in-request observation key includes it. CastXML's supplementary Clang
-passes receive the resolved language and target options. Steps 5–7 are open.
+passes receive the resolved language and target options. Step 5 is
+implemented for CastXML. Member dumps and the release public-surface pass
+share the observation cache and apply their own export tables. Steps 6
+and 7 are open.
 Builds on ADR-061 (responsibility packages), ADR-063 (one model, any
 cardinality) and ADR-067 (record before disposing).
 
@@ -127,8 +130,9 @@ small value — the **parse class**:
 - **language mode** (`c` / `c++`);
 - **C++ ABI target token** (none / Itanium / MSVC).
 
-`observe()` is keyed on it. A release whose members agree on the parse
-class (the normal case) parses once. Members that disagree get one surface
+`observe()` is keyed on it. A target override that leaves the compiler's
+options alone uses the default ABI class. A release whose members agree
+on the parse class (the normal case) observes once. Members that disagree get one surface
 per distinct class, never one per member. `castxml/probe.py` already shows
 that only the export slice correlating with the headers' declared
 identifiers can flip the language mode, so the **language** component is
@@ -156,8 +160,8 @@ join. The join then runs once per surface.
 ### D3. Storage and reuse
 
 `HeaderSurface` is cached in `storage/` under a digest of the inputs: the
-inputs of the castxml/clang AST key, plus the parse class and an
-`observe()` version. The release public-surface pass and every member dump
+inputs of the castxml/clang AST key, the dependency manifest, the public
+declaration scope, the parse class and an `observe()` version. The release public-surface pass and every member dump
 read the same entry. A warm run with unchanged headers performs only
 `bind()`.
 

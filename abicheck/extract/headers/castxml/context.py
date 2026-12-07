@@ -44,6 +44,7 @@ from __future__ import annotations
 import json
 from xml.etree.ElementTree import Element
 
+from ....model.header_spelling import SpellingChoice
 from ....model.header_surface_inputs import (
     CxxFileEvidence,
     ExportLookup,
@@ -53,7 +54,6 @@ from ...declaration_provenance import build_public_set
 from .clang_semantics import CastxmlClangSemantics, load_clang_semantics
 from .hidden_declarations import read_hidden_declarations
 from .preprocessed_text import PreprocessedText, read_preprocessed_text
-from .spelling_choice import SpellingChoice
 
 PACK_CALLBACK_RETURNS_ATTR = "abicheck-pack-callback-returns"
 
