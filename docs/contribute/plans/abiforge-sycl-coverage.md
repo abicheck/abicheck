@@ -150,14 +150,14 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Parallelism, command groups, and handler | L2 compile witnesses for reduction identity, an `nd_range` default rank change, and a second command-group dependency. L0 launch witnesses for work-group size and rank and named kernel lookup | Further range and item type changes, reducer types and initialization, multi-queue dependencies, hierarchical kernels, and additional handler overloads |
 | Specialization constants | L0 DPC++ snapshots for size changes of same-named constants scoped to the affected kernel, scalar, aggregate, and selected-member default changes, and removal from a named kernel's input bundle. OpenCL CPU clients observe defaults for packed and padded aggregates, select a component after a conditional branch or native vector merge, and set a constant through the bundle. A public input-bundle query exposes a changed default member when its kernel reads a different member, and the checker reports the byte offset in live and stored comparisons. The branch cases keep a sibling kernel with the same constant names in the image. SPIR-V fixtures also cover typed whole-object stores in separate branches that feed a common read | Escaping pointers, copies through reinterpreted storage, exact reaching stores when branches read different components, other specialization operations, runtime index range analysis, and alternate images with the same registered kernels |
 | Host tasks | L2 and frozen-client witnesses for removal of an `interop_handle` callback parameter. The host task follows a device event and queries its native OpenCL queue | Dependency changes, backend changes, and accessor requirements |
-| Kernel bundles | L0 execution witnesses for `kernel_id` lookup and direct launch with scalar and record arguments. Frozen clients query input and executable states, join, compile, and link an input bundle, select device images, and observe when a named kernel becomes incompatible with their device | Other state and compatibility combinations, fixed-function kernels, and executable launch from a selected device-image bundle |
+| Kernel bundles | L0 execution witnesses for `kernel_id` lookup and direct launch with scalar and record arguments. Frozen clients query input and executable states, join, compile, and link an input bundle, and build and launch a selected input image. Requiring an incompatible aspect removes the image from the CPU selection while other images remain available | Other state and compatibility combinations, fixed-function kernels, and launch through a bundle selected directly in the executable state |
 | Defining kernels and device copyability | L0 named and unnamed kernel identity, including an implicitly named function object, and scalar and by-value argument widths in SPIR-V and native CPU/GPU metadata. DPC++ and AdaptiveCpp compile witnesses for withdrawal of a public `is_device_copyable` opt-in | Additional function-object captures, device-copyability rules for standard library types, and argument categories with incomplete metadata |
 | Error handling | L2 and frozen-client witnesses for changing an asynchronous handler from an `exception_list` callback to a single-exception callback. The old handler observes `errc::runtime` at event synchronization | Additional error codes and categories, synchronous exceptions, and delivery at other synchronization points |
 | Data types and stream | L2 compile witnesses for `marray` return extent, `vec` parameter width, a `half` return type, and explicit vector swizzle selection on DPC++ and AdaptiveCpp, and for withdrawal of a stream work-item buffer parameter on DPC++ | Additional `half` arithmetic and swizzle operations, more aggregate types, stream behavior and capabilities, and host/device availability |
 | Synchronization and atomics | DPC++ and AdaptiveCpp L2 compile witnesses for `atomic_ref` default order, default scope, and address space changes, and for withdrawal of explicit work-group barrier and fence scopes and the separate compare-exchange failure order. A DPC++ OpenCL CPU client exercises successful and failed compare-exchange. Widening the atomic operand reports `atomic64` for the same kernel in live and saved comparisons. Changing signedness at the same width preserves compatibility | Other barrier and fence scopes, other explicit atomic order and scope combinations, other `atomic_ref` value types and address spaces, devices without `atomic64`, device events, and deprecated atomics |
 | Built-ins | L2 compile witnesses for group reduction withdrawal and `select_from_group` lane selection. Vector-operand withdrawal compiles with `fma`, `clamp`, and `dot` on both drivers and with `add_sat` and `isgreater` on DPC++ | Additional group and subgroup constraints, function objects, scalar and vector shapes, effects of built-in precision and type constraints, and AdaptiveCpp coverage for the remaining vector overloads |
 | Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. A frozen DPC++ client keeps its launch after changes to `work_group_size_hint` and `vec_type_hint`. L4 parses host and device contexts across DPC++ drivers | Kernel attribute combinations and support across backends, language restrictions and diagnostics, address-space deduction, frontend arguments, targets, and separate-compilation configurations |
-| Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, and an executable bundle round trip through an OpenCL program | Reduced feature sets, ownership of other OpenCL object types, other bundle states, and offline linking with OpenCL C |
+| Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, an executable bundle round trip through an OpenCL program, and native kernel ownership through `make_kernel` and `get_native` | Reduced feature sets, ownership of other OpenCL object types, other bundle states, and offline linking with OpenCL C |
 
 Track implementation contracts alongside the core matrix. DPC++ image
 containers, Intel native AOT payloads, AdaptiveCpp HCF, PI/UR adapters, and
@@ -318,21 +318,31 @@ Four focused Khronos CTS cases at `9cdbac28` pass on DPC++ 2026.2 with OpenCL
 CPU, covering state queries for a named kernel, join, compile, and link.
 
 The compatibility-query case adds a GPU aspect requirement to a named
-kernel and retains its registration. The old client selects the executable
-device image on OpenCL CPU with the original library. With the replacement,
-`is_compatible` and `has_kernel_bundle<executable>` both return false for
-the kernel on the same device. Eight additional Khronos CTS cases for
-`device_image` and `is_compatible` pass. Two built-in kernel cases skip
-because the required kernels are unavailable.
+kernel and retains its registration. With the original library the frozen
+client selects the kernel's input image, excludes an unrelated image,
+builds the selected bundle, and launches the kernel on OpenCL CPU.
+With the replacement, the input selector still sees the unrelated image
+and returns an empty bundle for the requested kernel. `is_compatible`
+and `has_kernel_bundle<executable>` both return false on that device.
+The live and saved findings identify the GPU requirement on the same kernel.
+Khronos CTS at `9cdbac28` passes the executable bundle selector overload
+tests for compatible user-defined kernels, along with eight focused
+`device_image` and `is_compatible` cases. Two built-in kernel cases skip
+because the required kernels are unavailable. On DPC++ 2026.2 with OpenCL
+CPU, fetching the kernel from a bundle selected directly in the executable
+state produced `SIGSEGV` in separate probes with SPIR-V and CPU AOT builds.
 
 The OpenCL interoperability case extracts a native `cl_program` from an
 executable bundle and queries its binary type after the bundle goes out of
 scope. The client creates a new SYCL bundle from that program, releases its
 native reference, and retrieves the same program through the new bundle.
+It creates a native `cl_kernel` from that program, wraps the kernel in SYCL,
+and launches it after releasing the original native reference. It then
+queries the handle retrieved from SYCL after the wrapper has been destroyed.
 The replacement library removes the named kernel. The checker reports the
-removal and the frozen client loses access to its native program. Khronos
-CTS `opencl_interop` at `9cdbac28` passes all four cases on DPC++ 2026.2
-with OpenCL CPU.
+removal and the frozen client loses access to its native program and
+kernel. Khronos CTS `opencl_interop` at `9cdbac28` passes all four cases
+on DPC++ 2026.2 with OpenCL CPU.
 
 The function-object case uses its C++ type as the implicit kernel name.
 Checker identifies the wider scalar member under that name, and OpenCL

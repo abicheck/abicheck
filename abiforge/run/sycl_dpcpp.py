@@ -200,21 +200,47 @@ _KERNEL_COMPATIBILITY_CHECK = """
     if (id == ids.end()) return 3;
     auto dev = q.get_device();
     auto ctx = q.get_context();
+    std::vector<sycl::kernel_id> excluded;
+    auto input = sycl::get_kernel_bundle<sycl::bundle_state::input>(
+      ctx, {dev}, [&](const sycl::device_image<sycl::bundle_state::input> &image) {
+        if (image.has_kernel(*id, dev)) return true;
+        for (const auto &candidate : ids) {
+          if (image.has_kernel(candidate, dev)) excluded.push_back(candidate);
+        }
+        return false;
+      });
+    if (excluded.empty()) return 4;
     if (!sycl::is_compatible(std::vector<sycl::kernel_id>{*id}, dev)) {
-      if (sycl::has_kernel_bundle<sycl::bundle_state::executable>(ctx, {dev}, {*id}))
-        return 4;
+      if (!input.empty() ||
+          sycl::has_kernel_bundle<sycl::bundle_state::executable>(ctx, {dev}, {*id}))
+        return 5;
       std::puts("registered kernel became incompatible with the CPU");
-      return 5;
+      return 6;
     }
     auto bundle = sycl::get_kernel_bundle<sycl::bundle_state::executable>(
       ctx, {dev}, [&](const sycl::device_image<sycl::bundle_state::executable> &image) {
         return image.has_kernel(*id, dev);
       });
     if (bundle.empty() || !bundle.has_kernel(*id, dev) || bundle.get_context() != ctx)
-      return 6;
+      return 7;
     for (auto &image : bundle) {
-      if (!image.has_kernel(*id) || !image.has_kernel(*id, dev)) return 7;
+      if (!image.has_kernel(*id) || !image.has_kernel(*id, dev)) return 8;
     }
+    auto only_selected = [&](const auto &selected) {
+      return selected.has_kernel(*id, dev) &&
+             std::none_of(excluded.begin(), excluded.end(), [&](const sycl::kernel_id &other) {
+               return selected.has_kernel(other, dev);
+             });
+    };
+    if (!only_selected(input)) return 9;
+    auto built = sycl::build(input);
+    if (!only_selected(built)) return 10;
+    auto kernel = built.get_kernel(*id);
+    q.submit([&](sycl::handler &h) {
+      h.set_arg(0, p);
+      h.single_task(kernel);
+    }).wait_and_throw();
+    if (p[0] != 4) return 11;
 """
 _NATIVE_BUNDLE_HEADER = "#define CL_TARGET_OPENCL_VERSION 120\n#include <CL/cl.h>"
 _NATIVE_BUNDLE_KERNEL_ABSENT = "named kernel unavailable for OpenCL bundle interop"
@@ -249,7 +275,25 @@ _NATIVE_BUNDLE_CHECK = """
     if (interop.empty() || interop.get_context() != context) return 7;
     auto retained = sycl::get_native<sycl::backend::opencl>(interop);
     if (retained.size() != 1 || retained.front() != native) return 8;
+    auto native_kernel = clCreateKernel(retained.front(), id->get_name(), &status);
     if (clReleaseProgram(retained.front()) != CL_SUCCESS) return 9;
+    if (status != CL_SUCCESS || !native_kernel) return 10;
+    cl_kernel retained_kernel = nullptr;
+    {
+      auto kernel = sycl::make_kernel<sycl::backend::opencl>(native_kernel, context);
+      if (clReleaseKernel(native_kernel) != CL_SUCCESS) return 11;
+      q.submit([&](sycl::handler &h) {
+        h.set_arg(0, p);
+        h.single_task(kernel);
+      }).wait_and_throw();
+      retained_kernel = sycl::get_native<sycl::backend::opencl>(kernel);
+      if (retained_kernel != native_kernel) return 12;
+    }
+    cl_uint arguments = 0;
+    status = clGetKernelInfo(retained_kernel, CL_KERNEL_NUM_ARGS,
+                             sizeof(arguments), &arguments, nullptr);
+    if (clReleaseKernel(retained_kernel) != CL_SUCCESS || status != CL_SUCCESS ||
+        arguments != 1 || p[0] != 4) return 13;
 """
 _LOCAL_DEFAULT = (
     "namespace {{ constexpr sycl::specialization_id<int> local_default{{{}}}; }}"
@@ -1094,7 +1138,8 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
             "api": _NATIVE_BUNDLE_HEADER,
             "reduce": "void reduce(queue &q, float *p) { p[0] += 1; }",
         },
-        "the named kernel no longer has a native OpenCL program",
+        "removing the named kernel prevents the client from recovering and launching "
+        "its native OpenCL kernel",
         frozenset({"sycl_kernel_removed"}),
         verdict_min="COMPATIBLE_WITH_RISK",
         flags=(*_PER_KERNEL_SPIR64_FLAGS, "-lOpenCL"),
@@ -1170,7 +1215,8 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
         "kernel_compatibility_query_after_aspect_change",
         _queryable_kernel(requires_gpu=False),
         _queryable_kernel(requires_gpu=True),
-        "a registered kernel requiring the GPU aspect becomes incompatible with OpenCL CPU",
+        "the CPU can build and launch a selected input image until its kernel "
+        "requires the GPU aspect; the sibling image remains available",
         frozenset({_ASPECT_KIND}),
         flags=_PER_KERNEL_SPIR64_FLAGS,
         consumer="fails",
