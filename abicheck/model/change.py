@@ -510,6 +510,8 @@ class Change:
         default=None, kw_only=True, compare=False
     )
     direct_value_uses: dict[str, list[str]] | None = field(default=None, kw_only=True)
+    #: Recorded device context of a source replay finding. Host findings use None.
+    source_device_target: str | None = field(default=None, kw_only=True, compare=False)
 
 
 @dataclass

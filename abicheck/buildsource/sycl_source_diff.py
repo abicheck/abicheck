@@ -63,10 +63,15 @@ def _diff_device_target(
                 old_value=old_status or "complete",
                 new_value=new_status or "complete",
                 source_location=f"[{EVIDENCE_TIER_L4}]",
+                source_device_target=target,
             )
         ]
     assert old is not None and new is not None
     return [
-        replace(change, symbol=f"{change.symbol}{SYCL_DEVICE_SOURCE_MARKER}{target}]")
+        replace(
+            change,
+            symbol=f"{change.symbol}{SYCL_DEVICE_SOURCE_MARKER}{target}]",
+            source_device_target=target,
+        )
         for change in diff_source_abi(old, new)
     ]

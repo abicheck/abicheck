@@ -453,7 +453,13 @@ def test_device_default_changes_keep_their_own_findings(
         for change in diff_sycl_device_source(side("p0=3"), side(replacement))
     ]
     assert [change.kind for change in device_findings] == [replay_kind, replay_kind]
+    assert [change.source_device_target for change in device_findings] == [
+        "spir64",
+        "spir64_x86_64",
+    ]
     assert drop_replay_twins([header, *device_findings]) == [header, *device_findings]
+    unlabeled = [replace(change, symbol="_Z6lookupi") for change in device_findings]
+    assert drop_replay_twins([header, *unlabeled]) == [header, *unlabeled]
 
 
 @pytest.mark.parametrize(
