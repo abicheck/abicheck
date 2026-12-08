@@ -188,6 +188,15 @@ inline sycl::multi_ptr<T, static_cast<sycl::access::address_space>(SPACE),
 """
 )
 
+_MULTI_PTR_CONST_RETURN = _MULTI_PTR_RETURN.replace(
+    "inline sycl::multi_ptr<T,", "inline sycl::multi_ptr<const T,"
+).replace(">(p);", ">(static_cast<const T*>(p));")
+_MULTI_PTR_READ_CLIENT = """
+void read_sample(sycl::queue &q, int *in, int *out) {
+    q.single_task([=] { *out = *make_pointer(in); });
+}
+"""
+
 _MULTI_PTR_NARROW = (
     _MULTI_PTR_DECL
     + """
@@ -712,6 +721,27 @@ void copy(sycl::queue &q, int *in, int *out) {
         ("sycl::access::decorated::no", "sycl::access::decorated::yes"),
     ),
     SyclHeaderEdit(
+        "multi_ptr_return_element_const_added",
+        "make_pointer",
+        _MULTI_PTR_RETURN.replace("SPACE", "1"),
+        _MULTI_PTR_CONST_RETURN.replace("SPACE", "1"),
+        _MULTI_PTR_READ_CLIENT.replace(
+            "*out = *make_pointer(in);", "*make_pointer(in) = 23;"
+        ),
+        ("func_return_changed", "template_return_type_changed"),
+        ("*make_pointer(in) = 23;", "*out = *make_pointer(in);"),
+        persist=True,
+    ),
+    SyclHeaderEdit(
+        "multi_ptr_return_element_const_respelling",
+        "make_pointer",
+        _MULTI_PTR_CONST_RETURN.replace("SPACE", "1"),
+        _MULTI_PTR_CONST_RETURN.replace("SPACE", "1").replace("const T", "T const"),
+        _MULTI_PTR_READ_CLIENT,
+        (),
+        persist=True,
+    ),
+    SyclHeaderEdit(
         "multi_ptr_generic_narrowing_target_changed",
         "narrow_pointer",
         _MULTI_PTR_NARROW.replace("SPACE", "1"),  # global_space
@@ -1152,6 +1182,8 @@ _ACPP_MULTI_PTR_SPACES = {
     "multi_ptr_address_space_changed": (3, 1),  # local_space
     "multi_ptr_return_space_changed": (4, 4),  # generic_space
     "multi_ptr_decoration_changed": (1, 0),  # global_space
+    "multi_ptr_return_element_const_added": (1, 0),  # global_space
+    "multi_ptr_return_element_const_respelling": (1, 0),  # global_space
     "multi_ptr_generic_narrowing_target_changed": (3, 1),  # local_space
 }
 
