@@ -50,6 +50,7 @@ from .source_abi import (
     COVERAGE_STATES,
     FACT_FAMILIES,
     INCOMPLETE_COVERAGE_STATES,
+    SourceAbiSurface,
     SourceAbiTu,
 )
 
@@ -222,6 +223,29 @@ def incomplete_families(coverage: dict[str, str]) -> list[str]:
     """Mandatory families whose rolled-up coverage means "do not trust absence"."""
     return sorted(
         f for f, state in coverage.items() if state in INCOMPLETE_COVERAGE_STATES
+    )
+
+
+def surface_family_states(surface: SourceAbiSurface) -> dict[str, str]:
+    """Read rolled-up states, treating unknown serialized values as failed."""
+    coverage = surface.coverage if isinstance(surface.coverage, dict) else {}
+    states = coverage.get("fact_family_states")
+    if not isinstance(states, dict):
+        return {}
+    return {
+        family: state
+        if isinstance(state, str) and state in COVERAGE_STATES
+        else "failed"
+        for family, state in states.items()
+    }
+
+
+def source_families_allow_absence(surface: SourceAbiSurface, *families: str) -> bool:
+    """Require complete collection for absence claims where states were recorded."""
+    states = surface_family_states(surface)
+    return all(
+        states.get(family, "complete") in {"complete", "empty-confirmed"}
+        for family in families
     )
 
 

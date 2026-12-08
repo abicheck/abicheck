@@ -39,6 +39,7 @@ from abicheck.buildsource.source_abi import (
     SourceAbiSurface,
     SourceEntity,
     SourceLocation,
+    default_fact_set,
 )
 from abicheck.buildsource.source_diff import diff_source_abi
 from abicheck.checker_policy import (
@@ -185,6 +186,75 @@ def _provenance_mismatch() -> tuple[SourceAbiSurface, SourceAbiSurface]:
         ],
     )
     return _surface(), new
+
+
+@pytest.mark.parametrize(
+    ("family", "bucket", "entity_kind", "expected"),
+    [
+        ("types", "reachable_types", "typedef", ChangeKind.PUBLIC_TYPEDEF_REMOVED),
+        ("macros", "reachable_macros", "macro", ChangeKind.PUBLIC_MACRO_REMOVED),
+        (
+            "templates",
+            "reachable_templates",
+            "template",
+            ChangeKind.UNINSTANTIATED_TEMPLATE_REMOVED,
+        ),
+        ("types", "reachable_types", "record", ChangeKind.GENERATED_HEADER_CHANGED),
+        (
+            "functions",
+            "reachable_declarations",
+            "function",
+            ChangeKind.GENERATED_HEADER_CHANGED,
+        ),
+        (
+            "variables",
+            "reachable_declarations",
+            "variable",
+            ChangeKind.GENERATED_HEADER_CHANGED,
+        ),
+        (
+            "constexpr_values",
+            "reachable_declarations",
+            "constexpr",
+            ChangeKind.GENERATED_HEADER_CHANGED,
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    "state", ["empty-confirmed", "partial", "failed", "unsupported"]
+)
+def test_source_removals_require_complete_collection(
+    family, bucket, entity_kind, expected, state
+):
+    origin = (
+        "GENERATED"
+        if expected is ChangeKind.GENERATED_HEADER_CHANGED
+        else "PUBLIC_HEADER"
+    )
+    keep = _ent("retained", "function")
+    entity = _ent("withdrawn", entity_kind, origin=origin)
+    old_facts = {bucket: [entity]}
+    old_facts.setdefault("reachable_declarations", []).append(keep)
+    fact_set = default_fact_set(producer="clang", producer_version="1")
+    old = _surface(
+        **old_facts,
+        coverage={"fact_set": fact_set, "fact_family_states": {family: "complete"}},
+    )
+    new = _surface(
+        reachable_declarations=[keep],
+        coverage={"fact_set": fact_set, "fact_family_states": {family: state}},
+    )
+    findings = diff_source_abi(old, new)
+    if state == "empty-confirmed":
+        assert [(finding.kind, finding.symbol) for finding in findings] == [
+            (expected, "withdrawn")
+        ]
+    elif state == "unsupported":
+        assert findings == []
+    else:
+        assert [finding.kind for finding in findings] == [
+            ChangeKind.SOURCE_FACT_COVERAGE_INCOMPLETE
+        ]
 
 
 CORPUS = [

@@ -57,7 +57,6 @@ LEGACY_UNATTACHED: frozenset[str] = frozenset(
         "config.propagation_completeness",
         "config.sided_shared_input_dropped",
         "config.textual_substitution_into_a_structured_document",
-        "coverage.discovery_derived_completeness",
         "detector.diff_confirmation_precondition",
         # Registered on main while defect families were in review.
         "evidence.compare_dump_inline_routing_parity",

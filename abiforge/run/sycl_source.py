@@ -191,13 +191,14 @@ def _build_source_snapshot(
     toolchain: SyclToolchain,
     build_flags: tuple[str, ...],
     snapshot_flags: tuple[str, ...],
+    *,
+    replay_provider: str | None = None,
 ) -> AbiSnapshot:
     from abiforge.checkers.abicheck import round_trip_snapshot, snapshot
 
     src = header.parent
-    (src / "provider.cpp").write_text(
-        '#include "public.hpp"\nextern "C" int campaign_anchor() { return 1; }\n'
-    )
+    provider = src / "provider.cpp"
+    provider.write_text(_PROVIDER)
     obj = src / "provider.o"
     compiler = toolchain.command(
         *build_flags, "-fPIC", "-c", "provider.cpp", "-o", obj.name
@@ -207,6 +208,8 @@ def _build_source_snapshot(
     _compile(
         toolchain.command(*build_flags, "-shared", str(obj), "-o", str(library)), src
     )
+    if replay_provider is not None:
+        provider.write_text(replay_provider)
     build_info = directory / "compile_commands.json"
     build_info.write_text(
         json.dumps(
@@ -232,6 +235,80 @@ def _build_source_snapshot(
         sources=directory,
     )
     return round_trip_snapshot(snap, directory / "snapshot.json")
+
+
+_PROVIDER = '#include "public.hpp"\nextern "C" int campaign_anchor() { return 1; }\n'
+
+
+def judge_device_source_removal(
+    root: Path, toolchain: SyclToolchain, *, recover: bool
+) -> list[str]:
+    """Compare a true withdrawal with the same absence in a recovered device AST."""
+    from abiforge.checkers.abicheck import CHECKER
+
+    flags = ("--offload-new-driver", "-fsycl-targets=spir64", "-sycl-std=2020")
+    snapshots = []
+    for side in ("old", "new"):
+        new = side == "new"
+        directory = root.resolve() / side
+        directory.mkdir()
+        header = directory / "public.hpp"
+        header.write_text(
+            "#pragma once\n"
+            'extern "C" int campaign_anchor();\n'
+            "#if defined(__SYCL_DEVICE_ONLY__)\n"
+            f"#define CLIENT_FACTOR {2 if new else 1}\n"
+            f"#if {int(not new or recover)} && !defined(ABIFORGE_INCOMPLETE_ARCHIVE)\n"
+            "inline int device_client_value() { return 7; }\n"
+            "#endif\n#endif\n"
+        )
+        # Build valid libraries. Only the saved replay input in the damaged
+        # side loses its device declaration and contains a parse error.
+        archived = (
+            "#define ABIFORGE_INCOMPLETE_ARCHIVE 1\n"
+            + _PROVIDER
+            + "#if defined(__SYCL_DEVICE_ONLY__)\n"
+            + "int invalid_definition = unavailable_device_value;\n"
+            + "#endif\n"
+            if new and recover
+            else None
+        )
+        snapshots.append(
+            _build_source_snapshot(
+                directory,
+                header,
+                side,
+                toolchain,
+                flags,
+                flags,
+                replay_provider=archived,
+            )
+        )
+
+    device = " [SYCL device spir64]"
+    expected = {("PUBLIC_MACRO_VALUE_CHANGED", "CLIENT_FACTOR" + device)}
+    if recover:
+        expected.add(("SOURCE_FACT_COVERAGE_INCOMPLETE", device))
+    else:
+        expected.add(("INLINE_FUNCTION_REMOVED", "device_client_value" + device))
+    result = CHECKER.judge(*snapshots)
+    observed = {
+        (finding.kind, finding.symbol)
+        for finding in result.findings
+        if finding.symbol.endswith(device)
+    }
+    problems = []
+    if observed != expected or result.verdict != "API_BREAK":
+        problems.append(f"{result.verdict} with device findings {sorted(observed)}")
+    record(
+        toolchain,
+        "recovered_device_source" if recover else "complete_device_source_removal",
+        expected={kind for kind, _ in expected},
+        kinds={kind for kind, _ in observed},
+        verdict=result.verdict,
+        passed=not problems,
+    )
+    return problems
 
 
 def judge_queue_alias_replay(

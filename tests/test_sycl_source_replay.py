@@ -8,7 +8,11 @@ from abicheck.buildsource import pack_io
 from abicheck.buildsource.baseline_set import compute_snapshot_content_hash
 from abicheck.buildsource.build_evidence import BuildEvidence, CompileUnit
 from abicheck.buildsource.pack import BuildSourcePack
-from abicheck.buildsource.source_abi import SourceAbiSurface, SourceEntity
+from abicheck.buildsource.source_abi import (
+    SourceAbiSurface,
+    SourceEntity,
+    default_fact_set,
+)
 from abicheck.buildsource.source_extractors.clang import ClangSourceExtractor
 from abicheck.buildsource.sycl_source_diff import diff_sycl_device_source
 from abicheck.buildsource.sycl_source_replay import collect_sycl_device_replay
@@ -146,6 +150,61 @@ def test_unsupported_target_keeps_comparable_device_findings():
         (ChangeKind.PUBLIC_MACRO_VALUE_CHANGED, "COUNT [SYCL device spir64]"),
         (ChangeKind.SOURCE_FACT_COVERAGE_INCOMPLETE, "SYCL device nvptx64-nvidia-cuda"),
     }
+
+
+@pytest.mark.parametrize("collection", ["failed", "partial", "empty-confirmed"])
+def test_device_collection_only_reports_a_removal_with_family_evidence(collection):
+    def side(macro, inline_bodies, state):
+        surface = SourceAbiSurface(
+            reachable_macros=[
+                SourceEntity(
+                    id="macro://COUNT",
+                    kind="macro",
+                    qualified_name="COUNT",
+                    value=macro,
+                )
+            ],
+            reachable_inline_bodies=list(inline_bodies),
+            coverage={
+                "compile_units_selected": 1,
+                "compile_units_parsed": 1,
+                "fact_set": default_fact_set(producer="clang", producer_version="1"),
+                "fact_family_states": {
+                    "functions": "complete",
+                    "inline_bodies": state,
+                    "macros": "complete",
+                },
+            },
+        )
+        return SourceAbiSurface(sycl_device_targets={"spir64": surface})
+
+    old = side(
+        "1",
+        [
+            SourceEntity(
+                id="function://scale",
+                kind="function",
+                qualified_name="scale",
+                body_hash="a",
+            )
+        ],
+        "complete",
+    )
+    new = side("2", [], collection)
+    changes = {
+        (change.kind, change.symbol)
+        for change in diff_sycl_device_source(
+            old, SourceAbiSurface.from_dict(new.to_dict())
+        )
+    }
+    expected = {(ChangeKind.PUBLIC_MACRO_VALUE_CHANGED, "COUNT [SYCL device spir64]")}
+    if collection == "empty-confirmed":
+        expected.add((ChangeKind.INLINE_FUNCTION_REMOVED, "scale [SYCL device spir64]"))
+    else:
+        expected.add(
+            (ChangeKind.SOURCE_FACT_COVERAGE_INCOMPLETE, " [SYCL device spir64]")
+        )
+    assert changes == expected
 
 
 def test_two_frontend_jobs_with_same_triple_are_ambiguous(monkeypatch, tmp_path):

@@ -46,6 +46,7 @@ from abiforge.run.sycl_releases import (
 )
 from abiforge.run.sycl_source import (
     SOURCE_REPLAY_EDITS,
+    judge_device_source_removal,
     judge_feature_macro_withdrawal,
     judge_queue_alias_replay,
     judge_source_replay,
@@ -243,6 +244,12 @@ def test_dpcpp_replays_contextual_source_facts(tmp_path, toolchain, edit):
 @pytest.mark.parametrize("backend", [False, True], ids=["language", "opencl"])
 def test_dpcpp_replays_device_only_feature_macro_withdrawal(tmp_path, backend):
     assert judge_feature_macro_withdrawal(tmp_path, ICPX, backend=backend) == []
+
+
+@_icpx
+@pytest.mark.parametrize("recover", [False, True], ids=["complete", "recovered"])
+def test_dpcpp_device_source_removal_requires_complete_evidence(tmp_path, recover):
+    assert judge_device_source_removal(tmp_path, ICPX, recover=recover) == []
 
 
 @_icpx

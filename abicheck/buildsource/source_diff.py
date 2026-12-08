@@ -35,13 +35,18 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from .concept_diff import diff_concepts as _diff_concepts
 from .default_arguments import default_argument_changes as _default_argument_changes
-from .fact_set import FactCompatibility, check_fact_compatibility, incomplete_families
+from .fact_set import (
+    FactCompatibility,
+    check_fact_compatibility,
+    incomplete_families,
+    source_families_allow_absence,
+    surface_family_states,
+)
 from .revision_comparability import (
     REVISION_COMPARABLE_FIELDS,
     is_payload_revision_mismatch,
 )
 from .source_abi import (
-    COVERAGE_STATES,
     EVIDENCE_TIER_L4,
     SourceAbiSurface,
     SourceEntity,
@@ -126,35 +131,6 @@ def _richer(candidate: SourceEntity, current: SourceEntity) -> bool:
     return _score(candidate) > _score(current)
 
 
-def _coerce_coverage_states(family_states: dict[str, object]) -> dict[str, str]:
-    """Coerce an unrecognized per-family coverage state to ``"failed"``.
-
-    Mirrors :func:`~.fact_set.rollup_coverage`'s own coercion (Codex review,
-    P2) so a value outside :data:`~.source_abi.COVERAGE_STATES` — a typo, or
-    a hand-written/forward-versioned producer's newer vocabulary — cannot
-    read as an implicitly "fine" state just because it isn't a *known*
-    incomplete one either.
-
-    ``SourceAbiSurface.from_dict`` copies ``coverage`` with a shallow
-    ``dict(...)`` (unlike ``SourceAbiTu.from_dict``, which string-coerces
-    every value via ``_string_dict``), so a hand-written/forward-versioned
-    ``source_abi.json`` can carry a non-string family-state value — a JSON
-    array or object. Checking ``state in COVERAGE_STATES`` (a
-    ``frozenset[str]``) hashes *state* first, and a list/dict is unhashable,
-    raising ``TypeError`` before this could even coerce it — crashing
-    ``diff_source_abi()`` instead of degrading (Codex review, P2). The
-    ``isinstance`` check short-circuits before the membership test so a
-    non-string value coerces to ``"failed"`` like any other unrecognized
-    state, never reaching ``in`` at all.
-    """
-    return {
-        family: state
-        if isinstance(state, str) and state in COVERAGE_STATES
-        else "failed"
-        for family, state in family_states.items()
-    }
-
-
 def _surface_fact_set(surface: SourceAbiSurface) -> dict[str, object]:
     """The rolled-up ``fact_set`` a surface's ``coverage`` carries, or ``{}``."""
     cov = surface.coverage if isinstance(surface.coverage, dict) else {}
@@ -195,23 +171,10 @@ def _diff_fact_coverage(
     :func:`check_fact_set_compatibility` so its ``fact_set_unknown`` warning
     fires instead of being silently skipped (Codex review).
     """
-    old_cov = old.coverage if isinstance(old.coverage, dict) else {}
-    new_cov = new.coverage if isinstance(new.coverage, dict) else {}
-    # A hand-written/newer source_abi.json's nested coverage metadata might
-    # not be a mapping at all (e.g. a string) -- `x or {}` alone doesn't
-    # catch that (a non-empty non-dict value is still truthy), and passing
-    # it through to check_fact_set_compatibility()/incomplete_families()
-    # (which call .get()/.items() on it) would raise AttributeError instead
-    # of degrading gracefully, unlike every other optional field here
-    # (Codex review, P2).
-    old_fact_set_raw = old_cov.get("fact_set")
-    new_fact_set_raw = new_cov.get("fact_set")
-    old_families_raw = old_cov.get("fact_family_states")
-    new_families_raw = new_cov.get("fact_family_states")
-    old_fact_set = old_fact_set_raw if isinstance(old_fact_set_raw, dict) else {}
-    new_fact_set = new_fact_set_raw if isinstance(new_fact_set_raw, dict) else {}
-    old_families = old_families_raw if isinstance(old_families_raw, dict) else {}
-    new_families = new_families_raw if isinstance(new_families_raw, dict) else {}
+    old_fact_set = _surface_fact_set(old)
+    new_fact_set = _surface_fact_set(new)
+    old_families = surface_family_states(old)
+    new_families = surface_family_states(new)
     # A surface can legitimately carry `fact_set_inconsistent: true` while its
     # own rolled-up `fact_set`/`fact_family_states` are both empty -- exactly
     # the shape `rollup_fact_set()` produces for a mixed-producer pack (Codex
@@ -233,19 +196,8 @@ def _diff_fact_coverage(
         or new_inconsistent
     )
     issues = list(compat.issues) if has_signal else []
-    # A serialized surface's fact_family_states can come from a hand-written
-    # or forward-versioned source_abi.json, not just rollup_coverage()'s own
-    # output -- so its per-family values are not guaranteed to already be one
-    # of COVERAGE_STATES the way rollup_coverage()'s coercion (Codex review,
-    # P2) guarantees for its own callers. incomplete_families() only matches
-    # documented incomplete states, so an unrecognized value like "bad" or
-    # "complete-ish" (a typo, or a newer vocabulary this build predates)
-    # would otherwise never be flagged as incomplete, silently suppressing
-    # SOURCE_FACT_COVERAGE_INCOMPLETE for malformed/forward-versioned
-    # coverage metadata this comparison cannot actually trust (Codex review,
-    # P2). Coerce it to the same worst-known-state fallback here too.
-    old_incomplete = incomplete_families(_coerce_coverage_states(old_families))
-    new_incomplete = incomplete_families(_coerce_coverage_states(new_families))
+    old_incomplete = incomplete_families(old_families)
+    new_incomplete = incomplete_families(new_families)
     if not issues and not old_incomplete and not new_incomplete:
         return []
 
@@ -434,9 +386,9 @@ def _diff_generated(
     actually changed.
     """
     changes: list[Change] = []
-    for old_bucket, new_bucket in (
-        (old.reachable_declarations, new.reachable_declarations),
-        (old.reachable_types, new.reachable_types),
+    for old_bucket, new_bucket, default_family in (
+        (old.reachable_declarations, new.reachable_declarations, "variables"),
+        (old.reachable_types, new.reachable_types, "types"),
     ):
         old_b = _by_identity(old_bucket)
         new_b = _by_identity(new_bucket)
@@ -473,7 +425,12 @@ def _diff_generated(
             else ()
         ):
             ov = old_b[key]
-            if _is_generated(ov):
+            family = {
+                "function": "functions",
+                "method": "functions",
+                "constexpr": "constexpr_values",
+            }.get(ov.kind, default_family)
+            if _is_generated(ov) and source_families_allow_absence(new, family):
                 name = ov.qualified_name
                 changes.append(
                     Change(
@@ -546,7 +503,9 @@ def _diff_typedefs(
     # evidence absence is not read as removal in either case.
     for key in (
         sorted(set(old_t) - set(new_t))
-        if _surface_has_facts(new) and compat.structured_facts_comparable
+        if _surface_has_facts(new)
+        and compat.structured_facts_comparable
+        and source_families_allow_absence(new, "types")
         else []
     ):
         ov = old_t[key]
@@ -611,7 +570,9 @@ def _diff_macros(
     # Missing extraction on the replacement cannot establish disappearance.
     for key in (
         sorted(set(old_m) - set(new_m))
-        if _surface_has_facts(new) and compat.structured_facts_comparable
+        if _surface_has_facts(new)
+        and compat.structured_facts_comparable
+        and source_families_allow_absence(new, "macros")
         else []
     ):
         ov = old_m[key]
@@ -767,7 +728,9 @@ def _diff_inline_bodies(
     # the same gate on _diff_generated/_diff_typedefs/_diff_macros).
     inline_removals = (
         sorted(set(old_i) - set(new_i))
-        if _surface_has_facts(new) and compat.structured_facts_comparable
+        if _surface_has_facts(new)
+        and compat.structured_facts_comparable
+        and source_families_allow_absence(new, "functions", "inline_bodies")
         else []
     )
     for key in inline_removals:
@@ -832,7 +795,9 @@ def _diff_templates(
     # _diff_generated/_diff_typedefs/_diff_macros/_diff_inline_bodies).
     template_removals = (
         sorted(set(old_t) - set(new_t))
-        if _surface_has_facts(new) and compat.structured_facts_comparable
+        if _surface_has_facts(new)
+        and compat.structured_facts_comparable
+        and source_families_allow_absence(new, "templates")
         else []
     )
     for key in template_removals:

@@ -137,6 +137,13 @@ AbiForge verifies that both the macro and inline body changes are attributed
 to CPU AOT after snapshot reload. A macro defined globally and through the
 wrapper also checks that replay honors the recorded option order.
 
+A separate DPC++ campaign compares a true removal from the SPIR64 public
+source surface with a partially recovered AST from an archived translation
+unit. Both comparisons preserve the observed device macro change. The
+checker reports the inline-function removal when collection completes and
+reports incomplete device source evidence when the AST cannot establish
+absence. Both comparisons reload the evidence from saved snapshots.
+
 The Khronos SYCL CTS at `9cdbac28` passed the `kernel`, `kernel_args`,
 `is_device_copyable`, `address_space`, `atomic_fence`, and `multi_ptr`
 categories on DPC++ 2026.2 with OpenCL CPU and extended type coverage
