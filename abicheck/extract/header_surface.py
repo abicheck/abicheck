@@ -170,9 +170,7 @@ def parse_header_ast_fields(
     fields = surface.fields
     if source.exports == NO_EXPORTS:
         return fields
-    return _rebind_fields(
-        fields, source.exports, producer, normalize=False, owned=True
-    )
+    return _rebind_fields(fields, source.exports, producer, normalize=False, owned=True)
 
 
 def _normalized(parser: Any, producer: str) -> HeaderAstFields:

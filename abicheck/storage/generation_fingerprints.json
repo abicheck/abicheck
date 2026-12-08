@@ -94,7 +94,7 @@
       "abicheck/extract/header_order_witness.py": "40a29ffe7ed3751f9bb8e3bbce7f49011569b9d1d0d99947641d9ba178982966",
       "abicheck/extract/header_parse_class.py": "8ed65f61801891e39ff8148478207a7b070256dd31cb31e371c748687cb4ac2e",
       "abicheck/extract/header_scan_memo.py": "56f79b5316354b938b08a5f29779c3aaf40481892d947784ec2adb48ab5e83fb",
-      "abicheck/extract/header_surface.py": "5af17fc3669d804c140b49cebe720e1c3da69a587e976a6cf25b7b1d7042d98e",
+      "abicheck/extract/header_surface.py": "3f606ba8163aff977384a7a90ce9d1c4b9c0ad23d64941bc360fea91638725b2",
       "abicheck/extract/header_text.py": "b43a88d7bf1d2e601bb908c78f04cb07e552f9c59f03b678ecc85788b3d146e4",
       "abicheck/extract/headers/__init__.py": "70af0d3a16882783444077004b7a434a295505579fbbca219ce103f72074ad03",
       "abicheck/extract/headers/ast_config.py": "b395ba02ac0231081022293493b9979f4436c42cca284535f7148b2580dbcd7c",
@@ -296,7 +296,7 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "b590cf4ac022285270f5f45a4543386cdc7164209a0e9175e7249e6de480faef",
+    "fingerprint": "01969d83df40d65600b70c774dfa3832d58df22bd08402d6ec2567b6c9eb6a40",
     "generation": 139,
     "reason": "ADR-097 step 7: share verified observations and retry transient Clang supplemental probes"
   },
