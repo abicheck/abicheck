@@ -48,6 +48,7 @@ from .revision_comparability import (
 )
 from .source_abi import (
     EVIDENCE_TIER_L4,
+    SYCL_STATIC_CONST,
     SourceAbiSurface,
     SourceEntity,
 )
@@ -606,17 +607,20 @@ def _diff_declarations(old: SourceAbiSurface, new: SourceAbiSurface) -> list[Cha
         name = nv.qualified_name
 
         if nv.kind == "constexpr":
-            # Compare initialized literal values when both sides recorded them.
-            # Old snapshots and unsupported initializer forms still use
-            # the captured spelling.
+            # Compare literal values when recorded, falling back to spelling.
             before, after = ov.comparable_constexpr_values(nv)
             if before != after:
+                qualifier = (
+                    "static const"
+                    if nv.relations.get(SYCL_STATIC_CONST)
+                    else "constexpr"
+                )
                 changes.append(
                     Change(
                         kind=ChangeKind.CONSTEXPR_VALUE_CHANGED,
                         symbol=name,
                         description=(
-                            f"Public constexpr {name!r} value changed: "
+                            f"Public {qualifier} {name!r} value changed: "
                             f"{before!r} -> {after!r}. Consumers that baked "
                             "in the old value must be recompiled."
                         ),
@@ -787,12 +791,6 @@ def _diff_templates(
     old_t = _by_identity(old.reachable_templates)
     new_t = _by_identity(new.reachable_templates)
     changes: list[Change] = []
-    # Removal is skipped when the new surface carries no facts (L4 extraction
-    # failed) or the two sides used incompatible fact-set contracts: an
-    # entity's absence there may only reflect the old contract never mandating
-    # collection of the templates family, not an actual removal (Codex
-    # review, mirrors the same gate on
-    # _diff_generated/_diff_typedefs/_diff_macros/_diff_inline_bodies).
     template_removals = (
         sorted(set(old_t) - set(new_t))
         if _surface_has_facts(new)

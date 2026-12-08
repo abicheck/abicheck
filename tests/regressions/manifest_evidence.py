@@ -1000,7 +1000,7 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "call edges only, so headers-only graphs had no template, override "
             "or callback facts although the same parse held them."
         ),
-        fixed_by=(1553,),
+        fixed_by=(1553, 2273),
         seed_tests=(
             # L5 edges through whole-tree and streamed readers.
             "tests/test_header_graph_semantic_facts.py",
@@ -1015,11 +1015,24 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_nofun_declarators.py",
             "tests/test_type_template_defaults.py",
             "tests/test_template_default_header_backends.py",
+            "tests/test_sycl_source_replay.py",
+            "tests/test_sycl_icpx.py",
         ),
         public_surfaces=("cli",),
         axes={
-            "family": ("template", "override", "virtual_dispatch", "callback"),
-            "producer": ("l2_header_whole_tree", "l2_header_streamed", "l5_per_tu"),
+            "family": (
+                "template",
+                "override",
+                "virtual_dispatch",
+                "callback",
+                "device_static_const",
+            ),
+            "producer": (
+                "l2_header_whole_tree",
+                "l2_header_streamed",
+                "l5_per_tu",
+                "dpcpp_device",
+            ),
             "operand": ("live", "stored_before_the_family"),
         },
     ),

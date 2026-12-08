@@ -44,6 +44,7 @@ INLINE_ASM_PAYLOAD = "inline_asm_payload"
 IMPLICIT_FUNCTION_DECLARATION = "implicit_function_declaration"
 CONSTEXPR_STRING_BYTES = "constexpr_string_bytes"
 CONSTEXPR_INTEGER_VALUE = "constexpr_integer_value"
+SYCL_STATIC_CONST = "sycl_static_const"
 RECORD_ALIAS_TARGET = "record_alias_target"
 
 #: Evidence-boundary labels stamped on every source-only finding (ADR-030 D10).

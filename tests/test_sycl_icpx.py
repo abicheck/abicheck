@@ -28,6 +28,7 @@ from abiforge.run import (
     sycl_opencl_handles,
     sycl_opencl_usm,
     sycl_reference_semantics,
+    sycl_static_constants,
     sycl_usm_alignment,
 )
 from abiforge.run.sycl_dpcpp import EDIT_BY_NAME, EDITS, judge
@@ -256,6 +257,14 @@ def test_dpcpp_device_source_removal_requires_complete_evidence(tmp_path, recove
 @pytest.mark.parametrize("require_name", [False, True], ids=["unchanged", "restricted"])
 def test_dpcpp_kernel_lambda_naming(tmp_path, require_name):
     assert sycl_kernel_naming.judge(tmp_path, ICPX, require_name=require_name) == []
+
+
+@_icpx
+@pytest.mark.parametrize("change_values", [False, True], ids=["equivalent", "changed"])
+def test_dpcpp_device_static_constant_values(tmp_path, change_values):
+    assert (
+        sycl_static_constants.judge(tmp_path, ICPX, change_values=change_values) == []
+    )
 
 
 @pytest.mark.parametrize("toolchain", selected(), ids=lambda t: t.name)

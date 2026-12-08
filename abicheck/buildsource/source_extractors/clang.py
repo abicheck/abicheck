@@ -93,7 +93,7 @@ from .clang_node_predicates import (
     _function_relations,
     _is_accessible,
     _is_concept_node,
-    _is_constexpr_var_node,
+    _is_constant_var_node,
     _is_function_node,
     _is_template_node,
     _is_type_node,
@@ -263,11 +263,6 @@ def _clang_compiler_version(clang_bin: str) -> str:
         return ""
 
 
-#: Header extensions that are typically *generated* by the build (TableGen `.inc`,
-#: autotools/CMake `*.h.in` → `config.h`, protobuf/flatbuffers/moc outputs). When a
-#: "file not found" names one of these, the real cause is "the target wasn't built".
-#: Matches both clang ("'X' file not found") and gcc ("X: No such file or
-#: directory") missing-include wording for a header-looking path.
 def source_abi_from_clang_ast(
     ast_root: dict[str, Any],
     compile_unit: CompileUnit,
@@ -275,6 +270,7 @@ def source_abi_from_clang_ast(
     target_id: str,
     *,
     diagnostics: list[str] | None = None,
+    sycl_device: bool = False,
 ) -> SourceAbiTu:
     """Map a clang JSON AST root to a normalized :class:`SourceAbiTu` (D4).
 
@@ -290,7 +286,9 @@ def source_abi_from_clang_ast(
         validate_ast_shape(ast_root)
     except MalformedClangAstError as exc:
         raise SourceExtractionError(f"clang AST is malformed: {exc}") from exc
-    ctx = _ClassifyContext.for_unit(public_header_roots, compile_unit)
+    ctx = _ClassifyContext.for_unit(
+        public_header_roots, compile_unit, sycl_device=sycl_device
+    )
     if ctx.is_cxx:
         ctx.record_alias_targets = resolved_record_alias_targets(ast_root, by_id=True)
     tu = SourceAbiTu(
@@ -358,7 +356,7 @@ def _emit_node(
         _emit_concept(node, ctx, tu, scope, file)
     elif _is_function_node(kind, name, accessible):
         _emit_function(node, ctx, tu, scope, file)
-    elif _is_constexpr_var_node(kind, name, node, accessible):
+    elif _is_constant_var_node(kind, name, node, accessible, ctx, enclosing_kind):
         _emit_constexpr(node, ctx, tu, scope, file)
     elif _is_variable_node(kind, name, node, accessible, enclosing_kind, ctx):
         _emit_variable(node, ctx, tu, scope, file)
@@ -780,8 +778,8 @@ class ClangSourceExtractor:
 
     def cache_identity_extra(self) -> str:
         identity = clang_cache_identity_extra(self.clang_bin, self.compiler_binary)
-        if self.sycl_device_target:
-            return f"{identity}:sycl-device={self.sycl_device_target}"
+        if self.sycl_device_target:  # This projection also collects static literals.
+            return f"{identity}:sycl-device={self.sycl_device_target}:static-const-v1"
         return identity
 
     def extract(
@@ -878,6 +876,7 @@ class ClangSourceExtractor:
             effective_public_roots,
             target_id,
             diagnostics=diags,
+            sycl_device=self.sycl_device_target is not None,
         )
         # P1 #17-18: source-graph edges from the SAME already-parsed AST dict —
         # parse_clang_ast_calls()/parse_clang_ast_types() are pure dict-walking

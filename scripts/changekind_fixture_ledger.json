@@ -2,8 +2,8 @@
   "_comment": "Real-fixture backing per ChangeKind: catalog expected_kinds and the edit corpus verified_floor. A kind listed under `backed` may not lose every source (tests/test_changekind_real_coverage.py). Regenerate with `python scripts/changekind_real_coverage.py --write-fixture-ledger`.",
   "summary": {
     "total_kinds": 456,
-    "backed": 334,
-    "unbacked": 122
+    "backed": 336,
+    "unbacked": 120
   },
   "backed": {
     "abi_equivalent_type_changed": [
@@ -128,6 +128,9 @@
     "constant_removed": [
       "edit_corpus:nightly",
       "edit_corpus:pr"
+    ],
+    "constexpr_value_changed": [
+      "edit_corpus:sycl"
     ],
     "cpo_kind_changed": [
       "catalog:case88_cpo_kind_changed",
@@ -910,6 +913,9 @@
     "source_decl_binary_symbol_mismatch": [
       "edit_corpus:pr"
     ],
+    "source_fact_coverage_incomplete": [
+      "edit_corpus:sycl"
+    ],
     "source_level_kind_changed": [
       "edit_corpus:nightly",
       "edit_corpus:pr"
@@ -1515,7 +1521,6 @@
     "compat_version_changed",
     "compile_context_conflict",
     "concept_removed",
-    "constexpr_value_changed",
     "consumer_probe_rejected",
     "consumer_required_symbol_removed",
     "cxx_standard_floor_raised",
@@ -1598,7 +1603,6 @@
     "runtime_weak_resolution_changed",
     "soname_bump_recommended",
     "source_binary_provenance_mismatch",
-    "source_fact_coverage_incomplete",
     "source_surface_dso_mismatch",
     "struct_alignment_changed",
     "struct_field_offset_changed",

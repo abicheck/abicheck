@@ -13,7 +13,10 @@ from abicheck.buildsource.source_abi import (
     SourceEntity,
     default_fact_set,
 )
-from abicheck.buildsource.source_extractors.clang import ClangSourceExtractor
+from abicheck.buildsource.source_extractors.clang import (
+    ClangSourceExtractor,
+    source_abi_from_clang_ast,
+)
 from abicheck.buildsource.sycl_source_diff import diff_sycl_device_source
 from abicheck.buildsource.sycl_source_replay import collect_sycl_device_replay
 from abicheck.errors import AstContextAmbiguousError
@@ -205,6 +208,45 @@ def test_device_collection_only_reports_a_removal_with_family_evidence(collectio
             (ChangeKind.SOURCE_FACT_COVERAGE_INCOMPLETE, " [SYCL device spir64]")
         )
     assert changes == expected
+
+
+@pytest.mark.parametrize("device", [False, True], ids=["host", "device"])
+def test_static_const_integer_evidence_respects_the_sycl_context(tmp_path, device):
+    header = tmp_path / "public.hpp"
+    header.touch()
+
+    def declaration(
+        name, qual_type="const int", storage="static", init="IntegerLiteral", **attrs
+    ):
+        return {
+            "kind": "VarDecl",
+            "name": name,
+            "type": {"qualType": qual_type},
+            "storageClass": storage,
+            "loc": {"file": str(header), "line": 1},
+            "inner": [{"kind": init, "type": {"qualType": "int"}, "value": "0"}],
+            **attrs,
+        }
+
+    ast = {
+        "kind": "TranslationUnitDecl",
+        "inner": [
+            declaration("count"),
+            declaration("mutable_count", "int"),
+            declaration("dynamic", init="CallExpr"),
+            declaration("thread_local_count", tls="static"),
+            declaration("nonstatic", storage="extern"),
+        ],
+    }
+    unit = CompileUnit(
+        id="provider", source=str(tmp_path / "provider.cpp"), language="c++"
+    )
+    facts = source_abi_from_clang_ast(ast, unit, [str(header)], "", sycl_device=device)
+    expected = [("count", "0")] if device else []
+    assert [
+        (item.qualified_name, item.relations.get("constexpr_integer_value"))
+        for item in facts.constexpr_values
+    ] == expected
 
 
 def test_two_frontend_jobs_with_same_triple_are_ambiguous(monkeypatch, tmp_path):

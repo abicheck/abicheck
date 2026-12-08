@@ -30,6 +30,7 @@ from ._argv import (
     split_public_roots,
 )
 from .clang_command import dump_linkage_context
+from .clang_literals import device_static_const_integer
 from .clang_nodes import (
     _entity_names,
     _mangled,
@@ -112,6 +113,7 @@ class _ClassifyContext:
         *,
         target_triple: str | None = None,
         is_cxx: bool = False,
+        sycl_device: bool = False,
     ) -> None:
         from ...extract.declaration_provenance import build_public_set
 
@@ -119,6 +121,7 @@ class _ClassifyContext:
         # Darwin-aware C-linkage rule for every declaration's linker name.
         self.target_triple = target_triple
         self.is_cxx = is_cxx
+        self.sycl_device = sycl_device
         self.record_alias_targets: dict[str, str] = {}
 
         # A public root may be a *directory* (`--headers include/`). Feeding it to
@@ -133,12 +136,21 @@ class _ClassifyContext:
 
     @classmethod
     def for_unit(
-        cls, public_header_roots: list[str], compile_unit: CompileUnit
+        cls,
+        public_header_roots: list[str],
+        compile_unit: CompileUnit,
+        *,
+        sycl_device: bool = False,
     ) -> _ClassifyContext:
         """The context of one compile unit's AST dump: the triple and language the
         dump ran under decide the Darwin-aware C-linkage rule."""
         target_triple, is_cxx = dump_linkage_context(compile_unit)
-        return cls(public_header_roots, target_triple=target_triple, is_cxx=is_cxx)
+        return cls(
+            public_header_roots,
+            target_triple=target_triple,
+            is_cxx=is_cxx,
+            sycl_device=sycl_device,
+        )
 
     def entity_names(
         self, name: str, mangled: str, node: dict[str, Any]
@@ -226,12 +238,22 @@ def _function_relations(node: dict[str, Any]) -> dict[str, str]:
     return relations
 
 
-def _is_constexpr_var_node(
-    kind: str | None, name: str, node: dict[str, Any], accessible: bool
+def _is_constant_var_node(
+    kind: str | None,
+    name: str,
+    node: dict[str, Any],
+    accessible: bool,
+    ctx: _ClassifyContext,
+    enclosing_kind: str | None,
 ) -> bool:
-    """Return ``True`` for a named, accessible ``constexpr`` variable node."""
-    return (
-        kind == "VarDecl" and bool(name) and bool(node.get("constexpr")) and accessible
+    """Recognize constexpr declarations and literal-backed SYCL device constants."""
+    if kind != "VarDecl" or not name or not accessible:
+        return False
+    return bool(node.get("constexpr")) or (
+        ctx.sycl_device
+        and ctx.is_cxx
+        and enclosing_kind in _VARIABLE_SCOPE_KINDS
+        and device_static_const_integer(node) is not None
     )
 
 

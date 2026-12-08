@@ -230,7 +230,19 @@ kernel-lambda naming options. Both builds compile a named kernel. The
 replacement rejects the unnamed client when the requiring option is last.
 If the effective option stays the same, the unnamed client still compiles
 and the build comparison stays clean. Live and stored comparisons report
-the restricted mode as one build flag change. [SYCL 2020 feature sets](https://github.com/KhronosGroup/SYCL-Docs/blob/SYCL-2020/final-rev13/adoc/chapters/feature_sets.adoc)
+the restricted mode as one build flag change.
+
+Khronos CTS `9cdbac28` passes the static `const` and static `constexpr`
+device odr-use tests on DPC++ OpenCL CPU and AdaptiveCpp OpenMP. The AbiForge campaign exposes
+both constants in a device-only public header. Frozen and rebuilt clients
+take their addresses in a named kernel and observe the old and new values.
+Saved source comparisons report both changed values on the SPIR64 target.
+Equivalent parenthesized literals preserve the verdict. The checker
+captures literal integral initializers for public declarations with
+explicit `static` storage and `const` qualification. Running the same checks
+on an implementation that omits these declarations from its reduced feature
+set remains open.
+[SYCL 2020 feature sets](https://github.com/KhronosGroup/SYCL-Docs/blob/SYCL-2020/final-rev13/adoc/chapters/feature_sets.adoc)
 
 The runtime switch builds the same C ABI provider with DPC++ and
 AdaptiveCpp. A frozen C client launches the kernel through OpenCL CPU
