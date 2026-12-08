@@ -20,7 +20,6 @@ evaluator to avoid coupling header extraction to comparison logic.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -73,6 +72,7 @@ from .qualifiers import (
     clang_method_is_override as _clang_method_is_override,
     clang_param_is_restrict as _clang_param_is_restrict,
     clang_param_is_va_list as _clang_param_is_va_list,
+    function_cv_ref_qualifiers,
     is_noexcept_qualifier as _is_noexcept_qualifier,
 )
 from .redeclarations import RedeclarationIdentity
@@ -561,14 +561,7 @@ def parse_functions(
         else:
             is_explicit = None
             explicit_fact = Fact.not_applicable()
-        if "&&" in quals:
-            ref_qualifier = "&&"
-        elif re.search(r"(?<!&)&(?!&)", quals):
-            ref_qualifier = "&"
-        else:
-            ref_qualifier = ""
-        is_const = bool(re.search(r"\bconst\b", quals))
-        is_volatile = bool(re.search(r"\bvolatile\b", quals))
+        is_const, is_volatile, ref_qualifier = function_cv_ref_qualifiers(quals)
         is_variadic = bool(node.get("variadic"))
         lookup = export_lookup(str(node.get("mangledName", "")), name)
         bound = bind_export(lookup, exports)

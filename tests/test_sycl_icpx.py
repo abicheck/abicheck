@@ -25,6 +25,7 @@ from abiforge.run import (
     sycl_mixed_opencl,
     sycl_opencl_handles,
     sycl_opencl_usm,
+    sycl_reference_semantics,
     sycl_usm_alignment,
 )
 from abiforge.run.sycl_dpcpp import EDIT_BY_NAME, EDITS, judge
@@ -75,6 +76,15 @@ def test_opencl_native_device_platform_abi(tmp_path, toolchain, edit):
         record(toolchain, edit.name, expected=edit.also, unavailable=reason)
         pytest.skip(reason)
     assert judge(edit, tmp_path, toolchain=toolchain).problems == []
+
+
+@pytest.mark.parametrize("toolchain", selected(), ids=lambda t: t.name)
+@pytest.mark.parametrize("edit", sycl_reference_semantics.EDITS, ids=lambda e: e.name)
+def test_event_move_exception_contract(tmp_path, toolchain, edit):
+    if reason := toolchain.available():
+        record(toolchain, edit.name, expected=edit.expected, unavailable=reason)
+        pytest.skip(reason)
+    assert judge_header(edit, tmp_path, toolchain) == []
 
 
 @pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)

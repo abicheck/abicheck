@@ -19,6 +19,7 @@ decides whether the edit is a source break; abicheck's verdict must reach
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import sys
@@ -26,8 +27,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from click.testing import CliRunner
 
 from abicheck.checker import compare
+from abicheck.cli import main
 from abicheck.dumper import dump
 from abicheck.errors import SnapshotError
 from abicheck.policy.analysis_assurance._concepts import CONCEPT_GAP_DIMENSION
@@ -244,6 +247,90 @@ def test_verdict_matches_the_compiler_oracle(
         for n in notes
         if n.startswith((NOEXCEPT_GAP_DIMENSION, CONCEPT_GAP_DIMENSION))
     ]
+
+
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+@pytest.mark.parametrize(
+    ("spec", "nonthrowing"),
+    [
+        ("noexcept", True),
+        ("noexcept((false))", False),
+        ("noexcept(((0)))", False),
+        ("noexcept(((true)))", True),
+        ("noexcept(noexcept(static_cast<const volatile Box &&>(*this)))", True),
+        ("noexcept(!noexcept(throw(0)))", True),
+    ],
+)
+def test_exception_expression_boundaries(
+    tmp_path: Path, backend: str, spec: str, nonthrowing: bool
+) -> None:
+    header = f"struct Box {{ void read() & {spec} {{}} }};\nint anchor();"
+    so, api = _write(tmp_path, "header", header, "int anchor() { return 1; }")
+    expected_spec = " noexcept" if nonthrowing else ""
+    client = (
+        "#include <type_traits>\n"
+        f"using Expected = void (Box::*)() &{expected_spec};\n"
+        "static_assert(std::is_same_v<decltype(&Box::read), Expected>);"
+    )
+    assert _consumer_compiles(api, client, tmp_path)
+    snapshot = dump(
+        so, [api], version="1", lang="c++", header_backend=backend, gcc_options=_STD
+    )
+    (read,) = [
+        function
+        for function in snapshot.declarations.functions
+        if function.name == "read"
+    ]
+    assert read.is_noexcept is nonthrowing
+    assert read.ref_qualifier == "&"
+    assert not read.is_const and not read.is_volatile
+    assert not read.exception_spec
+
+
+@pytest.mark.parametrize(
+    ("condition", "verdict", "kinds"),
+    [
+        ("false", "COMPATIBLE_WITH_RISK", ["func_noexcept_removed"]),
+        ("true", "NO_CHANGE", []),
+    ],
+)
+def test_compare_parenthesized_noexcept_cli(
+    tmp_path: Path, condition: str, verdict: str, kinds: list[str]
+) -> None:
+    header = (
+        "int anchor();\n"
+        "template <class Value> inline Value take(Value &value) SPEC "
+        "{ return static_cast<Value &&>(value); }"
+    )
+    so, old = _write(
+        tmp_path / "old",
+        "old",
+        header.replace("SPEC", "noexcept"),
+        "int anchor() { return 1; }",
+    )
+    new = tmp_path / "new.hpp"
+    new.write_text(header.replace("SPEC", f"noexcept((({condition})))"))
+    report = tmp_path / "comparison.json"
+    result = CliRunner().invoke(
+        main,
+        [
+            "compare",
+            str(so),
+            str(so),
+            "-H",
+            f"old={old}",
+            "-H",
+            f"new={new}",
+            "--set",
+            "compile.frontend=clang",
+            "--output",
+            f"json={report}",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    payload = json.loads(report.read_text())
+    assert payload["verdict"] == verdict
+    assert [change["kind"] for change in payload["changes"]] == kinds
 
 
 def _no_clang(*_a: object, **_k: object) -> object:
