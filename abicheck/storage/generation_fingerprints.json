@@ -104,12 +104,12 @@
       "abicheck/extract/headers/backend_registry.py": "5223cf34abe3322c36cf70d9381f22a8c079408aca80a1559b82f7d007c7cccb",
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
       "abicheck/extract/headers/castxml/abi_fundamental.py": "1317349eb6f7c59851d049270b8065a22c3d2465fa44b714ade2c9c45bda8d50",
-      "abicheck/extract/headers/castxml/backend.py": "5310eb47976400a3d730196600583ec29412614524f116ca57179deaf23e4e96",
+      "abicheck/extract/headers/castxml/backend.py": "a8d788e74826304d8ef954ba77ed5cd8fc2fc8ea9d789c4a5fd7f602e0722789",
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "eab280e9a0b272f33d16afda2503fb8c45c5265602b631db9b50835ac55ed1ce",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "06e21843cb25bd68187236bf0d638f769ad2b2e25a35460f6b488f8120b614e9",
       "abicheck/extract/headers/castxml/clang_semantics.py": "cc426964c0ecbcd34747acffea118e4f0c64c89e27c51173871836d57eb05e62",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "4e852d08a93b58db0ae4ff1519d0b2a70dd1105299c5f3cd30b5519292e2b981",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "c11d30f993b742c80715a3950259fdb1816248be1da8f823da09a2d96bee583a",
       "abicheck/extract/headers/castxml/context.py": "0ca625dcee985be268110490885caac3231b099f41f1b25886978edda4292044",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "3447c0ffb2e0814b56e11f45ff3ed30d22cdd7dbd22bf01e90fc35860c504506",
       "abicheck/extract/headers/castxml/data_size.py": "f896227368519c1946f5b72b58164d6a6aaf5a7cde74df464ca5f56bc9e15226",
@@ -132,7 +132,7 @@
       "abicheck/extract/headers/castxml/probe.py": "aa60c3181d9fdfbdd961a597cbabc0e3a50be1634500d961f0ca2b166180c326",
       "abicheck/extract/headers/castxml/record_traits.py": "b66b6d4e498d80499dc20facc1c97d0de9f96cacb4d4750530b14fb2b05e5c46",
       "abicheck/extract/headers/castxml/records.py": "0e28b8c3d34d2a15f173b79dc7456926f302880b45ca9d699df8d3012536ecbb",
-      "abicheck/extract/headers/castxml/return_by_value.py": "5c4eef3e963b572d53cc9cce928361d84d49a8a8c45e5cc3ddc5198f7bd2acc5",
+      "abicheck/extract/headers/castxml/return_by_value.py": "ae971f623115ab52d426302bccff7a825b0dfea42578b3a54d571d46982e5c8c",
       "abicheck/extract/headers/castxml/scope.py": "41cecc8dd996c10a58c022e5dca4003cce9d7775adf674b339cc199fb59297c7",
       "abicheck/extract/headers/castxml/specialization.py": "3f9f021672df1b84de42bc8de5f3c915508b3f3850e0a8acbaa80a3dee04c6f3",
       "abicheck/extract/headers/castxml/specialization_names.py": "f3a28c2730e83162806ca0bcb22ae0b31317686ff24c46725e59e967d699e3c3",
@@ -297,9 +297,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "ad9363d25482e4fa3e2d30ebb27c472603963f24f032f512177d9d32a95e2aea",
+    "fingerprint": "648c81a4a297bfb73e1df56d54ec8c8430246358c61a89952c3e153984d4ae61",
     "generation": 138,
-    "reason": "Record CastXML header call traits and retain Clang probe evidence in the request observation key."
+    "reason": "Do not trigger the CastXML call-traits supplement solely for toolchain dependency declarations"
   },
   "resolver": {
     "files": {

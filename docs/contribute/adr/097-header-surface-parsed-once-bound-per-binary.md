@@ -138,11 +138,14 @@ returns no ABI when Itanium and MSVC names coexist, so an unrelated MSVC
 export can drop the target override without changing the correlated slice.
 The ABI component is therefore computed from the full export table.
 
-The record-traits join stops depending on exports. It runs when any
-function or callback passes a record by value, which is what the
-empty-export branch already does. Join-level availability is preserved:
-today, once the join runs, `castxml/records.py` stores `trivial_for_calls`
-on every record it resolves, not only on exported functions' arguments.
+The record-traits join stops depending on exports. It runs when a function
+or callback from the library's headers passes a record by value. The
+dependency-header predicate keeps explicitly supplied and project headers
+in this decision. A declaration confined to a toolchain dependency (for
+example, `div` in `stdlib.h`) cannot trigger a full supplementary Clang
+parse by itself. Signatures in the library's headers can still trigger the
+join when they use a dependency record by value. Once the join runs,
+`castxml/records.py` stores `trivial_for_calls` on every record it resolves.
 The surface keeps exactly that, and `bind()` applies no export-only
 retention. Where the join now runs for a member that would have skipped
 it, the extra traits are a D4 correction recorded by extractor generation

@@ -63,6 +63,7 @@ from ....model.file_revision import content_witness
 from ....model.language_standard import language_standard_year, last_language_standard
 from ....storage.ast_cache_location import ast_cache_store
 from ... import cache_dep_manifest
+from ...dependency_header_roots import dependency_header_predicate
 from ..clang.aggregate_designators import designator_orders
 from ..clang.ast_inner import ast_inner
 from ..clang.backend import clang_header_dump, parse_option_tokens
@@ -503,7 +504,9 @@ def join_clang_semantics(
             for el in root
         )
     )
-    wants_traits = cxx and has_record_argument(root)
+    wants_traits = cxx and has_record_argument(
+        root, is_dependency=dependency_header_predicate(headers)
+    )
     has_noexcept_types = (language_standard_year(edition) or 2017) >= 2017
     wants_callbacks = cxx and has_callback_parameters(
         root, local_ids, has_noexcept_types

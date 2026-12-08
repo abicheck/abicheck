@@ -209,7 +209,7 @@ def _joined_ast_key(
     raw_key: str, force_cpp: bool, clang_tokens: tuple[str, ...]
 ) -> str:
     """Key for a CastXML AST with Clang evidence (ADR-097 D2)."""
-    inputs = ("castxml-clang-joins-v1", raw_key, force_cpp, clang_tokens)
+    inputs = ("castxml-clang-joins-v2", raw_key, force_cpp, clang_tokens)
     return hashlib.sha256(repr(inputs).encode()).hexdigest()
 
 
