@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import subprocess
 import tempfile
 from collections.abc import Callable
@@ -35,7 +36,22 @@ _TYPES = (
     "unsigned long long",
 )
 _PREFIX = "__abicheck_enum_representation_"
+_DIAGNOSTIC_ERROR = re.compile(r"(?:^|: )(?:fatal )?error: ")
 log = logging.getLogger(__name__)
+
+
+def _only_probe_access_errors(stderr: str, source: Path, probe_lines: range) -> bool:
+    """Recognize access rejections confined to the generated probe expressions."""
+    access_error = re.compile(
+        rf"^{re.escape(str(source))}:(\d+):\d+: error: "
+        r".+ is a (?:private|protected) member of .+"
+    )
+    errors = [line for line in stderr.splitlines() if _DIAGNOSTIC_ERROR.search(line)]
+    for error in errors:
+        match = access_error.fullmatch(error)
+        if match is None or int(match[1]) not in probe_lines:
+            return False
+    return bool(errors)
 
 
 def probe_enum_types(
@@ -97,10 +113,12 @@ def probe_enum_types(
         gcc_option_tokens=request.gcc_option_tokens,
     )
     paths: list[Path] = []
+    aggregate = clang_aggregate_text(request.headers)
+    first_probe_line = aggregate.count("\n") + 1
     with tempfile.NamedTemporaryFile(
         suffix=".cpp" if force_cpp else ".c", mode="w", delete=False
     ) as source:
-        source.write(clang_aggregate_text(request.headers) + "".join(probes))
+        source.write(aggregate + "".join(probes))
         path = Path(source.name)
     try:
         cmd = _build_clang_header_command(
@@ -118,11 +136,13 @@ def probe_enum_types(
         )
         cmd.extend(["-Xclang", "-ast-dump-filter", "-Xclang", _PREFIX])
         run = run_ast(cmd, timeout=120, on_created=paths.append)
-        if getattr(run, "returncode", 0) or not paths:
-            cache_dep_manifest.note_uncacheable()
         if not paths:
+            cache_dep_manifest.note_uncacheable()
             return {}
         text = paths[-1].read_text(encoding="utf-8")
+        if not text or text.isspace():
+            cache_dep_manifest.note_uncacheable()
+            return {}
         decoder = json.JSONDecoder()
         answer = {}
         offset = 0
@@ -159,6 +179,17 @@ def probe_enum_types(
             )
             if value is not None and 0 < int(value) <= len(_TYPES):
                 answer[str(selected[i].node["id"])] = _TYPES[int(value) - 1]
+        status = getattr(run, "returncode", 0)
+        if status and not (
+            status == 1
+            and answer
+            and _only_probe_access_errors(
+                getattr(run, "stderr", "") or "",
+                path,
+                range(first_probe_line, first_probe_line + len(probes)),
+            )
+        ):
+            cache_dep_manifest.note_uncacheable()
         return answer
     except (
         OSError,

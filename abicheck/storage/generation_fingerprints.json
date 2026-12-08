@@ -157,7 +157,7 @@
       "abicheck/extract/headers/clang/constraints.py": "a983103fce6534b18ec8694dd8152c95f1c0626908db92c6698c1082560ffa74",
       "abicheck/extract/headers/clang/context.py": "1fa950a7723daae13bc0b4637bdac9dd10bc6aaffe475627cfc4a50af452a836",
       "abicheck/extract/headers/clang/deleted_comparisons.py": "51ad9e5a9e293536269dc3fe320b2c38bf7a88497ceec2e6c3378e980e058766",
-      "abicheck/extract/headers/clang/enum_probe.py": "6affffdd3ffbb275b9d26ce0aa16cc12e1ff81589f0c102966b10d6481eb0133",
+      "abicheck/extract/headers/clang/enum_probe.py": "2a516cd700dfaa2395a79dbaaaf5292fc7c6e779a5765ea312c7c68033a1fb96",
       "abicheck/extract/headers/clang/enums.py": "a4fbea7a29a7aa0f79a992ab954502358873995cdd0d5655ae58ff9c1f9c56e8",
       "abicheck/extract/headers/clang/error_header_retry.py": "3153f727c9d1934783a51d6917727a48aeba31e68b3c2462aef6e6b2f489f690",
       "abicheck/extract/headers/clang/explicit_instantiation.py": "ffdd7f7444d95760d8995acb78f6e527611997374ff066cf61e68315504f29ce",
@@ -296,7 +296,7 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "c41621e775dcc5a93aa21ffe35635b356118c070065b9d822a45afe3d1ac6bd8",
+    "fingerprint": "b590cf4ac022285270f5f45a4543386cdc7164209a0e9175e7249e6de480faef",
     "generation": 139,
     "reason": "ADR-097 step 7: share verified observations and retry transient Clang supplemental probes"
   },

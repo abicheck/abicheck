@@ -256,3 +256,34 @@ def test_clang_observation_clears_an_explicit_instantiation_gap_after_retry(
     assert EXPLICIT_INSTANTIATION_GAP not in limitations(recovered)
     assert warm.fields == recovered.fields
     assert text_passes == 2
+
+
+def test_clang_observation_reuses_public_enum_evidence_with_a_private_enum(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _isolate_ast_cache(monkeypatch, tmp_path)
+    _reset_ast_memo()
+    header = tmp_path / "api.hpp"
+    header.write_text(
+        "class Detail { enum Hidden { INTERNAL }; };\nenum Mode { MODE_A, MODE_B };\n",
+        encoding="utf-8",
+    )
+    request = HeaderParseRequest(headers=[header], extra_includes=[], lang="c++")
+    enum_probe_exits = []
+
+    def track_enum_probe(cmd: list[str], **kwargs) -> subprocess.CompletedProcess[str]:
+        result = run_clang_ast(cmd, **kwargs)
+        if _PREFIX in cmd:
+            enum_probe_exits.append(result.returncode)
+        return result
+
+    backend = ClangBackend(runner=track_enum_probe)
+    cold = observe(backend.parse(request), producer=backend.name)
+    warm = observe(backend.parse(request), producer=backend.name)
+
+    assert (
+        next(enum for enum in cold.fields.enums if enum.name == "Mode").underlying_type
+        != "?"
+    )
+    assert warm.fields.enums == cold.fields.enums
+    assert enum_probe_exits == [1]

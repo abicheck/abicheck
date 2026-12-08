@@ -117,7 +117,7 @@ def test_out_of_range_answer_is_not_a_representation(
 
 
 @pytest.mark.parametrize(
-    ("dump", "returncode"), [(None, 0), (json.dumps(_wrap(0, _answer(1))), 1)]
+    ("dump", "returncode"), [(None, 0), ("", 0), (json.dumps(_wrap(0, _answer(1))), 1)]
 )
 def test_unavailable_evidence_makes_the_observation_uncacheable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dump: str | None, returncode: int
@@ -125,3 +125,22 @@ def test_unavailable_evidence_makes_the_observation_uncacheable(
     with cache_dep_manifest.recording() as dependencies:
         _run(tmp_path, monkeypatch, dump, returncode=returncode)
     assert dependencies.manifest() is None
+
+
+@pytest.mark.parametrize(
+    "unrelated",
+    [
+        "clang: error: unable to execute command: Segmentation fault",
+        "header.hpp:4:6: fatal error: 'generated.hpp' file not found",
+        "{source}:2:4: error: 'Member' is a private member of 'Detail'",
+    ],
+)
+def test_other_errors_prevent_reuse_of_a_probe_with_access_errors(
+    tmp_path: Path, unrelated: str
+) -> None:
+    source = tmp_path / "probe.cpp"
+    access_error = f"{source}:3:4: error: 'Member' is a private member of 'Detail'"
+    mixed_diagnostics = access_error + "\n" + unrelated.format(source=source)
+    assert not enum_probe._only_probe_access_errors(
+        mixed_diagnostics, source, range(3, 5)
+    )
