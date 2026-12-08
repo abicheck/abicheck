@@ -238,7 +238,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 | Synchronization and atomics | DPC++ and AdaptiveCpp L2 compile witnesses for `atomic_ref` default order, default scope, and address space changes, and for withdrawal of explicit work-group barrier and fence scopes and the separate compare-exchange failure order. A DPC++ OpenCL CPU client exercises successful and failed compare-exchange. Widening the atomic operand reports `atomic64` for the same kernel in live and saved comparisons. Changing signedness at the same width preserves compatibility | Other barrier and fence scopes, other explicit atomic order and scope combinations, other `atomic_ref` value types and address spaces, devices without `atomic64`, device events, and deprecated atomics |
 | Built-ins | L2 compile witnesses for group reduction withdrawal and `select_from_group` lane selection. Vector-operand withdrawal compiles with `fma`, `clamp`, and `dot` on both drivers and with `add_sat` and `isgreater` on DPC++ | Additional group and subgroup constraints, function objects, scalar and vector shapes, effects of built-in precision and type constraints, and AdaptiveCpp coverage for the remaining vector overloads |
 | Device compilation and offline linking | L0 aspect and launch requirements, packaging changes, and DPC++/AdaptiveCpp device export withdrawal. Separately linked SPIR-V providers have frozen-caller checks for scalar arguments and returns, pointer element and address space, by-value calling conventions, records returned through an output pointer, and recursive records declared with SPIR-V forward pointers. A frozen DPC++ client keeps its launch after changes to `work_group_size_hint` and `vec_type_hint`. L4 parses host and device contexts across DPC++ drivers and AdaptiveCpp generic, OpenMP, and combined generic and OpenMP compiler actions | Kernel attribute combinations and support across backends, language restrictions and diagnostics, address-space deduction, frontend arguments, AdaptiveCpp GPU and mixed CPU/GPU targets, and separate-compilation configurations |
-| Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, an executable bundle round trip through an OpenCL program, native kernel ownership, and native platform, device, context, queue, single-event, and buffer round trips. Device and platform queries against the wrong backend throw `errc::backend_mismatch`. AbiForge reloads and links two compiled OpenCL C objects through the OpenCL runtime. The separate offline case links a SYCL kernel with an OpenCL C helper and checks the argument ABI of the packaged image it launches | Reduced-profile address-space assignment, static variable use and kernel naming on other toolchains, early release of imported contexts and queues, importing multiple events, other OpenCL object types and bundle states, other toolchains for offline linking, and mixed-language online linking |
+| Feature sets and OpenCL backend | OpenCL CPU launches, native handle type changes, an executable bundle round trip through an OpenCL program, native kernel ownership, and native platform, device, context, queue, single-event, and buffer round trips. The event wait-list case checks two individually imported native dependencies. Device and platform queries against the wrong backend throw `errc::backend_mismatch`. AbiForge reloads and links two compiled OpenCL C objects through the OpenCL runtime. The separate offline case links a SYCL kernel with an OpenCL C helper and checks the argument ABI of the packaged image it launches | Reduced-profile address-space assignment, static variable use and kernel naming on other toolchains, early release of imported contexts and queues, importing multiple OpenCL handles into one SYCL event, other OpenCL object types and bundle states, other toolchains for offline linking, and mixed-language online linking |
 
 Track implementation contracts alongside the core matrix. DPC++ image
 containers, Intel native AOT payloads, AdaptiveCpp HCF, PI/UR adapters, and
@@ -334,6 +334,16 @@ each edit report the changed default as ABI-compatible. The pinned
 AdaptiveCpp OpenMP runtime instead throws `errc::platform` for the empty
 list. Khronos CTS revision `9cdbac28` passes nine exception cases with
 97 assertions on DPC++ OpenCL CPU.
+
+The OpenCL event wait-list case imports two user events individually and
+passes them to `handler::depends_on` as a vector. The frozen client finds
+both direct dependencies through `event::get_wait_list` while the events
+are pending. The rebuilt client with the new default finds only the first.
+Both clients complete the kernel after signaling the native events. Live
+and stored comparisons report the changed default as ABI-compatible. The
+equivalent default keeps both dependencies and reports `NO_CHANGE`. A probe
+with both handles in a single OpenCL `make_event` call reaches a runtime
+assertion in DPC++ 2026.2 that requires exactly one handle.
 
 On DPC++ 2026.2 with OpenCL CPU, the six Khronos CTS host image and
 host image-accessor cases at `9cdbac28` passed. The device reports
