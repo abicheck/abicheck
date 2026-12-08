@@ -374,3 +374,40 @@ def test_binary_only_export_does_not_claim_header_absence(kind: ChangeKind) -> N
     assert text is not None
     assert "public declaration not verified from headers" in text
     assert "outside the public headers" not in text
+
+
+def test_existence_accounting_builds_one_context_per_side(tmp_path, monkeypatch):
+    from collections import Counter
+
+    from abicheck.policy import public_surface_closure
+    from abicheck.workflows import export_existence_wording as wording
+
+    header = tmp_path / "ccl.hpp"
+    header.write_text(_HEADER)
+    contexts = Counter()
+    template_maps = Counter()
+    accounting_context = wording.accounting_context
+    resolve_admissions = getattr(
+        public_surface_closure, "resolve_admitted_template_exports", None
+    )
+
+    def count_context(side, *args):
+        contexts[side.version] += 1
+        return accounting_context(side, *args)
+
+    def count_admissions(side):
+        template_maps[side.version] += 1
+        assert resolve_admissions is not None
+        return resolve_admissions(side)
+
+    monkeypatch.setattr(wording, "accounting_context", count_context)
+    if resolve_admissions is not None:
+        monkeypatch.setattr(
+            public_surface_closure,
+            "resolve_admitted_template_exports",
+            count_admissions,
+        )
+    result = compare(_side(header, _SHAPES[:2], "1"), _side(header, _SHAPES[2:], "2"))
+    assert sum(c.kind in _EXISTENCE for c in result.changes) >= 4
+    assert contexts == {"1": 1, "2": 1}
+    assert template_maps == {"1": 1, "2": 1}

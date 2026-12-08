@@ -306,9 +306,10 @@ def cross_source_findings(
     export state one answer.
     """
     from ..buildsource.export_account_decision import accounting_scope
+    from ..policy.admitted_templates import admitted_template_scope
     from .export_existence_wording import describe_export_existence
 
-    with accounting_scope():
+    with accounting_scope(), admitted_template_scope():
         if old is None:
             return compute_candidate_cross_source_findings(new)
         found = compute_cross_source_evolution(old, new)

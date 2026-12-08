@@ -755,9 +755,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     ),
     99: GenerationSpellingChange("PE data exports become variables; re-dump for kind."),
     100: GenerationSpellingChange("Optional ELF VMI base access; no rewrite."),
-    101: GenerationSpellingChange(
-        "Re-dump for GCC va_list/throws, GNU null contracts, DWARF char encoding and packed C layout."
-    ),
+    101: GenerationSpellingChange("GCC va_list/throws/null, DWARF chars, C packing."),
     102: GenerationSpellingChange("Re-dump for legacy DWARF bit offsets."),
     103: GenerationSpellingChange("ELF single-base RTTI and Clang specializations."),
     104: GenerationSpellingChange("Re-dump for embedded SPIR-V target evidence."),
@@ -797,4 +795,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     138: GenerationSpellingChange("Re-dump for CastXML header call traits."),
     139: GenerationSpellingChange("Re-dump for consistent bound header identities."),
     140: GenerationSpellingChange("SYCL kernel facts and AdaptiveCpp header ASTs."),
+    141: GenerationSpellingChange("Capture DPC++ image aspect numbering."),
 }

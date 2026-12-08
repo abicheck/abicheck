@@ -132,7 +132,10 @@ from .public_surface_index import (
     _record_origin,
     _symbol_keys,
 )
-from .public_template_instantiations import admit_public_template_instantiations
+from .public_template_instantiations import (
+    admit_public_template_instantiations,
+    admitted_template_exports,
+)
 
 if TYPE_CHECKING:
     from ..model.declarations import Function, Variable
@@ -783,6 +786,13 @@ def resolve_public_surface(snapshot: AbiSnapshot) -> PublicSurface:
     """
     surface = _resolve_public_surface_from_snapshot(snapshot)
     return admit_public_template_instantiations(snapshot, surface)
+
+
+def resolve_admitted_template_exports(snapshot: AbiSnapshot) -> dict[str, str]:
+    """Resolve the admission map against the surface before admission."""
+    return admitted_template_exports(
+        snapshot, _resolve_public_surface_from_snapshot(snapshot)
+    )
 
 
 # ``type_reachability.directly_referenced_stdlib_types()`` is deliberately not

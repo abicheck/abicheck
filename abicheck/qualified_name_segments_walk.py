@@ -333,10 +333,14 @@ def _walk_rewrite_strings(
                 value[i] = new_item
         return value
     if isinstance(value, tuple):
-        return tuple(
+        rewritten_items = tuple(
             _walk_rewrite_strings(item, rewrite, field_name=field_name)
             for item in value
         )
+        # Named tuples such as DirectBase carry a typed interface.
+        if hasattr(value, "_make"):
+            return value._make(rewritten_items)
+        return rewritten_items
     if isinstance(value, dict):
         rewritten: dict[object, object] = {}
         changed = False

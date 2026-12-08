@@ -58,6 +58,7 @@ FAMILIES: dict[str, Family] = {
                 "raises assurance."
             ),
             harness_tests=(
+                "tests/test_sycl_aspect_layout.py",
                 "tests/test_family_f1_evidence_ablation.py",
                 "tests/test_family_f1_wire_ablation.py",
                 "tests/test_corrupt_input_matrix.py",
@@ -85,6 +86,7 @@ FAMILIES: dict[str, Family] = {
                 "stored vs live operand, dry run vs execution)."
             ),
             harness_tests=(
+                "tests/test_diff_types_bases_fact_status.py",
                 "tests/test_family_f2_route_parity.py",
                 # Typed dump() and the CLI dump attach the same header graph, so
                 # graph-derived kinds agree across the two routes.
@@ -141,6 +143,7 @@ FAMILIES: dict[str, Family] = {
                 "heuristic without a structural fact confirming or vetoing it."
             ),
             harness_tests=(
+                "tests/test_const_object_initializer.py",
                 "tests/test_family_f4_heuristics.py",
                 "tests/test_state_guards_phase5.py",
                 "tests/test_clang_type_evidence.py",
@@ -160,6 +163,7 @@ FAMILIES: dict[str, Family] = {
                 "produces output identical to the unoptimized serial run."
             ),
             harness_tests=(
+                "tests/test_export_existence_reconciliation.py",
                 "tests/test_family_f5_optimization_reference.py",
                 "tests/test_family_f5_derived_ast_sharing.py",
                 "tests/test_dump_cache_single_tier.py",

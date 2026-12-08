@@ -39,6 +39,7 @@ DERIVED_WORK_BUG_CLASSES: tuple[BugClass, ...] = (
             # named call site consults the cache.
             "tests/test_clang_template_index_reuse.py",
             "tests/test_clang_template_index_reuse_e2e.py",
+            "tests/test_export_existence_reconciliation.py",
         ),
         public_surfaces=("cli", "python-api"),
         axes={

@@ -5,6 +5,8 @@ from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.elf_facts import ElfMetadata
+from ..model.snapshot import AbiSnapshot
+from ..model.sycl_aspect_layout import AspectLayout, producer_aspect_layout
 
 _LEGACY_FORMAT = {
     "Zstd+ELF": "ELF",
@@ -69,8 +71,21 @@ def compare_sycl_images(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
     return []
 
 
-def compare_sycl(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
+def _container_aspect_layout(snapshot: AbiSnapshot) -> AspectLayout | None:
+    if snapshot.build_mode is None:
+        return None
+    comment = snapshot.build_mode.provenance.raw_comment or ""
+    return producer_aspect_layout(comment.splitlines())[1]
+
+
+def compare_sycl(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """Image inventory changes, then kernel launch-requirement changes."""
     from .sycl_kernels import compare_sycl_kernels
 
-    return compare_sycl_images(old, new) + compare_sycl_kernels(old, new)
+    assert old.elf is not None and new.elf is not None
+    return compare_sycl_images(old.elf, new.elf) + compare_sycl_kernels(
+        old.elf,
+        new.elf,
+        old_layout=_container_aspect_layout(old),
+        new_layout=_container_aspect_layout(new),
+    )

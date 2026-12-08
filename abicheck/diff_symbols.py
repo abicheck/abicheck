@@ -23,6 +23,7 @@ from typing import Any
 
 from .compare import export_transition as _export_transition
 from .compare.callable_parameter_spellings import member_pointer_qualifier_spellings
+from .compare.constant_initializers import classify_associative_initializers
 from .compare.constants import constant_index_pair, diff_constants
 from .compare.declaration_facts import (
     access_changes,
@@ -1209,43 +1210,33 @@ def _diff_param_va_list(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
 @registry.detector("constants")
 def _diff_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
-    """The constant family, migrated onto the ``SemanticIR`` read index
-    (ADR-063 Phase 6B's second checker cutover -- see ``compare/
-    constants.py``'s own docstring for why constants went second).
+    """Compare captured header constants and classify object initializers.
 
-    What stays here is only the *comparison-level* half: the header-tier
-    gate (``AbiSnapshot.constants`` is empty, not merely absent, whenever
-    either side wasn't parsed from headers -- comparing would report every
-    constant as removed/added), which raw map the pair trusts (there is
-    only one legacy collection here, unlike typedefs' alias-map choice), and
-    the fingerprint-comparison-reliability predicate
-    (``constant_value_fingerprint_comparison_unreliable``, closed over both
-    snapshots -- see that function's own docstring for why a pre-
-    stabilization direct-clang fingerprint can't be trusted against a fresh
-    one). Detection itself moved to ``compare.constants.diff_constants``,
-    which reads only through :class:`~abicheck.model.semantic_ir_index.
-    SemanticIRIndex` and is forbidden by ``scripts/semantic_ir_cutover.py``
-    from touching a legacy constant collection at all.
+    ``constant_index_pair`` chooses canonical IR or a legacy adapter per
+    side. The raw maps remain fallback evidence for initializer spelling,
+    gated by the backend/generation predicate, and paired evaluated results
+    take precedence.
 
-    ``constant_index_pair`` decides each side of the comparison
-    independently (ADR-063 Track T3): a side with a real ``SemanticIR``
-    reads it directly, with no legacy index built or adjudicated against for
-    that side, and a side with none reads through the legacy adapter's
-    projection of its own flat ``constants`` collection.
+    A snapshot without header evidence has no observed constant inventory.
+    Requiring two header surfaces prevents a missing scan from turning all
+    constants on the other side into additions or removals. The enumerator
+    import detector shares that requirement.
 
-    Resolved pack-index values are passed separately so an older snapshot
-    can still use the captured expression in a comparison.
-    Enumerator import removals require two observed header scopes.
+    The legacy constant inventory includes initializers of associative
+    container objects. Their declaration and changed initializer give the
+    variable value detector's compatible finding. The type, alignment and
+    symbol detectors still judge changes to the variable's ABI independently.
     """
     if not both_header_aware(old, new):
         return []
+    old_decls, new_decls = old.declarations, new.declarations
     old_index, new_index = constant_index_pair(
         old,
         new,
-        old_constants=old.declarations.constants,
-        new_constants=new.declarations.constants,
+        old_constants=old_decls.constants,
+        new_constants=new_decls.constants,
     )
-    return diff_constants(
+    changes = diff_constants(
         old_index,
         new_index,
         pack_index_values=(
@@ -1259,8 +1250,11 @@ def _diff_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 )
             )
         ),
-        old_constants=old.declarations.constants,
-        new_constants=new.declarations.constants,
+        old_constants=old_decls.constants,
+        new_constants=new_decls.constants,
+    )
+    return classify_associative_initializers(
+        changes, old_decls.variables, new_decls.variables
     ) + enum_import_changes(old, new)
 
 

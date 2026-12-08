@@ -16,35 +16,19 @@ from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.elf_facts import ElfMetadata
+from ..model.sycl_aspect_layout import AspectLayout
+from .sycl_aspects import (
+    aspect_layout,
+    decode_aspect,
+    describe_added_aspects,
+    stamp_default_layout,
+)
 from .sycl_linkage import compare_sycl_linkage
 from .sycl_specialization_defaults import aggregate_default_changes, default_change
 
 _WG = "reqd_work_group_size"
 _WG_DIM = "work_group_num_dim"
 _SG = "reqd_sub_group_size"
-# DPC++ ``sycl/info/aspects.def`` values of the SYCL 2020 aspects; another
-# value is shown as its number.
-_ASPECTS = {
-    1: "cpu",
-    2: "gpu",
-    3: "accelerator",
-    4: "custom",
-    5: "fp16",
-    6: "fp64",
-    9: "image",
-    10: "online_compiler",
-    11: "online_linker",
-    12: "queue_profiling",
-    13: "usm_device_allocations",
-    14: "usm_host_allocations",
-    15: "usm_shared_allocations",
-    17: "usm_system_allocations",
-    25: "usm_atomic_host_allocations",
-    26: "usm_atomic_shared_allocations",
-    27: "atomic64",
-    31: "host_debuggable",
-    38: "emulated",
-}
 
 
 # A kernel a consumer can name: ``get_kernel_id<Name>()`` needs a type the
@@ -69,10 +53,6 @@ def _nameable(kernel: str) -> bool:
     return not kernel.startswith(_UNNAMEABLE)
 
 
-def _names(aspects: set[int]) -> str:
-    return ", ".join(_ASPECTS.get(a, str(a)) for a in sorted(aspects)) or "none"
-
-
 def _by_kernel(
     rows: list[dict[str, Any]], *, terminated: bool
 ) -> dict[str, list[dict[str, Any]]]:
@@ -88,13 +68,15 @@ def _by_kernel(
 
 
 def _launch_requirements(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    req: dict[str, Any] = {"aspects": set()}
+    req: dict[str, Any] = {"aspects": set(), "aspect_layouts": set()}
     for row in rows:
         aspects = row.get("aspects", [])
         if aspects is None:
             req["aspects"] = None
         elif req["aspects"] is not None:
-            req["aspects"].update(aspects)
+            layout = aspect_layout(row)
+            req["aspect_layouts"].add(layout)
+            req["aspects"].update(decode_aspect(number, layout) for number in aspects)
         for key in (_WG, _SG):
             if key in row and req.get(key, ()) is not None:
                 value = row[key]
@@ -188,11 +170,23 @@ def _changed_launch_sizes(
     return before, after
 
 
-def compare_sycl_kernels(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
+def compare_sycl_kernels(
+    old: ElfMetadata,
+    new: ElfMetadata,
+    *,
+    old_layout: AspectLayout | None = None,
+    new_layout: AspectLayout | None = None,
+) -> list[Change]:
     old_props = old.sycl_kernel_requirements
     new_props = new.sycl_kernel_requirements
-    before = _by_kernel(old_props or [], terminated=old.sycl_entry_points is not None)
-    after = _by_kernel(new_props or [], terminated=new.sycl_entry_points is not None)
+    before = _by_kernel(
+        stamp_default_layout(old_props or [], old_layout),
+        terminated=old.sycl_entry_points is not None,
+    )
+    after = _by_kernel(
+        stamp_default_layout(new_props or [], new_layout),
+        terminated=new.sycl_entry_points is not None,
+    )
     gone = _removed_kernels(old, new, before.keys() - after.keys())
     changes = [
         make_change(ChangeKind.SYCL_KERNEL_REMOVED, symbol=k)
@@ -233,11 +227,8 @@ def _compare_launch_requirements(
     changes = []
     for target, o, n in _launch_pairs(old, new):
         target_detail = f" on {target}" if target else ""
-        old_aspects, new_aspects = o["aspects"], n["aspects"]
-        if (
-            old_aspects is not None
-            and new_aspects is not None
-            and new_aspects - old_aspects
+        if aspects := describe_added_aspects(
+            o["aspects"], n["aspects"], o["aspect_layouts"]
         ):
             changes.append(
                 make_change(
@@ -245,8 +236,8 @@ def _compare_launch_requirements(
                     symbol=kernel,
                     detail=target_detail,
                     field_name=target,
-                    old=_names(old_aspects),
-                    new=_names(new_aspects),
+                    old=aspects[0],
+                    new=aspects[1],
                 )
             )
         previous, added = _changed_launch_sizes(o, n)
