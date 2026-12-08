@@ -1034,7 +1034,7 @@ def _run_inline_source_abi(
         select_compile_units,
     )
     from .sycl_source_coverage import source_replay_record
-    from .sycl_source_replay import collect_sycl_device_replay
+    from .sycl_source_inputs import replay_sycl_device_sources
 
     if extractor == "hybrid":
         extractors.append(
@@ -1124,7 +1124,7 @@ def _run_inline_source_abi(
         include_map=include_map,
         l5_run=l5_run,
     )
-    collect_sycl_device_replay(
+    replay_sycl_device_sources(
         surface, merged, impl, selected_units, roots, cache, include_map
     )
     elapsed = time.monotonic() - started

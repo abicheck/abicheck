@@ -620,22 +620,15 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
     BugClass(
         id="detector.selector_axis_unstamped",
         invariant=(
-            "A policy selector axis (here `binding:`, read from "
-            "Change.symbol_binding) is only as expressive as the detector "
-            "that emits the finding. A detector that never stamps the field "
-            "makes the selector silently inert for that kind, so a rule that "
-            "should demote a WEAK-only loss never matches. An aggregate over "
-            "several removed members must not read as one member's linkage: "
-            "it reports 'weak' only when every member is WEAK, and None when "
-            "any member's binding is unknown (fail closed). The same holds "
-            "for `change_kind:` and `overrides:`: a base kind names its "
-            "`*_elf_only` variant too, since the variant is chosen by whether "
-            "headers were supplied, so a rule's or verdict's outcome never "
-            "depends on that evidence. An aggregate roll-up computed from "
-            "declaration counts (`public_surface_shrank`) has no symbol of its "
-            "own, so it follows the removals it summarises: it is disposed of "
-            "exactly when every covered removal is, and never outlives an "
-            "accepted removal."
+            "A detector supplies the evidence its policy selectors need. "
+            "An aggregate reports weak binding only when every removed member "
+            "is WEAK and reports None if any binding is unknown. Base kinds "
+            "in `change_kind:` or `overrides:` match their `*_elf_only` variant "
+            "regardless of whether headers are supplied. The symbol-free "
+            "`public_surface_shrank` roll-up is disposed of exactly when every "
+            "covered removal is. For target-qualified device-source labels, "
+            "suppression and reclassification also match the declaration name. "
+            "Acknowledgment retains the target-qualified finding identity."
         ),
         fixed_by=(1630,),
         seed_tests=(
@@ -647,6 +640,7 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_override_elf_only_variant.py",
             "tests/test_surface_rollup_disposition.py",
             "tests/test_surface_rollup_disposition_e2e.py",
+            "tests/test_sycl_source_replay.py",
         ),
         public_surfaces=("reclassify", "json_report"),
         axes={"evidence": ("header", "elf")},

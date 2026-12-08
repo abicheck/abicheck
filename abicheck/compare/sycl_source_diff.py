@@ -7,15 +7,18 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from ..buildsource.source_abi import EVIDENCE_TIER_L4
+from ..buildsource.source_diff import diff_source_abi
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.sycl_facts import SYCL_DEVICE_SOURCE_MARKER
-from .source_abi import EVIDENCE_TIER_L4
-from .source_diff import diff_source_abi
-from .sycl_source_coverage import incomplete_device_units, unavailable_device_sources
+from ..model.sycl_source_projection import (
+    incomplete_device_units,
+    unavailable_device_sources,
+)
 
 if TYPE_CHECKING:
-    from .source_abi import SourceAbiSurface
+    from ..buildsource.source_abi import SourceAbiSurface
 
 
 def diff_sycl_device_source(
@@ -72,6 +75,7 @@ def _diff_device_target(
             change,
             symbol=f"{change.symbol}{SYCL_DEVICE_SOURCE_MARKER}{target}]",
             source_device_target=target,
+            source_device_symbol=change.symbol,
         )
         for change in diff_source_abi(old, new)
     ]
