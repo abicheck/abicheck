@@ -691,17 +691,53 @@ class SourceAbiSurface:
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> SourceAbiSurface:
         result = cls._from_projection(d)
-        devices = d.get("sycl_device_targets")
-        if isinstance(devices, dict):
-            result.sycl_device_targets = {
-                name: cls._from_projection(surface)
-                for name, surface in devices.items()
-                if isinstance(name, str) and isinstance(surface, dict)
-            }
-        device = d.get("sycl_spir64")
-        if isinstance(device, dict):
-            result.sycl_device_targets["spir64"] = cls._from_projection(device)
+        devices = d.get("sycl_device_targets", {})
+        projections = (
+            list(devices.items())
+            if isinstance(devices, dict)
+            else [("(unspecified)", None)]
+        )
+        if "sycl_spir64" in d:
+            projections.append(("spir64", d["sycl_spir64"]))
+        malformed: dict[str, str] = {}
+        for name, raw in projections:
+            if not isinstance(name, str):
+                continue
+            if (surface := cls._read_device_projection(raw)) is not None:
+                result.sycl_device_targets[name] = surface
+                malformed.pop(name, None)
+            elif name not in result.sycl_device_targets:
+                malformed[name] = "malformed stored source projection"
+        if malformed:
+            unavailable = result.coverage.get("sycl_device_unavailable")
+            reasons = dict(unavailable) if isinstance(unavailable, dict) else {}
+            result.coverage["sycl_device_unavailable"] = {**reasons, **malformed}
         return result
+
+    @classmethod
+    def _read_device_projection(cls, raw: object) -> SourceAbiSurface | None:
+        """Decode optional evidence without masking the host or other targets."""
+        if not isinstance(raw, dict) or any(
+            not isinstance(raw.get(key, {}), dict)
+            for key in (
+                "coverage",
+                "roots",
+                "mappings",
+                "unmatched",
+                "reachable_source_surface",
+            )
+        ):
+            return None
+        entities = raw.get("reachable_source_surface", {})
+        if any(
+            not isinstance(entities.get(key, []), list)
+            for key in ("declarations", "types", "macros", "templates", "inline_bodies")
+        ):
+            return None
+        try:
+            return cls._from_projection(raw)
+        except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
+            return None
 
     @classmethod
     def _from_projection(cls, d: dict[str, Any]) -> SourceAbiSurface:

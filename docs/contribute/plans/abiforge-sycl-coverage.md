@@ -170,6 +170,9 @@ The L4 coverage row names incomplete or unavailable device projections
 even when host replay completes. Device-side default argument changes keep
 their target identity when a header-tier comparison reports a change to
 the same overload on the host.
+Malformed stored device projections report unavailable coverage for the
+affected target. Host facts and readable sibling device projections continue
+through the comparison.
 
 The Khronos SYCL CTS at `9cdbac28` passed the `kernel`, `kernel_args`,
 `is_device_copyable`, `address_space`, `atomic_fence`, and `multi_ptr`

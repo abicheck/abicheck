@@ -205,6 +205,83 @@ def test_unsupported_target_keeps_comparable_device_findings():
     }
 
 
+@pytest.mark.parametrize("legacy", [True, False], ids=["legacy", "target-map"])
+@pytest.mark.parametrize(
+    "malformed",
+    [
+        {"coverage": None},
+        {"reachable_source_surface": {"macros": {}}},
+        {"reachable_source_surface": {"macros": [{}]}},
+    ],
+)
+def test_malformed_stored_device_projection_preserves_other_facts(
+    tmp_path, legacy, malformed
+):
+    complete = {"compile_units_parsed": 1, "compile_units_selected": 1}
+
+    def projection(value):
+        return SourceAbiSurface(
+            reachable_macros=[
+                SourceEntity(
+                    id="macro://COUNT",
+                    kind="macro",
+                    qualified_name="COUNT",
+                    value=value,
+                )
+            ],
+            coverage=complete,
+        )
+
+    old, new = projection("1"), projection("2")
+    old.sycl_device_targets = {
+        "spir64": projection("1"),
+        "spir64_x86_64": projection("1"),
+    }
+    new.sycl_device_targets = {"spir64_x86_64": projection("2")}
+    pack = BuildSourcePack.empty(tmp_path)
+    pack.source_abi = new
+    embedded = pack.to_embedded_dict()
+    wire = embedded["source_abi"]
+    if legacy:
+        wire["sycl_spir64"] = malformed
+    else:
+        wire["sycl_device_targets"]["spir64"] = malformed
+
+    restored = BuildSourcePack.from_embedded_dict(embedded).source_abi
+    assert restored is not None
+    assert restored.reachable_macros[0].value == "2"
+    assert set(restored.sycl_device_targets) == {"spir64_x86_64"}
+    assert {
+        (change.kind, change.symbol, change.new_value)
+        for change in diff_sycl_device_source(old, restored)
+    } == {
+        (
+            ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
+            "COUNT [SYCL device spir64_x86_64]",
+            "2",
+        ),
+        (
+            ChangeKind.SOURCE_FACT_COVERAGE_INCOMPLETE,
+            "SYCL device spir64",
+            "malformed stored source projection",
+        ),
+    }
+
+
+def test_readable_device_projection_survives_an_invalid_legacy_duplicate():
+    coverage = {"compile_units_parsed": 1, "compile_units_selected": 1}
+    restored = SourceAbiSurface.from_dict(
+        {
+            "sycl_device_targets": {
+                "spir64": SourceAbiSurface(coverage=coverage).to_dict()
+            },
+            "sycl_spir64": {"coverage": None},
+        }
+    )
+    assert restored.sycl_device_targets["spir64"].coverage == coverage
+    assert diff_sycl_device_source(restored, restored) == []
+
+
 def test_cuda_projection_reports_units_with_unknown_architecture(monkeypatch):
     flags = ["-fsycl", "-fsycl-targets=nvptx64-nvidia-cuda"]
     known = CompileUnit(
