@@ -18,8 +18,8 @@ edits, acpp for the AdaptiveCpp edits of `run/sycl_acpp.py`;
 `ABICHECK_SYCL_TOOLCHAIN` selects), the tests carry the registered `sycl`
 marker, and every judged edit is a `sycl`-tier coverage cell, so
 `verified_floor["sycl"]` holds the kinds real builds verified and
-`scripts/run_sycl_lane.py` fails CI when one drops. The floor covers 20 of
-the 22 SYCL-specific kinds, plus generic C++ and source findings exercised
+`scripts/run_sycl_lane.py` fails CI when one drops. The floor covers all
+22 SYCL-specific kinds, plus generic C++ and source findings exercised
 by SYCL clients.
 
 ## Where coverage stands
@@ -182,6 +182,17 @@ report seven added exports, two removed exports, and the runtime version
 change from `8.0.0` to `9.0.0`. A separate copy of the original release is
 the unchanged control. CI stages the older ELF files from two SHA-256-pinned
 Conda packages. The test reads their metadata and exports statically.
+
+The backend-driver case changes the required Level Zero loader SONAME in
+the pinned UR adapter from `libze_loader.so.1` to `libze_loader.so.2`. The
+glibc loader trace confirms each lookup. The checker reports the old and
+new requirement from the saved snapshots.
+
+The legacy PI case stages the DPC++ 2024.2 OpenCL plugin and edits its
+embedded version from `15.47.1` to `15.47.2`. `piPluginInit` reports those
+versions to the probe. The extractor reads the ELF `SupportedVersion`
+object when available, and the checker correlates two exact revisions.
+Snapshots with an export-based estimate retain their previous precision.
 
 At Khronos CTS revision `9cdbac28`, the three group barrier cases and
 the integer subgroup broadcast and selection case passed on DPC++ with

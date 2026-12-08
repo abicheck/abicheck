@@ -54,7 +54,11 @@ import stat
 from pathlib import Path
 
 from .extract.elf_bulk_entries import symbols_of
-from .extract.sycl_runtime_versions import plugin_driver_requirement, runtime_version
+from .extract.sycl_runtime_versions import (
+    plugin_driver_requirement,
+    plugin_pi_version,
+    runtime_version,
+)
 
 # Fact dataclasses live in the model package (ADR-061 Phase 5): this module
 # parses into them and re-exports them so the historical
@@ -249,7 +253,8 @@ def parse_sycl_plugin(
             name=plugin_name,
             library=so_path.name,
             interface_type="pi",
-            pi_version=_detect_pi_version_from_symbols(entry_points),
+            pi_version=plugin_pi_version(so_path)
+            or _detect_pi_version_from_symbols(entry_points),
             entry_points=entry_points,
             backend_type=_detect_backend_type(plugin_name),
             min_driver_version=plugin_driver_requirement(so_path),

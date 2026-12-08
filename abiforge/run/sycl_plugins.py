@@ -84,6 +84,20 @@ _UR_ADAPTER_LOOKUP = """import ctypes, sys
 for name in sys.argv[1:]:
     assert ctypes.CDLL(name).urGetAdapterProcAddrTable
 """
+# UR 0.12 defines seven entries in ur_adapter_dditable_t. The first entry is
+# urAdapterGet, which triggers the backend driver's dlopen.
+_LEVEL_ZERO_DRIVER_LOOKUP = """import ctypes as c
+import sys
+
+adapter = c.CDLL(sys.argv[1])
+entries = (c.c_void_p * 7)()
+get_table = adapter.urGetAdapterProcAddrTable
+get_table.argtypes = (c.c_uint32, c.c_void_p)
+get_table.restype = c.c_int
+assert get_table(12, entries) == 0
+get_adapter = c.CFUNCTYPE(c.c_int, c.c_uint32, c.POINTER(c.c_void_p), c.POINTER(c.c_uint32))(entries[0])
+get_adapter(1, c.byref(c.c_void_p()), c.byref(c.c_uint32()))
+"""
 _RUNTIME_SWITCH_PRODUCER = """#include <sycl/sycl.hpp>
 
 extern "C" int runtime_sample(int input) {
@@ -246,6 +260,75 @@ def compare_runtime_adapter_inventory(out: Path) -> dict[str, dict]:
             ),
             ("adapter_inventory_unchanged", "all", "unchanged", []),
         )
+    }
+
+
+def compare_runtime_adapter_driver(out: Path, runtime: Path) -> dict:
+    """Verify the driver lookup of an installed Level Zero UR adapter and its edit."""
+    runtime_library = (runtime / "libsycl.so").resolve(strict=True)
+    adapter = (runtime / UR_ADAPTER_LIBRARIES[0]).read_bytes()
+    old = b"\0libze_loader.so.1\0"
+    new = b"\0libze_loader.so.2\0"
+    if adapter.count(old) != 1 or new in adapter:
+        raise RuntimeError("Expected a single versioned Level Zero driver lookup")
+    provider = out / "libprobe.so"
+    build(provider, ("campaign_anchor",))
+    env = {
+        **os.environ,
+        "LD_LIBRARY_PATH": os.pathsep.join(
+            path
+            for path in (str(runtime), os.environ.get("LD_LIBRARY_PATH", ""))
+            if path
+        ),
+        "LD_DEBUG": "libs",
+    }
+    env.pop("LD_DEBUG_OUTPUT", None)
+    saved = {}
+    for side, image, soname in (
+        ("old", adapter, "libze_loader.so.1"),
+        ("new", adapter.replace(old, new), "libze_loader.so.2"),
+    ):
+        directory = out / side
+        directory.mkdir()
+        (directory / "libsycl.so").symlink_to(runtime_library)
+        staged = directory / UR_ADAPTER_LIBRARIES[0]
+        staged.write_bytes(image)
+        probe = subprocess.run(
+            [sys.executable, "-c", _LEVEL_ZERO_DRIVER_LOOKUP, str(staged)],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60,
+        )
+        lookups = {
+            line.partition("find library=")[2].split()[0]
+            for line in probe.stderr.splitlines()
+            if "find library=libze_loader.so." in line
+        }
+        if lookups != {soname}:
+            raise RuntimeError(
+                f"{side} adapter requested {sorted(lookups)}, expected {soname}"
+            )
+        library = directory / provider.name
+        shutil.copyfile(provider, library)
+        saved[side] = out / f"{side}.abi.json"
+        dump(library, saved[side])
+
+    stem = "adapter-driver-change"
+    kind = "sycl_backend_driver_req_changed"
+    outcome = compare(out, stem, saved["old"], saved["new"], [kind])
+    report = abicheck_cli.parse((out / f"{stem}.json").read_text())
+    requirements = [
+        (change["old_value"], change["new_value"])
+        for change in report["changes"]
+        if change["kind"] == kind
+    ]
+    return {
+        **outcome,
+        "matches": outcome["matches"]
+        and requirements == [("libze_loader.so.1", "libze_loader.so.2")],
+        "requirements": requirements,
     }
 
 

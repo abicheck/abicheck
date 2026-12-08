@@ -271,7 +271,7 @@
       "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
       "abicheck/extract/sycl_opencl_cpu_arguments.py": "f53ed3f5f2c334e9a3bec7ba679ac0f7ae61153ef241ea96d7e3454243f9aebe",
       "abicheck/extract/sycl_properties.py": "76a275f99e52542a217d9715bcb6c42801c53c1dc9459946a6fec475dd6c8269",
-      "abicheck/extract/sycl_runtime_versions.py": "b8e83a8d25f33d53cefdbd88d73900f565009c2ff70b5b00f71b0d3e926bc99d",
+      "abicheck/extract/sycl_runtime_versions.py": "33627d1269b241a9d55f9f177e501bd9ce066697202ab38ed8b4c0db2a3a89b2",
       "abicheck/extract/sycl_spirv_arguments.py": "138506487052f1ca98087c96de40be368b7cc2d5a93b6727ccdb22349408117b",
       "abicheck/extract/sycl_spirv_local_memory.py": "d23f21efa31a663fe2a4dec6eecd04fe33ae0250c43cd22a1d362906d3eb677e",
       "abicheck/extract/sycl_spirv_specialization.py": "2cdfebe802afcc22394c445613e1dc5cea8784a994151a646bf8a71e7d8723ed",
@@ -294,7 +294,7 @@
       "abicheck/pdb_parser.py": "cfcb071ded9843b10834a236b6d61ca2db9522fb6d18d535a0f3861cb8a6caf6",
       "abicheck/pdb_utils.py": "c170ddb97ffa41a4fd4add3057cbebedc032116408252453c65f3be3b7117817",
       "abicheck/pe_metadata.py": "51282f8d0e8809e10883b0121368e40c5da1246c1060654cc4f7d6e7becd4722",
-      "abicheck/sycl_metadata.py": "3d074d45e8bfb7eb16f0b1e69996a10f402ae5e582ba4f9c80a1454adc09725a",
+      "abicheck/sycl_metadata.py": "f24d8b76e7299432f14357f2a596122ee02ff81369f41536453de3e35fc737a8",
       "abicheck/symvers_metadata.py": "372737765cd132e6e87ed891dd465d2958e04debbef774e45212ceb3036871cb",
       "abicheck/type_metadata.py": "9997189de8dac522fd1db8be5ae491d811139503f83abaaded89038eb4aa9cdf",
       "abicheck/workflows/dump/elf_fallback.py": "31947cad933371a0d3863476ad34e1f9e3e60f8474b2eddbe161fdc1182eb2fa",
@@ -303,9 +303,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "568620ee56c59df064a118bb7f292b339b10ef0753cabf571d32844a87935570",
+    "fingerprint": "dbf7208a61dc7718bf2b5e1507298b0a597e8b80782adadda2f352facfe2be42",
     "generation": 138,
-    "reason": "Record SYCL resource arguments from SPIR-V, native Intel CPU metadata and Zebin"
+    "reason": "Record SYCL native image and specialization facts and use the legacy PI SupportedVersion object when available."
   },
   "resolver": {
     "files": {

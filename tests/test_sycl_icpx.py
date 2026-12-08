@@ -23,10 +23,15 @@ from abiforge.run.sycl_headers import HEADER_EDITS, judge_header
 from abiforge.run.sycl_plugins import (
     RUNTIME_SWITCH_KINDS,
     UR_ADAPTER_LIBRARIES,
+    compare_runtime_adapter_driver,
     compare_runtime_adapter_inventory,
     compare_runtime_switch,
 )
-from abiforge.run.sycl_releases import FIXTURE_ENV, compare_runtime_releases
+from abiforge.run.sycl_releases import (
+    FIXTURE_ENV,
+    compare_runtime_pi_version,
+    compare_runtime_releases,
+)
 from abiforge.run.sycl_source import (
     SOURCE_REPLAY_EDITS,
     judge_source_replay,
@@ -136,6 +141,48 @@ def test_released_ur_exports_and_runtime_version(tmp_path):
         "released_ur_exports_and_runtime_version",
         expected=set(outcome["expected"]),
         kinds=set(outcome["actual"]),
+        passed=outcome["matches"],
+    )
+    assert outcome["matches"], outcome
+
+
+@_icpx
+def test_real_ur_adapter_driver_requirement_changes(tmp_path):
+    runtime = ICPX.runtime_libdir()
+    adapter = runtime / UR_ADAPTER_LIBRARIES[0]
+    if (
+        shutil.which("cc") is None
+        or not (runtime / "libsycl.so").is_file()
+        or not adapter.is_file()
+        or not adapter.resolve().name.endswith(".so.0.12.0")
+    ):
+        pytest.skip("requires a C compiler and the pinned UR 0.12 Level Zero adapter")
+    outcome = compare_runtime_adapter_driver(tmp_path, runtime)
+    record(
+        ICPX,
+        "real_ur_adapter_driver_requirement_changes",
+        expected=outcome["expected"],
+        kinds=outcome["actual"],
+        passed=outcome["matches"],
+    )
+    assert outcome["matches"], outcome
+
+
+@_icpx
+def test_real_pi_plugin_version_changes(tmp_path):
+    historical = os.environ.get(FIXTURE_ENV)
+    if not historical or shutil.which("cc") is None:
+        pytest.skip(
+            f"requires a C compiler and release binaries staged in {FIXTURE_ENV}"
+        )
+    outcome = compare_runtime_pi_version(
+        tmp_path, Path(historical), ICPX.runtime_libdir()
+    )
+    record(
+        ICPX,
+        "real_pi_plugin_version_changes",
+        expected=outcome["expected"],
+        kinds=outcome["actual"],
         passed=outcome["matches"],
     )
     assert outcome["matches"], outcome
