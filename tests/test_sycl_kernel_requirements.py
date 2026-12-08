@@ -60,7 +60,7 @@ BASE = {
         ({"aspects": (5, 6)}, {"aspects": [5, 6]}),
         (
             {"wg": (16, 2, 1)},
-            {"reqd_work_group_size": [16, 2, 1], "work_group_num_dim": [3]},
+            {"reqd_work_group_size": [16, 2, 1], "work_group_num_dim": None},
         ),
         (
             {"wg": (16, 1, 1), "wg_dims": 2, "legacy_wg": (8, 1, 1)},
@@ -68,7 +68,7 @@ BASE = {
         ),
         (
             {"legacy_wg": (16, 2)},
-            {"reqd_work_group_size": [16, 2], "work_group_num_dim": [2]},
+            {"reqd_work_group_size": [16, 2], "work_group_num_dim": None},
         ),
         ({"kernels": ("_ZTS1K",)}, {"kernels": ["_ZTS1K"]}),
         (
@@ -116,7 +116,9 @@ BASE = {
 )
 def test_reader_recovers_the_layout(tmp_path, props, changed):
     expected = {**BASE, **changed}
-    expected = {k: v for k, v in expected.items() if v is not None}
+    expected = {
+        k: v for k, v in expected.items() if v is not None or k == "work_group_num_dim"
+    }
     assert _rows(tmp_path, "lib", **props) == [expected]
 
 
@@ -189,6 +191,18 @@ def test_older_snapshot_does_not_infer_launch_rank_from_padding():
     old = [{"kernels": [K], "reqd_work_group_size": [16, 1, 1]}]
     new = [{**old[0], "work_group_num_dim": [1]}]
     assert _changes(old, new) == []
+
+
+@needs_cc
+@pytest.mark.integration
+@pytest.mark.parametrize("property_name", ["wg", "legacy_wg"])
+def test_reader_keeps_the_rank_of_omitted_padded_extents_unknown(
+    tmp_path, property_name
+):
+    omitted = _rows(tmp_path, "omitted", **{property_name: (16, 1, 1)})
+    known = _rows(tmp_path, "known", wg=(16, 1, 1), wg_dims=1)
+    assert omitted[0]["work_group_num_dim"] is None
+    assert _changes(omitted, known) == _changes(known, omitted) == []
 
 
 @needs_cc

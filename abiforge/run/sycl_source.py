@@ -349,6 +349,20 @@ def judge_device_source_removal(
     problems = []
     if observed != expected or result.verdict != "API_BREAK":
         problems.append(f"{result.verdict} with device findings {sorted(observed)}")
+    for side, snap in zip(("old", "new"), snapshots, strict=True):
+        pack = snap.build_source
+        extractors = pack.manifest.extractors if pack is not None else ()
+        replay = [item for item in extractors if item.name == "source_abi:clang"]
+        partial = recover and side == "new"
+        expected_status = "partial" if partial else "ok"
+        if [item.status for item in replay] != [expected_status]:
+            problems.append(
+                f"{side} source replay status was expected to be {expected_status}"
+            )
+        if partial and not any("SYCL device spir64" in item.detail for item in replay):
+            problems.append(
+                "new source replay status omitted the incomplete device projection"
+            )
     lost_mappings = {
         "SOURCE_DECL_BINARY_SYMBOL_MISMATCH",
         "SOURCE_TO_BINARY_MAPPING_CHANGED",

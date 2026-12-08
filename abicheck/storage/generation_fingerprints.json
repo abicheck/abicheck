@@ -272,7 +272,7 @@
       "abicheck/extract/sycl_images.py": "9b166df7742d15ea48f4d575a6686c7e56aa72ab9351014f19c138b9d4de4c2e",
       "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
       "abicheck/extract/sycl_opencl_cpu_arguments.py": "f53ed3f5f2c334e9a3bec7ba679ac0f7ae61153ef241ea96d7e3454243f9aebe",
-      "abicheck/extract/sycl_properties.py": "6cf88c0087f6791749f2e02dfb8e2cdeef86e9fe99c0b3d6e242c77e0aa9cbe7",
+      "abicheck/extract/sycl_properties.py": "d649e941344a768afd250b9b52924ae15062472c08384223e48986690e0e1342",
       "abicheck/extract/sycl_runtime_versions.py": "33627d1269b241a9d55f9f177e501bd9ce066697202ab38ed8b4c0db2a3a89b2",
       "abicheck/extract/sycl_spirv_arguments.py": "3c66d9addf38f7a47ef389e9880a23ac0d1b16ae5834ceeb8a1fd488eb5f22fe",
       "abicheck/extract/sycl_spirv_linkage.py": "c584dff456f26c048c37ebff2c338dca6f209daec1174021811d324af66da08b",
@@ -306,9 +306,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "c4422ec3f488e50a890e900fe7c2307262d74112618db72521e3cdfa3bb4751c",
+    "fingerprint": "2a00c9591a886d8813c33e5ad3daa16ac34b2525c2ecfcf98a448329e83bcb0c",
     "generation": 140,
-    "reason": "Record CUDA architecture selection in the real DPC++ frontend plan"
+    "reason": "Preserve unknown SYCL launch rank when the device image omits its dimension property"
   },
   "resolver": {
     "files": {
@@ -394,6 +394,6 @@
     },
     "fingerprint": "9bc11291f75ff026a65b270745fb340789af98a9eb5b126e8d71883144dd7b7f",
     "generation": 23,
-    "reason": "Replay CUDA source facts and preserve readable targets in stored source packs"
+    "reason": "Include partial device evidence in the source replay extraction record"
   }
 }

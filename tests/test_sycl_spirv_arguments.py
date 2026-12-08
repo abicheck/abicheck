@@ -29,6 +29,7 @@ def _module(
     bias: int = 0,
     width: int = 32,
     by_value: bool = False,
+    no_alias: bool = False,
     opaque: bool = False,
 ) -> bytes:
     def instruction(opcode: int, *words: int) -> tuple[int, ...]:
@@ -39,7 +40,9 @@ def _module(
     )
     name = struct.unpack("<2I", KERNEL.encode() + b"\0\0")
     decoration = instruction(71, parameter, 38, 2) if by_value else ()
-    argument_type = pointer if by_value else argument
+    if no_alias:
+        decoration += instruction(71, parameter, 38, 4)
+    argument_type = pointer if by_value or no_alias else argument
     typ = (
         instruction(27, argument, 100)
         if opaque
@@ -83,6 +86,17 @@ def test_unknown_argument_is_preserved_in_the_inventory():
     assert read_kernel_arguments(_module()[:-2]) is None
     assert read_kernel_arguments(_module()[:-4] + b"\0" * 4) is None
     assert read_kernel_arguments(_module()[:-4]) == {KERNEL: None}
+
+
+def test_no_alias_decoration_preserves_the_by_value_argument_layout():
+    old = read_kernel_arguments(_module(by_value=True, no_alias=True))
+    new = read_kernel_arguments(_module(by_value=True, no_alias=True, width=64))
+    assert old == {KERNEL: ["byval({i32})"]}
+    assert new == {KERNEL: ["byval({i64})"]}
+    assert read_kernel_arguments(_module(no_alias=True)) == {KERNEL: ["ptr64[7]"]}
+    (change,) = compare_sycl_kernels(_metadata(_row(old)), _metadata(_row(new)))
+    assert change.kind.value == KIND
+    assert change.symbol == KERNEL
 
 
 def _resource_argument_module(order, image_operands, sampler_operands=()):

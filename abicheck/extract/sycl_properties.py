@@ -269,7 +269,8 @@ def _finish_work_group(row: dict[str, Any]) -> None:
         row.pop(_WG_DIM, None)
         return
     sizes = row[_WG]
-    dims = row.get(_WG_DIM, [len(sizes)] if sizes is not None else None)
+    # Unit extents may be padding. The array alone does not establish rank.
+    dims = row.get(_WG_DIM)
     if (
         sizes is None
         or dims is None

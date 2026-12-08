@@ -124,7 +124,7 @@
     },
     {
       "path": "abicheck/buildsource/inline.py",
-      "baseline_lines": 1490,
+      "baseline_lines": 1480,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",

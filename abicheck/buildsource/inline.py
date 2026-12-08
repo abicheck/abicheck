@@ -1033,6 +1033,7 @@ def _run_inline_source_abi(
         run_source_replay,
         select_compile_units,
     )
+    from .sycl_source_coverage import source_replay_record
     from .sycl_source_replay import collect_sycl_device_replay
 
     if extractor == "hybrid":
@@ -1144,20 +1145,9 @@ def _run_inline_source_abi(
     failed = failed_unit_names(selected_units, diagnostics)
     if failed:
         surface.coverage["failed_compile_units"] = failed
-    parsed = int(surface.coverage.get("compile_units_parsed", 0) or 0)
-    selected = int(surface.coverage.get("compile_units_selected", 0) or 0)
-    extra = f", {elapsed:.2f}s"
-    if surface.coverage.get("scope_widened_to_full"):
-        extra += ", widened-to-full"
+
     extractors.append(
-        ExtractorRecord(
-            name=f"source_abi:{extractor}",
-            status="ok" if parsed else "partial",
-            detail=(
-                f"scope={scope}, {parsed}/{selected} TUs parsed, "
-                f"{len(diagnostics)} failures{extra}"
-            ),
-        )
+        source_replay_record(surface, extractor, scope, len(diagnostics), elapsed)
     )
     return surface, selected_units, l5_run
 

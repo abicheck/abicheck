@@ -7,7 +7,13 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from .fact_set import incomplete_families, surface_family_states
-from .model import CoverageStatus, DataLayer, LayerConfidence, LayerCoverage
+from .model import (
+    CoverageStatus,
+    DataLayer,
+    ExtractorRecord,
+    LayerConfidence,
+    LayerCoverage,
+)
 
 if TYPE_CHECKING:
     from .source_abi import SourceAbiSurface
@@ -49,6 +55,28 @@ def sycl_source_coverage_gaps(surface: SourceAbiSurface) -> list[str]:
     return [
         f"SYCL device {target} ({reason})" for target, reason in sorted(gaps.items())
     ]
+
+
+def source_replay_record(
+    surface: SourceAbiSurface, extractor: str, scope: str, failures: int, elapsed: float
+) -> ExtractorRecord:
+    """Summarize replay completeness across the host and selected device contexts."""
+    parsed = int(surface.coverage.get("compile_units_parsed", 0) or 0)
+    selected = int(surface.coverage.get("compile_units_selected", 0) or 0)
+    details = [
+        f"scope={scope}",
+        f"{parsed}/{selected} TUs parsed",
+        f"{failures} failures",
+    ]
+    details.append(f"{elapsed:.2f}s")
+    if surface.coverage.get("scope_widened_to_full"):
+        details.append("widened-to-full")
+    device_gaps = sycl_source_coverage_gaps(surface)
+    return ExtractorRecord(
+        name=f"source_abi:{extractor}",
+        status="ok" if parsed and not device_gaps else "partial",
+        detail=", ".join([*details, *device_gaps]),
+    )
 
 
 def with_sycl_source_coverage(
