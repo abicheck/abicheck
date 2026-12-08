@@ -13,6 +13,7 @@ read back here, and the number of ``os.replace`` attempts counted here.
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -77,3 +78,18 @@ def test_elsewhere_a_permission_error_is_raised_at_once(
     with pytest.raises(PermissionError):
         atomic_file.replace_file(tmp_path / "a", tmp_path / "b")
     assert len(calls) == 1
+
+
+def test_atomic_stream_discards_a_partially_encoded_file(tmp_path: Path) -> None:
+    dst = tmp_path / "observation.json"
+    dst.write_bytes(b"previous entry")
+
+    def chunks() -> Iterator[bytes]:
+        yield b"initial bytes"
+        raise ValueError("later value cannot be encoded")
+
+    with pytest.raises(ValueError, match="later value cannot be encoded"):
+        atomic_file.atomic_write_chunks(dst, chunks())
+
+    assert dst.read_bytes() == b"previous entry"
+    assert list(tmp_path.iterdir()) == [dst]

@@ -40,6 +40,7 @@ from ..model.vocabulary import (
     Visibility,
 )
 from .ast_cache_location import ast_cache_store
+from .json_stream import LazyItems, LazySequence
 from .semantic_ir_codec import semantic_ir_from_document, semantic_ir_to_document
 
 _CACHE_BACKEND = "header-observation-v1"
@@ -154,12 +155,29 @@ def _decode(value: Any) -> Any:
             raise ValueError("unknown header observation tag")
 
 
+def _encode_field(value: Any) -> Any:
+    """Encode collection rows on demand instead of building a second model."""
+    cls = type(value)
+    if cls is tuple:
+        return {"tuple": LazySequence(lambda: map(_encode, value))}
+    if cls is dict:
+        return {
+            "map": LazySequence(
+                lambda: ([_encode(key), _encode(item)] for key, item in value.items())
+            )
+        }
+    return _encode(value)
+
+
 def _encode_observation(observation: HeaderAstFields) -> dict[str, Any]:
     return {
-        "fields": {
-            name: _encode(getattr(observation, name)) for name in _OBSERVATION_FIELDS
-        },
-        "ir": semantic_ir_to_document(observation.semantic_ir, {}),
+        "fields": LazyItems(
+            _OBSERVATION_FIELDS,
+            lambda name: _encode_field(getattr(observation, name)),
+        ),
+        "ir": semantic_ir_to_document(
+            observation.semantic_ir, {}, stream_occurrences=True
+        ),
     }
 
 
@@ -187,8 +205,7 @@ def load_or_observe(
             store.evict(key)
     observation = observe()
     try:
-        encoded = _encode_observation(observation)
+        store.publish(key, _encode_observation(observation), (), compact=True)
     except (TypeError, ValueError):
         return observation
-    store.publish(key, encoded, ())
     return observation
