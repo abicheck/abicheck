@@ -164,7 +164,8 @@ join. The join then runs once per surface.
 inputs of the castxml/clang AST key, the dependency manifest, the public
 declaration scope, the parse class and an `observe()` version. The release
 public-surface pass and its member dumps read the same entry. A warm
-release with unchanged headers performs only `bind()`. Release and
+release with unchanged headers reuses the declarations and supplementary
+facts in that entry, then binds them for each member. Release and
 comparison requests publish observations they can reuse across members.
 A standalone dump can read an existing observation. On a miss it uses
 the observation for its single binding pass and leaves reuse of the

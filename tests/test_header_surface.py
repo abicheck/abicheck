@@ -27,6 +27,7 @@ from abicheck.extract.header_surface import (
     bind,
     observe,
     parse_class_of,
+    parse_header_ast_fields,
 )
 from abicheck.model import Function
 from abicheck.model.header_surface_inputs import (
@@ -37,6 +38,7 @@ from abicheck.model.header_surface_inputs import (
     HeaderLanguage,
 )
 from abicheck.model.identity import entity_id_for_function
+from abicheck.storage.header_ast_cache import ast_acquisition_scope
 
 
 class _Parser:
@@ -44,6 +46,7 @@ class _Parser:
 
     def __init__(self, *, is_cxx: bool = True) -> None:
         self._is_cxx = is_cxx
+        self._root: object | None = None
         self.export_lookups: dict[int, ExportLookup] = {}
 
     def parse_functions(self) -> list[Function]:
@@ -105,6 +108,32 @@ def test_bind_checks_one_declaration_against_each_export_table(
 def test_observe_requires_a_frontend_source() -> None:
     with pytest.raises(TypeError, match="observe"):
         observe(_Parser(), producer="castxml")
+
+
+def test_observation_without_a_disk_key_shares_only_the_same_ast() -> None:
+    first = _attached(NO_EXPORTS)
+    first._root = object()
+    same_ast = _attached(NO_EXPORTS)
+    same_ast._root = first._root
+    another = _attached(NO_EXPORTS)
+    another._root = object()
+    with ast_acquisition_scope():
+        initial = observe(first, producer="castxml")
+        assert observe(same_ast, producer="castxml").fields is initial.fields
+        assert observe(another, producer="castxml").fields is not initial.fields
+        member = parse_header_ast_fields(same_ast, producer="castxml")
+    assert member.functions == initial.fields.functions
+    assert member.functions[0] is not initial.fields.functions[0]
+
+
+@pytest.mark.parametrize("attached", [False, True])
+def test_standalone_parse_preserves_declarations_without_exports(
+    attached: bool,
+) -> None:
+    parser = _attached(NO_EXPORTS) if attached else _Parser()
+    fields = parse_header_ast_fields(parser, producer="castxml")
+    assert [function.mangled for function in fields.functions] == ["_Z1fv"]
+    assert fields.semantic_ir.occurrences
 
 
 _ITANIUM = ("_Z1fv", "__Z1gv")

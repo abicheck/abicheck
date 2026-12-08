@@ -14,11 +14,13 @@ and must not escape as an uncaught ``AttributeError``/``TypeError``.
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from abicheck.extract import cache_dep_manifest
 from abicheck.extract.headers.backend_protocol import HeaderParseRequest
 from abicheck.extract.headers.clang import enum_probe
 from abicheck.extract.headers.clang.context import _Decl
@@ -38,7 +40,13 @@ def _answer(value: int) -> list[dict[str, Any]]:
     return [{"kind": "ConstantExpr", "value": str(value), "inner": []}]
 
 
-def _run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dump: str) -> dict[str, str]:
+def _run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    dump: str | None,
+    *,
+    returncode: int = 0,
+) -> dict[str, str]:
     monkeypatch.setattr(
         enum_probe, "_resolve_clang_system_includes", lambda *a, **k: []
     )
@@ -52,10 +60,14 @@ def _run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dump: str) -> dict[str
         _Decl({"id": "0xB", "name": "B"}, (), str(header), "public"),
     ]
 
-    def run_ast(cmd: list[str], *, timeout: int, on_created: Any) -> None:
-        out = tmp_path / "ast.json"
-        out.write_text(dump, encoding="utf-8")
-        on_created(out)
+    def run_ast(
+        cmd: list[str], *, timeout: int, on_created: Any
+    ) -> subprocess.CompletedProcess[str]:
+        if dump is not None:
+            out = tmp_path / "ast.json"
+            out.write_text(dump, encoding="utf-8")
+            on_created(out)
+        return subprocess.CompletedProcess(cmd, returncode, "", "")
 
     request = HeaderParseRequest(headers=[header], extra_includes=[])
     return enum_probe.probe_enum_types(
@@ -102,3 +114,14 @@ def test_out_of_range_answer_is_not_a_representation(
 ) -> None:
     dump = json.dumps(_wrap(0, _answer(value)))
     assert _run(tmp_path, monkeypatch, dump) == {}
+
+
+@pytest.mark.parametrize(
+    ("dump", "returncode"), [(None, 0), (json.dumps(_wrap(0, _answer(1))), 1)]
+)
+def test_unavailable_evidence_makes_the_observation_uncacheable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dump: str | None, returncode: int
+) -> None:
+    with cache_dep_manifest.recording() as dependencies:
+        _run(tmp_path, monkeypatch, dump, returncode=returncode)
+    assert dependencies.manifest() is None

@@ -686,12 +686,8 @@ class ClangBackend:
             prune_dependency_decls=r.no_binary_evidence,
             is_cxx=resolved_force_cpp,
         )
-        prepared = False
 
         def prepare() -> None:
-            nonlocal prepared
-            if prepared:
-                return
             if resolved_force_cpp:
                 setattr(
                     parser,
@@ -706,7 +702,7 @@ class ClangBackend:
             )
             if parser.builtin_abi is None:
                 cache_dep_manifest.note_uncacheable()
-            if resolved_kind is None:
+            if resolved_kind is None:  # a DPC++ dump keeps these facts unset
                 parser.enum_underlying_types = probe_enum_types(
                     r,
                     parser._enums,
@@ -714,7 +710,6 @@ class ClangBackend:
                     force_cpp=resolved_force_cpp,
                     run_ast=self.runner,
                 )
-            if resolved_kind is None:  # a DPC++ dump keeps its facts unset
                 explicit = _explicit_instantiation_facts(
                     r,
                     ast_root,
@@ -723,9 +718,6 @@ class ClangBackend:
                     run_ast=self.runner,
                 )
                 _apply_explicit_instantiations(parser, explicit)
-                if explicit is None:
-                    cache_dep_manifest.note_uncacheable()
-            prepared = True
 
         abi = (
             exported_cxx_abi(r.exported_dynamic | r.exported_static)

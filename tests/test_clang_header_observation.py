@@ -29,11 +29,15 @@ from abicheck.dumper_clang_errors import run_clang_ast
 from abicheck.extract import header_surface
 from abicheck.extract.builtin_abi import BuiltinAbi
 from abicheck.extract.dependency_exclusion import dependency_exclusion_scope
+from abicheck.extract.extraction_limitations import EXTRACTION_LIMITATIONS_KEY
 from abicheck.extract.header_surface import observe, parse_header_ast_fields
 from abicheck.extract.headers.backend_protocol import HeaderParseRequest
 from abicheck.extract.headers.clang import backend as clang_backend
 from abicheck.extract.headers.clang.backend import ClangBackend
 from abicheck.extract.headers.clang.enum_probe import _PREFIX
+from abicheck.extract.headers.clang.explicit_instantiation import (
+    EXPLICIT_INSTANTIATION_GAP,
+)
 from abicheck.storage.ast_cache_location import backend_cache_dir
 from abicheck.storage.header_ast_cache import ast_acquisition_scope
 
@@ -200,9 +204,10 @@ def test_clang_observation_retries_an_unavailable_enum_probe(
 
     backend = ClangBackend(runner=run_with_unavailable_probe)
     with ast_acquisition_scope():
-        first, second, third = (
-            observe(backend.parse(request), producer=backend.name) for _ in range(3)
-        )
+        parser = backend.parse(request)
+        first = observe(parser, producer=backend.name)
+        second = observe(parser, producer=backend.name)
+        third = observe(backend.parse(request), producer=backend.name)
     assert first.fields.enums[0].underlying_type == "?"
     assert second.fields.enums[0].underlying_type != "?"
     assert third.fields is second.fields
@@ -211,3 +216,43 @@ def test_clang_observation_retries_an_unavailable_enum_probe(
         disk_hit = observe(backend.parse(request), producer=backend.name)
     assert disk_hit.fields.enums == second.fields.enums
     assert probes == 2
+
+
+def test_clang_observation_clears_an_explicit_instantiation_gap_after_retry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _isolate_ast_cache(monkeypatch, tmp_path)
+    _reset_ast_memo()
+    header = tmp_path / "api.hpp"
+    header.write_text(
+        "template <class T> T api(T value);\nextern template int api<int>(int);\n",
+        encoding="utf-8",
+    )
+    request = HeaderParseRequest(headers=[header], extra_includes=[], lang="c++")
+    text_passes = 0
+
+    def run_with_failed_text_pass(
+        cmd: list[str], **kwargs
+    ) -> subprocess.CompletedProcess[str]:
+        nonlocal text_passes
+        if "-ast-dump" in cmd:
+            text_passes += 1
+            if text_passes == 1:
+                return subprocess.CompletedProcess(cmd, 1, "", "")
+        return run_clang_ast(cmd, **kwargs)
+
+    backend = ClangBackend(runner=run_with_failed_text_pass)
+    parser = backend.parse(request)
+    unavailable = observe(parser, producer=backend.name)
+    recovered = observe(parser, producer=backend.name)
+    warm = observe(backend.parse(request), producer=backend.name)
+
+    def limitations(surface):
+        return (surface.fields.extraction_provenance or {}).get(
+            EXTRACTION_LIMITATIONS_KEY, ()
+        )
+
+    assert EXPLICIT_INSTANTIATION_GAP in limitations(unavailable)
+    assert EXPLICIT_INSTANTIATION_GAP not in limitations(recovered)
+    assert warm.fields == recovered.fields
+    assert text_passes == 2
