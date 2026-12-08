@@ -45,7 +45,8 @@ def qualify_header_function_changes(
     if not candidates or not (old.from_headers and new.from_headers):
         return
     if any(
-        snapshot_export_table_state(snap) is not ExportTableState.READ
+        (snap.elf is None and snap.pe is None and snap.macho is None)
+        or snapshot_export_table_state(snap) is not ExportTableState.READ
         for snap in (old, new)
     ):
         return
