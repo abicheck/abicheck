@@ -139,6 +139,7 @@ def observe(parser: object, *, producer: str) -> HeaderSurface:
                 parse_class,
                 *(tuple(getattr(parser, a, ())) for a in AST_SCOPE_ATTRIBUTES[1:]),
                 getattr(parser, "_target_triple", None),
+                tuple(getattr(parser, name) for name in rebinding.carried),
             )
         )
         fields = run_ast_acquisition(

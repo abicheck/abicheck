@@ -94,7 +94,7 @@
       "abicheck/extract/header_order_witness.py": "40a29ffe7ed3751f9bb8e3bbce7f49011569b9d1d0d99947641d9ba178982966",
       "abicheck/extract/header_parse_class.py": "da3f50e0b1348f6027ec1bc555d1cfd5135193adc1a83df3c62e63ec974c6825",
       "abicheck/extract/header_scan_memo.py": "56f79b5316354b938b08a5f29779c3aaf40481892d947784ec2adb48ab5e83fb",
-      "abicheck/extract/header_surface.py": "eaf9abaeecb41fe9e7316eecbfae2a4b9f92e73f1c45f8f5cc3287a0ddf78bb1",
+      "abicheck/extract/header_surface.py": "0a6b7a292f51d0941f3457f3b3fb358627cc042fbb78dbb65fc7292641602e28",
       "abicheck/extract/header_text.py": "b43a88d7bf1d2e601bb908c78f04cb07e552f9c59f03b678ecc85788b3d146e4",
       "abicheck/extract/headers/__init__.py": "70af0d3a16882783444077004b7a434a295505579fbbca219ce103f72074ad03",
       "abicheck/extract/headers/ast_config.py": "b395ba02ac0231081022293493b9979f4436c42cca284535f7148b2580dbcd7c",
@@ -297,9 +297,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "f71dd3f4e0abf7c63ba4eb13e4ca194edbd654cc38c5978d729649564c8c4704",
+    "fingerprint": "ad9363d25482e4fa3e2d30ebb27c472603963f24f032f512177d9d32a95e2aea",
     "generation": 138,
-    "reason": "ADR-097 D2 records CastXML call traits independently of exports and keys Clang joins by their effective language and target."
+    "reason": "Record CastXML header call traits and retain Clang probe evidence in the request observation key."
   },
   "resolver": {
     "files": {

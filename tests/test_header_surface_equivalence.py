@@ -348,6 +348,40 @@ def test_castxml_call_traits_do_not_require_an_exported_record_slot(
         assert record.trivial_for_calls is True
 
 
+@pytest.mark.integration
+@pytest.mark.skipif(not _HAVE_CLANG, reason="needs clang")
+def test_clang_observation_retries_an_unavailable_enum_probe(
+    tmp_path: Path, isolated_cache: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from abicheck.extract import cache_dep_manifest
+    from abicheck.extract.headers.clang import backend as clang_backend
+    from abicheck.storage.header_ast_cache import ast_acquisition_scope
+
+    header = tmp_path / "enum.h"
+    header.write_text("enum Mode { MODE_A, MODE_B = 4 };\n", encoding="utf-8")
+    backend = ClangBackend()
+    original = clang_backend.probe_enum_types
+    probes = 0
+
+    def fail_once(*args, **kwargs):
+        nonlocal probes
+        probes += 1
+        if probes == 1:
+            cache_dep_manifest.note_uncacheable()
+            return {}
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(clang_backend, "probe_enum_types", fail_once)
+    with ast_acquisition_scope():
+        first, second, third = (
+            observe(_parse(backend, header, "c", ExportTable()), producer=backend.name)
+            for _ in range(3)
+        )
+    assert first.fields.enums[0].underlying_type == "?"
+    assert second.fields.enums[0].underlying_type != "?"
+    assert third.fields is second.fields
+
+
 def _catalog_headers() -> list[Path]:
     return sorted((_REPO / "catalog" / "cases").glob("*/v[12].h"))
 
