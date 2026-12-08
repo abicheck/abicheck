@@ -275,7 +275,7 @@
       "abicheck/extract/sycl_runtime_versions.py": "33627d1269b241a9d55f9f177e501bd9ce066697202ab38ed8b4c0db2a3a89b2",
       "abicheck/extract/sycl_spirv_arguments.py": "138506487052f1ca98087c96de40be368b7cc2d5a93b6727ccdb22349408117b",
       "abicheck/extract/sycl_spirv_local_memory.py": "dfa380176ba81f6a667c9f8cb92aa372fbc3ebd7a1679e74254661fa397f9518",
-      "abicheck/extract/sycl_spirv_specialization.py": "008561cff5e58a3a80e174f04791d8251cf6bf1e541bf2962278104789a5ae7f",
+      "abicheck/extract/sycl_spirv_specialization.py": "8b39b283e729a6ca72e5bf851b28b332a7c4530281be3dce4489d5750222fe38",
       "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
@@ -304,9 +304,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "1fbb765839753c7d5df554ff2fbb73ec8cec5536f70d552376fbab209a882154",
+    "fingerprint": "d926de4b16469274463520ea7905e4740c1440b4e0e00e4298f9484c6f92fd9c",
     "generation": 139,
-    "reason": "Extract image-level SYCL specialization member defaults and persist their byte offsets"
+    "reason": "Bound runtime SYCL vector specialization indices from SPIR-V masks"
   },
   "resolver": {
     "files": {

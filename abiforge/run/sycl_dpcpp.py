@@ -1963,10 +1963,12 @@ void reduce(queue &q, float *p) {
     }
 
 
-def _vector_specialization_sibling(declaration: str, lane: str) -> str:
+def _vector_specialization_sibling(
+    declaration: str, lane: str, defaults: tuple[int, ...] = (4, 7)
+) -> str:
     return (
         '#include <sycl/sycl.hpp>\n#include "api.h"\n'
-        + declaration.format(4, 7)
+        + declaration.format(*defaults)
         + """class sibling_default_kernel;
 void sibling_default(sycl::queue &q, float *p) {
   q.single_task<sibling_default_kernel>([=](sycl::kernel_handler h) {
@@ -2219,6 +2221,41 @@ def _vector_specialization_edits() -> tuple[SyclEdit, ...]:
             )
         },
     )
+    four_lane_declaration = _VECTOR_SPECIALIZATION.replace(
+        "ext_vector_type(2)", "ext_vector_type(4)"
+    ).replace("{}, {}", "{}, {}, {}, {}")
+
+    def masked_fields(second: int, third: int) -> dict[str, str]:
+        return {
+            **_vector_specialization_fields(1, second, runtime_index=True),
+            "globals": four_lane_declaration.format(1, second, third, 11),
+        }
+
+    masked = replace(
+        dynamic,
+        name="same_image_masked_spec_constant_member_default_changed",
+        old=masked_fields(3, 7),
+        new=masked_fields(5, 7),
+        why="the runtime index mask allows the client to observe the changed lane",
+        image_changes=selected.image_changes,
+        extra_sources={
+            "sibling.cpp": _vector_specialization_sibling(
+                four_lane_declaration, "0", (4, 7, 9, 12)
+            ),
+        },
+    )
+    masked_unused = replace(
+        masked,
+        name="same_image_masked_out_spec_constant_default_changed",
+        new=masked_fields(3, 9),
+        why="the runtime index mask prevents either kernel from reading the changed lane",
+        expected=unused.expected,
+        verdict_min=unused.verdict_min,
+        verdict_max=unused.verdict_max,
+        consumer=unused.consumer,
+        consumer_error=unused.consumer_error,
+        image_changes=unused.image_changes,
+    )
     stored = replace(
         selected,
         name="same_image_stored_spec_constant_member_default_changed",
@@ -2298,6 +2335,8 @@ def _vector_specialization_edits() -> tuple[SyclEdit, ...]:
         selected,
         unused,
         dynamic,
+        masked,
+        masked_unused,
         stored,
         unused_stored,
         conditional,

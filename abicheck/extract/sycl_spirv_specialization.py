@@ -34,8 +34,10 @@ _EXT_INST_IMPORT, _EXT_INST = 11, 12
 _EXT_INST_WITH_FORWARD_REFS = 4433
 _CALL, _STORE, _COPY_OBJECT, _LABEL, _RETURN_VALUE = 57, 62, 83, 248, 254
 _VECTOR_EXTRACT_DYNAMIC, _COMPOSITE_EXTRACT = 77, 81
+_BITWISE_AND = 199
 _PHI = 245
 _MAX_PHI_ORIGINS = 8
+_MAX_VECTOR_LANES = 16  # OpenCL SPIR-V Vector16 capability.
 _ENQUEUE_KERNEL = 292
 _ALIAS_DECLARATIONS = {5911, 5912, 5913}  # Intel alias domain, scope, and scope list
 _SCALAR_CONVERSIONS = frozenset(range(109, 117)) | {
@@ -88,6 +90,7 @@ class _SpecializationValues:
     composite_types: dict[int, int]
     memory_types: LocalMemoryTypes
     merges: dict[int, tuple[int, ...]]
+    integer_masks: dict[int, int]
 
     def element(self, value: int, indices: tuple[int, ...]) -> int | None:
         for index in indices:
@@ -118,6 +121,7 @@ def _specialization_results(
     composite_types: dict[int, int] = {}
     memory_types = LocalMemoryTypes()
     merges: dict[int, tuple[int, ...]] = {}
+    bitwise_operands: dict[int, tuple[int, int]] = {}
     for op, start, end in _instructions(data, order):
         count = (end - start) // 4
         if op == _DECORATE and count == 3:
@@ -168,6 +172,11 @@ def _specialization_results(
                     words = struct.unpack_from(f"{order}{count - 2}I", data, start + 8)
                     number = sum(word << (32 * i) for i, word in enumerate(words))
                     integer_literals[result] = number & ((1 << width) - 1)
+        elif op == _BITWISE_AND and count == 4:
+            _, result, lhs, rhs = struct.unpack_from(order + "IIII", data, start)
+            if result in bitwise_operands:
+                return None
+            bitwise_operands[result] = (lhs, rhs)
         elif op in LOCAL_MEMORY_TYPE_OPS:
             memory_types.observe(
                 op, struct.unpack_from(f"{order}{count}I", data, start)
@@ -184,14 +193,15 @@ def _specialization_results(
         or not merges.keys().isdisjoint(
             scalars | composites.keys() | projections.keys()
         )
-        or not integer_literals.keys().isdisjoint(
+        or not integer_literals.keys().isdisjoint(bitwise_operands)
+        or not (integer_literals.keys() | bitwise_operands.keys()).isdisjoint(
             scalars | composites.keys() | projections.keys() | merges.keys()
         )
     ):
         return None
     leaves = {result: {spec_id} for result, spec_id in results.items()}
     values = _SpecializationValues(
-        leaves, composites, integer_literals, composite_types, memory_types, {}
+        leaves, composites, integer_literals, composite_types, memory_types, {}, {}
     )
     derived = composites.keys() | projections.keys()
     graph = TopologicalSorter(
@@ -230,6 +240,12 @@ def _specialization_results(
         for result, origins in merges.items()
         if (tracked := tuple(origin for origin in origins if origin in leaves))
     )
+    for result, operands in bitwise_operands.items():
+        for operand in operands:
+            mask = integer_literals.get(operand)
+            if mask is not None and mask < _MAX_VECTOR_LANES:
+                values.integer_masks[result] = mask
+                break
     return values
 
 
@@ -263,6 +279,30 @@ def _record_projection(
             active.unknown.add(origin)
         elif member in values.leaves:
             active.values.add(member)
+
+
+def _record_dynamic_projection(
+    active: _FunctionUses, values: _SpecializationValues, source: int, index: int
+) -> None:
+    if index in values.leaves:
+        active.values.add(index)
+    if (literal := values.integer_literals.get(index)) is not None:
+        _record_projection(active, values, source, (literal,))
+        return
+    mask = values.integer_masks.get(index)
+    for origin in values.merges.get(source, (source,)):
+        if origin not in values.leaves:
+            continue
+        parts = values.composites.get(origin, ())
+        if mask is None or mask >= len(parts):
+            active.values.add(origin)
+            continue
+        # Bitwise AND allows only indices whose set bits are in the mask.
+        active.values.update(
+            parts[lane]
+            for lane in range(mask + 1)
+            if lane & mask == lane and parts[lane] in values.leaves
+        )
 
 
 def _local_storage_values(
@@ -397,15 +437,7 @@ def _module_uses(
             if op == _VECTOR_EXTRACT_DYNAMIC:
                 if len(args) != 4:
                     return None
-                source, index = args[2:]
-                if index in ids:
-                    active.values.add(index)
-                if (literal := values.integer_literals.get(index)) is None:
-                    active.values.update(
-                        ids.intersection(values.merges.get(source, (source,)))
-                    )
-                else:
-                    _record_projection(active, values, source, (literal,))
+                _record_dynamic_projection(active, values, args[2], args[3])
                 continue
             uses = ids.intersection(_value_operands(op, args))
             if deferred is not None:

@@ -473,6 +473,68 @@ def test_vector_uses_include_only_specialization_origins(
     assert read_specialization_uses(data, {0, 1}) == {"K": leaves}
 
 
+@pytest.mark.parametrize("order", ["<", ">"])
+@pytest.mark.parametrize(
+    ("mask", "reverse", "specialize_index", "leaves"),
+    [
+        (0, False, False, {0}),
+        (1, False, False, {0, 1}),
+        (2, True, False, {0, 2}),
+        (2, False, True, {0, 2, 4}),
+        (4, False, False, {0, 1, 2, 3}),
+        (None, False, False, {0, 1, 2, 3}),
+    ],
+)
+def test_vector_extract_uses_only_lanes_allowed_by_integer_mask(
+    mask, reverse, specialize_index, leaves, order
+):
+    def inst(op, *operands):
+        return (((len(operands) + 1) << 16) | op, *operands)
+
+    index = 16 if specialize_index else 22
+    other = 23 if mask is None else 17
+    operands = (other, index) if reverse else (index, other)
+    words = (
+        0x07230203,
+        0x00010000,
+        0,
+        27,
+        0,
+        *inst(14, 2, 2),
+        *inst(15, 6, 20, ord("K")),
+        *inst(71, 10, 1, 0),
+        *inst(71, 11, 1, 1),
+        *inst(71, 12, 1, 2),
+        *inst(71, 13, 1, 3),
+        *(inst(71, 16, 1, 4) if specialize_index else ()),
+        *inst(19, 1),
+        *inst(21, 2, 32, 0),
+        *inst(23, 3, 2, 4),
+        *inst(32, 4, 5, 2),
+        *inst(33, 5, 1, 4, 2, 2),
+        *inst(50, 2, 10, 0),
+        *inst(50, 2, 11, 1),
+        *inst(50, 2, 12, 2),
+        *inst(50, 2, 13, 3),
+        *inst(51, 3, 14, 10, 11, 12, 13),
+        *(inst(50, 2, 16, 0) if specialize_index else ()),
+        *(inst(43, 2, 17, mask) if mask is not None else ()),
+        *inst(54, 1, 20, 0, 5),
+        *inst(55, 4, 21),
+        *inst(55, 2, 22),
+        *inst(55, 2, 23),
+        *inst(248, 24),
+        *inst(199, 2, 25, *operands),
+        *inst(77, 2, 26, 14, 25),
+        *inst(62, 21, 26),
+        *inst(253),
+        *inst(56),
+    )
+    spec_ids = {0, 1, 2, 3, 4} if specialize_index else {0, 1, 2, 3}
+    data = struct.pack(f"{order}{len(words)}I", *words)
+    assert read_specialization_uses(data, spec_ids) == {"K": leaves}
+
+
 def _locally_stored_specialization_module(case, order):
     def inst(op, *operands):
         return (((len(operands) + 1) << 16) | op, *operands)
