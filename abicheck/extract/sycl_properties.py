@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import struct
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Set
 from dataclasses import dataclass
 from typing import Any
 
@@ -187,6 +187,16 @@ class _LocalSpecialization:
     name: str
     layout: _SpecializationLayout
     default: str | None
+
+    def member_defaults(self, used_ids: Set[int]) -> list[SyclSpecMemberDefault]:
+        value = self.default
+        if value is None or len(self.layout.members) < 2:
+            return []
+        return [
+            {"offset": offset, "value": value[2 * offset : 2 * (offset + width)]}
+            for spec_id, offset, width in self.layout.members
+            if spec_id in used_ids
+        ]
 
 
 def _defaults(
@@ -388,15 +398,8 @@ def _kernel_specializations(
         if complete:
             defaults[kernel] = complete
         for item in unique:
-            if item.default is not None and len(item.layout.members) > 1:
-                members.setdefault(kernel, {})[item.name] = [
-                    {
-                        "offset": offset,
-                        "value": item.default[2 * offset : 2 * (offset + width)],
-                    }
-                    for spec_id, offset, width in item.layout.members
-                    if spec_id in used
-                ]
+            if records := item.member_defaults(used):
+                members.setdefault(kernel, {})[item.name] = records
     return sizes, defaults, members
 
 
@@ -536,9 +539,15 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
                     blob = data[8:] if data else None
         local_constants = {}
         if order:
-            row["spec_defaults"], constants = _defaults(blob, order)
+            defaults, constants = _defaults(blob, order)
+            row["spec_defaults"] = defaults
             if spec_constants_read:
                 local_constants = _duplicate_specializations(constants)
+                for item in constants:
+                    if defaults[item.name] is not None and (
+                        members := item.member_defaults(item.layout.ids)
+                    ):
+                        row.setdefault("spec_default_members", {})[item.name] = members
         _finish_work_group(row)
         # Set on a read image: [] is "exports nothing" (a static build, or
         # every SYCL_EXTERNAL gone), absent is "not read" (a failed read).

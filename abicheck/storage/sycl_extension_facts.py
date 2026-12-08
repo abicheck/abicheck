@@ -21,6 +21,7 @@ __all__ = [
     "ELF_SYCL_KERNEL_SPEC_DEFAULT_MEMBERS",
     "ELF_SYCL_KERNEL_SPEC_DEFAULTS",
     "ELF_SYCL_KERNEL_SPEC_SIZES",
+    "ELF_SYCL_SPEC_DEFAULT_MEMBERS",
     "apply_sycl_elf_facts",
     "merge_device_exports",
     "split_device_exports",
@@ -219,6 +220,35 @@ def _kernel_spec_default_members_codec(
     return _kernel_spec_records(value, _valid_default_members, "default members")
 
 
+def _spec_default_members_codec(
+    value: Any,
+) -> list[dict[str, list[SyclSpecMemberDefault]] | None]:
+    if not isinstance(value, list) or not all(
+        row is None
+        or (
+            isinstance(row, dict)
+            and all(
+                isinstance(name, str) and _valid_default_members(members)
+                for name, members in row.items()
+            )
+        )
+        for row in value
+    ):
+        raise ValueError("invalid image-level SYCL specialization default members")
+    return value
+
+
+ELF_SYCL_SPEC_DEFAULT_MEMBERS = ExtensionFact(
+    name="abicheck.elf_sycl_spec_default_members",
+    section="binary",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="image-level specialization member defaults not resolved",
+    owner="ADR-062",
+    encode=_spec_default_members_codec,
+    decode=_spec_default_members_codec,
+)
+
+
 ELF_SYCL_KERNEL_SPEC_DEFAULT_MEMBERS = ExtensionFact(
     name="abicheck.elf_sycl_kernel_spec_default_members",
     section="binary",
@@ -364,6 +394,7 @@ ELF_SYCL_FACTS = (
     ELF_SYCL_KERNEL_SPEC_DEFAULT_MEMBERS,
     ELF_SYCL_KERNEL_SPEC_DEFAULTS,
     ELF_SYCL_KERNEL_SPEC_SIZES,
+    ELF_SYCL_SPEC_DEFAULT_MEMBERS,
 )
 
 
@@ -385,5 +416,10 @@ _KERNEL_IMAGE_FACTS = (
         "kernel_spec_default_members",
         ELF_SYCL_KERNEL_SPEC_DEFAULT_MEMBERS,
         "kernel specialization member defaults",
+    ),
+    (
+        "spec_default_members",
+        ELF_SYCL_SPEC_DEFAULT_MEMBERS,
+        "image specialization member defaults",
     ),
 )

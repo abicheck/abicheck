@@ -711,6 +711,71 @@ def test_stored_kernel_spec_sizes_need_a_unique_registered_image(
     )
 
 
+@pytest.mark.parametrize("case", ["members", "legacy", "padding", "disagreement"])
+def test_stored_image_defaults_require_agreed_member_boundaries(tmp_path, case):
+    old_default = "010000000000000003000000"
+    new_default = (
+        "05000000ff00000007000000"
+        if case == "padding"
+        else ("050000000000000007000000")
+    )
+
+    def stored(side, default, *, legacy=False, disagreement=False):
+        row = {
+            **_row({KERNEL: []}),
+            "spec_constants": {"s": 12},
+            "spec_defaults": {"s": default},
+        }
+        if not legacy:
+            row["spec_default_members"] = {
+                "s": [
+                    {"offset": 0, "value": default[:8]},
+                    {"offset": 8, "value": default[16:]},
+                ]
+            }
+        image_rows = [row]
+        if disagreement:
+            image_rows.append(
+                {
+                    **row,
+                    "spec_default_members": {
+                        "s": [
+                            {"offset": 0, "value": default[:4]},
+                            {"offset": 8, "value": default[16:]},
+                        ]
+                    },
+                }
+            )
+        binary = AbiSnapshot(library="lib.so", version=side)
+        binary.elf = _metadata(*image_rows)
+        path = tmp_path / f"{side}.json"
+        save_snapshot(binary, path)
+        evidence = load_snapshot(path).elf
+        assert evidence is not None
+        for saved, original in zip(
+            evidence.sycl_kernel_requirements, image_rows, strict=True
+        ):
+            assert saved.get("spec_default_members") == original.get(
+                "spec_default_members"
+            )
+        return evidence
+
+    old = stored("old", old_default, legacy=case == "legacy")
+    new = stored("new", new_default, disagreement=case == "disagreement")
+    observed = [
+        (c.field_name, c.old_value, c.new_value)
+        for c in compare_sycl_kernels(old, new)
+        if c.kind.value == "sycl_spec_constant_default_changed"
+    ]
+    if case == "members":
+        assert observed == [
+            ("byte offset 0", "0x01000000", "0x05000000"),
+            ("byte offset 8", "0x03000000", "0x07000000"),
+        ]
+    else:
+        assert observed == [(None, "0x" + old_default, "0x" + new_default)]
+
+
 @pytest.mark.parametrize(
     ("old_full", "new_full", "offset", "value", "size", "alternate", "scope"),
     [

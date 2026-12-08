@@ -77,7 +77,15 @@ BASE = {
         # One {id, offset, size} triple per 4-byte element, summed back.
         (
             {"spec": {"_ZL1s": 12}},
-            {"spec_constants": {"_ZL1s": 12}, "spec_defaults": {"_ZL1s": "00" * 12}},
+            {
+                "spec_constants": {"_ZL1s": 12},
+                "spec_defaults": {"_ZL1s": "00" * 12},
+                "spec_default_members": {
+                    "_ZL1s": [
+                        {"offset": offset, "value": "00000000"} for offset in (0, 4, 8)
+                    ]
+                },
+            },
         ),
         # Defaults are recovered per constant, in element-id order.
         (
@@ -88,6 +96,12 @@ BASE = {
             {
                 "spec_constants": {"_ZL1a": 4, "_ZL1b": 8},
                 "spec_defaults": {"_ZL1a": "07000000", "_ZL1b": "0000000000010000"},
+                "spec_default_members": {
+                    "_ZL1b": [
+                        {"offset": 0, "value": "00000000"},
+                        {"offset": 4, "value": "00010000"},
+                    ]
+                },
             },
         ),
         ({"exports": ("_Z1z", "_Z1a")}, {"exported_symbols": ["_Z1a", "_Z1z"]}),

@@ -1230,9 +1230,9 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
                 {
                     (
                         "_ZN12_GLOBAL__N_115private_defaultE",
-                        "",
-                        "0x0100000003000000",
-                        "0x0100000005000000",
+                        "byte offset 4",
+                        "0x03000000",
+                        "0x05000000",
                     )
                 }
             ),

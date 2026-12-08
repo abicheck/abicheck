@@ -271,7 +271,7 @@
       "abicheck/extract/sycl_images.py": "aea791654208e593b692a8f46687042c60307867cce97f94a0ed76681708b52e",
       "abicheck/extract/sycl_offload_binary.py": "1ec20ada4f0c970b6119eb6b543e83176b7a02e0d3d330a13f96b735ebc8b9fb",
       "abicheck/extract/sycl_opencl_cpu_arguments.py": "f53ed3f5f2c334e9a3bec7ba679ac0f7ae61153ef241ea96d7e3454243f9aebe",
-      "abicheck/extract/sycl_properties.py": "60b00c1e051aa71f84fa3d61f46d9a4b6ebcb491c40651764e65c4ca41f7ef34",
+      "abicheck/extract/sycl_properties.py": "da1c4a948bfc6eb1045e9783967f8f3a25a8c150c23057505a44d5dd3b5b903c",
       "abicheck/extract/sycl_runtime_versions.py": "33627d1269b241a9d55f9f177e501bd9ce066697202ab38ed8b4c0db2a3a89b2",
       "abicheck/extract/sycl_spirv_arguments.py": "138506487052f1ca98087c96de40be368b7cc2d5a93b6727ccdb22349408117b",
       "abicheck/extract/sycl_spirv_local_memory.py": "dfa380176ba81f6a667c9f8cb92aa372fbc3ebd7a1679e74254661fa397f9518",
@@ -304,9 +304,9 @@
       "abicheck/workflows/dump/native.py": "8e1c0005a54d645541297dbdae76a7fa9641abaa1ffc54c565b5a917a41f6bb2",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "3da961fd8ec586b5bb889f48a4e003588650ad44b735a34a50e5142eb43199f0",
+    "fingerprint": "1fbb765839753c7d5df554ff2fbb73ec8cec5536f70d552376fbab209a882154",
     "generation": 139,
-    "reason": "Extract SYCL device and nominal header facts after the shipped CastXML header migration"
+    "reason": "Extract image-level SYCL specialization member defaults and persist their byte offsets"
   },
   "resolver": {
     "files": {

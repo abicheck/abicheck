@@ -9,12 +9,14 @@ requirements. Legacy snapshots can carry only the kernel names and requirements.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from typing import Any
 
 from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.elf_facts import ElfMetadata
+from .sycl_specialization_defaults import aggregate_default_changes, default_change
 
 _WG = "reqd_work_group_size"
 _WG_DIM = "work_group_num_dim"
@@ -339,26 +341,6 @@ def _default_pairs(
     ]
 
 
-def _default_change(
-    name: str, old: str | None, new: str | None, scope: str | None
-) -> Change | None:
-    if old is None or new is None or old == new or len(old) != len(new):
-        return None
-    return make_change(
-        ChangeKind.SYCL_SPEC_CONSTANT_DEFAULT_CHANGED,
-        symbol=name,
-        field_name=scope,
-        old="0x" + old,
-        new="0x" + new,
-        description=(
-            f"SYCL specialization constant {name} default changed from "
-            f"0x{old} to 0x{new} on {scope}."
-            if scope is not None
-            else None
-        ),
-    )
-
-
 _DefaultImages = dict[tuple[str, ...] | None, list[dict[str, Any]]]
 
 
@@ -462,13 +444,16 @@ def _compare_image_defaults(
             if not any(_nameable(kernel) for kernel in kernels):
                 continue
             scope = f"{', '.join(kernels)} on {target}"
-            if change := _default_change(
-                name,
-                _agreed_default(left[kernels], name),
-                _agreed_default(right[kernels], name),
-                scope,
-            ):
-                changes.append(change)
+            changes.extend(
+                aggregate_default_changes(
+                    name,
+                    _agreed_default(left[kernels], name),
+                    _agreed_default(right[kernels], name),
+                    scope,
+                    left[kernels],
+                    right[kernels],
+                )
+            )
         old_kernels = _kernel_scoped_default_rows(left, name)
         new_kernels = _kernel_scoped_default_rows(right, name)
         for kernel in sorted(old_kernels.keys() & new_kernels.keys()):
@@ -477,7 +462,7 @@ def _compare_image_defaults(
             n = new_row.get("kernel_spec_defaults", {}).get(kernel, {}).get(name)
             scope = f"{kernel} on {target}"
             if o is not None and n is not None:
-                if change := _default_change(name, o, n, scope):
+                if change := default_change(name, o, n, scope):
                     changes.append(change)
                 continue
             key = (name, target, kernel)
@@ -485,7 +470,7 @@ def _compare_image_defaults(
                 old_members = _default_members(old_row, kernel, name, size)
                 new_members = _default_members(new_row, kernel, name, size)
                 for span in sorted(old_members.keys() & new_members.keys()):
-                    if change := _default_change(
+                    if change := default_change(
                         name,
                         old_members[span],
                         new_members[span],
@@ -493,6 +478,17 @@ def _compare_image_defaults(
                     ):
                         changes.append(change)
     return changes
+
+
+def _default_rows(
+    rows: list[dict[str, Any]], name: str, target: str | None
+) -> Iterable[dict[str, Any]]:
+    return (
+        row
+        for row in rows
+        if name in (row.get("spec_defaults") or {})
+        and (target is None or _launch_target(row) == target)
+    )
 
 
 def _compare_defaults(
@@ -511,8 +507,17 @@ def _compare_defaults(
         for target, o, n in _default_pairs(before[name], after[name]):
             if target is not None and (o is None or n is None):
                 unresolved.add((name, target))
-            elif change := _default_change(name, o, n, target):
-                changes.append(change)
+            else:
+                changes.extend(
+                    aggregate_default_changes(
+                        name,
+                        o,
+                        n,
+                        target,
+                        _default_rows(old, name, target),
+                        _default_rows(new, name, target),
+                    )
+                )
     changes.extend(_compare_image_defaults(old, new, unresolved))
     return changes
 
