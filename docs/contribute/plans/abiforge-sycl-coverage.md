@@ -723,6 +723,12 @@ product IP version. A body-only control preserves the input widths. The
 compressed variant runs under the new offload driver. These checks use
 compiled native images and the existing comparison pipeline.
 
+An unread kernel argument signature is reported in the assurance and
+coverage notes for the recorded image target. Stored comparisons keep
+checking readable signatures on the other targets. A CUDA archive with
+unread argument evidence for `sm_80` still reports the parameter width
+change for `sm_90`.
+
 The CUDA campaign builds fatbinaries for `sm_80`, `sm_90` and `sm_90a`
 with DPC++ and CUDA 13.2 offline tools. NVIDIA's `cuobjdump` confirms that
 widening the second argument from 4 to 8 bytes preserves its offset on both

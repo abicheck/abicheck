@@ -6,6 +6,7 @@ import struct
 
 import pytest
 
+from abicheck.checker import compare
 from abicheck.compare.sycl_kernels import compare_sycl_kernels
 from abicheck.extract.sycl_properties import (
     _kernel_specializations,
@@ -190,6 +191,39 @@ def test_stored_kernel_argument_abi_remains_comparable(tmp_path):
         (c.kind.value, c.symbol, c.field_name, c.old_value, c.new_value)
         for c in compare_sycl_kernels(old, new)
     ] == [(KIND, KERNEL, "spir64", "(i32)", "(i64)")]
+
+
+@pytest.mark.parametrize("image_unreadable", [False, True], ids=["signature", "image"])
+def test_unread_kernel_signature_is_reported_alongside_a_readable_target_edit(
+    tmp_path, image_unreadable
+):
+    def saved(side, spirv, aot):
+        snapshot = AbiSnapshot(
+            library="lib.so",
+            version=side,
+            elf=_metadata(_row(spirv), _row(aot, target="spir64_x86_64")),
+        )
+        path = tmp_path / f"{side}.json"
+        save_snapshot(snapshot, path)
+        return load_snapshot(path)
+
+    original = read_kernel_arguments(_module())
+    old = saved("old", original, original)
+    new = saved(
+        "new",
+        None if image_unreadable else read_kernel_arguments(_module(opaque=True)),
+        read_kernel_arguments(_module(width=64)),
+    )
+    result = compare(old, new)
+    assert [
+        (change.symbol, change.field_name, change.old_value, change.new_value)
+        for change in result.changes
+        if change.kind.value == KIND
+    ] == [(KERNEL, "spir64_x86_64", "(i32)", "(i64)")]
+    assert (
+        f"SYCL kernel argument signatures unavailable on the new side (spir64: {KERNEL})"
+        in result.coverage_warnings
+    )
 
 
 def _specialization_module(
