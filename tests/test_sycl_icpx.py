@@ -175,3 +175,30 @@ def test_new_driver_object_targets_are_read(tmp_path):
     kinds = {c.kind.value for c in compare(snaps["old"], snaps["new"]).changes}
     assert "sycl_image_target_removed" in kinds
     assert "sycl_image_coverage_unknown" not in kinds
+
+    # Preserve the compiled host object and make the actual device container
+    # advertise a length larger than the bytes available in its ELF section.
+    healthy = tmp_path / "new.o"
+    with healthy.open("rb") as stream:
+        container = ELFFile(stream).get_section_by_name(".llvm.offloading")
+        assert container is not None
+        size_field = container["sh_offset"] + 8
+        excessive_size = container["sh_size"] + 1
+    broken = tmp_path / "unreadable_offload.o"
+    contents = bytearray(healthy.read_bytes())
+    contents[size_field : size_field + 8] = excessive_size.to_bytes(8, "little")
+    broken.write_bytes(contents)
+
+    changes = compare(snaps["old"], dump(broken, [])).changes
+    findings = [
+        (c.kind.value, c.symbol) for c in changes if c.kind.value.startswith("sycl_")
+    ]
+    expected = [("sycl_image_coverage_unknown", "sycl::images")]
+    record(
+        ICPX,
+        "unreadable_compiled_offload_object",
+        expected=[kind for kind, _ in expected],
+        kinds=[kind for kind, _ in findings],
+        passed=findings == expected,
+    )
+    assert findings == expected

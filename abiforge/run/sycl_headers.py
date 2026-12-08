@@ -281,8 +281,82 @@ _VECTOR_BUILTIN_EDITS = (
 )
 
 
+_RUNTIME_INTERFACE_EDITS = (
+    SyclHeaderEdit(
+        "platform_device_type_filter_withdrawn",
+        "devices_on",
+        """template <class Platform, class Type>
+inline auto devices_on(const Platform &platform, Type type) {
+    return platform.get_devices(type);
+}
+""",
+        """template <class Platform>
+inline auto devices_on(const Platform &platform) {
+    return platform.get_devices();
+}
+""",
+        """
+std::vector<sycl::device> query_cpu_devices(const sycl::platform &platform) {
+    return devices_on(platform, sycl::info::device_type::cpu);
+}
+""",
+        (_PARAMS,),
+        ("devices_on(platform, sycl::info::device_type::cpu)", "devices_on(platform)"),
+    ),
+    SyclHeaderEdit(
+        "callback_device_selector_withdrawn",
+        "select_device",
+        """template <class Device, class Selector>
+inline Device select_device(Selector selector) {
+    return Device(selector);
+}
+""",
+        """template <class Device>
+inline Device select_device() {
+    return Device();
+}
+""",
+        """
+sycl::device choose_cpu() {
+    auto cpu_score = [](const sycl::device &candidate) {
+        return candidate.is_cpu() ? 1 : -1;
+    };
+    return select_device<sycl::device>(cpu_score);
+}
+""",
+        (_PARAMS,),
+        ("select_device<sycl::device>(cpu_score)", "select_device<sycl::device>()"),
+    ),
+    SyclHeaderEdit(
+        "context_async_handler_withdrawn",
+        "make_context",
+        """template <class Context, class Devices, class AsyncHandler>
+inline Context make_context(const Devices &devices, AsyncHandler notify) {
+    return Context(devices, notify);
+}
+""",
+        """template <class Context, class Devices>
+inline Context make_context(const Devices &devices) {
+    return Context(devices);
+}
+""",
+        """
+sycl::context context_for(const std::vector<sycl::device> &devices) {
+    auto notify = [](sycl::exception_list) {};
+    return make_context<sycl::context>(devices, notify);
+}
+""",
+        (_PARAMS,),
+        (
+            "make_context<sycl::context>(devices, notify)",
+            "make_context<sycl::context>(devices)",
+        ),
+    ),
+)
+
 HEADER_EDITS = (
     *_VECTOR_BUILTIN_EDITS,
+    *_RUNTIME_INTERFACE_EDITS,
     SyclHeaderEdit(
         "reduction_identity_required",
         "make_reduction",
@@ -896,6 +970,7 @@ ACPP_HEADER_EDITS = (
         if edit.name in _ACPP_DEVICE_INTERFACES
     )
     + _PORTABLE_VECTOR_BUILTIN_EDITS
+    + _RUNTIME_INTERFACE_EDITS
 )
 
 

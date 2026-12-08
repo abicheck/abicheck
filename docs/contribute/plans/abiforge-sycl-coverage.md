@@ -18,7 +18,7 @@ edits, acpp for the AdaptiveCpp edits of `run/sycl_acpp.py`;
 `ABICHECK_SYCL_TOOLCHAIN` selects), the tests carry the registered `sycl`
 marker, and every judged edit is a `sycl`-tier coverage cell, so
 `verified_floor["sycl"]` holds the kinds real builds verified and
-`scripts/run_sycl_lane.py` fails CI when one drops. The floor covers 13 of
+`scripts/run_sycl_lane.py` fails CI when one drops. The floor covers 14 of
 the 22 SYCL-specific kinds, plus generic C++ and source findings exercised
 by SYCL clients.
 
@@ -26,7 +26,7 @@ by SYCL clients.
 
 | Kind | Generator | Ledger |
 |---|---|---|
-| `SYCL_IMAGE_TARGET_REMOVED`, `SYCL_IMAGE_PACKAGING_CHANGED`, `SYCL_IMAGE_COVERAGE_UNKNOWN` | `operators/sycl.py` on `c_elf` (`elf.sycl`). DPC++ also verifies target removal and compression on linked shared libraries | covered |
+| `SYCL_IMAGE_TARGET_REMOVED`, `SYCL_IMAGE_PACKAGING_CHANGED`, `SYCL_IMAGE_COVERAGE_UNKNOWN` | `operators/sycl.py` on `c_elf` (`elf.sycl`). DPC++ verifies target removal and compression on linked shared libraries and coverage loss in a compiled relocatable object with a damaged offload container | covered |
 | `SYCL_PLUGIN_ADDED`, `SYCL_PLUGIN_REMOVED`, `SYCL_PI_ENTRYPOINT_ADDED`, `SYCL_PI_ENTRYPOINT_REMOVED`, `SYCL_PI_VERSION_CHANGED`, `SYCL_PLUGIN_SEARCH_PATH_CHANGED`, `SYCL_IMPLEMENTATION_CHANGED` | `operators/sycl.py` on the gated `c_sycl_rt` seed (`build.siblings`: `libsycl.so`/`libacpp-rt.so` and `libpi_*.so` built beside the library, a `sycl/` directory) | covered |
 | `SYCL_RUNTIME_VERSION_CHANGED`, `SYCL_BACKEND_DRIVER_REQ_CHANGED` | `operators/sycl.py` on `c_sycl_rt`: the runtime's versioned file (`libsycl.so.9.0.0`) and the driver SONAME the plugin `dlopen`s (`libOpenCL.so.1`), read by `abicheck/extract/sycl_runtime_versions.py` | covered |
 | `SYCL_KERNEL_ASPECT_REQUIRED`, `SYCL_KERNEL_LAUNCH_SIZE_REQUIRED`, `SYCL_KERNEL_REMOVED`, `SYCL_DEVICE_GLOBAL_SIZE_CHANGED`, `SYCL_SPEC_CONSTANT_SIZE_CHANGED`, `SYCL_SPEC_CONSTANT_REMOVED`, `SYCL_SPEC_CONSTANT_DEFAULT_CHANGED`, `SYCL_DEVICE_EXPORT_REMOVED` | `operators/sycl.py` on `c_elf` (`elf.sycl_props`: DPC++ property sets) | covered |
@@ -139,7 +139,7 @@ artifact witness. [SYCL 2020 revision 13 source](https://github.com/KhronosGroup
 |---|---|---|
 | Programming interface, backends, headers, and namespaces | Host, generic device, CPU AOT, and Intel GPU AOT macro/body edits with real frontend replay at L4 | Standard and backend feature-macro withdrawal, deprecated header and namespace spellings, additional targets and portable extension macros |
 | Common interfaces, properties, and information queries | DPC++ OpenCL handle type change at L2. DPC++ and AdaptiveCpp compile clients of a `max_work_item_sizes` descriptor whose default rank changes | Reference and by-value contracts, additional property combinations, and other information descriptors |
-| Runtime classes | L2 queue overload withdrawal, queue profiling default change, and removal of a USM copy event parameter. DPC++ clients query event status and profiling timestamps at runtime | Platform enumeration, device selectors and aspects, context compatibility, additional queue properties, and other event queries |
+| Runtime classes | L2 queue overload withdrawal, queue profiling default change, and removal of a USM copy event parameter. DPC++ and AdaptiveCpp verify withdrawal of a platform device-type filter, a callable device selector, and a context asynchronous handler. DPC++ clients query event status and profiling timestamps at runtime | Other platform filters, aspect selectors, context properties and atomic capabilities, cross-context compatibility, additional queue properties, and other event queries |
 | Data access and storage | L2 `multi_ptr` address spaces, buffer accessor mode, local accessor rank, sampled-image rank, host image-accessor mode, and image-sampler filtering parameter. L0 direct launch checks for local-accessor captures and SPIR-V and Intel CPU and GPU AOT argument checks for legacy image handles and samplers | Address-space conversions and decoration, buffer requirements, additional accessor modes and targets, device support for SYCL 2020 images, extended image types, shared host memory and synchronization |
 | Unified shared memory | L2 compile witness for withdrawal of an event dependency. OpenCL CPU clients query the allocation kind and owning device after a default-argument change | Allocation capabilities, device-only allocation contracts, and memory lifetime across queue and context boundaries |
 | Parallelism, command groups, and handler | L2 compile witnesses for reduction identity, an `nd_range` default rank change, and a second command-group dependency. L0 launch witnesses for work-group size and rank and named kernel lookup | Further range and item type changes, reducer types and initialization, multi-queue dependencies, hierarchical kernels, and additional handler overloads |
@@ -361,6 +361,21 @@ the default query rank from 1 to 2. Old source fails its return-type check,
 and source expecting `range<2>` compiles with both SDKs. Khronos CTS at
 `9cdbac28` passes the selected DPC++ device-info, queue property, event status,
 and profiling cases on OpenCL CPU.
+
+The runtime-class edits remove a device-type filter from a platform query,
+a callable device selector, or an asynchronous handler from a context
+factory. On both DPC++ and AdaptiveCpp, the original source compiles against
+the original interface, rejects the replacement, and compiles after adapting
+the call. The checker reports an API break for each header-only function.
+
+Khronos CTS at `9cdbac28` passes all platform and context cases on DPC++
+2026.2 with OpenCL CPU. The device suite fails the nothrow move-construction
+trait. AdaptiveCpp on OpenMP CPU passes the four device cases and the two
+selected context API and reference-semantics cases. Its SDK fails to compile
+the context constructors with `property_list` or the context atomic
+capability descriptors. The platform suite fails its `device_type::automatic`
+check and reports that the reference-semantics case was disabled at compile
+time.
 
 The Khronos CTS at `9cdbac28` passes 37 selected DPC++ OpenCL CPU cases for
 generic and local `int` accessor APIs, accessor reference semantics, USM host
