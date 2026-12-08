@@ -30,6 +30,7 @@ tier runs every catalog case's headers (``catalog/cases/*/v1.h``, ``v2.h``).
 from __future__ import annotations
 
 import dataclasses
+import json
 import re
 import shutil
 import sys
@@ -44,6 +45,7 @@ from abicheck.extract.header_ast_fields import (
     _normalize_header_ast_fields,
     _parse_header_ast_legacy,
 )
+from abicheck.extract.header_parse_class import parse_class_of
 from abicheck.extract.header_surface import bind, observe, rebind_fields
 from abicheck.extract.headers.backend_protocol import (
     HeaderAstBackend,
@@ -127,12 +129,19 @@ def _export_tables(fields: HeaderAstFields) -> dict[str, ExportTable]:
 
 
 def _parse(
-    backend: HeaderAstBackend, header: Path, lang: str | None, exports: ExportTable
+    backend: HeaderAstBackend,
+    header: Path,
+    lang: str | None,
+    exports: ExportTable,
+    *,
+    option_tokens: tuple[str, ...] = (),
+    includes: tuple[Path, ...] = (),
 ) -> object:
     return backend.parse(
         HeaderParseRequest(
             headers=[header],
-            extra_includes=[header.parent],
+            extra_includes=[header.parent, *includes],
+            gcc_option_tokens=option_tokens,
             lang=lang,
             exported_dynamic=set(exports.dynamic),
             exported_static=set(exports.static),
@@ -151,13 +160,26 @@ def _differences(left: HeaderAstFields, right: HeaderAstFields) -> list[str]:
 
 
 def _assert_equivalent(
-    backend: HeaderAstBackend, header: Path, lang: str | None
+    backend: HeaderAstBackend,
+    header: Path,
+    lang: str | None,
+    *,
+    option_tokens: tuple[str, ...] = (),
+    includes: tuple[Path, ...] = (),
 ) -> None:
-    neutral = observe(
-        _parse(backend, header, lang, ExportTable()), producer=backend.name
-    )
+    def parse(exports: ExportTable) -> object:
+        return _parse(
+            backend,
+            header,
+            lang,
+            exports,
+            option_tokens=option_tokens,
+            includes=includes,
+        )
+
+    neutral = observe(parse(ExportTable()), producer=backend.name)
     for label, exports in _export_tables(neutral.fields).items():
-        parser = _parse(backend, header, lang, exports)
+        parser = parse(exports)
         oracle = _parse_header_ast_legacy(parser, backend.name)  # type: ignore[arg-type]
         oracle = dataclasses.replace(
             oracle,
@@ -319,10 +341,10 @@ def test_parse_class_correlates_language_but_reads_full_abi_evidence(
     )
     for backend in _backends():
         for exports, expected in cases:
-            surface = observe(
-                _parse(backend, header, None, exports), producer=backend.name
-            )
-            assert surface.parse_class == expected
+            parser = _parse(backend, header, None, exports)
+            assert parse_class_of(parser, backend.name, exports) == expected
+            surface = observe(parser, producer=backend.name)
+            assert surface.parse_class.language is expected.language
 
 
 @pytest.mark.integration
@@ -346,6 +368,95 @@ def test_castxml_call_traits_do_not_require_an_exported_record_slot(
             record for record in surface.fields.types if record.name == "Payload"
         )
         assert record.trivial_for_calls is True
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not (_HAVE_CASTXML and _HAVE_CLANG), reason="needs castxml and clang"
+)
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="uses the same default ABI class on Unix"
+)
+def test_castxml_warm_observation_rebinds_across_requests(
+    tmp_path: Path, isolated_cache: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from abicheck.extract import header_surface
+    from abicheck.storage.header_ast_cache import ast_acquisition_scope
+
+    header = tmp_path / "api.hpp"
+    header.write_text(
+        "struct Payload { int value; };\n"
+        "typedef Payload PayloadAlias;\n"
+        "Payload uses_records(PayloadAlias p);\n"
+        "int api(int);\n",
+        encoding="utf-8",
+    )
+    backend = CastxmlBackend()
+    exports_a = ExportTable.of({"api"}, ())
+    exports_b = ExportTable.of((), {"_Z3apii"})
+    original = header_surface._parse_header_ast_legacy
+    calls = []
+
+    def counted(*args, **kwargs):
+        calls.append(1)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(header_surface, "_parse_header_ast_legacy", counted)
+    with ast_acquisition_scope():
+        a = observe(_parse(backend, header, "c++", exports_a), producer=backend.name)
+
+    # A fresh request with another export table uses the same disk artifact
+    # when its effective ABI class is the same.
+    with ast_acquisition_scope():
+        warm = observe(_parse(backend, header, "c++", exports_b), producer=backend.name)
+    assert _differences(a.fields, warm.fields) == []
+    from abicheck.model.declaration_headers import declaring_header
+
+    assert declaring_header(warm.fields.typedefs, "PayloadAlias") == str(header)
+    assert len(calls) == 1
+
+    cold_binding = bind(a, exports_b)
+    warm_binding = bind(warm, exports_b)
+    assert _differences(cold_binding, warm_binding) == []
+    assert (
+        next(fn for fn in warm_binding.functions if fn.name == "api").mangled
+        == "_Z3apii"
+    )
+    assert (
+        next(fn for fn in bind(warm, exports_a).functions if fn.name == "api").mangled
+        == "api"
+    )
+
+    header.write_text("int added();\n", encoding="utf-8")
+    with ast_acquisition_scope():
+        changed = observe(
+            _parse(backend, header, "c++", exports_a), producer=backend.name
+        )
+    assert {fn.name for fn in changed.fields.functions} == {"added"}
+    assert len(calls) == 2
+
+
+_FIELD_SHAPES = sorted((_REPO / "tests" / "field_shapes").glob("*/v*/api.h"))
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not (_HAVE_CASTXML or _HAVE_CLANG), reason="needs castxml or clang")
+@pytest.mark.parametrize(
+    "header", _FIELD_SHAPES, ids=lambda p: f"{p.parents[1].name}/{p.parent.name}"
+)
+def test_field_shape_headers_bind_equivalently(
+    header: Path, isolated_cache: None
+) -> None:
+    case = header.parents[1]
+    truth = json.loads((case / "ground_truth.json").read_text(encoding="utf-8"))
+    if sys.platform not in truth.get("platforms", ["linux"]):
+        pytest.skip("field shape's ground truth is specific to another platform")
+    options = tuple(f"-D{name}" for name in truth.get("parse_defines", ()))
+    includes = tuple(case / path for path in truth.get("parse_includes", ()))
+    for backend in _backends():
+        _assert_equivalent(
+            backend, header, "c++", option_tokens=options, includes=includes
+        )
 
 
 @pytest.mark.integration

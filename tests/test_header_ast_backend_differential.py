@@ -37,7 +37,7 @@ from typing import Any
 import pytest
 from _clang_ast_cache_isolation import _isolate_ast_cache, _reset_ast_memo
 
-from abicheck.extract.header_ast_fields import parse_header_ast_fields
+from abicheck.extract.header_surface import parse_header_ast_fields
 from abicheck.extract.headers.backend_protocol import (
     HeaderAstBackend,
     HeaderParseRequest,

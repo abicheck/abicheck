@@ -48,7 +48,7 @@ and ``serialization.py`` calls it, keeping that module (already at its
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import fields
 from typing import TYPE_CHECKING, Any
 
@@ -68,6 +68,7 @@ from .guards import (
     required_field,
     row_sequence,
 )
+from .json_stream import LazySequence
 
 if TYPE_CHECKING:
     from ..model.snapshot import AbiSnapshot
@@ -309,8 +310,27 @@ def _entity_from_dict(raw: Any, *, is_record: bool, version: int) -> CanonicalEn
     )
 
 
+def _occurrence_documents(ir: SemanticIR) -> Iterator[dict[str, Any]]:
+    # Equal IRs must serialize identically, regardless of mapping order.
+    for occ_id, entity in sorted(
+        ir.occurrences.items(), key=lambda item: canonical_key(item[0])
+    ):
+        yield {
+            "entity": _entity_to_dict(
+                entity, is_record=occ_id.entity_id.kind is EntityKind.TYPE
+            ),
+            "occurrence": {
+                "disambiguator": occ_id.disambiguator,
+                "entity_id": domain_entity_id_to_dto(occ_id.entity_id),
+            },
+        }
+
+
 def semantic_ir_to_document(
-    ir: SemanticIR | None, conflicts: Mapping[str, str]
+    ir: SemanticIR | None,
+    conflicts: Mapping[str, str],
+    *,
+    stream_occurrences: bool = False,
 ) -> dict[str, Any]:
     """The pure, object-in/document-out half of the encoding.
 
@@ -321,7 +341,8 @@ def semantic_ir_to_document(
     :class:`SemanticIR` (ADR-063 Phase 8's DTO layer, in particular) can
     reach this encoding without needing a whole `AbiSnapshot` to hang it
     off of. ``encode_semantic_ir`` below is now a thin wrapper over this
-    function; nothing about the wire format changes.
+    function; nothing about the wire format changes. Streaming callers can
+    supply each occurrence to the compact writer as it is encoded.
     """
     out: dict[str, Any] = {}
     if conflicts:
@@ -348,25 +369,11 @@ def semantic_ir_to_document(
         out["semantic_ir"] = {
             # Every literal below is in sorted key order, the canonical form
             # the write path stores, so it is reused rather than rebuilt.
-            "occurrences": [
-                {
-                    "entity": _entity_to_dict(
-                        entity, is_record=occ_id.entity_id.kind is EntityKind.TYPE
-                    ),
-                    "occurrence": {
-                        "disambiguator": occ_id.disambiguator,
-                        "entity_id": domain_entity_id_to_dto(occ_id.entity_id),
-                    },
-                }
-                # Sorted, never the mapping's incidental insertion order: two
-                # equal ``SemanticIR`` values built in opposite orders must
-                # serialize identically, or a content hash over the document
-                # reports a difference the stored state does not have
-                # (``storage/AGENTS.md`` invariant 4).
-                for occ_id, entity in sorted(
-                    ir.occurrences.items(), key=lambda item: canonical_key(item[0])
-                )
-            ],
+            "occurrences": (
+                LazySequence(lambda: _occurrence_documents(ir))
+                if stream_occurrences
+                else list(_occurrence_documents(ir))
+            ),
             "version": IR_DOCUMENT_VERSION,
         }
     return out

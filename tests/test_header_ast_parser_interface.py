@@ -33,11 +33,8 @@ from xml.etree.ElementTree import Element
 import pytest
 
 from abicheck.dumper_clang import _ClangAstParser
-from abicheck.extract.header_ast_fields import (
-    AST_SCOPE_ATTRIBUTES,
-    parse_header_ast_fields,
-)
-from abicheck.extract.header_surface import HeaderRebinding
+from abicheck.extract.header_ast_fields import AST_SCOPE_ATTRIBUTES
+from abicheck.extract.header_surface import HeaderRebinding, parse_header_ast_fields
 from abicheck.extract.headers.castxml.dumper import _CastxmlParser
 from abicheck.model.entities import RecordType
 from abicheck.model.header_surface_inputs import ExportTable

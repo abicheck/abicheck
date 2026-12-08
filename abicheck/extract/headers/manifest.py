@@ -54,6 +54,7 @@ from ...dump_manifest import DumpManifest, IncludeEntry, TranslationUnit
 from ...model import EnumType, Function, RecordType, Variable
 from ...model.abi_fundamental import AbiFundamental
 from ...model.fact import Fact
+from ...model.header_observation import ClangAstTables
 from ...model.identity import EntityId
 from ...model.semantic_ir import SemanticIR
 from ...process_resources import BudgetedExecutor
@@ -66,10 +67,9 @@ from ...tu_merge import merge_fragments as merge_tu_fragments
 from ..extraction_limitations import merged_extraction_provenance
 from ..header_ast_backend import validate_native_gcc_manifest
 from ..header_ast_fields import (
-    ClangAstTables,
     _HeaderAstParser,
-    parse_header_ast_fields,
 )
+from ..header_surface import parse_header_ast_fields
 from ..manifest_semantic_ir import manifest_semantic_ir
 from ..path_aliases import absolutize_include_roots
 from ..progress import track

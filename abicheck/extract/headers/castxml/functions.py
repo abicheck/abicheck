@@ -38,6 +38,7 @@ import re
 from xml.etree.ElementTree import Element
 
 from ....model import AccessLevel, Fact, Function, Param
+from ....model.header_spelling import FunctionSpelling, SpellingChoice
 from ....model.header_surface_inputs import ExportLookup, SpellingLookup
 from ....model.identity import entity_id_for_function
 from ....model.source_contract_evidence import CASTXML_CONVERSION_SPECIFIER
@@ -74,7 +75,6 @@ from .out_of_line_inline import declared_inline_out_of_line
 from .pack_index_parameters import pack_index_parameter_type, pack_index_return_type
 from .return_by_value import castxml_return_by_value_fact, parameter_call_trait
 from .scope import scope_path
-from .spelling_choice import FunctionSpelling, SpellingChoice
 from .type_resolution import (
     is_global_scope,
     member_pointer_owner,

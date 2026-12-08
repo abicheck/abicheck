@@ -42,7 +42,7 @@ from abicheck.extract.extraction_limitations import (
     unresolved_spelling_limitation,
     with_join_gap,
 )
-from abicheck.extract.header_ast_fields import parse_header_ast_fields
+from abicheck.extract.header_surface import parse_header_ast_fields
 from abicheck.model import AbiSnapshot, Function, Param, RecordType, Variable
 from abicheck.model.entities import TypeField
 
