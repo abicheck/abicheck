@@ -5,11 +5,16 @@ from __future__ import annotations
 import json
 import shlex
 import shutil
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from abiforge.run.sycl_dpcpp import _compile
 from abiforge.run.sycl_toolchains import SyclToolchain, record
+
+if TYPE_CHECKING:
+    from abicheck.model import AbiSnapshot
 
 _HOST_FINDINGS = {
     ("PUBLIC_MACRO_VALUE_CHANGED", "SYCL_CLIENT_FACTOR"),
@@ -178,11 +183,61 @@ def _forwarded_macros(value: int) -> tuple[str, ...]:
     )
 
 
+def _build_source_snapshot(
+    directory: Path,
+    header: Path,
+    version: str,
+    toolchain: SyclToolchain,
+    build_flags: tuple[str, ...],
+    snapshot_flags: tuple[str, ...],
+) -> AbiSnapshot:
+    from abiforge.checkers.abicheck import round_trip_snapshot, snapshot
+
+    src = header.parent
+    (src / "provider.cpp").write_text(
+        '#include "public.hpp"\nextern "C" int campaign_anchor() { return 1; }\n'
+    )
+    obj = src / "provider.o"
+    compiler = toolchain.command(
+        *build_flags, "-fPIC", "-c", "provider.cpp", "-o", obj.name
+    )
+    _compile(compiler, src)
+    library = directory / "libprovider.so"
+    _compile(
+        toolchain.command(*build_flags, "-shared", str(obj), "-o", str(library)), src
+    )
+    build_info = directory / "compile_commands.json"
+    build_info.write_text(
+        json.dumps(
+            [
+                {
+                    "directory": str(src),
+                    "file": "provider.cpp",
+                    "output": obj.name,
+                    "arguments": compiler,
+                }
+            ]
+        )
+    )
+    snap = snapshot(
+        library,
+        [header],
+        version=version,
+        is_cxx=True,
+        backend="clang",
+        compiler=toolchain.cxx,
+        gcc_options=shlex.join((*toolchain.flags, *snapshot_flags)),
+        build_info=build_info,
+        sources=directory,
+    )
+    return round_trip_snapshot(snap, directory / "snapshot.json")
+
+
 def judge_source_replay(
     edit: ReplayEdit, root: Path, toolchain: SyclToolchain
 ) -> list[str]:
     """Compare persisted source evidence after testing both compiler contexts."""
-    from abiforge.checkers.abicheck import CHECKER, round_trip_snapshot, snapshot
+    from abiforge.checkers.abicheck import CHECKER
 
     snapshots = {}
     problems = []
@@ -216,9 +271,6 @@ def judge_source_replay(
                 else f"#define SYCL_CLIENT_FACTOR {aot}",
             )
         )
-        (src / "provider.cpp").write_text(
-            '#include "public.hpp"\nextern "C" int campaign_anchor() { return 1; }\n'
-        )
         (src / "client.cpp").write_text(
             _CLIENT.format(device=device, host=host, aot=aot, pvc=pvc)
         )
@@ -228,42 +280,9 @@ def judge_source_replay(
             else edit.flags
         )
         _compile(toolchain.command(*build_flags, "-fsyntax-only", "client.cpp"), src)
-        obj = src / "provider.o"
-        compiler = toolchain.command(
-            *build_flags, "-fPIC", "-c", "provider.cpp", "-o", obj.name
+        persisted = _build_source_snapshot(
+            directory, header, side, toolchain, build_flags, edit.flags
         )
-        _compile(compiler, src)
-        library = directory / "libprovider.so"
-        _compile(
-            toolchain.command(*build_flags, "-shared", str(obj), "-o", str(library)),
-            src,
-        )
-        build_info = directory / "compile_commands.json"
-        build_info.write_text(
-            json.dumps(
-                [
-                    {
-                        "directory": str(src),
-                        "file": "provider.cpp",
-                        "output": obj.name,
-                        "arguments": compiler,
-                    }
-                ]
-            )
-        )
-        snap = snapshot(
-            library,
-            [header],
-            version=side,
-            is_cxx=True,
-            backend="clang",
-            compiler=toolchain.cxx,
-            gcc_options=shlex.join((*toolchain.flags, *edit.flags)),
-            build_info=build_info,
-            sources=directory,
-        )
-        saved = directory / "snapshot.json"
-        persisted = round_trip_snapshot(snap, saved)
         snapshots[side] = persisted
         source_abi = (
             persisted.build_source.source_abi if persisted.build_source else None
@@ -304,6 +323,83 @@ def judge_source_replay(
         toolchain,
         edit.name,
         expected={kind for kind, _ in edit.expected},
+        kinds=result.kinds,
+        verdict=result.verdict,
+        passed=not problems,
+    )
+    return problems
+
+
+def judge_language_macro_withdrawal(root: Path, toolchain: SyclToolchain) -> list[str]:
+    """Withdraw a feature guarded by the standard SYCL macro on SPIR64 only."""
+    from abiforge.checkers.abicheck import CHECKER
+
+    expected = {
+        ("PUBLIC_MACRO_REMOVED", "LIB_SYCL_2020_QUEUE_API [SYCL device spir64]"),
+        ("INLINE_FUNCTION_REMOVED", "queue_api [SYCL device spir64]"),
+    }
+    snapshots = []
+    problems = []
+    for side in ("old", "new"):
+        directory = root.resolve() / side
+        directory.mkdir()
+        header = directory / "public.hpp"
+        header.write_text(
+            """#if defined(SYCL_LANGUAGE_VERSION) && SYCL_LANGUAGE_VERSION >= 202012L
+#define LIB_SYCL_2020_QUEUE_API 1
+inline constexpr int queue_api() { return 2020; }
+#endif
+extern "C" int campaign_anchor();
+"""
+        )
+        flags = ("-fsycl-targets=spir64", "-sycl-std=2020")
+        if side == "new":
+            flags += ("-Xsycl-target-frontend=spir64", "-USYCL_LANGUAGE_VERSION")
+        for context, guard in (
+            ("host", "!defined(__SYCL_DEVICE_ONLY__)"),
+            ("device", "defined(__SYCL_DEVICE_ONLY__)"),
+        ):
+            client = directory / f"{context}_client.cpp"
+            client.write_text(
+                '#include "public.hpp"\n'
+                f"#if {guard}\n"
+                "#ifndef LIB_SYCL_2020_QUEUE_API\n"
+                "#error missing public SYCL 2020 queue API\n"
+                "#endif\nstatic_assert(queue_api() == 2020);\n#endif\n"
+            )
+            built = subprocess.run(
+                toolchain.command(*flags, "-fsyntax-only", client.name),
+                cwd=directory,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=120,
+            )
+            missing = side == "new" and context == "device"
+            if missing:
+                if (
+                    built.returncode == 0
+                    or "missing public SYCL 2020 queue API" not in built.stderr
+                ):
+                    problems.append(
+                        "the replacement device frontend must reject the old client"
+                    )
+            elif built.returncode:
+                problems.append(
+                    f"{side} {context} client failed: {built.stderr[-500:]}"
+                )
+        snapshots.append(
+            _build_source_snapshot(directory, header, side, toolchain, flags, flags)
+        )
+
+    result = CHECKER.judge(*snapshots)
+    observed = {(finding.kind, finding.symbol) for finding in result.findings}
+    if observed != expected or result.verdict != "API_BREAK":
+        problems.append(f"{result.verdict} with findings {sorted(observed)}")
+    record(
+        toolchain,
+        "language_macro_withdrawn_from_spir64",
+        expected={kind for kind, _ in expected},
         kinds=result.kinds,
         verdict=result.verdict,
         passed=not problems,
