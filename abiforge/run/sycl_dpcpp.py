@@ -305,11 +305,13 @@ _NATIVE_BUNDLE_CHECK = """
 """
 
 
-_OPENCL_EVENT_HEADER = f"""#ifdef SYCL_LANGUAGE_VERSION
+_OPENCL_CLIENT_HEADER = f"""#ifdef SYCL_LANGUAGE_VERSION
 {_OPENCL_NATIVE_HEADER}
 #endif
-namespace sycl {{ inline namespace _V1 {{ class event; }} }}
 """
+_OPENCL_EVENT_HEADER = (
+    _OPENCL_CLIENT_HEADER + "namespace sycl { inline namespace _V1 { class event; } }\n"
+)
 
 
 def _native_event_default(value: int) -> dict[str, str]:
@@ -450,6 +452,106 @@ _NATIVE_BUFFER_CHECK = """
       if (output[i] != FACTOR * input[i]) return 8;
     }
 """
+
+
+def _linked_opencl_default(bits: int) -> dict[str, str]:
+    return {
+        "api": _OPENCL_CLIENT_HEADER
+        + f"""typedef struct _cl_program *cl_program;
+cl_program link_opencl_program(sycl::queue &, int bits = {bits});
+""",
+        "extra": _EXPORT
+        + """
+#include <memory>
+#include <vector>
+cl_program link_opencl_program(queue &q, int bits) {
+  constexpr auto backend = sycl::backend::opencl;
+  using Program = std::unique_ptr<_cl_program, decltype(&clReleaseProgram)>;
+  auto context = std::unique_ptr<_cl_context, decltype(&clReleaseContext)>(
+      get_native<backend>(q.get_context()), &clReleaseContext);
+  auto device = std::unique_ptr<_cl_device_id, decltype(&clReleaseDevice)>(
+      get_native<backend>(q.get_device()), &clReleaseDevice);
+  auto device_id = device.get();
+  auto compile_object = [&](const char *source) {
+    cl_int status = CL_SUCCESS;
+    Program compiled(clCreateProgramWithSource(context.get(), 1, &source, nullptr, &status),
+                     &clReleaseProgram);
+    if (status != CL_SUCCESS ||
+        clCompileProgram(compiled.get(), 1, &device_id, "-cl-std=CL1.2", 0, nullptr,
+                         nullptr, nullptr, nullptr) != CL_SUCCESS)
+      throw exception(make_error_code(errc::build), "compiling OpenCL C object");
+    cl_program_binary_type type = 0;
+    if (clGetProgramBuildInfo(compiled.get(), device_id, CL_PROGRAM_BINARY_TYPE,
+                              sizeof(type), &type, nullptr) != CL_SUCCESS ||
+        type != CL_PROGRAM_BINARY_TYPE_COMPILED_OBJECT)
+      throw exception(make_error_code(errc::build), "expected an OpenCL compiled object");
+    std::size_t size = 0;
+    if (clGetProgramInfo(compiled.get(), CL_PROGRAM_BINARY_SIZES, sizeof(size),
+                         &size, nullptr) != CL_SUCCESS || size == 0)
+      throw exception(make_error_code(errc::build), "reading OpenCL object size");
+    std::vector<unsigned char> bytes(size);
+    auto *write = bytes.data();
+    if (clGetProgramInfo(compiled.get(), CL_PROGRAM_BINARIES, sizeof(write),
+                         &write, nullptr) != CL_SUCCESS)
+      throw exception(make_error_code(errc::build), "reading OpenCL object bytes");
+    const auto *read = bytes.data();
+    cl_int binary_status = CL_SUCCESS;
+    Program reloaded(clCreateProgramWithBinary(context.get(), 1, &device_id, &size,
+                                               &read, &binary_status, &status),
+                     &clReleaseProgram);
+    if (status != CL_SUCCESS || binary_status != CL_SUCCESS)
+      throw exception(make_error_code(errc::build), "reloading OpenCL object bytes");
+    return reloaded;
+  };
+  auto helper = compile_object("int twice(int x) { return 2*x; }");
+  auto kernel = compile_object(bits == 32
+    ? "int twice(int); __kernel void linked_scale(__global int *out, int x) { *out = twice(x); }"
+    : "int twice(int); __kernel void linked_scale(__global int *out, long x) { *out = twice((int)x); }");
+  cl_program inputs[]{helper.get(), kernel.get()};
+  cl_int status = CL_SUCCESS;
+  Program executable(clLinkProgram(context.get(), 1, &device_id, nullptr, 2,
+                                   inputs, nullptr, nullptr, &status), &clReleaseProgram);
+  if (status != CL_SUCCESS)
+    throw exception(make_error_code(errc::build), "linking OpenCL compiled objects");
+  return executable.release();
+}
+""",
+    }
+
+
+def _linked_opencl_check(scalar: str, other_scalar: str) -> str:
+    return """
+    constexpr auto backend = sycl::backend::opencl;
+    auto context = q.get_context();
+    auto program = link_opencl_program(q);
+    if (!program) return 2;
+    auto bundle = sycl::make_kernel_bundle<backend, sycl::bundle_state::executable>(program, context);
+    if (clReleaseProgram(program) != CL_SUCCESS || bundle.get_context() != context) return 3;
+    auto linked = sycl::get_native<backend>(bundle);
+    if (linked.size() != 1 || linked.front() != program) return 4;
+    cl_int status = CL_SUCCESS;
+    auto raw = clCreateKernel(linked.front(), "linked_scale", &status);
+    if (clReleaseProgram(linked.front()) != CL_SUCCESS || status != CL_SUCCESS) return 5;
+    OTHER_SCALAR wrong = 7;
+    SCALAR seed = 7;
+    if (clSetKernelArg(raw, 1, sizeof(wrong), &wrong) != CL_INVALID_ARG_SIZE ||
+        clSetKernelArg(raw, 1, sizeof(seed), &seed) != CL_SUCCESS) return 6;
+    auto kernel = sycl::make_kernel<backend>(raw, context);
+    if (clReleaseKernel(raw) != CL_SUCCESS) return 7;
+    auto *result = sycl::malloc_shared<cl_int>(1, q);
+    if (!result) return 8;
+    *result = 0;
+    q.submit([&](sycl::handler &h) {
+      h.set_arg(0, result);
+      h.set_arg(1, seed);
+      h.single_task(kernel);
+    }).wait_and_throw();
+    const auto observed = *result;
+    sycl::free(result, q);
+    if (observed != 14) return 9;
+""".replace("OTHER_SCALAR", other_scalar).replace("SCALAR", scalar)
+
+
 _LOCAL_DEFAULT = (
     "namespace {{ constexpr sycl::specialization_id<int> local_default{{{}}}; }}"
 )
@@ -1504,6 +1606,27 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
                         "3",
                     )
                 }
+            ),
+        },
+    ),
+    SyclEdit(
+        "linked_opencl_kernel_argument_default_changed",
+        _linked_opencl_default(32),
+        _linked_opencl_default(64),
+        "the frozen and rebuilt clients each launch a kernel linked from two compiled "
+        "OpenCL C objects with the scalar width selected by their public default",
+        frozenset(),
+        verdict_min="COMPATIBLE",
+        verdict_max="COMPATIBLE",
+        flags=(*_PER_KERNEL_SPIR64_FLAGS, "-lOpenCL"),
+        headers=True,
+        also=frozenset({"param_default_value_changed"}),
+        consumer="runs",
+        consumer_check=_linked_opencl_check("cl_int", "cl_long"),
+        rebuilt_consumer_check=_linked_opencl_check("cl_long", "cl_int"),
+        image_changes={
+            "param_default_value_changed": frozenset(
+                {("_Z19link_opencl_programRN4sycl3_V15queueEi", "", "32", "64")}
             ),
         },
     ),
