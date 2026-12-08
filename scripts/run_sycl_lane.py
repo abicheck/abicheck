@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The real-compiler SYCL lane: run the ``sycl`` tests, then check the floor.
 
-Runs the ``integration and sycl`` tests of ``tests/test_sycl_icpx.py`` and
-``tests/test_sycl_acpp.py`` with ``ABICHECK_EDIT_CORPUS_COVERAGE_DIR`` set, so
+Runs the real-compiler integration tests with
+``ABICHECK_EDIT_CORPUS_COVERAGE_DIR`` set, so
 each judged edit writes its ``sycl``-tier coverage cell, then checks those
 cells against ``verified_floor["sycl"]`` in ``abiforge/coverage_ledger.json``.
 A kind a real compiler build verified before and no longer does fails the
@@ -21,7 +21,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-TESTS = ("tests/test_sycl_icpx.py", "tests/test_sycl_acpp.py")
+TESTS = (
+    "tests/test_sycl_icpx.py",
+    "tests/test_sycl_acpp.py",
+    "tests/test_sycl_rev13.py",
+)
 # verify.py's isolated launcher: under ``-I`` a repository-root ``pytest.py``
 # cannot shadow the installed pytest.
 _MODULE_RUNNER = Path(__file__).resolve().with_name("run_isolated_module.py")

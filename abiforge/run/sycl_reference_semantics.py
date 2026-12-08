@@ -53,6 +53,46 @@ EDITS = (
     ),
 )
 
+_ASSIGN = """
+template <class Event>
+inline void move_assign_event(Event &dest, Event &src) SPEC {
+    dest = static_cast<Event &&>(src);
+}
+"""
+_ASSIGN_REQUIRED = 'static_assert(noexcept(move_assign_event(dest, src)), "move_assign_event must be nonthrowing");'
+_ASSIGN_RELAXED = 'static_assert(!noexcept(move_assign_event(dest, src)), "move_assign_event may throw");'
+_ASSIGN_CLIENT = """
+#include <type_traits>
+void observe(sycl::event &dest, sycl::event &src) {
+    static_assert(std::is_nothrow_move_assignable_v<sycl::event>);
+    CLIENT_CHECK
+    move_assign_event(dest, src);
+}
+""".replace("CLIENT_CHECK", _ASSIGN_REQUIRED)
+
+ASSIGN_EDITS = (
+    SyclHeaderEdit(
+        "event_move_assignment_noexcept_removed",
+        "move_assign_event",
+        _ASSIGN.replace("SPEC", "noexcept"),
+        _ASSIGN.replace("SPEC", "noexcept(false)"),
+        _ASSIGN_CLIENT,
+        ("func_noexcept_removed",),
+        (_ASSIGN_REQUIRED, _ASSIGN_RELAXED),
+        expected_verdict="COMPATIBLE_WITH_RISK",
+        persist=True,
+    ),
+    SyclHeaderEdit(
+        "event_move_assignment_noexcept_equivalent",
+        "move_assign_event",
+        _ASSIGN.replace("SPEC", "noexcept"),
+        _ASSIGN.replace("SPEC", "noexcept(((true)))"),
+        _ASSIGN_CLIENT,
+        (),
+        persist=True,
+    ),
+)
+
 _EVENT_DECLARATIONS = {
     "dpcpp": "namespace sycl { inline namespace _V1 { class event; } }\n",
     "acpp": (
