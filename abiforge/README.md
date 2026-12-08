@@ -2564,6 +2564,38 @@ interface only.
 
 Run both integration tests with `ABIFORGE_ONEDAL_PREFIX="$PWD/sdk" pytest -m integration tests/test_abiforge_sycl_campaigns.py`.
 
+### Linux L2 with Clang bit-field allocation
+
+The 268-profile Clang 19.1.1 reference pairs the positive and negative
+Microsoft bit-field switches with the default and one-byte packing
+spellings on Linux x86-64. It covers C11 and C++17 at `-O0` and `-O2`,
+every ordered pair with repeats, and all orders of the two bit-field
+switches with each packing spelling.
+
+The seven records exercise allocation across different declared types,
+same-unit packing, a field that crosses a byte boundary, zero-width
+barriers after a scalar or bit-field, and an ordinary scalar record.
+In Microsoft mode the narrow field and the following wider field occupy
+separate storage units. A barrier after a bit-field uses its natural
+alignment even when the record is built with one-byte packing. In the
+mixed-width record, Microsoft mode expands the layout from four to
+twelve bytes and changes the SysV integer argument and return signature.
+
+A frozen client reads the bytes set by each individual field through
+unchanged scalar functions. Raw DWARF supplies the bit offsets and
+widths, and LLVM IR supplies the by-value signatures. AbiCheck compares
+stripped providers and the common public header with exact compiler
+options and with default header options. With exact options it reports
+172 breaking profiles and 96 controls with no change. The separately
+rebuilt schedules preserve all observed classes with 32 profiles
+including diagnostics and 16 profiles excluding diagnostic text.
+
+```sh
+python -m abiforge.run.clang_ms_bitfields /tmp/clang-bitfields-full.json
+python -m abiforge.run.clang_ms_bitfields /tmp/clang-bitfields-compact.json --reference /tmp/clang-bitfields-full.json
+python -m abiforge.run.clang_ms_bitfields /tmp/clang-bitfields-artifacts.json --reference /tmp/clang-bitfields-full.json --artifacts
+```
+
 ### oneDAL-relevant L2 representatives on Linux x86-64
 
 Run `python -m abiforge.run.l2_representatives OUT --frontend clang` or
