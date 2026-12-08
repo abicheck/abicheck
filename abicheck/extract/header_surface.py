@@ -137,6 +137,10 @@ def observation_input_key(
 
 def observe(parser: object, *, producer: str) -> HeaderSurface:
     """The header surface behind *parser*'s AST, parsed with no exports."""
+    return _observe(parser, producer=producer, publish=True)
+
+
+def _observe(parser: object, *, producer: str, publish: bool) -> HeaderSurface:
     rebinding = rebinding_of(parser)
     if rebinding is None:
         raise TypeError(
@@ -166,7 +170,7 @@ def observe(parser: object, *, producer: str) -> HeaderSurface:
         fields = run_ast_acquisition(
             f"{producer}-persistent-surface",
             key,
-            lambda: load_or_observe(key, read_fields),
+            lambda: load_or_observe(key, read_fields, publish=publish),
         )
     elif root is not None:
         key = repr((id(root), scope))
@@ -192,7 +196,9 @@ def bind(
         member = deepcopy(fields, {id(fields.semantic_ir): fields.semantic_ir})
         if exports == NO_EXPORTS:
             return member
-        return rebind_fields(member, exports, surface.producer, normalize=not shared_ir)
+        return _rebind_fields(
+            member, exports, surface.producer, normalize=not shared_ir, owned=True
+        )
     if exports == NO_EXPORTS:
         return surface.fields
     return _normalized(surface._rebinding.rebind(exports), surface.producer)
@@ -207,8 +213,23 @@ def parse_header_ast_fields(
     rebinding = rebinding_of(parser)
     shared = ast_acquisition_active()
     if rebinding is not None and rebinding.binds_surface:
-        return bind(
-            observe(parser, producer=producer), rebinding.exports, shared_ir=shared
+        # A release can amortize publication across its members. A standalone
+        # dump can consume that cache and already has a whole-snapshot cache.
+        surface = _observe(parser, producer=producer, publish=shared)
+        if shared:
+            return bind(surface, rebinding.exports, shared_ir=True)
+        # Outside an acquisition scope the observation is freshly built or
+        # read from disk. Its mutable declarations can become this member's.
+        fields = surface.fields
+        if rebinding.exports == NO_EXPORTS:
+            return fields
+        # Visibility and export annotations are not part of the normalized
+        # IR. A spelling choice can change identity, linkage or a duplicate.
+        can_respell = any(fields.function_spelling_choices) or any(
+            fields.variable_spelling_choices
+        )
+        return _rebind_fields(
+            fields, rebinding.exports, producer, normalize=can_respell, owned=True
         )
     legacy = _parse_header_ast_legacy(parser, producer)
     if shared and rebinding is not None:
@@ -245,6 +266,17 @@ def rebind_fields(
       as just chosen, re-decides ``visibility`` and the export and contract
       facts (``bind_export``).
     """
+    return _rebind_fields(fields, exports, producer, normalize=normalize, owned=False)
+
+
+def _rebind_fields(
+    fields: HeaderAstFields,
+    exports: ExportTable,
+    producer: str,
+    *,
+    normalize: bool,
+    owned: bool,
+) -> HeaderAstFields:
     from .header_binding import bind_export, bind_spelling, exported_cxx_files
 
     cxx_files = (
@@ -275,12 +307,19 @@ def rebind_fields(
                 # deleted comparisons are clang-produced.
                 recorded = getattr(declaration.binary_exported_fact, "producer", None)
                 facts = bound.surface_facts(recorded or producer)
-                declaration = replace(
-                    declaration,
-                    visibility=bound.visibility,
-                    in_public_contract_fact=facts["in_public_contract_fact"],
-                    binary_exported_fact=facts["binary_exported_fact"],
-                )
+                if owned:
+                    declaration.visibility = bound.visibility
+                    declaration.in_public_contract_fact = facts[
+                        "in_public_contract_fact"
+                    ]
+                    declaration.binary_exported_fact = facts["binary_exported_fact"]
+                else:
+                    declaration = replace(
+                        declaration,
+                        visibility=bound.visibility,
+                        in_public_contract_fact=facts["in_public_contract_fact"],
+                        binary_exported_fact=facts["binary_exported_fact"],
+                    )
             out.append(declaration)
         return tuple(out), tuple(rebound_lookups)
 

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import shutil
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ from abicheck.extract.headers.castxml.backend import CastxmlBackend
 from abicheck.model.declaration_headers import declaring_header
 from abicheck.model.header_surface_inputs import ExportTable
 from abicheck.storage.ast_cache_location import backend_cache_dir
+from abicheck.storage.header_ast_cache import ast_acquisition_scope
 from abicheck.storage.tu_parse_store import TuParseStore
 
 
@@ -85,3 +87,46 @@ def test_warm_castxml_observation_preserves_binding_and_repairs_invalid_cache(
     assert reads == 2
     assert observe().fields == cold.fields
     assert reads == 2
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_bound_castxml_members_keep_their_own_mutable_fields(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shared: bool
+) -> None:
+    if shutil.which("castxml") is None or shutil.which("c++") is None:
+        pytest.skip("needs CastXML and a C/C++ compiler")
+    cache_root = str(tmp_path / "cache")
+    monkeypatch.setenv("XDG_CACHE_HOME", cache_root)
+    monkeypatch.setenv("LOCALAPPDATA", cache_root)
+    header = tmp_path / "api.h"
+    header.write_text("int api(int value);\n", encoding="utf-8")
+    request = HeaderParseRequest(
+        headers=[header],
+        extra_includes=[],
+        lang="c",
+        exported_dynamic={"api"},
+        public_header_paths=[str(header)],
+    )
+    backend = CastxmlBackend()
+
+    def member():
+        return header_surface.parse_header_ast_fields(
+            backend.parse(request), producer=backend.name
+        )
+
+    context = ast_acquisition_scope() if shared else nullcontext()
+    with context:
+        first = member()
+        cache = backend_cache_dir("header-observation-v1")
+        assert bool(list(cache.glob("*.json"))) is shared
+        exports = ExportTable.of({"api"}, ())
+        surface = header_surface.observe(backend.parse(request), producer=backend.name)
+        oracle = header_surface.bind(surface, exports)
+        assert first == oracle
+
+        (fn,) = first.functions
+        fn.params[0].name = "member-specific"
+        second = member()
+
+    assert second == oracle
+    assert second.functions[0].params[0].name == "value"

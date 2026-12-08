@@ -195,7 +195,7 @@ def _decode_observation(payload: Any) -> HeaderAstFields:
 
 
 def load_or_observe(
-    key: str, observe: Callable[[], HeaderAstFields]
+    key: str, observe: Callable[[], HeaderAstFields], *, publish: bool = True
 ) -> HeaderAstFields:
     """Read the observation under a dependency-checked parse key."""
     store = ast_cache_store(key, _CACHE_BACKEND)
@@ -206,6 +206,8 @@ def load_or_observe(
         except (TypeError, ValueError, KeyError, AttributeError, RecursionError):
             store.evict(key)
     observation = observe()
+    if not publish:
+        return observation
     try:
         store.publish(key, _encode_observation(observation), (), compact=True)
     except (TypeError, ValueError):

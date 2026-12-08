@@ -161,9 +161,13 @@ join. The join then runs once per surface.
 
 `HeaderSurface` is cached in `storage/` under a digest of the inputs: the
 inputs of the castxml/clang AST key, the dependency manifest, the public
-declaration scope, the parse class and an `observe()` version. The release public-surface pass and every member dump
-read the same entry. A warm run with unchanged headers performs only
-`bind()`.
+declaration scope, the parse class and an `observe()` version. The release
+public-surface pass and its member dumps read the same entry. A warm
+release with unchanged headers performs only `bind()`. Release and
+comparison requests publish observations they can reuse across members.
+A standalone dump can read an existing observation. On a miss it uses
+the observation for its single binding pass and leaves reuse of the
+result to the whole-snapshot cache.
 
 ### D4. Equivalence is the acceptance criterion
 
