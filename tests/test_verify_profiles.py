@@ -1112,12 +1112,13 @@ def test_integration_linux_leg_is_sharded_without_dropping_a_lane() -> None:
     entries = job["strategy"]["matrix"]["include"]
     linux = sorted(e["shard"] for e in entries if e["os"].startswith("ubuntu"))
     assert linux == list(range(1, len(linux) + 1)) and len(linux) >= 2, linux
-    assert all("shard" not in e for e in entries if not e["os"].startswith("ubuntu"))
+    assert len(entries) == len(linux), entries
+    assert int(workflow["env"]["LINUX_INTEGRATION_SHARDS"]) == len(linux)
     steps = {st.get("name"): st for st in job["steps"]}
     addopts = steps["Integration tests (Linux, with coverage)"]["env"]["PYTEST_ADDOPTS"]
-    assert f"--collect-partition=${{{{ matrix.shard }}}}/{len(linux)}" in addopts, (
-        addopts
-    )
+    assert (
+        "--collect-partition=${{ matrix.shard }}/${{ strategy.job-total }}" in addopts
+    ), addopts
     weights = re.search(r"--shard-weights=(\S+)", addopts)
     assert weights and (ROOT / weights.group(1)).is_file(), addopts
     for name, lane in (
