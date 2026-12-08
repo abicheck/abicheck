@@ -66,7 +66,7 @@ edit there; **none** marks a catalog gap (no kind exists).
 |---|---|---|---|
 | Host library interface | `sycl::queue&`, `device`, `context`, `event`, `buffer`/`accessor`, USM pointers, `property_list` in public signatures; overloads under `#ifdef SYCL_LANGUAGE_VERSION` | overload removed or changed | `SYCL_OVERLOAD_SET_REMOVED`, generic function kinds |
 | Runtime library | `libsycl.so.N` SONAME, runtime version | SONAME bump, version change | `SYCL_RUNTIME_VERSION_CHANGED` (versioned file), `SYCL_IMPLEMENTATION_CHANGED` |
-| Cross-module device code | `SYCL_EXTERNAL` functions | export removed; device signature change | `SYCL_DEVICE_EXPORT_REMOVED` (`SYCL/exported symbols`); a signature change exports another mangled name, so it is the same finding plus the host `func_params_changed` (`run/sycl_dpcpp.py` `device_export_signature_changed`) |
+| Cross-module device code | `SYCL_EXTERNAL` functions and SPIR-V linkage from OpenCL C | export removed, device signature change, or imported function without a replacement definition | `SYCL_DEVICE_EXPORT_REMOVED` uses `SYCL/exported symbols` and reachable SPIR-V linkage. A signature change can also carry the host `func_params_changed` (`run/sycl_dpcpp.py` `device_export_signature_changed`) |
 | Device globals | `device_global<T>` | type change (size) | `SYCL_DEVICE_GLOBAL_SIZE_CHANGED`; removal: host `var_removed` |
 | Specialization constants | `specialization_id<T>` | type (size) change, removal, default change | `SYCL_SPEC_CONSTANT_SIZE_CHANGED`, `SYCL_SPEC_CONSTANT_REMOVED`, `SYCL_SPEC_CONSTANT_DEFAULT_CHANGED` |
 | Kernel arguments | named kernels, scalar captures, by-value device-copyable structs | changed argument representation at a named device entry point | `SYCL_KERNEL_ARGUMENT_ABI_CHANGED` for DPC++ OpenCL SPIR-V and native Intel GPU Zebin images on x86-64 ELF. The selected header context can also yield generic L2 layout findings. |
@@ -396,6 +396,13 @@ comparison and the command-line comparison of saved snapshots identify the
 scalar argument change from `i32` to `i64` on `spir64`. OpenCL CPU rejects
 the frozen client's 32-bit argument on the replacement library. The adapted
 client passes 64 bits and observes the result of the OpenCL C helper.
+
+In the linkage regression, the replacement keeps the same kernel and `i32`
+argument but omits the OpenCL C helper. The kernel's SPIR-V call graph now
+reaches an import for `twice`, which the original image defined. Both live
+and saved comparisons report `SYCL_DEVICE_EXPORT_REMOVED` for that kernel
+and target. The frozen client fails at device link time. A replacement
+definition on the same target suppresses this finding.
 
 The function-object case uses its C++ type as the implicit kernel name.
 Checker identifies the wider scalar member under that name, and OpenCL

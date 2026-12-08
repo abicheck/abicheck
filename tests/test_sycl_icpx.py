@@ -74,6 +74,19 @@ def test_offline_linked_opencl_c_kernel_argument_abi(tmp_path, toolchain):
 
 
 @pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
+def test_offline_linked_opencl_c_device_definition_removed(tmp_path, toolchain):
+    if reason := sycl_mixed_opencl.unavailable(toolchain):
+        record(
+            toolchain,
+            sycl_mixed_opencl.LOST_HELPER_EDIT,
+            expected=(sycl_mixed_opencl.LOST_HELPER_KIND,),
+            unavailable=reason,
+        )
+        pytest.skip(reason)
+    assert sycl_mixed_opencl.judge(tmp_path, toolchain, missing_helper=True) == []
+
+
+@pytest.mark.parametrize("toolchain", selected("dpcpp"), ids=lambda t: t.name)
 @pytest.mark.parametrize("edit", HEADER_EDITS, ids=lambda edit: edit.name)
 def test_header_only_sycl_clients(tmp_path, toolchain, edit):
     if reason := toolchain.available():

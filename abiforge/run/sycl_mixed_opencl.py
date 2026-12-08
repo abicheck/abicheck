@@ -8,16 +8,21 @@ import platform
 import shutil
 from pathlib import Path
 
+from elftools.elf.elffile import ELFFile
+
 from abiforge.run.sycl_dpcpp import _compile, _run
 from abiforge.run.sycl_toolchains import SyclToolchain, record
 
 EDIT = "offline_opencl_c_linked_kernel_argument_width"
 KIND = "sycl_kernel_argument_abi_changed"
+LOST_HELPER_EDIT = "offline_opencl_c_linked_kernel_loses_definition"
+LOST_HELPER_KIND = "sycl_device_export_removed"
 _KERNEL = "_ZTS11MixedOpenCL"
 _HOST = "x86_64-unknown-linux-gnu"
 _DEVICE = "spir64-unknown-unknown"
 _TOOLS = ("clang", "llvm-link", "llvm-spirv", "clang-offload-wrapper")
 _REJECTED_WIDTH = "UR_RESULT_ERROR_INVALID_KERNEL_ARGUMENT_SIZE"
+_MISSING_HELPER = "Symbols not found: [ twice ]"
 _DEVICE_SOURCE = """#include <sycl/sycl.hpp>
 extern "C" SYCL_EXTERNAL int twice(int);
 class MixedOpenCL;
@@ -85,7 +90,7 @@ def unavailable(toolchain: SyclToolchain) -> str | None:
 
 
 def _build_library(
-    toolchain: SyclToolchain, llvm: Path, side: Path, helper: Path, scalar: str
+    toolchain: SyclToolchain, llvm: Path, side: Path, helper: Path | None, scalar: str
 ) -> Path:
     side.mkdir()
     (side / "kernel.cpp").write_text(_DEVICE_SOURCE.replace("SCALAR", scalar))
@@ -94,6 +99,7 @@ def _build_library(
         '#include "api.h"\nextern "C" int mixed_anchor() { return 17; }\n'
     )
     (side / "entries.txt").write_text(f"{_KERNEL}\n")
+    (side / "properties.txt").write_text("[SYCL/device requirements]\n")
     _compile(
         toolchain.command(
             "-fsycl-targets=spir64",
@@ -105,14 +111,17 @@ def _build_library(
         ),
         side,
     )
-    _compile(
-        [str(llvm / "llvm-link"), "kernel.bc", str(helper), "-o", "linked.bc"], side
-    )
+    bitcode = "kernel.bc"
+    if helper is not None:
+        _compile(
+            [str(llvm / "llvm-link"), bitcode, str(helper), "-o", "linked.bc"], side
+        )
+        bitcode = "linked.bc"
     _compile(
         [
             str(llvm / "llvm-spirv"),
             "--spirv-max-version=1.2",
-            "linked.bc",
+            bitcode,
             "-o",
             "linked.spv",
         ],
@@ -126,6 +135,7 @@ def _build_library(
             "-target=spir64",
             "-format=spirv",
             "-entries=entries.txt",
+            "-properties=properties.txt",
             "-emit-reg-funcs",
             "linked.spv",
             "-o",
@@ -136,13 +146,30 @@ def _build_library(
     _compile(
         [str(llvm / "clang"), "-c", "-fPIC", "wrapper.bc", "-o", "wrapper.o"], side
     )
+    # The wrapper already contains registered device code. Link only the host
+    # object here so the driver preserves the offline-linked SPIR-V bytes.
     _compile(
         toolchain.command(
-            "-shared", "-fPIC", "anchor.cpp", "wrapper.o", "-o", "libmixed.so"
+            "-fno-sycl",
+            "-shared",
+            "-fPIC",
+            "anchor.cpp",
+            "wrapper.o",
+            f"-L{toolchain.runtime_libdir()}",
+            "-lsycl",
+            "-o",
+            "libmixed.so",
         ),
         side,
     )
-    return side / "libmixed.so"
+    library = side / "libmixed.so"
+    with library.open("rb") as stream:
+        section = ELFFile(stream).get_section_by_name(
+            "__CLANG_OFFLOAD_BUNDLE__sycl-spir64"
+        )
+        if section is None or section.data() != (side / "linked.spv").read_bytes():
+            raise RuntimeError("the host link changed the packaged SPIR-V image")
+    return library
 
 
 def _build_consumer(toolchain: SyclToolchain, side: Path, scalar: str) -> Path:
@@ -156,7 +183,9 @@ def _build_consumer(toolchain: SyclToolchain, side: Path, scalar: str) -> Path:
     return side / "consumer"
 
 
-def judge(root: Path, toolchain: SyclToolchain) -> list[str]:
+def judge(
+    root: Path, toolchain: SyclToolchain, *, missing_helper: bool = False
+) -> list[str]:
     """Build and launch the same wrapped images that abicheck compares."""
     from abicheck.serialization import save_snapshot
     from abiforge.checkers import abicheck_cli
@@ -184,11 +213,18 @@ def judge(root: Path, toolchain: SyclToolchain) -> list[str]:
         ],
         root,
     )
-    sides = (("old", "int"), ("new", "long"))
+    edit = LOST_HELPER_EDIT if missing_helper else EDIT
+    kind = LOST_HELPER_KIND if missing_helper else KIND
+    verdict = "BREAKING" if missing_helper else "COMPATIBLE_WITH_RISK"
+    sides = (
+        (("old", "int", helper), ("new", "int", None))
+        if missing_helper
+        else (("old", "int", helper), ("new", "long", helper))
+    )
     live = []
     saved = []
-    for version, scalar in sides:
-        library = _build_library(toolchain, llvm, root / version, helper, scalar)
+    for version, scalar, definition in sides:
+        library = _build_library(toolchain, llvm, root / version, definition, scalar)
         facts = snapshot(
             library,
             [library.with_name("api.h")],
@@ -203,7 +239,11 @@ def judge(root: Path, toolchain: SyclToolchain) -> list[str]:
         saved.append(snapshot_path)
 
     problems = []
-    expected = {(KIND, _KERNEL, "spir64", "(ptr64[5], i32)", "(ptr64[5], i64)")}
+    expected = (
+        {(kind, "twice", f"{_KERNEL} on spir64", "defined", "required")}
+        if missing_helper
+        else {(kind, _KERNEL, "spir64", "(ptr64[5], i32)", "(ptr64[5], i64)")}
+    )
     live_result = CHECKER.judge(*live)
     changes = {
         (
@@ -216,7 +256,7 @@ def judge(root: Path, toolchain: SyclToolchain) -> list[str]:
         for finding in live_result.findings
         if finding.kind.lower().startswith("sycl_")
     }
-    if live_result.verdict != "COMPATIBLE_WITH_RISK" or changes != expected:
+    if live_result.verdict != verdict or changes != expected:
         problems.append(f"live: {live_result.verdict} with SYCL findings {changes}")
 
     public = abicheck_cli.run(saved[0], saved[1], root, headers=None, stem="stored")
@@ -238,25 +278,27 @@ def judge(root: Path, toolchain: SyclToolchain) -> list[str]:
             for change in report["changes"]
             if change["kind"].startswith("sycl_")
         }
-        if report["verdict"] != "COMPATIBLE_WITH_RISK" or changes != expected:
+        if report["verdict"] != verdict or changes != expected:
             problems.append(f"stored: {report['verdict']} with SYCL findings {changes}")
 
     old, new = root / "old", root / "new"
     frozen = _build_consumer(toolchain, old, "int")
     if (baseline := _run(frozen, old, toolchain)) != "runs":
         problems.append(f"old consumer on the original image: {baseline}")
+    rejection = _MISSING_HELPER if missing_helper else _REJECTED_WIDTH
     if (
-        replacement := _run(frozen, new, toolchain, expected_error=_REJECTED_WIDTH)
+        replacement := _run(frozen, new, toolchain, expected_error=rejection)
     ) != "fails":
         problems.append(f"old consumer on the replacement image: {replacement}")
-    rebuilt = _build_consumer(toolchain, new, "long")
-    if (adapted := _run(rebuilt, new, toolchain)) != "runs":
-        problems.append(f"rebuilt consumer on the replacement image: {adapted}")
+    if not missing_helper:
+        rebuilt = _build_consumer(toolchain, new, "long")
+        if (adapted := _run(rebuilt, new, toolchain)) != "runs":
+            problems.append(f"rebuilt consumer on the replacement image: {adapted}")
 
     record(
         toolchain,
-        EDIT,
-        expected=(KIND,),
+        edit,
+        expected=(kind,),
         kinds=live_result.kinds,
         verdict=live_result.verdict,
         passed=not problems,

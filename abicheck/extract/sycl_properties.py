@@ -31,6 +31,7 @@ from .elf_bulk_entries import relocations_of
 from .sycl_image_payload import MAX_IMAGE_BYTES, ZSTD_MAGIC, decompress_sycl_payload
 from .sycl_opencl_cpu_arguments import is_opencl_cpu_header, read_opencl_cpu_arguments
 from .sycl_spirv_arguments import read_kernel_arguments
+from .sycl_spirv_linkage import read_kernel_linkage
 from .sycl_spirv_specialization import read_specialization_uses
 from .sycl_zebin_arguments import is_zebin_header, read_zebin_arguments
 
@@ -359,6 +360,18 @@ def _read_image_evidence(
             "target": target,
             "arguments": _registered_arguments(payload, kernels, read_kernel_arguments),
         }
+        if payload and kernels is not None:
+            linkage = read_kernel_linkage(payload)
+            if linkage is not None and kernels <= linkage.entries:
+                row["kernel_linkage"] = {
+                    "target": target,
+                    "exports": linkage.exports,
+                    "kernels": {
+                        name: calls
+                        for name, calls in linkage.calls.items()
+                        if name in kernels
+                    },
+                }
         if payload and kernels and local_constants:
             sizes, defaults, members = _kernel_specializations(
                 payload, kernels, local_constants

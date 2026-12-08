@@ -17,6 +17,7 @@ __all__ = [
     "ELF_SYCL_FACTS",
     "ELF_SYCL_IMAGES",
     "ELF_SYCL_KERNEL_ARGUMENTS",
+    "ELF_SYCL_KERNEL_LINKAGE",
     "ELF_SYCL_KERNEL_REQUIREMENTS",
     "ELF_SYCL_KERNEL_SPEC_DEFAULT_MEMBERS",
     "ELF_SYCL_KERNEL_SPEC_DEFAULTS",
@@ -158,6 +159,44 @@ ELF_SYCL_KERNEL_ARGUMENTS = ExtensionFact(
     owner="ADR-062",
     encode=_kernel_arguments_codec,
     decode=_kernel_arguments_codec,
+)
+
+
+def _kernel_linkage_codec(value: Any) -> list[dict[str, Any] | None]:
+    def names(items: Any) -> bool:
+        return isinstance(items, list) and all(isinstance(item, str) for item in items)
+
+    def valid(row: Any) -> bool:
+        if row is None:
+            return True
+        if not isinstance(row, dict) or not isinstance(row.get("target"), str):
+            return False
+        kernels = row.get("kernels")
+        return (
+            names(row.get("exports"))
+            and isinstance(kernels, dict)
+            and all(
+                isinstance(name, str)
+                and isinstance(linkage, dict)
+                and names(linkage.get("defined"))
+                and names(linkage.get("required"))
+                for name, linkage in kernels.items()
+            )
+        )
+
+    if not isinstance(value, list) or not all(valid(row) for row in value):
+        raise ValueError("invalid SYCL kernel linkage records")
+    return value
+
+
+ELF_SYCL_KERNEL_LINKAGE = ExtensionFact(
+    name="abicheck.elf_sycl_kernel_linkage",
+    section="binary",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="device kernel linkage not read",
+    owner="ADR-062",
+    encode=_kernel_linkage_codec,
+    decode=_kernel_linkage_codec,
 )
 
 
@@ -390,6 +429,7 @@ ELF_SYCL_FACTS = (
     ELF_SYCL_ENTRY_POINTS,
     ELF_SYCL_IMAGES,
     ELF_SYCL_KERNEL_ARGUMENTS,
+    ELF_SYCL_KERNEL_LINKAGE,
     ELF_SYCL_KERNEL_REQUIREMENTS,
     ELF_SYCL_KERNEL_SPEC_DEFAULT_MEMBERS,
     ELF_SYCL_KERNEL_SPEC_DEFAULTS,
@@ -406,6 +446,7 @@ _IMAGE_FACTS = (
 _KERNEL_IMAGE_FACTS = (
     ("exported_symbols", ELF_SYCL_DEVICE_EXPORTS, "device exports"),
     ("kernel_arguments", ELF_SYCL_KERNEL_ARGUMENTS, "kernel argument records"),
+    ("kernel_linkage", ELF_SYCL_KERNEL_LINKAGE, "kernel linkage records"),
     (
         "kernel_spec_defaults",
         ELF_SYCL_KERNEL_SPEC_DEFAULTS,

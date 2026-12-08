@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Coverage for reachable SPIR-V linkage and alternate device-image providers."""
+
+from __future__ import annotations
+
+import struct
+
+import pytest
+
+from abicheck.compare.sycl_kernels import compare_sycl_kernels
+from abicheck.compare.sycl_linkage import compare_sycl_linkage
+from abicheck.extract.sycl_spirv_linkage import read_kernel_linkage
+from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.elf_facts import ElfMetadata
+
+
+def _instruction(op: int, *args: int) -> tuple[int, ...]:
+    return ((len(args) + 1) << 16 | op, *args)
+
+
+def _name(value: str) -> tuple[int, ...]:
+    data = value.encode("ascii") + b"\0"
+    data += b"\0" * (-len(data) % 4)
+    return struct.unpack(f"<{len(data) // 4}I", data)
+
+
+def _spirv(order: str, *, linked: bool) -> bytes:
+    instruction = _instruction
+    words = (
+        0x07230203,
+        0x00010000,
+        0,
+        64,
+        0,
+        *instruction(14, 2, 2),
+        *instruction(15, 6, 10, *_name("calling_kernel")),
+        *instruction(15, 6, 11, *_name("other_kernel")),
+        *instruction(71, 13, 41, *_name("twice"), 0 if linked else 1),
+        *instruction(71, 14, 41, *_name("unused_import"), 1),
+        *instruction(54, 1, 10, 0, 2),
+        *instruction(248, 20),
+        *instruction(57, 1, 30, 12),
+        *instruction(56),
+        *instruction(54, 1, 11, 0, 2),
+        *instruction(248, 21),
+        *instruction(56),
+        *instruction(54, 1, 12, 0, 2),
+        *instruction(248, 22),
+        *instruction(57, 1, 31, 13),
+        *instruction(56),
+        *instruction(54, 1, 13, 0, 2),
+        *(instruction(248, 23) if linked else ()),
+        *instruction(56),
+        *instruction(54, 1, 14, 0, 2),
+        *instruction(56),
+    )
+    return struct.pack(f"{order}{len(words)}I", *words)
+
+
+@pytest.mark.parametrize("order", ["<", ">"])
+@pytest.mark.parametrize("linked", [True, False])
+def test_spirv_linkage_scopes_transitive_calls_to_the_reaching_kernel(order, linked):
+    data = _spirv(order, linked=linked)
+    result = read_kernel_linkage(data)
+    assert result is not None
+    assert result.entries == {"calling_kernel", "other_kernel"}
+    assert result.exports == (["twice"] if linked else [])
+    assert result.calls == {
+        "calling_kernel": {
+            "defined": ["twice"] if linked else [],
+            "required": [] if linked else ["twice"],
+        }
+    }
+    assert read_kernel_linkage(data[:-4]) is None
+
+
+def _row(target, kernels, *, exports=(), declared=(), calls=None):
+    return {
+        "kernels": kernels,
+        "exported_symbols": list(declared),
+        "kernel_linkage": {
+            "target": target,
+            "exports": list(exports),
+            "kernels": calls or {},
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    ("companion", "reported"),
+    [
+        ([], True),
+        ([_row("spir64", [], exports=("twice",))], False),
+        ([_row("spir64", [], declared=("twice",))], False),
+        ([_row("spir64_x86_64", [], exports=("twice",))], True),
+        ([_row("spir64", ["calling_kernel"])], False),
+        ([{"kernel_arguments": {"target": "spir64", "arguments": None}}], False),
+        ([{"kernel_arguments": {"target": "spir64_gen", "arguments": None}}], True),
+        ([{}], False),
+    ],
+)
+def test_removed_linked_definition_considers_providers_on_the_same_target(
+    companion, reported
+):
+    old = _row(
+        "spir64",
+        ["calling_kernel", "other_kernel"],
+        exports=("twice",),
+        calls={"calling_kernel": {"defined": ["twice"], "required": []}},
+    )
+    new = _row(
+        "spir64",
+        ["calling_kernel", "other_kernel"],
+        calls={"calling_kernel": {"defined": [], "required": ["twice"]}},
+    )
+    changes = compare_sycl_linkage([old], [new, *companion], set())
+    assert [(c.kind, c.symbol, c.field_name) for c in changes] == (
+        [(ChangeKind.SYCL_DEVICE_EXPORT_REMOVED, "twice", "calling_kernel on spir64")]
+        if reported
+        else []
+    )
+    assert compare_sycl_linkage([old], [new, *companion], {"twice"}) == []
+
+
+def test_incomplete_image_inventory_leaves_device_linkage_undecided():
+    old_row = _row(
+        "spir64",
+        ["kernel"],
+        exports=("twice",),
+        calls={"kernel": {"defined": ["twice"], "required": []}},
+    )
+    new_row = _row(
+        "spir64",
+        ["kernel"],
+        calls={"kernel": {"defined": [], "required": ["twice"]}},
+    )
+    image = {"target": "spir64", "format": "SPIR-V", "section": "spir64"}
+    old = ElfMetadata(sycl_kernel_requirements=[old_row], sycl_images=[image])
+    new = ElfMetadata(sycl_kernel_requirements=[new_row], sycl_images=[image])
+    assert [change.kind for change in compare_sycl_kernels(old, new)] == [
+        ChangeKind.SYCL_DEVICE_EXPORT_REMOVED
+    ]
+    new.sycl_images = [image, image]
+    assert compare_sycl_kernels(old, new) == []

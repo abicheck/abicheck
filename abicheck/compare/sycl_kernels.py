@@ -16,6 +16,7 @@ from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.elf_facts import ElfMetadata
+from .sycl_linkage import compare_sycl_linkage
 from .sycl_specialization_defaults import aggregate_default_changes, default_change
 
 _WG = "reqd_work_group_size"
@@ -205,6 +206,21 @@ def compare_sycl_kernels(old: ElfMetadata, new: ElfMetadata) -> list[Change]:
             _compare_launch_requirements(kernel, before[kernel], after[kernel])
         )
     changes.extend(_compare_sizes(old_props, new_props))
+    # Unregistered or unreadable images could still supply an imported function.
+    if len(old.sycl_images or ()) == len(old_props) and len(
+        new.sycl_images or ()
+    ) == len(new_props):
+        changes.extend(
+            compare_sycl_linkage(
+                old_props,
+                new_props,
+                {
+                    change.symbol
+                    for change in changes
+                    if change.kind is ChangeKind.SYCL_DEVICE_EXPORT_REMOVED
+                },
+            )
+        )
     changes.extend(_compare_kernel_spec_removals(before, after, new_props))
     changes.extend(_compare_defaults(old_props, new_props))
     changes.extend(_compare_arguments(old_props, new_props))
